@@ -28,4 +28,4 @@ JavaScript and TypeScript use pnpm workspaces. The Android app builds with Gradl
 
 ## Status
 
-Day one. The layout exists and the design notes are in `docs/`. Start with `docs/vision.md`.
+Day one. The layout exists and the design notes are in `docs/`. Start with `docs/VISION.md`.

@@ -11,4 +11,4 @@ Provisional. Nothing is scheduled. Each step should leave something that works o
 7. **The system makes things.** Skills, agents, mini-apps and adapters created from repeated habits, with suggest or act set per kind.
 8. **Deeper system access.** Only if the launcher turns out not to be enough.
 
-Open questions are tracked in `decisions.md`.
+Open questions are tracked in `docs/DECISIONS.md`.

@@ -26,6 +26,10 @@ Five sizes: 28, 20, 16, 14 and 12. Three weights: 400 to read, 500 to act, 600 t
 
 Opening takes about 0.5 s and closing about 0.3 s. Content leaves before the shape folds back. Text never scales.
 
+## Theming
+
+This look is the default for Medra, designed for the product. Anyone can change it through tokens (color, type, radius, motion). Third-party apps keep whatever look they have.
+
 ## Where to see it
 
 `05_Mockups.html` in the notes vault has five interactive scenes in this style. It is not in this repo yet.

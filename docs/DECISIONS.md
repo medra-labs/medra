@@ -2,7 +2,7 @@
 
 ## Made
 
-- The name is Medra, as a working name. It is free on npm and PyPI, but a funded AI company already uses it (see `references.md`). Fine for a personal project. Revisit before any public launch. Fogar was the cleaner alternative.
+- The name is Medra, as a working name. It is free on npm and PyPI, but a funded AI company already uses it (see `REFERENCES.md`). Fine for a personal project. Revisit before any public launch. Fogar was the cleaner alternative.
 - Conventional apps stay installed and reachable.
 - Chat with tools and generated interface pieces stays valid.
 - The project is for one user first.
