@@ -1,0 +1,43 @@
+# Vision
+
+## What it is
+
+A normal Android phone with a living layer on top. The apps keep working as they do today. Above them, agents with memory do things for you and decide what to put in front of you at each moment. The AI is part of the system, not a chat window laid over it.
+
+## Why
+
+- Use the phone less for feeds and short video without giving up what makes it useful. The first plan was a used Pixel with those apps left out.
+- Find out what it is like to live with agents day to day.
+- It is a project I enjoy and want to build. Being useful for a portfolio is a side effect.
+
+## Principles
+
+1. Apps stay. For simple, repeated tasks an app is the better interface.
+2. Chat with tools and generated interface pieces already works well. It stays.
+3. What is new is the system as a proactive surface: an agent chooses what to show based on context.
+4. Built for one user first. No generalizing early.
+5. One specific model per job. This is a design choice as much as a cost one.
+6. The look comes from the elastic-ui design language: parts transform in place, motion explains the change, depth comes from tones, and few boxes.
+
+## Three ways of living with agents
+
+1. You ask, the agent acts.
+2. The agent proposes: it tells you what it sees.
+3. Agents work on their own and the phone shows you the result.
+
+Which one carries the most weight is still open.
+
+## Layers
+
+- **Android shell:** a launcher first, deeper system changes only if they turn out to be needed.
+- **Client:** web interface rendered inside the launcher, composed from elastic-ui parts.
+- **Agents and memory:** small specialist models behind a router, with memory kept as Markdown notes.
+- **Data boundaries:** fixed rules decide what may pass from one agent to another.
+
+## The system learns
+
+When it notices something you repeat by hand, it can create a skill, an agent, a mini-app from a template, or a small adapter. For each kind you choose whether it only suggests or acts on its own. An adapter has to pass a check before it turns on, even when set to act. Whatever the system does by itself, it tells you and lets you undo.
+
+## Out of scope at the start
+
+Training a base model, touching the Linux kernel, replacing installed apps, unlimited device access for agents, and personalization with adapters before it is shown to be needed.
