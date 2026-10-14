@@ -1,18 +1,49 @@
-# Medra
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg" />
+    <img src="assets/logo.svg" alt="Medra" width="104">
+  </picture>
+</p>
 
-Working name. Medra is an Android layer where specialist agents, memory and generated interfaces live next to the apps you already use.
+<h1 align="center">Medra</h1>
 
-The apps stay where they are. On top of them, the phone decides what to show you: a notice that it will rain at five, a block of time to start working on something, the result of a task an agent finished while you weren't looking. Chat is one way in, not the whole system.
+<p align="center">
+  <strong>Medra turns your phone into a living layer where specialist agents, memory and generated interfaces work next to the apps you already use.</strong>
+</p>
 
-This is a personal experiment, built for one user first. Nothing here runs yet.
+<p align="center">
+  A personal project, built for one user first. Medra is a working name.
+</p>
 
-## Ideas it is built on
+<p align="center">
+  <a href="docs/VISION.md"><img src="https://img.shields.io/badge/Docs-Read-7c5cf0?style=flat-square&logo=readthedocs&logoColor=white" alt="Medra documentation"></a>
+</p>
 
-- One small model per job: a router, a memory reader, an interface generator, message and agenda specialists. Nothing hands the whole phone to a single big model.
-- Memory is plain Markdown notes. The model learns to find the right note, and editing a note changes the answer with no retraining.
-- Interfaces transform in place. A button grows into its panel and shrinks back, so you can see where everything came from.
-- The system can suggest or act, and you choose which for each kind of thing it creates: skills, agents, mini-apps and adapters.
-- Data crosses between agents only through fixed rules, never through a model's judgment.
+<p align="center">
+  <a href="README.es.md">Español</a>
+</p>
+
+## What is Medra?
+
+Most phones ask you to learn each app and open it yourself. AI assistants usually arrive as a chat window on top, and the phone stays the same. Medra starts from the other side. The apps stay where they are. Over them, a layer of small agents with memory decides what to put in front of you: a notice that it will rain at five, a block of time to start on the project you left open, the result of a task an agent finished while you were away. Chat is one way in. You choose how much each agent does on its own, from only suggesting to acting.
+
+The name comes from the Galician word *medrar*, to grow. The idea is a person and their agents getting better together.
+
+## How it works
+
+| Instead of | Medra does |
+|---|---|
+| One large model for everything | A router and small specialist models, one for each job |
+| Memory locked inside a model | Plain Markdown notes. Editing a note changes the answer, with no retraining |
+| Rules written in a prompt | Fixed rules that decide what data may pass between agents |
+| Apps replaced by a chat | The apps stay. Agents add a layer on top |
+| One look for everyone | A default look built from elastic-ui parts, which anyone can change with tokens |
+
+Everything is optional. You set the limits and the system enforces them. When it sees something you repeat by hand, it can suggest a skill, an agent, a mini-app or a small adapter, or create it itself if you allow that.
+
+## Status
+
+> **Status: idea stage.** Nothing here runs yet. What exists is the repository layout, the design notes and an interactive mockup you can open in a browser: [`docs/mockups/index.html`](docs/mockups/index.html).
 
 ## Repository layout
 
@@ -22,10 +53,27 @@ This is a personal experiment, built for one user first. Nothing here runs yet.
 | `apps/web` | The client the launcher renders. Empty for now. |
 | `packages` | Shared TypeScript packages. Empty for now. |
 | `services` | Agent backend. Language still open. Empty for now. |
-| `docs` | Vision, decisions, research notes and references. |
+| `docs` | Vision, design, decisions, research notes and references. |
 
 JavaScript and TypeScript use pnpm workspaces. The Android app builds with Gradle on its own.
 
-## Status
+## Documentation
 
-Day one. The layout exists and the design notes are in `docs/`. Start with `docs/VISION.md`.
+- [Vision](docs/VISION.md): what Medra is, why it exists and what it leaves out.
+- [Design language](docs/DESIGN.md): the look and the motion rules.
+- [Decisions](docs/DECISIONS.md): what has been decided and what is still open.
+- [Roadmap](ROADMAP.md): the steps, in order.
+- [Research notes](docs/RESEARCH.md): the first thinking session.
+- [References](docs/REFERENCES.md): projects and sources the idea draws on.
+
+## Ecosystem
+
+Medra is separate from these projects and does not depend on them yet.
+
+- [elastic-ui](https://github.com/JoseEstevez520/elastic-ui) is the design language behind the default look.
+- [DBP](https://github.com/JoseEstevez520/DBP) is the data boundary protocol the idea draws on.
+- [lora-kernel](https://github.com/EvolvingAgentsLabs/lora-kernel) is an outside project whose approach to memory and tools Medra follows.
+
+## License
+
+No license yet. The repository is private.
