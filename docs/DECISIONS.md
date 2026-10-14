@@ -3,6 +3,7 @@
 ## Made
 
 - The name is Medra, as a working name. It is free on npm and PyPI, but a funded AI company already uses it (see `REFERENCES.md`). Fine for a personal project. Revisit before any public launch. Fogar was the cleaner alternative.
+- The logo is two soft companions, a large one holding a small one, with a nearly circular silhouette and no eyes. Violet (`#7c5cf0` and a lighter tint, `#c4b5fa`), because blue is close to Curio's. Files are in `assets/`.
 - Conventional apps stay installed and reachable.
 - Chat with tools and generated interface pieces stays valid.
 - The project is for one user first.
