@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Medra mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* elastic-ui look: continuity (nothing appears without a transition), parts that transform in place,
+   depth through tones, few boxes, five type sizes and three weights. The aurora is the light of the AI. */
+:root {
+  --ground: #eceef1; --surface: #f5f6f8; --raised: #ffffff; --line: rgba(16,18,20,.09);
+  --fg: #101214; --fg2: #4a5058; --muted: #868d96;
+  --danger: #d6453d; --ok: #2f9e66; --remote: #6a8bd8;
+  --glass: rgba(255,255,255,.62); --glass-line: rgba(255,255,255,.7);
+  --a1: #7aa7ff; --a2: #b58cff; --a3: #ff9fc6; --a4: #6fe0d0; --aurora: .5;
+  --font: "Geist", system-ui, sans-serif; --mono: "Geist Mono", ui-monospace, monospace;
+  --ease: cubic-bezier(.2,.8,.2,1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #0b0c0e; --surface: #141619; --raised: #1c1f23; --line: rgba(255,255,255,.08);
+    --fg: #f2f3f5; --fg2: #a3a9b1; --muted: #6b727a; --remote: #8aa6ea;
+    --glass: rgba(28,31,35,.6); --glass-line: rgba(255,255,255,.1); --aurora: .42; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --ground: #0b0c0e; --surface: #141619; --raised: #1c1f23; --line: rgba(255,255,255,.08);
+  --fg: #f2f3f5; --fg2: #a3a9b1; --muted: #6b727a; --remote: #8aa6ea;
+  --glass: rgba(28,31,35,.6); --glass-line: rgba(255,255,255,.1); --aurora: .42; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--fg); font: 400 16px/1.5 var(--font); padding-inline: 16px; padding-block: 28px 64px; }
+.wrap { max-width: 1040px; margin: 0 auto; }
+.t-display { font-size: 28px; line-height: 1.15; letter-spacing: -.02em; font-weight: 600; }
+.t-title { font-size: 20px; line-height: 1.25; letter-spacing: -.01em; font-weight: 600; }
+.t-copy { font-size: 16px; line-height: 1.5; }
+.t-ui { font-size: 14px; line-height: 1.4; }
+.t-meta { font-size: 12px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.w5 { font-weight: 500; } .w6 { font-weight: 600; }
+.fg2 { color: var(--fg2); } .muted { color: var(--muted); }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: end; margin-bottom: 20px; }
+header h1 { margin: 0 0 6px; text-wrap: balance; }
+header p { margin: 0; max-width: 60ch; color: var(--fg2); font-size: 14px; }
+button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; padding: 0; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--a1); outline-offset: 2px; }
+.theme { font-size: 14px; color: var(--fg2); padding: 6px 12px; border-radius: 999px; background: var(--surface); }
+
+/* tabs with a travelling indicator */
+nav { position: relative; display: flex; gap: 4px; overflow-x: auto; margin-bottom: 26px; padding-bottom: 8px; }
+nav button { flex: none; padding: 8px 14px; font-size: 14px; font-weight: 500; color: var(--muted); transition: color .3s; }
+nav button[aria-selected="true"] { color: var(--fg); }
+#ind { position: absolute; bottom: 0; height: 2px; border-radius: 2px; background: var(--fg); transition: left .4s var(--ease), width .4s var(--ease); }
+
+.scene { display: none; gap: 40px; grid-template-columns: 340px minmax(0, 1fr); align-items: start; }
+.scene.on { display: grid; }
+@media (max-width: 760px) { .scene.on { grid-template-columns: minmax(0, 1fr); justify-items: center; } .about { width: 100%; } }
+.col { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 340px; max-width: 100%; }
+
+/* phone */
+.phone { width: 340px; max-width: 100%; background: #07080a; border-radius: 44px; padding: 10px; }
+.screen { position: relative; height: 660px; border-radius: 35px; overflow: hidden; background: var(--ground); isolation: isolate; }
+.aurora { position: absolute; inset: auto -20% -10% -20%; height: 60%; z-index: -1; filter: blur(46px); opacity: 0; transition: opacity .8s; pointer-events: none; }
+.aurora.on { opacity: var(--aurora); }
+.aurora i { position: absolute; width: 55%; height: 70%; border-radius: 50%; }
+.aurora i:nth-child(1) { background: var(--a1); left: 0; top: 20%; animation: drift 14s ease-in-out infinite alternate; }
+.aurora i:nth-child(2) { background: var(--a2); left: 30%; top: 0; animation: drift 17s ease-in-out infinite alternate-reverse; }
+.aurora i:nth-child(3) { background: var(--a3); left: 55%; top: 30%; animation: drift 19s ease-in-out infinite alternate; }
+.aurora i:nth-child(4) { background: var(--a4); left: 15%; top: 45%; animation: drift 21s ease-in-out infinite alternate-reverse; }
+@keyframes drift { to { transform: translate(14%, -12%) scale(1.15); } }
+.status { display: flex; justify-content: space-between; padding: 14px 24px 0; font: 500 12px var(--mono); color: var(--fg); position: relative; z-index: 2; }
+.page { position: absolute; inset: 0; padding: 62px 18px 16px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+
+/* island */
+#island { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 6; height: 34px; border-radius: 17px; background: #000; color: #fff; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 14px; font-size: 12px; font-weight: 500; overflow: hidden; white-space: nowrap; transition: width .45s var(--ease); }
+#island span.l { opacity: 1; transition: opacity .2s, filter .3s; }
+#island .r { font: 500 12px var(--mono); }
+#island .bar { width: 36px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.25); overflow: hidden; }
+#island .bar i { display: block; height: 100%; width: 60%; background: #fff; border-radius: 2px; }
+.swap { opacity: 0; filter: blur(4px); }
+.clock { font-size: 28px; line-height: 1.1; font-weight: 600; letter-spacing: -.02em; margin-top: 6px; }
+.rowbtn { text-align: left; width: 100%; padding: 12px 14px; border-radius: 18px; background: var(--surface); display: flex; flex-direction: column; gap: 2px; }
+.rowbtn + .rowbtn { margin-top: 4px; }
+.apps { display: flex; justify-content: space-between; margin-top: auto; padding: 8px 6px 10px; }
+.app { width: 52px; height: 52px; border-radius: 15px; display: grid; place-items: center; font: 500 11px var(--mono); color: #fff; }
+.tray { display: flex; align-items: center; gap: 8px; background: var(--surface); border-radius: 26px; padding: 8px 8px 8px 16px; width: 100%; text-align: left; color: var(--muted); font-size: 14px; }
+.tray:hover { background: var(--raised); }
+
+/* boxes that transform: their real size travels from the button to the panel */
+.mbox { position: absolute; z-index: 5; overflow: hidden; background: var(--raised); box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgba(0,0,0,.06); }
+.mbox.glass { background: var(--glass); box-shadow: 0 0 0 1px var(--glass-line); -webkit-backdrop-filter: blur(22px) saturate(1.3); backdrop-filter: blur(22px) saturate(1.3); }
+.mbox.black { background: #000; color: #fff; box-shadow: none; }
+.mc { position: absolute; top: 0; left: 0; padding: 18px; display: flex; flex-direction: column; gap: 10px; opacity: 0; filter: blur(8px); transition: opacity .12s, filter .12s; }
+.mbox.show .mc { opacity: 1; filter: blur(0); transition: opacity .3s, filter .35s; }
+.mc h3 { margin: 0; font-size: 20px; line-height: 1.25; letter-spacing: -.01em; font-weight: 600; }
+.mc p { margin: 0; font-size: 14px; color: var(--fg2); }
+.black .mc p { color: rgba(255,255,255,.7); }
+.btns { display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+.pill { padding: 9px 16px; border-radius: 999px; background: var(--fg); color: var(--ground); font-size: 14px; font-weight: 500; }
+.black .pill { background: #fff; color: #000; }
+.pill.soft { background: var(--surface); color: var(--fg); }
+.black .pill.soft { background: rgba(255,255,255,.14); color: #fff; }
+.xbtn { align-self: flex-end; font-size: 14px; color: var(--muted); }
+
+/* chat */
+.msgs { display: flex; flex-direction: column; gap: 12px; overflow: hidden; flex: 1; min-height: 0; }
+.m { max-width: 92%; opacity: 0; filter: blur(6px); transform: translateY(6px); transition: opacity .35s, filter .4s, transform .4s var(--ease); }
+.m.in { opacity: 1; filter: blur(0); transform: none; }
+.m.user { align-self: flex-end; background: var(--fg); color: var(--ground); padding: 8px 14px; border-radius: 18px; font-size: 14px; }
+.m.ai { font-size: 14px; display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 100%; }
+.lbl { font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+.dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; background: var(--ok); }
+.dot.rem { background: var(--remote); }
+.slots { display: flex; flex-direction: column; }
+.slot { display: flex; gap: 12px; padding: 6px 0; font-size: 14px; }
+.slot b { font: 500 12px var(--mono); color: var(--muted); min-width: 40px; padding-top: 2px; font-variant-numeric: tabular-nums; }
+.field { background: var(--surface); border-radius: 14px; padding: 10px 12px; font-size: 14px; border: 0; color: inherit; width: 100%; font-family: inherit; resize: none; }
+.field:hover { background: color-mix(in srgb, var(--surface) 70%, var(--raised)); }
+.field:focus { background: var(--raised); outline: none; }
+.send { width: 36px; height: 36px; border-radius: 50%; background: var(--fg); color: var(--ground); display: grid; place-items: center; font-size: 16px; flex: none; transition: width .4s var(--ease), border-radius .4s var(--ease); }
+.send.done { width: 92px; border-radius: 18px; font-size: 14px; font-weight: 500; background: var(--ok); color: #fff; }
+.inbar { display: flex; gap: 8px; align-items: center; }
+.inbar .field { border-radius: 22px; padding: 9px 14px; }
+
+/* scene 2 */
+.sect { font-size: 14px; color: var(--muted); font-weight: 500; margin: 12px 0 2px; }
+.card { background: var(--surface); border-radius: 18px; padding: 14px; position: relative; isolation: isolate; overflow: hidden; }
+.steps { display: flex; flex-direction: column; margin: 8px 0 10px; }
+.step { display: flex; gap: 10px; align-items: baseline; padding: 5px 0; font-size: 14px; opacity: .0; filter: blur(5px); transition: opacity .4s, filter .45s; max-height: 0; overflow: hidden; }
+.step.in { opacity: 1; filter: blur(0); max-height: 40px; transition: opacity .4s, filter .45s, max-height .4s var(--ease); }
+.step .ck { width: 14px; font: 500 12px var(--mono); color: var(--ok); }
+.task { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 18px; background: var(--surface); margin-top: 6px; max-height: 80px; overflow: hidden; transition: max-height .35s var(--ease), padding .35s var(--ease), margin .35s var(--ease), opacity .25s; }
+.task.gone { max-height: 0; padding-block: 0; margin-top: 0; opacity: 0; }
+.task .tx { display: flex; flex-direction: column; min-width: 0; }
+.ask { flex: none; display: flex; align-items: center; height: 32px; border-radius: 16px; background: var(--raised); overflow: hidden; width: 86px; transition: width .4s var(--ease); font-size: 14px; }
+.ask.open { width: 176px; }
+.ask > button { height: 100%; white-space: nowrap; padding: 0 14px; }
+.ask .first { color: var(--muted); }
+.ask.open .first { color: var(--fg2); width: 66px; padding: 0 0 0 14px; overflow: hidden; text-overflow: clip; }
+.ask .opts { display: flex; opacity: 0; filter: blur(4px); transition: opacity .25s .12s, filter .3s .12s; }
+.ask.open .opts { opacity: 1; filter: blur(0); }
+.ask .yes { color: var(--danger); font-weight: 500; }
+
+/* scene 3 */
+.seg { position: relative; display: flex; background: var(--surface); border-radius: 999px; padding: 4px; }
+.seg button { flex: 1; position: relative; z-index: 1; padding: 7px 4px; font-size: 14px; font-weight: 500; color: var(--fg2); border-radius: 999px; transition: color .3s; }
+.seg button[aria-pressed="true"] { color: var(--fg); }
+.seg .thumb { position: absolute; top: 4px; bottom: 4px; border-radius: 999px; background: var(--raised); box-shadow: 0 0 0 1px var(--line); transition: left .45s var(--ease), width .45s var(--ease); }
+.route { display: flex; flex-direction: column; margin-top: 14px; }
+.hop { display: grid; grid-template-columns: 14px 1fr; gap: 12px; padding: 8px 0; position: relative; opacity: 0; filter: blur(6px); transform: translateY(6px); animation: hopin .45s var(--ease) forwards; }
+.hop::before { content: ""; position: absolute; left: 3px; top: 24px; bottom: -8px; width: 1px; background: var(--line); }
+.hop:last-child::before { display: none; }
+.hop .dot { margin-top: 7px; }
+.hop b { font-weight: 500; font-size: 14px; display: block; }
+.hop span { font-size: 14px; color: var(--fg2); }
+@keyframes hopin { to { opacity: 1; filter: blur(0); transform: none; } }
+.spec { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: auto; padding-top: 12px; font-size: 12px; color: var(--muted); }
+
+/* scene 4 */
+.answer { font-size: 20px; line-height: 1.3; letter-spacing: -.01em; font-weight: 600; transition: opacity .25s, filter .3s; margin-top: 8px; }
+.answer.swap { opacity: 0; filter: blur(6px); }
+.cite { font-size: 12px; color: var(--muted); transition: opacity .25s; }
+.noteh { font: 500 12px var(--mono); color: var(--muted); margin: 18px 0 6px; }
+
+/* side text */
+.about h2 { margin: 0 0 8px; text-wrap: balance; }
+.about p { margin: 0 0 12px; max-width: 60ch; font-size: 16px; }
+.about .try { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.about .try .lbl { margin-bottom: 4px; }
+.about ul { padding-left: 18px; margin: 6px 0 12px; max-width: 60ch; font-size: 14px; color: var(--fg2); }
+.about li { margin: 3px 0; }
+footer { margin-top: 40px; font-size: 12px; color: var(--muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1 class="t-display">Medra mockups</h1>
+    <p>Five scenes with the elastic-ui look: the parts transform in place. Everything is sample data and nothing is built. Tap the island, the cards and the bar at the bottom.</p>
+  </div>
+  <button class="theme" id="theme" type="button">Theme</button>
+</header>
+
+<nav id="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-s="s1">Home and chat</button>
+  <button role="tab" aria-selected="false" data-s="s2">While you were away</button>
+  <button role="tab" aria-selected="false" data-s="s3">Small agents</button>
+  <button role="tab" aria-selected="false" data-s="s4">Memory</button>
+  <button role="tab" aria-selected="false" data-s="s5">The system learns</button>
+  <span id="ind"></span>
+</nav>
+
+<!-- 1 -->
+<section class="scene on" id="s1">
+  <div class="col">
+    <div class="phone"><div class="screen" id="scr1">
+      <div class="aurora" id="aur1"><i></i><i></i><i></i><i></i></div>
+      <div class="status"><span>9:12</span><span>5G · 71%</span></div>
+      <div id="island"><span class="l">Rain · 17:00</span><span class="r"></span></div>
+      <div class="page">
+        <div class="clock">9:12</div>
+        <div class="t-ui muted" style="margin-bottom:10px">Wednesday, October 14</div>
+        <button class="rowbtn" id="cA" type="button"><span class="t-ui w5">Start with Strivon</span><span class="t-ui fg2">You are free until 11:00</span></button>
+        <button class="rowbtn" id="cB" type="button"><span class="t-ui w5">Clash tomorrow at 10:00</span><span class="t-ui fg2">Class and meeting overlap</span></button>
+        <div class="apps"><div class="app" style="background:#3b6ea5">WA</div><div class="app" style="background:#4f8a6b">Maps</div><div class="app" style="background:#8a5a9e">Cam</div><div class="app" style="background:#b5694a">Bank</div></div>
+        <button class="tray" id="bar1" type="button">What do you want to do?</button>
+      </div>
+
+      <div class="mbox black" id="mIsland" hidden><div class="mc" id="mcIsland"></div></div>
+      <div class="mbox" id="mA" hidden><div class="mc">
+        <h3>Start with Strivon</h3>
+        <p>You left the landing page login open. You have a free block until 11:00.</p>
+        <div class="btns"><button class="pill" type="button" data-act="start">Start 90 min</button><button class="pill soft" type="button" data-act="close">Later</button></div>
+      </div></div>
+      <div class="mbox" id="mB" hidden><div class="mc">
+        <h3>Clash tomorrow at 10:00</h3>
+        <p>Class and the team meeting overlap. I suggest moving the meeting to 12:00. I will not touch anything until you say so.</p>
+        <div class="btns"><button class="pill" type="button" data-act="close">Move to 12:00</button><button class="pill soft" type="button" data-act="close">Leave it</button></div>
+      </div></div>
+      <div class="mbox glass" id="mChat" hidden><div class="mc" id="mcChat" style="padding:16px 16px 14px">
+        <button class="xbtn" type="button" data-act="close">Close</button>
+        <div class="msgs" id="msgs"></div>
+        <div class="inbar"><input class="field" id="q" aria-label="Message" value="Plan my afternoon and tell Pablo I will be late"><button class="send" id="go" type="button" aria-label="Send">↑</button></div>
+      </div></div>
+    </div></div>
+    <div class="seg" id="isegs" style="width:100%" role="group" aria-label="Island state">
+      <span class="thumb"></span>
+      <button type="button" aria-pressed="true" data-i="rain">Rain</button>
+      <button type="button" aria-pressed="false" data-i="timer">Timer</button>
+      <button type="button" aria-pressed="false" data-i="agent">Agent</button>
+    </div>
+  </div>
+  <div class="about">
+    <h2 class="t-title">The phone you know, with a living layer</h2>
+    <p class="fg2">The apps stay at the bottom, just as you know them. On top, the island takes the shape of what matters and the cards open in their own spot. The bar at the bottom grows until it becomes the chat.</p>
+    <ul>
+      <li>The island (<span class="w5">DynamicIsland</span>) changes its real size depending on what it shows. Change the state with the selector below.</li>
+      <li>Nothing appears out of nowhere: it comes from the button that opened it and goes back there when it closes.</li>
+      <li>The aurora only shows up when the AI is working. It is the light of the assistant, not decoration.</li>
+    </ul>
+    <div class="try"><div class="lbl">Try it</div><p class="t-ui fg2" style="margin:0">1. Tap the island. 2. Open a card and tap "Start 90 min": the island turns into a timer. 3. Open the bar and send the message.</p></div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="scene" id="s2">
+  <div class="col"><div class="phone"><div class="screen" id="scr2">
+    <div class="aurora" id="aur2"><i></i><i></i><i></i><i></i></div>
+    <div class="status"><span>19:05</span><span>5G · 58%</span></div>
+    <div class="page" style="padding-top:56px">
+      <div class="t-title">While you were away</div>
+      <div class="sect">Done</div>
+      <div class="card" id="replay">
+        <div class="t-ui w5">Summary of lora-kernel</div>
+        <div class="t-meta muted">Research agent · 4 steps</div>
+        <div class="steps" id="steps">
+          <div class="step"><span class="ck">✓</span><span>Finds the repository <span class="dot rem" title="remote"></span></span></div>
+          <div class="step"><span class="ck">✓</span><span>Reads the full README <span class="dot rem"></span></span></div>
+          <div class="step"><span class="ck">✓</span><span>Summarises memory and tools <span class="dot"></span></span></div>
+          <div class="step"><span class="ck">✓</span><span>Saves the note in the vault <span class="dot"></span></span></div>
+        </div>
+        <button class="pill" id="play" type="button">Replay</button>
+      </div>
+      <div class="sect">Suggestions</div>
+      <div class="task"><div class="tx"><span class="t-ui w5">12 notes without links</span><span class="t-meta muted">Maintenance · local</span></div><div class="ask"><button class="first" type="button">Dismiss</button><span class="opts"><button class="yes" type="button">Yes</button><button type="button" class="no">No</button></span></div></div>
+      <div class="task"><div class="tx"><span class="t-ui w5">Move meeting to 12:00</span><span class="t-meta muted">Calendar · local</span></div><div class="ask"><button class="first" type="button">Dismiss</button><span class="opts"><button class="yes" type="button">Yes</button><button type="button" class="no">No</button></span></div></div>
+      <div class="t-ui muted" id="empty2" style="text-align:center;margin-top:24px" hidden>All up to date. The agents keep working.</div>
+    </div>
+  </div></div></div>
+  <div class="about">
+    <h2 class="t-title">The agents work, you see the result</h2>
+    <p class="fg2">It is the third kind of living together: you do not talk to anything, you come back and things are done. Each step says whether a local model (green dot) or a remote one (blue dot) did it.</p>
+    <ul>
+      <li><span class="w5">AgentReplay</span>: you can see what the agent did step by step, without trusting it blindly.</li>
+      <li>Dismiss asks in its own spot: the button opens into "Are you sure?" and the row folds away when you confirm.</li>
+      <li>The agents suggest; nothing is applied without your decision.</li>
+    </ul>
+    <div class="try"><div class="lbl">Try it</div><p class="t-ui fg2" style="margin:0">Tap "Replay" and watch the aurora. Then dismiss a suggestion.</p></div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="scene" id="s3">
+  <div class="col"><div class="phone"><div class="screen" id="scr3">
+    <div class="status"><span>12:20</span><span>5G · 80%</span></div>
+    <div class="page" style="padding-top:56px">
+      <div class="t-title">The route of a request</div>
+      <div class="t-ui fg2" style="margin-bottom:12px">Each step is done by a specific model.</div>
+      <div class="seg" id="rsegs" role="group" aria-label="Request">
+        <span class="thumb"></span>
+        <button type="button" aria-pressed="true" data-r="0">My class</button>
+        <button type="button" aria-pressed="false" data-r="1">Pablo</button>
+        <button type="button" aria-pressed="false" data-r="2">Report</button>
+      </div>
+      <div class="route" id="route"></div>
+      <div class="spec"><span>router</span><span>calendar</span><span>messages</span><span>memory</span><span>interface</span><span>verifier</span></div>
+    </div>
+  </div></div></div>
+  <div class="about">
+    <h2 class="t-title">Many small models, each doing its own thing</h2>
+    <p class="fg2">A router sends each request to the right specialist. Simple things stay local. Unclear ones go up to a big model. It is the idea behind lora-kernel: small adapters on top of a base model.</p>
+    <ul>
+      <li>Router: a small model that sorts things out. If it doubts, it goes up.</li>
+      <li>Interface: OUI-1 builds things from the elastic-ui parts.</li>
+      <li>Verifier: checks that what was said matches what was done. The data boundaries are set by DBP, with fixed rules.</li>
+    </ul>
+    <div class="try"><div class="lbl">Try it</div><p class="t-ui fg2" style="margin:0">Switch the request and notice which steps stay local and which go up.</p></div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="scene" id="s4">
+  <div class="col"><div class="phone"><div class="screen" id="scr4">
+    <div class="aurora on" id="aur4"><i></i><i></i><i></i><i></i></div>
+    <div class="status"><span>10:03</span><span>5G · 77%</span></div>
+    <div class="page" style="padding-top:56px">
+      <div class="t-ui muted">You</div>
+      <div class="t-copy">What time is my next deadline?</div>
+      <div class="answer" id="ans"></div>
+      <div class="cite" id="cite"></div>
+      <div class="noteh">Entregas/Proyecto_DAM.md</div>
+      <label class="t-ui fg2" for="due" style="margin-bottom:4px">due_date</label>
+      <input class="field" id="due" value="Friday, October 16">
+      <label class="t-ui fg2" for="hora" style="margin:12px 0 4px">time</label>
+      <input class="field" id="hora" value="23:59">
+      <p class="t-meta muted" style="margin-top:12px">Edit the note and the answer changes without retraining anything.</p>
+    </div>
+  </div></div></div>
+  <div class="about">
+    <h2 class="t-title">The memory is your notes, not the weights</h2>
+    <p class="fg2">The model learns to open the right note, not to remember data. You change the text and the answer changes. Each answer says which note it comes from.</p>
+    <ul>
+      <li>Fits your vault: linked Markdown notes, with frontmatter.</li>
+      <li>You can review and correct what the system knows.</li>
+      <li>Nothing stays trapped inside a model.</li>
+    </ul>
+    <div class="try"><div class="lbl">Try it</div><p class="t-ui fg2" style="margin:0">Change the date or the time and watch the answer rewrite itself.</p></div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="scene" id="s5">
+  <div class="col"><div class="phone"><div class="screen" id="scr5">
+    <div class="aurora" id="aur5"><i></i><i></i><i></i><i></i></div>
+    <div class="status"><span>21:40</span><span>5G · 44%</span></div>
+    <div class="page" style="padding-top:56px">
+      <div class="t-title">The system learns</div>
+      <div class="card" style="margin-top:10px">
+        <div class="t-ui w5">You note down the training by hand</div>
+        <div class="t-meta muted">5 times in 12 days · the background agent has seen it</div>
+      </div>
+      <div class="sect">What to create</div>
+      <div class="seg" id="tsegs" role="group" aria-label="Type">
+        <span class="thumb"></span>
+        <button type="button" aria-pressed="true" data-t="skill">Skill</button>
+        <button type="button" aria-pressed="false" data-t="agent">Agent</button>
+        <button type="button" aria-pressed="false" data-t="app">App</button>
+        <button type="button" aria-pressed="false" data-t="adapter">Adapter</button>
+      </div>
+      <div id="prev" style="margin-top:14px; min-height:112px"></div>
+      <div class="sect">How much the system decides</div>
+      <div class="seg" id="asegs" role="group" aria-label="Autonomy">
+        <span class="thumb"></span>
+        <button type="button" aria-pressed="true" data-a="sugerir">Suggest</button>
+        <button type="button" aria-pressed="false" data-a="hacer">Do it</button>
+      </div>
+      <div id="res" style="margin-top:14px"></div>
+    </div>
+  </div></div></div>
+  <div class="about">
+    <h2 class="t-title">Skill, agent, app or adapter</h2>
+    <p class="fg2">When the system sees something repetitive, it can create things of different sizes. For each type you decide whether it only suggests or does it itself.</p>
+    <ul>
+      <li><span class="w5">Skill:</span> a procedure in your vault. It is created in an instant and you can read and edit it.</li>
+      <li><span class="w5">Agent:</span> a small, specific one, with its data in its own compartment.</li>
+      <li><span class="w5">App:</span> a template filled in with your components, next to your apps.</li>
+      <li><span class="w5">Adapter:</span> a LoRA that learns your way of doing something. It is the most expensive, so it has to pass a test before it activates, even in "Do it" mode.</li>
+    </ul>
+    <p class="fg2">Even if the system does it on its own, it always tells you and lets you undo.</p>
+    <div class="try"><div class="lbl">Try it</div><p class="t-ui fg2" style="margin:0">Switch the type and the autonomy. Notice what happens with "Do it" on the adapter.</p></div>
+  </div>
+</section>
+
+<footer>Mockup of ideas, 14/10/2026. Times, tasks and steps are examples.</footer>
+</div>
+
+<script>
+(function () {
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var EASE = 'cubic-bezier(.2,.8,.2,1)';
+
+  /* theme */
+  var root = document.documentElement;
+  try { var sv = localStorage.getItem('osa-theme'); if (sv) root.setAttribute('data-theme', sv); } catch (e) {}
+  $('#theme').addEventListener('click', function () {
+    var dark = root.getAttribute('data-theme') === 'dark' || (!root.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
+    var t = dark ? 'light' : 'dark'; root.setAttribute('data-theme', t);
+    try { localStorage.setItem('osa-theme', t); } catch (e) {}
+  });
+
+  /* tabs with a travelling indicator */
+  var tabs = $$('#tabs button'), ind = $('#ind');
+  function moveInd() { var b = $('#tabs button[aria-selected="true"]'); ind.style.left = b.offsetLeft + 'px'; ind.style.width = b.offsetWidth + 'px'; }
+  function show(id) {
+    tabs.forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.s === id)); });
+    $$('.scene').forEach(function (s) { s.classList.toggle('on', s.id === id); });
+    moveInd(); initSeg('isegs'); initSeg('rsegs'); initSeg('tsegs'); initSeg('asegs');
+    try { sessionStorage.setItem('osa-tab', id); } catch (e) {}
+  }
+  tabs.forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.s); }); });
+  window.addEventListener('resize', function () { moveInd(); initSeg('isegs'); initSeg('rsegs'); initSeg('tsegs'); initSeg('asegs'); });
+
+  /* segmented selector with a travelling thumb */
+  function initSeg(id) {
+    var seg = document.getElementById(id), th = $('.thumb', seg), b = $('button[aria-pressed="true"]', seg);
+    if (!b || !seg.offsetWidth) return;
+    th.style.left = b.offsetLeft + 'px'; th.style.width = b.offsetWidth + 'px';
+  }
+  function seg(id, cb) {
+    var el = document.getElementById(id);
+    el.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      $$('button', el).forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      initSeg(id); cb(b);
+    });
+  }
+
+  /* morph: the real size of the box travels from the button to the panel */
+  function Morph(screen, trigger, box, o) {
+    var isOpen = false, busy = false, mc = $('.mc', box);
+    function rel(el) { var s = screen.getBoundingClientRect(), r = el.getBoundingClientRect(); return { top: r.top - s.top, left: r.left - s.left, width: r.width, height: r.height }; }
+    function put(r, rad) { box.style.top = r.top + 'px'; box.style.left = r.left + 'px'; box.style.width = r.width + 'px'; box.style.height = r.height + 'px'; box.style.borderRadius = rad + 'px'; }
+    function tr(ms) { var t = 'top ' + ms + 'ms ' + EASE + ',left ' + ms + 'ms ' + EASE + ',width ' + ms + 'ms ' + EASE + ',height ' + ms + 'ms ' + EASE + ',border-radius ' + ms + 'ms ' + EASE; box.style.transition = reduce ? 'none' : t; }
+    var self = {
+      get isOpen() { return isOpen; },
+      open: function () {
+        if (isOpen || busy) return; busy = true;
+        if (o.before) o.before();
+        var from = rel(trigger), to = o.target();
+        mc.style.width = to.width + 'px'; mc.style.height = to.height + 'px';
+        box.style.transition = 'none'; put(from, o.fromRadius); box.hidden = false; box.classList.remove('show');
+        void box.offsetWidth; trigger.style.visibility = 'hidden';
+        tr(500); put(to, o.toRadius);
+        setTimeout(function () { box.classList.add('show'); }, reduce ? 0 : 250);
+        setTimeout(function () { isOpen = true; busy = false; if (o.after) o.after(); }, reduce ? 0 : 520);
+      },
+      close: function () {
+        if (!isOpen || busy) return; busy = true; box.classList.remove('show');
+        var from = rel(trigger);
+        setTimeout(function () { tr(300); put(from, o.fromRadius); }, reduce ? 0 : 120);
+        setTimeout(function () { box.hidden = true; trigger.style.visibility = 'visible'; isOpen = false; busy = false; if (o.closed) o.closed(); }, reduce ? 0 : 440);
+      }
+    };
+    box.addEventListener('click', function (e) { var a = e.target.closest('[data-act]'); if (!a) return; if (o.act && o.act(a.dataset.act) === false) return; self.close(); });
+    return self;
+  }
+
+  /* ---------- scene 1 ---------- */
+  var scr1 = $('#scr1'), W = function () { return scr1.clientWidth; }, H = function () { return scr1.clientHeight; };
+  var island = $('#island'), istate = 'rain', tmr = null, secs = 24 * 60 + 10;
+  var IS = {
+    rain: { w: 140, l: 'Rain · 17:00', r: '' },
+    timer: { w: 150, l: 'Strivon', r: '24:10' },
+    agent: { w: 176, l: 'Researching', r: '3/5' }
+  };
+  var DET = {
+    rain: '<h3>Rain at 17:00</h3><p>You leave class at 16:30. Better take a jacket.</p><div class="btns"><button class="pill" type="button" data-act="close">Got it</button></div>',
+    timer: '<h3>Strivon block</h3><p>You are 24:10 into 90 minutes. Notifications silenced until 11:00.</p><div class="btns"><button class="pill" type="button" data-act="close">Keep going</button><button class="pill soft" type="button" data-act="rain">Stop</button></div>',
+    agent: '<h3>Summary of lora-kernel</h3><p>3 of 5 steps. Now reading the README. The result will go to your vault and to the "While you were away" tray.</p><div class="btns"><button class="pill" type="button" data-act="close">OK</button></div>'
+  };
+  function fmt(s) { var m = Math.floor(s / 60), x = s % 60; return m + ':' + (x < 10 ? '0' : '') + x; }
+  function setIsland(k, instant) {
+    if (!IS[k]) return; istate = k; var d = IS[k];
+    var l = $('.l', island), r = $('.r', island);
+    clearInterval(tmr);
+    l.classList.add('swap'); r.classList.add('swap');
+    island.style.width = d.w + 'px';
+    setTimeout(function () {
+      l.textContent = d.l; r.textContent = (k === 'timer') ? fmt(secs) : d.r;
+      if (k === 'agent') r.innerHTML = '<span class="bar"><i></i></span>';
+      l.classList.remove('swap'); r.classList.remove('swap');
+    }, instant ? 0 : 150);
+    $('#aur1').classList.toggle('on', k === 'agent');
+    if (k === 'timer') tmr = setInterval(function () { secs++; $('.r', island).textContent = fmt(secs); }, 1000);
+    $$('#isegs button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.i === k)); }); initSeg('isegs');
+  }
+  island.style.width = IS.rain.w + 'px';
+  var openNow = null;
+  function guard(m) { return function () { if (openNow && openNow !== m && openNow.isOpen) openNow.close(); openNow = m; }; }
+  var mIsland = Morph(scr1, island, $('#mIsland'), {
+    fromRadius: 17, toRadius: 28, target: function () { return { top: 10, left: 14, width: W() - 28, height: 170 }; },
+    before: function () { $('#mcIsland').innerHTML = DET[istate]; island.style.visibility = 'hidden'; guard(mIsland)(); },
+    closed: function () { island.style.visibility = 'visible'; },
+    act: function (a) { if (a === 'rain') setIsland('rain'); }
+  });
+  var mA = Morph(scr1, $('#cA'), $('#mA'), {
+    fromRadius: 18, toRadius: 28, target: function () { return { top: 70, left: 12, width: W() - 24, height: 230 }; }, before: null,
+    act: function (a) { if (a === 'start') { setTimeout(function () { setIsland('timer'); }, 400); } }
+  });
+  var mB = Morph(scr1, $('#cB'), $('#mB'), { fromRadius: 18, toRadius: 28, target: function () { return { top: 70, left: 12, width: W() - 24, height: 250 }; } });
+  var mChat = Morph(scr1, $('#bar1'), $('#mChat'), {
+    fromRadius: 26, toRadius: 30, target: function () { return { top: 50, left: 8, width: W() - 16, height: H() - 62 }; },
+    after: function () { $('#aur1').classList.add('on'); resetChat(); },
+    closed: function () { $('#aur1').classList.toggle('on', istate === 'agent'); }
+  });
+  $('#island').addEventListener('click', function () { if (mIsland.isOpen) return; closeOthers(mIsland); mIsland.open(); });
+  $('#cA').addEventListener('click', function () { closeOthers(mA); mA.open(); });
+  $('#cB').addEventListener('click', function () { closeOthers(mB); mB.open(); });
+  $('#bar1').addEventListener('click', function () { closeOthers(mChat); mChat.open(); });
+  function closeOthers(m) { [mIsland, mA, mB, mChat].forEach(function (x) { if (x !== m && x.isOpen) x.close(); }); }
+  seg('isegs', function (b) { setIsland(b.dataset.i); });
+
+  /* chat */
+  var msgs = $('#msgs'), sent = false;
+  function add(html, cls) { var d = document.createElement('div'); d.className = 'm ' + cls; d.innerHTML = html; msgs.appendChild(d); void d.offsetWidth; d.classList.add('in'); return d; }
+  function resetChat() { msgs.innerHTML = ''; sent = false; var g = $('#go'); g.classList.remove('done'); g.textContent = '↑'; $('#q').value = 'Plan my afternoon and tell Pablo I will be late'; $('#q').disabled = false; }
+  $('#go').addEventListener('click', function () {
+    var q = $('#q'), g = $('#go');
+    if (sent) { return; } sent = true;
+    var txt = q.value.trim() || 'Plan my afternoon'; q.value = ''; q.disabled = true;
+    add(txt.replace(/</g, '&lt;'), 'user');
+    setTimeout(function () { add('<div class="lbl"><span class="dot"></span>router → calendar and messages · local</div>', 'ai'); $('#aur1').classList.add('on'); }, 600);
+    setTimeout(function () {
+      add('<div class="lbl">Afternoon plan</div><div class="slots"><div class="slot"><b>17:00</b>Boxing</div><div class="slot"><b>18:30</b>Dinner</div><div class="slot"><b>20:00</b>Strivon, 90 min</div></div>', 'ai');
+    }, 1300);
+    setTimeout(function () {
+      var d = add('<div class="lbl">Message for Pablo · draft</div><textarea class="field" rows="2" aria-label="Message for Pablo">I will be about 20 min late, sorry. Start without me.</textarea><div class="btns" style="margin:0"><button class="pill" type="button" id="conf">Confirm and send</button></div>', 'ai');
+      $('#conf', d).addEventListener('click', function () {
+        this.textContent = 'Sent'; this.disabled = true; $('textarea', d).readOnly = true;
+        var u = document.createElement('div'); u.className = 'lbl'; u.textContent = 'You can undo for 10 s'; d.appendChild(u);
+      });
+    }, 2100);
+  });
+
+  /* ---------- scene 2 ---------- */
+  var playing = false;
+  $('#play').addEventListener('click', function () {
+    if (playing) return; playing = true; var b = this; b.textContent = 'Playing';
+    var st = $$('#steps .step'); st.forEach(function (s) { s.classList.remove('in'); });
+    $('#aur2').classList.add('on');
+    st.forEach(function (s, i) { setTimeout(function () { s.classList.add('in'); }, (reduce ? 0 : 700) * (i + 1)); });
+    setTimeout(function () { playing = false; b.textContent = 'Replay'; $('#aur2').classList.remove('on'); }, (reduce ? 0 : 700) * (st.length + 1) + 300);
+  });
+  $$('#s2 .task').forEach(function (t) {
+    var ask = $('.ask', t);
+    $('.first', ask).addEventListener('click', function () { ask.classList.toggle('open'); });
+    $('.no', ask).addEventListener('click', function () { ask.classList.remove('open'); });
+    $('.yes', ask).addEventListener('click', function () {
+      t.classList.add('gone');
+      setTimeout(function () { t.remove(); if (!$('#s2 .task')) $('#empty2').hidden = false; }, 400);
+    });
+  });
+
+  /* ---------- scene 3 ---------- */
+  var R = [
+    [['router', 'simple query, goes to calendar', 0], ['calendar', 'reads the calendar', 0], ['verifier', 'matches the event', 0], ['interface', 'data template, no generation', 0]],
+    [['router', 'messaging with context', 0], ['memory', 'opens Pablo\'s note', 0], ['messages', 'writes the draft', 0], ['verifier', 'asks for your confirmation', 0]],
+    [['router', 'not clear, goes up', 1], ['big model', 'splits into tasks', 1], ['memory', 'opens three notes', 0], ['interface', 'OUI-1 generates the view', 1], ['verifier', 'cites the sources', 0]]
+  ];
+  function route(i) {
+    var el = $('#route'); el.innerHTML = '';
+    R[i].forEach(function (s, k) {
+      var d = document.createElement('div'); d.className = 'hop'; d.style.animationDelay = (reduce ? 0 : k * 110) + 'ms';
+      d.innerHTML = '<span class="dot' + (s[2] ? ' rem' : '') + '"></span><div><b></b><span></span></div>';
+      $('b', d).textContent = s[0] + (s[2] ? ' · remote' : ' · local'); $('span:last-child', d).textContent = s[1];
+      el.appendChild(d);
+    });
+  }
+  seg('rsegs', function (b) { route(+b.dataset.r); });
+  route(0);
+
+  /* ---------- scene 4 ---------- */
+  var due = $('#due'), hora = $('#hora'), ans = $('#ans'), cite = $('#cite'), tm = null;
+  function memo(first) {
+    var t = 'Your next deadline is on ' + (due.value.trim() || '(empty)') + ' at ' + (hora.value.trim() || '(empty)') + '.';
+    if (first) { ans.textContent = t; cite.textContent = 'Source: Entregas/Proyecto_DAM.md, fields due_date and time.'; return; }
+    ans.classList.add('swap'); clearTimeout(tm);
+    tm = setTimeout(function () { ans.textContent = t; ans.classList.remove('swap'); }, reduce ? 0 : 220);
+  }
+  due.addEventListener('input', function () { memo(false); }); hora.addEventListener('input', function () { memo(false); }); memo(true);
+
+  /* ---------- scene 5 ---------- */
+  var TY = {
+    skill: { n: 'Skill "log training"', d: 'A procedure in your vault. The agent follows it every time you say "I trained".', c: 'Created in an instant. It is a file you can read and edit.', done: 'Skill created in your vault.' },
+    agent: { n: 'Agent "training"', d: 'A small one that asks only what it needs, logs the session and warns you if you break the streak.', c: 'It runs locally. Its data stays in the "fitness" compartment.', done: 'Agent active locally.' },
+    app: { n: 'App "Training"', d: 'A logging template with your components: date, exercise, sets and streak.', c: 'It shows up next to your apps. It does not see messages or contacts.', done: 'App added next to the others.' },
+    adapter: { n: 'Adapter "training"', d: 'A small LoRA that learns how you describe your sessions.', c: 'It needs about 40 examples and to pass a test before it activates.', done: 'Passed the test (31 of 32). Activated.' }
+  };
+  var AUTO = { skill: 'hacer', agent: 'sugerir', app: 'sugerir', adapter: 'sugerir' }, cur = 'skill', made = {};
+  function renderT() {
+    var t = TY[cur], p = $('#prev');
+    p.style.opacity = 0; p.style.filter = 'blur(5px)';
+    setTimeout(function () {
+      p.innerHTML = '<div class="t-ui w5"></div><div class="t-ui fg2" style="margin-top:2px"></div><div class="t-meta muted" style="margin-top:8px"></div>';
+      p.children[0].textContent = t.n; p.children[1].textContent = t.d; p.children[2].textContent = t.c;
+      p.style.transition = 'opacity .3s, filter .35s'; p.style.opacity = 1; p.style.filter = 'none';
+    }, reduce ? 0 : 160);
+    $$('#asegs button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.a === AUTO[cur])); }); initSeg('asegs');
+    renderR(); $('#aur5').classList.toggle('on', AUTO[cur] === 'hacer' && !made[cur]);
+  }
+  function renderR() {
+    var r = $('#res'), t = TY[cur]; r.innerHTML = '';
+    if (made[cur]) {
+      r.innerHTML = '<div class="t-ui" style="color:var(--ok)" id="rd"></div><div class="btns"><button class="pill soft" type="button" id="undo">Undo</button></div>';
+      $('#rd').textContent = t.done; $('#undo').addEventListener('click', function () { made[cur] = false; renderR(); });
+    } else if (AUTO[cur] === 'hacer') {
+      made[cur] = true; renderR();
+      var u = document.createElement('div'); u.className = 't-meta muted'; u.style.marginTop = '8px'; u.textContent = 'The system did it without asking. You can undo it.'; r.appendChild(u);
+    } else {
+      r.innerHTML = '<div class="btns"><button class="pill" type="button" id="ok5">Approve and create</button><button class="pill soft" type="button" id="no5">Not now</button></div>';
+      $('#ok5').addEventListener('click', function () { made[cur] = true; renderR(); });
+    }
+  }
+  seg('tsegs', function (b) { cur = b.dataset.t; renderT(); });
+  seg('asegs', function (b) { AUTO[cur] = b.dataset.a; renderT(); });
+  renderT();
+
+  /* start-up */
+  setIsland('rain', true);
+  try { var tb = sessionStorage.getItem('osa-tab'); if (tb && document.getElementById(tb)) show(tb); else show('s1'); } catch (e) { show('s1'); }
+  window.addEventListener('load', function () { moveInd(); initSeg('isegs'); initSeg('rsegs'); initSeg('tsegs'); initSeg('asegs'); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { moveInd(); initSeg('isegs'); initSeg('rsegs'); initSeg('tsegs'); initSeg('asegs'); });
+})();
+</script>
+</body>
+</html>

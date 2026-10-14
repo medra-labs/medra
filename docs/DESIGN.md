@@ -32,4 +32,4 @@ This look is the default for Medra, designed for the product. Anyone can change 
 
 ## Where to see it
 
-`05_Mockups.html` in the notes vault has five interactive scenes in this style. It is not in this repo yet.
+`docs/mockups/index.html` has five interactive scenes in this style. Open it in a browser. It is sample data only, not the product.
