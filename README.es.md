@@ -1,25 +1,25 @@
-<p align="center">
+<p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg" />
     <img src="assets/logo.svg" alt="Medra" width="104">
   </picture>
 </p>
 
-<h1 align="center">Medra</h1>
+<h1>Medra</h1>
 
-<p align="center">
+<p>
   <strong>¿Cómo funcionaría un sistema operativo si las personas y la IA estuvieran hechas para convivir?</strong>
 </p>
 
-<p align="center">
+<p>
   Una pregunta abierta, explorada construyéndola.
 </p>
 
-<p align="center">
+<p>
   <a href="docs/VISION.md"><img src="https://img.shields.io/badge/Docs-Read-7c5cf0?style=flat-square&logo=readthedocs&logoColor=white" alt="Documentación de Medra"></a>
 </p>
 
-<p align="center">
+<p>
   <a href="README.md">English</a>
 </p>
 
