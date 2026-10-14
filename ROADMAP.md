@@ -11,4 +11,14 @@ Provisional. Nothing is scheduled. Each step should leave something that works o
 7. **The system makes things.** Skills, agents, mini-apps and adapters created from repeated habits, with suggest or act set per kind.
 8. **Deeper system access.** Only if the launcher turns out not to be enough.
 
+## Along the way
+
+Things that will come alongside the steps, without a fixed place in the order:
+
+- **Landing page.** One page with the question, the mockups and this roadmap.
+- **Hero image or short clip for the README,** once something runs and there is something to show.
+- **Name and domain check** before any public launch.
+- **License,** decided when the repository opens.
+- **Spanish versions** of the public pages, as with the README.
+
 Open questions are tracked in `docs/DECISIONS.md`.
