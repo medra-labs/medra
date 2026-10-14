@@ -3,7 +3,7 @@
 Provisional. Nothing is scheduled. Each step should leave something that works on its own.
 
 1. **Ideas and docs.** Vision, decisions, design language. In progress.
-2. **Shell.** An Android launcher that renders a web client, with the apps still reachable underneath.
+2. **Shell.** An Android launcher that renders a web client, with the apps still reachable underneath. It starts once there is a test phone to run it on.
 3. **Client.** The web interface built with elastic-ui parts, with a home, a chat and cards that open in place.
 4. **First agent.** One agent with one tool and memory kept as Markdown notes, answering through the client.
 5. **Specialists.** A router and small specialist models, each for one job.
@@ -15,6 +15,7 @@ Provisional. Nothing is scheduled. Each step should leave something that works o
 
 Things that will come alongside the steps, without a fixed place in the order:
 
+- **A test phone.** A used Pixel to live with the launcher day to day. The app work starts once it is in hand, so each step can be seen on a real device.
 - **Landing page.** One page with the question, the mockups and this roadmap.
 - **Hero image or short clip for the README,** once something runs and there is something to show.
 - **Name and domain check** before any public launch.
