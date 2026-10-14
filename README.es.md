@@ -8,11 +8,11 @@
 <h1 align="center">Medra</h1>
 
 <p align="center">
-  <strong>Medra es una capa operativa nativa de agentes para móviles, donde modelos específicos, Gen UI y memoria trabajan junto a las apps que ya usas.</strong>
+  <strong>¿Cómo funcionaría un sistema operativo si las personas y la IA estuvieran hechas para convivir?</strong>
 </p>
 
 <p align="center">
-  Pensado para todo el mundo. Todo en él se puede configurar.
+  Una pregunta abierta, explorada construyéndola.
 </p>
 
 <p align="center">
@@ -25,22 +25,23 @@
 
 ## ¿Qué es Medra?
 
-La mayoría de los móviles te piden que aprendas cada app y que la abras tú. Los asistentes de IA suelen llegar como una ventana de chat encima, y el móvil sigue igual. Medra parte del otro lado. Las apps se quedan donde están. Por encima, una capa de agentes pequeños con memoria decide qué ponerte delante: un aviso de que lloverá a las cinco, un bloque de tiempo para empezar con el proyecto que dejaste abierto, el resultado de una tarea que un agente terminó mientras no estabas. El chat es una forma de entrar. Tú eliges cuánto hace cada agente por su cuenta, desde solo sugerir hasta actuar.
+Medra explora una pregunta: ¿cómo es un sistema operativo cuando las personas y la IA están hechas para convivir? Las apps que ya usas se quedan donde están. A su alrededor, agentes con memoria propia te ayudan con lo que estás haciendo: te avisan de que lloverá a las cinco, te buscan una hora para empezar el proyecto que dejaste abierto o te tienen lista una tarea cuando vuelves. Tú decides cuánto hace cada uno por su cuenta, desde solo sugerir hasta actuar.
 
-Empieza en Android. Las ideas no dependen de una sola plataforma, así que otras pueden venir después.
+Está diseñado desde abajo como sistema operativo. El primer paso es un launcher en Android, y las ideas no dependen de una sola plataforma.
+
+Pensado para todo el mundo. Todo en él se puede configurar.
 
 El nombre viene de la palabra gallega *medrar*, crecer. Una persona y sus agentes mejoran juntos.
 
 ## Cómo funciona
 
-| En vez de | Medra hace |
+| Pieza | Qué hace |
 |---|---|
-| Un modelo grande para todo | Un router y modelos específicos, uno para cada tarea |
-| Memoria encerrada en un modelo | Notas en Markdown. Editar una nota cambia la respuesta, sin reentrenar |
-| Reglas escritas en un prompt | Reglas fijas que deciden qué datos pueden pasar entre agentes |
-| Apps sustituidas por un chat | Las apps se quedan. Los agentes añaden una capa encima |
-| Pantallas dibujadas de antemano | Gen UI construida con un conjunto fijo de piezas |
-| Un mismo aspecto para todos | Un aspecto por defecto que cualquiera puede cambiar con tokens |
+| Modelos | Un router y modelos específicos, uno para cada tarea |
+| Memoria | Notas en Markdown. Editar una nota cambia la respuesta, sin reentrenar |
+| Interfaz | Gen UI construida con un conjunto fijo de piezas |
+| Apps | Se quedan. Los agentes trabajan a su lado |
+| Aspecto | Un aspecto por defecto que cualquiera puede cambiar con tokens |
 
 Los modelos específicos pueden ser adaptadores LoRA pequeños sobre un modelo base compartido. Cubren muchas tareas: enrutar, clasificar, vigilar señales, recuperar memoria, gestionar mensajes y calendario, y escribir interfaces. Un modelo pequeño siempre activo puede despertar a los más grandes solo cuando hace falta.
 
@@ -76,7 +77,6 @@ Los documentos están en inglés.
 Medra es independiente de estos proyectos y todavía no depende de ellos.
 
 - [elastic-ui](https://github.com/JoseEstevez520/elastic-ui) es el lenguaje de diseño detrás del aspecto por defecto.
-- [DBP](https://github.com/JoseEstevez520/DBP) es el protocolo de fronteras de datos en el que se apoya la idea.
 - [lora-kernel](https://github.com/EvolvingAgentsLabs/lora-kernel) es un proyecto ajeno cuyo enfoque de memoria y herramientas sigue Medra.
 
 ## Licencia

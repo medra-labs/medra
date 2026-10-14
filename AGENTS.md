@@ -8,3 +8,4 @@ Working conventions for this repository.
 - The backend in `services/` is new. Nothing from earlier personal projects is reused unless a decision in `docs/DECISIONS.md` says so.
 - Check whether something already exists (repo, packages, GitHub) before writing new code or adding a dependency.
 - Record decisions in `docs/DECISIONS.md` when they are made, with the reason.
+- Write in the voice described in `docs/VOICE.md`: direct, curious, respectful, and never belittling anything.

@@ -8,11 +8,11 @@
 <h1 align="center">Medra</h1>
 
 <p align="center">
-  <strong>Medra is an agent-native operating layer for phones, where specific models, generative UI and memory work next to the apps you already use.</strong>
+  <strong>How would an operating system work if people and AI were meant to live together?</strong>
 </p>
 
 <p align="center">
-  Designed for everyone. Everything in it can be configured.
+  An open question, explored by building one.
 </p>
 
 <p align="center">
@@ -25,22 +25,23 @@
 
 ## What is Medra?
 
-Most phones ask you to learn each app and open it yourself. AI assistants usually arrive as a chat window on top, and the phone stays the same. Medra starts from the other side. The apps stay where they are. Over them, a layer of small agents with memory decides what to put in front of you: a notice that it will rain at five, a block of time to start on the project you left open, the result of a task an agent finished while you were away. Chat is one way in. You choose how much each agent does on its own, from only suggesting to acting.
+Medra explores one question: what does an operating system look like when people and AI are meant to live together? The apps you already use stay where they are. Around them, agents with their own memory help with what you are doing: they tell you it will rain at five, find an hour to start the project you left open, or have a task done when you come back. You decide how much each one does on its own, from only suggesting to acting.
 
-It starts on Android. The ideas do not depend on one platform, so others can follow.
+It is designed from the ground up as an operating system. The first step is a launcher on Android, and the ideas do not depend on one platform.
+
+Designed for everyone. Everything in it can be configured.
 
 The name comes from the Galician word *medrar*, to grow. A person and their agents get better together.
 
 ## How it works
 
-| Instead of | Medra does |
+| Part | What it does |
 |---|---|
-| One large model for everything | A router and specific models, one for each job |
-| Memory locked inside a model | Plain Markdown notes. Editing a note changes the answer, with no retraining |
-| Rules written in a prompt | Fixed rules that decide what data may pass between agents |
-| Apps replaced by a chat | The apps stay. Agents add a layer on top |
-| Screens drawn in advance | Generative UI built from a fixed set of parts |
-| One look for everyone | A default look that anyone can change with tokens |
+| Models | A router and specific models, one for each job |
+| Memory | Plain Markdown notes. Editing a note changes the answer, with no retraining |
+| Interface | Generative UI built from a fixed set of parts |
+| Apps | They stay. Agents work alongside them |
+| Look | A default look that anyone can change with tokens |
 
 Specific models can be small LoRA adapters over a shared base model. They cover many jobs: routing, classifying, watching signals, retrieving memory, handling messages and calendar, and writing interfaces. A small model that is always on can wake larger ones only when needed.
 
@@ -74,7 +75,6 @@ JavaScript and TypeScript use pnpm workspaces. The Android app builds with Gradl
 Medra is separate from these projects and does not depend on them yet.
 
 - [elastic-ui](https://github.com/JoseEstevez520/elastic-ui) is the design language behind the default look.
-- [DBP](https://github.com/JoseEstevez520/DBP) is the data boundary protocol the idea draws on.
 - [lora-kernel](https://github.com/EvolvingAgentsLabs/lora-kernel) is an outside project whose approach to memory and tools Medra follows.
 
 ## License

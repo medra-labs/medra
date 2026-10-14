@@ -2,7 +2,7 @@
 
 ## What it is
 
-A normal phone with a living layer on top. It starts on Android, and the ideas do not depend on one platform. The apps keep working as they do today. Above them, agents with memory do things for you and decide what to put in front of you at each moment. The AI is part of the system, not a chat window laid over it.
+A normal phone with a living layer on top. It starts on Android, and the ideas do not depend on one platform. The apps keep working as they do today. Above them, agents with memory do things for you and decide what to put in front of you at each moment. The AI is part of the system, and chat is one way in.
 
 ## Why
 
@@ -32,7 +32,6 @@ Which one carries the most weight is still open.
 - **Platform shell:** a launcher first, on Android, deeper system changes only if they turn out to be needed.
 - **Client:** web interface rendered inside the launcher, composed from elastic-ui parts.
 - **Agents and memory:** small specialist models behind a router, with memory kept as Markdown notes.
-- **Data boundaries:** fixed rules decide what may pass from one agent to another.
 
 ## The system learns
 
