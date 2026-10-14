@@ -8,11 +8,11 @@
 <h1 align="center">Medra</h1>
 
 <p align="center">
-  <strong>Medra convierte tu móvil en una capa viva donde agentes especialistas, memoria e interfaces generadas trabajan junto a las apps que ya usas.</strong>
+  <strong>Medra es una capa operativa nativa de agentes para móviles, donde modelos específicos, Gen UI y memoria trabajan junto a las apps que ya usas.</strong>
 </p>
 
 <p align="center">
-  Un proyecto personal, hecho primero para un solo usuario. Medra es un nombre de trabajo.
+  Pensado para todo el mundo. Todo en él se puede configurar.
 </p>
 
 <p align="center">
@@ -27,19 +27,22 @@
 
 La mayoría de los móviles te piden que aprendas cada app y que la abras tú. Los asistentes de IA suelen llegar como una ventana de chat encima, y el móvil sigue igual. Medra parte del otro lado. Las apps se quedan donde están. Por encima, una capa de agentes pequeños con memoria decide qué ponerte delante: un aviso de que lloverá a las cinco, un bloque de tiempo para empezar con el proyecto que dejaste abierto, el resultado de una tarea que un agente terminó mientras no estabas. El chat es una forma de entrar. Tú eliges cuánto hace cada agente por su cuenta, desde solo sugerir hasta actuar.
 
-El nombre viene de la palabra gallega *medrar*, crecer. La idea es una persona y sus agentes mejorando juntos.
+Empieza en Android. Las ideas no dependen de una sola plataforma, así que otras pueden venir después.
+
+El nombre viene de la palabra gallega *medrar*, crecer. Una persona y sus agentes mejoran juntos.
 
 ## Cómo funciona
 
 | En vez de | Medra hace |
 |---|---|
-| Un modelo grande para todo | Un router y modelos pequeños especialistas, uno para cada tarea |
+| Un modelo grande para todo | Un router y modelos específicos, uno para cada tarea |
 | Memoria encerrada en un modelo | Notas en Markdown. Editar una nota cambia la respuesta, sin reentrenar |
 | Reglas escritas en un prompt | Reglas fijas que deciden qué datos pueden pasar entre agentes |
 | Apps sustituidas por un chat | Las apps se quedan. Los agentes añaden una capa encima |
-| Un mismo aspecto para todos | Un aspecto por defecto hecho con piezas de elastic-ui, que cualquiera puede cambiar con tokens |
+| Pantallas dibujadas de antemano | Gen UI construida con un conjunto fijo de piezas |
+| Un mismo aspecto para todos | Un aspecto por defecto que cualquiera puede cambiar con tokens |
 
-Todo es opcional. Tú pones los límites y el sistema los hace cumplir. Cuando ve algo que repites a mano, puede sugerir una skill, un agente, una mini-app o un adaptador pequeño, o crearlo él mismo si lo permites.
+Los modelos específicos pueden ser adaptadores LoRA pequeños sobre un modelo base compartido. Cubren muchas tareas: enrutar, clasificar, vigilar señales, recuperar memoria, gestionar mensajes y calendario, y escribir interfaces. Un modelo pequeño siempre activo puede despertar a los más grandes solo cuando hace falta.
 
 ## Estado
 

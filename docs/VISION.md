@@ -2,7 +2,7 @@
 
 ## What it is
 
-A normal Android phone with a living layer on top. The apps keep working as they do today. Above them, agents with memory do things for you and decide what to put in front of you at each moment. The AI is part of the system, not a chat window laid over it.
+A normal phone with a living layer on top. It starts on Android, and the ideas do not depend on one platform. The apps keep working as they do today. Above them, agents with memory do things for you and decide what to put in front of you at each moment. The AI is part of the system, not a chat window laid over it.
 
 ## Why
 
@@ -15,7 +15,7 @@ A normal Android phone with a living layer on top. The apps keep working as they
 1. Apps stay. For simple, repeated tasks an app is the better interface.
 2. Chat with tools and generated interface pieces already works well. It stays.
 3. What is new is the system as a proactive surface: an agent chooses what to show based on context.
-4. Built for one user first. No generalizing early.
+4. Designed for everyone and built first by and for its author. Everything is configurable, including the look, through tokens.
 5. One specific model per job. This is a design choice as much as a cost one.
 6. The look comes from the elastic-ui design language: parts transform in place, motion explains the change, depth comes from tones, and few boxes.
 
@@ -29,7 +29,7 @@ Which one carries the most weight is still open.
 
 ## Layers
 
-- **Android shell:** a launcher first, deeper system changes only if they turn out to be needed.
+- **Platform shell:** a launcher first, on Android, deeper system changes only if they turn out to be needed.
 - **Client:** web interface rendered inside the launcher, composed from elastic-ui parts.
 - **Agents and memory:** small specialist models behind a router, with memory kept as Markdown notes.
 - **Data boundaries:** fixed rules decide what may pass from one agent to another.

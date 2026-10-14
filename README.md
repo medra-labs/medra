@@ -8,11 +8,11 @@
 <h1 align="center">Medra</h1>
 
 <p align="center">
-  <strong>Medra turns your phone into a living layer where specialist agents, memory and generated interfaces work next to the apps you already use.</strong>
+  <strong>Medra is an agent-native operating layer for phones, where specific models, generative UI and memory work next to the apps you already use.</strong>
 </p>
 
 <p align="center">
-  A personal project, built for one user first. Medra is a working name.
+  Designed for everyone. Everything in it can be configured.
 </p>
 
 <p align="center">
@@ -27,19 +27,22 @@
 
 Most phones ask you to learn each app and open it yourself. AI assistants usually arrive as a chat window on top, and the phone stays the same. Medra starts from the other side. The apps stay where they are. Over them, a layer of small agents with memory decides what to put in front of you: a notice that it will rain at five, a block of time to start on the project you left open, the result of a task an agent finished while you were away. Chat is one way in. You choose how much each agent does on its own, from only suggesting to acting.
 
-The name comes from the Galician word *medrar*, to grow. The idea is a person and their agents getting better together.
+It starts on Android. The ideas do not depend on one platform, so others can follow.
+
+The name comes from the Galician word *medrar*, to grow. A person and their agents get better together.
 
 ## How it works
 
 | Instead of | Medra does |
 |---|---|
-| One large model for everything | A router and small specialist models, one for each job |
+| One large model for everything | A router and specific models, one for each job |
 | Memory locked inside a model | Plain Markdown notes. Editing a note changes the answer, with no retraining |
 | Rules written in a prompt | Fixed rules that decide what data may pass between agents |
 | Apps replaced by a chat | The apps stay. Agents add a layer on top |
-| One look for everyone | A default look built from elastic-ui parts, which anyone can change with tokens |
+| Screens drawn in advance | Generative UI built from a fixed set of parts |
+| One look for everyone | A default look that anyone can change with tokens |
 
-Everything is optional. You set the limits and the system enforces them. When it sees something you repeat by hand, it can suggest a skill, an agent, a mini-app or a small adapter, or create it itself if you allow that.
+Specific models can be small LoRA adapters over a shared base model. They cover many jobs: routing, classifying, watching signals, retrieving memory, handling messages and calendar, and writing interfaces. A small model that is always on can wake larger ones only when needed.
 
 ## Status
 

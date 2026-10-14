@@ -6,11 +6,12 @@
 - The logo is two soft companions, a large one holding a small one, with a nearly circular silhouette and no eyes. Violet (`#7c5cf0` and a lighter tint, `#c4b5fa`), because blue is close to Curio's. Files are in `assets/`.
 - Conventional apps stay installed and reachable.
 - Chat with tools and generated interface pieces stays valid.
-- The project is for one user first.
+- The project is designed for everyone and built first by and for its author.
 - One specific model per job.
 - The visual language is elastic-ui, not the default OpenUI look.
 - Memory and tools follow the lora-kernel approach: facts live in Markdown notes, tools run outside the model with scoped permissions.
 - The backend is new. Nothing from earlier personal projects is reused.
+- Platform: it starts on Android. The ideas are not tied to one platform, and iOS or others may follow later.
 - Monorepo: pnpm workspaces for TypeScript, Gradle on its own for Android.
 - No license yet. The repo is private.
 
