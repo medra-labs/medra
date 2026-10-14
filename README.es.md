@@ -20,16 +20,17 @@
 </p>
 
 <p>
+  <a href="#ejecutarlo-en-local">Ejecutar en local</a> ·
   <a href="README.md">English</a>
 </p>
 
 ## ¿Qué es Medra?
 
-Medra explora una pregunta: ¿cómo es un sistema operativo cuando las personas y la IA están hechas para convivir? Las apps que ya usas se quedan donde están. A su alrededor, agentes con memoria propia te ayudan con lo que estás haciendo: te avisan de que lloverá a las cinco, te buscan una hora para empezar el proyecto que dejaste abierto o te tienen lista una tarea cuando vuelves. Tú decides cuánto hace cada uno por su cuenta, desde solo sugerir hasta actuar.
+Un sistema operativo se sitúa entre una persona y todo lo que puede hacer un dispositivo. Hoy esa relación se construye alrededor de las apps: cada una tiene sus pantallas y la persona se mueve entre ellas. La IA ya forma parte de la vida diaria, y eso plantea una pregunta nueva sobre cómo deben compartir ambos un dispositivo.
 
-Está diseñado desde abajo como sistema operativo. El primer paso es un launcher en Android, y las ideas no dependen de una sola plataforma.
+Medra explora esa pregunta. Las apps que ya usas se quedan donde están. A su alrededor, agentes con memoria propia te ayudan con lo que estás haciendo: te avisan de que lloverá a las cinco, te buscan una hora para empezar el proyecto que dejaste abierto o te tienen lista una tarea cuando vuelves. Tú decides cuánto hace cada uno por su cuenta, desde solo sugerir hasta actuar.
 
-Pensado para todo el mundo. Todo en él se puede configurar.
+Está diseñado desde abajo como sistema operativo. El primer paso es un launcher en Android, y las ideas no dependen de una sola plataforma. Está pensado para todo el mundo, y todo en él se puede configurar.
 
 El nombre viene de la palabra gallega *medrar*, crecer. Una persona y sus agentes mejoran juntos.
 
@@ -45,9 +46,30 @@ El nombre viene de la palabra gallega *medrar*, crecer. Una persona y sus agente
 
 Los modelos específicos pueden ser adaptadores LoRA pequeños sobre un modelo base compartido. Cubren muchas tareas: enrutar, clasificar, vigilar señales, recuperar memoria, gestionar mensajes y calendario, y escribir interfaces. Un modelo pequeño siempre activo puede despertar a los más grandes solo cuando hace falta.
 
-## Estado
+Cuando el sistema nota algo que repites a mano, puede sugerir una skill, un agente, una mini-app o un adaptador pequeño, o crearlo él mismo si lo permites. La persona pone los límites para cada tipo de cosa, y el sistema los respeta.
 
-> **Estado: fase de idea.** Nada de esto funciona todavía. Lo que existe es la estructura del repositorio, las notas de diseño y una maqueta interactiva que se abre en el navegador: [`docs/mockups/index.html`](docs/mockups/index.html).
+## Qué puedes hacer hoy
+
+- **Explorar las maquetas** en el navegador: cinco escenas interactivas que muestran cómo podrían verse y moverse el inicio, el chat, los resultados en segundo plano, los modelos especialistas y la memoria.
+- **Leer el diseño** en `docs/`: la visión, el lenguaje de diseño, las decisiones, las notas de investigación y el roadmap.
+
+> **Estado.** Nada funciona todavía. Las maquetas usan datos de ejemplo, y las carpetas de la app de Android, el cliente web y el backend están vacías.
+
+## Verlo
+
+### Las maquetas
+
+Cinco escenas con el aspecto de [elastic-ui](https://github.com/JoseEstevez520/elastic-ui). Un inicio vivo con un chat que crece desde su barra. Los resultados de agentes que trabajaron en segundo plano. Una petición que pasa por varios modelos específicos. Una memoria que sigue una nota editada. Y el sistema creando skills, agentes, apps y adaptadores, con la opción de sugerir o actuar para cada uno. Todo son datos de ejemplo.
+
+## Ejecutarlo en local
+
+Las maquetas no necesitan instalar nada. Abre el archivo en cualquier navegador:
+
+```bash
+xdg-open docs/mockups/index.html
+```
+
+En macOS, usa `open` en lugar de `xdg-open`.
 
 ## Estructura del repositorio
 
@@ -57,7 +79,7 @@ Los modelos específicos pueden ser adaptadores LoRA pequeños sobre un modelo b
 | `apps/web` | El cliente que muestra el launcher. Vacío por ahora. |
 | `packages` | Paquetes TypeScript compartidos. Vacío por ahora. |
 | `services` | Backend de agentes. El lenguaje sigue abierto. Vacío por ahora. |
-| `docs` | Visión, diseño, decisiones, notas de investigación y referencias. |
+| `docs` | Visión, diseño, decisiones, notas de investigación, referencias y las maquetas. |
 
 JavaScript y TypeScript usan pnpm workspaces. La app de Android se compila con Gradle por separado.
 
@@ -67,6 +89,7 @@ Los documentos están en inglés.
 
 - [Vision](docs/VISION.md): qué es Medra, por qué existe y qué deja fuera.
 - [Design language](docs/DESIGN.md): el aspecto y las reglas de movimiento.
+- [Voice](docs/VOICE.md): cómo escribe Medra sobre sí mismo.
 - [Decisions](docs/DECISIONS.md): lo decidido y lo que sigue abierto.
 - [Roadmap](ROADMAP.md): los pasos, en orden.
 - [Research notes](docs/RESEARCH.md): la primera sesión de ideas.

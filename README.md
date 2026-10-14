@@ -20,16 +20,17 @@
 </p>
 
 <p>
+  <a href="#run-it-locally">Run locally</a> ·
   <a href="README.es.md">Español</a>
 </p>
 
 ## What is Medra?
 
-Medra explores one question: what does an operating system look like when people and AI are meant to live together? The apps you already use stay where they are. Around them, agents with their own memory help with what you are doing: they tell you it will rain at five, find an hour to start the project you left open, or have a task done when you come back. You decide how much each one does on its own, from only suggesting to acting.
+An operating system sits between a person and everything a device can do. Today that relationship is built around apps: each one has its own screens, and the person moves between them. AI is now part of daily life, and that raises a new question about how the two should share a device.
 
-It is designed from the ground up as an operating system. The first step is a launcher on Android, and the ideas do not depend on one platform.
+Medra explores that question. The apps you already use stay where they are. Around them, agents with their own memory help with what you are doing: they tell you it will rain at five, find an hour to start the project you left open, or have a task done when you come back. You decide how much each one does on its own, from only suggesting to acting.
 
-Designed for everyone. Everything in it can be configured.
+It is designed from the ground up as an operating system. The first step is a launcher on Android, and the ideas do not depend on one platform. It is designed for everyone, and everything in it can be configured.
 
 The name comes from the Galician word *medrar*, to grow. A person and their agents get better together.
 
@@ -45,9 +46,30 @@ The name comes from the Galician word *medrar*, to grow. A person and their agen
 
 Specific models can be small LoRA adapters over a shared base model. They cover many jobs: routing, classifying, watching signals, retrieving memory, handling messages and calendar, and writing interfaces. A small model that is always on can wake larger ones only when needed.
 
-## Status
+When the system notices something you repeat by hand, it can suggest a skill, an agent, a mini-app or a small adapter, or create it itself if you allow that. The person sets the limits for each kind of thing, and the system keeps to them.
 
-> **Status: idea stage.** Nothing here runs yet. What exists is the repository layout, the design notes and an interactive mockup you can open in a browser: [`docs/mockups/index.html`](docs/mockups/index.html).
+## What you can do today
+
+- **Explore the mockups** in a browser: five interactive scenes that show how the home, the chat, the background results, the specialist models and the memory could look and move.
+- **Read the design** in `docs/`: the vision, the design language, the decisions, the research notes and the roadmap.
+
+> **Status.** Nothing runs yet. The mockups use sample data, and the folders for the Android app, the web client and the backend are empty.
+
+## See it
+
+### The mockups
+
+Five scenes in the look of [elastic-ui](https://github.com/JoseEstevez520/elastic-ui). A living home with a chat that grows out of its bar. The results of agents that worked in the background. A request routed across specific models. Memory that follows an edited note. And the system creating skills, agents, apps and adapters, with the choice to suggest or act for each. Everything is sample data.
+
+## Run it locally
+
+The mockups need nothing installed. Open the file in any browser:
+
+```bash
+xdg-open docs/mockups/index.html
+```
+
+On macOS, use `open` instead of `xdg-open`.
 
 ## Repository layout
 
@@ -57,7 +79,7 @@ Specific models can be small LoRA adapters over a shared base model. They cover 
 | `apps/web` | The client the launcher renders. Empty for now. |
 | `packages` | Shared TypeScript packages. Empty for now. |
 | `services` | Agent backend. Language still open. Empty for now. |
-| `docs` | Vision, design, decisions, research notes and references. |
+| `docs` | Vision, design, decisions, research notes, references and the mockups. |
 
 JavaScript and TypeScript use pnpm workspaces. The Android app builds with Gradle on its own.
 
@@ -65,6 +87,7 @@ JavaScript and TypeScript use pnpm workspaces. The Android app builds with Gradl
 
 - [Vision](docs/VISION.md): what Medra is, why it exists and what it leaves out.
 - [Design language](docs/DESIGN.md): the look and the motion rules.
+- [Voice](docs/VOICE.md): how Medra writes about itself.
 - [Decisions](docs/DECISIONS.md): what has been decided and what is still open.
 - [Roadmap](ROADMAP.md): the steps, in order.
 - [Research notes](docs/RESEARCH.md): the first thinking session.
