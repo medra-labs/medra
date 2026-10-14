@@ -40,4 +40,4 @@ When it notices something you repeat by hand, it can create a skill, an agent, a
 
 ## Out of scope at the start
 
-Training a base model, touching the Linux kernel, replacing installed apps, unlimited device access for agents, and personalization with adapters before it is shown to be needed.
+Training a base model, touching the Linux kernel, replacing installed apps, and personalization with adapters before it is shown to be needed. Everything is optional and the user sets the limits, including how much an agent may do on its own.

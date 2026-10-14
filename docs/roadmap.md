@@ -1,0 +1,14 @@
+# Roadmap
+
+Provisional. Nothing is scheduled. Each step should leave something that works on its own.
+
+1. **Ideas and docs.** Vision, decisions, design language. In progress.
+2. **Shell.** An Android launcher that renders a web client, with the apps still reachable underneath.
+3. **Client.** The web interface built with elastic-ui parts, with a home, a chat and cards that open in place.
+4. **First agent.** One agent with one tool and memory kept as Markdown notes, answering through the client.
+5. **Specialists.** A router and small specialist models, each for one job.
+6. **Proactive layer.** A small always-on watcher that wakes larger models when needed. Each step is optional.
+7. **The system makes things.** Skills, agents, mini-apps and adapters created from repeated habits, with suggest or act set per kind.
+8. **Deeper system access.** Only if the launcher turns out not to be enough.
+
+Open questions are tracked in `decisions.md`.
