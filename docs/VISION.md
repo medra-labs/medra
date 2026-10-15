@@ -18,6 +18,7 @@ A normal phone with a living layer on top. It starts on Android, and the ideas d
 4. Designed for everyone and built first by and for its author. Everything is configurable, including the look, through tokens.
 5. One specific model per job. This is a design choice as much as a cost one.
 6. The look comes from the elastic-ui design language: parts transform in place, motion explains the change, depth comes from tones, and few boxes.
+7. A model sits behind an interface, and where it runs is configuration. The same call can be answered by a small model on the phone, one on a PC or one from a paid API. The router picks by privacy, battery, connection, cost and quality, and the user can pin any task to one place.
 
 ## Three ways of living with agents
 
