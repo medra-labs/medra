@@ -2,6 +2,8 @@
 
 ## What it is
 
+Medra is an exploration of how people and agents live together on a device. The app, and the system if it comes to that, are ways of doing the exploration, not its definition.
+
 A normal phone with a living layer on top. It starts on Android, and the ideas do not depend on one platform. The apps keep working as they do today. Above them, agents with memory do things for you and decide what to put in front of you at each moment. The AI is part of the system, and chat is one way in.
 
 ## Why

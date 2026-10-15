@@ -30,7 +30,7 @@ Un sistema operativo se sitúa entre una persona y todo lo que puede hacer un di
 
 Medra explora esa pregunta. Las apps que ya usas se quedan donde están. A su alrededor, agentes con memoria propia te ayudan con lo que estás haciendo: te avisan de que lloverá a las cinco, te buscan una hora para empezar el proyecto que dejaste abierto o te tienen lista una tarea cuando vuelves. Tú decides cuánto hace cada uno por su cuenta, desde solo sugerir hasta actuar.
 
-Está diseñado desde abajo como sistema operativo. El primer paso es una app de Android que también puede ser tu pantalla de inicio, y las ideas no dependen de una sola plataforma. Está pensado para todo el mundo, y todo en él se puede configurar.
+Está diseñado desde abajo como sistema operativo. El primer paso es un launcher en Android, y las ideas no dependen de una sola plataforma. Está pensado para todo el mundo, y todo en él se puede configurar.
 
 El nombre viene de la palabra gallega *medrar*, crecer. Una persona y sus agentes mejoran juntos.
 

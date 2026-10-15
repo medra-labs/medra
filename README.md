@@ -30,7 +30,7 @@ An operating system sits between a person and everything a device can do. Today 
 
 Medra explores that question. The apps you already use stay where they are. Around them, agents with their own memory help with what you are doing: they tell you it will rain at five, find an hour to start the project you left open, or have a task done when you come back. You decide how much each one does on its own, from only suggesting to acting.
 
-It is designed from the ground up as an operating system. The first step is an Android app that can also be your home screen, and the ideas do not depend on one platform. It is designed for everyone, and everything in it can be configured.
+It is designed from the ground up as an operating system. The first step is a launcher on Android, and the ideas do not depend on one platform. It is designed for everyone, and everything in it can be configured.
 
 The name comes from the Galician word *medrar*, to grow. A person and their agents get better together.
 
