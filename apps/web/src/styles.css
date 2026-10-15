@@ -1,0 +1,75 @@
+/* The elastic-ui look as tokens: continuity, parts that change in place, depth through tones,
+   few boxes. The aurora is the light of the AI and shows only while an agent works. */
+:root {
+  --ground: #eceef1; --surface: #f5f6f8; --raised: #ffffff; --line: rgba(16, 18, 20, 0.09);
+  --fg: #101214; --fg2: #4a5058; --muted: #868d96;
+  --ok: #2f9e66; --warn: #c98a1b; --danger: #d6453d; --local: #2f9e66; --remote: #6a8bd8;
+  --glass: rgba(255, 255, 255, 0.62); --glass-line: rgba(255, 255, 255, 0.7);
+  --a1: #7aa7ff; --a2: #b58cff; --a3: #ff9fc6; --a4: #6fe0d0; --aurora: 0.5;
+  --font: "Geist", system-ui, sans-serif; --mono: "Geist Mono", ui-monospace, monospace;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #0b0c0e; --surface: #141619; --raised: #1c1f23; --line: rgba(255, 255, 255, 0.08);
+    --fg: #f2f3f5; --fg2: #a3a9b1; --muted: #6b727a; --remote: #8aa6ea; --warn: #e0a640;
+    --glass: rgba(28, 31, 35, 0.6); --glass-line: rgba(255, 255, 255, 0.1); --aurora: 0.42;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --ground: #0b0c0e; --surface: #141619; --raised: #1c1f23; --line: rgba(255, 255, 255, 0.08);
+  --fg: #f2f3f5; --fg2: #a3a9b1; --muted: #6b727a; --remote: #8aa6ea; --warn: #e0a640;
+  --glass: rgba(28, 31, 35, 0.6); --glass-line: rgba(255, 255, 255, 0.1); --aurora: 0.42;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--ground); color: var(--fg);
+  font: 400 16px/1.5 var(--font); padding: 24px 16px 64px;
+}
+button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; padding: 0; }
+button:focus-visible { outline: 2px solid var(--a1); outline-offset: 2px; }
+
+/* the page around the phone */
+.wrap { max-width: 1040px; margin: 0 auto; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px; margin-bottom: 20px; }
+header h1 { margin: 0 0 6px; font-size: 28px; line-height: 1.15; letter-spacing: -0.02em; font-weight: 600; text-wrap: balance; }
+header p { margin: 0; max-width: 62ch; font-size: 14px; color: var(--fg2); }
+.theme { font-size: 14px; color: var(--fg2); padding: 6px 12px; border-radius: 999px; background: var(--surface); }
+.note {
+  font-size: 12px; color: var(--fg2); background: var(--surface); border-radius: 12px;
+  padding: 8px 12px; margin-bottom: 20px;
+}
+.tabs { display: flex; gap: 4px; overflow-x: auto; margin-bottom: 24px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.tabs button { flex: none; padding: 8px 14px; font-size: 14px; font-weight: 500; color: var(--muted); border-radius: 999px; transition: color 0.3s, background 0.3s; }
+.tabs button[aria-selected="true"] { color: var(--fg); background: var(--surface); }
+
+.stage { display: grid; gap: 40px; grid-template-columns: 340px minmax(0, 1fr); align-items: start; }
+@media (max-width: 760px) { .stage { grid-template-columns: minmax(0, 1fr); justify-items: center; } .side { width: 100%; } }
+
+/* the side panel: what happened, why, and the way through */
+.side { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.side h2 { margin: 0; font-size: 20px; line-height: 1.25; letter-spacing: -0.01em; font-weight: 600; }
+.side p { margin: 4px 0 0; font-size: 14px; color: var(--fg2); }
+.label { font-size: 12px; color: var(--muted); font-weight: 500; margin-bottom: 4px; }
+.caption { font-size: 16px; line-height: 1.45; }
+.trace { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--fg2); }
+.trace li::before { content: "–"; color: var(--muted); margin-right: 8px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill { padding: 9px 16px; border-radius: 999px; background: var(--fg); color: var(--ground); font-size: 14px; font-weight: 500; }
+.pill.soft { background: var(--surface); color: var(--fg); }
+.pill:disabled { opacity: 0.4; cursor: default; }
+.steps { display: flex; flex-direction: column; }
+.steps button {
+  display: flex; gap: 12px; align-items: baseline; text-align: left; padding: 8px 0;
+  font-size: 14px; color: var(--muted); transition: color 0.3s;
+}
+.steps button b { font: 500 12px var(--mono); min-width: 40px; font-variant-numeric: tabular-nums; }
+.steps button[aria-current="step"] { color: var(--fg); }
+.steps .alt { font-size: 12px; color: var(--muted); margin-left: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
