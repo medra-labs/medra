@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Medra identity: field of drops</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+:root {
+  --ground: #eceef1; --surface: #f5f6f8; --raised: #ffffff; --line: rgba(16,18,20,.09);
+  --fg: #101214; --fg2: #4a5058; --muted: #868d96;
+  --logo-a: #7c5cf0; --logo-b: #c4b5fa; --a1: #9d86f5; --a2: #7c5cf0; --a3: #c4b5fa; --a4: #8f74f2;
+  --font: "Geist", system-ui, sans-serif; --mono: "Geist Mono", ui-monospace, monospace;
+  --ease: cubic-bezier(.32,.72,0,1);
+}
+:root[data-theme="dark"] {
+  --ground: #0b0c0e; --surface: #141619; --raised: #1c1f23; --line: rgba(255,255,255,.08);
+  --fg: #f2f3f5; --fg2: #a3a9b1; --muted: #6b727a; --logo-a: #9d86f5; --logo-b: #d9cffb;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--fg); font: 400 16px/1.5 var(--font); padding: 32px 20px 80px; }
+.wrap { max-width: 1120px; margin: 0 auto; }
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 8px; }
+h1 { margin: 0; font-size: 28px; letter-spacing: -.02em; font-weight: 600; }
+.sub { margin: 4px 0 28px; color: var(--fg2); font-size: 14px; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+.theme { font-size: 12px; padding: 6px 12px; border-radius: 999px; background: var(--surface); color: var(--fg2); }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+@media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+.idea { display: flex; flex-direction: column; gap: 10px; }
+.idea > .tag { display: flex; align-items: baseline; gap: 10px; }
+.idea .n { font: 500 12px var(--mono); color: var(--muted); }
+.idea h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
+.idea p { margin: 0; font-size: 14px; color: var(--fg2); }
+.stage { position: relative; overflow: hidden; border-radius: 22px; background: var(--surface); height: 300px; display: grid; place-items: center; }
+svg { display: block; overflow: visible; }
+
+.g { filter: url(#goo); position: absolute; inset: 0; }
+.g i { position: absolute; border-radius: 50%; background: var(--logo-a); }
+.g i.b { background: var(--logo-b); }
+.fld .g { opacity: .32; }
+.fld .g i { animation: wander calc(var(--t) * 1s) ease-in-out infinite alternate; }
+@keyframes wander { from { transform: translate(0, 0) scale(1); } to { transform: translate(var(--dx), var(--dy)) scale(var(--s, 1)); } }
+@keyframes gather { from { transform: translate(0, 0) scale(1); } to { transform: translate(calc(var(--dx) * .22), calc(var(--dy) * .22)) scale(1.35); } }
+.fld .q { position: relative; max-width: 20ch; text-align: center; font-size: 26px; line-height: 1.15; letter-spacing: -.025em; font-weight: 600; pointer-events: none; }
+.dense .g { opacity: .4; }
+.lv .g { opacity: .5; }
+.lv .g .bar { left: -5%; bottom: -40px; width: 110%; height: 110px; border-radius: 0; animation: none; }
+.lv .g i.r { animation: rise calc(var(--t) * 1s) ease-in infinite; animation-delay: calc(var(--d) * 1s); }
+@keyframes rise { 0% { transform: translateY(0) scale(.4); } 25% { transform: translateY(-20px) scale(1, 1.15); } 100% { transform: translateY(-190px) scale(.6); } }
+.lv .g i.b2 { animation: bob calc(var(--t) * 1s) ease-in-out infinite alternate; }
+@keyframes bob { to { transform: translateY(-14px); } }
+.hero { place-items: start; }
+.hero .q { position: absolute; left: 28px; bottom: 28px; right: 28px; max-width: 24ch; text-align: left; font-size: 30px; }
+.hero .nav { position: absolute; top: 18px; left: 28px; right: 28px; display: flex; justify-content: space-between; font-size: 13px; color: var(--fg2); z-index: 2; }
+.act { cursor: pointer; }
+.act .g { transition: opacity 1s; }
+.act.busy .g { opacity: .55; }
+.act.busy .g i { animation-name: gather; animation-duration: calc(var(--t) * .4s); }
+.act .st { position: absolute; bottom: 16px; left: 0; right: 0; text-align: center; font-size: 13px; color: var(--fg2); z-index: 2; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; } }
+</style></head><body><div class="wrap">
+<header><h1>Field of drops</h1><button class="theme" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'">light / dark</button></header>
+<p class="sub">Going with the field of drops. Five ways to use it as Medra's texture. Try the light/dark switch on each.</p>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="goo" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="9" result="b"/><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -11"/></filter></defs></svg>
+<div class="grid">
+<section class="idea"><div class="tag"><span class="n">01</span><h2>Slow and large</h2></div><div class="stage fld" data-n="5" data-min="90" data-max="190"><div class="g"></div><div class="q">People and agents, on the same device.</div></div><p>The first version, with the sizes varied. Few drops, long moves: a calm empty background.</p></section>
+<section class="idea"><div class="tag"><span class="n">02</span><h2>Dense and small</h2></div><div class="stage fld dense" data-n="16" data-min="30" data-max="70" data-time="9,16"><div class="g"></div><div class="q">People and agents, on the same device.</div></div><p>Many small drops that keep joining and splitting, like a lava lamp. More alive, less quiet.</p></section>
+<section class="idea"><div class="tag"><span class="n">03</span><h2>A liquid level at the bottom</h2></div><div class="stage fld lv" id="lv"><div class="g"><i class="bar"></i></div><div class="q">People and agents, on the same device.</div></div><p>A violet surface along the bottom, with drops that rise from it and let go. It works as a footer or the floor of a screen.</p></section>
+<section class="idea"><div class="tag"><span class="n">04</span><h2>As the hero of the landing</h2></div><div class="stage fld hero" data-n="7" data-min="110" data-max="220" data-time="14,24"><div class="g"></div><div class="nav"><span>Medra</span><span>How it works &nbsp; Where it stands &nbsp; GitHub</span></div><div class="q">How would an operating system work if people and AI were meant to live together?</div></div><p>Same field behind the real hero. The text sits on top and stays readable because the drops are pale.</p></section>
+<section class="idea"><div class="tag"><span class="n">05</span><h2>It follows what the agents are doing</h2></div><div class="stage fld act" id="act" data-n="14" data-min="50" data-max="130" data-time="10,18"><div class="g"></div><div class="q">Nobody is asking for anything.</div><span class="st">Click: an agent starts working</span></div><p>At rest the drops drift apart. While an agent works they pull together and move faster, then loosen again. The texture tells you how busy the system is.</p></section>
+</div></div>
+<script>
+const rnd = (a, b) => a + Math.random() * (b - a);
+document.querySelectorAll('.fld[data-n]').forEach(st => {
+  const g = st.querySelector('.g'), n = +st.dataset.n, min = +st.dataset.min, max = +st.dataset.max;
+  const [t0, t1] = (st.dataset.time || '16,28').split(',').map(Number);
+  for (let k = 0; k < n; k++) {
+    const i = document.createElement('i'), w = rnd(min, max);
+    if (k % 3 === 1) i.className = 'b';
+    i.style.cssText = 'width:' + w + 'px;height:' + w + 'px;left:' + rnd(-4, 92) + '%;top:' + rnd(-6, 86) + '%;--dx:' + rnd(-160, 160) + 'px;--dy:' + rnd(-90, 90) + 'px;--s:' + rnd(.8, 1.25) + ';--t:' + rnd(t0, t1) + ';animation-delay:-' + rnd(0, 12) + 's';
+    g.appendChild(i);
+  }
+});
+const lv = document.querySelector('#lv .g');
+for (let k = 0; k < 10; k++) { const i = document.createElement('i'); i.className = 'b2'; const w = rnd(40, 80); i.style.cssText = 'width:'+w+'px;height:'+w+'px;left:'+(k*10.5)+'%;bottom:50px;--t:'+rnd(3,6)+';animation-delay:-'+rnd(0,4)+'s'; lv.appendChild(i); }
+for (let k = 0; k < 7; k++) { const i = document.createElement('i'); i.className = 'r' + (k % 2 ? ' b' : ''); const w = rnd(24, 44); i.style.cssText = 'width:'+w+'px;height:'+w+'px;left:'+rnd(5,90)+'%;bottom:60px;--t:'+rnd(6,10)+';--d:'+rnd(0,8); lv.appendChild(i); }
+const act = document.getElementById('act'), line = act.querySelector('.q'), st = act.querySelector('.st');
+act.addEventListener('click', () => {
+  const b = act.classList.toggle('busy');
+  line.textContent = b ? 'An agent is working.' : 'Nobody is asking for anything.';
+  st.textContent = b ? 'Click: it finishes' : 'Click: an agent starts working';
+});
+</script></body></html>

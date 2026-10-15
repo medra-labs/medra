@@ -1,0 +1,38 @@
+# Medra identity explorations
+
+Ideas for how Medra looks and moves as a brand, tried on small pages before anything goes into the product. Nothing here changes the web app or the landing page.
+
+## Contents
+
+| File | What is in it |
+| --- | --- |
+| `index.html` | First round: nine ideas built from the liquid logo, each one interactive. Click or hover the stages |
+| `field.html` | Five ways to use the field of drops as the brand texture: slow and large, dense and small, a liquid level, behind the landing hero, and one that follows what the agents are doing |
+
+Open either file in a browser. They need no server. Both have a light/dark switch, and the tokens are the same as the web app (`--logo-a`, `--logo-b`, the warm greys, Geist).
+
+## Where each idea stands
+
+| Idea | Status |
+| --- | --- |
+| Aurora around the logo | Kept. A soft glow that appears only where an agent is |
+| Aurora as presence at the edge | Kept. A light along the bottom edge of the screen while an agent is there |
+| Grow into the page | Kept. A shape that becomes the next page, like a button that turns into its dialog |
+| The loader | Kept. Three drops that merge and part |
+| Field of drops | The direction for the brand texture. Tried behind the landing hero and taken out again, because the movement pulled attention away from the question. Better for empty states and quiet screens |
+| Liquid page change, avatar with a bite, dripping edge, mark of an agent's edit | Not decided yet |
+
+Tried and dropped:
+
+- The logo following the cursor, and the two shapes in three positions as a motif.
+- The two shapes parting and coming back as a loop in the hero, and the logo with small drops budding off it. Both were distracting. The logo stays still.
+- A switch with a tail, tabs with a stretching marker, a button that stretches out of a dot, a menu that pulls itself apart and a card that splits in two. They work, but they are interface components, not identity, and they belong in the component library.
+
+## Rules the pieces follow
+
+- Violet means an agent is present. No other brand colour.
+- The mark is two companions, a large one and a small one. It is never a single ball.
+- The liquid effect is the reason the logo has soft edges: shapes stretch, split and merge. It is used on purpose and not everywhere.
+- Motion is slow and respects `prefers-reduced-motion`.
+
+The brand section in `docs/DESIGN.md` has the rules these follow.

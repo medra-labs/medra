@@ -38,6 +38,14 @@ The demo is where these rules are tried first, and the Android app follows the s
 - **The apps step aside.** While you talk to the system the dock folds away, and a handle at the bottom brings it back, one app after another.
 - **Less motion when asked.** With `prefers-reduced-motion` the travelling and the wipes are off.
 
+## Brand
+
+- **Shape.** The logo is two soft companions, a large one holding a small one, nearly round and with no eyes. That softness is the identity, and it repeats in the avatars of the agents, which each get their own soft shape.
+- **Violet means an agent is here.** The violet of the logo, `#7c5cf0` and its light tint, marks where an agent is present: the logo, the ring around an agent that is working, the aurora while something runs in the background, the point that says where the project stands and the highlight on a line of memory that changed. Whatever is violet has an agent behind it. Everything else stays neutral, so the violet is never decoration.
+- **No other accent.** There is no second brand colour. State colours (ok, warning, danger, local, remote) keep their own meaning and are not part of the brand.
+- **Motion.** The brand moves like the rest of the interface: a shape changes in place, with one curve and no bounce. A logo that animates by itself was tried on the landing and dropped, because it read as a gimmick.
+- **Explorations.** Ideas that were tried, kept or dropped live in `assets/identity/`, with the reason for each. Open `index.html` there to see them.
+
 ## Theming
 
 This look is the default for Medra, designed for the product. Anyone can change it through tokens (color, type, radius, motion). Third-party apps keep whatever look they have.

@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Medra identity ideas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+:root {
+  --ground: #eceef1; --surface: #f5f6f8; --raised: #ffffff; --line: rgba(16,18,20,.09);
+  --fg: #101214; --fg2: #4a5058; --muted: #868d96;
+  --logo-a: #7c5cf0; --logo-b: #c4b5fa; --a1: #9d86f5; --a2: #7c5cf0; --a3: #c4b5fa; --a4: #8f74f2;
+  --font: "Geist", system-ui, sans-serif; --mono: "Geist Mono", ui-monospace, monospace;
+  --ease: cubic-bezier(.32,.72,0,1);
+}
+:root[data-theme="dark"] {
+  --ground: #0b0c0e; --surface: #141619; --raised: #1c1f23; --line: rgba(255,255,255,.08);
+  --fg: #f2f3f5; --fg2: #a3a9b1; --muted: #6b727a; --logo-a: #9d86f5; --logo-b: #d9cffb;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--fg); font: 400 16px/1.5 var(--font); padding: 32px 20px 80px; }
+.wrap { max-width: 1120px; margin: 0 auto; }
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 8px; }
+h1 { margin: 0; font-size: 28px; letter-spacing: -.02em; font-weight: 600; }
+.sub { margin: 4px 0 28px; color: var(--fg2); font-size: 14px; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+.theme { font-size: 12px; padding: 6px 12px; border-radius: 999px; background: var(--surface); color: var(--fg2); }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+@media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+.idea { display: flex; flex-direction: column; gap: 10px; }
+.idea > .tag { display: flex; align-items: baseline; gap: 10px; }
+.idea .n { font: 500 12px var(--mono); color: var(--muted); }
+.idea h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
+.idea p { margin: 0; font-size: 14px; color: var(--fg2); }
+.stage { position: relative; overflow: hidden; border-radius: 22px; background: var(--surface); height: 300px; display: grid; place-items: center; }
+svg { display: block; overflow: visible; }
+
+/* aurora */
+.aur i { position: absolute; width: 46%; height: 70%; border-radius: 50%; filter: blur(46px); opacity: .5; }
+.aur i:nth-child(1) { background: var(--a1); left: 4%; top: 18%; animation: dr 14s ease-in-out infinite alternate; }
+.aur i:nth-child(2) { background: var(--a2); left: 30%; top: 0; animation: dr 17s ease-in-out infinite alternate-reverse; }
+.aur i:nth-child(3) { background: var(--a3); left: 52%; top: 28%; animation: dr 19s ease-in-out infinite alternate; }
+@keyframes dr { to { transform: translate(14%, -12%) scale(1.15); } }
+.aur .m { position: relative; width: 96px; }
+.aur small { position: absolute; bottom: 16px; font-size: 13px; color: var(--fg2); }
+/* grows into the page */
+.grow { cursor: pointer; }
+.grow .b { position: absolute; left: 24px; bottom: 24px; width: 46px; height: 46px; border-radius: 50%; background: var(--logo-a); transition: all .7s var(--ease); display: grid; place-items: center; color: #fff; font-size: 13px; }
+.grow.open .b { left: 0; bottom: 0; width: 100%; height: 100%; border-radius: 22px; }
+.grow .b span { opacity: 0; transition: opacity .3s; font-size: 20px; font-weight: 600; }
+.grow.open .b span { opacity: 1; transition: opacity .4s .35s; }
+.grow .hint { position: absolute; top: 18px; left: 22px; font-size: 13px; color: var(--muted); }
+/* edge light */
+.edge .ph { position: relative; width: 130px; height: 240px; border-radius: 28px; background: #07080a; padding: 5px; }
+.edge .ph i { display: block; width: 100%; height: 100%; border-radius: 23px; background: var(--ground); box-shadow: inset 0 0 0 0 transparent; transition: box-shadow 1s var(--ease); }
+.edge.on .ph i { box-shadow: inset 0 -26px 34px -14px color-mix(in srgb, var(--a2) 55%, transparent), inset 0 0 0 1.5px color-mix(in srgb, var(--a2) 40%, transparent); }
+.edge .tg { position: absolute; bottom: 16px; font-size: 13px; padding: 6px 14px; border-radius: 999px; background: var(--raised); color: var(--fg2); }
+/* shared goo layer */
+.g { filter: url(#goo); position: absolute; inset: 0; }
+.g * { position: absolute; background: var(--logo-a); }
+.lab { position: absolute; font-size: 13px; color: var(--muted); top: 16px; left: 20px; }
+/* loader */
+.ld .g * { width: 26px; height: 26px; border-radius: 50%; left: 50%; top: 50%; margin: -13px 0 0 -13px; }
+.ld .g *:nth-child(1) { animation: l1 2.4s ease-in-out infinite; }
+.ld .g *:nth-child(2) { animation: l2 2.4s ease-in-out infinite; background: var(--logo-b); }
+.ld .g *:nth-child(3) { animation: l3 2.4s ease-in-out infinite; }
+@keyframes l1 { 0%,100% { transform: translateX(-46px); } 50% { transform: translateX(0); } }
+@keyframes l2 { 0%,100% { transform: scale(1.15); } 50% { transform: scale(.7); } }
+@keyframes l3 { 0%,100% { transform: translateX(46px); } 50% { transform: translateX(0); } }
+
+/* A liquid page change */
+.wp { cursor: pointer; }
+.wp .pg { position: absolute; inset: 0; display: grid; place-items: center; font-size: 26px; font-weight: 600; letter-spacing: -.02em; }
+.wp .curtain { position: absolute; inset: 0; filter: url(#goo); pointer-events: none; }
+.wp .rect { position: absolute; left: -10%; top: 0; width: 120%; height: 180%; background: var(--logo-a); transform: translateY(100%); }
+.wp .rect i { position: absolute; background: var(--logo-a); border-radius: 50%; }
+.wp .rect i:nth-child(1) { left: 8%; top: -26px; width: 60px; height: 60px; }
+.wp .rect i:nth-child(2) { left: 24%; top: -38px; width: 80px; height: 80px; }
+.wp .rect i:nth-child(3) { left: 44%; top: -22px; width: 54px; height: 54px; }
+.wp .rect i:nth-child(4) { left: 58%; top: -44px; width: 90px; height: 90px; }
+.wp .rect i:nth-child(5) { left: 76%; top: -28px; width: 64px; height: 64px; }
+.wp .rect i:nth-child(6) { left: 90%; top: -34px; width: 70px; height: 70px; }
+.wp .rect.in { transition: transform .9s var(--ease); transform: translateY(-40%); }
+.wp .rect.out { transition: transform .9s var(--ease); transform: translateY(-100%); }
+/* An avatar with a bite */
+.av { grid-auto-flow: column; gap: 34px; }
+.av .a { position: relative; width: 92px; height: 92px; cursor: pointer; }
+.av .a b { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; font-size: 28px; font-weight: 600; color: #fff; background: #8b929b;
+  -webkit-mask: radial-gradient(circle 17px at 82% 18%, transparent 98%, #000 100%); mask: radial-gradient(circle 17px at 82% 18%, transparent 98%, #000 100%); transition: -webkit-mask .4s, mask .4s; }
+.av .a:not(.on) b { -webkit-mask: none; mask: none; }
+.av .a u { position: absolute; right: 8px; top: 8px; width: 20px; height: 18px; border-radius: 50%; background: var(--logo-b); transform: translate(-34px, 36px) scale(.2); opacity: 0; transition: transform .8s var(--ease), opacity .3s; }
+.av .a.on u { transform: none; opacity: 1; }
+.av .cap { position: absolute; bottom: 16px; font-size: 13px; color: var(--muted); }
+/* A field of drops as background */
+.mb .g { opacity: .32; }
+.mb .g i { width: 150px; height: 150px; border-radius: 50%; left: 50%; top: 50%; margin: -75px 0 0 -75px; }
+.mb .g i:nth-child(1) { animation: m1 17s ease-in-out infinite alternate; }
+.mb .g i:nth-child(2) { animation: m2 21s ease-in-out infinite alternate; width: 110px; height: 110px; margin: -55px 0 0 -55px; background: var(--logo-b); }
+.mb .g i:nth-child(3) { animation: m3 19s ease-in-out infinite alternate; width: 190px; height: 190px; margin: -95px 0 0 -95px; }
+.mb .g i:nth-child(4) { animation: m4 15s ease-in-out infinite alternate; width: 90px; height: 90px; margin: -45px 0 0 -45px; background: var(--logo-b); }
+@keyframes m1 { from { transform: translate(-220px, -60px); } to { transform: translate(30px, 70px); } }
+@keyframes m2 { from { transform: translate(200px, 60px); } to { transform: translate(-60px, -70px); } }
+@keyframes m3 { from { transform: translate(80px, -90px); } to { transform: translate(-170px, 60px); } }
+@keyframes m4 { from { transform: translate(-30px, 80px); } to { transform: translate(190px, -70px); } }
+.mb .q { position: relative; max-width: 20ch; text-align: center; font-size: 26px; line-height: 1.15; letter-spacing: -.025em; font-weight: 600; }
+/* A drip edge between sections */
+.dp { place-items: start; }
+.dp .g i { border-radius: 50%; }
+.dp .bar { left: -5%; top: -20px; width: 110%; height: 64px; }
+.dp .g i { width: 34px; height: 34px; top: 30px; }
+.dp .g i:nth-child(2) { left: 12%; animation: dr1 7s ease-in infinite; }
+.dp .g i:nth-child(3) { left: 31%; width: 26px; height: 26px; animation: dr1 9s ease-in 2s infinite; }
+.dp .g i:nth-child(4) { left: 52%; width: 40px; height: 40px; animation: dr1 8s ease-in 1s infinite; }
+.dp .g i:nth-child(5) { left: 71%; width: 28px; height: 28px; animation: dr1 10s ease-in 4s infinite; }
+.dp .g i:nth-child(6) { left: 88%; animation: dr1 7.5s ease-in 3s infinite; }
+@keyframes dr1 { 0% { transform: translateY(0) scale(.5); } 38% { transform: translateY(14px) scale(1, 1.1); } 62% { transform: translateY(44px) scale(.9, 1.25); } 100% { transform: translateY(240px) scale(.8, 1.4); } }
+.dp .after { position: absolute; left: 24px; bottom: 20px; font-size: 13px; color: var(--muted); }
+/* The mark of the agent */
+.sg { cursor: pointer; }
+.sg .card { position: relative; width: 290px; height: 150px; background: var(--raised); border-radius: 20px; padding: 18px 20px; font-size: 14px; color: var(--fg2); }
+.sg .card p { margin: 0 0 12px; padding: 2px 6px; margin-left: -6px; border-radius: 6px; transition: background .5s .55s; }
+.sg.on .card p.ch { background: color-mix(in srgb, var(--logo-a) 24%, transparent); }
+.sg .g { inset: 0; }
+.sg .g i { width: 22px; height: 22px; border-radius: 50%; right: 16px; top: 16px; transition: transform .75s var(--ease); background: var(--logo-a); }
+.sg .g i:nth-child(2) { transition-delay: .1s; width: 16px; height: 16px; right: 19px; top: 19px; }
+.sg.on .g i { transform: translate(-224px, 52px); }
+.sg.on .g i:nth-child(2) { transform: translate(-224px, 52px); }
+.sg .lab { top: 16px; left: 20px; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Identity ideas</h1>
+    <button class="theme" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'">light / dark</button></header>
+  <p class="sub">First round of ideas. Aurora, the edge light, grow into the page and the loader were kept. The rest are listed in the README with the reason. Click or hover the stages.</p>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <filter id="goo" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="9" result="b"/>
+      <feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -11"/>
+    </filter>
+    <symbol id="big" viewBox="0 0 512 512"><path fill="var(--logo-a)" d="M192.5 458.3A212.0 212.0 0 1 1 446.9 163.7A44.0 44.0 0 0 1 390.1 223.4A118.0 118.0 0 0 0 243.2 393.4A44.0 44.0 0 0 1 192.5 458.3Z"/></symbol>
+  </defs></svg>
+  <div class="grid">
+    <section class="idea"><div class="tag"><span class="n">01</span><h2>Aurora around the logo</h2></div>
+      <div class="stage aur"><i></i><i></i><i></i>
+        <svg class="m" viewBox="0 0 512 512"><use href="#big"/><ellipse cx="344" cy="332" rx="96" ry="90" transform="rotate(-18 344 332)" fill="var(--logo-b)"/></svg>
+        <small>The light of the agent, only here</small></div><p>Kept.</p></section>
+
+    <section class="idea"><div class="tag"><span class="n">02</span><h2>Aurora as presence at the edge</h2></div>
+      <div class="stage edge" id="edge"><div class="ph"><i></i></div><button class="tg" onclick="edge.classList.toggle('on')">Toggle: agent present</button></div><p>Kept.</p></section>
+
+    <section class="idea"><div class="tag"><span class="n">03</span><h2>Grow into the page</h2></div>
+      <div class="stage grow" onclick="this.classList.toggle('open')"><span class="hint">Click the blob</span><div class="b"><span>The demo</span></div></div><p>Kept.</p></section>
+
+    <section class="idea"><div class="tag"><span class="n">04</span><h2>The loader</h2></div>
+      <div class="stage ld"><div class="g"><i></i><i></i><i></i></div></div>
+      <p>Kept. Three drops fuse into one and come apart again.</p></section>
+
+    <section class="idea"><div class="tag"><span class="n">05</span><h2>A liquid page change</h2></div>
+      <div class="stage wp" id="wp"><div class="pg" id="pg">Landing</div>
+        <div class="curtain"><div class="rect" id="rect"><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+      <p>Click: a violet liquid rises over the screen, the page changes underneath and the liquid leaves upward. Going from the landing to the demo, or from a scenario to the next.</p></section>
+
+    <section class="idea"><div class="tag"><span class="n">06</span><h2>The avatar with a bite</h2></div>
+      <div class="stage av"><div class="a on"><b>A</b><u></u></div><div class="a"><b>L</b><u></u></div><div class="a on"><b>M</b><u></u></div><span class="cap">Click an avatar</span></div>
+      <p>The bite comes from the logo. When an agent is working with someone, a small drop sits in the bite; when it leaves, the avatar is whole again. It replaces the presence dot.</p></section>
+
+    <section class="idea"><div class="tag"><span class="n">07</span><h2>A field of drops as background</h2></div>
+      <div class="stage mb"><div class="g"><i></i><i></i><i></i><i></i></div><div class="q">People and agents, on the same device.</div></div>
+      <p>Slow violet drops that touch, merge and part behind the hero or an empty screen. It is the brand's texture, much quieter than the aurora.</p></section>
+
+    <section class="idea"><div class="tag"><span class="n">08</span><h2>A dripping edge between sections</h2></div>
+      <div class="stage dp"><div class="g"><div class="bar"></div><i></i><i></i><i></i><i></i><i></i></div><span class="after">Next section</span></div>
+      <p>The seam between two sections is a violet edge with drops that stretch and fall. It marks the places where the page changes subject, only a few times.</p></section>
+
+    <section class="idea"><div class="tag"><span class="n">09</span><h2>The mark of an agent's edit</h2></div>
+      <div class="stage sg" onclick="this.classList.toggle('on')">
+        <div class="card"><p>Weekly summary</p><p class="ch">Moved to Fridays at 17:00</p><p>Notes from three subjects</p>
+          <div class="g"><i></i><i></i></div></div></div>
+      <p>Click: a drop leaves the corner of a card, stretches to the line the agent changed and marks it. Wherever you see the violet drop travel, an agent touched that.</p></section>
+  </div>
+</div>
+<script>
+const wp = document.getElementById('wp'), rect = document.getElementById('rect'), pg = document.getElementById('pg');
+let busy = false, n = 0;
+wp.addEventListener('click', () => {
+  if (busy) return; busy = true;
+  rect.className = 'rect in';
+  setTimeout(() => { n++; pg.textContent = n % 2 ? 'The demo' : 'Landing'; }, 700);
+  setTimeout(() => { rect.className = 'rect out'; }, 1000);
+  setTimeout(() => { rect.className = 'rect'; busy = false; }, 2000);
+});
+document.querySelectorAll('.av .a').forEach(a => a.addEventListener('click', () => a.classList.toggle('on')));
+</script>
+</body>
+</html>
