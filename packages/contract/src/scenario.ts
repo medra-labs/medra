@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Page } from "./pieces.ts";
+import { App, Page } from "./pieces.ts";
 
 // A scenario is a scripted moment of someone's day. Each step is one page the agent
 // could put in front of the person, with the reason it did. Nothing here runs a model.
@@ -10,6 +10,8 @@ export const Step = z.object({
   why: z.string().optional(),
   trace: z.array(z.string()).optional(),
   aurora: z.boolean().optional(),
+  // Unread counts on the apps in the dock: the apps are still there, and Medra can point at them.
+  badges: z.partialRecord(App, z.number().int().positive()).optional(),
   page: Page,
 });
 export type Step = z.infer<typeof Step>;

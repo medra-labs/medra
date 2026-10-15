@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@medra/contract": "workspace:*",
+    "simple-icons": "^16.35.0",
     "vue": "^3.5.0"
   },
   "devDependencies": {

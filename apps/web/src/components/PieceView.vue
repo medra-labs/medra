@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Piece } from "@medra/contract";
+import AppLogo from "./AppLogo.vue";
 
 defineOptions({ name: "PieceView" });
 defineProps<{ piece: Piece }>();
@@ -39,6 +40,7 @@ const emit = defineEmits<{ go: [step: number] }>();
     :class="[piece.tone ?? 'neutral', { tappable: piece.to !== undefined }]"
     @click="piece.to !== undefined && emit('go', piece.to)"
   >
+    <AppLogo v-if="piece.app" :app="piece.app" class="lead" />
     <span class="rtext">
       <span class="rtitle">{{ piece.title }}</span>
       <span v-if="piece.text" class="meta">{{ piece.text }}</span>
@@ -47,6 +49,7 @@ const emit = defineEmits<{ go: [step: number] }>();
   </component>
 
   <div v-else-if="piece.type === 'callout'" class="callout" :class="piece.tone ?? 'neutral'">
+    <AppLogo v-if="piece.app" :app="piece.app" class="corner" />
     <b>{{ piece.title }}</b>
     <span v-if="piece.text">{{ piece.text }}</span>
   </div>
@@ -66,7 +69,11 @@ const emit = defineEmits<{ go: [step: number] }>();
   </div>
 
   <div v-else-if="piece.type === 'chat'" class="chat">
-    <span v-for="(m, i) in piece.messages" :key="i" class="msg" :class="m.from">{{ m.text }}</span>
+    <div v-for="(m, i) in piece.messages" :key="i" class="msg" :class="[m.from, { draft: m.draft }]">
+      <span v-if="m.name" class="who">{{ m.name }}</span>
+      <span>{{ m.text }}</span>
+      <span v-if="m.time || m.draft" class="stamp">{{ m.draft ? "Draft, not sent" : m.time }}</span>
+    </div>
   </div>
 
   <ol v-else-if="piece.type === 'route'" class="route">
@@ -81,7 +88,7 @@ const emit = defineEmits<{ go: [step: number] }>();
   </ol>
 
   <section v-else-if="piece.type === 'card'" class="card">
-    <h3 v-if="piece.title">{{ piece.title }}</h3>
+    <h3 v-if="piece.title || piece.app"><AppLogo v-if="piece.app" :app="piece.app" />{{ piece.title }}</h3>
     <PieceView v-for="(child, i) in piece.children" :key="child.id ?? i" :piece="child" @go="emit('go', $event)" />
   </section>
 
@@ -126,7 +133,11 @@ const emit = defineEmits<{ go: [step: number] }>();
 .row.local .rmeta { color: var(--ok); }
 .row.remote .rmeta { color: var(--remote); }
 
-.callout { display: flex; flex-direction: column; gap: 2px; padding: 14px; border-radius: 18px; background: var(--surface); font-size: 14px; }
+.callout { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 14px; border-radius: 18px; background: var(--surface); font-size: 14px; }
+.corner { position: absolute; top: 14px; right: 14px; }
+.callout:has(.corner) b { padding-right: 24px; }
+.lead { margin-top: 2px; align-self: flex-start; }
+.row { align-items: flex-start; }
 .callout b { font-weight: 600; }
 .callout span { color: var(--fg2); }
 .callout.ok b { color: var(--ok); }
@@ -139,9 +150,12 @@ const emit = defineEmits<{ go: [step: number] }>();
 .option.on { background: var(--fg); color: var(--ground); font-weight: 500; }
 
 .chat { display: flex; flex-direction: column; gap: 8px; }
-.msg { max-width: 88%; font-size: 14px; padding: 8px 14px; border-radius: 18px; }
-.msg.you { align-self: flex-end; background: var(--fg); color: var(--ground); }
-.msg.agent { align-self: flex-start; background: var(--raised); }
+.msg { max-width: 86%; font-size: 14px; line-height: 1.4; padding: 8px 12px 6px; border-radius: 18px; display: flex; flex-direction: column; gap: 2px; }
+.msg.other { align-self: flex-start; background: var(--raised); border-bottom-left-radius: 6px; }
+.msg.you { align-self: flex-end; background: var(--fg); color: var(--ground); border-bottom-right-radius: 6px; }
+.msg.draft { background: none; color: var(--fg); box-shadow: inset 0 0 0 1.5px var(--muted); }
+.who { font-size: 12px; font-weight: 600; color: var(--fg2); }
+.stamp { align-self: flex-end; font-size: 11px; opacity: 0.6; font-variant-numeric: tabular-nums; }
 
 .route { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .route li { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
@@ -150,7 +164,7 @@ const emit = defineEmits<{ go: [step: number] }>();
 .dot.remote { background: var(--remote); }
 
 .card { background: var(--surface); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 4px; }
-.card h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--fg2); }
+.card h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--fg2); display: flex; align-items: center; gap: 8px; }
 .card > .btn { margin-top: 6px; }
 .group { display: flex; gap: 8px; margin-top: 6px; }
 .group.column { flex-direction: column; align-items: flex-start; }

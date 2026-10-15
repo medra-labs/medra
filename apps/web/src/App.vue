@@ -69,7 +69,7 @@ function cycleTheme() {
       >{{ s.title }}</button>
     </nav>
 
-    <Phone :time="step.time" :aurora="step.aurora ?? false">
+    <Phone :time="step.time" :aurora="step.aurora ?? false" :badges="step.badges">
       <PageView :page="step.page" @go="go" />
     </Phone>
 

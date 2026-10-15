@@ -2,7 +2,12 @@
   "id": "deadline",
   "title": "A deadline you did not mention",
   "summary": "The agent reads the school portal on its own, finds a task due tomorrow and offers to block time for it.",
-  "tour": [0, 1, 2, 3],
+  "tour": [
+    0,
+    1,
+    2,
+    3
+  ],
   "steps": [
     {
       "time": "07:50",
@@ -11,15 +16,34 @@
       "page": {
         "type": "page",
         "blocks": [
-          { "type": "heading", "id": "greet", "text": "Good morning" },
+          {
+            "type": "heading",
+            "id": "greet",
+            "text": "Good morning"
+          },
           {
             "type": "card",
             "id": "today",
             "title": "Today",
             "children": [
-              { "type": "row", "title": "Web design", "meta": "09:00", "text": "Room 12" },
-              { "type": "row", "title": "Databases", "meta": "11:30", "text": "Room 4" },
-              { "type": "row", "title": "Free afternoon", "meta": "14:00", "text": "Nothing scheduled" }
+              {
+                "type": "row",
+                "title": "Web design",
+                "meta": "09:00",
+                "text": "Room 12"
+              },
+              {
+                "type": "row",
+                "title": "Databases",
+                "meta": "11:30",
+                "text": "Room 4"
+              },
+              {
+                "type": "row",
+                "title": "Free afternoon",
+                "meta": "14:00",
+                "text": "Nothing scheduled"
+              }
             ]
           }
         ]
@@ -33,23 +57,46 @@
       "page": {
         "type": "page",
         "blocks": [
-          { "type": "heading", "id": "greet", "text": "Good morning" },
+          {
+            "type": "heading",
+            "id": "greet",
+            "text": "Good morning"
+          },
           {
             "type": "card",
             "id": "work",
             "title": "Checking the portal",
             "children": [
-              { "type": "progress", "label": "Reading new tasks", "value": 0.6 },
-              { "type": "text", "text": "Three subjects to go.", "muted": true }
-            ]
+              {
+                "type": "progress",
+                "label": "Reading new tasks",
+                "value": 0.6
+              },
+              {
+                "type": "text",
+                "text": "Three subjects to go.",
+                "muted": true
+              }
+            ],
+            "app": "moodle"
           },
           {
             "type": "card",
             "id": "today",
             "title": "Today",
             "children": [
-              { "type": "row", "title": "Web design", "meta": "09:00", "text": "Room 12" },
-              { "type": "row", "title": "Databases", "meta": "11:30", "text": "Room 4" }
+              {
+                "type": "row",
+                "title": "Web design",
+                "meta": "09:00",
+                "text": "Room 12"
+              },
+              {
+                "type": "row",
+                "title": "Databases",
+                "meta": "11:30",
+                "text": "Room 4"
+              }
             ]
           }
         ]
@@ -67,26 +114,44 @@
       "page": {
         "type": "page",
         "blocks": [
-          { "type": "heading", "id": "greet", "text": "Good morning" },
+          {
+            "type": "heading",
+            "id": "greet",
+            "text": "Good morning"
+          },
           {
             "type": "callout",
             "id": "work",
             "title": "Deploy the site is due tomorrow at 23:59",
             "text": "Web design. It is not in your calendar yet.",
-            "tone": "warn"
+            "tone": "warn",
+            "app": "moodle"
           },
           {
             "type": "card",
             "id": "slot",
             "title": "Free today",
             "children": [
-              { "type": "row", "title": "17:00 to 19:00", "text": "Two hours, after the gym" },
+              {
+                "type": "row",
+                "title": "17:00 to 19:00",
+                "text": "Two hours, after the gym"
+              },
               {
                 "type": "group",
                 "layout": "row",
                 "children": [
-                  { "type": "button", "label": "Block 17:00", "to": 3 },
-                  { "type": "button", "label": "Not now", "kind": "soft", "to": 4 }
+                  {
+                    "type": "button",
+                    "label": "Block 17:00",
+                    "to": 3
+                  },
+                  {
+                    "type": "button",
+                    "label": "Not now",
+                    "kind": "soft",
+                    "to": 4
+                  }
                 ]
               }
             ]
@@ -101,20 +166,30 @@
       "page": {
         "type": "page",
         "blocks": [
-          { "type": "heading", "id": "greet", "text": "Good morning" },
+          {
+            "type": "heading",
+            "id": "greet",
+            "text": "Good morning"
+          },
           {
             "type": "callout",
             "id": "work",
             "title": "Blocked 17:00 to 19:00",
             "text": "Deploy the site, in your calendar.",
-            "tone": "ok"
+            "tone": "ok",
+            "app": "calendar"
           },
           {
             "type": "card",
             "id": "slot",
             "title": "Free today",
             "children": [
-              { "type": "button", "label": "Undo", "kind": "soft", "to": 2 }
+              {
+                "type": "button",
+                "label": "Undo",
+                "kind": "soft",
+                "to": 2
+              }
             ]
           }
         ]
@@ -127,15 +202,36 @@
       "page": {
         "type": "page",
         "blocks": [
-          { "type": "heading", "id": "greet", "text": "Good morning" },
+          {
+            "type": "heading",
+            "id": "greet",
+            "text": "Good morning"
+          },
           {
             "type": "card",
             "id": "today",
             "title": "Today",
             "children": [
-              { "type": "row", "title": "Web design", "meta": "09:00", "text": "Room 12" },
-              { "type": "row", "title": "Databases", "meta": "11:30", "text": "Room 4" },
-              { "type": "row", "title": "Deploy the site", "meta": "tomorrow", "text": "Due 23:59, no time set", "tone": "warn", "to": 2 }
+              {
+                "type": "row",
+                "title": "Web design",
+                "meta": "09:00",
+                "text": "Room 12"
+              },
+              {
+                "type": "row",
+                "title": "Databases",
+                "meta": "11:30",
+                "text": "Room 4"
+              },
+              {
+                "type": "row",
+                "title": "Deploy the site",
+                "meta": "tomorrow",
+                "text": "Due 23:59, no time set",
+                "tone": "warn",
+                "to": 2
+              }
             ]
           }
         ]

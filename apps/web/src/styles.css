@@ -25,21 +25,23 @@
 }
 
 * { box-sizing: border-box; }
+html, body { height: 100%; }
 body {
   margin: 0; background: var(--ground); color: var(--fg);
-  font: 400 16px/1.5 var(--font); padding: 24px 16px 64px;
+  font: 400 16px/1.5 var(--font); padding: 16px; overflow: hidden;
 }
+@media (max-height: 700px) { body { overflow: auto; } }
 button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; padding: 0; }
 button:focus-visible { outline: 2px solid var(--a1); outline-offset: 2px; }
 
 /* the page around the phone: the phone in the middle and almost nothing else */
-main { display: flex; flex-direction: column; align-items: center; gap: 22px; min-height: calc(100vh - 88px); }
+main { display: flex; flex-direction: column; align-items: center; gap: 14px; height: calc(100dvh - 32px); min-height: 620px; }
 .tabs { display: flex; gap: 2px; flex-wrap: wrap; justify-content: center; }
 .tabs button { padding: 6px 14px; font-size: 14px; font-weight: 500; color: var(--muted); border-radius: 999px; transition: color 0.3s, background 0.3s; }
 .tabs button[aria-selected="true"] { color: var(--fg); background: var(--surface); }
 
-.under { width: 340px; max-width: 100%; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
-.caption { margin: 0; font-size: 14px; line-height: 1.5; color: var(--fg2); text-wrap: balance; min-height: 42px; }
+.under { position: relative; width: 340px; max-width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.caption { margin: 0; font-size: 14px; line-height: 1.4; color: var(--fg2); text-wrap: balance; min-height: 40px; }
 .bar { display: flex; align-items: center; gap: 4px; }
 .ic { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; color: var(--fg); transition: background 0.3s, opacity 0.3s; }
 .ic:hover:not(:disabled) { background: var(--surface); }
@@ -51,14 +53,14 @@ main { display: flex; flex-direction: column; align-items: center; gap: 22px; mi
 .dot.on::after { opacity: 1; background: var(--fg); transform: scale(1.4); box-shadow: none; }
 .why { font-size: 14px; color: var(--muted); padding: 4px 10px; border-radius: 999px; }
 .why:hover, .why[aria-expanded="true"] { color: var(--fg); background: var(--surface); }
-.whybox { background: var(--surface); border-radius: 18px; padding: 12px 16px; font-size: 14px; color: var(--fg2); text-align: left; width: 100%; overflow: hidden; }
+.whybox { position: absolute; left: 14px; right: 14px; bottom: calc(100% + 4px); z-index: 10; background: var(--raised); box-shadow: 0 0 0 1px var(--line), 0 12px 32px rgba(0, 0, 0, 0.12); border-radius: 18px; padding: 12px 16px; font-size: 14px; color: var(--fg2); text-align: left; }
 .whybox p { margin: 0; }
 .whybox ul { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; color: var(--muted); }
 .whybox li::before { content: "–"; margin-right: 8px; }
 .fold-enter-active, .fold-leave-active { transition: opacity 0.3s, filter 0.3s, transform 0.4s var(--ease); }
 .fold-enter-from, .fold-leave-to { opacity: 0; filter: blur(4px); transform: translateY(-6px); }
 
-footer { margin-top: auto; display: flex; gap: 12px; align-items: center; font-size: 12px; color: var(--muted); padding-top: 24px; }
+footer { margin-top: auto; display: flex; gap: 12px; align-items: center; font-size: 12px; color: var(--muted); }
 .theme { font-size: 12px; color: var(--muted); padding: 2px 10px; border-radius: 999px; background: var(--surface); }
 
 @media (prefers-reduced-motion: reduce) {
