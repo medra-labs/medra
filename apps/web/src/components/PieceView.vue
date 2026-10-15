@@ -107,7 +107,8 @@ const emit = defineEmits<{ go: [step: number] }>();
     </span>
   </div>
 
-  <div v-else-if="piece.type === 'hero'" class="hero">
+  <div v-else-if="piece.type === 'hero'" class="hero" :class="piece.scene">
+    <span v-if="piece.scene === 'rain'" class="streaks" aria-hidden="true" />
     <span class="orb" aria-hidden="true"><component :is="icons[piece.icon]" :size="30" :stroke-width="1.5" /></span>
     <span class="rtext">
       <span class="htitle">{{ piece.title }}</span>
@@ -237,7 +238,19 @@ const emit = defineEmits<{ go: [step: number] }>();
 .voice::before { content: "“"; } .voice::after { content: "”"; }
 @keyframes breathe { 50% { transform: scale(1.06); } }
 
-.hero { display: flex; gap: 14px; align-items: center; padding: 4px 0; }
+.hero { position: relative; display: flex; gap: 14px; align-items: center; padding: 4px 0; overflow: hidden; border-radius: 18px; }
+.hero.rain, .hero.night { padding: 16px; color: var(--fg); }
+.hero.rain { background: linear-gradient(160deg, #c6dcf4, #dde9f6); --fg: #101214; --fg2: #3d4a5e; }
+.hero.night { background: linear-gradient(160deg, #1f2658, #11152c); --fg: #eef0ff; --fg2: #b7bcdb; }
+.hero.rain .orb { background: rgba(255, 255, 255, 0.7); }
+.hero.night .orb { background: rgba(255, 255, 255, 0.12); }
+.hero > .rtext, .hero > .orb { position: relative; }
+.streaks {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0.5;
+  background: repeating-linear-gradient(104deg, transparent 0 14px, rgba(70, 110, 170, 0.4) 14px 15px, transparent 15px 33px);
+  background-size: 100px 160px; animation: fall 1.2s linear infinite;
+}
+@keyframes fall { to { background-position: -25px 160px; } }
 .orb { width: 56px; height: 56px; flex: none; border-radius: 50%; background: var(--raised); display: grid; place-items: center; color: var(--fg); }
 .htitle { font-size: 20px; line-height: 1.25; letter-spacing: -0.01em; font-weight: 600; }
 

@@ -17,6 +17,7 @@ Medra looks and moves like [elastic-ui](https://github.com/JoseEstevez520/elasti
 - The aurora is the light of the AI. It shows only while an agent is working.
 - Over color, glass. Never a solid panel cut into the color.
 - Color appears only where it means something (danger, local or remote).
+- The screen keeps one visual language. Atmosphere, such as rain or night, lives inside the one piece that shows it and never tints the whole screen.
 
 ## Type
 

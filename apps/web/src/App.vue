@@ -18,7 +18,6 @@ const scenario = computed(() => scenarios[scenarioIndex.value]);
 const step = computed(() => scenario.value.steps[stepIndex.value]);
 const tourPos = computed(() => scenario.value.tour.indexOf(stepIndex.value));
 const hasWhy = computed(() => Boolean(step.value.why || step.value.trace));
-const mood = computed(() => step.value.mood ?? scenario.value.mood);
 
 function pick(i: number) {
   menu.value = false;
@@ -109,7 +108,7 @@ function cycleTheme() {
       </Transition>
     </nav>
 
-    <Phone :time="step.time" :aurora="step.aurora ?? false" :mood="mood" :badges="step.badges">
+    <Phone :time="step.time" :aurora="step.aurora ?? false" :badges="step.badges">
       <PageView :page="step.page" @go="go" />
     </Phone>
 

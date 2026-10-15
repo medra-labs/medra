@@ -22,7 +22,7 @@ export type Piece =
   | { type: "callout"; id?: string; title: string; text?: string; tone?: Tone; app?: App }
   | { type: "choice"; id?: string; label: string; options: string[]; selected: number }
   | { type: "chat"; id?: string; messages: { from: "you" | "other"; name?: string; text: string; time?: string; draft?: boolean }[] }
-  | { type: "hero"; id?: string; icon: Icon; title: string; text?: string }
+  | { type: "hero"; id?: string; icon: Icon; title: string; text?: string; scene?: "rain" | "night" }
   | { type: "timeline"; id?: string; from: string; to: string; lanes: { label: string; start: string; end: string; tone?: Tone }[] }
   | { type: "bars"; id?: string; label?: string; values: number[]; labels?: string[]; highlight?: number }
   | { type: "note"; id?: string; title: string; lines: { text: string; changed?: boolean }[] }
@@ -53,7 +53,7 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
         .array(z.object({ from: z.enum(["you", "other"]), name: z.string().optional(), text: z.string(), time: z.string().optional(), draft: z.boolean().optional() }))
         .min(1),
     }),
-    z.object({ type: z.literal("hero"), id, icon: Icon, title: z.string(), text: z.string().optional() }),
+    z.object({ type: z.literal("hero"), id, icon: Icon, title: z.string(), text: z.string().optional(), scene: z.enum(["rain", "night"]).optional() }),
     z.object({
       type: z.literal("timeline"),
       id,

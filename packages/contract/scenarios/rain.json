@@ -72,7 +72,8 @@
             "id": "main",
             "icon": "cloud-rain",
             "title": "Rain from 17:15",
-            "text": "Until 18:30. You usually leave at 17:30."
+            "text": "Until 18:30. You usually leave at 17:30.",
+            "scene": "rain"
           },
           {
             "type": "card",
@@ -114,7 +115,7 @@
                   },
                   {
                     "type": "button",
-                    "label": "I'll manage",
+                    "label": "Skip",
                     "kind": "soft",
                     "to": 3
                   }
@@ -123,8 +124,7 @@
             ]
           }
         ]
-      },
-      "mood": "rain"
+      }
     },
     {
       "time": "16:41",
@@ -143,7 +143,8 @@
             "id": "main",
             "icon": "umbrella",
             "title": "Reminder at 17:00",
-            "text": "Leave when the lab ends and you will beat the rain."
+            "text": "Leave when the lab ends and you will beat the rain.",
+            "scene": "rain"
           },
           {
             "type": "card",
@@ -177,8 +178,7 @@
             ]
           }
         ]
-      },
-      "mood": "rain"
+      }
     },
     {
       "time": "16:41",
@@ -197,7 +197,8 @@
             "id": "main",
             "icon": "cloud-rain",
             "title": "Rain from 17:15",
-            "text": "You will manage. I will stay quiet."
+            "text": "You will manage. I will stay quiet.",
+            "scene": "rain"
           },
           {
             "type": "card",
@@ -219,9 +220,7 @@
             ]
           }
         ]
-      },
-      "mood": "rain"
+      }
     }
-  ],
-  "mood": "day"
+  ]
 }

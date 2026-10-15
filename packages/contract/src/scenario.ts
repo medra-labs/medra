@@ -5,12 +5,7 @@ import { Icon } from "./icon.ts";
 // A scenario is a scripted moment of someone's day. Each step is one page the agent
 // could put in front of the person, with the reason it did. Nothing here runs a model.
 
-// The feel of the screen. Colour is for things that mean something: weather and the night.
-export const Mood = z.enum(["day", "rain", "night"]);
-export type Mood = z.infer<typeof Mood>;
-
 export const Step = z.object({
-  mood: Mood.optional(),
   time: z.string().regex(/^\d{2}:\d{2}$/),
   caption: z.string().min(1),
   why: z.string().optional(),
@@ -28,7 +23,6 @@ export const Scenario = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
   icon: Icon,
-  mood: Mood.default("day"),
   summary: z.string().min(1),
   // The path the autoplay follows. Steps outside it are branches reached by tapping.
   tour: z.array(z.number().int().nonnegative()).min(1),

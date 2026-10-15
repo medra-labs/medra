@@ -29,7 +29,8 @@
             "id": "main",
             "icon": "moon",
             "title": "Bedtime in 45 minutes",
-            "text": "You chose 23:30."
+            "text": "You chose 23:30.",
+            "scene": "night"
           },
           {
             "type": "card",
@@ -81,7 +82,8 @@
             "id": "main",
             "icon": "moon",
             "title": "Quiet until 07:30",
-            "text": "Held messages wait for the morning."
+            "text": "Held messages wait for the morning.",
+            "scene": "night"
           },
           {
             "type": "card",
@@ -131,7 +133,8 @@
             "id": "main",
             "icon": "moon",
             "title": "Not tonight",
-            "text": "I will not ask again until tomorrow."
+            "text": "I will not ask again until tomorrow.",
+            "scene": "night"
           },
           {
             "type": "card",
@@ -148,6 +151,5 @@
         ]
       }
     }
-  ],
-  "mood": "night"
+  ]
 }
