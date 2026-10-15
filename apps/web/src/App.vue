@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, provide, ref, watch } from "vue";
 import type { Piece } from "@medra/contract";
 import Phone from "./components/Phone.vue";
 import PageView from "./components/PageView.vue";
-import { ChevronDown, LayoutGrid } from "@lucide/vue";
+import { ChevronDown, LayoutGrid, Moon, Sun, SunMoon } from "@lucide/vue";
 import Catalogue from "./components/Catalogue.vue";
 import { scenarios } from "./scenarios";
 import { icons } from "./icons";
@@ -195,6 +195,11 @@ function cycleTheme() {
         <ChevronDown class="chev" :size="14" :stroke-width="1.75" />
       </button>
       <button class="showbtn" :aria-pressed="show" @click="startShow">{{ show ? "Stop" : "Show" }}</button>
+      <button class="themebtn" :aria-label="`Theme: ${theme}`" :title="`Theme: ${theme}`" @click="cycleTheme">
+        <SunMoon v-if="theme === 'auto'" :size="16" :stroke-width="1.75" />
+        <Sun v-else-if="theme === 'light'" :size="16" :stroke-width="1.75" />
+        <Moon v-else :size="16" :stroke-width="1.75" />
+      </button>
       <Transition name="fold">
         <ul v-if="menu" class="menu">
           <li v-for="g in groups" :key="g.name" class="mgroup">
@@ -209,10 +214,6 @@ function cycleTheme() {
                 <b>Pieces</b>
               </a>
             </div>
-          </li>
-          <li class="foot">
-            <span>A simulation with sample data. No model runs behind it.</span>
-            <button class="theme" @click="cycleTheme">Theme: {{ theme }}</button>
           </li>
         </ul>
       </Transition>
