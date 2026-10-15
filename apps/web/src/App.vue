@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, provide, ref, watch } from "vue";
 import type { Piece } from "@medra/contract";
 import Phone from "./components/Phone.vue";
 import PageView from "./components/PageView.vue";
-import { ChevronDown, LayoutGrid, Moon, Sun, SunMoon } from "@lucide/vue";
+import { ChevronDown, LayoutGrid, Moon, Sun } from "@lucide/vue";
 import Catalogue from "./components/Catalogue.vue";
 import Logo from "./components/Logo.vue";
 import { scenarios } from "./scenarios";
@@ -197,11 +197,15 @@ onBeforeUnmount(() => {
   window.removeEventListener("hashchange", readHash);
 });
 
-const theme = ref<"auto" | "light" | "dark">("auto");
-function cycleTheme() {
-  theme.value = theme.value === "auto" ? "light" : theme.value === "light" ? "dark" : "auto";
-  if (theme.value === "auto") document.documentElement.removeAttribute("data-theme");
-  else document.documentElement.setAttribute("data-theme", theme.value);
+// It starts with the system's theme, and the button flips it between light and dark.
+const system = matchMedia("(prefers-color-scheme: dark)");
+const systemDark = ref(system.matches);
+system.addEventListener("change", (e) => (systemDark.value = e.matches));
+const chosen = ref<"light" | "dark" | null>(null);
+const isDark = computed(() => (chosen.value ? chosen.value === "dark" : systemDark.value));
+function toggleTheme() {
+  chosen.value = isDark.value ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", chosen.value);
 }
 </script>
 
@@ -216,9 +220,8 @@ function cycleTheme() {
         <ChevronDown class="chev" :size="14" :stroke-width="1.75" />
       </button>
       <button class="showbtn" :aria-pressed="show" @click="startShow">{{ show ? "Stop" : "Show" }}</button>
-      <button class="themebtn" :aria-label="`Theme: ${theme}`" :title="`Theme: ${theme}`" @click="cycleTheme">
-        <SunMoon v-if="theme === 'auto'" :size="16" :stroke-width="1.75" />
-        <Sun v-else-if="theme === 'light'" :size="16" :stroke-width="1.75" />
+      <button class="themebtn" :aria-label="isDark ? 'Switch to the light theme' : 'Switch to the dark theme'" :title="isDark ? 'Light theme' : 'Dark theme'" @click="toggleTheme">
+        <Sun v-if="isDark" :size="16" :stroke-width="1.75" />
         <Moon v-else :size="16" :stroke-width="1.75" />
       </button>
       <Transition name="fold">
