@@ -3,6 +3,7 @@ import type { Piece } from "@medra/contract";
 import AppLogo from "./AppLogo.vue";
 import { icons } from "../icons";
 import { inject, ref } from "vue";
+import { Check, ChevronDown } from "@lucide/vue";
 
 defineOptions({ name: "PieceView" });
 defineProps<{ piece: Piece }>();
@@ -13,6 +14,12 @@ const shapes = [
   "46% 54% 44% 56% / 52% 46% 54% 48%",
   "52% 48% 58% 42% / 44% 54% 46% 56%",
 ];
+function linePoints(values: number[]) {
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  const span = hi - lo || 1;
+  return values.map((v, i) => `${(i / (values.length - 1)) * 100},${34 - ((v - lo) / span) * 28}`).join(" ");
+}
 function minutes(t: string) {
   const [h, m] = t.split(":").map(Number);
   return h * 60 + m;
@@ -36,7 +43,7 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 
   <div v-else-if="piece.type === 'stat'" class="stat">
     <span class="meta">{{ piece.label }}</span>
-    <b>{{ piece.value }}</b>
+    <b>{{ piece.value }}<i v-if="piece.delta" class="delta">{{ piece.delta }}</i></b>
     <span v-if="piece.note" class="meta">{{ piece.note }}</span>
   </div>
 
@@ -135,6 +142,81 @@ const tapTo = inject("tapTo", ref<number | null>(null));
     <span v-if="piece.tags" class="tags"><i v-for="tag in piece.tags" :key="tag">{{ tag }}</i></span>
   </div>
 
+  <div v-else-if="piece.type === 'table'" class="tbl">
+    <span v-if="piece.caption" class="meta">{{ piece.caption }}</span>
+    <div class="tr th"><span v-for="c in piece.columns" :key="c" class="meta">{{ c }}</span></div>
+    <div v-for="(r, i) in piece.rows" :key="i" class="tr"><span v-for="(c, j) in r" :key="j" :class="{ first: j === 0 }">{{ c }}</span></div>
+  </div>
+
+  <div v-else-if="piece.type === 'line'" class="lchart">
+    <span v-if="piece.label" class="meta">{{ piece.label }}</span>
+    <svg viewBox="0 0 100 40" preserveAspectRatio="none" class="lsvg" aria-hidden="true">
+      <polygon :points="`0,40 ${linePoints(piece.values)} 100,40`" class="larea" />
+      <polyline :points="linePoints(piece.values)" class="lline" vector-effect="non-scaling-stroke" />
+    </svg>
+    <div class="lfoot meta">
+      <span>{{ piece.labels?.[0] }}</span>
+      <b>{{ piece.values[piece.values.length - 1] }}{{ piece.unit ?? "" }}</b>
+      <span>{{ piece.labels?.[piece.labels.length - 1] }}</span>
+    </div>
+  </div>
+
+  <div v-else-if="piece.type === 'tabs'" class="tabs" role="tablist">
+    <button
+      v-for="o in piece.options"
+      :key="o.label"
+      class="tab"
+      role="tab"
+      :aria-selected="!!o.selected"
+      :class="{ on: o.selected, tap: tapTo === o.to }"
+      :disabled="o.to === undefined"
+      @click="o.to !== undefined && emit('go', o.to)"
+    >{{ o.label }}</button>
+  </div>
+
+  <div v-else-if="piece.type === 'carousel'" class="carousel">
+    <div v-for="item in piece.items" :key="item.title" class="citem">
+      <component :is="icons[item.icon]" v-if="item.icon" :size="18" :stroke-width="1.6" class="cicon" />
+      <b>{{ item.title }}</b>
+      <span v-if="item.text" class="meta">{{ item.text }}</span>
+      <span v-if="item.meta" class="ctag">{{ item.meta }}</span>
+    </div>
+  </div>
+
+  <div v-else-if="piece.type === 'checklist'" class="checklist">
+    <div v-for="item in piece.items" :key="item.text" class="citemrow" :class="{ done: item.done }">
+      <span class="box"><Check v-if="item.done" :size="12" :stroke-width="3" /></span>
+      <span>{{ item.text }}</span>
+    </div>
+  </div>
+
+  <div v-else-if="piece.type === 'compare'" class="compare" :style="{ gridTemplateColumns: `64px repeat(${piece.columns.length}, 1fr)` }">
+    <span />
+    <b v-for="c in piece.columns" :key="c" class="chead">{{ c }}</b>
+    <template v-for="r in piece.rows" :key="r.label">
+      <span class="meta rl">{{ r.label }}</span>
+      <span v-for="(v, i) in r.values" :key="i" class="cv" :class="{ best: r.best === i }">{{ v }}</span>
+    </template>
+  </div>
+
+  <div v-else-if="piece.type === 'form'" class="form">
+    <div v-for="f in piece.fields" :key="f.label" class="field">
+      <template v-if="f.kind === 'switch'">
+        <span class="flabel">{{ f.label }}</span>
+        <span class="sw" :class="{ on: f.on }"><i /></span>
+      </template>
+      <template v-else>
+        <span class="meta">{{ f.label }}</span>
+        <span v-if="f.kind === 'select'" class="tray"><span>{{ f.value }}</span><ChevronDown :size="14" :stroke-width="1.75" /></span>
+        <span v-else-if="f.kind === 'text'" class="tray"><span>{{ f.value }}</span></span>
+        <span v-else class="slide">
+          <span class="strack"><i :style="{ width: ((f.value - f.min) / (f.max - f.min)) * 100 + '%' }" /><b :style="{ left: ((f.value - f.min) / (f.max - f.min)) * 100 + '%' }" /></span>
+          <span class="sval">{{ f.value }}{{ f.unit ?? "" }}</span>
+        </span>
+      </template>
+    </div>
+  </div>
+
   <div v-else-if="piece.type === 'ask'" class="ask">
     <span class="atext">{{ piece.text }}<i v-if="piece.typing" class="caret" /></span>
     <span class="asend" :class="{ ready: !piece.typing }"><component :is="icons['arrow-up']" :size="16" :stroke-width="2" /></span>
@@ -220,6 +302,61 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 
 .stat { display: flex; flex-direction: column; }
 .stat b { font-size: 28px; line-height: 1.1; letter-spacing: -0.02em; font-weight: 600; }
+.delta { font-style: normal; font-size: 12px; font-weight: 500; color: var(--ok); margin-left: 8px; letter-spacing: 0; }
+
+.tbl { display: flex; flex-direction: column; }
+.tr { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; padding: 7px 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+.tr + .tr { border-top: 1px solid var(--line); }
+.tr.th { padding-top: 2px; }
+.tr .first { font-weight: 500; }
+
+.lchart { display: flex; flex-direction: column; gap: 6px; }
+.lsvg { width: 100%; height: 72px; overflow: visible; }
+.lline { fill: none; stroke: var(--fg); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.larea { fill: var(--fg); opacity: 0.07; }
+.lfoot { display: flex; justify-content: space-between; align-items: baseline; }
+.lfoot b { font-size: 14px; color: var(--fg); font-weight: 600; }
+
+.tabs { display: flex; gap: 18px; border-bottom: 1px solid var(--line); }
+.tab { padding: 6px 0; font-size: 14px; font-weight: 500; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color 0.3s, border-color 0.3s; }
+.tab.on { color: var(--fg); border-color: var(--fg); }
+.tab:disabled { cursor: default; }
+.tab.tap { color: var(--fg); }
+
+.carousel { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -14px; padding: 0 14px; }
+.carousel::-webkit-scrollbar { display: none; }
+.citem { flex: none; width: 138px; scroll-snap-align: start; background: var(--raised); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
+.citem b { font-size: 14px; font-weight: 500; }
+.cicon { color: var(--fg2); margin-bottom: 4px; }
+.ctag { align-self: flex-start; margin-top: 4px; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--surface); color: var(--fg2); }
+
+.checklist { display: flex; flex-direction: column; }
+.citemrow { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 14px; }
+.box { width: 18px; height: 18px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--muted); display: grid; place-items: center; color: var(--ground); transition: background 0.3s; }
+.citemrow.done .box { background: var(--fg); box-shadow: none; }
+.citemrow.done > span:last-child { color: var(--muted); text-decoration: line-through; }
+
+.compare { display: grid; gap: 6px 10px; align-items: center; }
+.chead { font-size: 14px; font-weight: 600; }
+.rl { padding-right: 4px; }
+.cv { font-size: 14px; font-variant-numeric: tabular-nums; padding: 6px 8px; border-radius: 10px; }
+.cv.best { background: var(--raised); font-weight: 600; }
+
+.form { display: flex; flex-direction: column; gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field:has(.sw) { flex-direction: row; align-items: center; justify-content: space-between; }
+.flabel { font-size: 14px; }
+.tray { display: flex; align-items: center; justify-content: space-between; background: var(--raised); border-radius: 12px; padding: 9px 12px; font-size: 14px; }
+.tray svg { color: var(--muted); }
+.slide { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
+.strack { position: relative; flex: 1; height: 4px; border-radius: 2px; background: var(--raised); }
+.strack i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--fg); border-radius: 2px; }
+.strack b { position: absolute; top: 50%; width: 16px; height: 16px; border-radius: 50%; background: var(--ground); box-shadow: 0 0 0 1.5px var(--fg), 0 1px 4px rgba(0, 0, 0, 0.15); transform: translate(-50%, -50%); }
+.sval { font-size: 14px; font-variant-numeric: tabular-nums; min-width: 40px; text-align: right; }
+.sw { width: 40px; height: 24px; border-radius: 12px; background: var(--raised); position: relative; transition: background 0.3s; flex: none; }
+.sw i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--muted); transition: transform 0.35s var(--ease), background 0.3s; }
+.sw.on { background: var(--fg); }
+.sw.on i { transform: translateX(16px); background: var(--ground); }
 
 .badge { align-self: center;  font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--surface); color: var(--fg2); }
 .badge.ok, .badge.local { color: var(--ok); }

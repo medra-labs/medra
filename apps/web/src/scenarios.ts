@@ -4,6 +4,7 @@ import habit from "@medra/contract/scenarios/habit.json";
 import hire from "@medra/contract/scenarios/hire.json";
 import library from "@medra/contract/scenarios/library.json";
 import ask from "@medra/contract/scenarios/ask.json";
+import genui from "@medra/contract/scenarios/genui.json";
 import clarify from "@medra/contract/scenarios/clarify.json";
 import handoff from "@medra/contract/scenarios/handoff.json";
 import steer from "@medra/contract/scenarios/steer.json";
@@ -17,7 +18,7 @@ import connections from "@medra/contract/scenarios/connections.json";
 import adapts from "@medra/contract/scenarios/adapts.json";
 
 // The scenarios are checked on load, so a broken one fails loudly instead of showing a blank phone.
-export const scenarios: Scenario[] = [ask, clarify, handoff, steer, cant, rain, deadline, bedtime, away, habit, miniapp, hire, library, memory, connections, adapts].map((raw) => {
+export const scenarios: Scenario[] = [ask, genui, clarify, handoff, steer, cant, rain, deadline, bedtime, away, habit, miniapp, hire, library, memory, connections, adapts].map((raw) => {
   const scenario = Scenario.parse(raw);
   const problems = checkScenario(scenario);
   if (problems.length) throw new Error(`${scenario.id}: ${problems.join("; ")}`);

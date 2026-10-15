@@ -49,10 +49,13 @@ export function checkScenario(s: Scenario): string[] {
         if (seen.has(p.id)) problems.push(`step ${i}: id "${p.id}" appears twice`);
         seen.add(p.id);
       }
+      if (p.type === "table" && p.rows.some((r) => r.length !== p.columns.length)) problems.push(`step ${i}: a table row does not match its ${p.columns.length} columns`);
+      if (p.type === "compare" && p.rows.some((r) => r.values.length !== p.columns.length)) problems.push(`step ${i}: a compare row does not match its ${p.columns.length} columns`);
+      if (p.type === "line" && p.labels && p.labels.length !== 2) problems.push(`step ${i}: a line takes two labels, its start and its end`);
       if (p.type === "bars" && p.labels && p.labels.length !== p.values.length) problems.push(`step ${i}: bars has ${p.values.length} values and ${p.labels.length} labels`);
       const targets: (number | undefined)[] = [(p as { to?: number }).to];
       if (p.type === "profile") targets.push(...(p.actions ?? []).map((a) => a.to));
-      if (p.type === "chips") targets.push(...p.options.map((o) => o.to));
+      if (p.type === "chips" || p.type === "tabs") targets.push(...p.options.map((o) => o.to));
       for (const target of targets) {
         if (target !== undefined && target > last) problems.push(`step ${i}: a piece jumps to step ${target}, there are ${s.steps.length}`);
       }

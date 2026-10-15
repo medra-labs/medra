@@ -1,0 +1,330 @@
+{
+  "id": "genui",
+  "title": "Made for the ask",
+  "icon": "sparkles",
+  "summary": "The same bar, a different interface for each ask. The model composes it from the catalogue of pieces.",
+  "tour": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "steps": [
+    {
+      "time": "08:00",
+      "caption": "A plan for the week: tabs for the days and a checklist for each one.",
+      "why": "It picked pieces from a fixed catalogue and arranged them. It wrote no code, so every piece looks and behaves like the rest of the app.",
+      "trace": [
+        "Pieces: tabs, checklist.",
+        "Data: your calendar and your notes."
+      ],
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "ask",
+            "id": "ask",
+            "text": "Plan my week"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "tabs",
+                "options": [
+                  {
+                    "label": "Mon",
+                    "selected": true
+                  },
+                  {
+                    "label": "Tue"
+                  },
+                  {
+                    "label": "Wed"
+                  },
+                  {
+                    "label": "Thu"
+                  },
+                  {
+                    "label": "Fri"
+                  }
+                ]
+              },
+              {
+                "type": "checklist",
+                "items": [
+                  {
+                    "text": "Joins: 20 questions",
+                    "done": true
+                  },
+                  {
+                    "text": "Deploy the site"
+                  },
+                  {
+                    "text": "Gym at 18:00"
+                  },
+                  {
+                    "text": "Send the invoice"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "08:01",
+      "caption": "Two laptops side by side. The best value in each row is marked.",
+      "why": "It picked pieces from a fixed catalogue and arranged them. It wrote no code, so every piece looks and behaves like the rest of the app.",
+      "trace": [
+        "Pieces: compare, buttons.",
+        "Data: the two product pages you had open."
+      ],
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "ask",
+            "id": "ask",
+            "text": "Compare the two laptops"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "compare",
+                "columns": [
+                  "Air 13",
+                  "Pro 14"
+                ],
+                "rows": [
+                  {
+                    "label": "Price",
+                    "values": [
+                      "€1,090",
+                      "€1,250"
+                    ],
+                    "best": 0
+                  },
+                  {
+                    "label": "Battery",
+                    "values": [
+                      "15 h",
+                      "18 h"
+                    ],
+                    "best": 1
+                  },
+                  {
+                    "label": "Weight",
+                    "values": [
+                      "1.2 kg",
+                      "1.6 kg"
+                    ],
+                    "best": 0
+                  },
+                  {
+                    "label": "Screen",
+                    "values": [
+                      "13.6\"",
+                      "14.2\""
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "group",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Pick Air",
+                    "to": 2
+                  },
+                  {
+                    "type": "button",
+                    "label": "Pick Pro",
+                    "kind": "soft",
+                    "to": 2
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "08:02",
+      "caption": "A month of sleep as a line, with the average and the best night.",
+      "why": "It picked pieces from a fixed catalogue and arranged them. It wrote no code, so every piece looks and behaves like the rest of the app.",
+      "trace": [
+        "Pieces: line chart, stats.",
+        "Data: the watch you connected."
+      ],
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "ask",
+            "id": "ask",
+            "text": "How did I sleep this month?"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "line",
+                "label": "Hours slept, October",
+                "values": [
+                  6.8,
+                  7.1,
+                  6.2,
+                  5.9,
+                  7.4,
+                  7.0,
+                  7.6,
+                  6.5,
+                  7.2,
+                  7.8
+                ],
+                "labels": [
+                  "1 Oct",
+                  "15 Oct"
+                ],
+                "unit": " h"
+              },
+              {
+                "type": "group",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "stat",
+                    "label": "Average",
+                    "value": "7.0 h",
+                    "delta": "+0.3"
+                  },
+                  {
+                    "type": "stat",
+                    "label": "Best night",
+                    "value": "8.1 h"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "08:03",
+      "caption": "A booking form, drawn from what it needs to ask: a day, a time, a length, a reminder.",
+      "why": "It picked pieces from a fixed catalogue and arranged them. It wrote no code, so every piece looks and behaves like the rest of the app.",
+      "trace": [
+        "Pieces: form (select, slider, switch), button.",
+        "Data: free slots at your gym."
+      ],
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "ask",
+            "id": "ask",
+            "text": "Book a gym slot"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "form",
+                "fields": [
+                  {
+                    "kind": "select",
+                    "label": "Day",
+                    "value": "Thursday"
+                  },
+                  {
+                    "kind": "select",
+                    "label": "Time",
+                    "value": "18:00"
+                  },
+                  {
+                    "kind": "slider",
+                    "label": "Length",
+                    "value": 60,
+                    "min": 30,
+                    "max": 120,
+                    "unit": " min"
+                  },
+                  {
+                    "kind": "switch",
+                    "label": "Remind me",
+                    "on": true
+                  }
+                ]
+              },
+              {
+                "type": "button",
+                "label": "Book it",
+                "to": 4
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "08:04",
+      "caption": "Ideas for the weekend as cards you slide through, each with what decides it.",
+      "why": "It picked pieces from a fixed catalogue and arranged them. It wrote no code, so every piece looks and behaves like the rest of the app.",
+      "trace": [
+        "Pieces: carousel.",
+        "Data: the forecast and your friends' calendars."
+      ],
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "ask",
+            "id": "ask",
+            "text": "Ideas for the weekend"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "carousel",
+                "items": [
+                  {
+                    "title": "Coastal walk",
+                    "text": "2 h, dry on Saturday",
+                    "meta": "free",
+                    "icon": "footprints"
+                  },
+                  {
+                    "title": "Museum",
+                    "text": "Rain on Sunday",
+                    "meta": "€8",
+                    "icon": "umbrella"
+                  },
+                  {
+                    "title": "Study together",
+                    "text": "Marta and Leo are free",
+                    "meta": "friends",
+                    "icon": "users"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

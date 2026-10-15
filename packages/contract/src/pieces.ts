@@ -14,7 +14,7 @@ export type App = z.infer<typeof App>;
 export type Piece =
   | { type: "text"; id?: string; text: string; muted?: boolean }
   | { type: "heading"; id?: string; text: string; level?: 1 | 2 }
-  | { type: "stat"; id?: string; label: string; value: string; note?: string }
+  | { type: "stat"; id?: string; label: string; value: string; note?: string; delta?: string }
   | { type: "badge"; id?: string; text: string; tone?: Tone }
   | { type: "button"; id?: string; label: string; to?: number; kind?: "solid" | "soft" }
   | { type: "progress"; id?: string; label: string; value: number }
@@ -26,6 +26,22 @@ export type Piece =
   | { type: "timeline"; id?: string; from: string; to: string; lanes: { label: string; start: string; end: string; tone?: Tone }[] }
   | { type: "bars"; id?: string; label?: string; values: number[]; labels?: string[]; highlight?: number }
   | { type: "note"; id?: string; title: string; lines: { text: string; changed?: boolean }[] }
+  | { type: "table"; id?: string; columns: string[]; rows: string[][]; caption?: string }
+  | { type: "line"; id?: string; label?: string; values: number[]; labels?: string[]; unit?: string }
+  | { type: "tabs"; id?: string; options: { label: string; to?: number; selected?: boolean }[] }
+  | { type: "carousel"; id?: string; items: { title: string; text?: string; meta?: string; icon?: Icon }[] }
+  | { type: "checklist"; id?: string; items: { text: string; done?: boolean }[] }
+  | { type: "compare"; id?: string; columns: string[]; rows: { label: string; values: string[]; best?: number }[] }
+  | {
+      type: "form";
+      id?: string;
+      fields: (
+        | { kind: "select"; label: string; value: string }
+        | { kind: "text"; label: string; value: string }
+        | { kind: "slider"; label: string; value: number; min: number; max: number; unit?: string }
+        | { kind: "switch"; label: string; on: boolean }
+      )[];
+    }
   | { type: "ask"; id?: string; text: string; typing?: boolean }
   | { type: "chips"; id?: string; options: { label: string; to?: number; selected?: boolean }[] }
   | { type: "profile"; id?: string; name: string; role: string; voice?: string; text?: string; tags?: string[]; facts?: { icon: Icon; text: string }[]; actions?: { icon: Icon; label: string; to?: number; primary?: boolean }[]; status?: "working" | "paused" | "idle"; small?: boolean }
@@ -41,7 +57,7 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
   z.discriminatedUnion("type", [
     z.object({ type: z.literal("text"), id, text: z.string(), muted: z.boolean().optional() }),
     z.object({ type: z.literal("heading"), id, text: z.string(), level: z.union([z.literal(1), z.literal(2)]).optional() }),
-    z.object({ type: z.literal("stat"), id, label: z.string(), value: z.string(), note: z.string().optional() }),
+    z.object({ type: z.literal("stat"), id, label: z.string(), value: z.string(), note: z.string().optional(), delta: z.string().optional() }),
     z.object({ type: z.literal("badge"), id, text: z.string(), tone: Tone.optional() }),
     z.object({ type: z.literal("button"), id, label: z.string(), to, kind: z.enum(["solid", "soft"]).optional() }),
     z.object({ type: z.literal("progress"), id, label: z.string(), value: z.number().min(0).max(1) }),
@@ -65,6 +81,46 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
     }),
     z.object({ type: z.literal("bars"), id, label: z.string().optional(), values: z.array(z.number().min(0)).min(1), labels: z.array(z.string()).optional(), highlight: z.number().int().nonnegative().optional() }),
     z.object({ type: z.literal("note"), id, title: z.string(), lines: z.array(z.object({ text: z.string(), changed: z.boolean().optional() })).min(1) }),
+    z.object({ type: z.literal("table"), id, columns: z.array(z.string()).min(1), rows: z.array(z.array(z.string())), caption: z.string().optional() }),
+    z.object({
+      type: z.literal("line"),
+      id,
+      label: z.string().optional(),
+      values: z.array(z.number()).min(2),
+      labels: z.array(z.string()).optional(),
+      unit: z.string().optional(),
+    }),
+    z.object({
+      type: z.literal("tabs"),
+      id,
+      options: z.array(z.object({ label: z.string(), to, selected: z.boolean().optional() })).min(2),
+    }),
+    z.object({
+      type: z.literal("carousel"),
+      id,
+      items: z.array(z.object({ title: z.string(), text: z.string().optional(), meta: z.string().optional(), icon: Icon.optional() })).min(2),
+    }),
+    z.object({ type: z.literal("checklist"), id, items: z.array(z.object({ text: z.string(), done: z.boolean().optional() })).min(1) }),
+    z.object({
+      type: z.literal("compare"),
+      id,
+      columns: z.array(z.string()).min(2).max(3),
+      rows: z.array(z.object({ label: z.string(), values: z.array(z.string()), best: z.number().int().nonnegative().optional() })).min(1),
+    }),
+    z.object({
+      type: z.literal("form"),
+      id,
+      fields: z
+        .array(
+          z.discriminatedUnion("kind", [
+            z.object({ kind: z.literal("select"), label: z.string(), value: z.string() }),
+            z.object({ kind: z.literal("text"), label: z.string(), value: z.string() }),
+            z.object({ kind: z.literal("slider"), label: z.string(), value: z.number(), min: z.number(), max: z.number(), unit: z.string().optional() }),
+            z.object({ kind: z.literal("switch"), label: z.string(), on: z.boolean() }),
+          ]),
+        )
+        .min(1),
+    }),
     z.object({ type: z.literal("ask"), id, text: z.string(), typing: z.boolean().optional() }),
     z.object({
       type: z.literal("chips"),
