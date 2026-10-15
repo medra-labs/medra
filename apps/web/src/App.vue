@@ -16,6 +16,8 @@ const scenarioIndex = ref(startAt);
 const stepIndex = ref(Math.min(Number(wantStep) || 0, scenarios[startAt].steps.length - 1));
 const playing = ref(false);
 const show = ref(false);
+// The screen goes dark while the menu folds and the next scenario is swapped in, then comes back.
+const off = ref(false);
 const showWhy = ref(false);
 const menu = ref(false);
 const onCatalogue = ref(location.hash === "#catalogue");
@@ -49,10 +51,21 @@ const focus = computed(() => {
 });
 const hasWhy = computed(() => Boolean(step.value.why || step.value.trace));
 
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function switchTo(i: number) {
+  off.value = true;
+  await wait(340);
+  scenarioIndex.value = i;
+  stepIndex.value = 0;
+  showWhy.value = false;
+  await nextTick();
+  await wait(80);
+  off.value = false;
+}
 function pick(i: number) {
   menu.value = false;
   stop();
-  open(i);
+  switchTo(i);
 }
 function open(i: number) {
   morph(async () => {
@@ -108,8 +121,8 @@ function tick() {
   const path = showPath();
   const pos = path.indexOf(stepIndex.value);
   if (pos < 0 || pos === path.length - 1) {
-    open((scenarioIndex.value + 1) % scenarios.length);
-    return schedule();
+    switchTo((scenarioIndex.value + 1) % scenarios.length).then(schedule);
+    return;
   }
   const target = path[pos + 1];
   if (pressing(step.value.page.blocks, target)) {
@@ -131,9 +144,10 @@ function schedule() {
 }
 function startShow() {
   if (show.value) return stop();
-  open(0);
-  show.value = true;
-  playing.value = true;
+  switchTo(0).then(() => {
+    show.value = true;
+    playing.value = true;
+  });
 }
 function toggle() {
   if (playing.value) return stop();
@@ -219,7 +233,7 @@ function cycleTheme() {
       </Transition>
     </nav>
 
-    <Phone :time="step.time" :aurora="step.aurora ?? false" :focus="focus" :badges="step.badges">
+    <Phone :time="step.time" :aurora="step.aurora ?? false" :off="off" :focus="focus" :badges="step.badges">
       <PageView :page="step.page" @go="go" />
     </Phone>
 
