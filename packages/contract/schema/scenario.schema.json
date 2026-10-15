@@ -29,7 +29,8 @@
         "clock",
         "check",
         "plug",
-        "watch"
+        "watch",
+        "sliders"
       ]
     },
     "summary": {
@@ -378,7 +379,8 @@
                 "clock",
                 "check",
                 "plug",
-                "watch"
+                "watch",
+                "sliders"
               ]
             }
           },
@@ -550,7 +552,8 @@
                 "clock",
                 "check",
                 "plug",
-                "watch"
+                "watch",
+                "sliders"
               ]
             },
             "title": {

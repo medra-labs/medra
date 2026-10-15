@@ -7,8 +7,11 @@ import { ChevronDown } from "@lucide/vue";
 import { scenarios } from "./scenarios";
 import { icons } from "./icons";
 
-const scenarioIndex = ref(0);
-const stepIndex = ref(0);
+// A link opens a scenario and a step: /#rain/1
+const [wantId, wantStep] = location.hash.slice(1).split("/");
+const startAt = Math.max(0, scenarios.findIndex((s) => s.id === wantId));
+const scenarioIndex = ref(startAt);
+const stepIndex = ref(Math.min(Number(wantStep) || 0, scenarios[startAt].steps.length - 1));
 const playing = ref(false);
 const show = ref(false);
 const showWhy = ref(false);
@@ -83,7 +86,7 @@ function tick() {
       tapTo.value = null;
       go(target);
       schedule();
-    }, 700);
+    }, 500);
   } else {
     go(target);
     schedule();
@@ -92,7 +95,7 @@ function tick() {
 function schedule() {
   clearTimeout(timer);
   if (!playing.value) return;
-  timer = setTimeout(tick, 3200 + step.value.caption.length * 28);
+  timer = setTimeout(tick, 1800 + step.value.caption.length * 20);
 }
 function startShow() {
   if (show.value) return stop();
@@ -110,7 +113,21 @@ watch(playing, (on) => {
   clearTimeout(timer);
   if (on) schedule();
 });
-onBeforeUnmount(() => clearTimeout(timer));
+watch([scenarioIndex, stepIndex], () => history.replaceState(null, "", `#${scenario.value.id}/${stepIndex.value}`), { immediate: true });
+
+function key(e: KeyboardEvent) {
+  if (e.key === "ArrowRight") next();
+  else if (e.key === "ArrowLeft") back();
+  else if (e.key === " ") {
+    e.preventDefault();
+    toggle();
+  } else if (e.key === "Escape") menu.value = false;
+}
+window.addEventListener("keydown", key);
+onBeforeUnmount(() => {
+  clearTimeout(timer);
+  window.removeEventListener("keydown", key);
+});
 
 const theme = ref<"auto" | "light" | "dark">("auto");
 function cycleTheme() {

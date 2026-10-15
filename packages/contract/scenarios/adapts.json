@@ -1,0 +1,290 @@
+{
+  "id": "adapts",
+  "title": "It adapts",
+  "icon": "sliders",
+  "summary": "Everything can change by itself, or stay fixed, one setting at a time. Every change is written down with its reason, and big ones are asked first.",
+  "tour": [
+    0,
+    1,
+    3,
+    4
+  ],
+  "steps": [
+    {
+      "time": "09:00",
+      "caption": "Each setting has its value and who may change it: you, a suggestion, or the system by itself.",
+      "why": "The second dial is the point. A person who wants Medra stable sets everything to fixed.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Settings"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "choice",
+                "label": "Everything",
+                "options": [
+                  "Stable",
+                  "Adapts"
+                ],
+                "selected": 1
+              },
+              {
+                "type": "row",
+                "title": "Home",
+                "text": "Clean cards",
+                "meta": "adapts"
+              },
+              {
+                "type": "row",
+                "title": "Skills act on their own",
+                "text": "Ask first",
+                "meta": "suggests"
+              },
+              {
+                "type": "row",
+                "title": "Weekend reminders",
+                "text": "Off",
+                "meta": "fixed"
+              }
+            ]
+          },
+          {
+            "type": "button",
+            "id": "act",
+            "label": "What changed",
+            "kind": "soft",
+            "to": 1
+          }
+        ]
+      }
+    },
+    {
+      "time": "09:01",
+      "caption": "Small changes it made on its own, each with its reason and a way back.",
+      "why": "Quiet changes are fine because nothing is hidden: you can open this list or ask for it in the chat.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "What changed"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "row",
+                "title": "Home is cleaner",
+                "text": "You rarely opened the small cards",
+                "meta": "yesterday"
+              },
+              {
+                "type": "row",
+                "title": "Morning notices at 08:10",
+                "text": "You read them within ten minutes",
+                "meta": "Mon"
+              },
+              {
+                "type": "group",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Undo the first",
+                    "kind": "soft",
+                    "to": 2
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "id": "act",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Next",
+                "to": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "09:01",
+      "caption": "Undone, and that setting stops adapting until you say otherwise.",
+      "why": "Undoing is the strongest signal. It also pins the setting, so it stops moving.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "What changed"
+          },
+          {
+            "type": "callout",
+            "id": "main",
+            "title": "Home is dense again",
+            "text": "I will leave it alone. You can let it adapt again any time.",
+            "tone": "ok"
+          },
+          {
+            "type": "button",
+            "id": "act",
+            "label": "Back",
+            "kind": "soft",
+            "to": 1
+          }
+        ]
+      }
+    },
+    {
+      "time": "09:05",
+      "caption": "A big one it asks about first: more independence for skills.",
+      "why": "Changing what it does on its own is a big change, so it is proposed and never applied quietly.",
+      "trace": [
+        "Accepted: 9 of the last 10 skill actions.",
+        "Undone: none.",
+        "Asked once, then it waits."
+      ],
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "A suggestion"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "text",
+                "text": "You accepted 9 of the last 10 things skills did, and undid none. Should they act and tell you after?"
+              },
+              {
+                "type": "group",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "stat",
+                    "label": "Accepted",
+                    "value": "9"
+                  },
+                  {
+                    "type": "stat",
+                    "label": "Undone",
+                    "value": "0"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "id": "act",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Yes, tell me after",
+                "to": 4
+              },
+              {
+                "type": "button",
+                "label": "Keep asking",
+                "kind": "soft",
+                "to": 5
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "09:06",
+      "caption": "Done. It is written in the list, and you can undo it from there.",
+      "why": "Skills now act and tell you. The change sits in the same list as the small ones.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "What changed"
+          },
+          {
+            "type": "callout",
+            "id": "main",
+            "title": "Skills act and tell you",
+            "text": "Changed just now, because you said yes.",
+            "tone": "ok"
+          },
+          {
+            "type": "card",
+            "id": "act",
+            "children": [
+              {
+                "type": "row",
+                "title": "Skills act on their own",
+                "text": "Act and tell me",
+                "meta": "adapts"
+              },
+              {
+                "type": "button",
+                "label": "Undo",
+                "kind": "soft",
+                "to": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "09:06",
+      "caption": "Keep asking. It does not bring this up again for a while.",
+      "why": "A no is remembered, and it asks again only after some time.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "A suggestion"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "text",
+                "text": "Understood. Skills keep asking first."
+              },
+              {
+                "type": "button",
+                "label": "Show it again",
+                "kind": "soft",
+                "to": 3
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -2,24 +2,23 @@
   "id": "hire",
   "title": "Hiring an agent",
   "icon": "user-plus",
-  "summary": "A busy stretch is coming. The system proposes an agent for it, you hire it for a term, it works, and when the term ends it can stay as a skill.",
+  "summary": "A busy stretch is coming. An agent is offered with its terms already set, you hire it with one tap, and when the term ends it can stay as a skill.",
   "tour": [
     0,
     1,
     2,
     3,
-    5,
-    6
+    4
   ],
   "steps": [
     {
       "time": "09:00",
-      "caption": "Three exams in two weeks, and the evenings are already full.",
-      "why": "The calendar shows the dates and the notes show the effort. The system offers help and does nothing yet.",
+      "caption": "Three exams in two weeks. An agent is offered, with the terms already set.",
+      "why": "The calendar shows the dates and the notes show the effort. One tap hires it, and the defaults are the careful ones.",
       "trace": [
         "Calendar: three exams between 29 Oct and 6 Nov.",
         "Notes: 14 pages edited in the last four evenings.",
-        "Nothing was created. This is an offer."
+        "Nothing starts until you tap Hire."
       ],
       "page": {
         "type": "page",
@@ -32,35 +31,43 @@
           {
             "type": "card",
             "id": "who",
-            "title": "Study hours this week",
             "children": [
               {
-                "type": "bars",
-                "values": [
-                  2,
-                  3,
-                  3,
-                  4,
-                  3,
-                  0,
-                  0
+                "type": "profile",
+                "id": "p",
+                "name": "Quizzer",
+                "role": "Study questions",
+                "voice": "I turn your notes into questions, and I remember the ones you miss.",
+                "tags": [
+                  "Your notes",
+                  "Runs on your PC"
                 ],
-                "labels": [
-                  "M",
-                  "T",
-                  "W",
-                  "T",
-                  "F",
-                  "S",
-                  "S"
-                ],
-                "highlight": 4
+                "status": "idle"
+              },
+              {
+                "type": "group",
+                "id": "go",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Hire",
+                    "to": 1
+                  },
+                  {
+                    "type": "button",
+                    "label": "Not now",
+                    "to": 8,
+                    "kind": "soft"
+                  }
+                ]
               }
             ]
           },
           {
             "type": "card",
             "id": "terms",
+            "title": "Exams",
             "children": [
               {
                 "type": "row",
@@ -81,27 +88,21 @@
                 "app": "calendar"
               }
             ]
-          },
-          {
-            "type": "button",
-            "id": "go",
-            "label": "See who can help",
-            "to": 1
           }
         ]
       }
     },
     {
       "time": "09:01",
-      "caption": "A candidate. It says what it does, where it runs and what it will not touch.",
-      "why": "Candidates are agents that exist or that the system can make. Hiring one is allowing it to start, for as long as you say.",
+      "caption": "Hired in place. Until the last exam, and it asks before it acts.",
+      "why": "Every hire has an end date and asks first by default. You can change either, or let it go.",
       "page": {
         "type": "page",
         "blocks": [
           {
             "type": "heading",
             "id": "title",
-            "text": "Someone can help"
+            "text": "Exams"
           },
           {
             "type": "card",
@@ -111,112 +112,53 @@
                 "type": "profile",
                 "id": "p",
                 "name": "Quizzer",
-                "role": "Study questions",
-                "voice": "I turn your notes into questions, and I remember the ones you miss.",
-                "tags": [
-                  "Your notes",
-                  "Runs on your PC",
-                  "Never sends anything out"
-                ],
+                "role": "Hired until 6 Nov, asks first",
+                "voice": "Thanks. I will start with your Databases notes.",
                 "status": "idle"
-              }
-            ]
-          },
-          {
-            "type": "group",
-            "id": "go",
-            "layout": "row",
-            "children": [
-              {
-                "type": "button",
-                "label": "Hire Quizzer",
-                "to": 2
               },
               {
-                "type": "button",
-                "label": "Not now",
-                "kind": "soft",
-                "to": 8
+                "type": "group",
+                "id": "go",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Change terms",
+                    "to": 5,
+                    "kind": "soft"
+                  },
+                  {
+                    "type": "button",
+                    "label": "Let go",
+                    "to": 7,
+                    "kind": "soft"
+                  }
+                ]
               }
             ]
           },
           {
-            "type": "text",
+            "type": "card",
             "id": "terms",
-            "text": "A planner for your study time could join later.",
-            "muted": true
-          }
-        ]
-      }
-    },
-    {
-      "time": "09:02",
-      "caption": "The terms: how long, and how much it may do on its own. Agents ask first by default.",
-      "why": "A hire has an end date, so nothing stays forever by accident. Agents are bigger than skills, so they ask first.",
-      "page": {
-        "type": "page",
-        "blocks": [
-          {
-            "type": "heading",
-            "id": "title",
-            "text": "Terms"
-          },
-          {
-            "type": "card",
-            "id": "who",
+            "title": "Exams",
             "children": [
               {
-                "type": "profile",
-                "id": "p",
-                "name": "Quizzer",
-                "role": "Study questions",
-                "status": "idle"
-              },
-              {
-                "type": "choice",
-                "label": "Hired",
-                "options": [
-                  "Until 6 Nov",
-                  "Until I stop it"
-                ],
-                "selected": 0
-              },
-              {
-                "type": "choice",
-                "label": "On its own",
-                "options": [
-                  "Ask first",
-                  "Act and tell me"
-                ],
-                "selected": 0
+                "type": "row",
+                "title": "Databases",
+                "meta": "29 Oct",
+                "app": "calendar"
               },
               {
                 "type": "row",
-                "title": "Reads",
-                "text": "Your Databases and Web design notes"
+                "title": "Web design",
+                "meta": "3 Nov",
+                "app": "calendar"
               },
               {
                 "type": "row",
-                "title": "Never",
-                "text": "Sends anything outside your devices"
-              }
-            ]
-          },
-          {
-            "type": "group",
-            "id": "go",
-            "layout": "row",
-            "children": [
-              {
-                "type": "button",
-                "label": "Hire",
-                "to": 3
-              },
-              {
-                "type": "button",
-                "label": "Back",
-                "kind": "soft",
-                "to": 1
+                "title": "Systems",
+                "meta": "6 Nov",
+                "app": "calendar"
               }
             ]
           }
@@ -225,7 +167,7 @@
     },
     {
       "time": "18:40",
-      "caption": "Day one. The agent reports in its own words, and the aurora shows it is working.",
+      "caption": "Day one. It reports in its own words, and the aurora shows it is working.",
       "why": "Results come to the home as one short report. Pausing keeps what it made. Letting go ends the hire.",
       "aurora": true,
       "page": {
@@ -234,7 +176,7 @@
           {
             "type": "heading",
             "id": "title",
-            "text": "Your team"
+            "text": "Exams"
           },
           {
             "type": "card",
@@ -263,72 +205,25 @@
                     "value": "4"
                   }
                 ]
-              }
-            ]
-          },
-          {
-            "type": "group",
-            "id": "go",
-            "layout": "row",
-            "children": [
-              {
-                "type": "button",
-                "label": "Pause",
-                "kind": "soft",
-                "to": 4
               },
               {
-                "type": "button",
-                "label": "Let go",
-                "kind": "soft",
-                "to": 7
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "time": "19:05",
-      "caption": "Paused. Nothing runs, and nothing it made is lost.",
-      "why": "Pausing is not the same as letting go: the work stays and so does the hire.",
-      "page": {
-        "type": "page",
-        "blocks": [
-          {
-            "type": "heading",
-            "id": "title",
-            "text": "Your team"
-          },
-          {
-            "type": "card",
-            "id": "who",
-            "children": [
-              {
-                "type": "profile",
-                "id": "p",
-                "name": "Quizzer",
-                "role": "Hired until 6 Nov",
-                "voice": "Paused. I will be here, with my 12 questions.",
-                "status": "paused"
-              }
-            ]
-          },
-          {
-            "type": "group",
-            "id": "go",
-            "layout": "row",
-            "children": [
-              {
-                "type": "button",
-                "label": "Resume",
-                "to": 3
-              },
-              {
-                "type": "button",
-                "label": "Let go",
-                "kind": "soft",
-                "to": 7
+                "type": "group",
+                "id": "go",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Pause",
+                    "to": 6,
+                    "kind": "soft"
+                  },
+                  {
+                    "type": "button",
+                    "label": "Let go",
+                    "to": 7,
+                    "kind": "soft"
+                  }
+                ]
               }
             ]
           }
@@ -337,7 +232,7 @@
     },
     {
       "time": "20:00",
-      "caption": "Day 14. The hire ends on its own, and the agent says what it did.",
+      "caption": "Day 14. The hire ends on its own, and it says what it did.",
       "why": "A term ending is the moment to decide what stays. Nothing carries on without a yes.",
       "page": {
         "type": "page",
@@ -345,7 +240,7 @@
           {
             "type": "heading",
             "id": "title",
-            "text": "Quizzer is done"
+            "text": "Exams"
           },
           {
             "type": "card",
@@ -374,24 +269,24 @@
                     "value": "78%"
                   }
                 ]
-              }
-            ]
-          },
-          {
-            "type": "group",
-            "id": "go",
-            "layout": "row",
-            "children": [
-              {
-                "type": "button",
-                "label": "Keep as a skill",
-                "to": 6
               },
               {
-                "type": "button",
-                "label": "Let it end",
-                "kind": "soft",
-                "to": 7
+                "type": "group",
+                "id": "go",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Keep as a skill",
+                    "to": 4
+                  },
+                  {
+                    "type": "button",
+                    "label": "Let it end",
+                    "to": 7,
+                    "kind": "soft"
+                  }
+                ]
               }
             ]
           }
@@ -401,14 +296,14 @@
     {
       "time": "20:01",
       "caption": "It stays, smaller. An agent became a skill, and skills act and tell you.",
-      "why": "A skill is the part of an agent that kept being useful. It runs on a schedule and asks nothing new.",
+      "why": "A skill is the part of an agent that kept being useful. It runs on a schedule and tells you when it has run.",
       "page": {
         "type": "page",
         "blocks": [
           {
             "type": "heading",
             "id": "title",
-            "text": "Weekly quiz"
+            "text": "Exams"
           },
           {
             "type": "card",
@@ -426,19 +321,124 @@
                 "type": "text",
                 "text": "It uses your newest notes and tells you when it has run.",
                 "muted": true
+              },
+              {
+                "type": "group",
+                "id": "go",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Undo",
+                    "to": 3,
+                    "kind": "soft"
+                  }
+                ]
               }
             ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "09:01",
+      "caption": "The terms, only if you want to change them.",
+      "why": "The defaults need no thought. Here is every value, and each can be changed later.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Exams"
           },
           {
-            "type": "group",
-            "id": "go",
-            "layout": "row",
+            "type": "card",
+            "id": "who",
             "children": [
               {
-                "type": "button",
-                "label": "Undo",
-                "kind": "soft",
-                "to": 5
+                "type": "profile",
+                "id": "p",
+                "name": "Quizzer",
+                "role": "Terms",
+                "status": "idle"
+              },
+              {
+                "type": "choice",
+                "label": "Hired",
+                "options": [
+                  "Until 6 Nov",
+                  "Until I stop it"
+                ],
+                "selected": 0
+              },
+              {
+                "type": "choice",
+                "label": "On its own",
+                "options": [
+                  "Ask first",
+                  "Act and tell me"
+                ],
+                "selected": 0
+              },
+              {
+                "type": "group",
+                "id": "go",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Done",
+                    "to": 1
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "19:05",
+      "caption": "Paused. Nothing runs, and nothing it made is lost.",
+      "why": "Pausing is not letting go: the work stays and so does the hire.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Exams"
+          },
+          {
+            "type": "card",
+            "id": "who",
+            "children": [
+              {
+                "type": "profile",
+                "id": "p",
+                "name": "Quizzer",
+                "role": "Hired until 6 Nov",
+                "voice": "Paused. I will be here, with my 12 questions.",
+                "status": "paused"
+              },
+              {
+                "type": "group",
+                "id": "go",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Resume",
+                    "to": 2
+                  },
+                  {
+                    "type": "button",
+                    "label": "Let go",
+                    "to": 7,
+                    "kind": "soft"
+                  }
+                ]
               }
             ]
           }
@@ -455,24 +455,29 @@
           {
             "type": "heading",
             "id": "title",
-            "text": "Quizzer left"
+            "text": "Exams"
           },
           {
-            "type": "callout",
+            "type": "card",
             "id": "who",
-            "title": "The hire ended",
-            "text": "Its 12 questions are still in Notes."
-          },
-          {
-            "type": "group",
-            "id": "go",
-            "layout": "row",
             "children": [
               {
-                "type": "button",
-                "label": "Hire again",
-                "kind": "soft",
-                "to": 1
+                "type": "callout",
+                "title": "Quizzer left",
+                "text": "Its questions are still in Notes."
+              },
+              {
+                "type": "group",
+                "id": "go",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Hire again",
+                    "to": 0,
+                    "kind": "soft"
+                  }
+                ]
               }
             ]
           }
@@ -500,10 +505,17 @@
                 "text": "Understood. I will stay out of it. If you change your mind, ask."
               },
               {
-                "type": "button",
-                "label": "Show who can help",
-                "kind": "soft",
-                "to": 1
+                "type": "group",
+                "id": "go",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Show the offer",
+                    "to": 0,
+                    "kind": "soft"
+                  }
+                ]
               }
             ]
           }
