@@ -26,11 +26,11 @@
 
 ## What is Medra?
 
-An operating system sits between a person and everything a device can do. Today that relationship is built around apps: each one has its own screens, and the person moves between them. AI is now part of daily life, and that raises a new question about how the two should share a device.
+Medra is the exploration of how we should relate to technology.
 
-Medra explores that question. The apps you already use stay where they are. Around them, agents with their own memory help with what you are doing: they tell you it will rain at five, find an hour to start the project you left open, or have a task done when you come back. You decide how much each one does on its own, from only suggesting to acting.
+AI is already part of the day, for some people more than for others, and the potential of new advances to change the world is easy to see. Given that, what would it be like to rebuild an operating system under this new paradigm?
 
-It is designed from the ground up as an operating system. The first step is a launcher on Android, and the ideas do not depend on one platform. It is designed for everyone, and everything in it can be configured.
+Medra works under that question, first by building an Android launcher. It brings together AI agents, generative interfaces, personalization and custom software. All of it follows one belief: technology should make people's lives better.
 
 The name comes from the Galician word *medrar*, to grow. A person and their agents get better together.
 

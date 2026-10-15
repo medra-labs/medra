@@ -2,7 +2,7 @@
 
 ## What it is
 
-Medra is an exploration of how people and agents live together on a device. The app, and the system if it comes to that, are ways of doing the exploration, not its definition.
+Medra is the exploration of how we should relate to technology. AI is already part of the day, and its potential to change the world is visible, so the question is what an operating system would look like under this new paradigm. People and agents, and how they interact, come in as the part to explore. The app, and the system if it comes to that, are ways of doing the exploration, not its definition. It follows one belief: technology should make people's lives better.
 
 A normal phone with a living layer on top. It starts on Android, and the ideas do not depend on one platform. The apps keep working as they do today. Above them, agents with memory do things for you and decide what to put in front of you at each moment. The AI is part of the system, and chat is one way in.
 
@@ -43,7 +43,7 @@ Which one carries the most weight is still open.
 
 It can create a skill, an agent, a team of agents, a mini-app from a template, a small model or a small adapter. A team is an idea still to test: a group of specialists for one area of your life, such as a few for studying or one each for backend and frontend when developing. Creation starts in one of two ways: you ask for it, or the system notices something you repeat by hand and offers. For each kind you choose whether it only suggests or acts on its own, which matters most for the second way, since in the first you already asked.
 
-The idea behind it is a phone where you can make your own tools. People already have agents write their apps, and the next step is that the phone does it as part of normal use. An adapter has to pass a check before it turns on, even when set to act. Whatever the system does by itself, it tells you and lets you undo.
+The idea behind it is a phone where you can make your own tools. People already have agents write their apps, and the next step is that the phone does it as part of normal use. An adapter has to pass a check before it turns on, even when set to act. Whatever the system does by itself, it tells you, and lets you undo it when it can be undone. What cannot be undone, such as sending a message, it asks about first.
 
 ## Out of scope at the start
 

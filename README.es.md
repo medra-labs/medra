@@ -26,11 +26,11 @@
 
 ## ¿Qué es Medra?
 
-Un sistema operativo se sitúa entre una persona y todo lo que puede hacer un dispositivo. Hoy esa relación se construye alrededor de las apps: cada una tiene sus pantallas y la persona se mueve entre ellas. La IA ya forma parte de la vida diaria, y eso plantea una pregunta nueva sobre cómo deben compartir ambos un dispositivo.
+Medra es la exploración de cómo deberíamos relacionarnos con la tecnología.
 
-Medra explora esa pregunta. Las apps que ya usas se quedan donde están. A su alrededor, agentes con memoria propia te ayudan con lo que estás haciendo: te avisan de que lloverá a las cinco, te buscan una hora para empezar el proyecto que dejaste abierto o te tienen lista una tarea cuando vuelves. Tú decides cuánto hace cada uno por su cuenta, desde solo sugerir hasta actuar.
+La IA ya forma parte del día, para unos más y para otros menos, y se ve el potencial de los nuevos avances para cambiar el mundo. Visto esto, ¿cómo sería rehacer un sistema operativo bajo este nuevo paradigma?
 
-Está diseñado desde abajo como sistema operativo. El primer paso es un launcher en Android, y las ideas no dependen de una sola plataforma. Está pensado para todo el mundo, y todo en él se puede configurar.
+Medra trabaja bajo esa pregunta, en primera instancia desarrollando un launcher para Android. Reúne agentes de IA, generative UI, personalización y software a medida. Todo ello parte de una creencia: la tecnología debería mejorar la vida de las personas.
 
 El nombre viene de la palabra gallega *medrar*, crecer. Una persona y sus agentes mejoran juntos.
 
