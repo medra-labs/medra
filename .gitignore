@@ -13,3 +13,7 @@ local.properties
 .idea/
 
 .DS_Store
+
+# Personal notes, not for the repo
+docs/local/
+*.local.md
