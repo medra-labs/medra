@@ -24,6 +24,19 @@ const tapTo = ref<number | null>(null);
 provide("tapTo", tapTo);
 let timer: ReturnType<typeof setTimeout> | undefined;
 
+// The menu groups the scenarios by what they show, two to a line, so it stays short as it grows.
+const groupNames: [string, string[]][] = [
+  ["Talk to it", ["ask", "genui", "clarify", "handoff", "steer", "cant"]],
+  ["It helps", ["rain", "deadline", "bedtime", "away"]],
+  ["It makes things", ["habit", "miniapp", "hire", "library"]],
+  ["You decide", ["memory", "connections", "adapts"]],
+];
+const groups = computed(() =>
+  groupNames.map(([name, ids]) => ({
+    name,
+    items: ids.map((id) => ({ i: scenarios.findIndex((s) => s.id === id), s: scenarios.find((s) => s.id === id)! })).filter((x) => x.i >= 0),
+  })),
+);
 const scenario = computed(() => scenarios[scenarioIndex.value]);
 const step = computed(() => scenario.value.steps[stepIndex.value]);
 const tourPos = computed(() => scenario.value.tour.indexOf(stepIndex.value));
@@ -184,17 +197,18 @@ function cycleTheme() {
       <button class="showbtn" :aria-pressed="show" @click="startShow">{{ show ? "Stop" : "Show" }}</button>
       <Transition name="fold">
         <ul v-if="menu" class="menu">
-          <li v-for="(s, i) in scenarios" :key="s.id">
-            <button :aria-current="i === scenarioIndex" @click="pick(i)">
-              <component :is="icons[s.icon]" :size="18" :stroke-width="1.75" />
-              <b>{{ s.title }}</b>
-            </button>
-          </li>
-          <li>
-            <a class="entry" href="#catalogue" @click="menu = false">
-              <LayoutGrid :size="18" :stroke-width="1.75" />
-              <b>Pieces</b>
-            </a>
+          <li v-for="g in groups" :key="g.name" class="mgroup">
+            <p class="mh">{{ g.name }}</p>
+            <div class="mgrid">
+              <button v-for="item in g.items" :key="item.s.id" :aria-current="item.i === scenarioIndex" @click="pick(item.i)">
+                <component :is="icons[item.s.icon]" :size="16" :stroke-width="1.75" />
+                <b>{{ item.s.title }}</b>
+              </button>
+              <a v-if="g.name === 'You decide'" class="entry" href="#catalogue" @click="menu = false">
+                <LayoutGrid :size="16" :stroke-width="1.75" />
+                <b>Pieces</b>
+              </a>
+            </div>
           </li>
           <li class="foot">
             <span>A simulation with sample data. No model runs behind it.</span>
