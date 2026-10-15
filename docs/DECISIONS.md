@@ -22,6 +22,7 @@
 ## Open
 
 - Backend shape: which parts run on the phone and which on a PC or server.
+- How the system picks or builds a small model for a task without getting it wrong. The cheap start is to choose a pretrained model that fits. Training on the user's data comes later, and a Python service would likely handle creating and converting models.
 - Where the models run. lora-kernel documents a laptop, not a phone, so the phone is likely a client of a PC or server for the big ones. Small models (the watcher, classifiers) may run on the phone. Needs a check of the Android runtimes (ONNX Runtime, LiteRT), model sizes and battery cost.
 - Which device: a used Pixel (6a or 7a) has an unlockable bootloader and AOSP support.
 - Whether AOSP is needed at all. Decide after the launcher works, at roadmap step 8. The cheap way to try it is a ready-made ROM (GrapheneOS or LineageOS) on the test Pixel with Medra installed as a system app, before compiling anything.

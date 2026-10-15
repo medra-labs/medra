@@ -36,7 +36,9 @@ Which one carries the most weight is still open.
 
 ## The system learns
 
-When it notices something you repeat by hand, it can create a skill, an agent, a mini-app from a template, or a small adapter. For each kind you choose whether it only suggests or acts on its own. An adapter has to pass a check before it turns on, even when set to act. Whatever the system does by itself, it tells you and lets you undo.
+It can create a skill, an agent, a mini-app from a template, a small model or a small adapter. Creation starts in one of two ways: you ask for it, or the system notices something you repeat by hand and offers. For each kind you choose whether it only suggests or acts on its own, which matters most for the second way, since in the first you already asked.
+
+The idea behind it is a phone where you can make your own tools. People already have agents write their apps, and the next step is that the phone does it as part of normal use. An adapter has to pass a check before it turns on, even when set to act. Whatever the system does by itself, it tells you and lets you undo.
 
 ## Out of scope at the start
 
