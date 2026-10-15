@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, provide, ref, watch } from "vue";
+import type { Piece } from "@medra/contract";
 import Phone from "./components/Phone.vue";
 import PageView from "./components/PageView.vue";
 import { ChevronDown } from "@lucide/vue";
@@ -12,6 +13,9 @@ const playing = ref(false);
 const show = ref(false);
 const showWhy = ref(false);
 const menu = ref(false);
+// The button the show is about to press, so it can be seen being pressed.
+const tapTo = ref<number | null>(null);
+provide("tapTo", tapTo);
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 const scenario = computed(() => scenarios[scenarioIndex.value]);
@@ -46,15 +50,44 @@ function back() {
 function stop() {
   playing.value = false;
   show.value = false;
+  tapTo.value = null;
 }
-// The show plays every scenario in turn, a little longer on steps with more to read.
+// The show plays every step of every scenario: the main path first, then the other paths.
+function showPath() {
+  const s = scenario.value;
+  return [...s.tour, ...s.steps.map((_, i) => i).filter((i) => !s.tour.includes(i))];
+}
+function pressing(blocks: Piece[], to: number): boolean {
+  return blocks.some((b) => ("to" in b && b.to === to) || ("children" in b && pressing(b.children, to)));
+}
 function tick() {
-  const tour = scenario.value.tour;
-  const pos = tourPos.value;
-  if (pos >= 0 && pos < tour.length - 1) go(tour[pos + 1]);
-  else if (show.value) open((scenarioIndex.value + 1) % scenarios.length);
-  else return stop();
-  schedule();
+  if (!show.value) {
+    const tour = scenario.value.tour;
+    const pos = tourPos.value;
+    if (pos >= 0 && pos < tour.length - 1) {
+      go(tour[pos + 1]);
+      return schedule();
+    }
+    return stop();
+  }
+  const path = showPath();
+  const pos = path.indexOf(stepIndex.value);
+  if (pos < 0 || pos === path.length - 1) {
+    open((scenarioIndex.value + 1) % scenarios.length);
+    return schedule();
+  }
+  const target = path[pos + 1];
+  if (pressing(step.value.page.blocks, target)) {
+    tapTo.value = target;
+    timer = setTimeout(() => {
+      tapTo.value = null;
+      go(target);
+      schedule();
+    }, 700);
+  } else {
+    go(target);
+    schedule();
+  }
 }
 function schedule() {
   clearTimeout(timer);

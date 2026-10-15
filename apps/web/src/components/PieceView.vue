@@ -2,6 +2,7 @@
 import type { Piece } from "@medra/contract";
 import AppLogo from "./AppLogo.vue";
 import { icons } from "../icons";
+import { inject, ref } from "vue";
 
 defineOptions({ name: "PieceView" });
 defineProps<{ piece: Piece }>();
@@ -25,6 +26,7 @@ function shape(name: string) {
   return shapes[h % shapes.length];
 }
 const emit = defineEmits<{ go: [step: number] }>();
+const tapTo = inject("tapTo", ref<number | null>(null));
 </script>
 
 <template>
@@ -43,7 +45,7 @@ const emit = defineEmits<{ go: [step: number] }>();
   <button
     v-else-if="piece.type === 'button'"
     class="btn"
-    :class="piece.kind ?? 'solid'"
+    :class="[piece.kind ?? 'solid', { tap: tapTo === piece.to }]"
     :disabled="piece.to === undefined"
     @click="piece.to !== undefined && emit('go', piece.to)"
   >{{ piece.label }}</button>
@@ -57,7 +59,7 @@ const emit = defineEmits<{ go: [step: number] }>();
     :is="piece.to !== undefined ? 'button' : 'div'"
     v-else-if="piece.type === 'row'"
     class="row"
-    :class="[piece.tone ?? 'neutral', { tappable: piece.to !== undefined }]"
+    :class="[piece.tone ?? 'neutral', { tappable: piece.to !== undefined, tap: tapTo === piece.to }]"
     @click="piece.to !== undefined && emit('go', piece.to)"
   >
     <AppLogo v-if="piece.app" :app="piece.app" class="lead" />
@@ -186,6 +188,7 @@ const emit = defineEmits<{ go: [step: number] }>();
 .btn.soft { background: var(--raised); color: var(--fg); }
 .btn:disabled { opacity: 0.45; cursor: default; }
 .btn:not(:disabled):active { transform: scale(0.97); }
+.btn.tap { transform: scale(0.95); box-shadow: 0 0 0 4px color-mix(in srgb, var(--fg) 18%, transparent); transition: transform 0.2s var(--ease), box-shadow 0.3s; }
 
 .progress { display: flex; flex-direction: column; gap: 6px; }
 .track { height: 4px; border-radius: 2px; background: var(--raised); overflow: hidden; }
@@ -193,6 +196,7 @@ const emit = defineEmits<{ go: [step: number] }>();
 
 .row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; text-align: left; width: 100%; }
 .row.tappable { cursor: pointer; border-radius: 12px; }
+.row.tap { background: var(--raised); box-shadow: -8px 0 0 var(--raised), 8px 0 0 var(--raised); }
 .row.tappable:hover { background: var(--raised); box-shadow: -8px 0 0 var(--raised), 8px 0 0 var(--raised); }
 .rtext { display: flex; flex-direction: column; min-width: 0; }
 .rtitle { font-size: 14px; font-weight: 500; }
