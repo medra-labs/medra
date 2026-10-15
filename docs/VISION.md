@@ -32,7 +32,7 @@ Which one carries the most weight is still open.
 ## Layers
 
 - **Platform shell:** a launcher first, on Android, deeper system changes only if they turn out to be needed.
-- **Client:** web interface rendered inside the launcher, composed from elastic-ui parts.
+- **Client:** a native interface in Compose inside the launcher, in the elastic-ui design language. A sandboxed WebView only for free-form artifacts.
 - **Agents and memory:** small specialist models behind a router, with memory kept as Markdown notes.
 
 ## The system learns

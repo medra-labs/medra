@@ -16,7 +16,7 @@
 - No license yet. The repo is private.
 - A launcher first, not an operating system (2026-10-15). It is also what lets other people try Medra: a launcher installs like any app, runs on most Android phones and can be undone in two taps. A ROM would limit it to a few models and a flashed phone. Building AOSP needs at least 64 GB of RAM and about 400 GB of disk, and since Android 16 Google no longer publishes the Pixel device trees, so a Pixel build means maintaining them every month. A launcher with notification access, accessibility and Shizuku gets close to system control. What it cannot reach is the status bar, gestures, global settings and the system agent role. Those need a custom ROM or root.
 
-- The backend is written in TypeScript (2026-10-15). It shares the interface-piece schema with the web client, there is no code generation step, and the agent SDKs (Claude, OpenAI, LangGraph, MCP) exist in both TypeScript and Python. Python is kept for training and converting small models, not for running the backend. Revisit if the small models turn out to need Python at runtime.
+- The client is native: Kotlin with Compose draws the interface (2026-10-15). What is taken from elastic-ui is the design language, not the library, so the morphs are rebuilt in Compose. A sandboxed WebView stays only for free-form artifacts the model writes, as in Kolmi (scripts allowed, no network, no access to the host). OpenUI has no Compose renderer, so Medra writes its own for a fixed catalogue of pieces. The format lives in the backend and in the app, so shared test cases must run against both, because Kolmi already hit drift between two parsers.
 - Models sit behind an interface and where they run is configuration (principle 8 in `VISION.md`). Small models can run on the phone, so the backend language matters less and can change.
 
 - Everything is a setting (2026-10-15). Behavior is not hardcoded: each choice is a named variable in typed config with a default the user can change. That covers autonomy as much as models, prompts and limits, so "how much does it do on its own" is a set of values and not a fixed design. Levels or presets can come later on top of those values.
@@ -32,7 +32,7 @@
 - The launcher can start in the Android Studio emulator. The test phone is needed once it should be lived with daily.
 - The component catalog and whether OUI-1 adds anything over emitting structured JSON directly.
 - The default values for autonomy per kind of thing the system creates. Current guess: skills act and tell you, everything else asks first. Agents could be framed as hiring: the system proposes one, you hire, pause or let it go.
-- A renderer in Compose later, or keep the WebView. Elastic-ui morphs are web, so the WebView comes first.
+- Backend language. It was settled as TypeScript because the interface-piece schema would be shared with a web client. With a native client that reason is weaker: the schema would be exported as JSON Schema and turned into Kotlin types from either language. Still for TypeScript: OpenUI's server tools are JavaScript, and the agent SDKs exist in both. For Python: small models and Pydantic. Decide before the first agent, step 4.
 
 ## Later
 

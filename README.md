@@ -76,7 +76,7 @@ On macOS, use `open` instead of `xdg-open`.
 | Path | Purpose |
 | --- | --- |
 | `apps/android` | Launcher and system shell (Kotlin, Gradle). Empty for now. |
-| `apps/web` | The client the launcher renders. Empty for now. |
+| `apps/web` | A web client for other platforms, later. Empty for now. |
 | `packages` | Shared TypeScript packages. Empty for now. |
 | `services` | Agent backend. Language still open. Empty for now. |
 | `docs` | Vision, design, decisions, research notes, references and the mockups. |
