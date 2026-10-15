@@ -1,0 +1,185 @@
+{
+  "id": "steer",
+  "title": "Steer it",
+  "icon": "compass",
+  "summary": "An agent is working. You nudge it with a tap and the work changes direction, without a conversation.",
+  "tour": [
+    0,
+    1,
+    2
+  ],
+  "steps": [
+    {
+      "time": "20:10",
+      "caption": "It is working through your notes. You can point it somewhere, or leave it.",
+      "why": "Steering is a tap on a likely topic, not a new prompt.",
+      "aurora": true,
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Quizzer"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "profile",
+                "id": "p",
+                "name": "Quizzer",
+                "role": "Reading Databases notes",
+                "status": "working"
+              },
+              {
+                "type": "progress",
+                "id": "pr",
+                "label": "12 of 30 pages",
+                "value": 0.4
+              },
+              {
+                "type": "text",
+                "text": "Focus on:",
+                "muted": true
+              },
+              {
+                "type": "chips",
+                "options": [
+                  {
+                    "label": "Joins",
+                    "to": 1
+                  },
+                  {
+                    "label": "Indexes",
+                    "to": 1
+                  },
+                  {
+                    "label": "Normalization",
+                    "to": 1
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "20:11",
+      "caption": "Joins it is. The plan changes in the same card.",
+      "why": "It keeps what it had and reorders the rest.",
+      "aurora": true,
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Quizzer"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "profile",
+                "id": "p",
+                "name": "Quizzer",
+                "role": "Focusing on joins",
+                "status": "working"
+              },
+              {
+                "type": "progress",
+                "id": "pr",
+                "label": "Joins first, then the rest",
+                "value": 0.15
+              },
+              {
+                "type": "text",
+                "text": "Focus on:",
+                "muted": true
+              },
+              {
+                "type": "chips",
+                "options": [
+                  {
+                    "label": "Joins",
+                    "to": 1,
+                    "selected": true
+                  },
+                  {
+                    "label": "Indexes",
+                    "to": 1
+                  },
+                  {
+                    "label": "Normalization",
+                    "to": 1
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "20:14",
+      "caption": "Ready, and shaped by what you asked for.",
+      "why": "The result says what it did differently because of the nudge.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Quizzer"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "profile",
+                "id": "p",
+                "name": "Quizzer",
+                "role": "Done",
+                "status": "idle",
+                "voice": "20 questions on joins and 8 on the rest."
+              },
+              {
+                "type": "group",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "stat",
+                    "label": "On joins",
+                    "value": "20"
+                  },
+                  {
+                    "type": "stat",
+                    "label": "Others",
+                    "value": "8"
+                  }
+                ]
+              },
+              {
+                "type": "group",
+                "id": "act",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Start",
+                    "to": 0
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

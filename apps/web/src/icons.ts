@@ -1,6 +1,6 @@
 import {
   BellRing, CalendarClock, Check, Clock, CloudRain, Eye, Footprints, LayoutGrid, MapPin, Moon, NotebookText, Plug, Repeat, Sun, Umbrella, SlidersHorizontal, UserPlus, Watch,
-  Bot, Cpu, Zap, FileText, Lock, Monitor, Pause, Play, X, UserMinus, Undo2, Smartphone,
+  ArrowUp, Bot, CircleHelp, Compass, Cpu, MessageCircle, Users, Zap, FileText, Lock, Monitor, Pause, Play, X, UserMinus, Undo2, Smartphone,
 } from "@lucide/vue";
 import type { Component } from "vue";
 import type { Icon } from "@medra/contract";
@@ -36,4 +36,9 @@ export const icons: Record<Icon, Component> = {
   bot: Bot,
   zap: Zap,
   cpu: Cpu,
+  "message-circle": MessageCircle,
+  "circle-help": CircleHelp,
+  users: Users,
+  compass: Compass,
+  "arrow-up": ArrowUp,
 };

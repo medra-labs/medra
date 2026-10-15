@@ -1,0 +1,204 @@
+{
+  "id": "cant",
+  "title": "It can't yet",
+  "icon": "lock",
+  "summary": "When it cannot do something, it says so, and says what would make it possible.",
+  "tour": [
+    0,
+    1,
+    2
+  ],
+  "steps": [
+    {
+      "time": "18:00",
+      "caption": "You asked for something it cannot do yet. It says why, and what would change that.",
+      "why": "It does not pretend. A limit is stated with the way past it.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Remind me when Marta answers"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "callout",
+                "title": "I cannot see WhatsApp yet",
+                "text": "To know when Marta answers I need to read your notifications from it.",
+                "tone": "warn",
+                "app": "whatsapp"
+              },
+              {
+                "type": "group",
+                "id": "act",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Connect it",
+                    "to": 1
+                  },
+                  {
+                    "type": "button",
+                    "label": "Not now",
+                    "to": 3,
+                    "kind": "soft"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "18:01",
+      "caption": "Connecting opens right here, with what it reads and what it unlocks.",
+      "why": "The same card from Connections. Nothing leaves your phone.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Remind me when Marta answers"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "profile",
+                "id": "p",
+                "name": "WhatsApp",
+                "role": "Notifications",
+                "status": "idle",
+                "facts": [
+                  {
+                    "icon": "smartphone",
+                    "text": "On your phone"
+                  },
+                  {
+                    "icon": "lock",
+                    "text": "Read only"
+                  }
+                ],
+                "actions": [
+                  {
+                    "icon": "plug",
+                    "label": "Connect",
+                    "to": 2,
+                    "primary": true
+                  },
+                  {
+                    "icon": "x",
+                    "label": "Close",
+                    "to": 0
+                  }
+                ]
+              },
+              {
+                "type": "choice",
+                "id": "lvl",
+                "label": "Reads",
+                "options": [
+                  "Only Marta",
+                  "All chats"
+                ],
+                "selected": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "18:01",
+      "caption": "Connected, and the reminder exists.",
+      "why": "It asked for the smallest access that does the job.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Remind me when Marta answers"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "callout",
+                "title": "I will tell you when Marta writes",
+                "text": "It reads only her messages.",
+                "tone": "ok",
+                "app": "whatsapp"
+              },
+              {
+                "type": "group",
+                "id": "act",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Undo",
+                    "to": 1,
+                    "kind": "soft"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "18:01",
+      "caption": "Not now. It offers something it can do without it.",
+      "why": "A refusal is respected, and it suggests the nearest thing it can do.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Remind me when Marta answers"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "text",
+                "text": "Fine. Want a plain reminder at 19:00 to check?"
+              },
+              {
+                "type": "group",
+                "id": "act",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Yes",
+                    "to": 0
+                  },
+                  {
+                    "type": "button",
+                    "label": "No",
+                    "to": 0,
+                    "kind": "soft"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

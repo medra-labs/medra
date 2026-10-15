@@ -1,0 +1,190 @@
+{
+  "id": "ask",
+  "title": "Ask the bar",
+  "icon": "message-circle",
+  "summary": "You say what you want in the bar and the answer opens right there, with a way back.",
+  "tour": [
+    0,
+    1,
+    2
+  ],
+  "steps": [
+    {
+      "time": "07:30",
+      "caption": "The bar is always there. You do not need a chat to ask for something.",
+      "why": "Chat is one way in. The bar takes a sentence and the answer comes as a card.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "greet",
+            "text": "Good morning"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "row",
+                "title": "Study block",
+                "text": "Today at 19:00",
+                "meta": "19:00",
+                "app": "calendar"
+              },
+              {
+                "type": "row",
+                "title": "Web design",
+                "text": "09:00",
+                "meta": "09:00",
+                "app": "calendar"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "07:31",
+      "caption": "You type what you want.",
+      "why": "A plain sentence is enough. Nothing is sent until you press the arrow.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "greet",
+            "text": "Good morning"
+          },
+          {
+            "type": "ask",
+            "id": "ask",
+            "text": "Move my study to the mornings",
+            "typing": true
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "row",
+                "title": "Study block",
+                "text": "Today at 19:00",
+                "meta": "19:00",
+                "app": "calendar"
+              },
+              {
+                "type": "row",
+                "title": "Web design",
+                "text": "09:00",
+                "meta": "09:00",
+                "app": "calendar"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "07:31",
+      "caption": "The answer opens where you asked, as a card you can accept or undo.",
+      "why": "It changes your calendar, so it shows what it will do and asks first.",
+      "aurora": true,
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "greet",
+            "text": "Good morning"
+          },
+          {
+            "type": "ask",
+            "id": "ask",
+            "text": "Move my study to the mornings"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "profile",
+                "id": "p",
+                "name": "Planner",
+                "role": "Study time",
+                "status": "working",
+                "voice": "Mornings, 08:00 to 09:00, Monday to Friday. I would move today's block too.",
+                "actions": [
+                  {
+                    "icon": "check",
+                    "label": "Move it",
+                    "to": 3,
+                    "primary": true
+                  },
+                  {
+                    "icon": "x",
+                    "label": "Cancel",
+                    "to": 0
+                  }
+                ]
+              },
+              {
+                "type": "row",
+                "title": "Today",
+                "text": "19:00 to 08:00 tomorrow",
+                "meta": "moves",
+                "icon": "clock"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "07:32",
+      "caption": "Done, and one tap undoes it.",
+      "why": "Whatever it does is reported, with a way back.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "greet",
+            "text": "Good morning"
+          },
+          {
+            "type": "ask",
+            "id": "ask",
+            "text": "Move my study to the mornings"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "callout",
+                "title": "Study moved to 08:00 to 09:00",
+                "text": "Monday to Friday.",
+                "tone": "ok",
+                "app": "calendar"
+              },
+              {
+                "type": "group",
+                "id": "act",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Undo",
+                    "to": 2,
+                    "kind": "soft"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

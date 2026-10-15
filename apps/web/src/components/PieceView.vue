@@ -92,10 +92,13 @@ const tapTo = inject("tapTo", ref<number | null>(null));
   </div>
 
   <div v-else-if="piece.type === 'chat'" class="chat">
-    <div v-for="(m, i) in piece.messages" :key="i" class="msg" :class="[m.from, { draft: m.draft }]">
-      <span v-if="m.name" class="who">{{ m.name }}</span>
-      <span>{{ m.text }}</span>
-      <span v-if="m.time || m.draft" class="stamp">{{ m.draft ? "Draft, not sent" : m.time }}</span>
+    <div v-for="(m, i) in piece.messages" :key="i" class="line" :class="m.from">
+      <span v-if="m.agent && m.name" class="avatar tiny" aria-hidden="true" :style="{ borderRadius: shape(m.name) }">{{ m.name.charAt(0) }}</span>
+      <div class="msg" :class="[m.from, { draft: m.draft }]">
+        <span v-if="m.name" class="who">{{ m.name }}</span>
+        <span>{{ m.text }}</span>
+        <span v-if="m.time || m.draft" class="stamp">{{ m.draft ? "Draft, not sent" : m.time }}</span>
+      </div>
     </div>
   </div>
 
@@ -130,6 +133,22 @@ const tapTo = inject("tapTo", ref<number | null>(null));
     <span v-if="piece.voice" class="voice">{{ piece.voice }}</span>
     <span v-if="piece.text" class="ptext">{{ piece.text }}</span>
     <span v-if="piece.tags" class="tags"><i v-for="tag in piece.tags" :key="tag">{{ tag }}</i></span>
+  </div>
+
+  <div v-else-if="piece.type === 'ask'" class="ask">
+    <span class="atext">{{ piece.text }}<i v-if="piece.typing" class="caret" /></span>
+    <span class="asend" :class="{ ready: !piece.typing }"><component :is="icons['arrow-up']" :size="16" :stroke-width="2" /></span>
+  </div>
+
+  <div v-else-if="piece.type === 'chips'" class="chips">
+    <button
+      v-for="o in piece.options"
+      :key="o.label"
+      class="chip"
+      :class="{ on: o.selected, tap: tapTo === o.to }"
+      :disabled="o.to === undefined"
+      @click="o.to !== undefined && emit('go', o.to)"
+    >{{ o.label }}</button>
   </div>
 
   <div v-else-if="piece.type === 'hero'" class="hero" :class="piece.scene">
@@ -252,7 +271,24 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .option.on { background: var(--fg); color: var(--ground); font-weight: 500; }
 
 .chat { display: flex; flex-direction: column; gap: 8px; }
-.msg { max-width: 86%; font-size: 14px; line-height: 1.4; padding: 8px 12px 6px; border-radius: 18px; display: flex; flex-direction: column; gap: 2px; }
+.line { display: flex; gap: 8px; align-items: flex-end; }
+.line.you { justify-content: flex-end; }
+.avatar.tiny { width: 24px; height: 24px; font-size: 11px; flex: none; }
+
+.ask { display: flex; align-items: center; gap: 10px; background: var(--raised); border-radius: 22px; padding: 6px 6px 6px 16px; }
+.atext { flex: 1; font-size: 14px; line-height: 1.4; }
+.caret { display: inline-block; width: 1.5px; height: 14px; background: var(--fg); margin-left: 2px; vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.asend { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); color: var(--muted); transition: background 0.4s, color 0.4s; }
+.asend.ready { background: var(--fg); color: var(--ground); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 500; background: var(--raised); color: var(--fg); transition: background 0.3s, color 0.3s, transform 0.2s var(--ease); }
+.chip:hover:not(:disabled) { background: color-mix(in srgb, var(--raised) 70%, var(--fg) 10%); }
+.chip.on { background: var(--fg); color: var(--ground); }
+.chip.tap { transform: scale(0.95); box-shadow: 0 0 0 4px color-mix(in srgb, var(--fg) 18%, transparent); }
+.chip:disabled { cursor: default; }
+.msg { max-width: 82%; font-size: 14px; line-height: 1.4; padding: 8px 12px 6px; border-radius: 18px; display: flex; flex-direction: column; gap: 2px; }
 .msg.other { align-self: flex-start; background: var(--raised); border-bottom-left-radius: 6px; }
 .msg.you { align-self: flex-end; background: var(--fg); color: var(--ground); border-bottom-right-radius: 6px; }
 .msg.draft { background: none; color: var(--fg); box-shadow: inset 0 0 0 1.5px var(--muted); }

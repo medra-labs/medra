@@ -62,7 +62,8 @@ function showPath() {
 }
 function pressing(blocks: Piece[], to: number): boolean {
   return blocks.some(
-    (b) => ("to" in b && b.to === to) || ("children" in b && pressing(b.children, to)) || ("actions" in b && b.actions?.some((a) => a.to === to)),
+    (b) => ("to" in b && b.to === to) || ("children" in b && pressing(b.children, to)) || ("actions" in b && b.actions?.some((a) => a.to === to)) ||
+      (b.type === "chips" && b.options.some((o) => o.to === to)),
   );
 }
 function tick() {

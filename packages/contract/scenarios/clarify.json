@@ -1,0 +1,175 @@
+{
+  "id": "clarify",
+  "title": "It asks you",
+  "icon": "circle-help",
+  "summary": "When it is not sure, it asks one short question with answers you can tap, instead of guessing.",
+  "tour": [
+    0,
+    1
+  ],
+  "steps": [
+    {
+      "time": "11:20",
+      "caption": "Two times work for everyone. It asks instead of choosing for you.",
+      "why": "A wrong guess costs more than one tap, so it asks. The answers are the likely ones.",
+      "trace": [
+        "Free for you: Thu 16:00, Fri 10:00.",
+        "Free for Marta and Leo: the same two.",
+        "Both fit. Your call."
+      ],
+      "aurora": true,
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Project meeting"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "profile",
+                "id": "p",
+                "name": "Planner",
+                "role": "Group meeting",
+                "status": "idle",
+                "voice": "Marta and Leo can do two times. Which one?"
+              },
+              {
+                "type": "chips",
+                "options": [
+                  {
+                    "label": "Thu 16:00",
+                    "to": 1
+                  },
+                  {
+                    "label": "Fri 10:00",
+                    "to": 1
+                  },
+                  {
+                    "label": "Neither",
+                    "to": 2
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "11:21",
+      "caption": "One tap and it is booked. It sends the invite only after you confirm.",
+      "why": "The answer settles the doubt. Sending in your name is a separate yes.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Project meeting"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "profile",
+                "id": "p",
+                "name": "Planner",
+                "role": "Group meeting",
+                "status": "idle",
+                "voice": "Thursday 16:00. Shall I send the invite?"
+              },
+              {
+                "type": "chips",
+                "options": [
+                  {
+                    "label": "Thu 16:00",
+                    "to": 1,
+                    "selected": true
+                  },
+                  {
+                    "label": "Fri 10:00",
+                    "to": 1
+                  },
+                  {
+                    "label": "Neither",
+                    "to": 2
+                  }
+                ]
+              },
+              {
+                "type": "group",
+                "id": "act",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Send invite",
+                    "to": 0
+                  },
+                  {
+                    "type": "button",
+                    "label": "Change",
+                    "to": 0,
+                    "kind": "soft"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "11:21",
+      "caption": "Neither works. It asks a smaller question, not a blank one.",
+      "why": "It narrows things down and never opens an empty text box.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Project meeting"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "profile",
+                "id": "p",
+                "name": "Planner",
+                "role": "Group meeting",
+                "status": "idle",
+                "voice": "Then when would suit you better?"
+              },
+              {
+                "type": "chips",
+                "options": [
+                  {
+                    "label": "Next week",
+                    "to": 0
+                  },
+                  {
+                    "label": "Evenings",
+                    "to": 0
+                  },
+                  {
+                    "label": "Cancel",
+                    "to": 0
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

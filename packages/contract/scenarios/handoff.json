@@ -1,0 +1,171 @@
+{
+  "id": "handoff",
+  "title": "Agents talking",
+  "icon": "users",
+  "summary": "Two agents sort something out between them. You see it, and you can step in or let them.",
+  "tour": [
+    0,
+    2
+  ],
+  "steps": [
+    {
+      "time": "16:50",
+      "caption": "Two agents settle it between them. You are shown, not asked.",
+      "why": "Agents hand work to each other. You see the short version and can step in at any point.",
+      "aurora": true,
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Study plan"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "chat",
+                "messages": [
+                  {
+                    "from": "other",
+                    "agent": true,
+                    "name": "Quizzer",
+                    "text": "You missed 4 about joins. I need two hours with you."
+                  },
+                  {
+                    "from": "other",
+                    "agent": true,
+                    "name": "Planner",
+                    "text": "Thursday 17:00 is free. Block it?"
+                  },
+                  {
+                    "from": "other",
+                    "agent": true,
+                    "name": "Quizzer",
+                    "text": "Yes. I will have the questions ready."
+                  }
+                ]
+              },
+              {
+                "type": "group",
+                "id": "act",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Let them",
+                    "to": 2
+                  },
+                  {
+                    "type": "button",
+                    "label": "Step in",
+                    "to": 1,
+                    "kind": "soft"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "16:51",
+      "caption": "You step in with one line, and they adjust.",
+      "why": "Stepping in is optional and costs one sentence.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Study plan"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "chat",
+                "messages": [
+                  {
+                    "from": "other",
+                    "agent": true,
+                    "name": "Planner",
+                    "text": "Thursday 17:00 is free. Block it?"
+                  },
+                  {
+                    "from": "you",
+                    "text": "Friday morning instead."
+                  },
+                  {
+                    "from": "other",
+                    "agent": true,
+                    "name": "Planner",
+                    "text": "Friday 10:00. Done."
+                  }
+                ]
+              },
+              {
+                "type": "group",
+                "id": "act",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Back",
+                    "to": 0,
+                    "kind": "soft"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "16:51",
+      "caption": "They finish, and you get one line with the result.",
+      "why": "What agents do between themselves is summarised, with the full thread one tap away.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Study plan"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "callout",
+                "title": "Thursday 17:00 blocked for joins",
+                "text": "Quizzer will have 20 questions ready.",
+                "tone": "ok",
+                "app": "calendar"
+              },
+              {
+                "type": "group",
+                "id": "act",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "See the thread",
+                    "to": 0,
+                    "kind": "soft"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

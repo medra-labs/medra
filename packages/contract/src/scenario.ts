@@ -50,8 +50,12 @@ export function checkScenario(s: Scenario): string[] {
         seen.add(p.id);
       }
       if (p.type === "bars" && p.labels && p.labels.length !== p.values.length) problems.push(`step ${i}: bars has ${p.values.length} values and ${p.labels.length} labels`);
-      const target = (p as { to?: number }).to;
-      if (target !== undefined && target > last) problems.push(`step ${i}: a piece jumps to step ${target}, there are ${s.steps.length}`);
+      const targets: (number | undefined)[] = [(p as { to?: number }).to];
+      if (p.type === "profile") targets.push(...(p.actions ?? []).map((a) => a.to));
+      if (p.type === "chips") targets.push(...p.options.map((o) => o.to));
+      for (const target of targets) {
+        if (target !== undefined && target > last) problems.push(`step ${i}: a piece jumps to step ${target}, there are ${s.steps.length}`);
+      }
     }
   });
   return problems;
