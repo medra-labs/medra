@@ -3,6 +3,7 @@ import type { Piece } from "@medra/contract";
 import AppLogo from "./AppLogo.vue";
 import { icons } from "../icons";
 import { inject, ref } from "vue";
+import { vt } from "../motion";
 import { Check, ChevronDown } from "@lucide/vue";
 
 defineOptions({ name: "PieceView" });
@@ -283,7 +284,7 @@ const tapTo = inject("tapTo", ref<number | null>(null));
     </li>
   </ol>
 
-  <TransitionGroup v-else-if="piece.type === 'card'" name="cin" tag="section" class="card">
+  <TransitionGroup v-else-if="piece.type === 'card'" name="cin" tag="section" class="card" :css="!vt">
     <h3 v-if="piece.title || piece.app" key="__title"><AppLogo v-if="piece.app" :app="piece.app" />{{ piece.title }}</h3>
     <PieceView v-for="(child, i) in piece.children" :key="child.id ?? `i${i}-${child.type}`" :piece="child" @go="emit('go', $event)" />
   </TransitionGroup>

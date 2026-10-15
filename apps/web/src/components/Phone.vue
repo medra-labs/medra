@@ -2,6 +2,7 @@
 import { ref, watch } from "vue";
 import type { App } from "@medra/contract";
 import AppLogo from "./AppLogo.vue";
+import { vt } from "../motion";
 
 const props = defineProps<{ time: string; aurora: boolean; focus?: "bar" | "chat"; badges?: Partial<Record<App, number>> }>();
 // While you talk to it the apps step aside. A tap on the bottom edge brings them back, another sends them away.
@@ -17,7 +18,7 @@ const dock: App[] = ["whatsapp", "gmail", "maps", "calendar"];
       <div class="status"><span>{{ time }}</span></div>
       <div class="body"><slot /></div>
       <div class="foot" :class="[focus, { apps }]">
-        <div class="tray">Ask</div>
+        <div class="tray" :style="vt && focus !== 'bar' ? { viewTransitionName: 'bar' } : undefined">Ask</div>
         <div class="dock" aria-label="Your apps stay where they are">
           <span v-for="(app, i) in dock" :key="app" class="app" :style="{ '--i': i }">
             <AppLogo :app="app" class="mark" />

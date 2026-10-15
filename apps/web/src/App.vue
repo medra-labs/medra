@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, provide, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, provide, ref, watch } from "vue";
 import type { Piece } from "@medra/contract";
 import Phone from "./components/Phone.vue";
 import PageView from "./components/PageView.vue";
@@ -7,6 +7,7 @@ import { ChevronDown, LayoutGrid } from "@lucide/vue";
 import Catalogue from "./components/Catalogue.vue";
 import { scenarios } from "./scenarios";
 import { icons } from "./icons";
+import { morph } from "./motion";
 
 // A link opens a scenario and a step: /#rain/1
 const [wantId, wantStep] = location.hash.slice(1).split("/");
@@ -41,12 +42,18 @@ function pick(i: number) {
   open(i);
 }
 function open(i: number) {
-  scenarioIndex.value = i;
-  stepIndex.value = 0;
-  showWhy.value = false;
+  morph(async () => {
+    scenarioIndex.value = i;
+    stepIndex.value = 0;
+    showWhy.value = false;
+    await nextTick();
+  });
 }
 function go(i: number) {
-  stepIndex.value = i;
+  morph(async () => {
+    stepIndex.value = i;
+    await nextTick();
+  });
 }
 function next() {
   const tour = scenario.value.tour;

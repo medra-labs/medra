@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Page } from "@medra/contract";
 import PieceView from "./PieceView.vue";
+import { vt } from "../motion";
 
 defineProps<{ page: Page }>();
 const emit = defineEmits<{ go: [step: number] }>();
@@ -8,11 +9,12 @@ const emit = defineEmits<{ go: [step: number] }>();
 
 <template>
   <!-- Blocks that keep their id between steps stay on screen and change in place. The rest fade out and in. -->
-  <TransitionGroup name="blk" tag="div" class="page">
+  <TransitionGroup name="blk" tag="div" class="page" :css="!vt">
     <PieceView
       v-for="(block, i) in page.blocks"
       :key="block.id ?? `i${i}`"
       :piece="block"
+      :style="vt ? { viewTransitionName: block.type === 'ask' ? 'bar' : block.id ? `b-${block.id}` : undefined } : undefined"
       @go="emit('go', $event)"
     />
   </TransitionGroup>
