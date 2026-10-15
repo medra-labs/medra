@@ -14,13 +14,15 @@
 - Platform: it starts on Android. The ideas are not tied to one platform, and iOS or others may follow later.
 - Monorepo: pnpm workspaces for TypeScript, Gradle on its own for Android.
 - No license yet. The repo is private.
+- A launcher first, not an operating system (2026-10-15). It is also what lets other people try Medra: a launcher installs like any app, runs on most Android phones and can be undone in two taps. A ROM would limit it to a few models and a flashed phone. Building AOSP needs at least 64 GB of RAM and about 400 GB of disk, and since Android 16 Google no longer publishes the Pixel device trees, so a Pixel build means maintaining them every month. A launcher with notification access, accessibility and Shizuku gets close to system control. What it cannot reach is the status bar, gestures, global settings and the system agent role. Those need a custom ROM or root.
 
 ## Open
 
 - Backend language and shape.
 - Where the models run. lora-kernel documents a laptop, not a phone, so the phone is likely a client of a PC or server.
 - Which device: a used Pixel (6a or 7a) has an unlockable bootloader and AOSP support.
-- Whether AOSP is needed at all. Decide after the launcher works.
+- Whether AOSP is needed at all. Decide after the launcher works, at roadmap step 8. The cheap way to try it is a ready-made ROM (GrapheneOS or LineageOS) on the test Pixel with Medra installed as a system app, before compiling anything.
+- The launcher can start in the Android Studio emulator. The test phone is needed once it should be lived with daily.
 - The component catalog and whether OUI-1 adds anything over emitting structured JSON directly.
 - Default autonomy per kind of thing the system creates. Current guess: skills act, everything else suggests.
 - A renderer in Compose later, or keep the WebView. Elastic-ui morphs are web, so the WebView comes first.
