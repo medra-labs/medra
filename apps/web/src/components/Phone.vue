@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import { ref, watch } from "vue";
 import type { App } from "@medra/contract";
 import AppLogo from "./AppLogo.vue";
 
-defineProps<{ time: string; aurora: boolean; focus?: "bar" | "chat"; badges?: Partial<Record<App, number>> }>();
+const props = defineProps<{ time: string; aurora: boolean; focus?: "bar" | "chat"; badges?: Partial<Record<App, number>> }>();
+// While you talk to it the apps step aside. A tap on the bottom edge brings them back, another sends them away.
+const apps = ref(false);
+watch(() => props.focus, () => (apps.value = false));
 const dock: App[] = ["whatsapp", "gmail", "maps", "calendar"];
 </script>
 
@@ -12,14 +16,15 @@ const dock: App[] = ["whatsapp", "gmail", "maps", "calendar"];
       <div class="aurora" :class="{ on: aurora }" aria-hidden="true"><i /><i /><i /><i /></div>
       <div class="status"><span>{{ time }}</span></div>
       <div class="body"><slot /></div>
-      <div class="foot" :class="focus">
+      <div class="foot" :class="[focus, { apps }]">
         <div class="tray">Ask</div>
         <div class="dock" aria-label="Your apps stay where they are">
-          <span v-for="app in dock" :key="app" class="app">
+          <span v-for="(app, i) in dock" :key="app" class="app" :style="{ '--i': i }">
             <AppLogo :app="app" class="mark" />
             <Transition name="pop"><i v-if="badges?.[app]" class="badge">{{ badges[app] }}</i></Transition>
           </span>
         </div>
+        <button v-if="focus" class="handle" :aria-label="apps ? 'Hide apps' : 'Show apps'" :aria-expanded="apps" @click="apps = !apps"><i /></button>
       </div>
     </div>
   </div>
@@ -39,15 +44,20 @@ const dock: App[] = ["whatsapp", "gmail", "maps", "calendar"];
 .status { display: flex; justify-content: center; padding: 14px 24px 0; font: 500 12px var(--mono); }
 .body { flex: 1; min-height: 0; padding: 14px 18px 8px; overflow-y: auto; scrollbar-width: none; }
 .body::-webkit-scrollbar { display: none; }
-.foot { padding: 6px 18px 16px; display: flex; flex-direction: column; gap: 10px; }
-.foot.bar .tray, .foot.bar .dock { max-height: 0; padding-block: 0; opacity: 0; margin: 0; overflow: hidden; }
-.foot.chat .dock { max-height: 0; opacity: 0; overflow: hidden; }
-.tray, .dock { max-height: 80px; transition: max-height 0.5s var(--ease), opacity 0.35s, padding 0.5s var(--ease); }
-.foot { transition: gap 0.5s var(--ease), padding 0.5s var(--ease); }
-.foot.bar { gap: 0; padding-block: 0; }
+.foot { padding: 6px 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+/* The bar and the apps fold away while you talk to it, and the apps come back with a tap on the handle. */
+.foot { position: relative; transition: gap 0.5s var(--ease), padding 0.5s var(--ease); }
+.tray, .dock { max-height: 80px; transition: max-height 0.55s var(--ease), opacity 0.4s, margin 0.55s var(--ease); }
+.foot.bar { gap: 0; }
+.foot.bar .tray { max-height: 0; opacity: 0; padding-block: 0; overflow: hidden; }
+.foot.bar:not(.apps) .dock, .foot.chat:not(.apps) .dock { max-height: 0; opacity: 0; overflow: hidden; }
 .tray { background: var(--surface); border-radius: 26px; padding: 12px 16px; font-size: 14px; color: var(--muted); }
 .dock { display: flex; justify-content: space-between; padding: 0 6px; }
-.app { position: relative; width: 52px; height: 52px; border-radius: 15px; background: var(--surface); display: grid; place-items: center; }
+.app { position: relative; width: 52px; height: 52px; border-radius: 15px; background: var(--surface); display: grid; place-items: center; transition: transform 0.5s var(--ease), opacity 0.35s; transition-delay: calc(var(--i) * 45ms); }
+.foot.bar:not(.apps) .app, .foot.chat:not(.apps) .app { opacity: 0; transform: translateY(14px) scale(0.9); transition-delay: 0ms; }
+.handle { position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); width: 120px; height: 18px; display: grid; place-items: center; }
+.handle i { width: 36px; height: 4px; border-radius: 2px; background: var(--muted); opacity: 0.45; transition: opacity 0.3s, width 0.4s var(--ease); }
+.handle:hover i { opacity: 0.8; width: 44px; }
 .mark { width: 22px !important; height: 22px !important; color: var(--fg2) !important; }
 .badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--danger); color: #fff; font: 500 11px/18px var(--font); font-style: normal; text-align: center; }
 .pop-enter-active { transition: transform 0.4s var(--ease), opacity 0.3s; }
