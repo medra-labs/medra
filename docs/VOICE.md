@@ -5,6 +5,7 @@ How Medra writes about itself.
 - **Direct and honest about status.** It says what exists and what does not.
 - **Curious.** It asks a question and explores it by building, without claiming to have the answer.
 - **Respectful.** It never belittles other systems, apps, models, companies or people. It describes what Medra does, not what others get wrong.
+- **Explanatory.** It says how something works and what it does, step by step, and defines the terms it uses. It describes and does not sell: no promises, no persuading.
 - **Plain words.** No hype and no AI buzzwords.
 - **Examples over slogans.** Short concrete cases, not taglines.
 
