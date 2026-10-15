@@ -239,18 +239,21 @@ const emit = defineEmits<{ go: [step: number] }>();
 @keyframes breathe { 50% { transform: scale(1.06); } }
 
 .hero { position: relative; display: flex; gap: 14px; align-items: center; padding: 4px 0; overflow: hidden; border-radius: 18px; }
-.hero.rain, .hero.night { padding: 16px; color: var(--fg); }
-.hero.rain { background: linear-gradient(160deg, #c6dcf4, #dde9f6); --fg: #101214; --fg2: #3d4a5e; }
-.hero.night { background: linear-gradient(160deg, #1f2658, #11152c); --fg: #eef0ff; --fg2: #b7bcdb; }
-.hero.rain .orb { background: rgba(255, 255, 255, 0.7); }
-.hero.night .orb { background: rgba(255, 255, 255, 0.12); }
+.hero.rain, .hero.night { padding: 16px; background: var(--surface); }
+.hero.rain .orb, .hero.night .orb { background: var(--raised); }
 .hero > .rtext, .hero > .orb { position: relative; }
+/* The weather is a hint inside the piece: a few faint drops, or a few faint stars. Nothing else changes. */
 .streaks {
-  position: absolute; inset: 0; pointer-events: none; opacity: 0.5;
-  background: repeating-linear-gradient(104deg, transparent 0 14px, rgba(70, 110, 170, 0.4) 14px 15px, transparent 15px 33px);
-  background-size: 100px 160px; animation: fall 1.2s linear infinite;
+  position: absolute; inset: 0; pointer-events: none; opacity: 0.16;
+  background: repeating-linear-gradient(104deg, transparent 0 22px, var(--fg) 22px 23px, transparent 23px 57px);
+  background-size: 140px 200px; animation: fall 1.6s linear infinite;
+  mask-image: linear-gradient(180deg, transparent, #000 40%, transparent); -webkit-mask-image: linear-gradient(180deg, transparent, #000 40%, transparent);
 }
-@keyframes fall { to { background-position: -25px 160px; } }
+.hero.night::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.22;
+  background: radial-gradient(1.5px 1.5px at 93% 20%, var(--fg) 98%, transparent), radial-gradient(1px 1px at 96% 54%, var(--fg) 98%, transparent), radial-gradient(1px 1px at 90% 80%, var(--fg) 98%, transparent), radial-gradient(1.5px 1.5px at 88% 10%, var(--fg) 98%, transparent);
+}
+@keyframes fall { to { background-position: -35px 200px; } }
 .orb { width: 56px; height: 56px; flex: none; border-radius: 50%; background: var(--raised); display: grid; place-items: center; color: var(--fg); }
 .htitle { font-size: 20px; line-height: 1.25; letter-spacing: -0.01em; font-weight: 600; }
 
