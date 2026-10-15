@@ -17,7 +17,7 @@ A normal phone with a living layer on top. It starts on Android, and the ideas d
 1. Apps stay. For simple, repeated tasks an app is the better interface.
 2. Chat with tools and generated interface pieces already works well. It stays.
 3. What is new is the system as a proactive surface: an agent chooses what to show based on context.
-4. Designed for everyone and built first by and for its author. Everything is configurable, including the look, through tokens.
+4. Designed for everyone and built first by and for its author. Everything is configurable, including the look, through tokens. So is how much it adapts: for each setting the person chooses whether it stays fixed, whether the system only suggests changes, or whether it adapts by itself, for everything at once or one setting at a time.
 5. One specific model per job. This is a design choice as much as a cost one.
 6. The look comes from the elastic-ui design language: parts transform in place, motion explains the change, depth comes from tones, and few boxes.
 7. Talking to agents is not only chat. They also reach you through cards, interface pieces that change in place, proactive notices and results of work done in the background. Chat is one of those ways.
