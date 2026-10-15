@@ -1,0 +1,89 @@
+{
+  "id": "habit",
+  "title": "A habit becomes a skill",
+  "summary": "The system notices something you do by hand every week and offers to do it, with the amount of independence you choose.",
+  "tour": [0, 1],
+  "steps": [
+    {
+      "time": "14:30",
+      "caption": "Third Friday in a row that you gather the week's notes into one summary by hand.",
+      "why": "The same steps, in the same order, three weeks running.",
+      "trace": [
+        "Seen: Friday 14:20 to 14:50, on three Fridays.",
+        "Steps repeated: open the week's notes, group them by subject, paste them into the summary note.",
+        "Nothing was created yet. This is a suggestion."
+      ],
+      "page": {
+        "type": "page",
+        "blocks": [
+          { "type": "heading", "id": "title", "text": "I noticed something" },
+          {
+            "type": "card",
+            "id": "offer",
+            "children": [
+              { "type": "text", "text": "Every Friday you gather your notes into one summary. I can do that for you." },
+              { "type": "row", "title": "Collect the week's notes" },
+              { "type": "row", "title": "Group them by subject" },
+              { "type": "row", "title": "Write the summary into Notes" },
+              {
+                "type": "group",
+                "layout": "row",
+                "children": [
+                  { "type": "button", "label": "Create the skill", "to": 1 },
+                  { "type": "button", "label": "Not now", "kind": "soft", "to": 2 }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "14:31",
+      "caption": "The skill exists. How much it does on its own is a setting, with a default for skills.",
+      "why": "Skills are small and easy to undo, so they act and tell you by default. Agents and mini-apps would ask first.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          { "type": "heading", "id": "title", "text": "Weekly summary" },
+          {
+            "type": "callout",
+            "id": "done",
+            "title": "Skill created",
+            "text": "It runs on Fridays at 17:00.",
+            "tone": "ok"
+          },
+          {
+            "type": "card",
+            "id": "offer",
+            "title": "When it runs by itself",
+            "children": [
+              { "type": "choice", "label": "Skills", "options": ["Ask first", "Act and tell me"], "selected": 1 },
+              { "type": "text", "text": "You can change this for each kind of thing, or for this skill only.", "muted": true },
+              { "type": "button", "label": "Undo", "kind": "soft", "to": 0 }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "14:31",
+      "caption": "You said not now. It does not offer this again unless you ask.",
+      "why": "A refusal is remembered. You can still ask for it later, in plain words.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          { "type": "heading", "id": "title", "text": "Understood" },
+          {
+            "type": "card",
+            "id": "offer",
+            "children": [
+              { "type": "text", "text": "I will not suggest the weekly summary again. If you want it later, ask me." },
+              { "type": "button", "label": "Show the offer again", "kind": "soft", "to": 0 }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

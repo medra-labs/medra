@@ -1,0 +1,24 @@
+{
+  "name": "@medra/contract",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The catalogue of interface pieces and the scenarios that exercise it. Clients and the backend share these cases.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./scenarios/*": "./scenarios/*",
+    "./schema/*": "./schema/*"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "schema": "node --experimental-strip-types src/export-schema.ts"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "~5.9.3",
+    "vitest": "^4.0.0"
+  }
+}

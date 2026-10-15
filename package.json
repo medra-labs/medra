@@ -3,5 +3,11 @@
   "private": true,
   "description": "Working name. An agent-native operating layer where specific models, generative UI and memory work next to your apps.",
   "packageManager": "pnpm@10.0.0",
-  "engines": { "node": ">=22" }
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "demo": "pnpm --filter @medra/web dev",
+    "test": "pnpm -r --if-present test"
+  }
 }

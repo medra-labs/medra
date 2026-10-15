@@ -1,0 +1,119 @@
+{
+  "id": "away",
+  "title": "While you were away",
+  "summary": "Agents worked in the background. The home shows the results, and one of them needs your approval before it goes out.",
+  "tour": [0, 2, 1, 3],
+  "steps": [
+    {
+      "time": "18:30",
+      "caption": "You are back. Three things were done, and one waits for you.",
+      "why": "Work that finished is shown once, in a short list. The one that needs you comes first.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          { "type": "heading", "id": "title", "text": "Done while you were away" },
+          {
+            "type": "card",
+            "id": "results",
+            "children": [
+              { "type": "row", "title": "Reply to the group chat", "text": "A draft is ready. It needs your OK.", "meta": "waiting", "tone": "warn", "to": 1 },
+              { "type": "row", "title": "Summarised four lecture notes", "text": "Saved in Notes", "meta": "local", "tone": "local" },
+              { "type": "row", "title": "Compared two laptop prices", "text": "The cheaper one is 40 less", "meta": "remote", "tone": "remote" }
+            ]
+          },
+          { "type": "button", "label": "See how these were done", "kind": "soft", "to": 2 }
+        ]
+      }
+    },
+    {
+      "time": "18:31",
+      "caption": "The draft opens in place. Nothing is sent until you say so.",
+      "why": "Sending a message in your name is something this agent always asks about.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          { "type": "heading", "id": "title", "text": "Reply to the group chat" },
+          {
+            "type": "card",
+            "id": "results",
+            "children": [
+              {
+                "type": "chat",
+                "messages": [
+                  { "from": "you", "text": "Can we move the project meeting to Thursday?" },
+                  { "from": "agent", "text": "Thursday works for me after 16:00. I will bring the wireframes." }
+                ]
+              },
+              {
+                "type": "group",
+                "layout": "row",
+                "children": [
+                  { "type": "button", "label": "Send", "to": 3 },
+                  { "type": "button", "label": "Back", "kind": "soft", "to": 0 }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "18:32",
+      "caption": "Each task went to the place that fits it, and the choice is visible.",
+      "why": "Personal data stays on your devices unless you allow otherwise. The price check had none.",
+      "trace": [
+        "Classify the request: a small model on the phone.",
+        "Summarise notes: a model on your PC, on your own network.",
+        "Compare prices: a hosted model. No personal data was sent."
+      ],
+      "page": {
+        "type": "page",
+        "blocks": [
+          { "type": "heading", "id": "title", "text": "How these were done" },
+          {
+            "type": "card",
+            "id": "results",
+            "children": [
+              {
+                "type": "route",
+                "hops": [
+                  { "label": "Understand the request", "detail": "Small model on the phone", "where": "local" },
+                  { "label": "Summarise four notes", "detail": "Model on your PC, same network", "where": "local" },
+                  { "label": "Compare two prices", "detail": "Hosted model, no personal data sent", "where": "remote" }
+                ]
+              },
+              { "type": "button", "label": "Back", "kind": "soft", "to": 0 }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "18:32",
+      "caption": "Sent. The result is a plain line, and you can still undo it for a short while.",
+      "why": "Whatever the agent does on its own is reported, with a way back.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          { "type": "heading", "id": "title", "text": "Done while you were away" },
+          {
+            "type": "callout",
+            "id": "sent",
+            "title": "Reply sent to the group chat",
+            "text": "You can undo it for the next ten minutes.",
+            "tone": "ok"
+          },
+          {
+            "type": "card",
+            "id": "results",
+            "children": [
+              { "type": "row", "title": "Summarised four lecture notes", "text": "Saved in Notes", "meta": "local", "tone": "local" },
+              { "type": "row", "title": "Compared two laptop prices", "text": "The cheaper one is 40 less", "meta": "remote", "tone": "remote" },
+              { "type": "button", "label": "Undo send", "kind": "soft", "to": 1 }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
