@@ -26,7 +26,7 @@ export type Piece =
   | { type: "timeline"; id?: string; from: string; to: string; lanes: { label: string; start: string; end: string; tone?: Tone }[] }
   | { type: "bars"; id?: string; label?: string; values: number[]; labels?: string[]; highlight?: number }
   | { type: "note"; id?: string; title: string; lines: { text: string; changed?: boolean }[] }
-  | { type: "profile"; id?: string; name: string; role: string; voice?: string; text?: string; tags?: string[]; status?: "working" | "paused" | "idle"; small?: boolean }
+  | { type: "profile"; id?: string; name: string; role: string; voice?: string; text?: string; tags?: string[]; facts?: { icon: Icon; text: string }[]; actions?: { icon: Icon; label: string; to?: number; primary?: boolean }[]; status?: "working" | "paused" | "idle"; small?: boolean }
   | { type: "route"; id?: string; hops: { label: string; detail: string; where: "local" | "remote" }[] }
   | { type: "card"; id?: string; title?: string; app?: App; children: Piece[] }
   | { type: "group"; id?: string; layout?: "column" | "row"; children: Piece[] };
@@ -71,6 +71,8 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
       voice: z.string().optional(),
       text: z.string().optional(),
       tags: z.array(z.string()).optional(),
+      facts: z.array(z.object({ icon: Icon, text: z.string() })).optional(),
+      actions: z.array(z.object({ icon: Icon, label: z.string(), to, primary: z.boolean().optional() })).optional(),
       status: z.enum(["working", "paused", "idle"]).optional(),
       small: z.boolean().optional(),
     }),

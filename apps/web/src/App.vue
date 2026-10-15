@@ -61,7 +61,9 @@ function showPath() {
   return [...s.tour, ...s.steps.map((_, i) => i).filter((i) => !s.tour.includes(i))];
 }
 function pressing(blocks: Piece[], to: number): boolean {
-  return blocks.some((b) => ("to" in b && b.to === to) || ("children" in b && pressing(b.children, to)));
+  return blocks.some(
+    (b) => ("to" in b && b.to === to) || ("children" in b && pressing(b.children, to)) || ("actions" in b && b.actions?.some((a) => a.to === to)),
+  );
 }
 function tick() {
   if (!show.value) {
@@ -123,10 +125,19 @@ function key(e: KeyboardEvent) {
     toggle();
   } else if (e.key === "Escape") menu.value = false;
 }
+function readHash() {
+  const [id, st] = location.hash.slice(1).split("/");
+  const i = scenarios.findIndex((s) => s.id === id);
+  if (i < 0) return;
+  scenarioIndex.value = i;
+  stepIndex.value = Math.min(Number(st) || 0, scenarios[i].steps.length - 1);
+}
+window.addEventListener("hashchange", readHash);
 window.addEventListener("keydown", key);
 onBeforeUnmount(() => {
   clearTimeout(timer);
   window.removeEventListener("keydown", key);
+  window.removeEventListener("hashchange", readHash);
 });
 
 const theme = ref<"auto" | "light" | "dark">("auto");

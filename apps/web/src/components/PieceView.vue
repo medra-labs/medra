@@ -100,14 +100,36 @@ const tapTo = inject("tapTo", ref<number | null>(null));
   </div>
 
   <div v-else-if="piece.type === 'profile'" class="profile" :class="[piece.status ?? 'idle', { small: piece.small }]">
-    <span class="avatar" aria-hidden="true" :style="{ borderRadius: shape(piece.name) }">{{ piece.name.charAt(0) }}</span>
-    <span class="rtext">
-      <span class="rtitle">{{ piece.name }}</span>
-      <span class="meta">{{ piece.role }}</span>
-      <span v-if="piece.voice" class="voice">{{ piece.voice }}</span>
-      <span v-if="piece.text" class="ptext">{{ piece.text }}</span>
-      <span v-if="piece.tags" class="tags"><i v-for="tag in piece.tags" :key="tag">{{ tag }}</i></span>
+    <div class="phead">
+      <span class="avatar" aria-hidden="true" :style="{ borderRadius: shape(piece.name) }">{{ piece.name.charAt(0) }}</span>
+      <span class="rtext">
+        <span class="rtitle">{{ piece.name }}</span>
+        <span class="meta">{{ piece.role }}</span>
+      </span>
+      <span v-if="piece.actions" class="pactions">
+        <button
+          v-for="a in piece.actions"
+          :key="a.label"
+          class="pact"
+          :class="{ primary: a.primary, tap: tapTo === a.to }"
+          :aria-label="a.label"
+          :title="a.label"
+          :disabled="a.to === undefined"
+          @click="a.to !== undefined && emit('go', a.to)"
+        >
+          <component :is="icons[a.icon]" :size="16" :stroke-width="1.9" />
+          <span v-if="a.primary">{{ a.label }}</span>
+        </button>
+      </span>
+    </div>
+    <span v-if="piece.facts" class="facts">
+      <span v-for="f in piece.facts" :key="f.text" class="fact">
+        <component :is="icons[f.icon]" :size="13" :stroke-width="1.75" />{{ f.text }}
+      </span>
     </span>
+    <span v-if="piece.voice" class="voice">{{ piece.voice }}</span>
+    <span v-if="piece.text" class="ptext">{{ piece.text }}</span>
+    <span v-if="piece.tags" class="tags"><i v-for="tag in piece.tags" :key="tag">{{ tag }}</i></span>
   </div>
 
   <div v-else-if="piece.type === 'hero'" class="hero" :class="piece.scene">
@@ -235,7 +257,17 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .who { font-size: 12px; font-weight: 600; color: var(--fg2); }
 .stamp { align-self: flex-end; font-size: 11px; opacity: 0.6; font-variant-numeric: tabular-nums; }
 
-.profile { display: flex; gap: 12px; align-items: flex-start; padding: 4px 0; transition: opacity 0.4s; }
+.profile { display: flex; flex-direction: column; gap: 10px; padding: 2px 0; transition: opacity 0.4s; }
+.phead { display: flex; gap: 12px; align-items: center; }
+.pactions { margin-left: auto; display: flex; gap: 6px; align-items: center; flex: none; }
+.pact { height: 34px; min-width: 34px; padding: 0 9px; border-radius: 999px; background: var(--raised); color: var(--fg2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 500; transition: background 0.3s, color 0.3s, transform 0.2s var(--ease); }
+.pact:hover:not(:disabled) { color: var(--fg); }
+.pact:not(:disabled):active { transform: scale(0.96); }
+.pact.primary { background: var(--fg); color: var(--ground); padding: 0 14px 0 11px; }
+.pact.tap { transform: scale(0.94); box-shadow: 0 0 0 4px color-mix(in srgb, var(--fg) 18%, transparent); }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.fact { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--fg2); }
+.fact svg { color: var(--muted); }
 .avatar {
   width: 40px; height: 40px; flex: none; background: var(--raised); display: grid; place-items: center;
   font-size: 16px; font-weight: 600; color: var(--fg2);
@@ -244,7 +276,7 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .profile.working .avatar { animation: breathe 3.2s ease-in-out infinite; box-shadow: 0 0 0 3px color-mix(in srgb, var(--a1) 40%, transparent); }
 .profile.paused { opacity: 0.55; }
 .profile.small .avatar { width: 28px; height: 28px; font-size: 12px; }
-.voice { font-size: 14px; line-height: 1.45; color: var(--fg); margin-top: 6px; }
+.voice { font-size: 14px; line-height: 1.45; color: var(--fg); }
 .voice::before { content: "“"; } .voice::after { content: "”"; }
 @keyframes breathe { 50% { transform: scale(1.06); } }
 

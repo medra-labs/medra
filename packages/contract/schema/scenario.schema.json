@@ -30,7 +30,16 @@
         "check",
         "plug",
         "watch",
-        "sliders"
+        "sliders",
+        "file-text",
+        "monitor",
+        "lock",
+        "pause",
+        "play",
+        "x",
+        "user-minus",
+        "undo",
+        "smartphone"
       ]
     },
     "summary": {
@@ -380,7 +389,16 @@
                 "check",
                 "plug",
                 "watch",
-                "sliders"
+                "sliders",
+                "file-text",
+                "monitor",
+                "lock",
+                "pause",
+                "play",
+                "x",
+                "user-minus",
+                "undo",
+                "smartphone"
               ]
             }
           },
@@ -553,7 +571,16 @@
                 "check",
                 "plug",
                 "watch",
-                "sliders"
+                "sliders",
+                "file-text",
+                "monitor",
+                "lock",
+                "pause",
+                "play",
+                "x",
+                "user-minus",
+                "undo",
+                "smartphone"
               ]
             },
             "title": {
@@ -750,6 +777,110 @@
               "type": "array",
               "items": {
                 "type": "string"
+              }
+            },
+            "facts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "icon": {
+                    "type": "string",
+                    "enum": [
+                      "cloud-rain",
+                      "calendar-clock",
+                      "moon",
+                      "bell-ring",
+                      "repeat",
+                      "layout-grid",
+                      "user-plus",
+                      "notebook-text",
+                      "eye",
+                      "sun",
+                      "map-pin",
+                      "umbrella",
+                      "footprints",
+                      "clock",
+                      "check",
+                      "plug",
+                      "watch",
+                      "sliders",
+                      "file-text",
+                      "monitor",
+                      "lock",
+                      "pause",
+                      "play",
+                      "x",
+                      "user-minus",
+                      "undo",
+                      "smartphone"
+                    ]
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "icon",
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "actions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "icon": {
+                    "type": "string",
+                    "enum": [
+                      "cloud-rain",
+                      "calendar-clock",
+                      "moon",
+                      "bell-ring",
+                      "repeat",
+                      "layout-grid",
+                      "user-plus",
+                      "notebook-text",
+                      "eye",
+                      "sun",
+                      "map-pin",
+                      "umbrella",
+                      "footprints",
+                      "clock",
+                      "check",
+                      "plug",
+                      "watch",
+                      "sliders",
+                      "file-text",
+                      "monitor",
+                      "lock",
+                      "pause",
+                      "play",
+                      "x",
+                      "user-minus",
+                      "undo",
+                      "smartphone"
+                    ]
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "primary": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "icon",
+                  "label"
+                ],
+                "additionalProperties": false
               }
             },
             "status": {

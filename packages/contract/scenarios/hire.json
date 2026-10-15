@@ -36,31 +36,35 @@
                 "type": "profile",
                 "id": "p",
                 "name": "Quizzer",
-                "role": "Study questions",
-                "voice": "I turn your notes into questions, and I remember the ones you miss.",
-                "tags": [
-                  "Your notes",
-                  "Runs on your PC"
-                ],
-                "status": "idle"
-              },
-              {
-                "type": "group",
-                "id": "go",
-                "layout": "row",
-                "children": [
+                "role": "Study help",
+                "actions": [
                   {
-                    "type": "button",
+                    "icon": "user-plus",
                     "label": "Hire",
-                    "to": 1
+                    "to": 1,
+                    "primary": true
                   },
                   {
-                    "type": "button",
+                    "icon": "x",
                     "label": "Not now",
-                    "to": 8,
-                    "kind": "soft"
+                    "to": 8
                   }
-                ]
+                ],
+                "facts": [
+                  {
+                    "icon": "file-text",
+                    "text": "Your notes"
+                  },
+                  {
+                    "icon": "monitor",
+                    "text": "Your PC"
+                  },
+                  {
+                    "icon": "lock",
+                    "text": "Stays here"
+                  }
+                ],
+                "status": "idle"
               }
             ]
           },
@@ -112,28 +116,31 @@
                 "type": "profile",
                 "id": "p",
                 "name": "Quizzer",
-                "role": "Hired until 6 Nov, asks first",
-                "voice": "Thanks. I will start with your Databases notes.",
-                "status": "idle"
-              },
-              {
-                "type": "group",
-                "id": "go",
-                "layout": "row",
-                "children": [
+                "role": "Hired",
+                "actions": [
                   {
-                    "type": "button",
+                    "icon": "sliders",
                     "label": "Change terms",
-                    "to": 5,
-                    "kind": "soft"
+                    "to": 5
                   },
                   {
-                    "type": "button",
+                    "icon": "user-minus",
                     "label": "Let go",
-                    "to": 7,
-                    "kind": "soft"
+                    "to": 7
                   }
-                ]
+                ],
+                "facts": [
+                  {
+                    "icon": "clock",
+                    "text": "Until 6 Nov"
+                  },
+                  {
+                    "icon": "check",
+                    "text": "Asks first"
+                  }
+                ],
+                "voice": "Starting with your Databases notes.",
+                "status": "idle"
               }
             ]
           },
@@ -186,8 +193,20 @@
                 "type": "profile",
                 "id": "p",
                 "name": "Quizzer",
-                "role": "Hired until 6 Nov",
-                "voice": "Day one. I read 14 notes and wrote 12 questions. Joins were the hard part: you missed 3 of 4.",
+                "role": "Day one",
+                "actions": [
+                  {
+                    "icon": "pause",
+                    "label": "Pause",
+                    "to": 6
+                  },
+                  {
+                    "icon": "user-minus",
+                    "label": "Let go",
+                    "to": 7
+                  }
+                ],
+                "voice": "I read 14 notes and wrote 12 questions. Joins were the hard part: you missed 3 of 4.",
                 "status": "working"
               },
               {
@@ -203,25 +222,6 @@
                     "type": "stat",
                     "label": "Missed",
                     "value": "4"
-                  }
-                ]
-              },
-              {
-                "type": "group",
-                "id": "go",
-                "layout": "row",
-                "children": [
-                  {
-                    "type": "button",
-                    "label": "Pause",
-                    "to": 6,
-                    "kind": "soft"
-                  },
-                  {
-                    "type": "button",
-                    "label": "Let go",
-                    "to": 7,
-                    "kind": "soft"
                   }
                 ]
               }
@@ -250,7 +250,20 @@
                 "type": "profile",
                 "id": "p",
                 "name": "Quizzer",
-                "role": "Hired until 6 Nov",
+                "role": "Term ended",
+                "actions": [
+                  {
+                    "icon": "check",
+                    "label": "Keep as skill",
+                    "to": 4,
+                    "primary": true
+                  },
+                  {
+                    "icon": "x",
+                    "label": "Let it end",
+                    "to": 7
+                  }
+                ],
                 "voice": "Two weeks. You answered 212 questions and got 78% right. Want me to stay?",
                 "status": "idle"
               },
@@ -267,24 +280,6 @@
                     "type": "stat",
                     "label": "Right",
                     "value": "78%"
-                  }
-                ]
-              },
-              {
-                "type": "group",
-                "id": "go",
-                "layout": "row",
-                "children": [
-                  {
-                    "type": "button",
-                    "label": "Keep as a skill",
-                    "to": 4
-                  },
-                  {
-                    "type": "button",
-                    "label": "Let it end",
-                    "to": 7,
-                    "kind": "soft"
                   }
                 ]
               }
@@ -314,26 +309,16 @@
                 "id": "p",
                 "name": "Quizzer",
                 "role": "Skill, Sundays at 18:00",
-                "small": true,
-                "status": "idle"
-              },
-              {
-                "type": "text",
-                "text": "It uses your newest notes and tells you when it has run.",
-                "muted": true
-              },
-              {
-                "type": "group",
-                "id": "go",
-                "layout": "row",
-                "children": [
+                "actions": [
                   {
-                    "type": "button",
+                    "icon": "undo",
                     "label": "Undo",
-                    "to": 3,
-                    "kind": "soft"
+                    "to": 3
                   }
-                ]
+                ],
+                "small": true,
+                "status": "idle",
+                "voice": "It uses your newest notes and tells you when it has run."
               }
             ]
           }
@@ -361,6 +346,14 @@
                 "id": "p",
                 "name": "Quizzer",
                 "role": "Terms",
+                "actions": [
+                  {
+                    "icon": "check",
+                    "label": "Done",
+                    "to": 1,
+                    "primary": true
+                  }
+                ],
                 "status": "idle"
               },
               {
@@ -380,18 +373,6 @@
                   "Act and tell me"
                 ],
                 "selected": 0
-              },
-              {
-                "type": "group",
-                "id": "go",
-                "layout": "row",
-                "children": [
-                  {
-                    "type": "button",
-                    "label": "Done",
-                    "to": 1
-                  }
-                ]
               }
             ]
           }
@@ -418,27 +399,22 @@
                 "type": "profile",
                 "id": "p",
                 "name": "Quizzer",
-                "role": "Hired until 6 Nov",
-                "voice": "Paused. I will be here, with my 12 questions.",
-                "status": "paused"
-              },
-              {
-                "type": "group",
-                "id": "go",
-                "layout": "row",
-                "children": [
+                "role": "Paused",
+                "actions": [
                   {
-                    "type": "button",
+                    "icon": "play",
                     "label": "Resume",
-                    "to": 2
+                    "to": 2,
+                    "primary": true
                   },
                   {
-                    "type": "button",
+                    "icon": "user-minus",
                     "label": "Let go",
-                    "to": 7,
-                    "kind": "soft"
+                    "to": 7
                   }
-                ]
+                ],
+                "voice": "I will be here, with my 12 questions.",
+                "status": "paused"
               }
             ]
           }
@@ -468,14 +444,13 @@
               },
               {
                 "type": "group",
-                "id": "go",
                 "layout": "row",
                 "children": [
                   {
                     "type": "button",
                     "label": "Hire again",
-                    "to": 0,
-                    "kind": "soft"
+                    "kind": "soft",
+                    "to": 0
                   }
                 ]
               }
@@ -506,14 +481,13 @@
               },
               {
                 "type": "group",
-                "id": "go",
                 "layout": "row",
                 "children": [
                   {
                     "type": "button",
                     "label": "Show the offer",
-                    "to": 0,
-                    "kind": "soft"
+                    "kind": "soft",
+                    "to": 0
                   }
                 ]
               }
