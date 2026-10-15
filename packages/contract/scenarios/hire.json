@@ -1,0 +1,371 @@
+{
+  "id": "hire",
+  "title": "Hiring an agent",
+  "summary": "The system sees a stretch of work coming and proposes agents for it. You choose who to hire, what they may do on their own and when to let them go.",
+  "tour": [
+    0,
+    1,
+    2,
+    4
+  ],
+  "steps": [
+    {
+      "time": "09:00",
+      "caption": "Three exams in two weeks, and your evenings already go on notes.",
+      "why": "The calendar shows the dates and the notes show the effort. The system offers help and does nothing yet.",
+      "trace": [
+        "Calendar: three exams between 29 Oct and 6 Nov.",
+        "Notes: 14 pages edited in the last four evenings.",
+        "Nothing was created. This is an offer."
+      ],
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Exams"
+          },
+          {
+            "type": "card",
+            "id": "dates",
+            "title": "Next two weeks",
+            "children": [
+              {
+                "type": "row",
+                "title": "Databases",
+                "meta": "29 Oct",
+                "app": "calendar"
+              },
+              {
+                "type": "row",
+                "title": "Web design",
+                "meta": "3 Nov",
+                "app": "calendar"
+              },
+              {
+                "type": "row",
+                "title": "Systems",
+                "meta": "6 Nov",
+                "app": "calendar"
+              }
+            ]
+          },
+          {
+            "type": "callout",
+            "id": "offer",
+            "title": "I could get help for this",
+            "text": "A few agents for the next two weeks. You choose who."
+          },
+          {
+            "type": "button",
+            "id": "go",
+            "label": "See who can help",
+            "to": 1
+          }
+        ]
+      }
+    },
+    {
+      "time": "09:01",
+      "caption": "Two candidates. Each says what it does and where it runs.",
+      "why": "Candidates are agents that already exist or that the system can make. Hiring one is the same as allowing it to start.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Who can help"
+          },
+          {
+            "type": "card",
+            "id": "dates",
+            "children": [
+              {
+                "type": "profile",
+                "name": "Quizzer",
+                "role": "Study questions",
+                "text": "Turns your notes into questions and tracks the ones you miss.",
+                "tags": [
+                  "Your notes",
+                  "Runs on your PC"
+                ]
+              },
+              {
+                "type": "button",
+                "label": "Hire Quizzer",
+                "to": 2
+              }
+            ]
+          },
+          {
+            "type": "card",
+            "id": "offer",
+            "children": [
+              {
+                "type": "profile",
+                "name": "Planner",
+                "role": "Study time",
+                "text": "Finds free hours in your calendar and blocks them for revision.",
+                "tags": [
+                  "Your calendar",
+                  "Runs on the phone"
+                ]
+              },
+              {
+                "type": "button",
+                "label": "Hire Planner",
+                "kind": "soft",
+                "to": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "09:02",
+      "caption": "Hired. What it may do on its own is set before it starts, and agents ask first by default.",
+      "why": "Agents are bigger than skills, so they ask first. You can change that for each one, now or later.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Quizzer"
+          },
+          {
+            "type": "callout",
+            "id": "dates",
+            "title": "Hired",
+            "text": "It starts when you say so.",
+            "tone": "ok"
+          },
+          {
+            "type": "card",
+            "id": "offer",
+            "title": "What it may do",
+            "children": [
+              {
+                "type": "choice",
+                "label": "On its own",
+                "options": [
+                  "Ask first",
+                  "Act and tell me"
+                ],
+                "selected": 0
+              },
+              {
+                "type": "row",
+                "title": "Reads",
+                "text": "Your Databases and Web design notes"
+              },
+              {
+                "type": "row",
+                "title": "Never",
+                "text": "Sends anything outside your devices"
+              },
+              {
+                "type": "group",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Start",
+                    "to": 4
+                  },
+                  {
+                    "type": "button",
+                    "label": "Let go",
+                    "kind": "soft",
+                    "to": 1
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "09:02",
+      "caption": "The other path: the Planner asks before it touches your calendar.",
+      "why": "Changing your calendar is a thing it always asks about, even if you later let it act on its own elsewhere.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Planner"
+          },
+          {
+            "type": "callout",
+            "id": "dates",
+            "title": "Hired",
+            "text": "It starts when you say so.",
+            "tone": "ok"
+          },
+          {
+            "type": "card",
+            "id": "offer",
+            "title": "What it may do",
+            "children": [
+              {
+                "type": "choice",
+                "label": "On its own",
+                "options": [
+                  "Ask first",
+                  "Act and tell me"
+                ],
+                "selected": 0
+              },
+              {
+                "type": "row",
+                "title": "Reads",
+                "text": "Your calendar, nothing else",
+                "app": "calendar"
+              },
+              {
+                "type": "row",
+                "title": "Changes",
+                "text": "Only blocks it creates, and it shows them first"
+              },
+              {
+                "type": "group",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Start",
+                    "to": 4
+                  },
+                  {
+                    "type": "button",
+                    "label": "Let go",
+                    "kind": "soft",
+                    "to": 1
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "09:10",
+      "caption": "Your team. It works while you do something else, and you can pause or let it go.",
+      "why": "The aurora shows an agent is working. Results come to the home, one line each.",
+      "aurora": true,
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Your team"
+          },
+          {
+            "type": "card",
+            "id": "dates",
+            "children": [
+              {
+                "type": "profile",
+                "name": "Quizzer",
+                "role": "Working: 12 questions ready",
+                "tags": [
+                  "Databases"
+                ]
+              },
+              {
+                "type": "group",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Pause",
+                    "kind": "soft",
+                    "to": 5
+                  },
+                  {
+                    "type": "button",
+                    "label": "Let go",
+                    "kind": "soft",
+                    "to": 1
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "card",
+            "id": "offer",
+            "title": "Next",
+            "children": [
+              {
+                "type": "text",
+                "text": "Quizzer reads your Web design notes after the Databases ones.",
+                "muted": true
+              },
+              {
+                "type": "button",
+                "label": "Add Planner",
+                "kind": "soft",
+                "to": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "09:12",
+      "caption": "Paused. Nothing runs until you resume it, and nothing it made is lost.",
+      "why": "Pausing stops the work and keeps what exists. Letting go ends the hire.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Your team"
+          },
+          {
+            "type": "card",
+            "id": "dates",
+            "children": [
+              {
+                "type": "profile",
+                "name": "Quizzer",
+                "role": "Paused: 12 questions kept",
+                "tags": [
+                  "Databases"
+                ]
+              },
+              {
+                "type": "group",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Resume",
+                    "to": 4
+                  },
+                  {
+                    "type": "button",
+                    "label": "Let go",
+                    "kind": "soft",
+                    "to": 1
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

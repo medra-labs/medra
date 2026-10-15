@@ -50,11 +50,11 @@ When the system notices something you repeat by hand, it can suggest a skill, an
 
 ## What you can do today
 
-- **Try the web demo.** A simulated phone plays three moments of a day: a deadline nobody mentioned, a habit that becomes a skill, and what agents did while you were away.
+- **Try the web demo.** A simulated phone plays four moments of a day: a deadline nobody mentioned, a habit that becomes a skill, hiring an agent for a busy stretch, and what agents did while you were away.
 - **Explore the mockups** in a browser: five interactive scenes that show how the home, the chat, the background results, the specialist models and the memory could look and move.
 - **Read the design** in `docs/`: the vision, the design language, the decisions, the research notes and the roadmap.
 
-> **Status.** The web demo runs: a phone simulated in the browser that plays three scripted scenarios. No model runs behind it. The Android app and the backend are still empty.
+> **Status.** The web demo runs: a phone simulated in the browser that plays four scripted scenarios. No model runs behind it. The Android app and the backend are still empty.
 
 ## See it
 

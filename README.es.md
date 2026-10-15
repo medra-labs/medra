@@ -50,11 +50,11 @@ Cuando el sistema nota algo que repites a mano, puede sugerir una skill, un agen
 
 ## Qué puedes hacer hoy
 
-- **Probar la demo web.** Un móvil simulado reproduce tres momentos de un día: una entrega que nadie mencionó, un hábito que se convierte en skill y lo que hicieron los agentes mientras no estabas.
+- **Probar la demo web.** Un móvil simulado reproduce cuatro momentos de un día: una entrega que nadie mencionó, un hábito que se convierte en skill, contratar un agente para una época cargada y lo que hicieron los agentes mientras no estabas.
 - **Explorar las maquetas** en el navegador: cinco escenas interactivas que muestran cómo podrían verse y moverse el inicio, el chat, los resultados en segundo plano, los modelos especialistas y la memoria.
 - **Leer el diseño** en `docs/`: la visión, el lenguaje de diseño, las decisiones, las notas de investigación y el roadmap.
 
-> **Estado.** La demo web funciona: un móvil simulado en el navegador que reproduce tres escenarios guionizados. No hay ningún modelo detrás. La app de Android y el backend siguen vacíos.
+> **Estado.** La demo web funciona: un móvil simulado en el navegador que reproduce cuatro escenarios guionizados. No hay ningún modelo detrás. La app de Android y el backend siguen vacíos.
 
 ## Verlo
 

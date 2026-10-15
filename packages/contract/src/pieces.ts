@@ -21,6 +21,7 @@ export type Piece =
   | { type: "callout"; id?: string; title: string; text?: string; tone?: Tone; app?: App }
   | { type: "choice"; id?: string; label: string; options: string[]; selected: number }
   | { type: "chat"; id?: string; messages: { from: "you" | "other"; name?: string; text: string; time?: string; draft?: boolean }[] }
+  | { type: "profile"; id?: string; name: string; role: string; text?: string; tags?: string[] }
   | { type: "route"; id?: string; hops: { label: string; detail: string; where: "local" | "remote" }[] }
   | { type: "card"; id?: string; title?: string; app?: App; children: Piece[] }
   | { type: "group"; id?: string; layout?: "column" | "row"; children: Piece[] };
@@ -46,6 +47,7 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
         .array(z.object({ from: z.enum(["you", "other"]), name: z.string().optional(), text: z.string(), time: z.string().optional(), draft: z.boolean().optional() }))
         .min(1),
     }),
+    z.object({ type: z.literal("profile"), id, name: z.string(), role: z.string(), text: z.string().optional(), tags: z.array(z.string()).optional() }),
     z.object({
       type: z.literal("route"),
       id,

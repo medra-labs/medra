@@ -76,6 +76,16 @@ const emit = defineEmits<{ go: [step: number] }>();
     </div>
   </div>
 
+  <div v-else-if="piece.type === 'profile'" class="profile">
+    <span class="avatar" aria-hidden="true">{{ piece.name.charAt(0) }}</span>
+    <span class="rtext">
+      <span class="rtitle">{{ piece.name }}</span>
+      <span class="meta">{{ piece.role }}</span>
+      <span v-if="piece.text" class="ptext">{{ piece.text }}</span>
+      <span v-if="piece.tags" class="tags"><i v-for="tag in piece.tags" :key="tag">{{ tag }}</i></span>
+    </span>
+  </div>
+
   <ol v-else-if="piece.type === 'route'" class="route">
     <li v-for="hop in piece.hops" :key="hop.label">
       <span class="dot" :class="hop.where" />
@@ -157,6 +167,11 @@ const emit = defineEmits<{ go: [step: number] }>();
 .who { font-size: 12px; font-weight: 600; color: var(--fg2); }
 .stamp { align-self: flex-end; font-size: 11px; opacity: 0.6; font-variant-numeric: tabular-nums; }
 
+.profile { display: flex; gap: 12px; align-items: flex-start; padding: 4px 0; }
+.avatar { width: 36px; height: 36px; flex: none; border-radius: 50%; background: var(--raised); display: grid; place-items: center; font-size: 14px; font-weight: 600; color: var(--fg2); }
+.ptext { font-size: 14px; line-height: 1.4; color: var(--fg2); margin-top: 4px; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tags i { font-style: normal; font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--raised); color: var(--fg2); }
 .route { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .route li { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
