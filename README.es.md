@@ -30,7 +30,7 @@ Un sistema operativo se sitúa entre una persona y todo lo que puede hacer un di
 
 Medra explora esa pregunta. Las apps que ya usas se quedan donde están. A su alrededor, agentes con memoria propia te ayudan con lo que estás haciendo: te avisan de que lloverá a las cinco, te buscan una hora para empezar el proyecto que dejaste abierto o te tienen lista una tarea cuando vuelves. Tú decides cuánto hace cada uno por su cuenta, desde solo sugerir hasta actuar.
 
-Está diseñado desde abajo como sistema operativo. El primer paso es un launcher en Android, y las ideas no dependen de una sola plataforma. Está pensado para todo el mundo, y todo en él se puede configurar.
+Está diseñado desde abajo como sistema operativo. El primer paso es una app de Android que también puede ser tu pantalla de inicio, y las ideas no dependen de una sola plataforma. Está pensado para todo el mundo, y todo en él se puede configurar.
 
 El nombre viene de la palabra gallega *medrar*, crecer. Una persona y sus agentes mejoran juntos.
 
@@ -53,7 +53,7 @@ Cuando el sistema nota algo que repites a mano, puede sugerir una skill, un agen
 - **Explorar las maquetas** en el navegador: cinco escenas interactivas que muestran cómo podrían verse y moverse el inicio, el chat, los resultados en segundo plano, los modelos especialistas y la memoria.
 - **Leer el diseño** en `docs/`: la visión, el lenguaje de diseño, las decisiones, las notas de investigación y el roadmap.
 
-> **Estado.** Nada funciona todavía. Las maquetas usan datos de ejemplo, y las carpetas de la app de Android, el cliente web y el backend están vacías.
+> **Estado.** Nada funciona todavía. Las maquetas usan datos de ejemplo, y las carpetas de la app de Android, la demo web y el backend están vacías.
 
 ## Verlo
 
@@ -75,8 +75,8 @@ En macOS, usa `open` en lugar de `xdg-open`.
 
 | Ruta | Para qué sirve |
 | --- | --- |
-| `apps/android` | Launcher y capa de sistema (Kotlin, Gradle). Vacío por ahora. |
-| `apps/web` | El cliente que muestra el launcher. Vacío por ahora. |
+| `apps/android` | La app de Android y su modo pantalla de inicio (Kotlin, Compose, Gradle). Vacío por ahora. |
+| `apps/web` | La demo web, con datos de ejemplo. Vacío por ahora. |
 | `packages` | Paquetes TypeScript compartidos. Vacío por ahora. |
 | `services` | Backend de agentes. El lenguaje sigue abierto. Vacío por ahora. |
 | `docs` | Visión, diseño, decisiones, notas de investigación, referencias y las maquetas. |

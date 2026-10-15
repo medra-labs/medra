@@ -3,19 +3,19 @@
 Provisional. Nothing is scheduled. Each step should leave something that works on its own.
 
 1. **Ideas and docs.** Vision, decisions, design language. In progress.
-2. **Shell.** An Android launcher with the apps still reachable underneath. It starts once there is a test phone to run it on.
-3. **Client.** The native interface in Compose, in the elastic-ui design language, with a home, a chat and cards that open in place.
+2. **Shell.** A native Android app in Kotlin that can also act as the home screen, with the apps still reachable underneath. It runs in the emulator first, and on a real phone once there is one.
+3. **Client.** The interface in Compose, in the elastic-ui design language, with a home, a chat and cards that open in place. The catalogue of pieces is written down with test cases the backend shares.
 4. **First agent.** One agent with one tool and memory kept as Markdown notes, answering through the client.
 5. **Specialists.** A router and small specialist models, each for one job.
 6. **Proactive layer.** A small always-on watcher that wakes larger models when needed. Each step is optional.
 7. **The system makes things.** Skills, agents, mini-apps and adapters created from repeated habits, with suggest or act set per kind.
-8. **Deeper system access.** Only if the launcher turns out not to be enough.
+8. **Deeper system access.** Only if the app with its home screen mode turns out not to be enough.
 
 ## Along the way
 
 Things that will come alongside the steps, without a fixed place in the order:
 
-- **A test phone.** A used Pixel to live with the launcher day to day. The app work starts once it is in hand, so each step can be seen on a real device.
+- **A real phone.** One to live with the app day to day, starting with one already at hand. A used Pixel only if a custom ROM gets tested. Each step can then be seen on a real device.
 - **Landing page.** One page with the question, the mockups and this roadmap.
 - **Web demo.** A browser version with sample data, so anyone can try Medra without installing anything. Needed to show it to people while the real client only runs on Android.
 - **Hero image or short clip for the README,** once something runs and there is something to show.
