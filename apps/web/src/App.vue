@@ -5,6 +5,7 @@ import Phone from "./components/Phone.vue";
 import PageView from "./components/PageView.vue";
 import { ChevronDown, LayoutGrid, Moon, Sun } from "@lucide/vue";
 import Catalogue from "./components/Catalogue.vue";
+import Landing from "./components/Landing.vue";
 import Logo from "./components/Logo.vue";
 import { scenarios } from "./scenarios";
 import { icons } from "./icons";
@@ -22,7 +23,14 @@ const blank = ref<"idle" | "cover" | "uncover">("idle");
 const fast = ref(false);
 const showWhy = ref(false);
 const menu = ref(false);
-const onCatalogue = ref(location.hash === "#catalogue");
+// Three pages share the address: the landing at the root, the demo at #demo or at a scene, and the catalogue.
+type Route = "landing" | "demo" | "catalogue";
+const landingAnchors = ["#what", "#how", "#try", "#where"];
+function routeOf(): Route {
+  const h = location.hash;
+  return h === "#catalogue" ? "catalogue" : h === "" || h === "#" || landingAnchors.includes(h) ? "landing" : "demo";
+}
+const route = ref<Route>(routeOf());
 // The button the show is about to press, so it can be seen being pressed.
 const tapTo = ref<number | null>(null);
 provide("tapTo", tapTo);
@@ -168,7 +176,7 @@ watch(playing, (on) => {
 watch(
   [scenarioIndex, stepIndex],
   () => {
-    if (!onCatalogue.value) history.replaceState(null, "", `#${scenario.value.id}/${stepIndex.value}`);
+    if (route.value === "demo" && location.hash !== "#demo") history.replaceState(null, "", `#${scenario.value.id}/${stepIndex.value}`);
   },
   { immediate: true },
 );
@@ -182,7 +190,10 @@ function key(e: KeyboardEvent) {
   } else if (e.key === "Escape") menu.value = false;
 }
 function readHash() {
-  onCatalogue.value = location.hash === "#catalogue";
+  // Moving between the landing, the demo and the catalogue dissolves from one page to the next.
+  const next = routeOf();
+  if (next !== route.value) morph(() => void (route.value = next));
+  if (next !== "demo") stop();
   const [id, st] = location.hash.slice(1).split("/");
   const i = scenarios.findIndex((s) => s.id === id);
   if (i < 0) return;
@@ -210,7 +221,8 @@ function toggleTheme() {
 </script>
 
 <template>
-  <Catalogue v-if="onCatalogue" />
+  <Landing v-if="route === 'landing'" />
+  <Catalogue v-else-if="route === 'catalogue'" />
   <main v-else>
     <a class="brand" href="#" aria-label="Medra"><Logo /></a>
     <nav class="picker" aria-label="Scenarios">

@@ -451,7 +451,7 @@ const tapTo = inject("tapTo", ref<number | null>(null));
   font-size: 16px; font-weight: 600; color: var(--fg2);
   transition: width 0.5s var(--ease), height 0.5s var(--ease), font-size 0.5s var(--ease), box-shadow 0.5s;
 }
-.profile.working .avatar { animation: breathe 3.2s ease-in-out infinite; box-shadow: 0 0 0 3px color-mix(in srgb, var(--a1) 40%, transparent); }
+.profile.working .avatar { animation: breathe 3.2s ease-in-out infinite; box-shadow: 0 0 0 3px color-mix(in srgb, var(--logo-a) 45%, transparent); }
 .profile.paused { opacity: 0.55; }
 .profile.small .avatar { width: 28px; height: 28px; font-size: 12px; }
 .voice { font-size: 14px; line-height: 1.45; color: var(--fg); }
@@ -493,7 +493,7 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .note { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--raised); font-family: var(--mono); }
 .note .meta { font-family: var(--font); margin-bottom: 4px; }
 .line { font-size: 12px; line-height: 1.6; color: var(--fg2); border-radius: 4px; padding: 0 4px; margin: 0 -4px; transition: background 0.5s; }
-.line.changed { color: var(--fg); background: color-mix(in srgb, var(--a1) 20%, transparent); }
+.line.changed { color: var(--fg); background: color-mix(in srgb, var(--logo-a) 18%, transparent); }
 .ptext { font-size: 14px; line-height: 1.4; color: var(--fg2); margin-top: 4px; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .tags i { font-style: normal; font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--raised); color: var(--fg2); }
