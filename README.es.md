@@ -78,7 +78,7 @@ En macOS, usa `open` en lugar de `xdg-open`.
 | `apps/android` | La app de Android y su modo pantalla de inicio (Kotlin, Compose, Gradle). Vacío por ahora. |
 | `apps/web` | La demo web, con datos de ejemplo. Vacío por ahora. |
 | `packages` | Paquetes TypeScript compartidos. Vacío por ahora. |
-| `services` | Backend de agentes. El lenguaje sigue abierto. Vacío por ahora. |
+| `services` | Backend de agentes (Python). Vacío por ahora. |
 | `docs` | Visión, diseño, decisiones, notas de investigación, referencias y las maquetas. |
 
 JavaScript y TypeScript usan pnpm workspaces. La app de Android se compila con Gradle por separado.
