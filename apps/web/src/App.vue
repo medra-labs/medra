@@ -7,16 +7,19 @@ import { scenarios } from "./scenarios";
 const scenarioIndex = ref(0);
 const stepIndex = ref(0);
 const playing = ref(false);
+const showWhy = ref(false);
 let timer: ReturnType<typeof setInterval> | undefined;
 
 const scenario = computed(() => scenarios[scenarioIndex.value]);
 const step = computed(() => scenario.value.steps[stepIndex.value]);
 const tourPos = computed(() => scenario.value.tour.indexOf(stepIndex.value));
+const hasWhy = computed(() => Boolean(step.value.why || step.value.trace));
 
 function pick(i: number) {
   stop();
   scenarioIndex.value = i;
   stepIndex.value = 0;
+  showWhy.value = false;
 }
 function go(i: number) {
   stepIndex.value = i;
@@ -56,22 +59,7 @@ function cycleTheme() {
 </script>
 
 <template>
-  <div class="wrap">
-    <header>
-      <div>
-        <h1>Medra demo</h1>
-        <p>
-          A phone simulated in the browser. Each scenario is a scripted moment of a day, shown the
-          way the real app would draw it.
-        </p>
-      </div>
-      <button class="theme" @click="cycleTheme">Theme: {{ theme }}</button>
-    </header>
-
-    <p class="note">
-      This is a simulation with sample data. The steps are written by hand and no model runs behind them.
-    </p>
-
+  <main>
     <nav class="tabs" aria-label="Scenarios">
       <button
         v-for="(s, i) in scenarios"
@@ -81,52 +69,44 @@ function cycleTheme() {
       >{{ s.title }}</button>
     </nav>
 
-    <div class="stage">
-      <Phone :time="step.time" :aurora="step.aurora ?? false">
-        <PageView :page="step.page" @go="go" />
-      </Phone>
+    <Phone :time="step.time" :aurora="step.aurora ?? false">
+      <PageView :page="step.page" @go="go" />
+    </Phone>
 
-      <div class="side">
-        <div>
-          <h2>{{ scenario.title }}</h2>
-          <p>{{ scenario.summary }}</p>
-        </div>
+    <section class="under">
+      <p class="caption">{{ step.caption }}</p>
 
-        <div>
-          <div class="label">What is happening</div>
-          <div class="caption">{{ step.caption }}</div>
-        </div>
+      <div class="bar">
+        <button class="ic" aria-label="Previous" :disabled="tourPos <= 0" @click="back">‹</button>
+        <button class="ic" :aria-label="playing ? 'Pause' : 'Play'" @click="toggle">{{ playing ? "❚❚" : "▶" }}</button>
+        <button class="ic" aria-label="Next" :disabled="tourPos === scenario.tour.length - 1" @click="next">›</button>
+        <span class="dots">
+          <button
+            v-for="(s, i) in scenario.steps"
+            :key="i"
+            class="dot"
+            :class="{ on: i === stepIndex, alt: !scenario.tour.includes(i) }"
+            :aria-label="`${s.time} ${s.caption}`"
+            :aria-current="i === stepIndex ? 'step' : undefined"
+            @click="go(i)"
+          />
+        </span>
+        <button v-if="hasWhy" class="why" :aria-expanded="showWhy" @click="showWhy = !showWhy">Why</button>
+      </div>
 
-        <div v-if="step.why">
-          <div class="label">Why the agent shows this</div>
-          <div class="caption">{{ step.why }}</div>
-          <ul v-if="step.trace" class="trace">
+      <Transition name="fold">
+        <div v-if="showWhy && hasWhy" class="whybox">
+          <p v-if="step.why">{{ step.why }}</p>
+          <ul v-if="step.trace">
             <li v-for="line in step.trace" :key="line">{{ line }}</li>
           </ul>
         </div>
+      </Transition>
+    </section>
 
-        <div class="controls">
-          <button class="pill soft" :disabled="tourPos <= 0" @click="back">Back</button>
-          <button class="pill" @click="toggle">{{ playing ? "Pause" : "Play" }}</button>
-          <button class="pill soft" :disabled="tourPos === scenario.tour.length - 1" @click="next">Next</button>
-        </div>
-
-        <div>
-          <div class="label">Steps</div>
-          <div class="steps">
-            <button
-              v-for="(s, i) in scenario.steps"
-              :key="i"
-              :aria-current="i === stepIndex ? 'step' : undefined"
-              @click="go(i)"
-            >
-              <b>{{ s.time }}</b>
-              <span>{{ s.caption }}</span>
-              <span v-if="!scenario.tour.includes(i)" class="alt">other path</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
+    <footer>
+      <span>Simulation with sample data. No model runs behind it.</span>
+      <button class="theme" aria-label="Change theme" @click="cycleTheme">{{ theme }}</button>
+    </footer>
+  </main>
 </template>

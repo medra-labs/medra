@@ -6,12 +6,12 @@ defineProps<{ time: string; aurora: boolean }>();
   <div class="phone">
     <div class="screen">
       <div class="aurora" :class="{ on: aurora }" aria-hidden="true"><i /><i /><i /><i /></div>
-      <div class="status"><span>{{ time }}</span><span>5G</span></div>
+      <div class="status"><span>{{ time }}</span></div>
       <div class="body"><slot /></div>
       <div class="foot">
-        <div class="tray">Ask or do anything</div>
+        <div class="tray">Ask</div>
         <div class="dock" aria-label="Your apps stay where they are">
-          <span v-for="app in ['Phone', 'Mail', 'Maps', 'Camera']" :key="app" class="app">{{ app }}</span>
+          <span v-for="n in 4" :key="n" class="app" />
         </div>
       </div>
     </div>
@@ -29,11 +29,11 @@ defineProps<{ time: string; aurora: boolean }>();
 .aurora i:nth-child(3) { background: var(--a3); left: 55%; top: 30%; animation: drift 19s ease-in-out infinite alternate; }
 .aurora i:nth-child(4) { background: var(--a4); left: 15%; top: 45%; animation: drift 21s ease-in-out infinite alternate-reverse; }
 @keyframes drift { to { transform: translate(14%, -12%) scale(1.15); } }
-.status { display: flex; justify-content: space-between; padding: 14px 24px 0; font: 500 12px var(--mono); }
+.status { display: flex; justify-content: center; padding: 14px 24px 0; font: 500 12px var(--mono); }
 .body { flex: 1; min-height: 0; padding: 14px 18px 8px; overflow-y: auto; scrollbar-width: none; }
 .body::-webkit-scrollbar { display: none; }
 .foot { padding: 6px 18px 16px; display: flex; flex-direction: column; gap: 10px; }
 .tray { background: var(--surface); border-radius: 26px; padding: 12px 16px; font-size: 14px; color: var(--muted); }
 .dock { display: flex; justify-content: space-between; padding: 0 6px; }
-.app { width: 52px; height: 52px; border-radius: 15px; display: grid; place-items: center; font: 500 10px var(--mono); color: var(--fg2); background: var(--surface); }
+.app { width: 52px; height: 52px; border-radius: 15px; background: var(--surface); }
 </style>
