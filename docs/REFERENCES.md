@@ -2,6 +2,7 @@
 
 - lora-kernel: https://github.com/EvolvingAgentsLabs/lora-kernel
 - lora-kernel adapter on Hugging Face: https://huggingface.co/Matias/lora-kernel-distributor-wiki-gemma4-e4b
+- Needle, from Cactus Compute: a tool-calling model of 8 to 29 MB for phones and wearables that also does structured extraction, embeddings and speech, Apache 2.0. For a request no tool covers it returns an empty list and does not guess. Read from its README only, not tried. https://github.com/cactus-compute/needle
 - OpenUI: https://github.com/thesysdev/openui
 - OUI-1, as described in my AuraNote notes (not independently checked): an open-weights model for generative UI, a finetune of DiffusionGemma 26B-A4B, Apache 2.0, September 2026. https://huggingface.co/thesysdev/OUI-1
 - Reference video: https://youtu.be/f32W5BEzWN0
