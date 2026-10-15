@@ -1,0 +1,294 @@
+{
+  "id": "connections",
+  "title": "Connections",
+  "icon": "plug",
+  "summary": "The more it knows, the more it can do, and you choose what to connect. It works with nothing connected and gets richer with each connection.",
+  "tour": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "steps": [
+    {
+      "time": "08:00",
+      "caption": "Nothing connected. It still works, and each connection says what it would unlock.",
+      "why": "Connections are optional and one at a time. Someone else could start with WhatsApp and no watch.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Connections"
+          },
+          {
+            "type": "card",
+            "id": "list",
+            "children": [
+              {
+                "type": "row",
+                "title": "Watch",
+                "text": "Knows how you slept and trained",
+                "meta": "off",
+                "to": 1,
+                "icon": "watch"
+              },
+              {
+                "type": "row",
+                "title": "WhatsApp",
+                "text": "Sees who writes and drafts replies",
+                "meta": "off",
+                "app": "whatsapp"
+              },
+              {
+                "type": "row",
+                "title": "Calendar",
+                "text": "Finds free time and sets blocks",
+                "meta": "off",
+                "app": "calendar"
+              },
+              {
+                "type": "row",
+                "title": "Location",
+                "text": "Knows the weather where you walk",
+                "meta": "off",
+                "app": "maps"
+              },
+              {
+                "type": "row",
+                "title": "School portal",
+                "text": "Finds new tasks and dates",
+                "meta": "off",
+                "app": "moodle"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "foot",
+            "text": "Tap one to see what it unlocks.",
+            "muted": true
+          }
+        ]
+      }
+    },
+    {
+      "time": "08:01",
+      "caption": "The watch: what it reads, what it unlocks, and how much you allow.",
+      "why": "You see the benefit before you turn it on. The level can go up, down or off at any time.",
+      "trace": [
+        "Reads: sleep and training, read only.",
+        "Stays on your phone.",
+        "Checked before it turns on, like any adapter."
+      ],
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Watch"
+          },
+          {
+            "type": "card",
+            "id": "list",
+            "children": [
+              {
+                "type": "profile",
+                "name": "Watch",
+                "role": "Fitness band",
+                "voice": "With me you could skip an early study block after a short night.",
+                "tags": [
+                  "On your phone",
+                  "Read only"
+                ]
+              },
+              {
+                "type": "choice",
+                "label": "Level",
+                "options": [
+                  "Off",
+                  "Sleep",
+                  "All"
+                ],
+                "selected": 1
+              },
+              {
+                "type": "row",
+                "title": "Unlocks",
+                "text": "Study blocks that fit how you slept"
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "id": "foot",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Connect",
+                "to": 2
+              },
+              {
+                "type": "button",
+                "label": "Back",
+                "kind": "soft",
+                "to": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "08:02",
+      "caption": "Connected. The next morning it already uses it.",
+      "why": "The effect is visible straight away, so you can judge whether it was worth it.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Watch connected"
+          },
+          {
+            "type": "card",
+            "id": "list",
+            "title": "Tomorrow",
+            "children": [
+              {
+                "type": "row",
+                "title": "Study block",
+                "text": "Moved from 08:00 to 10:00",
+                "meta": "you slept 5 h",
+                "app": "calendar"
+              },
+              {
+                "type": "button",
+                "label": "Undo",
+                "kind": "soft",
+                "to": 1
+              }
+            ]
+          },
+          {
+            "type": "button",
+            "id": "foot",
+            "label": "See connections",
+            "kind": "soft",
+            "to": 3
+          }
+        ]
+      }
+    },
+    {
+      "time": "08:03",
+      "caption": "One connected, four to go. It is yours to choose, and nothing breaks if you add none.",
+      "why": "Two people can end up with very different setups, and both are fine.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Connections"
+          },
+          {
+            "type": "card",
+            "id": "list",
+            "children": [
+              {
+                "type": "row",
+                "title": "Watch",
+                "text": "Sleep",
+                "meta": "on",
+                "tone": "ok",
+                "icon": "watch"
+              },
+              {
+                "type": "row",
+                "title": "WhatsApp",
+                "text": "Sees who writes and drafts replies",
+                "meta": "off",
+                "app": "whatsapp"
+              },
+              {
+                "type": "row",
+                "title": "Calendar",
+                "text": "Finds free time and sets blocks",
+                "meta": "off",
+                "app": "calendar"
+              },
+              {
+                "type": "row",
+                "title": "Location",
+                "text": "Knows the weather where you walk",
+                "meta": "off",
+                "app": "maps"
+              },
+              {
+                "type": "row",
+                "title": "School portal",
+                "text": "Finds new tasks and dates",
+                "meta": "off",
+                "app": "moodle"
+              }
+            ]
+          },
+          {
+            "type": "button",
+            "id": "foot",
+            "label": "Something else",
+            "kind": "soft",
+            "to": 4
+          }
+        ]
+      }
+    },
+    {
+      "time": "08:04",
+      "caption": "Something that is not on the list. It can make a small connection for it, and checks it first.",
+      "why": "A connection is an adapter. Made on request, it reads only what you pick and passes a check before it turns on.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Something else"
+          },
+          {
+            "type": "card",
+            "id": "list",
+            "children": [
+              {
+                "type": "text",
+                "text": "Tell me what you use and I will try to connect it."
+              },
+              {
+                "type": "row",
+                "title": "Reads",
+                "text": "Only what you pick"
+              },
+              {
+                "type": "row",
+                "title": "Before it turns on",
+                "text": "A check that it stays inside those limits"
+              }
+            ]
+          },
+          {
+            "type": "button",
+            "id": "foot",
+            "label": "Back",
+            "kind": "soft",
+            "to": 3
+          }
+        ]
+      }
+    }
+  ]
+}

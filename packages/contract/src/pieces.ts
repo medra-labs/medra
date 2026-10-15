@@ -18,7 +18,7 @@ export type Piece =
   | { type: "badge"; id?: string; text: string; tone?: Tone }
   | { type: "button"; id?: string; label: string; to?: number; kind?: "solid" | "soft" }
   | { type: "progress"; id?: string; label: string; value: number }
-  | { type: "row"; id?: string; title: string; text?: string; meta?: string; tone?: Tone; to?: number; app?: App }
+  | { type: "row"; id?: string; title: string; text?: string; meta?: string; tone?: Tone; to?: number; app?: App; icon?: Icon }
   | { type: "callout"; id?: string; title: string; text?: string; tone?: Tone; app?: App }
   | { type: "choice"; id?: string; label: string; options: string[]; selected: number }
   | { type: "chat"; id?: string; messages: { from: "you" | "other"; name?: string; text: string; time?: string; draft?: boolean }[] }
@@ -43,7 +43,7 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
     z.object({ type: z.literal("badge"), id, text: z.string(), tone: Tone.optional() }),
     z.object({ type: z.literal("button"), id, label: z.string(), to, kind: z.enum(["solid", "soft"]).optional() }),
     z.object({ type: z.literal("progress"), id, label: z.string(), value: z.number().min(0).max(1) }),
-    z.object({ type: z.literal("row"), id, title: z.string(), text: z.string().optional(), meta: z.string().optional(), tone: Tone.optional(), to, app: App.optional() }),
+    z.object({ type: z.literal("row"), id, title: z.string(), text: z.string().optional(), meta: z.string().optional(), tone: Tone.optional(), to, app: App.optional(), icon: Icon.optional() }),
     z.object({ type: z.literal("callout"), id, title: z.string(), text: z.string().optional(), tone: Tone.optional(), app: App.optional() }),
     z.object({ type: z.literal("choice"), id, label: z.string(), options: z.array(z.string()).min(2), selected: z.number().int().nonnegative() }),
     z.object({

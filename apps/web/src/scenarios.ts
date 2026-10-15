@@ -7,10 +7,10 @@ import rain from "@medra/contract/scenarios/rain.json";
 import bedtime from "@medra/contract/scenarios/bedtime.json";
 import miniapp from "@medra/contract/scenarios/miniapp.json";
 import memory from "@medra/contract/scenarios/memory.json";
-import see from "@medra/contract/scenarios/see.json";
+import connections from "@medra/contract/scenarios/connections.json";
 
 // The scenarios are checked on load, so a broken one fails loudly instead of showing a blank phone.
-export const scenarios: Scenario[] = [rain, deadline, bedtime, away, habit, miniapp, hire, memory, see].map((raw) => {
+export const scenarios: Scenario[] = [rain, deadline, bedtime, away, habit, miniapp, hire, memory, connections].map((raw) => {
   const scenario = Scenario.parse(raw);
   const problems = checkScenario(scenario);
   if (problems.length) throw new Error(`${scenario.id}: ${problems.join("; ")}`);

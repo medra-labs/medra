@@ -63,6 +63,7 @@ const tapTo = inject("tapTo", ref<number | null>(null));
     @click="piece.to !== undefined && emit('go', piece.to)"
   >
     <AppLogo v-if="piece.app" :app="piece.app" class="lead" />
+    <component :is="icons[piece.icon]" v-else-if="piece.icon" :size="16" :stroke-width="1.75" class="lead leadicon" />
     <span class="rtext">
       <span class="rtitle">{{ piece.title }}</span>
       <span v-if="piece.text" class="meta">{{ piece.text }}</span>
@@ -194,7 +195,10 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .track { height: 4px; border-radius: 2px; background: var(--raised); overflow: hidden; }
 .track i { display: block; height: 100%; background: var(--fg); border-radius: 2px; transition: width 0.6s var(--ease); }
 
-.row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; text-align: left; width: 100%; }
+.row { display: flex; justify-content: flex-start; align-items: baseline; gap: 12px; padding: 8px 0; text-align: left; width: 100%; }
+.row .rtext { flex: 1; }
+.row .rmeta { margin-left: auto; }
+.leadicon { color: var(--muted); }
 .row.tappable { cursor: pointer; border-radius: 12px; }
 .row.tap { background: var(--raised); box-shadow: -8px 0 0 var(--raised), 8px 0 0 var(--raised); }
 .row.tappable:hover { background: var(--raised); box-shadow: -8px 0 0 var(--raised), 8px 0 0 var(--raised); }

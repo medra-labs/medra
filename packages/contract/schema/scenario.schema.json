@@ -27,7 +27,9 @@
         "umbrella",
         "footprints",
         "clock",
-        "check"
+        "check",
+        "plug",
+        "watch"
       ]
     },
     "summary": {
@@ -356,6 +358,28 @@
                 "moodle",
                 "telegram"
               ]
+            },
+            "icon": {
+              "type": "string",
+              "enum": [
+                "cloud-rain",
+                "calendar-clock",
+                "moon",
+                "bell-ring",
+                "repeat",
+                "layout-grid",
+                "user-plus",
+                "notebook-text",
+                "eye",
+                "sun",
+                "map-pin",
+                "umbrella",
+                "footprints",
+                "clock",
+                "check",
+                "plug",
+                "watch"
+              ]
             }
           },
           "required": [
@@ -524,7 +548,9 @@
                 "umbrella",
                 "footprints",
                 "clock",
-                "check"
+                "check",
+                "plug",
+                "watch"
               ]
             },
             "title": {

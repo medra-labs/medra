@@ -1,5 +1,5 @@
 import {
-  BellRing, CalendarClock, Check, Clock, CloudRain, Eye, Footprints, LayoutGrid, MapPin, Moon, NotebookText, Repeat, Sun, Umbrella, UserPlus,
+  BellRing, CalendarClock, Check, Clock, CloudRain, Eye, Footprints, LayoutGrid, MapPin, Moon, NotebookText, Plug, Repeat, Sun, Umbrella, UserPlus, Watch,
 } from "@lucide/vue";
 import type { Component } from "vue";
 import type { Icon } from "@medra/contract";
@@ -20,4 +20,6 @@ export const icons: Record<Icon, Component> = {
   footprints: Footprints,
   clock: Clock,
   check: Check,
+  plug: Plug,
+  watch: Watch,
 };

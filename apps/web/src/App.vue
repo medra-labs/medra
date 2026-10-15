@@ -137,6 +137,10 @@ function cycleTheme() {
               <b>{{ s.title }}</b>
             </button>
           </li>
+          <li class="foot">
+            <span>A simulation with sample data. No model runs behind it.</span>
+            <button class="theme" @click="cycleTheme">Theme: {{ theme }}</button>
+          </li>
         </ul>
       </Transition>
     </nav>
@@ -176,9 +180,5 @@ function cycleTheme() {
       </Transition>
     </section>
 
-    <footer>
-      <span>Simulation with sample data. No model runs behind it.</span>
-      <button class="theme" aria-label="Change theme" @click="cycleTheme">{{ theme }}</button>
-    </footer>
   </main>
 </template>
