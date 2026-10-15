@@ -38,16 +38,7 @@ Primero se abre la landing, y la demo queda a un clic.
 
 ## Documentación
 
-Los documentos están en inglés.
-
-- [Vision](docs/VISION.md): qué es Medra, por qué existe y qué deja fuera.
-- [Design language](docs/DESIGN.md): el aspecto y las reglas de movimiento.
-- [Voice](docs/VOICE.md): cómo escribe Medra sobre sí mismo.
-- [Decisions](docs/DECISIONS.md): lo decidido y lo que sigue abierto.
-- [Roadmap](ROADMAP.md): los pasos, en orden.
-- [Research notes](docs/RESEARCH.md): la primera sesión de ideas.
-- [References](docs/REFERENCES.md): proyectos y fuentes en los que se apoya la idea.
-- [Repository](docs/REPOSITORY.md): las carpetas y los proyectos con los que se relaciona.
+La visión, el diseño, las decisiones y el resto están en [docs](docs/). Están en inglés.
 
 ## Licencia
 

@@ -38,14 +38,7 @@ The landing page opens first, and the demo is one click away.
 
 ## Documentation
 
-- [Vision](docs/VISION.md): what Medra is, why it exists and what it leaves out.
-- [Design language](docs/DESIGN.md): the look and the motion rules.
-- [Voice](docs/VOICE.md): how Medra writes about itself.
-- [Decisions](docs/DECISIONS.md): what has been decided and what is still open.
-- [Roadmap](ROADMAP.md): the steps, in order.
-- [Research notes](docs/RESEARCH.md): the first thinking session.
-- [References](docs/REFERENCES.md): projects and sources the idea draws on.
-- [Repository](docs/REPOSITORY.md): the folders and the projects it is related to.
+The vision, the design, the decisions and the rest are in [docs](docs/).
 
 ## License
 
