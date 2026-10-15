@@ -1,0 +1,22 @@
+# Repository
+
+## Layout
+
+| Path | Purpose |
+| --- | --- |
+| `apps/android` | The Android launcher (Kotlin, Compose, Gradle). Empty for now. |
+| `apps/web` | The landing page and the web demo: a phone simulated in the browser, with scripted scenarios. |
+| `packages/contract` | The catalogue of interface pieces and the scenarios that exercise it, with its JSON Schema. |
+| `services` | Agent backend (Python). Empty for now. |
+| `assets` | The logo, and the brand explorations in `assets/identity`. |
+| `docs` | Vision, design, decisions, research notes and references. |
+| `docs/mockups` | Five interactive scenes in the elastic-ui look. Open `index.html` in a browser, no install needed. |
+
+JavaScript and TypeScript use pnpm workspaces. The Android app builds with Gradle on its own.
+
+## Related projects
+
+Medra is separate from these projects and does not depend on them yet.
+
+- [elastic-ui](https://github.com/JoseEstevez520/elastic-ui) is the design language behind the default look.
+- [lora-kernel](https://github.com/EvolvingAgentsLabs/lora-kernel) is an outside project whose approach to memory and tools Medra follows.
