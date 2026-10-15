@@ -1,9 +1,29 @@
 <script setup lang="ts">
 import type { Piece } from "@medra/contract";
 import AppLogo from "./AppLogo.vue";
+import { icons } from "../icons";
 
 defineOptions({ name: "PieceView" });
 defineProps<{ piece: Piece }>();
+// Soft, nearly round shapes, like the companions in the logo. Each name always gets the same one.
+const shapes = [
+  "50% 50% 50% 50% / 55% 55% 45% 45%",
+  "58% 42% 52% 48% / 50% 58% 42% 50%",
+  "46% 54% 44% 56% / 52% 46% 54% 48%",
+  "52% 48% 58% 42% / 44% 54% 46% 56%",
+];
+function minutes(t: string) {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+}
+function place(from: string, to: string, at: string) {
+  return ((minutes(at) - minutes(from)) / (minutes(to) - minutes(from))) * 100;
+}
+function shape(name: string) {
+  let h = 0;
+  for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return shapes[h % shapes.length];
+}
 const emit = defineEmits<{ go: [step: number] }>();
 </script>
 
@@ -76,14 +96,51 @@ const emit = defineEmits<{ go: [step: number] }>();
     </div>
   </div>
 
-  <div v-else-if="piece.type === 'profile'" class="profile">
-    <span class="avatar" aria-hidden="true">{{ piece.name.charAt(0) }}</span>
+  <div v-else-if="piece.type === 'profile'" class="profile" :class="[piece.status ?? 'idle', { small: piece.small }]">
+    <span class="avatar" aria-hidden="true" :style="{ borderRadius: shape(piece.name) }">{{ piece.name.charAt(0) }}</span>
     <span class="rtext">
       <span class="rtitle">{{ piece.name }}</span>
       <span class="meta">{{ piece.role }}</span>
+      <span v-if="piece.voice" class="voice">{{ piece.voice }}</span>
       <span v-if="piece.text" class="ptext">{{ piece.text }}</span>
       <span v-if="piece.tags" class="tags"><i v-for="tag in piece.tags" :key="tag">{{ tag }}</i></span>
     </span>
+  </div>
+
+  <div v-else-if="piece.type === 'hero'" class="hero">
+    <span class="orb" aria-hidden="true"><component :is="icons[piece.icon]" :size="30" :stroke-width="1.5" /></span>
+    <span class="rtext">
+      <span class="htitle">{{ piece.title }}</span>
+      <span v-if="piece.text" class="ptext">{{ piece.text }}</span>
+    </span>
+  </div>
+
+  <div v-else-if="piece.type === 'timeline'" class="timeline">
+    <div class="axis meta"><span>{{ piece.from }}</span><span>{{ piece.to }}</span></div>
+    <div v-for="lane in piece.lanes" :key="lane.label" class="lane">
+      <span class="meta">{{ lane.label }}</span>
+      <div class="rail">
+        <i
+          :class="lane.tone ?? 'neutral'"
+          :style="{ left: place(piece.from, piece.to, lane.start) + '%', width: place(piece.from, piece.to, lane.end) - place(piece.from, piece.to, lane.start) + '%' }"
+        />
+      </div>
+    </div>
+  </div>
+
+  <div v-else-if="piece.type === 'bars'" class="bars">
+    <span v-if="piece.label" class="meta">{{ piece.label }}</span>
+    <div class="cols">
+      <div v-for="(v, i) in piece.values" :key="i" class="col" :class="{ on: i === piece.highlight }">
+        <i :style="{ height: Math.max(4, (v / Math.max(...piece.values, 1)) * 100) + '%' }" />
+        <span v-if="piece.labels" class="meta">{{ piece.labels[i] }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div v-else-if="piece.type === 'note'" class="note">
+    <span class="meta">{{ piece.title }}</span>
+    <span v-for="(line, i) in piece.lines" :key="i" class="line" :class="{ changed: line.changed }">{{ line.text }}</span>
   </div>
 
   <ol v-else-if="piece.type === 'route'" class="route">
@@ -117,7 +174,7 @@ const emit = defineEmits<{ go: [step: number] }>();
 .stat { display: flex; flex-direction: column; }
 .stat b { font-size: 28px; line-height: 1.1; letter-spacing: -0.02em; font-weight: 600; }
 
-.badge { align-self: flex-start; font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--surface); color: var(--fg2); }
+.badge { align-self: center;  font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--surface); color: var(--fg2); }
 .badge.ok, .badge.local { color: var(--ok); }
 .badge.remote { color: var(--remote); }
 .badge.warn { color: var(--warn); }
@@ -167,8 +224,44 @@ const emit = defineEmits<{ go: [step: number] }>();
 .who { font-size: 12px; font-weight: 600; color: var(--fg2); }
 .stamp { align-self: flex-end; font-size: 11px; opacity: 0.6; font-variant-numeric: tabular-nums; }
 
-.profile { display: flex; gap: 12px; align-items: flex-start; padding: 4px 0; }
-.avatar { width: 36px; height: 36px; flex: none; border-radius: 50%; background: var(--raised); display: grid; place-items: center; font-size: 14px; font-weight: 600; color: var(--fg2); }
+.profile { display: flex; gap: 12px; align-items: flex-start; padding: 4px 0; transition: opacity 0.4s; }
+.avatar {
+  width: 40px; height: 40px; flex: none; background: var(--raised); display: grid; place-items: center;
+  font-size: 16px; font-weight: 600; color: var(--fg2);
+  transition: width 0.5s var(--ease), height 0.5s var(--ease), font-size 0.5s var(--ease), box-shadow 0.5s;
+}
+.profile.working .avatar { animation: breathe 3.2s ease-in-out infinite; box-shadow: 0 0 0 3px color-mix(in srgb, var(--a1) 40%, transparent); }
+.profile.paused { opacity: 0.55; }
+.profile.small .avatar { width: 28px; height: 28px; font-size: 12px; }
+.voice { font-size: 14px; line-height: 1.45; color: var(--fg); margin-top: 6px; }
+.voice::before { content: "“"; } .voice::after { content: "”"; }
+@keyframes breathe { 50% { transform: scale(1.06); } }
+
+.hero { display: flex; gap: 14px; align-items: center; padding: 4px 0; }
+.orb { width: 56px; height: 56px; flex: none; border-radius: 50%; background: var(--raised); display: grid; place-items: center; color: var(--fg); }
+.htitle { font-size: 20px; line-height: 1.25; letter-spacing: -0.01em; font-weight: 600; }
+
+.timeline { display: flex; flex-direction: column; gap: 8px; }
+.axis { display: flex; justify-content: space-between; }
+.lane { display: flex; flex-direction: column; gap: 4px; }
+.rail { position: relative; height: 8px; border-radius: 4px; background: var(--raised); }
+.rail i { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: var(--muted); transition: left 0.6s var(--ease), width 0.6s var(--ease); }
+.rail i.ok { background: var(--ok); }
+.rail i.warn { background: var(--warn); }
+.rail i.remote { background: var(--remote); }
+.rail i.danger { background: var(--danger); }
+.rail i.local { background: var(--local); }
+
+.bars { display: flex; flex-direction: column; gap: 6px; }
+.cols { display: flex; gap: 8px; align-items: flex-end; height: 76px; }
+.col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.col i { display: block; width: 100%; border-radius: 6px; background: var(--fg); opacity: 0.16; transition: height 0.6s var(--ease), opacity 0.4s; }
+.col.on i { opacity: 0.85; }
+
+.note { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--raised); font-family: var(--mono); }
+.note .meta { font-family: var(--font); margin-bottom: 4px; }
+.line { font-size: 12px; line-height: 1.6; color: var(--fg2); border-radius: 4px; padding: 0 4px; margin: 0 -4px; transition: background 0.5s; }
+.line.changed { color: var(--fg); background: color-mix(in srgb, var(--a1) 20%, transparent); }
 .ptext { font-size: 14px; line-height: 1.4; color: var(--fg2); margin-top: 4px; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .tags i { font-style: normal; font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--raised); color: var(--fg2); }

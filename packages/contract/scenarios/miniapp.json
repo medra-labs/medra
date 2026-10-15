@@ -1,0 +1,249 @@
+{
+  "id": "miniapp",
+  "title": "A mini-app",
+  "icon": "layout-grid",
+  "summary": "The system sees you write the same kind of note again and again, and offers a small app for it, built from a template.",
+  "tour": [
+    0,
+    1,
+    2
+  ],
+  "steps": [
+    {
+      "time": "20:10",
+      "caption": "Six notes in three weeks, all in the same shape. It offers a tracker.",
+      "why": "The notes look like a log. A small app can keep the log for you and still write it into Notes.",
+      "trace": [
+        "Seen: six notes like \"Mon: legs, 45 min\".",
+        "Template: Tracker, a list with a week chart.",
+        "Nothing built yet. This is an offer."
+      ],
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "A small idea"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "title": "Your workout notes",
+            "children": [
+              {
+                "type": "note",
+                "title": "Notes / gym.md",
+                "lines": [
+                  {
+                    "text": "Mon: legs, 45 min"
+                  },
+                  {
+                    "text": "Wed: back, 40 min"
+                  },
+                  {
+                    "text": "Fri: legs, 50 min"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "I could turn these into a tracker you tap to log.",
+                "muted": true
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "id": "act",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Make it",
+                "to": 1
+              },
+              {
+                "type": "button",
+                "label": "No",
+                "kind": "soft",
+                "to": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "20:11",
+      "caption": "The mini-app exists, made from the Tracker template. Your notes are still where the data lives.",
+      "why": "Mini-apps start from a template, so nothing is built from nothing, and the data stays in a note you can read.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Gym"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "stat",
+                "label": "This week",
+                "value": "3",
+                "note": "Mon, Wed, Fri"
+              },
+              {
+                "type": "bars",
+                "values": [
+                  1,
+                  0,
+                  1,
+                  0,
+                  1,
+                  0,
+                  0
+                ],
+                "labels": [
+                  "M",
+                  "T",
+                  "W",
+                  "T",
+                  "F",
+                  "S",
+                  "S"
+                ],
+                "highlight": 4
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "id": "act",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Log today",
+                "to": 2
+              },
+              {
+                "type": "badge",
+                "text": "Made from the Tracker template"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "20:12",
+      "caption": "Logged. The bar grows, and the note gets a line in your own format.",
+      "why": "The app and the note say the same thing. Edit either and the other follows.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Gym"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "stat",
+                "label": "This week",
+                "value": "4",
+                "note": "Mon, Wed, Fri, Sat"
+              },
+              {
+                "type": "bars",
+                "values": [
+                  1,
+                  0,
+                  1,
+                  0,
+                  1,
+                  1,
+                  0
+                ],
+                "labels": [
+                  "M",
+                  "T",
+                  "W",
+                  "T",
+                  "F",
+                  "S",
+                  "S"
+                ],
+                "highlight": 5
+              },
+              {
+                "type": "note",
+                "title": "Notes / gym.md",
+                "lines": [
+                  {
+                    "text": "Fri: legs, 50 min"
+                  },
+                  {
+                    "text": "Sat: back, 40 min",
+                    "changed": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "id": "act",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Undo",
+                "kind": "soft",
+                "to": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "20:11",
+      "caption": "No thanks. It keeps quiet about trackers.",
+      "why": "A refusal is remembered.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "A small idea"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "text",
+                "text": "Understood. Your notes stay as they are."
+              },
+              {
+                "type": "button",
+                "label": "Show the idea again",
+                "kind": "soft",
+                "to": 0
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

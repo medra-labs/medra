@@ -2,13 +2,14 @@
 import type { App } from "@medra/contract";
 import AppLogo from "./AppLogo.vue";
 
-defineProps<{ time: string; aurora: boolean; badges?: Partial<Record<App, number>> }>();
+defineProps<{ time: string; aurora: boolean; mood?: "day" | "rain" | "night"; badges?: Partial<Record<App, number>> }>();
 const dock: App[] = ["whatsapp", "gmail", "maps", "calendar"];
 </script>
 
 <template>
   <div class="phone">
-    <div class="screen">
+    <div class="screen" :class="mood ?? 'day'">
+      <div v-if="mood === 'rain'" class="rainfall" aria-hidden="true" />
       <div class="aurora" :class="{ on: aurora }" aria-hidden="true"><i /><i /><i /><i /></div>
       <div class="status"><span>{{ time }}</span></div>
       <div class="body"><slot /></div>
@@ -36,6 +37,24 @@ const dock: App[] = ["whatsapp", "gmail", "maps", "calendar"];
 .aurora i:nth-child(3) { background: var(--a3); left: 55%; top: 30%; animation: drift 19s ease-in-out infinite alternate; }
 .aurora i:nth-child(4) { background: var(--a4); left: 15%; top: 45%; animation: drift 21s ease-in-out infinite alternate-reverse; }
 @keyframes drift { to { transform: translate(14%, -12%) scale(1.15); } }
+.screen { transition: background 0.8s; }
+.screen.rain {
+  --surface: rgba(255, 255, 255, 0.58); --raised: rgba(255, 255, 255, 0.85); --fg2: #3d4a5e; --muted: #67758a;
+  background: linear-gradient(180deg, #b9d3f0 0%, #d6e5f5 45%, #e9eff6 100%);
+}
+.screen.night {
+  --ground: #11152c; --surface: rgba(255, 255, 255, 0.07); --raised: rgba(255, 255, 255, 0.13); --line: rgba(255, 255, 255, 0.08);
+  --fg: #eef0ff; --fg2: #b7bcdb; --muted: #838aaf;
+  color: var(--fg);
+  background: linear-gradient(180deg, #1a2050 0%, #11152c 60%, #0c0f22 100%);
+}
+.rainfall {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0.35;
+  background: repeating-linear-gradient(104deg, transparent 0 18px, rgba(70, 110, 170, 0.35) 18px 19px, transparent 19px 41px);
+  background-size: 120px 200px; animation: fall 1.1s linear infinite;
+  mask-image: linear-gradient(180deg, #000, transparent 85%); -webkit-mask-image: linear-gradient(180deg, #000, transparent 85%);
+}
+@keyframes fall { to { background-position: -30px 200px; } }
 .status { display: flex; justify-content: center; padding: 14px 24px 0; font: 500 12px var(--mono); }
 .body { flex: 1; min-height: 0; padding: 14px 18px 8px; overflow-y: auto; scrollbar-width: none; }
 .body::-webkit-scrollbar { display: none; }

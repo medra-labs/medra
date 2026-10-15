@@ -1,0 +1,227 @@
+{
+  "id": "rain",
+  "title": "Rain at five",
+  "icon": "cloud-rain",
+  "summary": "A small thing at the right time: the weather and your usual walk home, with one choice.",
+  "tour": [
+    0,
+    1,
+    2
+  ],
+  "steps": [
+    {
+      "time": "14:00",
+      "caption": "A quiet afternoon. The home has nothing to add.",
+      "why": "Nothing needs you, so nothing is shown.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "greet",
+            "text": "Good afternoon"
+          },
+          {
+            "type": "hero",
+            "id": "main",
+            "icon": "sun",
+            "title": "Dry all afternoon",
+            "text": "Clear until the evening."
+          },
+          {
+            "type": "card",
+            "id": "act",
+            "title": "Today",
+            "children": [
+              {
+                "type": "row",
+                "title": "Databases",
+                "meta": "11:30",
+                "text": "Done"
+              },
+              {
+                "type": "row",
+                "title": "Web design lab",
+                "meta": "16:00",
+                "text": "Room 12"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "16:40",
+      "caption": "It will rain on your walk home. A short note, with a way to avoid it.",
+      "why": "Rain at 17:15 overlaps your usual walk by 15 minutes.",
+      "trace": [
+        "Forecast: rain from 17:15 to 18:30.",
+        "Your usual walk: leaving 17:30, 18 minutes on foot.",
+        "Calendar: the lab ends at 17:00."
+      ],
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "greet",
+            "text": "Good afternoon"
+          },
+          {
+            "type": "hero",
+            "id": "main",
+            "icon": "cloud-rain",
+            "title": "Rain from 17:15",
+            "text": "Until 18:30. You usually leave at 17:30."
+          },
+          {
+            "type": "card",
+            "id": "act",
+            "children": [
+              {
+                "type": "timeline",
+                "from": "16:00",
+                "to": "19:00",
+                "lanes": [
+                  {
+                    "label": "Rain",
+                    "start": "17:15",
+                    "end": "18:30",
+                    "tone": "remote"
+                  },
+                  {
+                    "label": "Your walk",
+                    "start": "17:30",
+                    "end": "17:48",
+                    "tone": "warn"
+                  },
+                  {
+                    "label": "If you leave at 17:05",
+                    "start": "17:05",
+                    "end": "17:23",
+                    "tone": "ok"
+                  }
+                ]
+              },
+              {
+                "type": "group",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Remind me at 17:00",
+                    "to": 2
+                  },
+                  {
+                    "type": "button",
+                    "label": "I'll manage",
+                    "kind": "soft",
+                    "to": 3
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "mood": "rain"
+    },
+    {
+      "time": "16:41",
+      "caption": "One reminder, set. It does nothing else.",
+      "why": "A reminder is something it may set on its own, and it tells you.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "greet",
+            "text": "Good afternoon"
+          },
+          {
+            "type": "hero",
+            "id": "main",
+            "icon": "umbrella",
+            "title": "Reminder at 17:00",
+            "text": "Leave when the lab ends and you will beat the rain."
+          },
+          {
+            "type": "card",
+            "id": "act",
+            "children": [
+              {
+                "type": "timeline",
+                "from": "16:00",
+                "to": "19:00",
+                "lanes": [
+                  {
+                    "label": "Rain",
+                    "start": "17:15",
+                    "end": "18:30",
+                    "tone": "remote"
+                  },
+                  {
+                    "label": "Your walk",
+                    "start": "17:05",
+                    "end": "17:23",
+                    "tone": "ok"
+                  }
+                ]
+              },
+              {
+                "type": "button",
+                "label": "Undo",
+                "kind": "soft",
+                "to": 1
+              }
+            ]
+          }
+        ]
+      },
+      "mood": "rain"
+    },
+    {
+      "time": "16:41",
+      "caption": "You will manage. It stays out of the way.",
+      "why": "It does not mention this again today.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "greet",
+            "text": "Good afternoon"
+          },
+          {
+            "type": "hero",
+            "id": "main",
+            "icon": "cloud-rain",
+            "title": "Rain from 17:15",
+            "text": "You will manage. I will stay quiet."
+          },
+          {
+            "type": "card",
+            "id": "act",
+            "title": "Today",
+            "children": [
+              {
+                "type": "row",
+                "title": "Web design lab",
+                "meta": "16:00",
+                "text": "Room 12"
+              },
+              {
+                "type": "button",
+                "label": "Show it again",
+                "kind": "soft",
+                "to": 1
+              }
+            ]
+          }
+        ]
+      },
+      "mood": "rain"
+    }
+  ],
+  "mood": "day"
+}

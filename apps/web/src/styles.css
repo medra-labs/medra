@@ -36,9 +36,22 @@ button:focus-visible { outline: 2px solid var(--a1); outline-offset: 2px; }
 
 /* the page around the phone: the phone in the middle and almost nothing else */
 main { display: flex; flex-direction: column; align-items: center; gap: 14px; height: calc(100dvh - 32px); min-height: 620px; }
-.tabs { display: flex; gap: 2px; flex-wrap: wrap; justify-content: center; }
-.tabs button { padding: 6px 14px; font-size: 14px; font-weight: 500; color: var(--muted); border-radius: 999px; transition: color 0.3s, background 0.3s; }
-.tabs button[aria-selected="true"] { color: var(--fg); background: var(--surface); }
+.picker { position: relative; z-index: 20; display: flex; flex-direction: row; align-items: center; gap: 8px; }
+.showbtn { padding: 6px 14px; font-size: 14px; font-weight: 500; border-radius: 999px; background: var(--fg); color: var(--ground); transition: opacity 0.3s; }
+.showbtn[aria-pressed="true"] { background: var(--surface); color: var(--fg); }
+.current { display: flex; align-items: center; gap: 6px; padding: 6px 14px; font-size: 14px; font-weight: 500; border-radius: 999px; background: var(--surface); transition: background 0.3s; }
+.current:hover { background: var(--raised); }
+.chev { color: var(--muted); transition: transform 0.4s var(--ease); }
+.current[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.menu {
+  position: absolute; top: calc(100% + 8px); left: 0; width: 260px; max-width: calc(100vw - 32px); margin: 0; padding: 6px; list-style: none;
+  background: var(--raised); border-radius: 18px; box-shadow: 0 0 0 1px var(--line), 0 16px 40px rgba(0, 0, 0, 0.14);
+  max-height: calc(100dvh - 90px); overflow-y: auto;
+}
+.menu button { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px; color: var(--fg2); transition: background 0.3s, color 0.3s; }
+.menu button:hover { background: var(--surface); color: var(--fg); }
+.menu b { font-size: 14px; font-weight: 500; }
+.menu button[aria-current="true"] { color: var(--fg); }
 
 .under { position: relative; width: 340px; max-width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .caption { margin: 0; font-size: 14px; line-height: 1.4; color: var(--fg2); text-wrap: balance; min-height: 40px; }

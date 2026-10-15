@@ -1,0 +1,180 @@
+{
+  "id": "memory",
+  "title": "Memory",
+  "icon": "notebook-text",
+  "summary": "What the system remembers about you is a note you can open and edit. Change a line and the agents follow.",
+  "tour": [
+    0,
+    1,
+    2
+  ],
+  "steps": [
+    {
+      "time": "08:30",
+      "caption": "What it remembers is plain text on your device. You can read it.",
+      "why": "Memory is not hidden inside a model. It is a Markdown note, and agents read it.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Memory"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "note",
+                "title": "Memory / study.md",
+                "lines": [
+                  {
+                    "text": "# Study"
+                  },
+                  {
+                    "text": "- Studies in the evening, after 19:00"
+                  },
+                  {
+                    "text": "- Likes 45 minute blocks"
+                  },
+                  {
+                    "text": "- No reminders on weekends"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "Today Planner is using this.",
+                "muted": true
+              }
+            ]
+          },
+          {
+            "type": "button",
+            "id": "act",
+            "label": "Edit",
+            "kind": "soft",
+            "to": 1
+          }
+        ]
+      }
+    },
+    {
+      "time": "08:31",
+      "caption": "You change one line. Nothing else is touched.",
+      "why": "Your edit is the source. The agents do not argue with it.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Memory"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "note",
+                "title": "Memory / study.md",
+                "lines": [
+                  {
+                    "text": "# Study"
+                  },
+                  {
+                    "text": "- Studies in the morning, before 10:00",
+                    "changed": true
+                  },
+                  {
+                    "text": "- Likes 45 minute blocks"
+                  },
+                  {
+                    "text": "- No reminders on weekends"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "id": "act",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Save",
+                "to": 2
+              },
+              {
+                "type": "button",
+                "label": "Cancel",
+                "kind": "soft",
+                "to": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "08:32",
+      "caption": "Saved. The agent that plans your study moves the blocks to match.",
+      "why": "Planner read the note again and proposed new blocks. It asks before it changes your calendar.",
+      "trace": [
+        "Changed line: when you study.",
+        "Planner proposed: 08:00 to 09:00, Monday to Friday.",
+        "Calendar: asks first."
+      ],
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Memory"
+          },
+          {
+            "type": "callout",
+            "id": "main",
+            "title": "Saved",
+            "text": "Planner will use mornings from tomorrow.",
+            "tone": "ok"
+          },
+          {
+            "type": "card",
+            "id": "act",
+            "title": "Tomorrow",
+            "children": [
+              {
+                "type": "row",
+                "title": "Study block",
+                "meta": "08:00",
+                "text": "Moved from 19:00",
+                "app": "calendar"
+              },
+              {
+                "type": "group",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Accept",
+                    "to": 2
+                  },
+                  {
+                    "type": "button",
+                    "label": "Change",
+                    "kind": "soft",
+                    "to": 1
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

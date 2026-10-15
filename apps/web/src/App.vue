@@ -2,21 +2,30 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import Phone from "./components/Phone.vue";
 import PageView from "./components/PageView.vue";
+import { ChevronDown } from "@lucide/vue";
 import { scenarios } from "./scenarios";
+import { icons } from "./icons";
 
 const scenarioIndex = ref(0);
 const stepIndex = ref(0);
 const playing = ref(false);
+const show = ref(false);
 const showWhy = ref(false);
-let timer: ReturnType<typeof setInterval> | undefined;
+const menu = ref(false);
+let timer: ReturnType<typeof setTimeout> | undefined;
 
 const scenario = computed(() => scenarios[scenarioIndex.value]);
 const step = computed(() => scenario.value.steps[stepIndex.value]);
 const tourPos = computed(() => scenario.value.tour.indexOf(stepIndex.value));
 const hasWhy = computed(() => Boolean(step.value.why || step.value.trace));
+const mood = computed(() => step.value.mood ?? scenario.value.mood);
 
 function pick(i: number) {
+  menu.value = false;
   stop();
+  open(i);
+}
+function open(i: number) {
   scenarioIndex.value = i;
   stepIndex.value = 0;
   showWhy.value = false;
@@ -37,6 +46,27 @@ function back() {
 }
 function stop() {
   playing.value = false;
+  show.value = false;
+}
+// The show plays every scenario in turn, a little longer on steps with more to read.
+function tick() {
+  const tour = scenario.value.tour;
+  const pos = tourPos.value;
+  if (pos >= 0 && pos < tour.length - 1) go(tour[pos + 1]);
+  else if (show.value) open((scenarioIndex.value + 1) % scenarios.length);
+  else return stop();
+  schedule();
+}
+function schedule() {
+  clearTimeout(timer);
+  if (!playing.value) return;
+  timer = setTimeout(tick, 3200 + step.value.caption.length * 28);
+}
+function startShow() {
+  if (show.value) return stop();
+  open(0);
+  show.value = true;
+  playing.value = true;
 }
 function toggle() {
   if (playing.value) return stop();
@@ -45,10 +75,10 @@ function toggle() {
 }
 
 watch(playing, (on) => {
-  clearInterval(timer);
-  if (on) timer = setInterval(next, 4500);
+  clearTimeout(timer);
+  if (on) schedule();
 });
-onBeforeUnmount(() => clearInterval(timer));
+onBeforeUnmount(() => clearTimeout(timer));
 
 const theme = ref<"auto" | "light" | "dark">("auto");
 function cycleTheme() {
@@ -60,16 +90,26 @@ function cycleTheme() {
 
 <template>
   <main>
-    <nav class="tabs" aria-label="Scenarios">
-      <button
-        v-for="(s, i) in scenarios"
-        :key="s.id"
-        :aria-selected="i === scenarioIndex"
-        @click="pick(i)"
-      >{{ s.title }}</button>
+    <nav class="picker" aria-label="Scenarios">
+      <button class="current" :aria-expanded="menu" @click="menu = !menu">
+        <component :is="icons[scenario.icon]" :size="16" :stroke-width="1.75" />
+        {{ scenario.title }}
+        <ChevronDown class="chev" :size="14" :stroke-width="1.75" />
+      </button>
+      <button class="showbtn" :aria-pressed="show" @click="startShow">{{ show ? "Stop" : "Show" }}</button>
+      <Transition name="fold">
+        <ul v-if="menu" class="menu">
+          <li v-for="(s, i) in scenarios" :key="s.id">
+            <button :aria-current="i === scenarioIndex" @click="pick(i)">
+              <component :is="icons[s.icon]" :size="18" :stroke-width="1.75" />
+              <b>{{ s.title }}</b>
+            </button>
+          </li>
+        </ul>
+      </Transition>
     </nav>
 
-    <Phone :time="step.time" :aurora="step.aurora ?? false" :badges="step.badges">
+    <Phone :time="step.time" :aurora="step.aurora ?? false" :mood="mood" :badges="step.badges">
       <PageView :page="step.page" @go="go" />
     </Phone>
 

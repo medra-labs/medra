@@ -1,6 +1,7 @@
 {
   "id": "away",
   "title": "While you were away",
+  "icon": "bell-ring",
   "summary": "Agents worked in the background. The home shows the results, and one of them needs your approval before it goes out.",
   "tour": [
     0,

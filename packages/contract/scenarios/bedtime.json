@@ -1,0 +1,153 @@
+{
+  "id": "bedtime",
+  "title": "Bedtime",
+  "icon": "moon",
+  "summary": "You set a goal to sleep earlier. At night the home calms down and offers to help with it, and it asks first.",
+  "tour": [
+    0,
+    1
+  ],
+  "steps": [
+    {
+      "time": "22:45",
+      "caption": "Forty-five minutes before the bedtime you chose, the home gets quieter.",
+      "why": "You asked for help sleeping by 23:30. This is the only time it brings it up.",
+      "trace": [
+        "Goal you set: sleep by 23:30, three weeks ago.",
+        "Tomorrow starts with Web design at 09:00."
+      ],
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "greet",
+            "text": "Good evening"
+          },
+          {
+            "type": "hero",
+            "id": "main",
+            "icon": "moon",
+            "title": "Bedtime in 45 minutes",
+            "text": "You chose 23:30."
+          },
+          {
+            "type": "card",
+            "id": "card",
+            "children": [
+              {
+                "type": "row",
+                "title": "Tomorrow",
+                "text": "Web design at 09:00",
+                "meta": "alarm 07:45"
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "id": "act",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Wind down",
+                "to": 1
+              },
+              {
+                "type": "button",
+                "label": "Not tonight",
+                "kind": "soft",
+                "to": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "22:46",
+      "caption": "Winding down. Notifications wait until the morning, and the people you chose still get through.",
+      "why": "Everything held is kept, and shown in the morning in one list.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "greet",
+            "text": "Good evening"
+          },
+          {
+            "type": "hero",
+            "id": "main",
+            "icon": "moon",
+            "title": "Quiet until 07:30",
+            "text": "Held messages wait for the morning."
+          },
+          {
+            "type": "card",
+            "id": "card",
+            "title": "Who still gets through",
+            "children": [
+              {
+                "type": "choice",
+                "label": "Calls from",
+                "options": [
+                  "Nobody",
+                  "Favourites"
+                ],
+                "selected": 1
+              },
+              {
+                "type": "button",
+                "label": "Undo",
+                "kind": "soft",
+                "to": 0
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "act",
+            "text": "Good night when you get there.",
+            "muted": true
+          }
+        ]
+      }
+    },
+    {
+      "time": "22:46",
+      "caption": "Not tonight. It does not ask again until tomorrow.",
+      "why": "Declining is allowed and costs nothing.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "greet",
+            "text": "Good evening"
+          },
+          {
+            "type": "hero",
+            "id": "main",
+            "icon": "moon",
+            "title": "Not tonight",
+            "text": "I will not ask again until tomorrow."
+          },
+          {
+            "type": "card",
+            "id": "card",
+            "children": [
+              {
+                "type": "button",
+                "label": "Wind down after all",
+                "kind": "soft",
+                "to": 1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "mood": "night"
+}

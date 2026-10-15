@@ -1,0 +1,361 @@
+{
+  "id": "see",
+  "title": "What it can see",
+  "icon": "eye",
+  "summary": "The system can look at your location, notifications and calendar if you allow it. A few simple profiles cover most people, and an advanced mode has every switch.",
+  "tour": [
+    0,
+    3,
+    4
+  ],
+  "steps": [
+    {
+      "time": "10:00",
+      "caption": "Three simple profiles. Balanced is the default, and each line says what it allows and what for.",
+      "why": "Most people pick a profile and stop there. Everything below it is still adjustable.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "What it can see"
+          },
+          {
+            "type": "group",
+            "id": "profiles",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Private",
+                "kind": "soft",
+                "to": 1
+              },
+              {
+                "type": "button",
+                "label": "Balanced",
+                "kind": "solid",
+                "to": 0
+              },
+              {
+                "type": "button",
+                "label": "Open",
+                "kind": "soft",
+                "to": 2
+              }
+            ]
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "row",
+                "title": "Location",
+                "text": "While the app is open",
+                "meta": "on"
+              },
+              {
+                "type": "row",
+                "title": "Calendar",
+                "text": "Read only",
+                "meta": "on",
+                "app": "calendar"
+              },
+              {
+                "type": "row",
+                "title": "Notifications",
+                "text": "Read, to sort them",
+                "meta": "on"
+              },
+              {
+                "type": "row",
+                "title": "Microphone",
+                "text": "Only when you ask",
+                "meta": "off"
+              }
+            ]
+          },
+          {
+            "type": "button",
+            "id": "adv",
+            "label": "Advanced",
+            "kind": "soft",
+            "to": 3
+          }
+        ]
+      }
+    },
+    {
+      "time": "10:00",
+      "caption": "Private. Nothing leaves your phone, and the agent has little to go on.",
+      "why": "A profile is a set of values, not a different app. You can still change any of them.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "What it can see"
+          },
+          {
+            "type": "group",
+            "id": "profiles",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Private",
+                "kind": "solid",
+                "to": 1
+              },
+              {
+                "type": "button",
+                "label": "Balanced",
+                "kind": "soft",
+                "to": 0
+              },
+              {
+                "type": "button",
+                "label": "Open",
+                "kind": "soft",
+                "to": 2
+              }
+            ]
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "row",
+                "title": "Location",
+                "text": "Never",
+                "meta": "off"
+              },
+              {
+                "type": "row",
+                "title": "Calendar",
+                "text": "Read only",
+                "meta": "on",
+                "app": "calendar"
+              },
+              {
+                "type": "row",
+                "title": "Notifications",
+                "text": "Not read",
+                "meta": "off"
+              },
+              {
+                "type": "row",
+                "title": "Microphone",
+                "text": "Only when you ask",
+                "meta": "off"
+              }
+            ]
+          },
+          {
+            "type": "button",
+            "id": "adv",
+            "label": "Advanced",
+            "kind": "soft",
+            "to": 3
+          }
+        ]
+      }
+    },
+    {
+      "time": "10:00",
+      "caption": "Open. It sees more and helps earlier, and it still tells you what it used.",
+      "why": "More access means more help, so you decide. The record of what it looked at stays in the same place.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "What it can see"
+          },
+          {
+            "type": "group",
+            "id": "profiles",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Private",
+                "kind": "soft",
+                "to": 1
+              },
+              {
+                "type": "button",
+                "label": "Balanced",
+                "kind": "soft",
+                "to": 0
+              },
+              {
+                "type": "button",
+                "label": "Open",
+                "kind": "solid",
+                "to": 2
+              }
+            ]
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "row",
+                "title": "Location",
+                "text": "Always, exact",
+                "meta": "on"
+              },
+              {
+                "type": "row",
+                "title": "Calendar",
+                "text": "Read and change, asking first",
+                "meta": "on",
+                "app": "calendar"
+              },
+              {
+                "type": "row",
+                "title": "Notifications",
+                "text": "Read and answer, asking first",
+                "meta": "on"
+              },
+              {
+                "type": "row",
+                "title": "Microphone",
+                "text": "Listening for your wake word",
+                "meta": "on"
+              }
+            ]
+          },
+          {
+            "type": "button",
+            "id": "adv",
+            "label": "Advanced",
+            "kind": "soft",
+            "to": 3
+          }
+        ]
+      }
+    },
+    {
+      "time": "10:02",
+      "caption": "Advanced: one signal at a time, down to how exact it is and what it is used for.",
+      "why": "Every value from the profiles is here. Change one and the profile becomes your own.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Location"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "choice",
+                "label": "When",
+                "options": [
+                  "Never",
+                  "While open",
+                  "Always"
+                ],
+                "selected": 1
+              },
+              {
+                "type": "choice",
+                "label": "How exact",
+                "options": [
+                  "City",
+                  "Exact"
+                ],
+                "selected": 1
+              },
+              {
+                "type": "row",
+                "title": "Used for",
+                "text": "Rain on your walk, leave-now reminders"
+              },
+              {
+                "type": "row",
+                "title": "Never used for",
+                "text": "Anything shared outside your devices"
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "id": "adv",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "See what it looked at",
+                "to": 4
+              },
+              {
+                "type": "button",
+                "label": "Profiles",
+                "kind": "soft",
+                "to": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "18:00",
+      "caption": "A record of what it looked at today, so nothing it sees is a secret.",
+      "why": "Seeing is allowed, and it is also written down. You can read it any time.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Looked at today"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "row",
+                "title": "Location",
+                "text": "3 times, to check the rain",
+                "meta": "08:12, 16:40, 17:05"
+              },
+              {
+                "type": "row",
+                "title": "Calendar",
+                "text": "5 times",
+                "meta": "read"
+              },
+              {
+                "type": "row",
+                "title": "Notifications",
+                "text": "41 sorted, 2 shown to you",
+                "meta": "read"
+              }
+            ]
+          },
+          {
+            "type": "button",
+            "id": "adv",
+            "label": "Back",
+            "kind": "soft",
+            "to": 3
+          }
+        ]
+      }
+    }
+  ]
+}

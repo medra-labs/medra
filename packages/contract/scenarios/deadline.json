@@ -1,6 +1,7 @@
 {
   "id": "deadline",
-  "title": "A deadline you did not mention",
+  "title": "Deadline",
+  "icon": "calendar-clock",
   "summary": "The agent reads the school portal on its own, finds a task due tomorrow and offers to block time for it.",
   "tour": [
     0,

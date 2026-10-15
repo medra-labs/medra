@@ -10,6 +10,35 @@
       "type": "string",
       "minLength": 1
     },
+    "icon": {
+      "type": "string",
+      "enum": [
+        "cloud-rain",
+        "calendar-clock",
+        "moon",
+        "bell-ring",
+        "repeat",
+        "layout-grid",
+        "user-plus",
+        "notebook-text",
+        "eye",
+        "sun",
+        "map-pin",
+        "umbrella",
+        "footprints",
+        "clock",
+        "check"
+      ]
+    },
+    "mood": {
+      "default": "day",
+      "type": "string",
+      "enum": [
+        "day",
+        "rain",
+        "night"
+      ]
+    },
     "summary": {
       "type": "string",
       "minLength": 1
@@ -29,6 +58,14 @@
       "items": {
         "type": "object",
         "properties": {
+          "mood": {
+            "type": "string",
+            "enum": [
+              "day",
+              "rain",
+              "night"
+            ]
+          },
           "time": {
             "type": "string",
             "pattern": "^\\d{2}:\\d{2}$"
@@ -104,6 +141,8 @@
   "required": [
     "id",
     "title",
+    "icon",
+    "mood",
     "summary",
     "tour",
     "steps"
@@ -480,6 +519,197 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "hero"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "icon": {
+              "type": "string",
+              "enum": [
+                "cloud-rain",
+                "calendar-clock",
+                "moon",
+                "bell-ring",
+                "repeat",
+                "layout-grid",
+                "user-plus",
+                "notebook-text",
+                "eye",
+                "sun",
+                "map-pin",
+                "umbrella",
+                "footprints",
+                "clock",
+                "check"
+              ]
+            },
+            "title": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "icon",
+            "title"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "timeline"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "from": {
+              "type": "string",
+              "pattern": "^\\d{2}:\\d{2}$"
+            },
+            "to": {
+              "type": "string",
+              "pattern": "^\\d{2}:\\d{2}$"
+            },
+            "lanes": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "start": {
+                    "type": "string",
+                    "pattern": "^\\d{2}:\\d{2}$"
+                  },
+                  "end": {
+                    "type": "string",
+                    "pattern": "^\\d{2}:\\d{2}$"
+                  },
+                  "tone": {
+                    "type": "string",
+                    "enum": [
+                      "neutral",
+                      "ok",
+                      "warn",
+                      "danger",
+                      "local",
+                      "remote"
+                    ]
+                  }
+                },
+                "required": [
+                  "label",
+                  "start",
+                  "end"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "type",
+            "from",
+            "to",
+            "lanes"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "bars"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "label": {
+              "type": "string"
+            },
+            "values": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "labels": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "highlight": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "type",
+            "values"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "note"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "title": {
+              "type": "string"
+            },
+            "lines": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  },
+                  "changed": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "type",
+            "title",
+            "lines"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "profile"
             },
             "id": {
@@ -492,6 +722,9 @@
             "role": {
               "type": "string"
             },
+            "voice": {
+              "type": "string"
+            },
             "text": {
               "type": "string"
             },
@@ -500,6 +733,17 @@
               "items": {
                 "type": "string"
               }
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "working",
+                "paused",
+                "idle"
+              ]
+            },
+            "small": {
+              "type": "boolean"
             }
           },
           "required": [

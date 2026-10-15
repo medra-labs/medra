@@ -1,8 +1,12 @@
 {
   "id": "habit",
-  "title": "A habit becomes a skill",
+  "title": "Habit to skill",
+  "icon": "repeat",
   "summary": "The system notices something you do by hand every week and offers to do it, with the amount of independence you choose.",
-  "tour": [0, 1],
+  "tour": [
+    0,
+    1
+  ],
   "steps": [
     {
       "time": "14:30",
@@ -16,21 +20,46 @@
       "page": {
         "type": "page",
         "blocks": [
-          { "type": "heading", "id": "title", "text": "I noticed something" },
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "I noticed something"
+          },
           {
             "type": "card",
             "id": "offer",
             "children": [
-              { "type": "text", "text": "Every Friday you gather your notes into one summary. I can do that for you." },
-              { "type": "row", "title": "Collect the week's notes" },
-              { "type": "row", "title": "Group them by subject" },
-              { "type": "row", "title": "Write the summary into Notes" },
+              {
+                "type": "text",
+                "text": "Every Friday you gather your notes into one summary. I can do that for you."
+              },
+              {
+                "type": "row",
+                "title": "Collect the week's notes"
+              },
+              {
+                "type": "row",
+                "title": "Group them by subject"
+              },
+              {
+                "type": "row",
+                "title": "Write the summary into Notes"
+              },
               {
                 "type": "group",
                 "layout": "row",
                 "children": [
-                  { "type": "button", "label": "Create the skill", "to": 1 },
-                  { "type": "button", "label": "Not now", "kind": "soft", "to": 2 }
+                  {
+                    "type": "button",
+                    "label": "Create the skill",
+                    "to": 1
+                  },
+                  {
+                    "type": "button",
+                    "label": "Not now",
+                    "kind": "soft",
+                    "to": 2
+                  }
                 ]
               }
             ]
@@ -45,7 +74,11 @@
       "page": {
         "type": "page",
         "blocks": [
-          { "type": "heading", "id": "title", "text": "Weekly summary" },
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Weekly summary"
+          },
           {
             "type": "callout",
             "id": "done",
@@ -58,9 +91,26 @@
             "id": "offer",
             "title": "When it runs by itself",
             "children": [
-              { "type": "choice", "label": "Skills", "options": ["Ask first", "Act and tell me"], "selected": 1 },
-              { "type": "text", "text": "You can change this for each kind of thing, or for this skill only.", "muted": true },
-              { "type": "button", "label": "Undo", "kind": "soft", "to": 0 }
+              {
+                "type": "choice",
+                "label": "Skills",
+                "options": [
+                  "Ask first",
+                  "Act and tell me"
+                ],
+                "selected": 1
+              },
+              {
+                "type": "text",
+                "text": "You can change this for each kind of thing, or for this skill only.",
+                "muted": true
+              },
+              {
+                "type": "button",
+                "label": "Undo",
+                "kind": "soft",
+                "to": 0
+              }
             ]
           }
         ]
@@ -73,13 +123,25 @@
       "page": {
         "type": "page",
         "blocks": [
-          { "type": "heading", "id": "title", "text": "Understood" },
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Understood"
+          },
           {
             "type": "card",
             "id": "offer",
             "children": [
-              { "type": "text", "text": "I will not suggest the weekly summary again. If you want it later, ask me." },
-              { "type": "button", "label": "Show the offer again", "kind": "soft", "to": 0 }
+              {
+                "type": "text",
+                "text": "I will not suggest the weekly summary again. If you want it later, ask me."
+              },
+              {
+                "type": "button",
+                "label": "Show the offer again",
+                "kind": "soft",
+                "to": 0
+              }
             ]
           }
         ]
