@@ -39,7 +39,10 @@
         "x",
         "user-minus",
         "undo",
-        "smartphone"
+        "smartphone",
+        "bot",
+        "zap",
+        "cpu"
       ]
     },
     "summary": {
@@ -398,7 +401,10 @@
                 "x",
                 "user-minus",
                 "undo",
-                "smartphone"
+                "smartphone",
+                "bot",
+                "zap",
+                "cpu"
               ]
             }
           },
@@ -580,7 +586,10 @@
                 "x",
                 "user-minus",
                 "undo",
-                "smartphone"
+                "smartphone",
+                "bot",
+                "zap",
+                "cpu"
               ]
             },
             "title": {
@@ -813,7 +822,10 @@
                       "x",
                       "user-minus",
                       "undo",
-                      "smartphone"
+                      "smartphone",
+                      "bot",
+                      "zap",
+                      "cpu"
                     ]
                   },
                   "text": {
@@ -861,7 +873,10 @@
                       "x",
                       "user-minus",
                       "undo",
-                      "smartphone"
+                      "smartphone",
+                      "bot",
+                      "zap",
+                      "cpu"
                     ]
                   },
                   "label": {

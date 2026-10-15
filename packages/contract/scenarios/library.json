@@ -1,0 +1,347 @@
+{
+  "id": "library",
+  "title": "Agents and skills",
+  "icon": "bot",
+  "summary": "Everything the system has made or you have hired, in one place. Tap one to open it where it is.",
+  "tour": [
+    0,
+    1,
+    2
+  ],
+  "steps": [
+    {
+      "time": "10:00",
+      "caption": "Everything running for you, in one list. Agents, skills and what it made.",
+      "why": "The system makes things, so there has to be a place to see them, pause them or remove them.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Yours"
+          },
+          {
+            "type": "text",
+            "id": "l1",
+            "text": "Agents",
+            "muted": true
+          },
+          {
+            "type": "card",
+            "id": "agents",
+            "children": [
+              {
+                "type": "row",
+                "title": "Quizzer",
+                "text": "Study questions",
+                "meta": "working",
+                "icon": "bot",
+                "to": 1
+              },
+              {
+                "type": "row",
+                "title": "Planner",
+                "text": "Study time",
+                "meta": "paused",
+                "icon": "bot"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "l2",
+            "text": "Skills",
+            "muted": true
+          },
+          {
+            "type": "card",
+            "id": "skills",
+            "children": [
+              {
+                "type": "row",
+                "title": "Weekly summary",
+                "text": "Fridays at 17:00",
+                "meta": "acts",
+                "icon": "zap",
+                "to": 2
+              },
+              {
+                "type": "row",
+                "title": "Weekly quiz",
+                "text": "Sundays at 18:00",
+                "meta": "acts",
+                "icon": "zap"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "l3",
+            "text": "Made for you",
+            "muted": true
+          },
+          {
+            "type": "card",
+            "id": "more",
+            "children": [
+              {
+                "type": "row",
+                "title": "Gym",
+                "text": "Tracker",
+                "meta": "mini-app",
+                "icon": "layout-grid"
+              },
+              {
+                "type": "row",
+                "title": "Notification triage",
+                "text": "Small model, on your phone",
+                "meta": "local",
+                "icon": "cpu",
+                "tone": "local"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "10:01",
+      "caption": "Tapping an agent opens it right in the list.",
+      "why": "Nothing changes screen. The row grows, and the rest stays where it was.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Yours"
+          },
+          {
+            "type": "text",
+            "id": "l1",
+            "text": "Agents",
+            "muted": true
+          },
+          {
+            "type": "card",
+            "id": "agents",
+            "children": [
+              {
+                "type": "profile",
+                "id": "q",
+                "name": "Quizzer",
+                "role": "Hired",
+                "status": "working",
+                "facts": [
+                  {
+                    "icon": "clock",
+                    "text": "Until 6 Nov"
+                  },
+                  {
+                    "icon": "check",
+                    "text": "Asks first"
+                  }
+                ],
+                "voice": "12 questions ready. You missed 4 about joins.",
+                "actions": [
+                  {
+                    "icon": "pause",
+                    "label": "Pause"
+                  },
+                  {
+                    "icon": "user-minus",
+                    "label": "Let go"
+                  },
+                  {
+                    "icon": "x",
+                    "label": "Close",
+                    "to": 0
+                  }
+                ]
+              },
+              {
+                "type": "row",
+                "title": "Planner",
+                "text": "Study time",
+                "meta": "paused",
+                "icon": "bot"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "l2",
+            "text": "Skills",
+            "muted": true
+          },
+          {
+            "type": "card",
+            "id": "skills",
+            "children": [
+              {
+                "type": "row",
+                "title": "Weekly summary",
+                "text": "Fridays at 17:00",
+                "meta": "acts",
+                "icon": "zap",
+                "to": 2
+              },
+              {
+                "type": "row",
+                "title": "Weekly quiz",
+                "text": "Sundays at 18:00",
+                "meta": "acts",
+                "icon": "zap"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "l3",
+            "text": "Made for you",
+            "muted": true
+          },
+          {
+            "type": "card",
+            "id": "more",
+            "children": [
+              {
+                "type": "row",
+                "title": "Gym",
+                "text": "Tracker",
+                "meta": "mini-app",
+                "icon": "layout-grid"
+              },
+              {
+                "type": "row",
+                "title": "Notification triage",
+                "text": "Small model, on your phone",
+                "meta": "local",
+                "icon": "cpu",
+                "tone": "local"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "10:02",
+      "caption": "Skills open the same way, with when they run and how much they do alone.",
+      "why": "A skill acts and tells you by default, and that can be changed per skill.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Yours"
+          },
+          {
+            "type": "text",
+            "id": "l1",
+            "text": "Agents",
+            "muted": true
+          },
+          {
+            "type": "card",
+            "id": "agents",
+            "children": [
+              {
+                "type": "row",
+                "title": "Quizzer",
+                "text": "Study questions",
+                "meta": "working",
+                "icon": "bot",
+                "to": 1
+              },
+              {
+                "type": "row",
+                "title": "Planner",
+                "text": "Study time",
+                "meta": "paused",
+                "icon": "bot"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "l2",
+            "text": "Skills",
+            "muted": true
+          },
+          {
+            "type": "card",
+            "id": "skills",
+            "children": [
+              {
+                "type": "profile",
+                "id": "s",
+                "name": "Weekly summary",
+                "role": "Skill",
+                "small": true,
+                "status": "idle",
+                "facts": [
+                  {
+                    "icon": "calendar-clock",
+                    "text": "Fridays at 17:00"
+                  },
+                  {
+                    "icon": "zap",
+                    "text": "Acts and tells you"
+                  }
+                ],
+                "actions": [
+                  {
+                    "icon": "pause",
+                    "label": "Pause"
+                  },
+                  {
+                    "icon": "x",
+                    "label": "Close",
+                    "to": 0
+                  }
+                ]
+              },
+              {
+                "type": "row",
+                "title": "Weekly quiz",
+                "text": "Sundays at 18:00",
+                "meta": "acts",
+                "icon": "zap"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "l3",
+            "text": "Made for you",
+            "muted": true
+          },
+          {
+            "type": "card",
+            "id": "more",
+            "children": [
+              {
+                "type": "row",
+                "title": "Gym",
+                "text": "Tracker",
+                "meta": "mini-app",
+                "icon": "layout-grid"
+              },
+              {
+                "type": "row",
+                "title": "Notification triage",
+                "text": "Small model, on your phone",
+                "meta": "local",
+                "icon": "cpu",
+                "tone": "local"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
