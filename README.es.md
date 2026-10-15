@@ -50,10 +50,11 @@ Cuando el sistema nota algo que repites a mano, puede sugerir una skill, un agen
 
 ## Qué puedes hacer hoy
 
+- **Probar la demo web.** Un móvil simulado reproduce tres momentos de un día: una entrega que nadie mencionó, un hábito que se convierte en skill y lo que hicieron los agentes mientras no estabas.
 - **Explorar las maquetas** en el navegador: cinco escenas interactivas que muestran cómo podrían verse y moverse el inicio, el chat, los resultados en segundo plano, los modelos especialistas y la memoria.
 - **Leer el diseño** en `docs/`: la visión, el lenguaje de diseño, las decisiones, las notas de investigación y el roadmap.
 
-> **Estado.** Nada funciona todavía. Las maquetas usan datos de ejemplo, y las carpetas de la app de Android, la demo web y el backend están vacías.
+> **Estado.** La demo web funciona: un móvil simulado en el navegador que reproduce tres escenarios guionizados. No hay ningún modelo detrás. La app de Android y el backend siguen vacíos.
 
 ## Verlo
 
@@ -62,6 +63,13 @@ Cuando el sistema nota algo que repites a mano, puede sugerir una skill, un agen
 Cinco escenas con el aspecto de [elastic-ui](https://github.com/JoseEstevez520/elastic-ui). Un inicio vivo con un chat que crece desde su barra. Los resultados de agentes que trabajaron en segundo plano. Una petición que pasa por varios modelos específicos. Una memoria que sigue una nota editada. Y el sistema creando skills, agentes, apps y adaptadores, con la opción de sugerir o actuar para cada uno. Todo son datos de ejemplo.
 
 ## Ejecutarlo en local
+
+La demo web necesita Node 22 y pnpm:
+
+```bash
+pnpm install
+pnpm demo
+```
 
 Las maquetas no necesitan instalar nada. Abre el archivo en cualquier navegador:
 
@@ -76,8 +84,8 @@ En macOS, usa `open` en lugar de `xdg-open`.
 | Ruta | Para qué sirve |
 | --- | --- |
 | `apps/android` | La app de Android y su modo pantalla de inicio (Kotlin, Compose, Gradle). Vacío por ahora. |
-| `apps/web` | La demo web, con datos de ejemplo. Vacío por ahora. |
-| `packages` | Paquetes TypeScript compartidos. Vacío por ahora. |
+| `apps/web` | La demo web: un móvil simulado en el navegador, con escenarios guionizados. |
+| `packages/contract` | El catálogo de piezas de interfaz y los escenarios que lo ejercitan, con su JSON Schema. |
 | `services` | Backend de agentes (Python). Vacío por ahora. |
 | `docs` | Visión, diseño, decisiones, notas de investigación, referencias y las maquetas. |
 

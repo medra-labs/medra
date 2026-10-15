@@ -50,10 +50,11 @@ When the system notices something you repeat by hand, it can suggest a skill, an
 
 ## What you can do today
 
+- **Try the web demo.** A simulated phone plays three moments of a day: a deadline nobody mentioned, a habit that becomes a skill, and what agents did while you were away.
 - **Explore the mockups** in a browser: five interactive scenes that show how the home, the chat, the background results, the specialist models and the memory could look and move.
 - **Read the design** in `docs/`: the vision, the design language, the decisions, the research notes and the roadmap.
 
-> **Status.** Nothing runs yet. The mockups use sample data, and the folders for the Android app, the web demo and the backend are empty.
+> **Status.** The web demo runs: a phone simulated in the browser that plays three scripted scenarios. No model runs behind it. The Android app and the backend are still empty.
 
 ## See it
 
@@ -62,6 +63,13 @@ When the system notices something you repeat by hand, it can suggest a skill, an
 Five scenes in the look of [elastic-ui](https://github.com/JoseEstevez520/elastic-ui). A living home with a chat that grows out of its bar. The results of agents that worked in the background. A request routed across specific models. Memory that follows an edited note. And the system creating skills, agents, apps and adapters, with the choice to suggest or act for each. Everything is sample data.
 
 ## Run it locally
+
+The web demo needs Node 22 and pnpm:
+
+```bash
+pnpm install
+pnpm demo
+```
 
 The mockups need nothing installed. Open the file in any browser:
 
@@ -76,8 +84,8 @@ On macOS, use `open` instead of `xdg-open`.
 | Path | Purpose |
 | --- | --- |
 | `apps/android` | The Android app and its home screen mode (Kotlin, Compose, Gradle). Empty for now. |
-| `apps/web` | The web demo, with sample data. Empty for now. |
-| `packages` | Shared TypeScript packages. Empty for now. |
+| `apps/web` | The web demo: a phone simulated in the browser, with scripted scenarios. |
+| `packages/contract` | The catalogue of interface pieces and the scenarios that exercise it, with its JSON Schema. |
 | `services` | Agent backend (Python). Empty for now. |
 | `docs` | Vision, design, decisions, research notes, references and the mockups. |
 
