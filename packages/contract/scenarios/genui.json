@@ -340,10 +340,6 @@
               {
                 "label": "Indoors",
                 "to": 4
-              },
-              {
-                "label": "Friends",
-                "to": 4
               }
             ]
           }
