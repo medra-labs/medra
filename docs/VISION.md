@@ -21,7 +21,7 @@ A normal phone with a living layer on top. It starts on Android, and the ideas d
 5. One specific model per job. This is a design choice as much as a cost one.
 6. The look comes from the elastic-ui design language: parts transform in place, motion explains the change, depth comes from tones, and few boxes.
 7. Talking to agents is not only chat. They also reach you through cards, interface pieces that change in place, proactive notices and results of work done in the background. Chat is one of those ways.
-8. What the system can see is a setting too. It can use your location, notifications, calendar and more if you allow it, and it writes down what it looked at. A few simple profiles cover most people, and an advanced mode has every switch.
+8. What the system can see is a setting too. It can use your location, notifications, calendar and more if you allow it, and it writes down what it looked at. A few simple profiles cover most people, and an advanced mode has every switch. How much an agent should know about a life is part of what Medra explores, so each level can go up, down or off.
 9. A model sits behind an interface, and where it runs is configuration. The same call can be answered by a small model on the phone, one on a PC or one from a paid API. The router picks by privacy, battery, connection, cost and quality, and the user can pin any task to one place.
 
 ## Three ways of living with agents
