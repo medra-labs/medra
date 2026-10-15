@@ -18,7 +18,8 @@ A normal phone with a living layer on top. It starts on Android, and the ideas d
 4. Designed for everyone and built first by and for its author. Everything is configurable, including the look, through tokens.
 5. One specific model per job. This is a design choice as much as a cost one.
 6. The look comes from the elastic-ui design language: parts transform in place, motion explains the change, depth comes from tones, and few boxes.
-7. A model sits behind an interface, and where it runs is configuration. The same call can be answered by a small model on the phone, one on a PC or one from a paid API. The router picks by privacy, battery, connection, cost and quality, and the user can pin any task to one place.
+7. Talking to agents is not only chat. They also reach you through cards, interface pieces that change in place, proactive notices and results of work done in the background. Chat is one of those ways.
+8. A model sits behind an interface, and where it runs is configuration. The same call can be answered by a small model on the phone, one on a PC or one from a paid API. The router picks by privacy, battery, connection, cost and quality, and the user can pin any task to one place.
 
 ## Three ways of living with agents
 
@@ -36,7 +37,7 @@ Which one carries the most weight is still open.
 
 ## The system learns
 
-It can create a skill, an agent, a mini-app from a template, a small model or a small adapter. Creation starts in one of two ways: you ask for it, or the system notices something you repeat by hand and offers. For each kind you choose whether it only suggests or acts on its own, which matters most for the second way, since in the first you already asked.
+It can create a skill, an agent, a team of agents, a mini-app from a template, a small model or a small adapter. A team is an idea still to test: a group of specialists for one area of your life, such as a few for studying or one each for backend and frontend when developing. Creation starts in one of two ways: you ask for it, or the system notices something you repeat by hand and offers. For each kind you choose whether it only suggests or acts on its own, which matters most for the second way, since in the first you already asked.
 
 The idea behind it is a phone where you can make your own tools. People already have agents write their apps, and the next step is that the phone does it as part of normal use. An adapter has to pass a check before it turns on, even when set to act. Whatever the system does by itself, it tells you and lets you undo.
 

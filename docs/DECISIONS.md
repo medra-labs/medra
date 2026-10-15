@@ -17,11 +17,12 @@
 - A launcher first, not an operating system (2026-10-15). It is also what lets other people try Medra: a launcher installs like any app, runs on most Android phones and can be undone in two taps. A ROM would limit it to a few models and a flashed phone. Building AOSP needs at least 64 GB of RAM and about 400 GB of disk, and since Android 16 Google no longer publishes the Pixel device trees, so a Pixel build means maintaining them every month. A launcher with notification access, accessibility and Shizuku gets close to system control. What it cannot reach is the status bar, gestures, global settings and the system agent role. Those need a custom ROM or root.
 
 - The backend is written in TypeScript (2026-10-15). It shares the interface-piece schema with the web client, there is no code generation step, and the agent SDKs (Claude, OpenAI, LangGraph, MCP) exist in both TypeScript and Python. Python is kept for training and converting small models, not for running the backend. Revisit if the small models turn out to need Python at runtime.
-- Models sit behind an interface and where they run is configuration (principle 7 in `VISION.md`). Small models can run on the phone, so the backend language matters less and can change.
+- Models sit behind an interface and where they run is configuration (principle 8 in `VISION.md`). Small models can run on the phone, so the backend language matters less and can change.
 
 ## Open
 
 - Backend shape: which parts run on the phone and which on a PC or server.
+- Agent teams: groups of specialists per area of life (studying, developing). Only an idea so far. Open whether the user or the system forms them, and how they hand work to each other.
 - How the system picks or builds a small model for a task without getting it wrong. The cheap start is to choose a pretrained model that fits. Training on the user's data comes later, and a Python service would likely handle creating and converting models.
 - Where the models run. lora-kernel documents a laptop, not a phone, so the phone is likely a client of a PC or server for the big ones. Small models (the watcher, classifiers) may run on the phone. Needs a check of the Android runtimes (ONNX Runtime, LiteRT), model sizes and battery cost.
 - Which device: a used Pixel (6a or 7a) has an unlockable bootloader and AOSP support.
