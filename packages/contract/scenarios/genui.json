@@ -280,7 +280,7 @@
     },
     {
       "time": "08:04",
-      "caption": "Ideas for the weekend as cards you slide through, each with what decides it.",
+      "caption": "Ideas for the weekend: cards you slide through, each with what decides it, and a filter.",
       "why": "It picked pieces from a fixed catalogue and arranged them. It wrote no code, so every piece looks and behaves like the rest of the app.",
       "trace": [
         "Pieces: carousel.",
@@ -295,31 +295,55 @@
             "text": "Ideas for the weekend"
           },
           {
-            "type": "card",
+            "type": "carousel",
             "id": "main",
-            "children": [
+            "items": [
               {
-                "type": "carousel",
-                "items": [
-                  {
-                    "title": "Coastal walk",
-                    "text": "2 h, dry on Saturday",
-                    "meta": "free",
-                    "icon": "footprints"
-                  },
-                  {
-                    "title": "Museum",
-                    "text": "Rain on Sunday",
-                    "meta": "€8",
-                    "icon": "umbrella"
-                  },
-                  {
-                    "title": "Study together",
-                    "text": "Marta and Leo are free",
-                    "meta": "friends",
-                    "icon": "users"
-                  }
-                ]
+                "title": "Coastal walk",
+                "text": "2 h, dry on Saturday",
+                "meta": "free",
+                "icon": "footprints"
+              },
+              {
+                "title": "Museum",
+                "text": "Rain on Sunday, so indoors",
+                "meta": "€8",
+                "icon": "umbrella"
+              },
+              {
+                "title": "Study together",
+                "text": "Marta and Leo are free",
+                "meta": "with friends",
+                "icon": "users"
+              },
+              {
+                "title": "Long breakfast",
+                "text": "Quiet, near home",
+                "meta": "€12",
+                "icon": "sun"
+              }
+            ]
+          },
+          {
+            "type": "chips",
+            "id": "filter",
+            "options": [
+              {
+                "label": "All",
+                "selected": true,
+                "to": 4
+              },
+              {
+                "label": "Outdoors",
+                "to": 4
+              },
+              {
+                "label": "Indoors",
+                "to": 4
+              },
+              {
+                "label": "Friends",
+                "to": 4
               }
             ]
           }

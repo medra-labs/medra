@@ -2,7 +2,7 @@
 import type { App } from "@medra/contract";
 import AppLogo from "./AppLogo.vue";
 
-defineProps<{ time: string; aurora: boolean; badges?: Partial<Record<App, number>> }>();
+defineProps<{ time: string; aurora: boolean; focus?: "bar" | "chat"; badges?: Partial<Record<App, number>> }>();
 const dock: App[] = ["whatsapp", "gmail", "maps", "calendar"];
 </script>
 
@@ -12,7 +12,7 @@ const dock: App[] = ["whatsapp", "gmail", "maps", "calendar"];
       <div class="aurora" :class="{ on: aurora }" aria-hidden="true"><i /><i /><i /><i /></div>
       <div class="status"><span>{{ time }}</span></div>
       <div class="body"><slot /></div>
-      <div class="foot">
+      <div class="foot" :class="focus">
         <div class="tray">Ask</div>
         <div class="dock" aria-label="Your apps stay where they are">
           <span v-for="app in dock" :key="app" class="app">
@@ -40,6 +40,11 @@ const dock: App[] = ["whatsapp", "gmail", "maps", "calendar"];
 .body { flex: 1; min-height: 0; padding: 14px 18px 8px; overflow-y: auto; scrollbar-width: none; }
 .body::-webkit-scrollbar { display: none; }
 .foot { padding: 6px 18px 16px; display: flex; flex-direction: column; gap: 10px; }
+.foot.bar .tray, .foot.bar .dock { max-height: 0; padding-block: 0; opacity: 0; margin: 0; overflow: hidden; }
+.foot.chat .dock { max-height: 0; opacity: 0; overflow: hidden; }
+.tray, .dock { max-height: 80px; transition: max-height 0.5s var(--ease), opacity 0.35s, padding 0.5s var(--ease); }
+.foot { transition: gap 0.5s var(--ease), padding 0.5s var(--ease); }
+.foot.bar { gap: 0; padding-block: 0; }
 .tray { background: var(--surface); border-radius: 26px; padding: 12px 16px; font-size: 14px; color: var(--muted); }
 .dock { display: flex; justify-content: space-between; padding: 0 6px; }
 .app { position: relative; width: 52px; height: 52px; border-radius: 15px; background: var(--surface); display: grid; place-items: center; }

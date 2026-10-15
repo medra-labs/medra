@@ -323,12 +323,13 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .tab:disabled { cursor: default; }
 .tab.tap { color: var(--fg); }
 
-.carousel { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -14px; padding: 0 14px; }
+.carousel { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 var(--bleed, 14px); scrollbar-width: none; margin: 0 calc(var(--bleed, 14px) * -1); padding: 2px var(--bleed, 14px); }
 .carousel::-webkit-scrollbar { display: none; }
-.citem { flex: none; width: 138px; scroll-snap-align: start; background: var(--raised); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
-.citem b { font-size: 14px; font-weight: 500; }
-.cicon { color: var(--fg2); margin-bottom: 4px; }
-.ctag { align-self: flex-start; margin-top: 4px; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--surface); color: var(--fg2); }
+.citem { flex: none; width: 152px; scroll-snap-align: start; background: var(--surface); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 4px; min-height: 150px; }
+.citem b { font-size: 14px; font-weight: 600; margin-top: 8px; }
+.cicon { width: 36px; height: 36px; padding: 9px; border-radius: 50%; background: var(--raised); color: var(--fg); box-sizing: border-box; }
+.citem .meta { font-size: 12px; line-height: 1.35; }
+.ctag { align-self: flex-start; margin-top: auto; font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--raised); color: var(--fg2); }
 
 .checklist { display: flex; flex-direction: column; }
 .citemrow { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 14px; }
@@ -501,7 +502,7 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .dot.local { background: var(--local); }
 .dot.remote { background: var(--remote); }
 
-.card { position: relative; background: var(--surface); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 4px; }
+.card { --bleed: 14px; position: relative; background: var(--surface); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 4px; }
 .cin-enter-active { transition: opacity 0.4s var(--ease) 0.12s, transform 0.4s var(--ease) 0.12s, filter 0.4s var(--ease) 0.12s; }
 .cin-leave-active { transition: opacity 0.15s; position: absolute; left: 14px; right: 14px; }
 .cin-move { transition: transform 0.45s var(--ease); }

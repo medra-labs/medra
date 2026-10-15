@@ -26,6 +26,13 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 const scenario = computed(() => scenarios[scenarioIndex.value]);
 const step = computed(() => scenario.value.steps[stepIndex.value]);
 const tourPos = computed(() => scenario.value.tour.indexOf(stepIndex.value));
+function has(blocks: Piece[], type: string): boolean {
+  return blocks.some((b) => b.type === type || ("children" in b && has(b.children, type)));
+}
+const focus = computed(() => {
+  const blocks = step.value.page.blocks;
+  return has(blocks, "ask") ? "bar" : has(blocks, "chat") ? "chat" : undefined;
+});
 const hasWhy = computed(() => Boolean(step.value.why || step.value.trace));
 
 function pick(i: number) {
@@ -190,7 +197,7 @@ function cycleTheme() {
       </Transition>
     </nav>
 
-    <Phone :time="step.time" :aurora="step.aurora ?? false" :badges="step.badges">
+    <Phone :time="step.time" :aurora="step.aurora ?? false" :focus="focus" :badges="step.badges">
       <PageView :page="step.page" @go="go" />
     </Phone>
 

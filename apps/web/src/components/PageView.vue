@@ -19,7 +19,7 @@ const emit = defineEmits<{ go: [step: number] }>();
 </template>
 
 <style scoped>
-.page { position: relative; display: flex; flex-direction: column; gap: 12px; }
+.page { --bleed: 18px; position: relative; display: flex; flex-direction: column; gap: 12px; }
 .blk-enter-active { transition: opacity 0.4s var(--ease) 0.15s, filter 0.4s var(--ease) 0.15s, transform 0.4s var(--ease) 0.15s; }
 .blk-leave-active { transition: opacity 0.2s, filter 0.2s; position: absolute; width: 100%; }
 .blk-move { transition: transform 0.5s var(--ease); }
