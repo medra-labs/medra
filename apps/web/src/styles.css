@@ -81,15 +81,9 @@ main { display: flex; flex-direction: column; align-items: center; gap: 14px; he
 .whybox p { margin: 0; }
 .whybox ul { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; color: var(--muted); }
 .whybox li::before { content: "–"; margin-right: 8px; }
-.fold-enter-active { -webkit-mask-image: linear-gradient(180deg, #000 calc(var(--reveal) - 45%), transparent var(--reveal)); mask-image: linear-gradient(180deg, #000 calc(var(--reveal) - 45%), transparent var(--reveal)); animation: reveal-in 0.55s var(--ease) both; }
-.fold-leave-active { -webkit-mask-image: linear-gradient(180deg, transparent var(--reveal), #000 calc(var(--reveal) + 45%)); mask-image: linear-gradient(180deg, transparent var(--reveal), #000 calc(var(--reveal) + 45%)); animation: reveal-out 0.45s var(--ease) both; }
-@keyframes reveal-in { from { --reveal: 0%; } to { --reveal: 145%; } }
-@keyframes reveal-out { from { --reveal: -45%; } to { --reveal: 100%; } }
+.fold-enter-active, .fold-leave-active { transition: opacity 0.35s ease-in-out; }
+.fold-enter-from, .fold-leave-to { opacity: 0; }
 
-
-/* Registered so a gradient can be animated: the soft edge of every wipe. */
-@property --wipe { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
-@property --reveal { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
 
 ::view-transition-group(*) { animation-duration: 0.6s; animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1); }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.35s; }

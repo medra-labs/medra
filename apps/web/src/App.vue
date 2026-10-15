@@ -19,6 +19,7 @@ const playing = ref(false);
 const show = ref(false);
 // The screen goes dark while the menu folds and the next scenario is swapped in, then comes back.
 const blank = ref<"idle" | "cover" | "uncover">("idle");
+const fast = ref(false);
 const showWhy = ref(false);
 const menu = ref(false);
 const onCatalogue = ref(location.hash === "#catalogue");
@@ -54,14 +55,17 @@ const hasWhy = computed(() => Boolean(step.value.why || step.value.trace));
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function switchTo(i: number) {
+  // In the show the dark between scenarios is brief.
+  const quick = show.value;
+  fast.value = quick;
   blank.value = "cover";
-  await wait(620);
+  await wait(quick ? 380 : 650);
   scenarioIndex.value = i;
   stepIndex.value = 0;
   showWhy.value = false;
   await nextTick();
   blank.value = "uncover";
-  await wait(700);
+  await wait(quick ? 480 : 780);
   blank.value = "idle";
 }
 function pick(i: number) {
@@ -133,7 +137,7 @@ function tick() {
       tapTo.value = null;
       go(target);
       schedule();
-    }, 500);
+    }, 380);
   } else {
     go(target);
     schedule();
@@ -142,7 +146,7 @@ function tick() {
 function schedule() {
   clearTimeout(timer);
   if (!playing.value) return;
-  timer = setTimeout(tick, 1800 + step.value.caption.length * 20);
+  timer = setTimeout(tick, 1000 + step.value.caption.length * 13);
 }
 function startShow() {
   if (show.value) return stop();
@@ -236,7 +240,7 @@ function cycleTheme() {
       </Transition>
     </nav>
 
-    <Phone :time="step.time" :aurora="step.aurora ?? false" :blank="blank" :focus="focus" :badges="step.badges">
+    <Phone :time="step.time" :aurora="step.aurora ?? false" :blank="blank" :fast="fast" :focus="focus" :badges="step.badges">
       <PageView :page="step.page" @go="go" />
     </Phone>
 

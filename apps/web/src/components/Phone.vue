@@ -4,7 +4,7 @@ import type { App } from "@medra/contract";
 import AppLogo from "./AppLogo.vue";
 import { vt } from "../motion";
 
-const props = defineProps<{ time: string; aurora: boolean; blank?: "idle" | "cover" | "uncover"; focus?: "bar" | "chat"; badges?: Partial<Record<App, number>> }>();
+const props = defineProps<{ time: string; aurora: boolean; blank?: "idle" | "cover" | "uncover"; fast?: boolean; focus?: "bar" | "chat"; badges?: Partial<Record<App, number>> }>();
 // While you talk to it the apps step aside. A tap on the bottom edge brings them back, another sends them away.
 const apps = ref(false);
 watch(() => props.focus, () => (apps.value = false));
@@ -17,7 +17,7 @@ const dock: App[] = ["whatsapp", "gmail", "maps", "calendar"];
       <div class="aurora" :class="{ on: aurora }" aria-hidden="true"><i /><i /><i /><i /></div>
       <div class="status"><span>{{ time }}</span></div>
       <div class="body"><slot /></div>
-      <div class="blank" :class="blank" aria-hidden="true" />
+      <div class="blank" :class="[blank, { fast }]" aria-hidden="true" />
       <div class="foot" :class="[focus, { apps }]">
         <div class="tray" :style="vt && focus !== 'bar' ? { viewTransitionName: 'bar' } : undefined">Ask</div>
         <div class="dock" aria-label="Your apps stay where they are">
@@ -43,13 +43,14 @@ const dock: App[] = ["whatsapp", "gmail", "maps", "calendar"];
 .aurora i:nth-child(3) { background: var(--a3); left: 55%; top: 30%; animation: drift 19s ease-in-out infinite alternate; }
 .aurora i:nth-child(4) { background: var(--a4); left: 15%; top: 45%; animation: drift 21s ease-in-out infinite alternate-reverse; }
 @keyframes drift { to { transform: translate(14%, -12%) scale(1.15); } }
-/* A soft-edged wipe, top to bottom: the black comes down over the screen, and goes down again to reveal the next one. */
-.blank { position: absolute; inset: 0; z-index: 8; background: #000; pointer-events: none; visibility: hidden; }
-.blank.cover, .blank.uncover { visibility: visible; }
-.blank.cover { -webkit-mask-image: linear-gradient(180deg, #000 calc(var(--wipe) - 35%), transparent var(--wipe)); mask-image: linear-gradient(180deg, #000 calc(var(--wipe) - 35%), transparent var(--wipe)); animation: cover 0.6s var(--ease) both; }
-.blank.uncover { -webkit-mask-image: linear-gradient(180deg, transparent var(--wipe), #000 calc(var(--wipe) + 35%)); mask-image: linear-gradient(180deg, transparent var(--wipe), #000 calc(var(--wipe) + 35%)); animation: uncover 0.7s var(--ease) both; }
-@keyframes cover { from { --wipe: 0%; } to { --wipe: 135%; } }
-@keyframes uncover { from { --wipe: -35%; } to { --wipe: 100%; } }
+/* The classic video fade: the screen dissolves to black, and the next one dissolves in. */
+.blank { position: absolute; inset: 0; z-index: 8; background: #000; pointer-events: none; opacity: 0; visibility: hidden; }
+.blank.cover { visibility: visible; animation: fade-in 0.6s ease-in-out both; }
+.blank.uncover { visibility: visible; animation: fade-out 0.75s ease-in-out both; }
+.blank.fast.cover { animation-duration: 0.35s; }
+.blank.fast.uncover { animation-duration: 0.45s; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
 .status { display: flex; justify-content: center; padding: 14px 24px 0; font: 500 12px var(--mono); }
 .body { flex: 1; min-height: 0; padding: 14px 18px 8px; overflow-y: auto; scrollbar-width: none; }
 .body::-webkit-scrollbar { display: none; }
