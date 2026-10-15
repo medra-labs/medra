@@ -1,0 +1,80 @@
+import type { Piece } from "@medra/contract";
+
+// One example of every piece in the contract, so the catalogue can be seen and so that adding a piece
+// to the contract without an example here fails the type check.
+export const examples: { [K in Piece["type"]]: Extract<Piece, { type: K }> } = {
+  heading: { type: "heading", text: "Good morning" },
+  text: { type: "text", text: "A line of plain text. It can be muted.", muted: true },
+  stat: { type: "stat", label: "Average", value: "7.0 h", delta: "+0.3", note: "this month" },
+  badge: { type: "badge", text: "Made from a template", tone: "ok" },
+  button: { type: "button", label: "Book it" },
+  progress: { type: "progress", label: "Reading notes", value: 0.6 },
+  row: { type: "row", title: "Databases", text: "Room 4", meta: "11:30", app: "calendar" },
+  callout: { type: "callout", title: "Due tomorrow at 23:59", text: "It is not in your calendar yet.", tone: "warn", app: "moodle" },
+  choice: { type: "choice", label: "On its own", options: ["Ask first", "Act and tell me"], selected: 0 },
+  chat: {
+    type: "chat",
+    messages: [
+      { from: "other", name: "Marta", text: "Can we move the meeting?", time: "18:20" },
+      { from: "you", text: "Thursday works for me.", draft: true },
+    ],
+  },
+  route: {
+    type: "route",
+    hops: [
+      { label: "Understand", detail: "Small model on the phone", where: "local" },
+      { label: "Compare prices", detail: "Hosted model, no personal data", where: "remote" },
+    ],
+  },
+  card: { type: "card", title: "Today", children: [{ type: "row", title: "Web design", meta: "09:00" }] },
+  group: { type: "group", layout: "row", children: [{ type: "button", label: "Yes", to: 0 }, { type: "button", label: "Not now", kind: "soft", to: 0 }] },
+  hero: { type: "hero", icon: "cloud-rain", title: "Rain from 17:15", text: "Until 18:30.", scene: "rain" },
+  timeline: {
+    type: "timeline",
+    from: "16:00",
+    to: "19:00",
+    lanes: [
+      { label: "Rain", start: "17:15", end: "18:30", tone: "remote" },
+      { label: "Your walk", start: "17:05", end: "17:23", tone: "ok" },
+    ],
+  },
+  bars: { type: "bars", label: "Study hours", values: [2, 3, 3, 4, 3, 0, 0], labels: ["M", "T", "W", "T", "F", "S", "S"], highlight: 4 },
+  line: { type: "line", label: "Hours slept", values: [6.8, 7.1, 6.2, 5.9, 7.4, 7, 7.6], labels: ["1 Oct", "7 Oct"], unit: " h" },
+  table: { type: "table", columns: ["Subject", "Day", "Room"], rows: [["Databases", "Mon", "4"], ["Web design", "Tue", "12"]] },
+  tabs: { type: "tabs", options: [{ label: "Mon", selected: true }, { label: "Tue" }, { label: "Wed" }] },
+  carousel: {
+    type: "carousel",
+    items: [
+      { title: "Coastal walk", text: "2 h", meta: "free", icon: "footprints" },
+      { title: "Museum", text: "Rain on Sunday", meta: "€8", icon: "umbrella" },
+    ],
+  },
+  checklist: { type: "checklist", items: [{ text: "Joins: 20 questions", done: true }, { text: "Deploy the site" }] },
+  compare: {
+    type: "compare",
+    columns: ["Air 13", "Pro 14"],
+    rows: [
+      { label: "Price", values: ["€1,090", "€1,250"], best: 0 },
+      { label: "Battery", values: ["15 h", "18 h"], best: 1 },
+    ],
+  },
+  form: {
+    type: "form",
+    fields: [
+      { kind: "select", label: "Day", value: "Thursday" },
+      { kind: "slider", label: "Length", value: 60, min: 30, max: 120, unit: " min" },
+      { kind: "switch", label: "Remind me", on: true },
+    ],
+  },
+  ask: { type: "ask", text: "Move my study to the mornings" },
+  chips: { type: "chips", options: [{ label: "Thu 16:00", selected: true }, { label: "Fri 10:00" }, { label: "Neither" }] },
+  profile: {
+    type: "profile",
+    name: "Quizzer",
+    role: "Study help",
+    status: "working",
+    facts: [{ icon: "file-text", text: "Your notes" }, { icon: "lock", text: "Stays here" }],
+    actions: [{ icon: "user-plus", label: "Hire", primary: true }, { icon: "x", label: "Not now" }],
+  },
+  note: { type: "note", title: "Memory / study.md", lines: [{ text: "# Study" }, { text: "- Studies in the morning", changed: true }] },
+};

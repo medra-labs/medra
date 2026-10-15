@@ -3,7 +3,8 @@ import { computed, onBeforeUnmount, provide, ref, watch } from "vue";
 import type { Piece } from "@medra/contract";
 import Phone from "./components/Phone.vue";
 import PageView from "./components/PageView.vue";
-import { ChevronDown } from "@lucide/vue";
+import { ChevronDown, LayoutGrid } from "@lucide/vue";
+import Catalogue from "./components/Catalogue.vue";
 import { scenarios } from "./scenarios";
 import { icons } from "./icons";
 
@@ -16,6 +17,7 @@ const playing = ref(false);
 const show = ref(false);
 const showWhy = ref(false);
 const menu = ref(false);
+const onCatalogue = ref(location.hash === "#catalogue");
 // The button the show is about to press, so it can be seen being pressed.
 const tapTo = ref<number | null>(null);
 provide("tapTo", tapTo);
@@ -116,7 +118,13 @@ watch(playing, (on) => {
   clearTimeout(timer);
   if (on) schedule();
 });
-watch([scenarioIndex, stepIndex], () => history.replaceState(null, "", `#${scenario.value.id}/${stepIndex.value}`), { immediate: true });
+watch(
+  [scenarioIndex, stepIndex],
+  () => {
+    if (!onCatalogue.value) history.replaceState(null, "", `#${scenario.value.id}/${stepIndex.value}`);
+  },
+  { immediate: true },
+);
 
 function key(e: KeyboardEvent) {
   if (e.key === "ArrowRight") next();
@@ -127,6 +135,7 @@ function key(e: KeyboardEvent) {
   } else if (e.key === "Escape") menu.value = false;
 }
 function readHash() {
+  onCatalogue.value = location.hash === "#catalogue";
   const [id, st] = location.hash.slice(1).split("/");
   const i = scenarios.findIndex((s) => s.id === id);
   if (i < 0) return;
@@ -150,7 +159,8 @@ function cycleTheme() {
 </script>
 
 <template>
-  <main>
+  <Catalogue v-if="onCatalogue" />
+  <main v-else>
     <nav class="picker" aria-label="Scenarios">
       <button class="current" :aria-expanded="menu" @click="menu = !menu">
         <component :is="icons[scenario.icon]" :size="16" :stroke-width="1.75" />
@@ -165,6 +175,12 @@ function cycleTheme() {
               <component :is="icons[s.icon]" :size="18" :stroke-width="1.75" />
               <b>{{ s.title }}</b>
             </button>
+          </li>
+          <li>
+            <a class="entry" href="#catalogue" @click="menu = false">
+              <LayoutGrid :size="18" :stroke-width="1.75" />
+              <b>Pieces</b>
+            </a>
           </li>
           <li class="foot">
             <span>A simulation with sample data. No model runs behind it.</span>

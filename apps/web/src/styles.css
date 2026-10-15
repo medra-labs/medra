@@ -52,6 +52,8 @@ main { display: flex; flex-direction: column; align-items: center; gap: 14px; he
 .menu button { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px; color: var(--fg2); transition: background 0.3s, color 0.3s; }
 .menu button:hover { background: var(--surface); color: var(--fg); }
 .menu b { font-size: 14px; font-weight: 500; }
+.menu .entry { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; color: var(--fg2); text-decoration: none; transition: background 0.3s, color 0.3s; }
+.menu .entry:hover { background: var(--surface); color: var(--fg); }
 .menu button[aria-current="true"] { color: var(--fg); }
 
 .under { position: relative; width: 340px; max-width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
