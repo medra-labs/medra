@@ -182,10 +182,10 @@ const tapTo = inject("tapTo", ref<number | null>(null));
     </li>
   </ol>
 
-  <section v-else-if="piece.type === 'card'" class="card">
-    <h3 v-if="piece.title || piece.app"><AppLogo v-if="piece.app" :app="piece.app" />{{ piece.title }}</h3>
-    <PieceView v-for="(child, i) in piece.children" :key="child.id ?? i" :piece="child" @go="emit('go', $event)" />
-  </section>
+  <TransitionGroup v-else-if="piece.type === 'card'" name="cin" tag="section" class="card">
+    <h3 v-if="piece.title || piece.app" key="__title"><AppLogo v-if="piece.app" :app="piece.app" />{{ piece.title }}</h3>
+    <PieceView v-for="(child, i) in piece.children" :key="child.id ?? `i${i}-${child.type}`" :piece="child" @go="emit('go', $event)" />
+  </TransitionGroup>
 
   <div v-else-if="piece.type === 'group'" class="group" :class="piece.layout ?? 'column'">
     <PieceView v-for="(child, i) in piece.children" :key="child.id ?? i" :piece="child" @go="emit('go', $event)" />
@@ -210,6 +210,8 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 
 .btn { padding: 9px 16px; border-radius: 999px; font-size: 14px; font-weight: 500; transition: transform 0.2s var(--ease), opacity 0.2s; align-self: flex-start; }
 .btn.solid { background: var(--fg); color: var(--ground); }
+.btn.solid:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 82%, var(--ground)); }
+.btn.soft:hover:not(:disabled) { background: color-mix(in srgb, var(--raised) 70%, var(--fg) 10%); }
 .btn.soft { background: var(--raised); color: var(--fg); }
 .btn:disabled { opacity: 0.45; cursor: default; }
 .btn:not(:disabled):active { transform: scale(0.97); }
@@ -261,9 +263,10 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .phead { display: flex; gap: 12px; align-items: center; }
 .pactions { margin-left: auto; display: flex; gap: 6px; align-items: center; flex: none; }
 .pact { height: 34px; min-width: 34px; padding: 0 9px; border-radius: 999px; background: var(--raised); color: var(--fg2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 500; transition: background 0.3s, color 0.3s, transform 0.2s var(--ease); }
-.pact:hover:not(:disabled) { color: var(--fg); }
+.pact:hover:not(:disabled) { color: var(--fg); background: color-mix(in srgb, var(--raised) 60%, var(--fg) 12%); }
 .pact:not(:disabled):active { transform: scale(0.96); }
 .pact.primary { background: var(--fg); color: var(--ground); padding: 0 14px 0 11px; }
+.pact.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 82%, var(--ground)); color: var(--ground); }
 .pact.tap { transform: scale(0.94); box-shadow: 0 0 0 4px color-mix(in srgb, var(--fg) 18%, transparent); }
 .facts { display: flex; flex-wrap: wrap; gap: 6px 12px; }
 .fact { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--fg2); }
@@ -325,7 +328,12 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .dot.local { background: var(--local); }
 .dot.remote { background: var(--remote); }
 
-.card { background: var(--surface); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 4px; }
+.card { position: relative; background: var(--surface); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 4px; }
+.cin-enter-active { transition: opacity 0.4s var(--ease) 0.12s, transform 0.4s var(--ease) 0.12s, filter 0.4s var(--ease) 0.12s; }
+.cin-leave-active { transition: opacity 0.15s; position: absolute; left: 14px; right: 14px; }
+.cin-move { transition: transform 0.45s var(--ease); }
+.cin-enter-from { opacity: 0; transform: translateY(6px); filter: blur(4px); }
+.cin-leave-to { opacity: 0; }
 .card h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--fg2); display: flex; align-items: center; gap: 8px; }
 .card > .btn { margin-top: 6px; }
 .group { display: flex; gap: 8px; margin-top: 6px; }

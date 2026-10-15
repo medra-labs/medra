@@ -327,7 +327,7 @@
     },
     {
       "time": "09:01",
-      "caption": "The terms, only if you want to change them.",
+      "caption": "The terms open right here. Change what you want and the card closes again.",
       "why": "The defaults need no thought. Here is every value, and each can be changed later.",
       "page": {
         "type": "page",
@@ -345,7 +345,18 @@
                 "type": "profile",
                 "id": "p",
                 "name": "Quizzer",
-                "role": "Terms",
+                "role": "Hired",
+                "status": "idle",
+                "facts": [
+                  {
+                    "icon": "clock",
+                    "text": "Until 6 Nov"
+                  },
+                  {
+                    "icon": "check",
+                    "text": "Asks first"
+                  }
+                ],
                 "actions": [
                   {
                     "icon": "check",
@@ -353,11 +364,11 @@
                     "to": 1,
                     "primary": true
                   }
-                ],
-                "status": "idle"
+                ]
               },
               {
                 "type": "choice",
+                "id": "c1",
                 "label": "Hired",
                 "options": [
                   "Until 6 Nov",
@@ -367,12 +378,38 @@
               },
               {
                 "type": "choice",
+                "id": "c2",
                 "label": "On its own",
                 "options": [
                   "Ask first",
                   "Act and tell me"
                 ],
                 "selected": 0
+              }
+            ]
+          },
+          {
+            "type": "card",
+            "id": "terms",
+            "title": "Exams",
+            "children": [
+              {
+                "type": "row",
+                "title": "Databases",
+                "meta": "29 Oct",
+                "app": "calendar"
+              },
+              {
+                "type": "row",
+                "title": "Web design",
+                "meta": "3 Nov",
+                "app": "calendar"
+              },
+              {
+                "type": "row",
+                "title": "Systems",
+                "meta": "6 Nov",
+                "app": "calendar"
               }
             ]
           }
