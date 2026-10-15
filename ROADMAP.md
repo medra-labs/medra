@@ -16,7 +16,7 @@ Provisional. Nothing is scheduled. Each step should leave something that works o
 Things that will come alongside the steps, without a fixed place in the order:
 
 - **A real phone.** One to live with the app day to day, starting with one already at hand. A used Pixel only if a custom ROM gets tested. Each step can then be seen on a real device.
-- **Landing page.** One page with the question, the mockups and this roadmap.
+- **Landing page.** One page with the question, the web demo playing in a phone, and this roadmap. It reuses the demo and its scenarios, so the landing, the demo and later the app all show the same moments.
 - **Web demo.** A browser version with sample data, so anyone can try Medra without installing anything. The first version exists, with nine scenarios and no model. Next come more scenarios from real cases and logs, and a place to host it.
 - **Hero image or short clip for the README,** once something runs and there is something to show.
 - **Name and domain check** before any public launch.
