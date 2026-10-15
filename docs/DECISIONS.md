@@ -19,6 +19,8 @@
 - The backend is written in TypeScript (2026-10-15). It shares the interface-piece schema with the web client, there is no code generation step, and the agent SDKs (Claude, OpenAI, LangGraph, MCP) exist in both TypeScript and Python. Python is kept for training and converting small models, not for running the backend. Revisit if the small models turn out to need Python at runtime.
 - Models sit behind an interface and where they run is configuration (principle 8 in `VISION.md`). Small models can run on the phone, so the backend language matters less and can change.
 
+- Everything is a setting (2026-10-15). Behavior is not hardcoded: each choice is a named variable in typed config with a default the user can change. That covers autonomy as much as models, prompts and limits, so "how much does it do on its own" is a set of values and not a fixed design. Levels or presets can come later on top of those values.
+
 ## Open
 
 - Backend shape: which parts run on the phone and which on a PC or server.
@@ -29,7 +31,7 @@
 - Whether AOSP is needed at all. Decide after the launcher works, at roadmap step 8. The cheap way to try it is a ready-made ROM (GrapheneOS or LineageOS) on the test Pixel with Medra installed as a system app, before compiling anything.
 - The launcher can start in the Android Studio emulator. The test phone is needed once it should be lived with daily.
 - The component catalog and whether OUI-1 adds anything over emitting structured JSON directly.
-- Default autonomy per kind of thing the system creates. Current guess: skills act, everything else suggests.
+- The default values for autonomy per kind of thing the system creates. Current guess: skills act and tell you, everything else asks first. Agents could be framed as hiring: the system proposes one, you hire, pause or let it go.
 - A renderer in Compose later, or keep the WebView. Elastic-ui morphs are web, so the WebView comes first.
 
 ## Later
