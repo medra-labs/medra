@@ -17,6 +17,7 @@ Things that will come alongside the steps, without a fixed place in the order:
 
 - **A test phone.** A used Pixel to live with the launcher day to day. The app work starts once it is in hand, so each step can be seen on a real device.
 - **Landing page.** One page with the question, the mockups and this roadmap.
+- **Web demo.** A browser version with sample data, so anyone can try Medra without installing anything. Needed to show it to people while the real client only runs on Android.
 - **Hero image or short clip for the README,** once something runs and there is something to show.
 - **Name and domain check** before any public launch.
 - **License,** decided when the repository opens.
