@@ -111,7 +111,9 @@ const tapTo = inject("tapTo", ref<number | null>(null));
   </div>
 
   <div v-else-if="piece.type === 'hero'" class="hero" :class="piece.scene">
-    <span v-if="piece.scene === 'rain'" class="streaks" aria-hidden="true" />
+    <span v-if="piece.scene === 'rain'" class="drops" aria-hidden="true">
+      <i v-for="(x, n) in [78, 84, 89, 93, 96, 99]" :key="n" :style="{ left: x + '%', animationDelay: [0, 0.9, 0.3, 1.5, 0.6, 1.2][n] + 's', animationDuration: [2.2, 2.6, 2.0, 2.8, 2.4, 2.1][n] + 's' }" />
+    </span>
     <span class="orb" aria-hidden="true"><component :is="icons[piece.icon]" :size="30" :stroke-width="1.5" /></span>
     <span class="rtext">
       <span class="htitle">{{ piece.title }}</span>
@@ -251,17 +253,13 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .hero.rain .orb, .hero.night .orb { background: var(--raised); }
 .hero > .rtext, .hero > .orb { position: relative; }
 /* The weather is a hint inside the piece: a few faint drops, or a few faint stars. Nothing else changes. */
-.streaks {
-  position: absolute; inset: 0; pointer-events: none; opacity: 0.16;
-  background: repeating-linear-gradient(104deg, transparent 0 22px, var(--fg) 22px 23px, transparent 23px 57px);
-  background-size: 140px 200px; animation: fall 1.6s linear infinite;
-  mask-image: linear-gradient(180deg, transparent, #000 40%, transparent); -webkit-mask-image: linear-gradient(180deg, transparent, #000 40%, transparent);
-}
+.drops { position: absolute; inset: 0; pointer-events: none; }
+.drops i { position: absolute; top: -10px; width: 1.5px; height: 6px; border-radius: 1px; background: var(--fg); opacity: 0; animation: drip 2.4s linear infinite; }
+@keyframes drip { 0% { opacity: 0; transform: translateY(0); } 15% { opacity: 0.16; } 85% { opacity: 0.16; } 100% { opacity: 0; transform: translateY(130px); } }
 .hero.night::before {
   content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.22;
   background: radial-gradient(1.5px 1.5px at 93% 20%, var(--fg) 98%, transparent), radial-gradient(1px 1px at 96% 54%, var(--fg) 98%, transparent), radial-gradient(1px 1px at 90% 80%, var(--fg) 98%, transparent), radial-gradient(1.5px 1.5px at 88% 10%, var(--fg) 98%, transparent);
 }
-@keyframes fall { to { background-position: -35px 200px; } }
 .orb { width: 56px; height: 56px; flex: none; border-radius: 50%; background: var(--raised); display: grid; place-items: center; color: var(--fg); }
 .htitle { font-size: 20px; line-height: 1.25; letter-spacing: -0.01em; font-weight: 600; }
 
