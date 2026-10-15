@@ -27,6 +27,17 @@ Five sizes: 28, 20, 16, 14 and 12. Three weights: 400 to read, 500 to act, 600 t
 
 Opening takes about 0.5 s and closing about 0.3 s. Content leaves before the shape folds back. Text never scales.
 
+## How things move, on the web demo and in the app
+
+The demo is where these rules are tried first, and the Android app follows the same ones.
+
+- **One curve.** The one iOS uses for sheets and drawers, `cubic-bezier(0.32, 0.72, 0, 1)`: quick to start and a long soft landing, with no bounce.
+- **Things travel.** An element that keeps its identity moves to its new place. The bar at the bottom rises and becomes the bar you typed in. It does not disappear and a new one appear.
+- **Adjusting opens in place.** A tap to change something unfolds it inside the card and never takes you to another screen.
+- **Soft edges.** What appears or disappears wipes in with a gradient edge, top to bottom, and not with a uniform fade. Changing scenario takes the screen to black with that wipe and brings the next one in the same way.
+- **The apps step aside.** While you talk to the system the dock folds away, and a handle at the bottom brings it back, one app after another.
+- **Less motion when asked.** With `prefers-reduced-motion` the travelling and the wipes are off.
+
 ## Theming
 
 This look is the default for Medra, designed for the product. Anyone can change it through tokens (color, type, radius, motion). Third-party apps keep whatever look they have.

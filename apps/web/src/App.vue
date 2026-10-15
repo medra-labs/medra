@@ -5,6 +5,7 @@ import Phone from "./components/Phone.vue";
 import PageView from "./components/PageView.vue";
 import { ChevronDown, LayoutGrid, Moon, Sun, SunMoon } from "@lucide/vue";
 import Catalogue from "./components/Catalogue.vue";
+import Logo from "./components/Logo.vue";
 import { scenarios } from "./scenarios";
 import { icons } from "./icons";
 import { morph } from "./motion";
@@ -17,7 +18,7 @@ const stepIndex = ref(Math.min(Number(wantStep) || 0, scenarios[startAt].steps.l
 const playing = ref(false);
 const show = ref(false);
 // The screen goes dark while the menu folds and the next scenario is swapped in, then comes back.
-const off = ref(false);
+const blank = ref<"idle" | "cover" | "uncover">("idle");
 const showWhy = ref(false);
 const menu = ref(false);
 const onCatalogue = ref(location.hash === "#catalogue");
@@ -53,14 +54,15 @@ const hasWhy = computed(() => Boolean(step.value.why || step.value.trace));
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function switchTo(i: number) {
-  off.value = true;
-  await wait(340);
+  blank.value = "cover";
+  await wait(620);
   scenarioIndex.value = i;
   stepIndex.value = 0;
   showWhy.value = false;
   await nextTick();
-  await wait(80);
-  off.value = false;
+  blank.value = "uncover";
+  await wait(700);
+  blank.value = "idle";
 }
 function pick(i: number) {
   menu.value = false;
@@ -202,6 +204,7 @@ function cycleTheme() {
 <template>
   <Catalogue v-if="onCatalogue" />
   <main v-else>
+    <a class="brand" href="#" aria-label="Medra"><Logo /></a>
     <nav class="picker" aria-label="Scenarios">
       <button class="current" :aria-expanded="menu" @click="menu = !menu">
         <component :is="icons[scenario.icon]" :size="16" :stroke-width="1.75" />
@@ -233,7 +236,7 @@ function cycleTheme() {
       </Transition>
     </nav>
 
-    <Phone :time="step.time" :aurora="step.aurora ?? false" :off="off" :focus="focus" :badges="step.badges">
+    <Phone :time="step.time" :aurora="step.aurora ?? false" :blank="blank" :focus="focus" :badges="step.badges">
       <PageView :page="step.page" @go="go" />
     </Phone>
 
