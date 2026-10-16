@@ -72,8 +72,6 @@ section { margin-top: 56px; }
 .ramp { display: flex; gap: 8px; }
 .ramp i { flex: 1; height: 56px; border-radius: 14px; }
 .scale { height: 8px; border-radius: 4px; background: linear-gradient(in oklab 90deg, var(--s1), var(--s2), var(--s3), var(--s4)); }
-.state { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--raised); font-size: 14px; }
-.state i { width: 8px; height: 8px; border-radius: 50%; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .type .d { font-size: 28px; line-height: 1.15; letter-spacing: -.02em; font-weight: 600; }
 .type .t { font-size: 20px; line-height: 1.25; letter-spacing: -.01em; font-weight: 600; }
@@ -84,8 +82,6 @@ section { margin-top: 56px; }
 .agent { display: flex; align-items: center; gap: 12px; }
 .av { width: 48px; height: 48px; background: var(--raised); display: grid; place-items: center; color: var(--fg2); flex: none; }
 .av svg { width: 20px; height: 20px; }
-.av.on { box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--logo-a) 55%, transparent); color: var(--logo-a); animation: breathe 3.2s ease-in-out infinite; }
-@keyframes breathe { 50% { transform: scale(1.06); } }
 .pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--raised); font-size: 14px; }
 .pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--logo-a); }
 .aurora { position: relative; overflow: hidden; border-radius: 18px; min-height: 120px; background: var(--raised); display: grid; place-items: end start; padding: 14px 16px; font-size: 14px; color: var(--fg2); }
@@ -130,7 +126,7 @@ section { margin-top: 56px; }
 .demo.ghost { background: var(--raised); }
 .demo.ghost .mark { opacity: 1; }
 .xs { width: 22px; height: 22px; flex: none; }
-@media (prefers-reduced-motion: reduce) { .av.on, .aurora::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .aurora::before { animation: none; } }
 </style>
 </head>
 <body>
@@ -147,6 +143,8 @@ section { margin-top: 56px; }
     <symbol id="i-cal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 2v4M8 2v4M3 10h18"/><path d="M21 12.3V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6.3"/><circle cx="18" cy="18" r="4"/><path d="M18 16.5V18l1 .6"/></g></symbol>
     <symbol id="i-plane" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2Z"/></g></symbol>
     <symbol id="i-cap" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 10.9a1 1 0 0 0 0-1.8L12.8 5.2a2 2 0 0 0-1.6 0L2.6 9.1a1 1 0 0 0 0 1.8l8.6 3.9a2 2 0 0 0 1.6 0Z"/><path d="M22 10v6M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></g></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></g></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></g></symbol>
   </defs>
 </svg>
 
@@ -196,7 +194,6 @@ section { margin-top: 56px; }
     </div>
     <div class="grid g2" style="margin-top:16px">
       <div class="tile"><div class="cap"><b>Where violet shows up</b><span>Each one has an agent behind it</span></div>
-        <div class="agent"><span class="av on" style="border-radius:50% 50% 50% 50% / 55% 55% 45% 45%"><svg><use href="#i-sparkles" /></svg></span><div class="cap"><b>The ring</b><span>Around an agent that is working</span></div></div>
         <div class="pill"><i></i>Planner is moving two blocks</div>
         <div class="aurora">The aurora, while something runs in the background</div>
       </div>
@@ -206,10 +203,7 @@ section { margin-top: 56px; }
       </div>
     </div>
     <div class="grid g2" style="margin-top:16px">
-      <div class="tile"><div class="cap"><b>State colours</b><span>They keep their own meaning and are not part of the brand.</span></div>
-        <div class="row"><span class="state"><i style="background:var(--ok)"></i>Ok</span><span class="state"><i style="background:var(--warn)"></i>Warning</span><span class="state"><i style="background:var(--danger)"></i>Danger</span><span class="state"><i style="background:var(--local)"></i>On the phone</span><span class="state"><i style="background:var(--remote)"></i>Remote</span></div>
-      </div>
-      <div class="tile"><div class="cap"><b>Better or worse</b><span>One scale for any measure: coral to sage-emerald.</span></div>
+      <div class="tile" style="grid-column:1/-1"><div class="cap"><b>Better or worse</b><span>One scale for any measure: coral to sage-emerald.</span></div>
         <div class="scale"></div><div class="row meta" style="justify-content:space-between"><span>worse</span><span>better</span></div>
       </div>
     </div>
@@ -236,12 +230,14 @@ section { margin-top: 56px; }
   </section>
 
   <section id="agents">
-    <div class="head"><h2>Agents</h2><p class="lead">Every agent gets its own soft shape, always the same one, and an icon. The shapes echo the logo.</p></div>
-    <div class="grid g4">
-      <div class="tile"><div class="agent"><span class="av" style="border-radius:50% 50% 50% 50% / 55% 55% 45% 45%"><svg><use href="#i-sparkles" /></svg></span><div class="cap"><b>Medra</b><span>General agent</span></div></div></div>
-      <div class="tile"><div class="agent"><span class="av" style="border-radius:58% 42% 52% 48% / 50% 58% 42% 50%"><svg><use href="#i-cal" /></svg></span><div class="cap"><b>Planner</b><span>Helper</span></div></div></div>
-      <div class="tile"><div class="agent"><span class="av" style="border-radius:46% 54% 44% 56% / 52% 46% 54% 48%"><svg><use href="#i-plane" /></svg></span><div class="cap"><b>Travel</b><span>Helper</span></div></div></div>
-      <div class="tile"><div class="agent"><span class="av" style="border-radius:52% 48% 58% 42% / 44% 54% 46% 56%"><svg><use href="#i-cap" /></svg></span><div class="cap"><b>Quizzer</b><span>Study help</span></div></div></div>
+    <div class="head"><h2>Agents</h2><p class="lead">Every agent is a circle with an icon of what it is: a planner, a painter, a writer.</p></div>
+    <div class="grid g3">
+      <div class="tile"><div class="agent"><span class="av" style="border-radius:50%"><svg><use href="#i-sparkles" /></svg></span><div class="cap"><b>Medra</b><span>General agent</span></div></div></div>
+      <div class="tile"><div class="agent"><span class="av" style="border-radius:50%"><svg><use href="#i-cal" /></svg></span><div class="cap"><b>Planner</b><span>Plans your week</span></div></div></div>
+      <div class="tile"><div class="agent"><span class="av" style="border-radius:50%"><svg><use href="#i-plane" /></svg></span><div class="cap"><b>Travel</b><span>Trips and bookings</span></div></div></div>
+      <div class="tile"><div class="agent"><span class="av" style="border-radius:50%"><svg><use href="#i-cap" /></svg></span><div class="cap"><b>Quizzer</b><span>Study help</span></div></div></div>
+      <div class="tile"><div class="agent"><span class="av" style="border-radius:50%"><svg><use href="#i-palette" /></svg></span><div class="cap"><b>Painter</b><span>Pictures and colour</span></div></div></div>
+      <div class="tile"><div class="agent"><span class="av" style="border-radius:50%"><svg><use href="#i-pen" /></svg></span><div class="cap"><b>Writer</b><span>Drafts and edits</span></div></div></div>
     </div>
   </section>
 
