@@ -100,7 +100,13 @@ main { display: flex; flex-direction: column; align-items: center; gap: 14px; he
   * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
 
-/* A page made from a tap rises over the conversation, and goes back down a little faster. */
+/* A page made from a tap rises over the conversation, and goes back down a little faster. Without view
+   transitions the same movement is a plain CSS one. */
 .sheet-enter-active { transition: transform 0.55s var(--ease); }
 .sheet-leave-active { transition: transform 0.32s var(--ease); }
 .sheet-enter-from, .sheet-leave-to { transform: translateY(105%); }
+@keyframes sheet-up { from { transform: translateY(100%); } }
+@keyframes sheet-down { to { transform: translateY(100%); } }
+::view-transition-group(sheet) { animation-duration: 0.55s; }
+::view-transition-new(sheet) { animation: sheet-up 0.55s cubic-bezier(0.32, 0.72, 0, 1) both; mix-blend-mode: normal; }
+::view-transition-old(sheet) { animation: sheet-down 0.32s cubic-bezier(0.32, 0.72, 0, 1) both; mix-blend-mode: normal; }

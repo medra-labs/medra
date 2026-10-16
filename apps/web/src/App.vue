@@ -10,7 +10,7 @@ import Landing from "./components/Landing.vue";
 import Logo from "./components/Logo.vue";
 import { scenarios } from "./scenarios";
 import { icons } from "./icons";
-import { morph } from "./motion";
+import { morph, vt } from "./motion";
 
 // A link opens a scenario and a step: /#rain/1
 const [wantId, wantStep] = location.hash.slice(1).split("/");
@@ -93,8 +93,15 @@ function open(i: number) {
 }
 // A new answer opens at its first line, with the person's message just above it. The thread keeps room at its
 // end so a short answer can sit at the top too. A list opens at the top.
+const phoneBody = () => document.querySelector<HTMLElement>(".phone .body");
+function threadTop(body: HTMLElement) {
+  const mine = body.querySelectorAll<HTMLElement>(".line.you");
+  const last = mine[mine.length - 1];
+  const top = last ? last.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop : body.scrollHeight;
+  return Math.max(0, top - 58);
+}
 function settle() {
-  const body = document.querySelector<HTMLElement>(".phone .body");
+  const body = phoneBody();
   if (!body) return;
   if (focus.value !== "chat") {
     body.style.paddingBottom = "";
@@ -102,10 +109,18 @@ function settle() {
     return;
   }
   body.style.paddingBottom = `${Math.round(body.clientHeight * 0.7)}px`;
-  const mine = body.querySelectorAll<HTMLElement>(".line.you");
-  const last = mine[mine.length - 1];
-  const top = last ? last.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop : body.scrollHeight;
-  body.scrollTo({ top: Math.max(0, top - 58) });
+  body.scrollTo({ top: threadTop(body) });
+}
+// A new message first lands in view, well down the screen, and then the thread glides up to put it at the top.
+function lead() {
+  const body = phoneBody();
+  if (!body) return;
+  body.style.paddingBottom = `${Math.round(body.clientHeight * 0.7)}px`;
+  body.scrollTop = Math.max(body.scrollTop, threadTop(body) - body.clientHeight * 0.55);
+}
+function glide() {
+  const body = phoneBody();
+  if (body) body.scrollTo({ top: threadTop(body), behavior: calm ? "auto" : "smooth" });
 }
 // A link into the middle of a conversation opens at its newest message.
 onMounted(() => nextTick(settle));
@@ -142,17 +157,25 @@ async function go(i: number, how: "typed" | "tapped" = "typed") {
     const inChat = focus.value === "chat" && step.value.page.blocks.some((b) => b.type === "profile" && b.back !== undefined);
     if (turn && how === "typed" && inChat && !calm) await typeIn(turn.text);
     if (turn) sendBlock.value = turn.id;
+    let finished: Promise<void> = Promise.resolve();
+    let changed = false;
     await new Promise<void>((resolve) => {
-      morph(async () => {
+      finished = morph(async () => {
         composer.text = "";
         composer.sending = false;
         const before = step.value.page.blocks.map((b) => b.id).join();
         stepIndex.value = i;
         await nextTick();
-        if (step.value.page.blocks.map((b) => b.id).join() !== before) settle();
+        changed = step.value.page.blocks.map((b) => b.id).join() !== before;
+        if (changed && turn) lead();
+        else if (changed) settle();
         resolve();
       });
     });
+    if (turn && changed) {
+      await finished;
+      glide();
+    }
   } finally {
     sendBlock.value = null;
     busy = false;
@@ -321,7 +344,7 @@ function toggleTheme() {
     <Phone :time="step.time" :aurora="step.aurora ?? false" :blank="blank" :fast="fast" :focus="focus" :badges="step.badges" :composer="composer">
       <PageView :page="step.page" @go="(i: number) => go(i, 'tapped')" />
       <template #overlay>
-        <Transition name="sheet">
+        <Transition name="sheet" :css="!vt">
           <SheetView v-if="step.sheet" :key="stepIndex" :sheet="step.sheet" @go="(i: number) => go(i, 'tapped')" />
         </Transition>
       </template>

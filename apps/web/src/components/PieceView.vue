@@ -45,6 +45,15 @@ function scaleColor(t: number) {
 }
 const RING = 2 * Math.PI * 48;
 const emit = defineEmits<{ go: [step: number] }>();
+// A photo card that is tapped lends its photo to the page that opens, which grows from it.
+function tapCard(e: MouseEvent, to: number, photo: boolean) {
+  const el = (e.currentTarget as HTMLElement).querySelector<HTMLElement>(".cphoto");
+  if (photo && vt && el) {
+    el.style.viewTransitionName = "sheetphoto";
+    setTimeout(() => (el.style.viewTransitionName = ""), 900);
+  }
+  emit("go", to);
+}
 // A suggestion that is tapped becomes the message that is sent: the row travels up into the thread.
 function tapRow(e: MouseEvent, to: number, travels: boolean) {
   const el = e.currentTarget as HTMLElement;
@@ -219,7 +228,7 @@ const tapTo = inject("tapTo", ref<number | null>(null));
       :key="item.title"
       class="citem"
       :class="{ photo: item.photo, on: item.selected, tap: tapTo === item.to && item.to !== undefined }"
-      @click="item.to !== undefined && emit('go', item.to)"
+      @click="item.to !== undefined && tapCard($event, item.to, !!item.photo)"
     >
       <span v-if="item.photo" class="cphoto" :style="{ backgroundImage: `url(${photoUrl(item.photo)})` }"><Check v-if="item.selected" :size="14" :stroke-width="2.6" class="ctick" /></span>
       <component :is="icons[item.icon]" v-else-if="item.icon" :size="18" :stroke-width="1.6" class="cicon" />

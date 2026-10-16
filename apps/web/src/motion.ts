@@ -7,7 +7,11 @@ export const vt =
   !new URLSearchParams(location.search).has("novt") &&
   !matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function morph(change: () => Promise<void> | void) {
-  if (!vt) return void change();
-  (document as Document & { startViewTransition: (cb: () => Promise<void> | void) => unknown }).startViewTransition(change);
+export function morph(change: () => Promise<void> | void): Promise<void> {
+  if (!vt) {
+    void change();
+    return Promise.resolve();
+  }
+  const transition = (document as Document & { startViewTransition: (cb: () => Promise<void> | void) => { finished: Promise<void> } }).startViewTransition(change);
+  return transition.finished.catch(() => {});
 }
