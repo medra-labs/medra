@@ -677,8 +677,8 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .rphoto { width: 44px; height: 44px; flex: none; border-radius: 14px; background: var(--surface) center / cover no-repeat; }
 .photo { border-radius: 20px; background: var(--raised) center / cover no-repeat; }
 .photo { position: relative; overflow: hidden; }
-.pcap { position: absolute; inset: auto 0 0; display: flex; flex-direction: column; gap: 2px; padding: 44px 16px 14px; color: #fff; background: linear-gradient(to top, rgb(0 0 0 / 0.66), transparent); pointer-events: none; }
-.pcap.top { inset: 10px auto auto 10px; padding: 8px 14px 9px; border-radius: 16px; background: rgb(16 18 20 / 0.62); backdrop-filter: blur(10px); }
+.pcap { position: absolute; inset: auto 10px 10px 10px; display: flex; flex-direction: column; gap: 2px; padding: 10px 14px 11px; border-radius: 16px; color: #fff; background: rgb(16 18 20 / 0.55); backdrop-filter: blur(10px); pointer-events: none; }
+.pcap.top { inset: 10px auto auto 10px; }
 .pcap.top b { font-size: 16px; }
 .pcap.top em { font-size: 12px; }
 .pcap b { font-size: 20px; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; }
@@ -721,16 +721,16 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .thread.working .tavatar { animation: breathe 3.2s ease-in-out infinite; box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--logo-a) 55%, transparent); color: var(--logo-a); }
 .tbody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .tline { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
-.ttitle { font-size: 16px; font-weight: 500; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ttitle { font-size: 16px; font-weight: 500; line-height: 1.25; white-space: nowrap; overflow: hidden; mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
 .thread.unread .ttitle { font-weight: 600; }
 .ttime { flex: none; font-variant-numeric: tabular-nums; }
-.tprev { font-size: 14px; line-height: 1.3; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tprev { font-size: 14px; line-height: 1.3; color: var(--muted); white-space: nowrap; overflow: hidden; mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
 .tprev em { font-style: normal; color: var(--fg2); margin-right: 6px; }
 .thread.working .tprev { color: var(--logo-a); }
 .tbadge { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--fill); color: var(--fill-ink); font-size: 12px; font-weight: 600; display: grid; place-items: center; box-sizing: border-box; }
 .metric { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 18px 16px 14px; border-radius: 24px; background: var(--surface); }
 .mval2 { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; }
-.mval2 b { font-size: 44px; line-height: 1; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.mval2 b { font-size: 28px; line-height: 1; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .mval2 span { font-size: 20px; color: var(--fg2); }
 .mnote { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--fg2); }
 .mnote i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
