@@ -39,6 +39,7 @@
 - The agent's offers live in the conversation (2026-10-16). A skill from a habit, a mini-app made from a template and a connection are offered as a card at the end of the answer they come from, with "Make it" and "Not now". They are the same offers the demo already showed on their own screens, now where the person is talking. An offer that is turned down is not repeated unless the person asks.
 
 - Agent avatars are circles (2026-10-17). They were soft shapes, a different one for each agent. A plain circle with the icon inside reads better and is not odd-looking. Soft shapes stay for the logo only. The ring around an agent and state badges are not used in the brand pieces.
+- The launcher is the one in the web demo, and where it sits is a setting (2026-10-17). The first screen is the one the demo shows: a greeting with what matters now, the ask bar and the apps underneath. Whether Medra acts as the home screen or stays one app among the others is a setting, and so is whether the apps are shown inside it or left out. Nothing about it is fixed, as with the rest of Medra.
 
 ## Open
 
