@@ -35,7 +35,7 @@ An agent working on the Android app uses the `android` CLI instead of Android St
 
 ## What was checked
 
-On Fedora 44 with Java 25: the emulator boots, the CLI takes a screenshot of it, and a project made with `android create` builds with `./gradlew assembleDebug`. Not checked yet: installing and running an app on the emulator with `android run`, the exact selector syntax of `android input`, and Compose previews.
+On Fedora 44 with Java 25: the emulator boots, the CLI takes a screenshot of it, and `apps/android` builds with `./gradlew assembleDebug`, installs with `android run --apks=app/build/outputs/apk/debug/app-debug.apk` and opens on the emulator. Not checked yet: the exact selector syntax of `android input` and Compose previews.
 
 ## Why no Docker
 

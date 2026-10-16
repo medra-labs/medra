@@ -4,7 +4,7 @@
 
 | Path | Purpose |
 | --- | --- |
-| `apps/android` | The Android launcher (Kotlin, Compose, Gradle). Empty for now. |
+| `apps/android` | The Android launcher (Kotlin, Compose, Gradle). A bare Compose project that builds and runs in the emulator, with nothing of Medra in it yet. Set up in `docs/ANDROID.md`. |
 | `apps/web` | The landing page and the web demo: a phone simulated in the browser, with scripted scenarios. |
 | `packages/contract` | The catalogue of interface pieces and the scenarios that exercise it, with its JSON Schema. |
 | `services` | Agent backend (Python). Empty for now. |
