@@ -1,5 +1,5 @@
 // Draws hero.png from hero.html and the screens in shots/. The screens are 3x captures of the web demo phone
-// (pnpm demo, then ?novt at 900x800 on #conversations/1, #rain/1, #hire/2, #miniapp/1 and #connections/1).
+// (pnpm demo, then ?novt at 900x800 on #conversations/1, #rain/1, #hire/2 and #connections/1).
 // Needs a Chromium-based browser (set BROWSER, default brave-browser).
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
