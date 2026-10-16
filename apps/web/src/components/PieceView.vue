@@ -55,6 +55,17 @@ function tapRow(e: MouseEvent, to: number, travels: boolean) {
   emit("go", to);
 }
 const tapTo = inject("tapTo", ref<number | null>(null));
+// A line fades at its end only when it runs past its room. One that fits keeps every letter.
+function checkFade(el: HTMLElement) {
+  el.classList.toggle("cut", el.scrollWidth > el.clientWidth + 1);
+}
+const vFade = {
+  mounted(el: HTMLElement) {
+    checkFade(el);
+    document.fonts?.ready.then(() => checkFade(el));
+  },
+  updated: checkFade,
+};
 </script>
 
 <template>
@@ -350,8 +361,8 @@ const tapTo = inject("tapTo", ref<number | null>(null));
     >
       <span class="avatar tavatar" aria-hidden="true"><component :is="icons[th.icon]" :size="20" :stroke-width="1.7" /></span>
       <span class="tbody">
-        <span class="tline"><b class="ttitle">{{ th.title }}</b><span class="meta ttime">{{ th.time }}</span></span>
-        <span class="tline"><span class="tprev"><em>{{ th.agent }}</em>{{ th.text }}</span><span v-if="th.unread" class="tbadge">{{ th.unread }}</span></span>
+        <span class="tline"><b v-fade class="ttitle">{{ th.title }}</b><span class="meta ttime">{{ th.time }}</span></span>
+        <span class="tline"><span v-fade class="tprev"><em>{{ th.agent }}</em>{{ th.text }}</span><span v-if="th.unread" class="tbadge">{{ th.unread }}</span></span>
       </span>
     </component>
   </div>
@@ -710,10 +721,11 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .thread.working .tavatar { animation: breathe 3.2s ease-in-out infinite; box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--logo-a) 55%, transparent); color: var(--logo-a); }
 .tbody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .tline { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
-.ttitle { font-size: 16px; font-weight: 500; line-height: 1.25; white-space: nowrap; overflow: hidden; mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+.ttitle { font-size: 16px; font-weight: 500; line-height: 1.25; white-space: nowrap; overflow: hidden; }
 .thread.unread .ttitle { font-weight: 600; }
 .ttime { flex: none; font-variant-numeric: tabular-nums; }
-.tprev { font-size: 14px; line-height: 1.3; color: var(--muted); white-space: nowrap; overflow: hidden; mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+.tprev { font-size: 14px; line-height: 1.3; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.cut { mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
 .tprev em { font-style: normal; color: var(--fg2); margin-right: 6px; }
 .thread.working .tprev { color: var(--logo-a); }
 .tbadge { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--fill); color: var(--fill-ink); font-size: 12px; font-weight: 600; display: grid; place-items: center; box-sizing: border-box; }
