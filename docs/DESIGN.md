@@ -63,6 +63,7 @@ A generated screen is something to look at before it is something to read. Text 
 - A reply is text, a screen made for the request, or both. A screen sits between two stretches of text, and the text around it stays text.
 - What you tap inside a screen changes that screen where it is. A film, a place or a glove opens a full page, made when you tap it.
 - No button asks whether to continue. The person answers by writing.
+- A message is written in the bar and sent, and it travels up into the thread. A suggestion that is tapped becomes the message and travels the same way. Then a line of status shows, the agent's text arrives a word at a time, and the pieces come into focus one after another.
 - The bar is a text field with the microphone inside it. The suggestions under an answer ("What's next?") can be turned off.
 
 ## Type
