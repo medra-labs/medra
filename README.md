@@ -11,7 +11,7 @@
   <p><a href="docs/VISION.md">Docs</a> · <a href="README.es.md">Español</a></p>
 </div>
 
-<img src="assets/readme/hero.png" alt="The question, and four screens of the web demo: conversations, rain, a deadline and connections" width="100%">
+<img src="assets/readme/hero.png" alt="Four screens of the web demo: conversations, rain, a deadline and connections" width="100%">
 
 ## What is Medra?
 

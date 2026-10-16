@@ -5,5 +5,5 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
-execFileSync(process.env.BROWSER ?? "brave-browser", ["--headless=new", "--disable-gpu", "--hide-scrollbars", "--allow-file-access-from-files", "--virtual-time-budget=5000", "--window-size=2400,1200", `--screenshot=${here("hero.png")}`, `file://${here("hero.html")}`], { stdio: "ignore" });
+execFileSync(process.env.BROWSER ?? "brave-browser", ["--headless=new", "--disable-gpu", "--hide-scrollbars", "--allow-file-access-from-files", "--virtual-time-budget=5000", "--window-size=2400,900", `--screenshot=${here("hero.png")}`, `file://${here("hero.html")}`], { stdio: "ignore" });
 console.log("wrote hero.png");
