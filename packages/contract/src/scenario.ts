@@ -14,6 +14,8 @@ export const Step = z.object({
   // Unread counts on the apps in the dock: the apps are still there, and Medra can point at them.
   badges: z.partialRecord(App, z.number().int().positive()).optional(),
   page: Page,
+  // A page made when something is tapped. It rises over the page and closes back to the step it names.
+  sheet: z.object({ close: z.number().int().nonnegative(), blocks: Page.shape.blocks.min(1) }).optional(),
 });
 export type Step = z.infer<typeof Step>;
 
@@ -41,10 +43,9 @@ function* pieces(list: Page["blocks"]): Generator<Page["blocks"][number]> {
 export function checkScenario(s: Scenario): string[] {
   const problems: string[] = [];
   const last = s.steps.length - 1;
-  for (const t of s.tour) if (t > last) problems.push(`tour points to step ${t}, there are ${s.steps.length}`);
-  s.steps.forEach((step, i) => {
+  const checkBlocks = (i: number, blocks: Page["blocks"]) => {
     const seen = new Set<string>();
-    for (const p of pieces(step.page.blocks)) {
+    for (const p of pieces(blocks)) {
       if (p.id) {
         if (seen.has(p.id)) problems.push(`step ${i}: id "${p.id}" appears twice`);
         seen.add(p.id);
@@ -53,20 +54,28 @@ export function checkScenario(s: Scenario): string[] {
       if (p.type === "compare" && p.rows.some((r) => r.values.length !== p.columns.length)) problems.push(`step ${i}: a compare row does not match its ${p.columns.length} columns`);
       if (p.type === "line" && p.labels && p.labels.length !== 2) problems.push(`step ${i}: a line takes two labels, its start and its end`);
       if (p.type === "bars" && p.labels && p.labels.length !== p.values.length) problems.push(`step ${i}: bars has ${p.values.length} values and ${p.labels.length} labels`);
+      if (p.type === "bars" && p.scores && p.scores.length !== p.values.length) problems.push(`step ${i}: bars has ${p.values.length} values and ${p.scores.length} scores`);
+      if (p.type === "meter" && p.rows.some((r) => r.items.some((x) => x.value > r.max))) problems.push(`step ${i}: a meter value is above its max`);
+      if ((p.type === "days" || p.type === "slots" || p.type === "map") && p.selected !== undefined) {
+        const n = p.type === "map" ? p.pins.length : p.items.length;
+        if (p.selected >= n) problems.push(`step ${i}: ${p.type} selects ${p.selected}, there are ${n}`);
+      }
       const targets: (number | undefined)[] = [(p as { to?: number }).to];
       if (p.type === "profile") targets.push(p.back, ...(p.actions ?? []).map((a) => a.to));
       if (p.type === "chips" || p.type === "tabs") targets.push(...p.options.map((o) => o.to));
       if (p.type === "days" || p.type === "slots" || p.type === "carousel") targets.push(...p.items.map((o) => o.to));
       if (p.type === "map") targets.push(...p.pins.map((o) => o.to));
-      if ((p.type === "days" || p.type === "slots" || p.type === "map") && p.selected !== undefined) {
-        const n = p.type === "map" ? p.pins.length : p.items.length;
-        if (p.selected >= n) problems.push(`step ${i}: ${p.type} selects ${p.selected}, there are ${n}`);
-      }
-      if (p.type === "bars" && p.scores && p.scores.length !== p.values.length) problems.push(`step ${i}: bars has ${p.values.length} values and ${p.scores.length} scores`);
-      if (p.type === "meter" && p.rows.some((r) => r.items.some((x) => x.value > r.max))) problems.push(`step ${i}: a meter value is above its max`);
       for (const target of targets) {
         if (target !== undefined && target > last) problems.push(`step ${i}: a piece jumps to step ${target}, there are ${s.steps.length}`);
       }
+    }
+  };
+  for (const t of s.tour) if (t > last) problems.push(`tour points to step ${t}, there are ${s.steps.length}`);
+  s.steps.forEach((step, i) => {
+    checkBlocks(i, step.page.blocks);
+    if (step.sheet) {
+      checkBlocks(i, step.sheet.blocks);
+      if (step.sheet.close > last) problems.push(`step ${i}: the sheet closes to step ${step.sheet.close}, there are ${s.steps.length}`);
     }
   });
   return problems;

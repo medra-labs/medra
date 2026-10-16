@@ -152,22 +152,26 @@
               {
                 "title": "Last Light",
                 "text": "2026 · Sci-fi · ★ 8.1",
-                "photo": "film0"
+                "photo": "film0",
+                "to": 11
               },
               {
                 "title": "The Quiet Orbit",
                 "text": "2025 · Drama · ★ 7.6",
-                "photo": "film1"
+                "photo": "film1",
+                "to": 12
               },
               {
                 "title": "Salt Road",
                 "text": "2026 · Thriller · ★ 7.9",
-                "photo": "film2"
+                "photo": "film2",
+                "to": 13
               },
               {
                 "title": "Paper Tigers",
                 "text": "2024 · Comedy · ★ 7.2",
-                "photo": "film3"
+                "photo": "film3",
+                "to": 14
               }
             ]
           },
@@ -324,17 +328,20 @@
               {
                 "title": "Training 12 oz",
                 "text": "Padded · €45",
-                "photo": "glove0"
+                "photo": "glove0",
+                "to": 15
               },
               {
                 "title": "All-round 14 oz",
                 "text": "Wrist support · €60",
-                "photo": "glove1"
+                "photo": "glove1",
+                "to": 16
               },
               {
                 "title": "Bag gloves",
                 "text": "Light · €30",
-                "photo": "glove2"
+                "photo": "glove2",
+                "to": 17
               }
             ]
           },
@@ -1065,17 +1072,20 @@
                 "title": "Miyake",
                 "text": "4.7 · $$$$ · 1.1 km",
                 "photo": "sushi",
-                "selected": true
+                "selected": true,
+                "to": 18
               },
               {
                 "title": "Nori Bar",
                 "text": "4.5 · $$ · 600 m",
-                "photo": "room"
+                "photo": "room",
+                "to": 19
               },
               {
                 "title": "Hana",
                 "text": "4.6 · $$$ · 1.8 km",
-                "photo": "sushi2"
+                "photo": "sushi2",
+                "to": 20
               }
             ]
           },
@@ -3425,6 +3435,2527 @@
                     "done": true
                   }
                 ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:00",
+      "caption": "Tap a film and a page is made for it: a photo from edge to edge, the story and where to watch.",
+      "why": "A page the agent makes when you tap, from the same catalogue of pieces. Close it and you are back in the answer.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Medra",
+            "role": "General agent",
+            "icon": "sparkles",
+            "small": true,
+            "status": "idle",
+            "back": 0
+          },
+          {
+            "type": "chat",
+            "id": "u1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Find me something to watch tonight"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a1",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Here are four that fit tonight."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t1p",
+            "name": "cinema"
+          },
+          {
+            "type": "heading",
+            "id": "t1h",
+            "text": "Four films for tonight",
+            "level": 2,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "t1s",
+            "text": "From what you rated high",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "carousel",
+            "id": "c1",
+            "items": [
+              {
+                "title": "Last Light",
+                "text": "2026 · Sci-fi · ★ 8.1",
+                "photo": "film0",
+                "selected": true
+              },
+              {
+                "title": "The Quiet Orbit",
+                "text": "2025 · Drama · ★ 7.6",
+                "photo": "film1"
+              },
+              {
+                "title": "Salt Road",
+                "text": "2026 · Thriller · ★ 7.9",
+                "photo": "film2"
+              },
+              {
+                "title": "Paper Tigers",
+                "text": "2024 · Comedy · ★ 7.2",
+                "photo": "film3"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "nh_1",
+            "text": "What's next?",
+            "center": true
+          },
+          {
+            "type": "row",
+            "id": "nx0_1",
+            "title": "Which gloves should I buy?",
+            "photo": "glove1",
+            "to": 2
+          },
+          {
+            "type": "row",
+            "id": "nx1_1",
+            "title": "Plan my week around training",
+            "photo": "night",
+            "to": 3
+          }
+        ]
+      },
+      "sheet": {
+        "close": 1,
+        "blocks": [
+          {
+            "type": "photo",
+            "id": "hp",
+            "name": "film0",
+            "ratio": "cover"
+          },
+          {
+            "type": "heading",
+            "id": "ht",
+            "text": "Last Light",
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "hm",
+            "text": "2026 · Sci-fi · 2 h 05 · ★ 8.1",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "hs",
+            "text": "A lighthouse keeper on a dying station sees the sun flicker, and has one night to decide who to call."
+          },
+          {
+            "type": "text",
+            "id": "hw",
+            "text": "Where to watch",
+            "muted": true
+          },
+          {
+            "type": "row",
+            "id": "hr0",
+            "title": "Streaming A",
+            "meta": "Included"
+          },
+          {
+            "type": "row",
+            "id": "hr1",
+            "title": "Streaming B",
+            "meta": "€3.99"
+          },
+          {
+            "type": "group",
+            "id": "hb",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Remind me on Friday",
+                "to": 1
+              },
+              {
+                "type": "button",
+                "label": "Not for me",
+                "kind": "soft",
+                "to": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:00",
+      "caption": "Tap a film and a page is made for it: a photo from edge to edge, the story and where to watch.",
+      "why": "A page the agent makes when you tap, from the same catalogue of pieces. Close it and you are back in the answer.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Medra",
+            "role": "General agent",
+            "icon": "sparkles",
+            "small": true,
+            "status": "idle",
+            "back": 0
+          },
+          {
+            "type": "chat",
+            "id": "u1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Find me something to watch tonight"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a1",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Here are four that fit tonight."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t1p",
+            "name": "cinema"
+          },
+          {
+            "type": "heading",
+            "id": "t1h",
+            "text": "Four films for tonight",
+            "level": 2,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "t1s",
+            "text": "From what you rated high",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "carousel",
+            "id": "c1",
+            "items": [
+              {
+                "title": "Last Light",
+                "text": "2026 · Sci-fi · ★ 8.1",
+                "photo": "film0"
+              },
+              {
+                "title": "The Quiet Orbit",
+                "text": "2025 · Drama · ★ 7.6",
+                "photo": "film1",
+                "selected": true
+              },
+              {
+                "title": "Salt Road",
+                "text": "2026 · Thriller · ★ 7.9",
+                "photo": "film2"
+              },
+              {
+                "title": "Paper Tigers",
+                "text": "2024 · Comedy · ★ 7.2",
+                "photo": "film3"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "nh_1",
+            "text": "What's next?",
+            "center": true
+          },
+          {
+            "type": "row",
+            "id": "nx0_1",
+            "title": "Which gloves should I buy?",
+            "photo": "glove1",
+            "to": 2
+          },
+          {
+            "type": "row",
+            "id": "nx1_1",
+            "title": "Plan my week around training",
+            "photo": "night",
+            "to": 3
+          }
+        ]
+      },
+      "sheet": {
+        "close": 1,
+        "blocks": [
+          {
+            "type": "photo",
+            "id": "hp",
+            "name": "film1",
+            "ratio": "cover"
+          },
+          {
+            "type": "heading",
+            "id": "ht",
+            "text": "The Quiet Orbit",
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "hm",
+            "text": "2025 · Drama · 1 h 48 · ★ 7.6",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "hs",
+            "text": "Two sisters share a small flat and a telescope, and one summer in which nothing and everything happens."
+          },
+          {
+            "type": "text",
+            "id": "hw",
+            "text": "Where to watch",
+            "muted": true
+          },
+          {
+            "type": "row",
+            "id": "hr0",
+            "title": "Streaming B",
+            "meta": "Included"
+          },
+          {
+            "type": "group",
+            "id": "hb",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Remind me on Friday",
+                "to": 1
+              },
+              {
+                "type": "button",
+                "label": "Not for me",
+                "kind": "soft",
+                "to": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:00",
+      "caption": "Tap a film and a page is made for it: a photo from edge to edge, the story and where to watch.",
+      "why": "A page the agent makes when you tap, from the same catalogue of pieces. Close it and you are back in the answer.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Medra",
+            "role": "General agent",
+            "icon": "sparkles",
+            "small": true,
+            "status": "idle",
+            "back": 0
+          },
+          {
+            "type": "chat",
+            "id": "u1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Find me something to watch tonight"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a1",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Here are four that fit tonight."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t1p",
+            "name": "cinema"
+          },
+          {
+            "type": "heading",
+            "id": "t1h",
+            "text": "Four films for tonight",
+            "level": 2,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "t1s",
+            "text": "From what you rated high",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "carousel",
+            "id": "c1",
+            "items": [
+              {
+                "title": "Last Light",
+                "text": "2026 · Sci-fi · ★ 8.1",
+                "photo": "film0"
+              },
+              {
+                "title": "The Quiet Orbit",
+                "text": "2025 · Drama · ★ 7.6",
+                "photo": "film1"
+              },
+              {
+                "title": "Salt Road",
+                "text": "2026 · Thriller · ★ 7.9",
+                "photo": "film2",
+                "selected": true
+              },
+              {
+                "title": "Paper Tigers",
+                "text": "2024 · Comedy · ★ 7.2",
+                "photo": "film3"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "nh_1",
+            "text": "What's next?",
+            "center": true
+          },
+          {
+            "type": "row",
+            "id": "nx0_1",
+            "title": "Which gloves should I buy?",
+            "photo": "glove1",
+            "to": 2
+          },
+          {
+            "type": "row",
+            "id": "nx1_1",
+            "title": "Plan my week around training",
+            "photo": "night",
+            "to": 3
+          }
+        ]
+      },
+      "sheet": {
+        "close": 1,
+        "blocks": [
+          {
+            "type": "photo",
+            "id": "hp",
+            "name": "film2",
+            "ratio": "cover"
+          },
+          {
+            "type": "heading",
+            "id": "ht",
+            "text": "Salt Road",
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "hm",
+            "text": "2026 · Thriller · 1 h 56 · ★ 7.9",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "hs",
+            "text": "A driver, a locked case and four hundred kilometres of coast road with someone behind her."
+          },
+          {
+            "type": "text",
+            "id": "hw",
+            "text": "Where to watch",
+            "muted": true
+          },
+          {
+            "type": "row",
+            "id": "hr0",
+            "title": "Streaming A",
+            "meta": "Included"
+          },
+          {
+            "type": "row",
+            "id": "hr1",
+            "title": "Rent",
+            "meta": "€4.50"
+          },
+          {
+            "type": "group",
+            "id": "hb",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Remind me on Friday",
+                "to": 1
+              },
+              {
+                "type": "button",
+                "label": "Not for me",
+                "kind": "soft",
+                "to": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:00",
+      "caption": "Tap a film and a page is made for it: a photo from edge to edge, the story and where to watch.",
+      "why": "A page the agent makes when you tap, from the same catalogue of pieces. Close it and you are back in the answer.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Medra",
+            "role": "General agent",
+            "icon": "sparkles",
+            "small": true,
+            "status": "idle",
+            "back": 0
+          },
+          {
+            "type": "chat",
+            "id": "u1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Find me something to watch tonight"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a1",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Here are four that fit tonight."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t1p",
+            "name": "cinema"
+          },
+          {
+            "type": "heading",
+            "id": "t1h",
+            "text": "Four films for tonight",
+            "level": 2,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "t1s",
+            "text": "From what you rated high",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "carousel",
+            "id": "c1",
+            "items": [
+              {
+                "title": "Last Light",
+                "text": "2026 · Sci-fi · ★ 8.1",
+                "photo": "film0"
+              },
+              {
+                "title": "The Quiet Orbit",
+                "text": "2025 · Drama · ★ 7.6",
+                "photo": "film1"
+              },
+              {
+                "title": "Salt Road",
+                "text": "2026 · Thriller · ★ 7.9",
+                "photo": "film2"
+              },
+              {
+                "title": "Paper Tigers",
+                "text": "2024 · Comedy · ★ 7.2",
+                "photo": "film3",
+                "selected": true
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "nh_1",
+            "text": "What's next?",
+            "center": true
+          },
+          {
+            "type": "row",
+            "id": "nx0_1",
+            "title": "Which gloves should I buy?",
+            "photo": "glove1",
+            "to": 2
+          },
+          {
+            "type": "row",
+            "id": "nx1_1",
+            "title": "Plan my week around training",
+            "photo": "night",
+            "to": 3
+          }
+        ]
+      },
+      "sheet": {
+        "close": 1,
+        "blocks": [
+          {
+            "type": "photo",
+            "id": "hp",
+            "name": "film3",
+            "ratio": "cover"
+          },
+          {
+            "type": "heading",
+            "id": "ht",
+            "text": "Paper Tigers",
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "hm",
+            "text": "2024 · Comedy · 1 h 37 · ★ 7.2",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "hs",
+            "text": "A failing origami shop gets one viral video, and a week to learn what to do with it."
+          },
+          {
+            "type": "text",
+            "id": "hw",
+            "text": "Where to watch",
+            "muted": true
+          },
+          {
+            "type": "row",
+            "id": "hr0",
+            "title": "Streaming C",
+            "meta": "Included"
+          },
+          {
+            "type": "group",
+            "id": "hb",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Remind me on Friday",
+                "to": 1
+              },
+              {
+                "type": "button",
+                "label": "Not for me",
+                "kind": "soft",
+                "to": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:02",
+      "caption": "Tap a glove and a page is made for it, with the reasons it fits.",
+      "why": "A page the agent makes when you tap, from the same catalogue of pieces. Close it and you are back in the answer.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Medra",
+            "role": "General agent",
+            "icon": "sparkles",
+            "small": true,
+            "status": "idle",
+            "back": 0
+          },
+          {
+            "type": "chat",
+            "id": "u1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Find me something to watch tonight"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a1",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Here are four that fit tonight."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t1p",
+            "name": "cinema"
+          },
+          {
+            "type": "heading",
+            "id": "t1h",
+            "text": "Four films for tonight",
+            "level": 2,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "t1s",
+            "text": "From what you rated high",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "carousel",
+            "id": "c1",
+            "items": [
+              {
+                "title": "Last Light",
+                "text": "2026 · Sci-fi · ★ 8.1",
+                "photo": "film0"
+              },
+              {
+                "title": "The Quiet Orbit",
+                "text": "2025 · Drama · ★ 7.6",
+                "photo": "film1"
+              },
+              {
+                "title": "Salt Road",
+                "text": "2026 · Thriller · ★ 7.9",
+                "photo": "film2"
+              },
+              {
+                "title": "Paper Tigers",
+                "text": "2024 · Comedy · ★ 7.2",
+                "photo": "film3"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "u2",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Which gloves should I buy?"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a2",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "For a beginner, 12 to 14 oz. Here are three that fit."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t2p",
+            "name": "gym0"
+          },
+          {
+            "type": "heading",
+            "id": "t2h",
+            "text": "Gloves for a beginner",
+            "level": 2,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "t2s",
+            "text": "12 to 14 oz is the usual range",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "carousel",
+            "id": "c2",
+            "items": [
+              {
+                "title": "Training 12 oz",
+                "text": "Padded · €45",
+                "photo": "glove0",
+                "selected": true
+              },
+              {
+                "title": "All-round 14 oz",
+                "text": "Wrist support · €60",
+                "photo": "glove1"
+              },
+              {
+                "title": "Bag gloves",
+                "text": "Light · €30",
+                "photo": "glove2"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "nh_2",
+            "text": "What's next?",
+            "center": true
+          },
+          {
+            "type": "row",
+            "id": "nx0_2",
+            "title": "Plan my week around training",
+            "photo": "night",
+            "to": 3
+          },
+          {
+            "type": "row",
+            "id": "nx1_2",
+            "title": "Where to eat after?",
+            "photo": "room",
+            "to": 5
+          }
+        ]
+      },
+      "sheet": {
+        "close": 2,
+        "blocks": [
+          {
+            "type": "photo",
+            "id": "hp",
+            "name": "glove0",
+            "ratio": "cover"
+          },
+          {
+            "type": "heading",
+            "id": "ht",
+            "text": "Training 12 oz",
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "hm",
+            "text": "Padded, easy to wash · €45",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "hw",
+            "text": "Why this one",
+            "muted": true
+          },
+          {
+            "type": "row",
+            "id": "hr0",
+            "title": "Right for your level",
+            "text": "Padding that forgives early mistakes.",
+            "icon": "check"
+          },
+          {
+            "type": "row",
+            "id": "hr1",
+            "title": "Wrist support",
+            "text": "Light cuff, easy to move.",
+            "icon": "lock"
+          },
+          {
+            "type": "row",
+            "id": "hr2",
+            "title": "Fair price",
+            "text": "€45, and it lasts a year of training.",
+            "icon": "sliders"
+          },
+          {
+            "type": "group",
+            "id": "hb",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Where to buy",
+                "to": 2
+              },
+              {
+                "type": "button",
+                "label": "Compare",
+                "kind": "soft",
+                "to": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:02",
+      "caption": "Tap a glove and a page is made for it, with the reasons it fits.",
+      "why": "A page the agent makes when you tap, from the same catalogue of pieces. Close it and you are back in the answer.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Medra",
+            "role": "General agent",
+            "icon": "sparkles",
+            "small": true,
+            "status": "idle",
+            "back": 0
+          },
+          {
+            "type": "chat",
+            "id": "u1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Find me something to watch tonight"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a1",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Here are four that fit tonight."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t1p",
+            "name": "cinema"
+          },
+          {
+            "type": "heading",
+            "id": "t1h",
+            "text": "Four films for tonight",
+            "level": 2,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "t1s",
+            "text": "From what you rated high",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "carousel",
+            "id": "c1",
+            "items": [
+              {
+                "title": "Last Light",
+                "text": "2026 · Sci-fi · ★ 8.1",
+                "photo": "film0"
+              },
+              {
+                "title": "The Quiet Orbit",
+                "text": "2025 · Drama · ★ 7.6",
+                "photo": "film1"
+              },
+              {
+                "title": "Salt Road",
+                "text": "2026 · Thriller · ★ 7.9",
+                "photo": "film2"
+              },
+              {
+                "title": "Paper Tigers",
+                "text": "2024 · Comedy · ★ 7.2",
+                "photo": "film3"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "u2",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Which gloves should I buy?"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a2",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "For a beginner, 12 to 14 oz. Here are three that fit."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t2p",
+            "name": "gym0"
+          },
+          {
+            "type": "heading",
+            "id": "t2h",
+            "text": "Gloves for a beginner",
+            "level": 2,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "t2s",
+            "text": "12 to 14 oz is the usual range",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "carousel",
+            "id": "c2",
+            "items": [
+              {
+                "title": "Training 12 oz",
+                "text": "Padded · €45",
+                "photo": "glove0"
+              },
+              {
+                "title": "All-round 14 oz",
+                "text": "Wrist support · €60",
+                "photo": "glove1",
+                "selected": true
+              },
+              {
+                "title": "Bag gloves",
+                "text": "Light · €30",
+                "photo": "glove2"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "nh_2",
+            "text": "What's next?",
+            "center": true
+          },
+          {
+            "type": "row",
+            "id": "nx0_2",
+            "title": "Plan my week around training",
+            "photo": "night",
+            "to": 3
+          },
+          {
+            "type": "row",
+            "id": "nx1_2",
+            "title": "Where to eat after?",
+            "photo": "room",
+            "to": 5
+          }
+        ]
+      },
+      "sheet": {
+        "close": 2,
+        "blocks": [
+          {
+            "type": "photo",
+            "id": "hp",
+            "name": "glove1",
+            "ratio": "cover"
+          },
+          {
+            "type": "heading",
+            "id": "ht",
+            "text": "All-round 14 oz",
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "hm",
+            "text": "More wrist support · €60",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "hw",
+            "text": "Why this one",
+            "muted": true
+          },
+          {
+            "type": "row",
+            "id": "hr0",
+            "title": "Right for your level",
+            "text": "Padding that forgives early mistakes.",
+            "icon": "check"
+          },
+          {
+            "type": "row",
+            "id": "hr1",
+            "title": "Wrist support",
+            "text": "Strap and firm cuff.",
+            "icon": "lock"
+          },
+          {
+            "type": "row",
+            "id": "hr2",
+            "title": "Fair price",
+            "text": "€60, and it lasts a year of training.",
+            "icon": "sliders"
+          },
+          {
+            "type": "group",
+            "id": "hb",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Where to buy",
+                "to": 2
+              },
+              {
+                "type": "button",
+                "label": "Compare",
+                "kind": "soft",
+                "to": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:02",
+      "caption": "Tap a glove and a page is made for it, with the reasons it fits.",
+      "why": "A page the agent makes when you tap, from the same catalogue of pieces. Close it and you are back in the answer.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Medra",
+            "role": "General agent",
+            "icon": "sparkles",
+            "small": true,
+            "status": "idle",
+            "back": 0
+          },
+          {
+            "type": "chat",
+            "id": "u1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Find me something to watch tonight"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a1",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Here are four that fit tonight."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t1p",
+            "name": "cinema"
+          },
+          {
+            "type": "heading",
+            "id": "t1h",
+            "text": "Four films for tonight",
+            "level": 2,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "t1s",
+            "text": "From what you rated high",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "carousel",
+            "id": "c1",
+            "items": [
+              {
+                "title": "Last Light",
+                "text": "2026 · Sci-fi · ★ 8.1",
+                "photo": "film0"
+              },
+              {
+                "title": "The Quiet Orbit",
+                "text": "2025 · Drama · ★ 7.6",
+                "photo": "film1"
+              },
+              {
+                "title": "Salt Road",
+                "text": "2026 · Thriller · ★ 7.9",
+                "photo": "film2"
+              },
+              {
+                "title": "Paper Tigers",
+                "text": "2024 · Comedy · ★ 7.2",
+                "photo": "film3"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "u2",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Which gloves should I buy?"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a2",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "For a beginner, 12 to 14 oz. Here are three that fit."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t2p",
+            "name": "gym0"
+          },
+          {
+            "type": "heading",
+            "id": "t2h",
+            "text": "Gloves for a beginner",
+            "level": 2,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "t2s",
+            "text": "12 to 14 oz is the usual range",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "carousel",
+            "id": "c2",
+            "items": [
+              {
+                "title": "Training 12 oz",
+                "text": "Padded · €45",
+                "photo": "glove0"
+              },
+              {
+                "title": "All-round 14 oz",
+                "text": "Wrist support · €60",
+                "photo": "glove1"
+              },
+              {
+                "title": "Bag gloves",
+                "text": "Light · €30",
+                "photo": "glove2",
+                "selected": true
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "nh_2",
+            "text": "What's next?",
+            "center": true
+          },
+          {
+            "type": "row",
+            "id": "nx0_2",
+            "title": "Plan my week around training",
+            "photo": "night",
+            "to": 3
+          },
+          {
+            "type": "row",
+            "id": "nx1_2",
+            "title": "Where to eat after?",
+            "photo": "room",
+            "to": 5
+          }
+        ]
+      },
+      "sheet": {
+        "close": 2,
+        "blocks": [
+          {
+            "type": "photo",
+            "id": "hp",
+            "name": "glove2",
+            "ratio": "cover"
+          },
+          {
+            "type": "heading",
+            "id": "ht",
+            "text": "Bag gloves",
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "hm",
+            "text": "Light, for the bag only · €30",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "hw",
+            "text": "Why this one",
+            "muted": true
+          },
+          {
+            "type": "row",
+            "id": "hr0",
+            "title": "Right for the bag",
+            "text": "Made for heavy bag work.",
+            "icon": "check"
+          },
+          {
+            "type": "row",
+            "id": "hr1",
+            "title": "Wrist support",
+            "text": "Light cuff, easy to move.",
+            "icon": "lock"
+          },
+          {
+            "type": "row",
+            "id": "hr2",
+            "title": "Fair price",
+            "text": "€30, the cheapest of the three.",
+            "icon": "sliders"
+          },
+          {
+            "type": "group",
+            "id": "hb",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Where to buy",
+                "to": 2
+              },
+              {
+                "type": "button",
+                "label": "Compare",
+                "kind": "soft",
+                "to": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:07",
+      "caption": "Tap a place and its page is made on the spot.",
+      "why": "A page the agent makes when you tap, from the same catalogue of pieces. Close it and you are back in the answer.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Medra",
+            "role": "General agent",
+            "icon": "sparkles",
+            "small": true,
+            "status": "idle",
+            "back": 0
+          },
+          {
+            "type": "chat",
+            "id": "u1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Find me something to watch tonight"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a1",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Here are four that fit tonight."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t1p",
+            "name": "cinema"
+          },
+          {
+            "type": "heading",
+            "id": "t1h",
+            "text": "Four films for tonight",
+            "level": 2,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "t1s",
+            "text": "From what you rated high",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "carousel",
+            "id": "c1",
+            "items": [
+              {
+                "title": "Last Light",
+                "text": "2026 · Sci-fi · ★ 8.1",
+                "photo": "film0"
+              },
+              {
+                "title": "The Quiet Orbit",
+                "text": "2025 · Drama · ★ 7.6",
+                "photo": "film1"
+              },
+              {
+                "title": "Salt Road",
+                "text": "2026 · Thriller · ★ 7.9",
+                "photo": "film2"
+              },
+              {
+                "title": "Paper Tigers",
+                "text": "2024 · Comedy · ★ 7.2",
+                "photo": "film3"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "u2",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Which gloves should I buy?"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a2",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "For a beginner, 12 to 14 oz. Here are three that fit."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t2p",
+            "name": "gym0"
+          },
+          {
+            "type": "heading",
+            "id": "t2h",
+            "text": "Gloves for a beginner",
+            "level": 2,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "t2s",
+            "text": "12 to 14 oz is the usual range",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "carousel",
+            "id": "c2",
+            "items": [
+              {
+                "title": "Training 12 oz",
+                "text": "Padded · €45",
+                "photo": "glove0"
+              },
+              {
+                "title": "All-round 14 oz",
+                "text": "Wrist support · €60",
+                "photo": "glove1"
+              },
+              {
+                "title": "Bag gloves",
+                "text": "Light · €30",
+                "photo": "glove2"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "u3",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Plan my week around training"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Let me ask Planner what your week looks like."
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3b",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Tuesday and Thursday at 18:00 are free until your last exam.",
+                "name": "Planner",
+                "icon": "calendar-clock"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "id": "free",
+            "columns": [
+              "Day",
+              "Free"
+            ],
+            "rows": [
+              [
+                "Tuesday",
+                "18:00 to 19:30"
+              ],
+              [
+                "Thursday",
+                "18:00 to 19:30"
+              ]
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3c",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Those two fit well. I would take both. Tell me and I will block them."
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "id": "trace",
+            "title": "Planner helped with this",
+            "icon": "calendar-clock",
+            "to": 10
+          },
+          {
+            "type": "chat",
+            "id": "u5",
+            "messages": [
+              {
+                "from": "you",
+                "text": "And somewhere to eat after training"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a5",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Three places near you."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t5p",
+            "name": "room"
+          },
+          {
+            "type": "heading",
+            "id": "t5h",
+            "text": "Sushi near you",
+            "level": 2,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "t5s",
+            "text": "Tap a pin to change the pick",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "map",
+            "id": "map",
+            "image": "porto",
+            "selected": 0,
+            "pins": [
+              {
+                "x": 52.47,
+                "y": 83.69,
+                "label": "Miyake"
+              },
+              {
+                "x": 75.05,
+                "y": 19.12,
+                "label": "Nori Bar"
+              },
+              {
+                "x": 22.62,
+                "y": 47.37,
+                "label": "Hana"
+              }
+            ]
+          },
+          {
+            "type": "carousel",
+            "id": "c5",
+            "items": [
+              {
+                "title": "Miyake",
+                "text": "4.7 · $$$$ · 1.1 km",
+                "photo": "sushi",
+                "selected": true
+              },
+              {
+                "title": "Nori Bar",
+                "text": "4.5 · $$ · 600 m",
+                "photo": "room"
+              },
+              {
+                "title": "Hana",
+                "text": "4.6 · $$$ · 1.8 km",
+                "photo": "sushi2"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "nh_5",
+            "text": "What's next?",
+            "center": true
+          },
+          {
+            "type": "row",
+            "id": "nx0_5",
+            "title": "How did I sleep this week?",
+            "photo": "night",
+            "to": 6
+          },
+          {
+            "type": "row",
+            "id": "nx1_5",
+            "title": "Compare two laptops",
+            "photo": "lap_air",
+            "to": 7
+          }
+        ]
+      },
+      "sheet": {
+        "close": 5,
+        "blocks": [
+          {
+            "type": "photo",
+            "id": "hp",
+            "name": "sushi",
+            "ratio": "cover"
+          },
+          {
+            "type": "heading",
+            "id": "ht",
+            "text": "Miyake",
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "hm",
+            "text": "★ 4.7 · $$$$ · Omakase · Sushi",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "row",
+            "id": "hr0",
+            "title": "Worth the splurge",
+            "text": "Omakase and chirashi are the best.",
+            "icon": "sparkles"
+          },
+          {
+            "type": "row",
+            "id": "hr1",
+            "title": "Fish quality",
+            "text": "Reviews praise freshness and precision.",
+            "icon": "check"
+          },
+          {
+            "type": "group",
+            "id": "hb",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Book",
+                "to": 5
+              },
+              {
+                "type": "button",
+                "label": "Directions",
+                "kind": "soft",
+                "to": 5
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:07",
+      "caption": "Tap a place and its page is made on the spot.",
+      "why": "A page the agent makes when you tap, from the same catalogue of pieces. Close it and you are back in the answer.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Medra",
+            "role": "General agent",
+            "icon": "sparkles",
+            "small": true,
+            "status": "idle",
+            "back": 0
+          },
+          {
+            "type": "chat",
+            "id": "u1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Find me something to watch tonight"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a1",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Here are four that fit tonight."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t1p",
+            "name": "cinema"
+          },
+          {
+            "type": "heading",
+            "id": "t1h",
+            "text": "Four films for tonight",
+            "level": 2,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "t1s",
+            "text": "From what you rated high",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "carousel",
+            "id": "c1",
+            "items": [
+              {
+                "title": "Last Light",
+                "text": "2026 · Sci-fi · ★ 8.1",
+                "photo": "film0"
+              },
+              {
+                "title": "The Quiet Orbit",
+                "text": "2025 · Drama · ★ 7.6",
+                "photo": "film1"
+              },
+              {
+                "title": "Salt Road",
+                "text": "2026 · Thriller · ★ 7.9",
+                "photo": "film2"
+              },
+              {
+                "title": "Paper Tigers",
+                "text": "2024 · Comedy · ★ 7.2",
+                "photo": "film3"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "u2",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Which gloves should I buy?"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a2",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "For a beginner, 12 to 14 oz. Here are three that fit."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t2p",
+            "name": "gym0"
+          },
+          {
+            "type": "heading",
+            "id": "t2h",
+            "text": "Gloves for a beginner",
+            "level": 2,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "t2s",
+            "text": "12 to 14 oz is the usual range",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "carousel",
+            "id": "c2",
+            "items": [
+              {
+                "title": "Training 12 oz",
+                "text": "Padded · €45",
+                "photo": "glove0"
+              },
+              {
+                "title": "All-round 14 oz",
+                "text": "Wrist support · €60",
+                "photo": "glove1"
+              },
+              {
+                "title": "Bag gloves",
+                "text": "Light · €30",
+                "photo": "glove2"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "u3",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Plan my week around training"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Let me ask Planner what your week looks like."
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3b",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Tuesday and Thursday at 18:00 are free until your last exam.",
+                "name": "Planner",
+                "icon": "calendar-clock"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "id": "free",
+            "columns": [
+              "Day",
+              "Free"
+            ],
+            "rows": [
+              [
+                "Tuesday",
+                "18:00 to 19:30"
+              ],
+              [
+                "Thursday",
+                "18:00 to 19:30"
+              ]
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3c",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Those two fit well. I would take both. Tell me and I will block them."
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "id": "trace",
+            "title": "Planner helped with this",
+            "icon": "calendar-clock",
+            "to": 10
+          },
+          {
+            "type": "chat",
+            "id": "u5",
+            "messages": [
+              {
+                "from": "you",
+                "text": "And somewhere to eat after training"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a5",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Three places near you."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t5p",
+            "name": "room"
+          },
+          {
+            "type": "heading",
+            "id": "t5h",
+            "text": "Sushi near you",
+            "level": 2,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "t5s",
+            "text": "Tap a pin to change the pick",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "map",
+            "id": "map",
+            "image": "porto",
+            "selected": 0,
+            "pins": [
+              {
+                "x": 52.47,
+                "y": 83.69,
+                "label": "Miyake"
+              },
+              {
+                "x": 75.05,
+                "y": 19.12,
+                "label": "Nori Bar"
+              },
+              {
+                "x": 22.62,
+                "y": 47.37,
+                "label": "Hana"
+              }
+            ]
+          },
+          {
+            "type": "carousel",
+            "id": "c5",
+            "items": [
+              {
+                "title": "Miyake",
+                "text": "4.7 · $$$$ · 1.1 km",
+                "photo": "sushi"
+              },
+              {
+                "title": "Nori Bar",
+                "text": "4.5 · $$ · 600 m",
+                "photo": "room",
+                "selected": true
+              },
+              {
+                "title": "Hana",
+                "text": "4.6 · $$$ · 1.8 km",
+                "photo": "sushi2"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "nh_5",
+            "text": "What's next?",
+            "center": true
+          },
+          {
+            "type": "row",
+            "id": "nx0_5",
+            "title": "How did I sleep this week?",
+            "photo": "night",
+            "to": 6
+          },
+          {
+            "type": "row",
+            "id": "nx1_5",
+            "title": "Compare two laptops",
+            "photo": "lap_air",
+            "to": 7
+          }
+        ]
+      },
+      "sheet": {
+        "close": 5,
+        "blocks": [
+          {
+            "type": "photo",
+            "id": "hp",
+            "name": "room",
+            "ratio": "cover"
+          },
+          {
+            "type": "heading",
+            "id": "ht",
+            "text": "Nori Bar",
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "hm",
+            "text": "★ 4.5 · $$ · Hand rolls · Casual",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "row",
+            "id": "hr0",
+            "title": "Quick and good",
+            "text": "Hand rolls, ten minutes at the counter.",
+            "icon": "clock"
+          },
+          {
+            "type": "row",
+            "id": "hr1",
+            "title": "Easy to get in",
+            "text": "Usually a free seat before 20:00.",
+            "icon": "check"
+          },
+          {
+            "type": "group",
+            "id": "hb",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Book",
+                "to": 5
+              },
+              {
+                "type": "button",
+                "label": "Directions",
+                "kind": "soft",
+                "to": 5
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:07",
+      "caption": "Tap a place and its page is made on the spot.",
+      "why": "A page the agent makes when you tap, from the same catalogue of pieces. Close it and you are back in the answer.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Medra",
+            "role": "General agent",
+            "icon": "sparkles",
+            "small": true,
+            "status": "idle",
+            "back": 0
+          },
+          {
+            "type": "chat",
+            "id": "u1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Find me something to watch tonight"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a1",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Here are four that fit tonight."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t1p",
+            "name": "cinema"
+          },
+          {
+            "type": "heading",
+            "id": "t1h",
+            "text": "Four films for tonight",
+            "level": 2,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "t1s",
+            "text": "From what you rated high",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "carousel",
+            "id": "c1",
+            "items": [
+              {
+                "title": "Last Light",
+                "text": "2026 · Sci-fi · ★ 8.1",
+                "photo": "film0"
+              },
+              {
+                "title": "The Quiet Orbit",
+                "text": "2025 · Drama · ★ 7.6",
+                "photo": "film1"
+              },
+              {
+                "title": "Salt Road",
+                "text": "2026 · Thriller · ★ 7.9",
+                "photo": "film2"
+              },
+              {
+                "title": "Paper Tigers",
+                "text": "2024 · Comedy · ★ 7.2",
+                "photo": "film3"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "u2",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Which gloves should I buy?"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a2",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "For a beginner, 12 to 14 oz. Here are three that fit."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t2p",
+            "name": "gym0"
+          },
+          {
+            "type": "heading",
+            "id": "t2h",
+            "text": "Gloves for a beginner",
+            "level": 2,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "t2s",
+            "text": "12 to 14 oz is the usual range",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "carousel",
+            "id": "c2",
+            "items": [
+              {
+                "title": "Training 12 oz",
+                "text": "Padded · €45",
+                "photo": "glove0"
+              },
+              {
+                "title": "All-round 14 oz",
+                "text": "Wrist support · €60",
+                "photo": "glove1"
+              },
+              {
+                "title": "Bag gloves",
+                "text": "Light · €30",
+                "photo": "glove2"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "u3",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Plan my week around training"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Let me ask Planner what your week looks like."
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3b",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Tuesday and Thursday at 18:00 are free until your last exam.",
+                "name": "Planner",
+                "icon": "calendar-clock"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "id": "free",
+            "columns": [
+              "Day",
+              "Free"
+            ],
+            "rows": [
+              [
+                "Tuesday",
+                "18:00 to 19:30"
+              ],
+              [
+                "Thursday",
+                "18:00 to 19:30"
+              ]
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3c",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Those two fit well. I would take both. Tell me and I will block them."
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "id": "trace",
+            "title": "Planner helped with this",
+            "icon": "calendar-clock",
+            "to": 10
+          },
+          {
+            "type": "chat",
+            "id": "u5",
+            "messages": [
+              {
+                "from": "you",
+                "text": "And somewhere to eat after training"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a5",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Three places near you."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t5p",
+            "name": "room"
+          },
+          {
+            "type": "heading",
+            "id": "t5h",
+            "text": "Sushi near you",
+            "level": 2,
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "t5s",
+            "text": "Tap a pin to change the pick",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "map",
+            "id": "map",
+            "image": "porto",
+            "selected": 0,
+            "pins": [
+              {
+                "x": 52.47,
+                "y": 83.69,
+                "label": "Miyake"
+              },
+              {
+                "x": 75.05,
+                "y": 19.12,
+                "label": "Nori Bar"
+              },
+              {
+                "x": 22.62,
+                "y": 47.37,
+                "label": "Hana"
+              }
+            ]
+          },
+          {
+            "type": "carousel",
+            "id": "c5",
+            "items": [
+              {
+                "title": "Miyake",
+                "text": "4.7 · $$$$ · 1.1 km",
+                "photo": "sushi"
+              },
+              {
+                "title": "Nori Bar",
+                "text": "4.5 · $$ · 600 m",
+                "photo": "room"
+              },
+              {
+                "title": "Hana",
+                "text": "4.6 · $$$ · 1.8 km",
+                "photo": "sushi2",
+                "selected": true
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "nh_5",
+            "text": "What's next?",
+            "center": true
+          },
+          {
+            "type": "row",
+            "id": "nx0_5",
+            "title": "How did I sleep this week?",
+            "photo": "night",
+            "to": 6
+          },
+          {
+            "type": "row",
+            "id": "nx1_5",
+            "title": "Compare two laptops",
+            "photo": "lap_air",
+            "to": 7
+          }
+        ]
+      },
+      "sheet": {
+        "close": 5,
+        "blocks": [
+          {
+            "type": "photo",
+            "id": "hp",
+            "name": "sushi2",
+            "ratio": "cover"
+          },
+          {
+            "type": "heading",
+            "id": "ht",
+            "text": "Hana",
+            "center": true
+          },
+          {
+            "type": "text",
+            "id": "hm",
+            "text": "★ 4.6 · $$$ · Sushi · Quiet",
+            "muted": true,
+            "center": true
+          },
+          {
+            "type": "row",
+            "id": "hr0",
+            "title": "Quiet room",
+            "text": "Good for talking.",
+            "icon": "moon"
+          },
+          {
+            "type": "row",
+            "id": "hr1",
+            "title": "Seasonal menu",
+            "text": "Changes every few weeks.",
+            "icon": "sun"
+          },
+          {
+            "type": "group",
+            "id": "hb",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Book",
+                "to": 5
+              },
+              {
+                "type": "button",
+                "label": "Directions",
+                "kind": "soft",
+                "to": 5
               }
             ]
           }

@@ -139,6 +139,28 @@
               "blocks"
             ],
             "additionalProperties": false
+          },
+          "sheet": {
+            "type": "object",
+            "properties": {
+              "close": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "blocks": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              }
+            },
+            "required": [
+              "close",
+              "blocks"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -1688,7 +1710,8 @@
               "type": "string",
               "enum": [
                 "wide",
-                "square"
+                "square",
+                "cover"
               ]
             }
           },

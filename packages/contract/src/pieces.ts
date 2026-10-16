@@ -47,7 +47,7 @@ export type Piece =
   | { type: "chips"; id?: string; options: { label: string; to?: number; selected?: boolean }[] }
   | { type: "profile"; id?: string; name: string; role: string; icon?: Icon; back?: number; voice?: string; text?: string; tags?: string[]; facts?: { icon: Icon; text: string }[]; actions?: { icon: Icon; label: string; to?: number; primary?: boolean }[]; status?: "working" | "paused" | "idle"; small?: boolean }
   | { type: "route"; id?: string; hops: { label: string; detail: string; where: "local" | "remote" }[] }
-  | { type: "photo"; id?: string; name: string; alt?: string; ratio?: "wide" | "square" }
+  | { type: "photo"; id?: string; name: string; alt?: string; ratio?: "wide" | "square" | "cover" }
   | { type: "meter"; id?: string; rows: { label: string; max: number; items: { name: string; value: number; text: string; score?: number }[] }[] }
   | { type: "ring"; id?: string; value: number; label: string; sub?: string; score?: number }
   | { type: "scale"; id?: string; labels: string[] }
@@ -166,7 +166,7 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
       id,
       hops: z.array(z.object({ label: z.string(), detail: z.string(), where: z.enum(["local", "remote"]) })).min(1),
     }),
-    z.object({ type: z.literal("photo"), id, name: z.string().min(1), alt: z.string().optional(), ratio: z.enum(["wide", "square"]).optional() }),
+    z.object({ type: z.literal("photo"), id, name: z.string().min(1), alt: z.string().optional(), ratio: z.enum(["wide", "square", "cover"]).optional() }),
     z.object({
       type: z.literal("meter"),
       id,
