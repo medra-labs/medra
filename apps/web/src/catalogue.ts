@@ -85,6 +85,9 @@ export const examples: { [K in Piece["type"]]: Extract<Piece, { type: K }> } = {
       { label: "Weight", max: 2.2, items: [{ name: "Air 13", value: 1.24, text: "1.24 kg", score: 1 }, { name: "Pro 14", value: 1.55, text: "1.55 kg", score: 0.55 }] },
     ],
   },
+  metric: { type: "metric", label: "Last 7 nights", value: "6.9", unit: "h", note: "1.1 h under your goal", score: 0.58, values: [6.8, 7.1, 6.2, 5.9, 7.4, 7, 7.8], labels: ["M", "T", "W", "T", "F", "S", "S"], scores: [0.52, 0.64, 0.28, 0.16, 0.76, 0.6, 0.92], max: 9, goal: 8, highlight: 6, low: 3 },
+  search: { type: "search", text: "Search conversations" },
+  threads: { type: "threads", items: [{ title: "Exam week", text: "Moved two blocks", agent: "Planner", icon: "calendar-clock", time: "09:40", unread: 2 }, { title: "Reading notes", text: "Writing questions…", agent: "Quizzer", icon: "graduation-cap", time: "now", working: true }] },
   ring: { type: "ring", value: 0.86, label: "6.9 h", sub: "of 8 h a night", score: 0.58 },
   scale: { type: "scale", labels: ["5.5 h or less", "6.5", "7.5", "8 h or more"] },
   days: {

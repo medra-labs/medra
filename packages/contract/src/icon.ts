@@ -5,6 +5,6 @@ export const Icon = z.enum([
   "sun", "map-pin", "umbrella", "footprints", "clock", "check", "plug", "watch", "sliders",
   "file-text", "monitor", "lock", "pause", "play", "x", "user-minus", "undo", "smartphone", "bot", "zap", "cpu",
   "message-circle", "circle-help", "users", "compass", "arrow-up", "sparkles",
-  "mic", "image", "git-branch", "list-filter", "arrow-left", "hand-fist", "plane", "graduation-cap",
+  "mic", "image", "git-branch", "list-filter", "arrow-left", "hand-fist", "plane", "graduation-cap", "search",
 ]);
 export type Icon = z.infer<typeof Icon>;

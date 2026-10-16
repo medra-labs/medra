@@ -1,6 +1,6 @@
 import {
   BellRing, CalendarClock, Check, Clock, CloudRain, Eye, Footprints, LayoutGrid, MapPin, Moon, NotebookText, Plug, Repeat, Sun, Umbrella, SlidersHorizontal, UserPlus, Watch,
-  GitBranch, Image, ListFilter, Mic, ArrowLeft, ArrowUp, GraduationCap, HandFist, Plane, Sparkles, Bot, CircleHelp, Compass, Cpu, MessageCircle, Users, Zap, FileText, Lock, Monitor, Pause, Play, X, UserMinus, Undo2, Smartphone,
+  GitBranch, Image, ListFilter, Mic, ArrowLeft, ArrowUp, GraduationCap, HandFist, Plane, Search, Sparkles, Bot, CircleHelp, Compass, Cpu, MessageCircle, Users, Zap, FileText, Lock, Monitor, Pause, Play, X, UserMinus, Undo2, Smartphone,
 } from "@lucide/vue";
 import type { Component } from "vue";
 import type { Icon } from "@medra/contract";
@@ -49,5 +49,6 @@ export const icons: Record<Icon, Component> = {
   "arrow-left": ArrowLeft,
   "hand-fist": HandFist,
   plane: Plane,
+  search: Search,
   "graduation-cap": GraduationCap,
 };

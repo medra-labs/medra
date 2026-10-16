@@ -224,7 +224,7 @@ const tapTo = inject("tapTo", ref<number | null>(null));
     >{{ o.label }}</button>
   </div>
 
-  <div v-else-if="piece.type === 'carousel'" class="carousel" :class="{ choosing: chosen !== null || piece.items.some((i) => i.selected) }">
+  <div v-else-if="piece.type === 'carousel'" class="carousel" :class="[piece.variant, { choosing: chosen !== null || piece.items.some((i) => i.selected) }]">
     <component
       :is="item.to !== undefined || item.photo ? 'button' : 'div'"
       v-for="(item, ci) in piece.items"
@@ -233,12 +233,13 @@ const tapTo = inject("tapTo", ref<number | null>(null));
       :class="{ photo: item.photo, on: chosen !== null ? ci === chosen : item.selected, tap: tapTo === item.to && item.to !== undefined }"
       @click="item.to !== undefined ? tapCard($event, item.to, !!item.photo) : item.photo && (chosen = ci)"
     >
-      <span v-if="item.photo" class="cphoto" :style="{ backgroundImage: `url(${photoUrl(item.photo)})` }"><Check v-if="chosen !== null ? ci === chosen : item.selected" :size="14" :stroke-width="2.6" class="ctick" /></span>
+      <span v-if="item.photo" class="cphoto" :style="{ backgroundImage: `url(${photoUrl(item.photo)})` }"><Check v-if="chosen !== null ? ci === chosen : item.selected" :size="14" :stroke-width="2.6" class="ctick" /><span v-if="item.meta && (piece.variant === 'poster' || piece.variant === 'tiles' || piece.variant === 'versus')" class="cchip">{{ item.meta }}</span></span>
       <component :is="icons[item.icon]" v-else-if="item.icon" :size="18" :stroke-width="1.6" class="cicon" />
       <b>{{ item.title }}</b>
       <span v-if="item.text" class="meta">{{ item.text }}</span>
       <span v-if="item.meta && !item.photo" class="ctag">{{ item.meta }}</span>
-      <span v-else-if="item.meta" class="meta">{{ item.meta }}</span>
+      <span v-else-if="item.meta && piece.variant === 'list'" class="cprice">{{ item.meta }}</span>
+      <span v-else-if="item.meta && !piece.variant" class="meta">{{ item.meta }}</span>
     </component>
   </div>
 
@@ -330,7 +331,9 @@ const tapTo = inject("tapTo", ref<number | null>(null));
     </div>
   </div>
 
-  <div v-else-if="piece.type === 'photo'" class="photo" :class="piece.ratio ?? 'wide'" :style="{ backgroundImage: `url(${photoUrl(piece.name)})` }" role="img" :aria-label="piece.alt ?? piece.name" />
+  <div v-else-if="piece.type === 'photo'" class="photo" :class="piece.ratio ?? 'wide'" :style="{ backgroundImage: `url(${photoUrl(piece.name)})` }" role="img" :aria-label="piece.alt ?? piece.name">
+    <span v-if="piece.title" class="pcap"><b>{{ piece.title }}</b><em v-if="piece.sub">{{ piece.sub }}</em></span>
+  </div>
 
   <div v-else-if="piece.type === 'meter'" class="meter">
     <div v-for="r in piece.rows" :key="r.label" class="mrow">
@@ -340,6 +343,42 @@ const tapTo = inject("tapTo", ref<number | null>(null));
         <span class="mtrack"><i :style="{ transform: `scaleX(${it.value / r.max})`, background: scaleColor(it.score ?? 1) }" /></span>
         <b class="mval">{{ it.text }}</b>
       </div>
+    </div>
+  </div>
+
+  <div v-else-if="piece.type === 'search'" class="search">
+    <component :is="icons.search" :size="16" :stroke-width="1.75" />
+    <span>{{ piece.text }}</span>
+  </div>
+
+  <div v-else-if="piece.type === 'threads'" class="threads">
+    <component
+      :is="th.to !== undefined ? 'button' : 'div'"
+      v-for="th in piece.items"
+      :key="th.title"
+      class="thread"
+      :class="{ working: th.working, unread: th.unread, tap: th.to !== undefined && tapTo === th.to }"
+      @click="th.to !== undefined && emit('go', th.to)"
+    >
+      <span class="avatar tavatar" aria-hidden="true" :style="{ borderRadius: shape(th.agent) }"><component :is="icons[th.icon]" :size="20" :stroke-width="1.7" /></span>
+      <span class="tbody">
+        <span class="tline"><b class="ttitle">{{ th.title }}</b><span class="meta ttime">{{ th.time }}</span></span>
+        <span class="tline"><span class="tprev"><em>{{ th.agent }}</em>{{ th.text }}</span><span v-if="th.unread" class="tbadge">{{ th.unread }}</span></span>
+      </span>
+    </component>
+  </div>
+
+  <div v-else-if="piece.type === 'metric'" class="metric">
+    <span class="meta">{{ piece.label }}</span>
+    <div class="mval2"><b>{{ piece.value }}</b><span v-if="piece.unit">{{ piece.unit }}</span></div>
+    <span v-if="piece.note" class="mnote"><i :style="{ background: scaleColor(piece.score ?? 1) }" />{{ piece.note }}</span>
+    <div class="mcols" :style="{ '--max': piece.max ?? Math.max(...piece.values, 1) }">
+      <div v-for="(v, i) in piece.values" :key="i" class="mcol" :class="{ on: i === piece.highlight || i === piece.low }" :style="{ '--c': scaleColor(piece.scores?.[i] ?? 1) }">
+        <em>{{ i === piece.highlight || i === piece.low ? v : "" }}</em>
+        <span class="mbar"><i :style="{ transform: `scaleY(${v / (piece.max ?? Math.max(...piece.values, 1))})` }" /></span>
+        <span v-if="piece.labels" class="meta">{{ piece.labels[i] }}</span>
+      </div>
+      <span v-if="piece.goal" class="mgoal" :style="{ bottom: `calc(20px + (100% - 40px) * ${piece.goal / (piece.max ?? Math.max(...piece.values, 1))})` }" />
     </div>
   </div>
 
@@ -390,6 +429,7 @@ const tapTo = inject("tapTo", ref<number | null>(null));
       :aria-label="p.label"
       @click="p.to !== undefined ? emit('go', p.to) : (chosen = i)"
     ><component :is="icons['map-pin']" :size="16" :stroke-width="1.8" /></component>
+    <span v-if="piece.title" class="pcap top"><b>{{ piece.title }}</b><em v-if="piece.sub">{{ piece.sub }}</em></span>
     <span class="mattr">© OpenStreetMap contributors</span>
   </div>
 
@@ -430,7 +470,7 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .stat b { font-size: 28px; line-height: 1.1; letter-spacing: -0.02em; font-weight: 600; }
 .delta { font-style: normal; font-size: 12px; font-weight: 500; color: var(--ok); margin-left: 8px; letter-spacing: 0; }
 
-.tbl { display: flex; flex-direction: column; }
+.tbl { display: flex; flex-direction: column; padding: 10px 16px; border-radius: 22px; background: var(--surface); }
 .tr { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; padding: 7px 0; font-size: 14px; font-variant-numeric: tabular-nums; }
 .tr + .tr { border-top: 1px solid var(--line); }
 .tr.th { padding-top: 2px; }
@@ -636,18 +676,73 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .center { text-align: center; }
 .rphoto { width: 44px; height: 44px; flex: none; border-radius: 14px; background: var(--surface) center / cover no-repeat; }
 .photo { border-radius: 20px; background: var(--raised) center / cover no-repeat; }
+.photo { position: relative; overflow: hidden; }
+.pcap { position: absolute; inset: auto 0 0; display: flex; flex-direction: column; gap: 2px; padding: 44px 16px 14px; color: #fff; background: linear-gradient(to top, rgb(0 0 0 / 0.66), transparent); pointer-events: none; }
+.pcap.top { inset: 10px auto auto 10px; padding: 8px 14px 9px; border-radius: 16px; background: rgb(16 18 20 / 0.62); backdrop-filter: blur(10px); }
+.pcap.top b { font-size: 16px; }
+.pcap.top em { font-size: 12px; }
+.pcap b { font-size: 20px; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; }
+.pcap em { font-style: normal; font-size: 14px; opacity: 0.82; }
+.cchip { position: absolute; left: 8px; bottom: 8px; font-size: 12px; font-weight: 500; line-height: 1; padding: 5px 9px; border-radius: 999px; color: var(--fg); background: color-mix(in srgb, var(--raised) 86%, transparent); backdrop-filter: blur(8px); }
+.carousel.poster .citem.photo { width: 150px; }
+.carousel.poster .cphoto { height: 214px; border-radius: 22px; }
+.carousel.poster .citem .meta { color: var(--muted); }
+.carousel.versus { display: grid; grid-template-columns: 1fr 1fr; overflow: visible; margin: 0; padding: 0; gap: 10px; }
+.carousel.versus .citem.photo { width: auto; }
+.carousel.versus .cphoto { height: 150px; border-radius: 22px; }
+.carousel.versus.choosing .citem.photo:not(.on), .carousel.list.choosing .citem.photo:not(.on) { opacity: 1; }
+.carousel.list { display: flex; flex-direction: column; overflow: visible; margin: 0; padding: 0; gap: 8px; }
+.carousel.list .citem.photo { width: auto; display: grid; grid-template-columns: 68px 1fr auto; align-items: center; column-gap: 12px; row-gap: 1px; padding: 8px 14px 8px 8px; border-radius: 22px; background: var(--surface); box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow 0.3s, background 0.3s; }
+.carousel.list .citem.photo.on { background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--fill); }
+.carousel.list .cphoto { grid-row: 1 / 3; width: 68px; height: 68px; border-radius: 16px; }
+.carousel.list .citem b { margin: 0; align-self: end; }
+.carousel.list .citem .meta { grid-column: 2; align-self: start; }
+.carousel.list .cprice { grid-column: 3; grid-row: 1 / 3; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.carousel.list .ctick { top: auto; bottom: 4px; right: 4px; width: 20px; height: 20px; }
+
 .photo.wide { aspect-ratio: 16 / 9; }
 .photo.square { aspect-ratio: 1; }
 .photo.cover { aspect-ratio: 4 / 3; }
 .meter { display: flex; flex-direction: column; gap: 18px; }
 .mrow { display: flex; flex-direction: column; gap: 6px; }
-.mtitle { text-align: center; font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.mtitle { font-size: 12px; font-weight: 500; color: var(--muted); margin-bottom: 2px; }
 .mitem { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; gap: 8px; }
 .mname { font-size: 12px; }
 .mtrack { height: 14px; border-radius: 7px; background: var(--raised); overflow: hidden; }
 .mtrack i { display: block; width: 100%; height: 100%; border-radius: 7px; transform-origin: left; animation: growx 0.7s var(--ease) backwards; }
 .mval { text-align: right; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
 @keyframes growx { from { transform: scaleX(0); } }
+.search { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 14px; }
+.threads { display: flex; flex-direction: column; margin: 0 -8px; }
+.thread { display: flex; align-items: center; gap: 12px; padding: 10px 8px; border-radius: 18px; text-align: left; width: 100%; transition: background 0.3s; }
+.thread:hover, .thread.tap { background: var(--surface); }
+.tavatar { width: 48px; height: 48px; background: var(--surface); color: var(--fg2); }
+.thread:hover .tavatar, .thread.tap .tavatar { background: var(--raised); }
+.thread.working .tavatar { animation: breathe 3.2s ease-in-out infinite; box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--logo-a) 55%, transparent); color: var(--logo-a); }
+.tbody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.tline { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.ttitle { font-size: 16px; font-weight: 500; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thread.unread .ttitle { font-weight: 600; }
+.ttime { flex: none; font-variant-numeric: tabular-nums; }
+.tprev { font-size: 14px; line-height: 1.3; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tprev em { font-style: normal; color: var(--fg2); margin-right: 6px; }
+.thread.working .tprev { color: var(--logo-a); }
+.tbadge { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--fill); color: var(--fill-ink); font-size: 12px; font-weight: 600; display: grid; place-items: center; box-sizing: border-box; }
+.metric { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 18px 16px 14px; border-radius: 24px; background: var(--surface); }
+.mval2 { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; }
+.mval2 b { font-size: 44px; line-height: 1; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.mval2 span { font-size: 20px; color: var(--fg2); }
+.mnote { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--fg2); }
+.mnote i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.mcols { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; height: 168px; margin-top: 14px; }
+.mcol { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-height: 0; }
+.mcol em { height: 16px; font-style: normal; font-size: 12px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.mbar { position: relative; flex: 1; min-height: 0; border-radius: 12px; background: var(--raised); overflow: hidden; }
+.mbar i { position: absolute; inset: 0; transform-origin: bottom; background: var(--c); opacity: 0.55; animation: growy 0.7s var(--ease) backwards; transition: opacity 0.4s; }
+.mcol.on .mbar i { opacity: 1; }
+.mcol .meta { height: 16px; text-align: center; }
+.mcol.on .meta { color: var(--fg); }
+.mgoal { position: absolute; left: 0; right: 0; border-top: 1.5px dashed color-mix(in srgb, var(--fg) 35%, transparent); pointer-events: none; }
 .ring { position: relative; width: 136px; height: 136px; margin: 4px auto; }
 .ring svg { width: 100%; height: 100%; display: block; }
 .rtrack, .rfill { fill: none; stroke-width: 10; }

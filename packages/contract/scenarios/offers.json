@@ -1,0 +1,3770 @@
+{
+  "id": "offers",
+  "title": "It offers",
+  "icon": "sparkles",
+  "summary": "In the conversation the agent can offer a skill, a mini-app or a connection. Each one says what it is and what it needs, and Not now is an answer too.",
+  "tour": [
+    0,
+    1,
+    3,
+    4,
+    6,
+    7
+  ],
+  "steps": [
+    {
+      "time": "12:05",
+      "caption": "The helper speaks as itself, with its own name and icon, in the same conversation.",
+      "why": "A helper is not a new thread. Its name is on what it said, and what it did is one tap away.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Medra",
+            "role": "General agent",
+            "icon": "sparkles",
+            "small": true,
+            "status": "idle"
+          },
+          {
+            "type": "chat",
+            "id": "u1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Find me something to watch tonight"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a1",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Here are four that fit tonight."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t1p",
+            "name": "cinema",
+            "title": "Four films for tonight",
+            "sub": "From what you rated high",
+            "ratio": "wide"
+          },
+          {
+            "type": "carousel",
+            "id": "c1",
+            "items": [
+              {
+                "title": "Last Light",
+                "text": "2026 · Sci-fi",
+                "photo": "film0",
+                "meta": "★ 8.1"
+              },
+              {
+                "title": "The Quiet Orbit",
+                "text": "2025 · Drama",
+                "photo": "film1",
+                "meta": "★ 7.6"
+              },
+              {
+                "title": "Salt Road",
+                "text": "2026 · Thriller",
+                "photo": "film2",
+                "meta": "★ 7.9"
+              },
+              {
+                "title": "Paper Tigers",
+                "text": "2024 · Comedy",
+                "photo": "film3",
+                "meta": "★ 7.2"
+              }
+            ],
+            "variant": "poster"
+          },
+          {
+            "type": "chat",
+            "id": "u2",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Which gloves should I buy?"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a2",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "For a beginner, 12 to 14 oz. Here are three that fit."
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "t2s",
+            "text": "12 to 14 oz is the usual range",
+            "muted": true
+          },
+          {
+            "type": "carousel",
+            "id": "c2",
+            "items": [
+              {
+                "title": "Training 12 oz",
+                "text": "Padded",
+                "photo": "glove0",
+                "meta": "€45",
+                "selected": true
+              },
+              {
+                "title": "All-round 14 oz",
+                "text": "Wrist support",
+                "photo": "glove1",
+                "meta": "€60"
+              },
+              {
+                "title": "Bag gloves",
+                "text": "Light",
+                "photo": "glove2",
+                "meta": "€30"
+              }
+            ],
+            "variant": "list"
+          },
+          {
+            "type": "chat",
+            "id": "u3",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Plan my week around training"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Let me ask Planner what your week looks like."
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3b",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Tuesday and Thursday at 18:00 are free until your last exam.",
+                "name": "Planner",
+                "icon": "calendar-clock"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "id": "free",
+            "columns": [
+              "Day",
+              "Free"
+            ],
+            "rows": [
+              [
+                "Tuesday",
+                "18:00 to 19:30"
+              ],
+              [
+                "Thursday",
+                "18:00 to 19:30"
+              ]
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3c",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Those two fit well. I would take both. Tell me and I will block them."
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "id": "trace",
+            "title": "Planner helped with this",
+            "icon": "calendar-clock"
+          },
+          {
+            "type": "profile",
+            "id": "offer4",
+            "name": "Plan the week",
+            "role": "Skill",
+            "icon": "calendar-clock",
+            "facts": [
+              {
+                "icon": "clock",
+                "text": "Sundays at 18:00"
+              },
+              {
+                "icon": "check",
+                "text": "Acts and tells you"
+              }
+            ],
+            "text": "You plan your week by hand every Sunday. I can do it for you: read your calendar, find the free evenings and block your training.",
+            "actions": [
+              {
+                "icon": "check",
+                "label": "Create it",
+                "to": 1,
+                "primary": true
+              },
+              {
+                "icon": "x",
+                "label": "Not now",
+                "to": 2
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "nh_4",
+            "text": "What's next?",
+            "center": true
+          },
+          {
+            "type": "row",
+            "id": "nx0_4",
+            "title": "Where to eat after training?",
+            "photo": "room"
+          },
+          {
+            "type": "row",
+            "id": "nx1_4",
+            "title": "How did I sleep this week?",
+            "photo": "night",
+            "to": 3
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:05",
+      "caption": "A skill made from a habit. How much it does by itself is a setting.",
+      "why": "What an agent offers is a card with two answers. Taking it or not is one tap, and an offer that is turned down is not repeated.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Medra",
+            "role": "General agent",
+            "icon": "sparkles",
+            "small": true,
+            "status": "idle"
+          },
+          {
+            "type": "chat",
+            "id": "u1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Find me something to watch tonight"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a1",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Here are four that fit tonight."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t1p",
+            "name": "cinema",
+            "title": "Four films for tonight",
+            "sub": "From what you rated high",
+            "ratio": "wide"
+          },
+          {
+            "type": "carousel",
+            "id": "c1",
+            "items": [
+              {
+                "title": "Last Light",
+                "text": "2026 · Sci-fi",
+                "photo": "film0",
+                "meta": "★ 8.1"
+              },
+              {
+                "title": "The Quiet Orbit",
+                "text": "2025 · Drama",
+                "photo": "film1",
+                "meta": "★ 7.6"
+              },
+              {
+                "title": "Salt Road",
+                "text": "2026 · Thriller",
+                "photo": "film2",
+                "meta": "★ 7.9"
+              },
+              {
+                "title": "Paper Tigers",
+                "text": "2024 · Comedy",
+                "photo": "film3",
+                "meta": "★ 7.2"
+              }
+            ],
+            "variant": "poster"
+          },
+          {
+            "type": "chat",
+            "id": "u2",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Which gloves should I buy?"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a2",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "For a beginner, 12 to 14 oz. Here are three that fit."
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "t2s",
+            "text": "12 to 14 oz is the usual range",
+            "muted": true
+          },
+          {
+            "type": "carousel",
+            "id": "c2",
+            "items": [
+              {
+                "title": "Training 12 oz",
+                "text": "Padded",
+                "photo": "glove0",
+                "meta": "€45",
+                "selected": true
+              },
+              {
+                "title": "All-round 14 oz",
+                "text": "Wrist support",
+                "photo": "glove1",
+                "meta": "€60"
+              },
+              {
+                "title": "Bag gloves",
+                "text": "Light",
+                "photo": "glove2",
+                "meta": "€30"
+              }
+            ],
+            "variant": "list"
+          },
+          {
+            "type": "chat",
+            "id": "u3",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Plan my week around training"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Let me ask Planner what your week looks like."
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3b",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Tuesday and Thursday at 18:00 are free until your last exam.",
+                "name": "Planner",
+                "icon": "calendar-clock"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "id": "free",
+            "columns": [
+              "Day",
+              "Free"
+            ],
+            "rows": [
+              [
+                "Tuesday",
+                "18:00 to 19:30"
+              ],
+              [
+                "Thursday",
+                "18:00 to 19:30"
+              ]
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3c",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Those two fit well. I would take both. Tell me and I will block them."
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "id": "trace",
+            "title": "Planner helped with this",
+            "icon": "calendar-clock"
+          },
+          {
+            "type": "callout",
+            "id": "offer4",
+            "title": "Skill created",
+            "text": "It runs on Sundays at 18:00 and tells you what it did.",
+            "tone": "ok"
+          },
+          {
+            "type": "choice",
+            "id": "offer4c",
+            "label": "When it runs by itself",
+            "options": [
+              "Ask first",
+              "Act and tell me"
+            ],
+            "selected": 1
+          },
+          {
+            "type": "button",
+            "id": "offer4u",
+            "label": "Undo",
+            "kind": "soft",
+            "to": 0
+          },
+          {
+            "type": "text",
+            "id": "nh_4",
+            "text": "What's next?",
+            "center": true
+          },
+          {
+            "type": "row",
+            "id": "nx0_4",
+            "title": "Where to eat after training?",
+            "photo": "room"
+          },
+          {
+            "type": "row",
+            "id": "nx1_4",
+            "title": "How did I sleep this week?",
+            "photo": "night",
+            "to": 3
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:05",
+      "caption": "Not now. It does not bring this up again unless you ask.",
+      "why": "What an agent offers is a card with two answers. Taking it or not is one tap, and an offer that is turned down is not repeated.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Medra",
+            "role": "General agent",
+            "icon": "sparkles",
+            "small": true,
+            "status": "idle"
+          },
+          {
+            "type": "chat",
+            "id": "u1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Find me something to watch tonight"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a1",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Here are four that fit tonight."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t1p",
+            "name": "cinema",
+            "title": "Four films for tonight",
+            "sub": "From what you rated high",
+            "ratio": "wide"
+          },
+          {
+            "type": "carousel",
+            "id": "c1",
+            "items": [
+              {
+                "title": "Last Light",
+                "text": "2026 · Sci-fi",
+                "photo": "film0",
+                "meta": "★ 8.1"
+              },
+              {
+                "title": "The Quiet Orbit",
+                "text": "2025 · Drama",
+                "photo": "film1",
+                "meta": "★ 7.6"
+              },
+              {
+                "title": "Salt Road",
+                "text": "2026 · Thriller",
+                "photo": "film2",
+                "meta": "★ 7.9"
+              },
+              {
+                "title": "Paper Tigers",
+                "text": "2024 · Comedy",
+                "photo": "film3",
+                "meta": "★ 7.2"
+              }
+            ],
+            "variant": "poster"
+          },
+          {
+            "type": "chat",
+            "id": "u2",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Which gloves should I buy?"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a2",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "For a beginner, 12 to 14 oz. Here are three that fit."
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "t2s",
+            "text": "12 to 14 oz is the usual range",
+            "muted": true
+          },
+          {
+            "type": "carousel",
+            "id": "c2",
+            "items": [
+              {
+                "title": "Training 12 oz",
+                "text": "Padded",
+                "photo": "glove0",
+                "meta": "€45",
+                "selected": true
+              },
+              {
+                "title": "All-round 14 oz",
+                "text": "Wrist support",
+                "photo": "glove1",
+                "meta": "€60"
+              },
+              {
+                "title": "Bag gloves",
+                "text": "Light",
+                "photo": "glove2",
+                "meta": "€30"
+              }
+            ],
+            "variant": "list"
+          },
+          {
+            "type": "chat",
+            "id": "u3",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Plan my week around training"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Let me ask Planner what your week looks like."
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3b",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Tuesday and Thursday at 18:00 are free until your last exam.",
+                "name": "Planner",
+                "icon": "calendar-clock"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "id": "free",
+            "columns": [
+              "Day",
+              "Free"
+            ],
+            "rows": [
+              [
+                "Tuesday",
+                "18:00 to 19:30"
+              ],
+              [
+                "Thursday",
+                "18:00 to 19:30"
+              ]
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3c",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Those two fit well. I would take both. Tell me and I will block them."
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "id": "trace",
+            "title": "Planner helped with this",
+            "icon": "calendar-clock"
+          },
+          {
+            "type": "text",
+            "id": "offer4",
+            "text": "Understood. I will not suggest the weekly plan again. If you want it later, ask me.",
+            "muted": true
+          },
+          {
+            "type": "button",
+            "id": "offer4u",
+            "label": "Show the idea again",
+            "kind": "soft",
+            "to": 0
+          },
+          {
+            "type": "text",
+            "id": "nh_4",
+            "text": "What's next?",
+            "center": true
+          },
+          {
+            "type": "row",
+            "id": "nx0_4",
+            "title": "Where to eat after training?",
+            "photo": "room"
+          },
+          {
+            "type": "row",
+            "id": "nx1_4",
+            "title": "How did I sleep this week?",
+            "photo": "night",
+            "to": 3
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:09",
+      "caption": "A number is the number, big, with the nights under it. The color says how each night went, from coral to green, and the dashed line is your goal.",
+      "why": "The scale under the bars says what the colors mean.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Medra",
+            "role": "General agent",
+            "icon": "sparkles",
+            "small": true,
+            "status": "idle"
+          },
+          {
+            "type": "chat",
+            "id": "u1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Find me something to watch tonight"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a1",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Here are four that fit tonight."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t1p",
+            "name": "cinema",
+            "title": "Four films for tonight",
+            "sub": "From what you rated high",
+            "ratio": "wide"
+          },
+          {
+            "type": "carousel",
+            "id": "c1",
+            "items": [
+              {
+                "title": "Last Light",
+                "text": "2026 · Sci-fi",
+                "photo": "film0",
+                "meta": "★ 8.1"
+              },
+              {
+                "title": "The Quiet Orbit",
+                "text": "2025 · Drama",
+                "photo": "film1",
+                "meta": "★ 7.6"
+              },
+              {
+                "title": "Salt Road",
+                "text": "2026 · Thriller",
+                "photo": "film2",
+                "meta": "★ 7.9"
+              },
+              {
+                "title": "Paper Tigers",
+                "text": "2024 · Comedy",
+                "photo": "film3",
+                "meta": "★ 7.2"
+              }
+            ],
+            "variant": "poster"
+          },
+          {
+            "type": "chat",
+            "id": "u2",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Which gloves should I buy?"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a2",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "For a beginner, 12 to 14 oz. Here are three that fit."
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "t2s",
+            "text": "12 to 14 oz is the usual range",
+            "muted": true
+          },
+          {
+            "type": "carousel",
+            "id": "c2",
+            "items": [
+              {
+                "title": "Training 12 oz",
+                "text": "Padded",
+                "photo": "glove0",
+                "meta": "€45",
+                "selected": true
+              },
+              {
+                "title": "All-round 14 oz",
+                "text": "Wrist support",
+                "photo": "glove1",
+                "meta": "€60"
+              },
+              {
+                "title": "Bag gloves",
+                "text": "Light",
+                "photo": "glove2",
+                "meta": "€30"
+              }
+            ],
+            "variant": "list"
+          },
+          {
+            "type": "chat",
+            "id": "u3",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Plan my week around training"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Let me ask Planner what your week looks like."
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3b",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Tuesday and Thursday at 18:00 are free until your last exam.",
+                "name": "Planner",
+                "icon": "calendar-clock"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "id": "free",
+            "columns": [
+              "Day",
+              "Free"
+            ],
+            "rows": [
+              [
+                "Tuesday",
+                "18:00 to 19:30"
+              ],
+              [
+                "Thursday",
+                "18:00 to 19:30"
+              ]
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3c",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Those two fit well. I would take both. Tell me and I will block them."
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "id": "trace",
+            "title": "Planner helped with this",
+            "icon": "calendar-clock"
+          },
+          {
+            "type": "chat",
+            "id": "u5",
+            "messages": [
+              {
+                "from": "you",
+                "text": "And somewhere to eat after training"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a5",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Three places near you."
+              }
+            ]
+          },
+          {
+            "type": "map",
+            "id": "map",
+            "image": "porto",
+            "selected": 0,
+            "pins": [
+              {
+                "x": 52.47,
+                "y": 83.69,
+                "label": "Miyake"
+              },
+              {
+                "x": 75.05,
+                "y": 19.12,
+                "label": "Nori Bar"
+              },
+              {
+                "x": 22.62,
+                "y": 47.37,
+                "label": "Hana"
+              }
+            ],
+            "title": "Sushi near you",
+            "sub": "Tap a pin to change the pick"
+          },
+          {
+            "type": "carousel",
+            "id": "c5",
+            "items": [
+              {
+                "title": "Miyake",
+                "text": "4.7 · $$$$",
+                "photo": "sushi",
+                "selected": true,
+                "meta": "1.1 km"
+              },
+              {
+                "title": "Nori Bar",
+                "text": "4.5 · $$",
+                "photo": "room",
+                "meta": "600 m"
+              },
+              {
+                "title": "Hana",
+                "text": "4.6 · $$$",
+                "photo": "sushi2",
+                "meta": "1.8 km"
+              }
+            ],
+            "variant": "list"
+          },
+          {
+            "type": "chat",
+            "id": "u6",
+            "messages": [
+              {
+                "from": "you",
+                "text": "How did I sleep this week?"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a6",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "A steady week, with one short night."
+              }
+            ]
+          },
+          {
+            "type": "metric",
+            "id": "sleep",
+            "label": "Last 7 nights",
+            "value": "6.9",
+            "unit": "h",
+            "note": "1.1 h under your 8 h goal",
+            "score": 0.58,
+            "values": [
+              6.8,
+              7.1,
+              6.2,
+              5.9,
+              7.4,
+              7.0,
+              7.8
+            ],
+            "labels": [
+              "M",
+              "T",
+              "W",
+              "T",
+              "F",
+              "S",
+              "S"
+            ],
+            "scores": [
+              0.52,
+              0.64,
+              0.28,
+              0.16,
+              0.76,
+              0.6,
+              0.92
+            ],
+            "max": 9,
+            "goal": 8,
+            "highlight": 6,
+            "low": 3
+          },
+          {
+            "type": "profile",
+            "id": "offer6",
+            "name": "Sleep",
+            "role": "Mini-app",
+            "icon": "layout-grid",
+            "facts": [
+              {
+                "icon": "layout-grid",
+                "text": "Made from the Tracker template"
+              },
+              {
+                "icon": "file-text",
+                "text": "Your notes stay where the data lives"
+              },
+              {
+                "icon": "lock",
+                "text": "Stays on your phone"
+              }
+            ],
+            "text": "You have asked about your sleep three times this month. I can make a small app you tap to log, and it fills the chart for you.",
+            "actions": [
+              {
+                "icon": "check",
+                "label": "Make it",
+                "to": 4,
+                "primary": true
+              },
+              {
+                "icon": "x",
+                "label": "Not now",
+                "to": 5
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "nh_6",
+            "text": "What's next?",
+            "center": true
+          },
+          {
+            "type": "row",
+            "id": "nx0_6",
+            "title": "Compare two laptops",
+            "photo": "lap_air"
+          },
+          {
+            "type": "row",
+            "id": "nx1_6",
+            "title": "Book a haircut",
+            "photo": "shop2"
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:09",
+      "caption": "A mini-app made from a template, for something you ask about again and again.",
+      "why": "What an agent offers is a card with two answers. Taking it or not is one tap, and an offer that is turned down is not repeated.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Medra",
+            "role": "General agent",
+            "icon": "sparkles",
+            "small": true,
+            "status": "idle"
+          },
+          {
+            "type": "chat",
+            "id": "u1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Find me something to watch tonight"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a1",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Here are four that fit tonight."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t1p",
+            "name": "cinema",
+            "title": "Four films for tonight",
+            "sub": "From what you rated high",
+            "ratio": "wide"
+          },
+          {
+            "type": "carousel",
+            "id": "c1",
+            "items": [
+              {
+                "title": "Last Light",
+                "text": "2026 · Sci-fi",
+                "photo": "film0",
+                "meta": "★ 8.1"
+              },
+              {
+                "title": "The Quiet Orbit",
+                "text": "2025 · Drama",
+                "photo": "film1",
+                "meta": "★ 7.6"
+              },
+              {
+                "title": "Salt Road",
+                "text": "2026 · Thriller",
+                "photo": "film2",
+                "meta": "★ 7.9"
+              },
+              {
+                "title": "Paper Tigers",
+                "text": "2024 · Comedy",
+                "photo": "film3",
+                "meta": "★ 7.2"
+              }
+            ],
+            "variant": "poster"
+          },
+          {
+            "type": "chat",
+            "id": "u2",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Which gloves should I buy?"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a2",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "For a beginner, 12 to 14 oz. Here are three that fit."
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "t2s",
+            "text": "12 to 14 oz is the usual range",
+            "muted": true
+          },
+          {
+            "type": "carousel",
+            "id": "c2",
+            "items": [
+              {
+                "title": "Training 12 oz",
+                "text": "Padded",
+                "photo": "glove0",
+                "meta": "€45",
+                "selected": true
+              },
+              {
+                "title": "All-round 14 oz",
+                "text": "Wrist support",
+                "photo": "glove1",
+                "meta": "€60"
+              },
+              {
+                "title": "Bag gloves",
+                "text": "Light",
+                "photo": "glove2",
+                "meta": "€30"
+              }
+            ],
+            "variant": "list"
+          },
+          {
+            "type": "chat",
+            "id": "u3",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Plan my week around training"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Let me ask Planner what your week looks like."
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3b",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Tuesday and Thursday at 18:00 are free until your last exam.",
+                "name": "Planner",
+                "icon": "calendar-clock"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "id": "free",
+            "columns": [
+              "Day",
+              "Free"
+            ],
+            "rows": [
+              [
+                "Tuesday",
+                "18:00 to 19:30"
+              ],
+              [
+                "Thursday",
+                "18:00 to 19:30"
+              ]
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3c",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Those two fit well. I would take both. Tell me and I will block them."
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "id": "trace",
+            "title": "Planner helped with this",
+            "icon": "calendar-clock"
+          },
+          {
+            "type": "chat",
+            "id": "u5",
+            "messages": [
+              {
+                "from": "you",
+                "text": "And somewhere to eat after training"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a5",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Three places near you."
+              }
+            ]
+          },
+          {
+            "type": "map",
+            "id": "map",
+            "image": "porto",
+            "selected": 0,
+            "pins": [
+              {
+                "x": 52.47,
+                "y": 83.69,
+                "label": "Miyake"
+              },
+              {
+                "x": 75.05,
+                "y": 19.12,
+                "label": "Nori Bar"
+              },
+              {
+                "x": 22.62,
+                "y": 47.37,
+                "label": "Hana"
+              }
+            ],
+            "title": "Sushi near you",
+            "sub": "Tap a pin to change the pick"
+          },
+          {
+            "type": "carousel",
+            "id": "c5",
+            "items": [
+              {
+                "title": "Miyake",
+                "text": "4.7 · $$$$",
+                "photo": "sushi",
+                "selected": true,
+                "meta": "1.1 km"
+              },
+              {
+                "title": "Nori Bar",
+                "text": "4.5 · $$",
+                "photo": "room",
+                "meta": "600 m"
+              },
+              {
+                "title": "Hana",
+                "text": "4.6 · $$$",
+                "photo": "sushi2",
+                "meta": "1.8 km"
+              }
+            ],
+            "variant": "list"
+          },
+          {
+            "type": "chat",
+            "id": "u6",
+            "messages": [
+              {
+                "from": "you",
+                "text": "How did I sleep this week?"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a6",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "A steady week, with one short night."
+              }
+            ]
+          },
+          {
+            "type": "metric",
+            "id": "sleep",
+            "label": "Last 7 nights",
+            "value": "6.9",
+            "unit": "h",
+            "note": "1.1 h under your 8 h goal",
+            "score": 0.58,
+            "values": [
+              6.8,
+              7.1,
+              6.2,
+              5.9,
+              7.4,
+              7.0,
+              7.8
+            ],
+            "labels": [
+              "M",
+              "T",
+              "W",
+              "T",
+              "F",
+              "S",
+              "S"
+            ],
+            "scores": [
+              0.52,
+              0.64,
+              0.28,
+              0.16,
+              0.76,
+              0.6,
+              0.92
+            ],
+            "max": 9,
+            "goal": 8,
+            "highlight": 6,
+            "low": 3
+          },
+          {
+            "type": "callout",
+            "id": "offer6",
+            "title": "Sleep is an app now",
+            "text": "Made from the Tracker template. It is on your home.",
+            "tone": "ok"
+          },
+          {
+            "type": "card",
+            "id": "offer6a",
+            "title": "Sleep",
+            "children": [
+              {
+                "type": "stat",
+                "label": "Average",
+                "value": "6.9 h",
+                "note": "this week"
+              },
+              {
+                "type": "bars",
+                "values": [
+                  6.8,
+                  7.1,
+                  6.2,
+                  5.9,
+                  7.4,
+                  7.0,
+                  7.8
+                ],
+                "labels": [
+                  "M",
+                  "T",
+                  "W",
+                  "T",
+                  "F",
+                  "S",
+                  "S"
+                ],
+                "highlight": 6
+              }
+            ]
+          },
+          {
+            "type": "button",
+            "id": "offer6u",
+            "label": "Undo",
+            "kind": "soft",
+            "to": 3
+          },
+          {
+            "type": "text",
+            "id": "nh_6",
+            "text": "What's next?",
+            "center": true
+          },
+          {
+            "type": "row",
+            "id": "nx0_6",
+            "title": "Compare two laptops",
+            "photo": "lap_air"
+          },
+          {
+            "type": "row",
+            "id": "nx1_6",
+            "title": "Book a haircut",
+            "photo": "shop2"
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:09",
+      "caption": "Not now. It keeps quiet about sleep apps.",
+      "why": "What an agent offers is a card with two answers. Taking it or not is one tap, and an offer that is turned down is not repeated.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Medra",
+            "role": "General agent",
+            "icon": "sparkles",
+            "small": true,
+            "status": "idle"
+          },
+          {
+            "type": "chat",
+            "id": "u1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Find me something to watch tonight"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a1",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Here are four that fit tonight."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t1p",
+            "name": "cinema",
+            "title": "Four films for tonight",
+            "sub": "From what you rated high",
+            "ratio": "wide"
+          },
+          {
+            "type": "carousel",
+            "id": "c1",
+            "items": [
+              {
+                "title": "Last Light",
+                "text": "2026 · Sci-fi",
+                "photo": "film0",
+                "meta": "★ 8.1"
+              },
+              {
+                "title": "The Quiet Orbit",
+                "text": "2025 · Drama",
+                "photo": "film1",
+                "meta": "★ 7.6"
+              },
+              {
+                "title": "Salt Road",
+                "text": "2026 · Thriller",
+                "photo": "film2",
+                "meta": "★ 7.9"
+              },
+              {
+                "title": "Paper Tigers",
+                "text": "2024 · Comedy",
+                "photo": "film3",
+                "meta": "★ 7.2"
+              }
+            ],
+            "variant": "poster"
+          },
+          {
+            "type": "chat",
+            "id": "u2",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Which gloves should I buy?"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a2",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "For a beginner, 12 to 14 oz. Here are three that fit."
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "t2s",
+            "text": "12 to 14 oz is the usual range",
+            "muted": true
+          },
+          {
+            "type": "carousel",
+            "id": "c2",
+            "items": [
+              {
+                "title": "Training 12 oz",
+                "text": "Padded",
+                "photo": "glove0",
+                "meta": "€45",
+                "selected": true
+              },
+              {
+                "title": "All-round 14 oz",
+                "text": "Wrist support",
+                "photo": "glove1",
+                "meta": "€60"
+              },
+              {
+                "title": "Bag gloves",
+                "text": "Light",
+                "photo": "glove2",
+                "meta": "€30"
+              }
+            ],
+            "variant": "list"
+          },
+          {
+            "type": "chat",
+            "id": "u3",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Plan my week around training"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Let me ask Planner what your week looks like."
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3b",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Tuesday and Thursday at 18:00 are free until your last exam.",
+                "name": "Planner",
+                "icon": "calendar-clock"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "id": "free",
+            "columns": [
+              "Day",
+              "Free"
+            ],
+            "rows": [
+              [
+                "Tuesday",
+                "18:00 to 19:30"
+              ],
+              [
+                "Thursday",
+                "18:00 to 19:30"
+              ]
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3c",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Those two fit well. I would take both. Tell me and I will block them."
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "id": "trace",
+            "title": "Planner helped with this",
+            "icon": "calendar-clock"
+          },
+          {
+            "type": "chat",
+            "id": "u5",
+            "messages": [
+              {
+                "from": "you",
+                "text": "And somewhere to eat after training"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a5",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Three places near you."
+              }
+            ]
+          },
+          {
+            "type": "map",
+            "id": "map",
+            "image": "porto",
+            "selected": 0,
+            "pins": [
+              {
+                "x": 52.47,
+                "y": 83.69,
+                "label": "Miyake"
+              },
+              {
+                "x": 75.05,
+                "y": 19.12,
+                "label": "Nori Bar"
+              },
+              {
+                "x": 22.62,
+                "y": 47.37,
+                "label": "Hana"
+              }
+            ],
+            "title": "Sushi near you",
+            "sub": "Tap a pin to change the pick"
+          },
+          {
+            "type": "carousel",
+            "id": "c5",
+            "items": [
+              {
+                "title": "Miyake",
+                "text": "4.7 · $$$$",
+                "photo": "sushi",
+                "selected": true,
+                "meta": "1.1 km"
+              },
+              {
+                "title": "Nori Bar",
+                "text": "4.5 · $$",
+                "photo": "room",
+                "meta": "600 m"
+              },
+              {
+                "title": "Hana",
+                "text": "4.6 · $$$",
+                "photo": "sushi2",
+                "meta": "1.8 km"
+              }
+            ],
+            "variant": "list"
+          },
+          {
+            "type": "chat",
+            "id": "u6",
+            "messages": [
+              {
+                "from": "you",
+                "text": "How did I sleep this week?"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a6",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "A steady week, with one short night."
+              }
+            ]
+          },
+          {
+            "type": "metric",
+            "id": "sleep",
+            "label": "Last 7 nights",
+            "value": "6.9",
+            "unit": "h",
+            "note": "1.1 h under your 8 h goal",
+            "score": 0.58,
+            "values": [
+              6.8,
+              7.1,
+              6.2,
+              5.9,
+              7.4,
+              7.0,
+              7.8
+            ],
+            "labels": [
+              "M",
+              "T",
+              "W",
+              "T",
+              "F",
+              "S",
+              "S"
+            ],
+            "scores": [
+              0.52,
+              0.64,
+              0.28,
+              0.16,
+              0.76,
+              0.6,
+              0.92
+            ],
+            "max": 9,
+            "goal": 8,
+            "highlight": 6,
+            "low": 3
+          },
+          {
+            "type": "text",
+            "id": "offer6",
+            "text": "Understood. Your notes stay as they are, and I will not suggest an app for sleep again.",
+            "muted": true
+          },
+          {
+            "type": "button",
+            "id": "offer6u",
+            "label": "Show the idea again",
+            "kind": "soft",
+            "to": 3
+          },
+          {
+            "type": "text",
+            "id": "nh_6",
+            "text": "What's next?",
+            "center": true
+          },
+          {
+            "type": "row",
+            "id": "nx0_6",
+            "title": "Compare two laptops",
+            "photo": "lap_air"
+          },
+          {
+            "type": "row",
+            "id": "nx1_6",
+            "title": "Book a haircut",
+            "photo": "shop2"
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:14",
+      "caption": "Booked. The choice becomes one line, and it is in your calendar.",
+      "why": "The conversation stays in the list, ready for more.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Medra",
+            "role": "General agent",
+            "icon": "sparkles",
+            "small": true,
+            "status": "idle"
+          },
+          {
+            "type": "chat",
+            "id": "u1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Find me something to watch tonight"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a1",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Here are four that fit tonight."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t1p",
+            "name": "cinema",
+            "title": "Four films for tonight",
+            "sub": "From what you rated high",
+            "ratio": "wide"
+          },
+          {
+            "type": "carousel",
+            "id": "c1",
+            "items": [
+              {
+                "title": "Last Light",
+                "text": "2026 · Sci-fi",
+                "photo": "film0",
+                "meta": "★ 8.1"
+              },
+              {
+                "title": "The Quiet Orbit",
+                "text": "2025 · Drama",
+                "photo": "film1",
+                "meta": "★ 7.6"
+              },
+              {
+                "title": "Salt Road",
+                "text": "2026 · Thriller",
+                "photo": "film2",
+                "meta": "★ 7.9"
+              },
+              {
+                "title": "Paper Tigers",
+                "text": "2024 · Comedy",
+                "photo": "film3",
+                "meta": "★ 7.2"
+              }
+            ],
+            "variant": "poster"
+          },
+          {
+            "type": "chat",
+            "id": "u2",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Which gloves should I buy?"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a2",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "For a beginner, 12 to 14 oz. Here are three that fit."
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "t2s",
+            "text": "12 to 14 oz is the usual range",
+            "muted": true
+          },
+          {
+            "type": "carousel",
+            "id": "c2",
+            "items": [
+              {
+                "title": "Training 12 oz",
+                "text": "Padded",
+                "photo": "glove0",
+                "meta": "€45",
+                "selected": true
+              },
+              {
+                "title": "All-round 14 oz",
+                "text": "Wrist support",
+                "photo": "glove1",
+                "meta": "€60"
+              },
+              {
+                "title": "Bag gloves",
+                "text": "Light",
+                "photo": "glove2",
+                "meta": "€30"
+              }
+            ],
+            "variant": "list"
+          },
+          {
+            "type": "chat",
+            "id": "u3",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Plan my week around training"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Let me ask Planner what your week looks like."
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3b",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Tuesday and Thursday at 18:00 are free until your last exam.",
+                "name": "Planner",
+                "icon": "calendar-clock"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "id": "free",
+            "columns": [
+              "Day",
+              "Free"
+            ],
+            "rows": [
+              [
+                "Tuesday",
+                "18:00 to 19:30"
+              ],
+              [
+                "Thursday",
+                "18:00 to 19:30"
+              ]
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3c",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Those two fit well. I would take both. Tell me and I will block them."
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "id": "trace",
+            "title": "Planner helped with this",
+            "icon": "calendar-clock"
+          },
+          {
+            "type": "chat",
+            "id": "u5",
+            "messages": [
+              {
+                "from": "you",
+                "text": "And somewhere to eat after training"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a5",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Three places near you."
+              }
+            ]
+          },
+          {
+            "type": "map",
+            "id": "map",
+            "image": "porto",
+            "selected": 0,
+            "pins": [
+              {
+                "x": 52.47,
+                "y": 83.69,
+                "label": "Miyake"
+              },
+              {
+                "x": 75.05,
+                "y": 19.12,
+                "label": "Nori Bar"
+              },
+              {
+                "x": 22.62,
+                "y": 47.37,
+                "label": "Hana"
+              }
+            ],
+            "title": "Sushi near you",
+            "sub": "Tap a pin to change the pick"
+          },
+          {
+            "type": "carousel",
+            "id": "c5",
+            "items": [
+              {
+                "title": "Miyake",
+                "text": "4.7 · $$$$",
+                "photo": "sushi",
+                "selected": true,
+                "meta": "1.1 km"
+              },
+              {
+                "title": "Nori Bar",
+                "text": "4.5 · $$",
+                "photo": "room",
+                "meta": "600 m"
+              },
+              {
+                "title": "Hana",
+                "text": "4.6 · $$$",
+                "photo": "sushi2",
+                "meta": "1.8 km"
+              }
+            ],
+            "variant": "list"
+          },
+          {
+            "type": "chat",
+            "id": "u6",
+            "messages": [
+              {
+                "from": "you",
+                "text": "How did I sleep this week?"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a6",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "A steady week, with one short night."
+              }
+            ]
+          },
+          {
+            "type": "metric",
+            "id": "sleep",
+            "label": "Last 7 nights",
+            "value": "6.9",
+            "unit": "h",
+            "note": "1.1 h under your 8 h goal",
+            "score": 0.58,
+            "values": [
+              6.8,
+              7.1,
+              6.2,
+              5.9,
+              7.4,
+              7.0,
+              7.8
+            ],
+            "labels": [
+              "M",
+              "T",
+              "W",
+              "T",
+              "F",
+              "S",
+              "S"
+            ],
+            "scores": [
+              0.52,
+              0.64,
+              0.28,
+              0.16,
+              0.76,
+              0.6,
+              0.92
+            ],
+            "max": 9,
+            "goal": 8,
+            "highlight": 6,
+            "low": 3
+          },
+          {
+            "type": "chat",
+            "id": "u7",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Compare two laptops"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a7",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Here they are side by side."
+              }
+            ]
+          },
+          {
+            "type": "carousel",
+            "id": "c7",
+            "items": [
+              {
+                "title": "Air 13",
+                "text": "From €1,090",
+                "photo": "lap_air",
+                "meta": "Lighter"
+              },
+              {
+                "title": "Pro 14",
+                "text": "From €1,250",
+                "photo": "lap_pro",
+                "meta": "Longer battery"
+              }
+            ],
+            "variant": "versus"
+          },
+          {
+            "type": "card",
+            "id": "vs",
+            "children": [
+              {
+                "type": "meter",
+                "id": "m7",
+                "rows": [
+                  {
+                    "label": "Battery",
+                    "max": 20,
+                    "items": [
+                      {
+                        "name": "Air 13",
+                        "value": 15,
+                        "text": "15 h",
+                        "score": 0.55
+                      },
+                      {
+                        "name": "Pro 14",
+                        "value": 18,
+                        "text": "18 h",
+                        "score": 1
+                      }
+                    ]
+                  },
+                  {
+                    "label": "Weight",
+                    "max": 2.2,
+                    "items": [
+                      {
+                        "name": "Air 13",
+                        "value": 1.24,
+                        "text": "1.24 kg",
+                        "score": 1
+                      },
+                      {
+                        "name": "Pro 14",
+                        "value": 1.55,
+                        "text": "1.55 kg",
+                        "score": 0.55
+                      }
+                    ]
+                  },
+                  {
+                    "label": "Price",
+                    "max": 1800,
+                    "items": [
+                      {
+                        "name": "Air 13",
+                        "value": 1090,
+                        "text": "€1,090",
+                        "score": 1
+                      },
+                      {
+                        "name": "Pro 14",
+                        "value": 1250,
+                        "text": "€1,250",
+                        "score": 0.62
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "callout",
+            "id": "verdict",
+            "title": "Pro 14 lasts 3 hours longer",
+            "text": "It costs €160 more."
+          },
+          {
+            "type": "chat",
+            "id": "u8",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Book a haircut"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a8",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "There is room this week. Pick what you like."
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "id": "shop",
+            "title": "Old Corner Barbers",
+            "text": "700 m from you",
+            "photo": "shop2"
+          },
+          {
+            "type": "carousel",
+            "id": "c8",
+            "items": [
+              {
+                "title": "Clipper cut",
+                "text": "30 min",
+                "photo": "cut_clip",
+                "meta": "€18"
+              },
+              {
+                "title": "Classic cut",
+                "text": "45 min",
+                "photo": "cut_scissor",
+                "selected": true,
+                "meta": "€26"
+              },
+              {
+                "title": "Cut and beard",
+                "text": "60 min",
+                "photo": "cut_chair",
+                "meta": "€34"
+              }
+            ],
+            "variant": "tiles"
+          },
+          {
+            "type": "card",
+            "id": "daycard",
+            "title": "Day",
+            "children": [
+              {
+                "type": "days",
+                "id": "days",
+                "selected": 3,
+                "items": [
+                  {
+                    "label": "Mon",
+                    "day": "13",
+                    "free": 0
+                  },
+                  {
+                    "label": "Tue",
+                    "day": "14",
+                    "free": 6
+                  },
+                  {
+                    "label": "Wed",
+                    "day": "15",
+                    "free": 4
+                  },
+                  {
+                    "label": "Thu",
+                    "day": "16",
+                    "free": 6
+                  },
+                  {
+                    "label": "Fri",
+                    "day": "17",
+                    "free": 2
+                  },
+                  {
+                    "label": "Sat",
+                    "day": "18",
+                    "free": 5
+                  },
+                  {
+                    "label": "Sun",
+                    "day": "19",
+                    "free": 0
+                  }
+                ]
+              },
+              {
+                "type": "scale",
+                "id": "dscale",
+                "labels": [
+                  "Few times left",
+                  "Many"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "card",
+            "id": "timecard",
+            "title": "Time",
+            "children": [
+              {
+                "type": "slots",
+                "id": "times",
+                "selected": 2,
+                "items": [
+                  {
+                    "label": "16:00"
+                  },
+                  {
+                    "label": "16:45",
+                    "taken": true
+                  },
+                  {
+                    "label": "17:30"
+                  },
+                  {
+                    "label": "18:15"
+                  },
+                  {
+                    "label": "19:00"
+                  },
+                  {
+                    "label": "19:45",
+                    "taken": true
+                  },
+                  {
+                    "label": "20:30"
+                  },
+                  {
+                    "label": "21:15"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "callout",
+            "id": "done",
+            "title": "Booked",
+            "text": "The day and the time you picked are in your calendar.",
+            "tone": "ok",
+            "app": "calendar"
+          },
+          {
+            "type": "profile",
+            "id": "offer9",
+            "name": "Old Corner Barbers",
+            "role": "Connection",
+            "icon": "plug",
+            "facts": [
+              {
+                "icon": "eye",
+                "text": "Reads the free times"
+              },
+              {
+                "icon": "zap",
+                "text": "Lets Medra book for you"
+              }
+            ],
+            "text": "I booked this by hand from what you told me. If you connect the barber's booking, I can see the free times myself and book without asking.",
+            "actions": [
+              {
+                "icon": "plug",
+                "label": "Connect",
+                "to": 7,
+                "primary": true
+              },
+              {
+                "icon": "x",
+                "label": "Not now",
+                "to": 8
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:14",
+      "caption": "A connection says what it reads and what it unlocks before it is on.",
+      "why": "What an agent offers is a card with two answers. Taking it or not is one tap, and an offer that is turned down is not repeated.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Medra",
+            "role": "General agent",
+            "icon": "sparkles",
+            "small": true,
+            "status": "idle"
+          },
+          {
+            "type": "chat",
+            "id": "u1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Find me something to watch tonight"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a1",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Here are four that fit tonight."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t1p",
+            "name": "cinema",
+            "title": "Four films for tonight",
+            "sub": "From what you rated high",
+            "ratio": "wide"
+          },
+          {
+            "type": "carousel",
+            "id": "c1",
+            "items": [
+              {
+                "title": "Last Light",
+                "text": "2026 · Sci-fi",
+                "photo": "film0",
+                "meta": "★ 8.1"
+              },
+              {
+                "title": "The Quiet Orbit",
+                "text": "2025 · Drama",
+                "photo": "film1",
+                "meta": "★ 7.6"
+              },
+              {
+                "title": "Salt Road",
+                "text": "2026 · Thriller",
+                "photo": "film2",
+                "meta": "★ 7.9"
+              },
+              {
+                "title": "Paper Tigers",
+                "text": "2024 · Comedy",
+                "photo": "film3",
+                "meta": "★ 7.2"
+              }
+            ],
+            "variant": "poster"
+          },
+          {
+            "type": "chat",
+            "id": "u2",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Which gloves should I buy?"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a2",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "For a beginner, 12 to 14 oz. Here are three that fit."
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "t2s",
+            "text": "12 to 14 oz is the usual range",
+            "muted": true
+          },
+          {
+            "type": "carousel",
+            "id": "c2",
+            "items": [
+              {
+                "title": "Training 12 oz",
+                "text": "Padded",
+                "photo": "glove0",
+                "meta": "€45",
+                "selected": true
+              },
+              {
+                "title": "All-round 14 oz",
+                "text": "Wrist support",
+                "photo": "glove1",
+                "meta": "€60"
+              },
+              {
+                "title": "Bag gloves",
+                "text": "Light",
+                "photo": "glove2",
+                "meta": "€30"
+              }
+            ],
+            "variant": "list"
+          },
+          {
+            "type": "chat",
+            "id": "u3",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Plan my week around training"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Let me ask Planner what your week looks like."
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3b",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Tuesday and Thursday at 18:00 are free until your last exam.",
+                "name": "Planner",
+                "icon": "calendar-clock"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "id": "free",
+            "columns": [
+              "Day",
+              "Free"
+            ],
+            "rows": [
+              [
+                "Tuesday",
+                "18:00 to 19:30"
+              ],
+              [
+                "Thursday",
+                "18:00 to 19:30"
+              ]
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3c",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Those two fit well. I would take both. Tell me and I will block them."
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "id": "trace",
+            "title": "Planner helped with this",
+            "icon": "calendar-clock"
+          },
+          {
+            "type": "chat",
+            "id": "u5",
+            "messages": [
+              {
+                "from": "you",
+                "text": "And somewhere to eat after training"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a5",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Three places near you."
+              }
+            ]
+          },
+          {
+            "type": "map",
+            "id": "map",
+            "image": "porto",
+            "selected": 0,
+            "pins": [
+              {
+                "x": 52.47,
+                "y": 83.69,
+                "label": "Miyake"
+              },
+              {
+                "x": 75.05,
+                "y": 19.12,
+                "label": "Nori Bar"
+              },
+              {
+                "x": 22.62,
+                "y": 47.37,
+                "label": "Hana"
+              }
+            ],
+            "title": "Sushi near you",
+            "sub": "Tap a pin to change the pick"
+          },
+          {
+            "type": "carousel",
+            "id": "c5",
+            "items": [
+              {
+                "title": "Miyake",
+                "text": "4.7 · $$$$",
+                "photo": "sushi",
+                "selected": true,
+                "meta": "1.1 km"
+              },
+              {
+                "title": "Nori Bar",
+                "text": "4.5 · $$",
+                "photo": "room",
+                "meta": "600 m"
+              },
+              {
+                "title": "Hana",
+                "text": "4.6 · $$$",
+                "photo": "sushi2",
+                "meta": "1.8 km"
+              }
+            ],
+            "variant": "list"
+          },
+          {
+            "type": "chat",
+            "id": "u6",
+            "messages": [
+              {
+                "from": "you",
+                "text": "How did I sleep this week?"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a6",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "A steady week, with one short night."
+              }
+            ]
+          },
+          {
+            "type": "metric",
+            "id": "sleep",
+            "label": "Last 7 nights",
+            "value": "6.9",
+            "unit": "h",
+            "note": "1.1 h under your 8 h goal",
+            "score": 0.58,
+            "values": [
+              6.8,
+              7.1,
+              6.2,
+              5.9,
+              7.4,
+              7.0,
+              7.8
+            ],
+            "labels": [
+              "M",
+              "T",
+              "W",
+              "T",
+              "F",
+              "S",
+              "S"
+            ],
+            "scores": [
+              0.52,
+              0.64,
+              0.28,
+              0.16,
+              0.76,
+              0.6,
+              0.92
+            ],
+            "max": 9,
+            "goal": 8,
+            "highlight": 6,
+            "low": 3
+          },
+          {
+            "type": "chat",
+            "id": "u7",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Compare two laptops"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a7",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Here they are side by side."
+              }
+            ]
+          },
+          {
+            "type": "carousel",
+            "id": "c7",
+            "items": [
+              {
+                "title": "Air 13",
+                "text": "From €1,090",
+                "photo": "lap_air",
+                "meta": "Lighter"
+              },
+              {
+                "title": "Pro 14",
+                "text": "From €1,250",
+                "photo": "lap_pro",
+                "meta": "Longer battery"
+              }
+            ],
+            "variant": "versus"
+          },
+          {
+            "type": "card",
+            "id": "vs",
+            "children": [
+              {
+                "type": "meter",
+                "id": "m7",
+                "rows": [
+                  {
+                    "label": "Battery",
+                    "max": 20,
+                    "items": [
+                      {
+                        "name": "Air 13",
+                        "value": 15,
+                        "text": "15 h",
+                        "score": 0.55
+                      },
+                      {
+                        "name": "Pro 14",
+                        "value": 18,
+                        "text": "18 h",
+                        "score": 1
+                      }
+                    ]
+                  },
+                  {
+                    "label": "Weight",
+                    "max": 2.2,
+                    "items": [
+                      {
+                        "name": "Air 13",
+                        "value": 1.24,
+                        "text": "1.24 kg",
+                        "score": 1
+                      },
+                      {
+                        "name": "Pro 14",
+                        "value": 1.55,
+                        "text": "1.55 kg",
+                        "score": 0.55
+                      }
+                    ]
+                  },
+                  {
+                    "label": "Price",
+                    "max": 1800,
+                    "items": [
+                      {
+                        "name": "Air 13",
+                        "value": 1090,
+                        "text": "€1,090",
+                        "score": 1
+                      },
+                      {
+                        "name": "Pro 14",
+                        "value": 1250,
+                        "text": "€1,250",
+                        "score": 0.62
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "callout",
+            "id": "verdict",
+            "title": "Pro 14 lasts 3 hours longer",
+            "text": "It costs €160 more."
+          },
+          {
+            "type": "chat",
+            "id": "u8",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Book a haircut"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a8",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "There is room this week. Pick what you like."
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "id": "shop",
+            "title": "Old Corner Barbers",
+            "text": "700 m from you",
+            "photo": "shop2"
+          },
+          {
+            "type": "carousel",
+            "id": "c8",
+            "items": [
+              {
+                "title": "Clipper cut",
+                "text": "30 min",
+                "photo": "cut_clip",
+                "meta": "€18"
+              },
+              {
+                "title": "Classic cut",
+                "text": "45 min",
+                "photo": "cut_scissor",
+                "selected": true,
+                "meta": "€26"
+              },
+              {
+                "title": "Cut and beard",
+                "text": "60 min",
+                "photo": "cut_chair",
+                "meta": "€34"
+              }
+            ],
+            "variant": "tiles"
+          },
+          {
+            "type": "card",
+            "id": "daycard",
+            "title": "Day",
+            "children": [
+              {
+                "type": "days",
+                "id": "days",
+                "selected": 3,
+                "items": [
+                  {
+                    "label": "Mon",
+                    "day": "13",
+                    "free": 0
+                  },
+                  {
+                    "label": "Tue",
+                    "day": "14",
+                    "free": 6
+                  },
+                  {
+                    "label": "Wed",
+                    "day": "15",
+                    "free": 4
+                  },
+                  {
+                    "label": "Thu",
+                    "day": "16",
+                    "free": 6
+                  },
+                  {
+                    "label": "Fri",
+                    "day": "17",
+                    "free": 2
+                  },
+                  {
+                    "label": "Sat",
+                    "day": "18",
+                    "free": 5
+                  },
+                  {
+                    "label": "Sun",
+                    "day": "19",
+                    "free": 0
+                  }
+                ]
+              },
+              {
+                "type": "scale",
+                "id": "dscale",
+                "labels": [
+                  "Few times left",
+                  "Many"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "card",
+            "id": "timecard",
+            "title": "Time",
+            "children": [
+              {
+                "type": "slots",
+                "id": "times",
+                "selected": 2,
+                "items": [
+                  {
+                    "label": "16:00"
+                  },
+                  {
+                    "label": "16:45",
+                    "taken": true
+                  },
+                  {
+                    "label": "17:30"
+                  },
+                  {
+                    "label": "18:15"
+                  },
+                  {
+                    "label": "19:00"
+                  },
+                  {
+                    "label": "19:45",
+                    "taken": true
+                  },
+                  {
+                    "label": "20:30"
+                  },
+                  {
+                    "label": "21:15"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "callout",
+            "id": "done",
+            "title": "Booked",
+            "text": "The day and the time you picked are in your calendar.",
+            "tone": "ok",
+            "app": "calendar"
+          },
+          {
+            "type": "callout",
+            "id": "offer9",
+            "title": "Connected",
+            "text": "I read the free times and can book for you. You can turn it off at any time.",
+            "tone": "ok"
+          },
+          {
+            "type": "button",
+            "id": "offer9u",
+            "label": "Undo",
+            "kind": "soft",
+            "to": 6
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:14",
+      "caption": "Not now. It works without it, and asks again only if you do.",
+      "why": "What an agent offers is a card with two answers. Taking it or not is one tap, and an offer that is turned down is not repeated.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Medra",
+            "role": "General agent",
+            "icon": "sparkles",
+            "small": true,
+            "status": "idle"
+          },
+          {
+            "type": "chat",
+            "id": "u1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Find me something to watch tonight"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a1",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Here are four that fit tonight."
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "t1p",
+            "name": "cinema",
+            "title": "Four films for tonight",
+            "sub": "From what you rated high",
+            "ratio": "wide"
+          },
+          {
+            "type": "carousel",
+            "id": "c1",
+            "items": [
+              {
+                "title": "Last Light",
+                "text": "2026 · Sci-fi",
+                "photo": "film0",
+                "meta": "★ 8.1"
+              },
+              {
+                "title": "The Quiet Orbit",
+                "text": "2025 · Drama",
+                "photo": "film1",
+                "meta": "★ 7.6"
+              },
+              {
+                "title": "Salt Road",
+                "text": "2026 · Thriller",
+                "photo": "film2",
+                "meta": "★ 7.9"
+              },
+              {
+                "title": "Paper Tigers",
+                "text": "2024 · Comedy",
+                "photo": "film3",
+                "meta": "★ 7.2"
+              }
+            ],
+            "variant": "poster"
+          },
+          {
+            "type": "chat",
+            "id": "u2",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Which gloves should I buy?"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a2",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "For a beginner, 12 to 14 oz. Here are three that fit."
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "t2s",
+            "text": "12 to 14 oz is the usual range",
+            "muted": true
+          },
+          {
+            "type": "carousel",
+            "id": "c2",
+            "items": [
+              {
+                "title": "Training 12 oz",
+                "text": "Padded",
+                "photo": "glove0",
+                "meta": "€45",
+                "selected": true
+              },
+              {
+                "title": "All-round 14 oz",
+                "text": "Wrist support",
+                "photo": "glove1",
+                "meta": "€60"
+              },
+              {
+                "title": "Bag gloves",
+                "text": "Light",
+                "photo": "glove2",
+                "meta": "€30"
+              }
+            ],
+            "variant": "list"
+          },
+          {
+            "type": "chat",
+            "id": "u3",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Plan my week around training"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Let me ask Planner what your week looks like."
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3b",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Tuesday and Thursday at 18:00 are free until your last exam.",
+                "name": "Planner",
+                "icon": "calendar-clock"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "id": "free",
+            "columns": [
+              "Day",
+              "Free"
+            ],
+            "rows": [
+              [
+                "Tuesday",
+                "18:00 to 19:30"
+              ],
+              [
+                "Thursday",
+                "18:00 to 19:30"
+              ]
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a3c",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Those two fit well. I would take both. Tell me and I will block them."
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "id": "trace",
+            "title": "Planner helped with this",
+            "icon": "calendar-clock"
+          },
+          {
+            "type": "chat",
+            "id": "u5",
+            "messages": [
+              {
+                "from": "you",
+                "text": "And somewhere to eat after training"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a5",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Three places near you."
+              }
+            ]
+          },
+          {
+            "type": "map",
+            "id": "map",
+            "image": "porto",
+            "selected": 0,
+            "pins": [
+              {
+                "x": 52.47,
+                "y": 83.69,
+                "label": "Miyake"
+              },
+              {
+                "x": 75.05,
+                "y": 19.12,
+                "label": "Nori Bar"
+              },
+              {
+                "x": 22.62,
+                "y": 47.37,
+                "label": "Hana"
+              }
+            ],
+            "title": "Sushi near you",
+            "sub": "Tap a pin to change the pick"
+          },
+          {
+            "type": "carousel",
+            "id": "c5",
+            "items": [
+              {
+                "title": "Miyake",
+                "text": "4.7 · $$$$",
+                "photo": "sushi",
+                "selected": true,
+                "meta": "1.1 km"
+              },
+              {
+                "title": "Nori Bar",
+                "text": "4.5 · $$",
+                "photo": "room",
+                "meta": "600 m"
+              },
+              {
+                "title": "Hana",
+                "text": "4.6 · $$$",
+                "photo": "sushi2",
+                "meta": "1.8 km"
+              }
+            ],
+            "variant": "list"
+          },
+          {
+            "type": "chat",
+            "id": "u6",
+            "messages": [
+              {
+                "from": "you",
+                "text": "How did I sleep this week?"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a6",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "A steady week, with one short night."
+              }
+            ]
+          },
+          {
+            "type": "metric",
+            "id": "sleep",
+            "label": "Last 7 nights",
+            "value": "6.9",
+            "unit": "h",
+            "note": "1.1 h under your 8 h goal",
+            "score": 0.58,
+            "values": [
+              6.8,
+              7.1,
+              6.2,
+              5.9,
+              7.4,
+              7.0,
+              7.8
+            ],
+            "labels": [
+              "M",
+              "T",
+              "W",
+              "T",
+              "F",
+              "S",
+              "S"
+            ],
+            "scores": [
+              0.52,
+              0.64,
+              0.28,
+              0.16,
+              0.76,
+              0.6,
+              0.92
+            ],
+            "max": 9,
+            "goal": 8,
+            "highlight": 6,
+            "low": 3
+          },
+          {
+            "type": "chat",
+            "id": "u7",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Compare two laptops"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a7",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Here they are side by side."
+              }
+            ]
+          },
+          {
+            "type": "carousel",
+            "id": "c7",
+            "items": [
+              {
+                "title": "Air 13",
+                "text": "From €1,090",
+                "photo": "lap_air",
+                "meta": "Lighter"
+              },
+              {
+                "title": "Pro 14",
+                "text": "From €1,250",
+                "photo": "lap_pro",
+                "meta": "Longer battery"
+              }
+            ],
+            "variant": "versus"
+          },
+          {
+            "type": "card",
+            "id": "vs",
+            "children": [
+              {
+                "type": "meter",
+                "id": "m7",
+                "rows": [
+                  {
+                    "label": "Battery",
+                    "max": 20,
+                    "items": [
+                      {
+                        "name": "Air 13",
+                        "value": 15,
+                        "text": "15 h",
+                        "score": 0.55
+                      },
+                      {
+                        "name": "Pro 14",
+                        "value": 18,
+                        "text": "18 h",
+                        "score": 1
+                      }
+                    ]
+                  },
+                  {
+                    "label": "Weight",
+                    "max": 2.2,
+                    "items": [
+                      {
+                        "name": "Air 13",
+                        "value": 1.24,
+                        "text": "1.24 kg",
+                        "score": 1
+                      },
+                      {
+                        "name": "Pro 14",
+                        "value": 1.55,
+                        "text": "1.55 kg",
+                        "score": 0.55
+                      }
+                    ]
+                  },
+                  {
+                    "label": "Price",
+                    "max": 1800,
+                    "items": [
+                      {
+                        "name": "Air 13",
+                        "value": 1090,
+                        "text": "€1,090",
+                        "score": 1
+                      },
+                      {
+                        "name": "Pro 14",
+                        "value": 1250,
+                        "text": "€1,250",
+                        "score": 0.62
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "callout",
+            "id": "verdict",
+            "title": "Pro 14 lasts 3 hours longer",
+            "text": "It costs €160 more."
+          },
+          {
+            "type": "chat",
+            "id": "u8",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Book a haircut"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "a8",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "There is room this week. Pick what you like."
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "id": "shop",
+            "title": "Old Corner Barbers",
+            "text": "700 m from you",
+            "photo": "shop2"
+          },
+          {
+            "type": "carousel",
+            "id": "c8",
+            "items": [
+              {
+                "title": "Clipper cut",
+                "text": "30 min",
+                "photo": "cut_clip",
+                "meta": "€18"
+              },
+              {
+                "title": "Classic cut",
+                "text": "45 min",
+                "photo": "cut_scissor",
+                "selected": true,
+                "meta": "€26"
+              },
+              {
+                "title": "Cut and beard",
+                "text": "60 min",
+                "photo": "cut_chair",
+                "meta": "€34"
+              }
+            ],
+            "variant": "tiles"
+          },
+          {
+            "type": "card",
+            "id": "daycard",
+            "title": "Day",
+            "children": [
+              {
+                "type": "days",
+                "id": "days",
+                "selected": 3,
+                "items": [
+                  {
+                    "label": "Mon",
+                    "day": "13",
+                    "free": 0
+                  },
+                  {
+                    "label": "Tue",
+                    "day": "14",
+                    "free": 6
+                  },
+                  {
+                    "label": "Wed",
+                    "day": "15",
+                    "free": 4
+                  },
+                  {
+                    "label": "Thu",
+                    "day": "16",
+                    "free": 6
+                  },
+                  {
+                    "label": "Fri",
+                    "day": "17",
+                    "free": 2
+                  },
+                  {
+                    "label": "Sat",
+                    "day": "18",
+                    "free": 5
+                  },
+                  {
+                    "label": "Sun",
+                    "day": "19",
+                    "free": 0
+                  }
+                ]
+              },
+              {
+                "type": "scale",
+                "id": "dscale",
+                "labels": [
+                  "Few times left",
+                  "Many"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "card",
+            "id": "timecard",
+            "title": "Time",
+            "children": [
+              {
+                "type": "slots",
+                "id": "times",
+                "selected": 2,
+                "items": [
+                  {
+                    "label": "16:00"
+                  },
+                  {
+                    "label": "16:45",
+                    "taken": true
+                  },
+                  {
+                    "label": "17:30"
+                  },
+                  {
+                    "label": "18:15"
+                  },
+                  {
+                    "label": "19:00"
+                  },
+                  {
+                    "label": "19:45",
+                    "taken": true
+                  },
+                  {
+                    "label": "20:30"
+                  },
+                  {
+                    "label": "21:15"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "callout",
+            "id": "done",
+            "title": "Booked",
+            "text": "The day and the time you picked are in your calendar.",
+            "tone": "ok",
+            "app": "calendar"
+          },
+          {
+            "type": "text",
+            "id": "offer9",
+            "text": "Understood. I will keep booking from what you tell me.",
+            "muted": true
+          },
+          {
+            "type": "button",
+            "id": "offer9u",
+            "label": "Show the idea again",
+            "kind": "soft",
+            "to": 6
+          }
+        ]
+      }
+    }
+  ]
+}

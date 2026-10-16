@@ -30,7 +30,7 @@ export type Piece =
   | { type: "table"; id?: string; columns: string[]; rows: string[][]; caption?: string }
   | { type: "line"; id?: string; label?: string; values: number[]; labels?: string[]; unit?: string }
   | { type: "tabs"; id?: string; options: { label: string; to?: number; selected?: boolean }[] }
-  | { type: "carousel"; id?: string; items: { title: string; text?: string; meta?: string; icon?: Icon; photo?: string; selected?: boolean; to?: number }[] }
+  | { type: "carousel"; id?: string; variant?: "poster" | "tiles" | "list" | "versus"; items: { title: string; text?: string; meta?: string; icon?: Icon; photo?: string; selected?: boolean; to?: number }[] }
   | { type: "checklist"; id?: string; items: { text: string; done?: boolean }[] }
   | { type: "compare"; id?: string; columns: string[]; rows: { label: string; values: string[]; best?: number }[] }
   | {
@@ -47,13 +47,16 @@ export type Piece =
   | { type: "chips"; id?: string; options: { label: string; to?: number; selected?: boolean }[] }
   | { type: "profile"; id?: string; name: string; role: string; icon?: Icon; back?: number; voice?: string; text?: string; tags?: string[]; facts?: { icon: Icon; text: string }[]; actions?: { icon: Icon; label: string; to?: number; primary?: boolean }[]; status?: "working" | "paused" | "idle"; small?: boolean }
   | { type: "route"; id?: string; hops: { label: string; detail: string; where: "local" | "remote" }[] }
-  | { type: "photo"; id?: string; name: string; alt?: string; ratio?: "wide" | "square" | "cover" }
+  | { type: "photo"; id?: string; name: string; alt?: string; ratio?: "wide" | "square" | "cover"; title?: string; sub?: string }
   | { type: "meter"; id?: string; rows: { label: string; max: number; items: { name: string; value: number; text: string; score?: number }[] }[] }
+  | { type: "metric"; id?: string; label: string; value: string; unit?: string; note?: string; score?: number; values: number[]; labels?: string[]; scores?: number[]; max?: number; goal?: number; highlight?: number; low?: number }
+  | { type: "search"; id?: string; text: string }
+  | { type: "threads"; id?: string; items: { title: string; text: string; agent: string; icon: Icon; time: string; unread?: number; working?: boolean; to?: number }[] }
   | { type: "ring"; id?: string; value: number; label: string; sub?: string; score?: number }
   | { type: "scale"; id?: string; labels: string[] }
   | { type: "days"; id?: string; items: { label: string; day: string; free: number; to?: number }[]; selected?: number; max?: number }
   | { type: "slots"; id?: string; items: { label: string; taken?: boolean; to?: number }[]; selected?: number }
-  | { type: "map"; id?: string; image: string; pins: { x: number; y: number; label: string; to?: number }[]; selected?: number }
+  | { type: "map"; id?: string; image: string; pins: { x: number; y: number; label: string; to?: number }[]; selected?: number; title?: string; sub?: string }
   | { type: "card"; id?: string; title?: string; app?: App; children: Piece[] }
   | { type: "group"; id?: string; layout?: "column" | "row"; children: Piece[] };
 
@@ -117,6 +120,7 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
     z.object({
       type: z.literal("carousel"),
       id,
+      variant: z.enum(["poster", "tiles", "list", "versus"]).optional(),
       items: z.array(z.object({ title: z.string(), text: z.string().optional(), meta: z.string().optional(), icon: Icon.optional(), photo: z.string().optional(), selected: z.boolean().optional(), to })).min(2),
     }),
     z.object({ type: z.literal("checklist"), id, items: z.array(z.object({ text: z.string(), done: z.boolean().optional() })).min(1) }),
@@ -166,7 +170,7 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
       id,
       hops: z.array(z.object({ label: z.string(), detail: z.string(), where: z.enum(["local", "remote"]) })).min(1),
     }),
-    z.object({ type: z.literal("photo"), id, name: z.string().min(1), alt: z.string().optional(), ratio: z.enum(["wide", "square", "cover"]).optional() }),
+    z.object({ type: z.literal("photo"), id, name: z.string().min(1), alt: z.string().optional(), ratio: z.enum(["wide", "square", "cover"]).optional(), title: z.string().optional(), sub: z.string().optional() }),
     z.object({
       type: z.literal("meter"),
       id,
@@ -179,6 +183,28 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
           }),
         )
         .min(1),
+    }),
+    z.object({
+      type: z.literal("metric"),
+      id,
+      label: z.string(),
+      value: z.string(),
+      unit: z.string().optional(),
+      note: z.string().optional(),
+      score: z.number().min(0).max(1).optional(),
+      values: z.array(z.number().min(0)).min(2),
+      labels: z.array(z.string()).optional(),
+      scores: z.array(z.number().min(0).max(1)).optional(),
+      max: z.number().positive().optional(),
+      goal: z.number().positive().optional(),
+      highlight: z.number().int().nonnegative().optional(),
+      low: z.number().int().nonnegative().optional(),
+    }),
+    z.object({ type: z.literal("search"), id, text: z.string() }),
+    z.object({
+      type: z.literal("threads"),
+      id,
+      items: z.array(z.object({ title: z.string(), text: z.string(), agent: z.string(), icon: Icon, time: z.string(), unread: z.number().int().positive().optional(), working: z.boolean().optional(), to })).min(1),
     }),
     z.object({ type: z.literal("ring"), id, value: z.number().min(0).max(1), label: z.string(), sub: z.string().optional(), score: z.number().min(0).max(1).optional() }),
     z.object({ type: z.literal("scale"), id, labels: z.array(z.string()).min(2).max(5) }),
@@ -201,6 +227,8 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
       image: z.string().min(1),
       pins: z.array(z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100), label: z.string(), to })).min(1),
       selected: z.number().int().nonnegative().optional(),
+      title: z.string().optional(),
+      sub: z.string().optional(),
     }),
     z.object({ type: z.literal("card"), id, title: z.string().optional(), app: App.optional(), children: z.array(Piece) }),
     z.object({ type: z.literal("group"), id, layout: z.enum(["column", "row"]).optional(), children: z.array(Piece) }),
