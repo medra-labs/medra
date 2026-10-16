@@ -32,19 +32,22 @@
                     "from": "other",
                     "agent": true,
                     "name": "Quizzer",
-                    "text": "You missed 4 about joins. I need two hours with you."
+                    "text": "You missed 4 about joins. I need two hours with you.",
+                    "icon": "graduation-cap"
                   },
                   {
                     "from": "other",
                     "agent": true,
                     "name": "Planner",
-                    "text": "Thursday 17:00 is free. Block it?"
+                    "text": "Thursday 17:00 is free. Block it?",
+                    "icon": "calendar-clock"
                   },
                   {
                     "from": "other",
                     "agent": true,
                     "name": "Quizzer",
-                    "text": "Yes. I will have the questions ready."
+                    "text": "Yes. I will have the questions ready.",
+                    "icon": "graduation-cap"
                   }
                 ]
               },
@@ -94,7 +97,8 @@
                     "from": "other",
                     "agent": true,
                     "name": "Planner",
-                    "text": "Thursday 17:00 is free. Block it?"
+                    "text": "Thursday 17:00 is free. Block it?",
+                    "icon": "calendar-clock"
                   },
                   {
                     "from": "you",
@@ -104,7 +108,8 @@
                     "from": "other",
                     "agent": true,
                     "name": "Planner",
-                    "text": "Friday 10:00. Done."
+                    "text": "Friday 10:00. Done.",
+                    "icon": "calendar-clock"
                   }
                 ]
               },

@@ -36,7 +36,7 @@
                 "title": "Quizzer",
                 "text": "Study questions",
                 "meta": "working",
-                "icon": "bot",
+                "icon": "graduation-cap",
                 "to": 1
               },
               {
@@ -44,7 +44,7 @@
                 "title": "Planner",
                 "text": "Study time",
                 "meta": "paused",
-                "icon": "bot"
+                "icon": "calendar-clock"
               }
             ]
           },
@@ -158,14 +158,15 @@
                     "label": "Close",
                     "to": 0
                   }
-                ]
+                ],
+                "icon": "graduation-cap"
               },
               {
                 "type": "row",
                 "title": "Planner",
                 "text": "Study time",
                 "meta": "paused",
-                "icon": "bot"
+                "icon": "calendar-clock"
               }
             ]
           },
@@ -253,7 +254,7 @@
                 "title": "Quizzer",
                 "text": "Study questions",
                 "meta": "working",
-                "icon": "bot",
+                "icon": "graduation-cap",
                 "to": 1
               },
               {
@@ -261,7 +262,7 @@
                 "title": "Planner",
                 "text": "Study time",
                 "meta": "paused",
-                "icon": "bot"
+                "icon": "calendar-clock"
               }
             ]
           },
@@ -302,7 +303,8 @@
                     "label": "Close",
                     "to": 0
                   }
-                ]
+                ],
+                "icon": "file-text"
               },
               {
                 "type": "row",

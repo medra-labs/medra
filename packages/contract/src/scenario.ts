@@ -54,7 +54,7 @@ export function checkScenario(s: Scenario): string[] {
       if (p.type === "line" && p.labels && p.labels.length !== 2) problems.push(`step ${i}: a line takes two labels, its start and its end`);
       if (p.type === "bars" && p.labels && p.labels.length !== p.values.length) problems.push(`step ${i}: bars has ${p.values.length} values and ${p.labels.length} labels`);
       const targets: (number | undefined)[] = [(p as { to?: number }).to];
-      if (p.type === "profile") targets.push(...(p.actions ?? []).map((a) => a.to));
+      if (p.type === "profile") targets.push(p.back, ...(p.actions ?? []).map((a) => a.to));
       if (p.type === "chips" || p.type === "tabs") targets.push(...p.options.map((o) => o.to));
       for (const target of targets) {
         if (target !== undefined && target > last) problems.push(`step ${i}: a piece jumps to step ${target}, there are ${s.steps.length}`);

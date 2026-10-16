@@ -126,7 +126,8 @@
                     "label": "Cancel",
                     "to": 0
                   }
-                ]
+                ],
+                "icon": "calendar-clock"
               },
               {
                 "type": "row",

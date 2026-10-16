@@ -31,7 +31,8 @@
                 "id": "p",
                 "name": "Quizzer",
                 "role": "Reading Databases notes",
-                "status": "working"
+                "status": "working",
+                "icon": "graduation-cap"
               },
               {
                 "type": "progress",
@@ -88,7 +89,8 @@
                 "id": "p",
                 "name": "Quizzer",
                 "role": "Focusing on joins",
-                "status": "working"
+                "status": "working",
+                "icon": "graduation-cap"
               },
               {
                 "type": "progress",
@@ -146,7 +148,8 @@
                 "name": "Quizzer",
                 "role": "Done",
                 "status": "idle",
-                "voice": "20 questions on joins and 8 on the rest."
+                "voice": "20 questions on joins and 8 on the rest.",
+                "icon": "graduation-cap"
               },
               {
                 "type": "group",

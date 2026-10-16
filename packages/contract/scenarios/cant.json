@@ -99,7 +99,8 @@
                     "label": "Close",
                     "to": 0
                   }
-                ]
+                ],
+                "icon": "message-circle"
               },
               {
                 "type": "choice",

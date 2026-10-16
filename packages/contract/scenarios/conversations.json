@@ -1,0 +1,1154 @@
+{
+  "id": "conversations",
+  "title": "Conversations",
+  "icon": "message-circle",
+  "summary": "A conversation with an agent is a chat: plain text from the agent, your words as bubbles, and a piece wherever it helps. It shows who is talking, and it can ask other agents for help that you can see.",
+  "tour": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "steps": [
+    {
+      "time": "12:00",
+      "caption": "Every conversation keeps its agent, and they stay in a list you can come back to.",
+      "why": "A conversation belongs to the agent it started with. The list shows who that is, so nothing is lost when the thread is closed.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Conversations"
+          },
+          {
+            "type": "text",
+            "id": "l1",
+            "text": "Today",
+            "muted": true
+          },
+          {
+            "type": "card",
+            "id": "today",
+            "children": [
+              {
+                "type": "row",
+                "title": "Starting boxing",
+                "text": "Coach: where to begin",
+                "meta": "Coach",
+                "icon": "hand-fist",
+                "to": 1
+              },
+              {
+                "type": "row",
+                "title": "Exam week",
+                "text": "Planner: moved two blocks",
+                "meta": "Planner",
+                "icon": "calendar-clock"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "l2",
+            "text": "Earlier",
+            "muted": true
+          },
+          {
+            "type": "card",
+            "id": "earlier",
+            "children": [
+              {
+                "type": "row",
+                "title": "Trip to Porto",
+                "text": "Travel: three flight options",
+                "meta": "Travel",
+                "icon": "plane"
+              },
+              {
+                "type": "row",
+                "title": "Reading notes",
+                "text": "Quizzer: 12 questions ready",
+                "meta": "Quizzer",
+                "icon": "graduation-cap"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:01",
+      "caption": "Open a conversation and it reads like any chat: plain text from the agent, your words as bubbles. Who is talking is in the header.",
+      "why": "Coach was picked when the conversation began, because it was about boxing. It writes text, and adds a checklist where there is something to tick.",
+      "trace": [
+        "Routed to Coach: the request is about boxing"
+      ],
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Coach",
+            "role": "Boxing",
+            "icon": "hand-fist",
+            "small": true,
+            "status": "idle",
+            "back": 0
+          },
+          {
+            "type": "chat",
+            "id": "t1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "I want to start boxing. Where do I begin?"
+              },
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Start with technique, not sparring. Two sessions a week is enough for the first month. Look for a gym with a beginner class, and get hand wraps before gloves."
+              }
+            ]
+          },
+          {
+            "type": "checklist",
+            "id": "first",
+            "items": [
+              {
+                "text": "Find a gym with a beginner class"
+              },
+              {
+                "text": "Hand wraps and gloves"
+              },
+              {
+                "text": "Two sessions a week"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:03",
+      "caption": "Where there is something to compare, a piece sits in the text and the agent goes on writing.",
+      "why": "A comparison is easier to read as a table than as a paragraph. The text before and after stays text.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Coach",
+            "role": "Boxing",
+            "icon": "hand-fist",
+            "small": true,
+            "status": "idle",
+            "back": 0
+          },
+          {
+            "type": "chat",
+            "id": "t1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "I want to start boxing. Where do I begin?"
+              },
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Start with technique, not sparring. Two sessions a week is enough for the first month. Look for a gym with a beginner class, and get hand wraps before gloves."
+              }
+            ]
+          },
+          {
+            "type": "checklist",
+            "id": "first",
+            "items": [
+              {
+                "text": "Find a gym with a beginner class"
+              },
+              {
+                "text": "Hand wraps and gloves"
+              },
+              {
+                "text": "Two sessions a week"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "t2",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Is it worth it over just running?"
+              },
+              {
+                "from": "other",
+                "agent": true,
+                "text": "They train different things. Running builds endurance. Boxing adds coordination and short, hard efforts. Here they are side by side."
+              }
+            ]
+          },
+          {
+            "type": "compare",
+            "id": "cmp",
+            "columns": [
+              "Running",
+              "Boxing"
+            ],
+            "rows": [
+              {
+                "label": "Endurance",
+                "values": [
+                  "High",
+                  "Medium"
+                ],
+                "best": 0
+              },
+              {
+                "label": "Coordination",
+                "values": [
+                  "Low",
+                  "High"
+                ],
+                "best": 1
+              },
+              {
+                "label": "Cost",
+                "values": [
+                  "Shoes",
+                  "Gym and gloves"
+                ],
+                "best": 0
+              },
+              {
+                "label": "Per session",
+                "values": [
+                  "30 min",
+                  "60 min"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "t2b",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "If you can only keep one going, pick the one you will actually show up for."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:05",
+      "caption": "A question it cannot answer alone: it asks another agent, and you see who is working.",
+      "why": "Coach is still the one talking to you. It starts Planner for the part it cannot answer, and the aurora shows that someone is working.",
+      "trace": [
+        "Coach started Planner with one question",
+        "Planner reads your calendar"
+      ],
+      "aurora": true,
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Coach",
+            "role": "Boxing",
+            "icon": "hand-fist",
+            "small": true,
+            "status": "idle",
+            "back": 0
+          },
+          {
+            "type": "chat",
+            "id": "t1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "I want to start boxing. Where do I begin?"
+              },
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Start with technique, not sparring. Two sessions a week is enough for the first month. Look for a gym with a beginner class, and get hand wraps before gloves."
+              }
+            ]
+          },
+          {
+            "type": "checklist",
+            "id": "first",
+            "items": [
+              {
+                "text": "Find a gym with a beginner class"
+              },
+              {
+                "text": "Hand wraps and gloves"
+              },
+              {
+                "text": "Two sessions a week"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "t2",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Is it worth it over just running?"
+              },
+              {
+                "from": "other",
+                "agent": true,
+                "text": "They train different things. Running builds endurance. Boxing adds coordination and short, hard efforts. Here they are side by side."
+              }
+            ]
+          },
+          {
+            "type": "compare",
+            "id": "cmp",
+            "columns": [
+              "Running",
+              "Boxing"
+            ],
+            "rows": [
+              {
+                "label": "Endurance",
+                "values": [
+                  "High",
+                  "Medium"
+                ],
+                "best": 0
+              },
+              {
+                "label": "Coordination",
+                "values": [
+                  "Low",
+                  "High"
+                ],
+                "best": 1
+              },
+              {
+                "label": "Cost",
+                "values": [
+                  "Shoes",
+                  "Gym and gloves"
+                ],
+                "best": 0
+              },
+              {
+                "label": "Per session",
+                "values": [
+                  "30 min",
+                  "60 min"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "t2b",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "If you can only keep one going, pick the one you will actually show up for."
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "t3",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Can it fit around my exams?"
+              },
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Let me ask Planner what your weeks look like."
+              }
+            ]
+          },
+          {
+            "type": "profile",
+            "id": "helper",
+            "name": "Planner",
+            "role": "Looking at your calendar",
+            "icon": "calendar-clock",
+            "small": true,
+            "status": "working"
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:06",
+      "caption": "The helper speaks as itself with a small name tag, and the answer comes as a table. The plan is a piece you can change.",
+      "why": "A helper appears in the conversation you are already in. It is not a new thread, and its name is on what it said.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Coach",
+            "role": "Boxing",
+            "icon": "hand-fist",
+            "small": true,
+            "status": "idle",
+            "back": 0
+          },
+          {
+            "type": "chat",
+            "id": "t1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "I want to start boxing. Where do I begin?"
+              },
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Start with technique, not sparring. Two sessions a week is enough for the first month. Look for a gym with a beginner class, and get hand wraps before gloves."
+              }
+            ]
+          },
+          {
+            "type": "checklist",
+            "id": "first",
+            "items": [
+              {
+                "text": "Find a gym with a beginner class"
+              },
+              {
+                "text": "Hand wraps and gloves"
+              },
+              {
+                "text": "Two sessions a week"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "t2",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Is it worth it over just running?"
+              },
+              {
+                "from": "other",
+                "agent": true,
+                "text": "They train different things. Running builds endurance. Boxing adds coordination and short, hard efforts. Here they are side by side."
+              }
+            ]
+          },
+          {
+            "type": "compare",
+            "id": "cmp",
+            "columns": [
+              "Running",
+              "Boxing"
+            ],
+            "rows": [
+              {
+                "label": "Endurance",
+                "values": [
+                  "High",
+                  "Medium"
+                ],
+                "best": 0
+              },
+              {
+                "label": "Coordination",
+                "values": [
+                  "Low",
+                  "High"
+                ],
+                "best": 1
+              },
+              {
+                "label": "Cost",
+                "values": [
+                  "Shoes",
+                  "Gym and gloves"
+                ],
+                "best": 0
+              },
+              {
+                "label": "Per session",
+                "values": [
+                  "30 min",
+                  "60 min"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "t2b",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "If you can only keep one going, pick the one you will actually show up for."
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "t3",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Can it fit around my exams?"
+              },
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Let me ask Planner what your weeks look like."
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "t4",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Tuesday and Thursday at 18:00 are free until your last exam.",
+                "name": "Planner",
+                "icon": "calendar-clock"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "id": "free",
+            "columns": [
+              "Day",
+              "Free"
+            ],
+            "rows": [
+              [
+                "Tuesday",
+                "18:00 to 19:30"
+              ],
+              [
+                "Thursday",
+                "18:00 to 19:30"
+              ]
+            ]
+          },
+          {
+            "type": "row",
+            "id": "trace",
+            "title": "Planner helped with this",
+            "icon": "calendar-clock",
+            "to": 7
+          },
+          {
+            "type": "chat",
+            "id": "t4b",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Those two fit well. This is how I would block them. Change anything you like."
+              }
+            ]
+          },
+          {
+            "type": "form",
+            "id": "plan",
+            "fields": [
+              {
+                "kind": "slider",
+                "label": "Tuesday 18:00",
+                "value": 60,
+                "min": 30,
+                "max": 120,
+                "unit": " min"
+              },
+              {
+                "kind": "slider",
+                "label": "Thursday 18:00",
+                "value": 60,
+                "min": 30,
+                "max": 120,
+                "unit": " min"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:08",
+      "caption": "You ask for a change in one line, and the piece changes where it is. Then it is blocked.",
+      "why": "A follow-up changes one part of what is already on the screen and leaves the rest. Nothing asked whether to continue, and the calendar block can be undone.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Coach",
+            "role": "Boxing",
+            "icon": "hand-fist",
+            "small": true,
+            "status": "idle",
+            "back": 0
+          },
+          {
+            "type": "chat",
+            "id": "t1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "I want to start boxing. Where do I begin?"
+              },
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Start with technique, not sparring. Two sessions a week is enough for the first month. Look for a gym with a beginner class, and get hand wraps before gloves."
+              }
+            ]
+          },
+          {
+            "type": "checklist",
+            "id": "first",
+            "items": [
+              {
+                "text": "Find a gym with a beginner class"
+              },
+              {
+                "text": "Hand wraps and gloves"
+              },
+              {
+                "text": "Two sessions a week"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "t2",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Is it worth it over just running?"
+              },
+              {
+                "from": "other",
+                "agent": true,
+                "text": "They train different things. Running builds endurance. Boxing adds coordination and short, hard efforts. Here they are side by side."
+              }
+            ]
+          },
+          {
+            "type": "compare",
+            "id": "cmp",
+            "columns": [
+              "Running",
+              "Boxing"
+            ],
+            "rows": [
+              {
+                "label": "Endurance",
+                "values": [
+                  "High",
+                  "Medium"
+                ],
+                "best": 0
+              },
+              {
+                "label": "Coordination",
+                "values": [
+                  "Low",
+                  "High"
+                ],
+                "best": 1
+              },
+              {
+                "label": "Cost",
+                "values": [
+                  "Shoes",
+                  "Gym and gloves"
+                ],
+                "best": 0
+              },
+              {
+                "label": "Per session",
+                "values": [
+                  "30 min",
+                  "60 min"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "t2b",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "If you can only keep one going, pick the one you will actually show up for."
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "t3",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Can it fit around my exams?"
+              },
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Let me ask Planner what your weeks look like."
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "t4",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Tuesday and Thursday at 18:00 are free until your last exam.",
+                "name": "Planner",
+                "icon": "calendar-clock"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "id": "free",
+            "columns": [
+              "Day",
+              "Free"
+            ],
+            "rows": [
+              [
+                "Tuesday",
+                "18:00 to 19:30"
+              ],
+              [
+                "Thursday",
+                "18:00 to 19:30"
+              ]
+            ]
+          },
+          {
+            "type": "row",
+            "id": "trace",
+            "title": "Planner helped with this",
+            "icon": "calendar-clock",
+            "to": 7
+          },
+          {
+            "type": "chat",
+            "id": "t4b",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Those two fit well. This is how I would block them. Change anything you like."
+              }
+            ]
+          },
+          {
+            "type": "form",
+            "id": "plan",
+            "fields": [
+              {
+                "kind": "slider",
+                "label": "Tuesday 18:00",
+                "value": 60,
+                "min": 30,
+                "max": 120,
+                "unit": " min"
+              },
+              {
+                "kind": "slider",
+                "label": "Thursday 18:00",
+                "value": 45,
+                "min": 30,
+                "max": 120,
+                "unit": " min"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "t5",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Both. Thursday is a long day though, 45 minutes is enough."
+              },
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Noted. Tuesday at 18:00 for an hour, and Thursday at 18:00 for 45 minutes."
+              }
+            ]
+          },
+          {
+            "type": "callout",
+            "id": "done",
+            "title": "Boxing blocked",
+            "text": "Tuesday and Thursday, 18:00.",
+            "tone": "ok",
+            "app": "calendar"
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:10",
+      "caption": "A new topic in the same chat: text, a row of options, and text again.",
+      "why": "Options you can scroll through are a piece. The question after them is plain text, and you answer it by writing.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Coach",
+            "role": "Boxing",
+            "icon": "hand-fist",
+            "small": true,
+            "status": "idle",
+            "back": 0
+          },
+          {
+            "type": "chat",
+            "id": "t1",
+            "messages": [
+              {
+                "from": "you",
+                "text": "I want to start boxing. Where do I begin?"
+              },
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Start with technique, not sparring. Two sessions a week is enough for the first month. Look for a gym with a beginner class, and get hand wraps before gloves."
+              }
+            ]
+          },
+          {
+            "type": "checklist",
+            "id": "first",
+            "items": [
+              {
+                "text": "Find a gym with a beginner class"
+              },
+              {
+                "text": "Hand wraps and gloves"
+              },
+              {
+                "text": "Two sessions a week"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "t2",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Is it worth it over just running?"
+              },
+              {
+                "from": "other",
+                "agent": true,
+                "text": "They train different things. Running builds endurance. Boxing adds coordination and short, hard efforts. Here they are side by side."
+              }
+            ]
+          },
+          {
+            "type": "compare",
+            "id": "cmp",
+            "columns": [
+              "Running",
+              "Boxing"
+            ],
+            "rows": [
+              {
+                "label": "Endurance",
+                "values": [
+                  "High",
+                  "Medium"
+                ],
+                "best": 0
+              },
+              {
+                "label": "Coordination",
+                "values": [
+                  "Low",
+                  "High"
+                ],
+                "best": 1
+              },
+              {
+                "label": "Cost",
+                "values": [
+                  "Shoes",
+                  "Gym and gloves"
+                ],
+                "best": 0
+              },
+              {
+                "label": "Per session",
+                "values": [
+                  "30 min",
+                  "60 min"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "t2b",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "If you can only keep one going, pick the one you will actually show up for."
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "t3",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Can it fit around my exams?"
+              },
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Let me ask Planner what your weeks look like."
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "t4",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Tuesday and Thursday at 18:00 are free until your last exam.",
+                "name": "Planner",
+                "icon": "calendar-clock"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "id": "free",
+            "columns": [
+              "Day",
+              "Free"
+            ],
+            "rows": [
+              [
+                "Tuesday",
+                "18:00 to 19:30"
+              ],
+              [
+                "Thursday",
+                "18:00 to 19:30"
+              ]
+            ]
+          },
+          {
+            "type": "row",
+            "id": "trace",
+            "title": "Planner helped with this",
+            "icon": "calendar-clock",
+            "to": 7
+          },
+          {
+            "type": "chat",
+            "id": "t4b",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Those two fit well. This is how I would block them. Change anything you like."
+              }
+            ]
+          },
+          {
+            "type": "form",
+            "id": "plan",
+            "fields": [
+              {
+                "kind": "slider",
+                "label": "Tuesday 18:00",
+                "value": 60,
+                "min": 30,
+                "max": 120,
+                "unit": " min"
+              },
+              {
+                "kind": "slider",
+                "label": "Thursday 18:00",
+                "value": 45,
+                "min": 30,
+                "max": 120,
+                "unit": " min"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "t5",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Both. Thursday is a long day though, 45 minutes is enough."
+              },
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Noted. Tuesday at 18:00 for an hour, and Thursday at 18:00 for 45 minutes."
+              }
+            ]
+          },
+          {
+            "type": "callout",
+            "id": "done",
+            "title": "Boxing blocked",
+            "text": "Tuesday and Thursday, 18:00.",
+            "tone": "ok",
+            "app": "calendar"
+          },
+          {
+            "type": "chat",
+            "id": "t6",
+            "messages": [
+              {
+                "from": "you",
+                "text": "Which gloves should I buy?"
+              },
+              {
+                "from": "other",
+                "agent": true,
+                "text": "For a beginner, 12 to 14 oz is the usual range: enough padding, and they work for the bag and for pads. Three common choices."
+              }
+            ]
+          },
+          {
+            "type": "carousel",
+            "id": "gloves",
+            "items": [
+              {
+                "title": "Training 12 oz",
+                "text": "Padded, easy to wash",
+                "meta": "€45",
+                "icon": "hand-fist"
+              },
+              {
+                "title": "All-round 14 oz",
+                "text": "More wrist support",
+                "meta": "€60",
+                "icon": "hand-fist"
+              },
+              {
+                "title": "Bag gloves",
+                "text": "Light, for the bag only",
+                "meta": "€30",
+                "icon": "hand-fist"
+              }
+            ]
+          },
+          {
+            "type": "chat",
+            "id": "t6b",
+            "messages": [
+              {
+                "from": "other",
+                "agent": true,
+                "text": "Tell me your budget and I will narrow it down."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "12:05",
+      "caption": "You can open what a helper did. It is a plain list.",
+      "why": "What an agent does for another agent is never hidden. It is one tap away, in words.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "profile",
+            "id": "today",
+            "name": "Planner",
+            "role": "Helper for Coach",
+            "icon": "calendar-clock",
+            "small": true,
+            "status": "idle",
+            "back": 6
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "checklist",
+                "id": "trace",
+                "items": [
+                  {
+                    "text": "Read your calendar until 6 Nov",
+                    "done": true
+                  },
+                  {
+                    "text": "Checked the exam dates",
+                    "done": true
+                  },
+                  {
+                    "text": "Found two free evenings",
+                    "done": true
+                  },
+                  {
+                    "text": "Sent the answer to Coach",
+                    "done": true
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

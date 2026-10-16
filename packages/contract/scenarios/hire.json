@@ -64,7 +64,8 @@
                     "text": "Stays here"
                   }
                 ],
-                "status": "idle"
+                "status": "idle",
+                "icon": "graduation-cap"
               }
             ]
           },
@@ -140,7 +141,8 @@
                   }
                 ],
                 "voice": "Starting with your Databases notes.",
-                "status": "idle"
+                "status": "idle",
+                "icon": "graduation-cap"
               }
             ]
           },
@@ -207,7 +209,8 @@
                   }
                 ],
                 "voice": "I read 14 notes and wrote 12 questions. Joins were the hard part: you missed 3 of 4.",
-                "status": "working"
+                "status": "working",
+                "icon": "graduation-cap"
               },
               {
                 "type": "group",
@@ -265,7 +268,8 @@
                   }
                 ],
                 "voice": "Two weeks. You answered 212 questions and got 78% right. Want me to stay?",
-                "status": "idle"
+                "status": "idle",
+                "icon": "graduation-cap"
               },
               {
                 "type": "group",
@@ -318,7 +322,8 @@
                 ],
                 "small": true,
                 "status": "idle",
-                "voice": "It uses your newest notes and tells you when it has run."
+                "voice": "It uses your newest notes and tells you when it has run.",
+                "icon": "graduation-cap"
               }
             ]
           }
@@ -364,7 +369,8 @@
                     "to": 1,
                     "primary": true
                   }
-                ]
+                ],
+                "icon": "graduation-cap"
               },
               {
                 "type": "choice",
@@ -451,7 +457,8 @@
                   }
                 ],
                 "voice": "I will be here, with my 12 questions.",
-                "status": "paused"
+                "status": "paused",
+                "icon": "graduation-cap"
               }
             ]
           }

@@ -21,7 +21,7 @@ export type Piece =
   | { type: "row"; id?: string; title: string; text?: string; meta?: string; tone?: Tone; to?: number; app?: App; icon?: Icon }
   | { type: "callout"; id?: string; title: string; text?: string; tone?: Tone; app?: App }
   | { type: "choice"; id?: string; label: string; options: string[]; selected: number }
-  | { type: "chat"; id?: string; messages: { from: "you" | "other"; name?: string; text: string; time?: string; draft?: boolean; agent?: boolean }[] }
+  | { type: "chat"; id?: string; messages: { from: "you" | "other"; name?: string; text: string; time?: string; draft?: boolean; agent?: boolean; icon?: Icon }[] }
   | { type: "hero"; id?: string; icon: Icon; title: string; text?: string; scene?: "rain" | "night" }
   | { type: "timeline"; id?: string; from: string; to: string; lanes: { label: string; start: string; end: string; tone?: Tone }[] }
   | { type: "bars"; id?: string; label?: string; values: number[]; labels?: string[]; highlight?: number }
@@ -44,7 +44,7 @@ export type Piece =
     }
   | { type: "ask"; id?: string; text: string; typing?: boolean }
   | { type: "chips"; id?: string; options: { label: string; to?: number; selected?: boolean }[] }
-  | { type: "profile"; id?: string; name: string; role: string; voice?: string; text?: string; tags?: string[]; facts?: { icon: Icon; text: string }[]; actions?: { icon: Icon; label: string; to?: number; primary?: boolean }[]; status?: "working" | "paused" | "idle"; small?: boolean }
+  | { type: "profile"; id?: string; name: string; role: string; icon?: Icon; back?: number; voice?: string; text?: string; tags?: string[]; facts?: { icon: Icon; text: string }[]; actions?: { icon: Icon; label: string; to?: number; primary?: boolean }[]; status?: "working" | "paused" | "idle"; small?: boolean }
   | { type: "route"; id?: string; hops: { label: string; detail: string; where: "local" | "remote" }[] }
   | { type: "card"; id?: string; title?: string; app?: App; children: Piece[] }
   | { type: "group"; id?: string; layout?: "column" | "row"; children: Piece[] };
@@ -68,7 +68,7 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
       type: z.literal("chat"),
       id,
       messages: z
-        .array(z.object({ from: z.enum(["you", "other"]), name: z.string().optional(), text: z.string(), time: z.string().optional(), draft: z.boolean().optional(), agent: z.boolean().optional() }))
+        .array(z.object({ from: z.enum(["you", "other"]), name: z.string().optional(), text: z.string(), time: z.string().optional(), draft: z.boolean().optional(), agent: z.boolean().optional(), icon: Icon.optional() }))
         .min(1),
     }),
     z.object({ type: z.literal("hero"), id, icon: Icon, title: z.string(), text: z.string().optional(), scene: z.enum(["rain", "night"]).optional() }),
@@ -132,6 +132,8 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
       id,
       name: z.string(),
       role: z.string(),
+      icon: Icon.optional(),
+      back: to,
       voice: z.string().optional(),
       text: z.string().optional(),
       tags: z.array(z.string()).optional(),

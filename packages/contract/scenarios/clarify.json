@@ -36,7 +36,8 @@
                 "name": "Planner",
                 "role": "Group meeting",
                 "status": "idle",
-                "voice": "Marta and Leo can do two times. Which one?"
+                "voice": "Marta and Leo can do two times. Which one?",
+                "icon": "calendar-clock"
               },
               {
                 "type": "chips",
@@ -82,7 +83,8 @@
                 "name": "Planner",
                 "role": "Group meeting",
                 "status": "idle",
-                "voice": "Thursday 16:00. Shall I send the invite?"
+                "voice": "Thursday 16:00. Shall I send the invite?",
+                "icon": "calendar-clock"
               },
               {
                 "type": "chips",
@@ -147,7 +149,8 @@
                 "name": "Planner",
                 "role": "Group meeting",
                 "status": "idle",
-                "voice": "Then when would suit you better?"
+                "voice": "Then when would suit you better?",
+                "icon": "calendar-clock"
               },
               {
                 "type": "chips",

@@ -52,7 +52,11 @@
         "mic",
         "image",
         "git-branch",
-        "list-filter"
+        "list-filter",
+        "arrow-left",
+        "hand-fist",
+        "plane",
+        "graduation-cap"
       ]
     },
     "summary": {
@@ -427,7 +431,11 @@
                 "mic",
                 "image",
                 "git-branch",
-                "list-filter"
+                "list-filter",
+                "arrow-left",
+                "hand-fist",
+                "plane",
+                "graduation-cap"
               ]
             }
           },
@@ -556,6 +564,55 @@
                   },
                   "agent": {
                     "type": "boolean"
+                  },
+                  "icon": {
+                    "type": "string",
+                    "enum": [
+                      "cloud-rain",
+                      "calendar-clock",
+                      "moon",
+                      "bell-ring",
+                      "repeat",
+                      "layout-grid",
+                      "user-plus",
+                      "notebook-text",
+                      "eye",
+                      "sun",
+                      "map-pin",
+                      "umbrella",
+                      "footprints",
+                      "clock",
+                      "check",
+                      "plug",
+                      "watch",
+                      "sliders",
+                      "file-text",
+                      "monitor",
+                      "lock",
+                      "pause",
+                      "play",
+                      "x",
+                      "user-minus",
+                      "undo",
+                      "smartphone",
+                      "bot",
+                      "zap",
+                      "cpu",
+                      "message-circle",
+                      "circle-help",
+                      "users",
+                      "compass",
+                      "arrow-up",
+                      "sparkles",
+                      "mic",
+                      "image",
+                      "git-branch",
+                      "list-filter",
+                      "arrow-left",
+                      "hand-fist",
+                      "plane",
+                      "graduation-cap"
+                    ]
                   }
                 },
                 "required": [
@@ -625,7 +682,11 @@
                 "mic",
                 "image",
                 "git-branch",
-                "list-filter"
+                "list-filter",
+                "arrow-left",
+                "hand-fist",
+                "plane",
+                "graduation-cap"
               ]
             },
             "title": {
@@ -980,7 +1041,11 @@
                       "mic",
                       "image",
                       "git-branch",
-                      "list-filter"
+                      "list-filter",
+                      "arrow-left",
+                      "hand-fist",
+                      "plane",
+                      "graduation-cap"
                     ]
                   }
                 },
@@ -1293,6 +1358,60 @@
             "role": {
               "type": "string"
             },
+            "icon": {
+              "type": "string",
+              "enum": [
+                "cloud-rain",
+                "calendar-clock",
+                "moon",
+                "bell-ring",
+                "repeat",
+                "layout-grid",
+                "user-plus",
+                "notebook-text",
+                "eye",
+                "sun",
+                "map-pin",
+                "umbrella",
+                "footprints",
+                "clock",
+                "check",
+                "plug",
+                "watch",
+                "sliders",
+                "file-text",
+                "monitor",
+                "lock",
+                "pause",
+                "play",
+                "x",
+                "user-minus",
+                "undo",
+                "smartphone",
+                "bot",
+                "zap",
+                "cpu",
+                "message-circle",
+                "circle-help",
+                "users",
+                "compass",
+                "arrow-up",
+                "sparkles",
+                "mic",
+                "image",
+                "git-branch",
+                "list-filter",
+                "arrow-left",
+                "hand-fist",
+                "plane",
+                "graduation-cap"
+              ]
+            },
+            "back": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
             "voice": {
               "type": "string"
             },
@@ -1352,7 +1471,11 @@
                       "mic",
                       "image",
                       "git-branch",
-                      "list-filter"
+                      "list-filter",
+                      "arrow-left",
+                      "hand-fist",
+                      "plane",
+                      "graduation-cap"
                     ]
                   },
                   "text": {
@@ -1413,7 +1536,11 @@
                       "mic",
                       "image",
                       "git-branch",
-                      "list-filter"
+                      "list-filter",
+                      "arrow-left",
+                      "hand-fist",
+                      "plane",
+                      "graduation-cap"
                     ]
                   },
                   "label": {
