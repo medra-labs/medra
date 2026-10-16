@@ -23,6 +23,8 @@ const show = ref(false);
 const blank = ref<"idle" | "cover" | "uncover">("idle");
 const fast = ref(false);
 const showWhy = ref(false);
+// The paths off the tour are tucked behind a count, so a long scenario stays one short row of dots.
+const showBranches = ref(false);
 const menu = ref(false);
 // Three pages share the address: the landing at the root, the demo at #demo or at a scene, and the catalogue.
 type Route = "landing" | "demo" | "catalogue";
@@ -39,7 +41,8 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 
 // The menu groups the scenarios by what they show, two to a line, so it stays short as it grows.
 const groupNames: [string, string[]][] = [
-  ["Talk to it", ["ask", "conversations", "genui", "clarify", "handoff", "steer", "cant"]],
+  ["Conversations", ["conversations", "answers", "tap", "offers"]],
+  ["Talk to it", ["ask", "genui", "clarify", "handoff", "steer", "cant"]],
   ["It helps", ["rain", "deadline", "bedtime", "away"]],
   ["It makes things", ["habit", "miniapp", "hire", "library"]],
   ["You decide", ["memory", "connections", "adapts"]],
@@ -52,6 +55,8 @@ const groups = computed(() =>
 );
 const scenario = computed(() => scenarios[scenarioIndex.value]);
 const step = computed(() => scenario.value.steps[stepIndex.value]);
+const branches = computed(() => scenario.value.steps.map((s, i) => ({ s, i })).filter(({ i }) => !scenario.value.tour.includes(i)));
+const branchesOpen = computed(() => showBranches.value || branches.value.some(({ i }) => i === stepIndex.value));
 const tourPos = computed(() => scenario.value.tour.indexOf(stepIndex.value));
 function has(blocks: Piece[], type: string): boolean {
   return blocks.some((b) => b.type === type || ("children" in b && has(b.children, type)));
@@ -275,6 +280,10 @@ function key(e: KeyboardEvent) {
     toggle();
   } else if (e.key === "Escape") menu.value = false;
 }
+// A click anywhere outside the picker closes the menu.
+function outside(e: MouseEvent) {
+  if (menu.value && !(e.target as Element).closest(".picker")) menu.value = false;
+}
 function readHash() {
   // Moving between the landing, the demo and the catalogue dissolves from one page to the next.
   const next = routeOf();
@@ -288,9 +297,11 @@ function readHash() {
 }
 window.addEventListener("hashchange", readHash);
 window.addEventListener("keydown", key);
+window.addEventListener("click", outside);
 onBeforeUnmount(() => {
   clearTimeout(timer);
   window.removeEventListener("keydown", key);
+  window.removeEventListener("click", outside);
   window.removeEventListener("hashchange", readHash);
 });
 
@@ -359,17 +370,32 @@ function toggleTheme() {
         <button class="ic" aria-label="Next" :disabled="tourPos === scenario.tour.length - 1" @click="next">›</button>
         <span class="dots">
           <button
-            v-for="(s, i) in scenario.steps"
+            v-for="i in scenario.tour"
             :key="i"
             class="dot"
-            :class="{ on: i === stepIndex, alt: !scenario.tour.includes(i) }"
+            :class="{ on: i === stepIndex }"
+            :aria-label="`${scenario.steps[i].time} ${scenario.steps[i].caption}`"
+            :aria-current="i === stepIndex ? 'step' : undefined"
+            @click="go(i)"
+          />
+          <button v-if="branches.length" class="more" :aria-expanded="branchesOpen" :aria-label="`${branches.length} more paths`" @click="showBranches = !branchesOpen">+{{ branches.length }}</button>
+        </span>
+        <button v-if="hasWhy" class="why" :aria-expanded="showWhy" @click="showWhy = !showWhy">Why</button>
+      </div>
+
+      <Transition name="fold">
+        <span v-if="branchesOpen" class="dots branchdots">
+          <button
+            v-for="{ s, i } in branches"
+            :key="i"
+            class="dot alt"
+            :class="{ on: i === stepIndex }"
             :aria-label="`${s.time} ${s.caption}`"
             :aria-current="i === stepIndex ? 'step' : undefined"
             @click="go(i)"
           />
         </span>
-        <button v-if="hasWhy" class="why" :aria-expanded="showWhy" @click="showWhy = !showWhy">Why</button>
-      </div>
+      </Transition>
 
       <Transition name="fold">
         <div v-if="showWhy && hasWhy" class="whybox">

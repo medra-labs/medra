@@ -17,7 +17,7 @@ Things that will come alongside the steps, without a fixed place in the order:
 
 - **A real phone.** One to live with the app day to day, starting with one already at hand. A used Pixel only if a custom ROM gets tested. Each step can then be seen on a real device.
 - **Landing page.** Done, in English and Spanish: the question, what Medra is, the demo playing in a phone and where it stands. It reuses the demo and its scenarios, so the landing, the demo and later the app all show the same moments.
-- **Web demo.** A browser version with sample data, so anyone can try Medra without installing anything. The first version exists, with 18 scenarios and no model. Next come more scenarios from real cases and logs, and a place to host it.
+- **Web demo.** A browser version with sample data, so anyone can try Medra without installing anything. The first version exists, with 21 scenarios and no model. Next come more scenarios from real cases and logs, and a place to host it.
 - **OpenUI.** Open an issue, and maybe contribute a Compose renderer, if the project is interested.
 - **Hero image or short clip for the README,** once something runs and there is something to show.
 - **Name and domain check** before any public launch.
