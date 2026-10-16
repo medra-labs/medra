@@ -12,13 +12,6 @@ defineProps<{ piece: Piece; stream?: boolean }>();
 // What is tapped inside an answer (a day, an hour, a pin, a photo card) is picked in place, as a field would be.
 const chosen = ref<number | null>(null);
 const pickedOf = (selected?: number) => chosen.value ?? selected;
-// Soft, nearly round shapes, like the companions in the logo. Each name always gets the same one.
-const shapes = [
-  "50% 50% 50% 50% / 55% 55% 45% 45%",
-  "58% 42% 52% 48% / 50% 58% 42% 50%",
-  "46% 54% 44% 56% / 52% 46% 54% 48%",
-  "52% 48% 58% 42% / 44% 54% 46% 56%",
-];
 function linePoints(values: number[]) {
   const lo = Math.min(...values);
   const hi = Math.max(...values);
@@ -31,11 +24,6 @@ function minutes(t: string) {
 }
 function place(from: string, to: string, at: string) {
   return ((minutes(at) - minutes(from)) / (minutes(to) - minutes(from))) * 100;
-}
-function shape(name: string) {
-  let h = 0;
-  for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return shapes[h % shapes.length];
 }
 // A photo or a map is named in the scenario, and the client keeps the file.
 const photoUrl = (name: string) => `${import.meta.env.BASE_URL}photos/${name}.jpg`;
@@ -136,7 +124,7 @@ const tapTo = inject("tapTo", ref<number | null>(null));
     <div v-for="(m, i) in piece.messages" :key="i" class="line" :class="[m.from, { agent: m.agent }]">
       <div v-if="m.agent" class="atext">
         <span v-if="m.name" class="alabel">
-          <span class="avatar tiny" aria-hidden="true" :style="{ borderRadius: shape(m.name) }"><component :is="icons[m.icon ?? 'bot']" :size="12" :stroke-width="1.9" /></span>
+          <span class="avatar tiny" aria-hidden="true"><component :is="icons[m.icon ?? 'bot']" :size="12" :stroke-width="1.9" /></span>
           {{ m.name }}
         </span>
         <span class="abody"><StreamText :text="m.text" :run="stream" /></span>
@@ -161,7 +149,7 @@ const tapTo = inject("tapTo", ref<number | null>(null));
       >
         <component :is="icons['arrow-left']" :size="18" :stroke-width="1.9" />
       </button>
-      <span class="avatar" aria-hidden="true" :style="{ borderRadius: shape(piece.name) }"><component :is="icons[piece.icon ?? 'bot']" :size="piece.small ? 15 : 19" :stroke-width="1.75" /></span>
+      <span class="avatar" aria-hidden="true"><component :is="icons[piece.icon ?? 'bot']" :size="piece.small ? 15 : 19" :stroke-width="1.75" /></span>
       <span class="rtext">
         <span class="rtitle">{{ piece.name }}</span>
         <span class="meta">{{ piece.role }}</span>
@@ -360,7 +348,7 @@ const tapTo = inject("tapTo", ref<number | null>(null));
       :class="{ working: th.working, unread: th.unread, tap: th.to !== undefined && tapTo === th.to }"
       @click="th.to !== undefined && emit('go', th.to)"
     >
-      <span class="avatar tavatar" aria-hidden="true" :style="{ borderRadius: shape(th.agent) }"><component :is="icons[th.icon]" :size="20" :stroke-width="1.7" /></span>
+      <span class="avatar tavatar" aria-hidden="true"><component :is="icons[th.icon]" :size="20" :stroke-width="1.7" /></span>
       <span class="tbody">
         <span class="tline"><b class="ttitle">{{ th.title }}</b><span class="meta ttime">{{ th.time }}</span></span>
         <span class="tline"><span class="tprev"><em>{{ th.agent }}</em>{{ th.text }}</span><span v-if="th.unread" class="tbadge">{{ th.unread }}</span></span>
@@ -623,6 +611,7 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .fact { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--fg2); }
 .fact svg { color: var(--muted); }
 .avatar {
+  border-radius: 50%;
   width: 40px; height: 40px; flex: none; background: var(--raised); display: grid; place-items: center;
   font-size: 16px; font-weight: 600; color: var(--fg2);
   transition: width 0.5s var(--ease), height 0.5s var(--ease), font-size 0.5s var(--ease), box-shadow 0.5s;

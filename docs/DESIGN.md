@@ -88,7 +88,7 @@ The demo is where these rules are tried first, and the Android app follows the s
 
 ## Brand
 
-- **Shape.** The logo is two soft companions, a large one holding a small one, nearly round and with no eyes. That softness is the identity, and it repeats in the avatars of the agents. Each agent has a name and an icon for what it does, such as a fist for boxing or a calendar for planning, inside its own soft shape. An agent can also have an image. A letter is never its face.
+- **Shape.** The logo is two soft companions, a large one holding a small one, nearly round and with no eyes. That softness is the identity. The avatars of the agents are plain circles: each agent has a name and an icon for what it does, such as a fist for boxing, a calendar for planning or a brush for painting. An agent can also have an image. A letter is never its face.
 - **Violet means an agent is here.** The violet of the logo, `#7c5cf0` and its light tint, marks where an agent is present: the logo, the ring around an agent that is working, the aurora while something runs in the background, the point that says where the project stands and the highlight on a line of memory that changed. Whatever is violet has an agent behind it. Everything else stays neutral, so the violet is never decoration.
 - **No other accent.** There is no second brand colour. State colours (ok, warning, danger, local, remote) keep their own meaning and are not part of the brand.
 - **Motion.** The brand moves like the rest of the interface: a shape changes in place, with one curve and no bounce. A logo that animates by itself was tried on the landing and dropped, because it read as a gimmick.
