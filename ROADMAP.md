@@ -2,7 +2,7 @@
 
 Provisional. Nothing is scheduled. Each step should leave something that works on its own.
 
-1. **Ideas and docs.** Vision, decisions, design language. In progress.
+1. **Ideas and docs.** Vision, decisions, design language. Mostly done. What is left is defining the launcher in more detail before building it: what it shows first, what it leaves to the apps and what the home screen mode does.
 2. **Shell.** A native Android app in Kotlin that can also act as the home screen, with the apps still reachable underneath. It runs in the emulator first, and on a real phone once there is one.
 3. **Client.** The interface in Compose, in the elastic-ui design language, with a home, a chat and cards that open in place. The catalogue of pieces is written down with test cases the backend shares.
 4. **First agent.** A general agent on a harness of our own in Python: a loop, tools for the agent such as web search and notes, and memory kept as Markdown notes. It talks to a model API at first. Conversations have a history, and each message shows the name and icon of the agent that wrote it.
@@ -16,12 +16,12 @@ Provisional. Nothing is scheduled. Each step should leave something that works o
 Things that will come alongside the steps, without a fixed place in the order:
 
 - **A real phone.** One to live with the app day to day, starting with one already at hand. A used Pixel only if a custom ROM gets tested. Each step can then be seen on a real device.
-- **Landing page.** One page with the question, the web demo playing in a phone, and this roadmap. It reuses the demo and its scenarios, so the landing, the demo and later the app all show the same moments.
-- **Web demo.** A browser version with sample data, so anyone can try Medra without installing anything. The first version exists, with eighteen scenarios and no model. Next come more scenarios from real cases and logs, and a place to host it.
+- **Landing page.** Done, in English and Spanish: the question, what Medra is, the demo playing in a phone and where it stands. It reuses the demo and its scenarios, so the landing, the demo and later the app all show the same moments.
+- **Web demo.** A browser version with sample data, so anyone can try Medra without installing anything. The first version exists, with 18 scenarios and no model. Next come more scenarios from real cases and logs, and a place to host it.
 - **OpenUI.** Open an issue, and maybe contribute a Compose renderer, if the project is interested.
 - **Hero image or short clip for the README,** once something runs and there is something to show.
 - **Name and domain check** before any public launch.
 - **License,** decided when the repository opens.
-- **Spanish versions** of the public pages, as with the README.
+- **Spanish versions** of the public pages. The landing and the README have them.
 
 Open questions are tracked in `docs/DECISIONS.md`.
