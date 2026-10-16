@@ -100,9 +100,15 @@ const tapTo = inject("tapTo", ref<number | null>(null));
   </div>
 
   <div v-else-if="piece.type === 'chat'" class="chat">
-    <div v-for="(m, i) in piece.messages" :key="i" class="line" :class="m.from">
-      <span v-if="m.agent && m.name" class="avatar tiny" aria-hidden="true" :style="{ borderRadius: shape(m.name) }">{{ m.name.charAt(0) }}</span>
-      <div class="msg" :class="[m.from, { draft: m.draft }]">
+    <div v-for="(m, i) in piece.messages" :key="i" class="line" :class="[m.from, { agent: m.agent }]">
+      <div v-if="m.agent" class="atext">
+        <span v-if="m.name" class="alabel">
+          <span class="avatar tiny" aria-hidden="true" :style="{ borderRadius: shape(m.name) }"><component :is="icons[m.icon ?? 'bot']" :size="12" :stroke-width="1.9" /></span>
+          {{ m.name }}
+        </span>
+        <span class="abody">{{ m.text }}</span>
+      </div>
+      <div v-else class="msg" :class="[m.from, { draft: m.draft }]">
         <span v-if="m.name" class="who">{{ m.name }}</span>
         <span>{{ m.text }}</span>
         <span v-if="m.time || m.draft" class="stamp">{{ m.draft ? "Draft, not sent" : m.time }}</span>
@@ -112,7 +118,17 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 
   <div v-else-if="piece.type === 'profile'" class="profile" :class="[piece.status ?? 'idle', { small: piece.small }]">
     <div class="phead">
-      <span class="avatar" aria-hidden="true" :style="{ borderRadius: shape(piece.name) }">{{ piece.name.charAt(0) }}</span>
+      <button
+        v-if="piece.back !== undefined"
+        class="pact back"
+        :class="{ tap: tapTo === piece.back }"
+        aria-label="Back"
+        title="Back"
+        @click="emit('go', piece.back)"
+      >
+        <component :is="icons['arrow-left']" :size="18" :stroke-width="1.9" />
+      </button>
+      <span class="avatar" aria-hidden="true" :style="{ borderRadius: shape(piece.name) }"><component :is="icons[piece.icon ?? 'bot']" :size="piece.small ? 15 : 19" :stroke-width="1.75" /></span>
       <span class="rtext">
         <span class="rtitle">{{ piece.name }}</span>
         <span class="meta">{{ piece.role }}</span>
@@ -409,10 +425,14 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .option { font-size: 14px; padding: 6px 14px; border-radius: 999px; color: var(--muted); transition: background 0.4s var(--ease), color 0.3s; }
 .option.on { background: var(--fg); color: var(--ground); font-weight: 500; }
 
-.chat { display: flex; flex-direction: column; gap: 8px; }
+.chat { display: flex; flex-direction: column; gap: 12px; }
 .line { display: flex; gap: 8px; align-items: flex-end; }
 .line.you { justify-content: flex-end; }
-.avatar.tiny { width: 24px; height: 24px; font-size: 11px; flex: none; }
+.avatar.tiny { width: 20px; height: 20px; flex: none; }
+.line.agent { display: block; }
+.atext { display: flex; flex-direction: column; gap: 4px; }
+.alabel { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--fg2); }
+.abody { font-size: 15px; line-height: 1.5; color: var(--fg); }
 
 .ask { display: flex; align-items: center; gap: 10px; background: var(--raised); border-radius: 22px; padding: 6px 6px 6px 16px; }
 .atext { flex: 1; font-size: 14px; line-height: 1.4; }
@@ -440,6 +460,8 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .pact { height: 34px; min-width: 34px; padding: 0 9px; border-radius: 999px; background: var(--raised); color: var(--fg2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 500; transition: background 0.3s, color 0.3s, transform 0.2s var(--ease); }
 .pact:hover:not(:disabled) { color: var(--fg); background: color-mix(in srgb, var(--raised) 60%, var(--fg) 12%); }
 .pact:not(:disabled):active { transform: scale(0.96); }
+.pact.back { background: none; margin: 0 -2px 0 -8px; color: var(--fg); }
+.pact.back:hover:not(:disabled) { background: none; color: var(--fg); }
 .pact.primary { background: var(--fg); color: var(--ground); padding: 0 14px 0 11px; }
 .pact.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 82%, var(--ground)); color: var(--ground); }
 .pact.tap { transform: scale(0.94); box-shadow: 0 0 0 4px color-mix(in srgb, var(--fg) 18%, transparent); }

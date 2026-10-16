@@ -72,6 +72,7 @@ export const examples: { [K in Piece["type"]]: Extract<Piece, { type: K }> } = {
     type: "profile",
     name: "Quizzer",
     role: "Study help",
+    icon: "graduation-cap",
     status: "working",
     facts: [{ icon: "file-text", text: "Your notes" }, { icon: "lock", text: "Stays here" }],
     actions: [{ icon: "user-plus", label: "Hire", primary: true }, { icon: "x", label: "Not now" }],

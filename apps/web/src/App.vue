@@ -38,7 +38,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 
 // The menu groups the scenarios by what they show, two to a line, so it stays short as it grows.
 const groupNames: [string, string[]][] = [
-  ["Talk to it", ["ask", "genui", "clarify", "handoff", "steer", "cant"]],
+  ["Talk to it", ["ask", "conversations", "genui", "clarify", "handoff", "steer", "cant"]],
   ["It helps", ["rain", "deadline", "bedtime", "away"]],
   ["It makes things", ["habit", "miniapp", "hire", "library"]],
   ["You decide", ["memory", "connections", "adapts"]],
@@ -87,12 +87,19 @@ function open(i: number) {
     stepIndex.value = 0;
     showWhy.value = false;
     await nextTick();
+    settle();
   });
+}
+// A conversation grows downward, so it opens at its newest message. A list opens at the top.
+function settle() {
+  const body = document.querySelector<HTMLElement>(".phone .body");
+  body?.scrollTo({ top: focus.value === "chat" ? body.scrollHeight : 0 });
 }
 function go(i: number) {
   morph(async () => {
     stepIndex.value = i;
     await nextTick();
+    settle();
   });
 }
 function next() {
@@ -118,7 +125,7 @@ function showPath() {
 }
 function pressing(blocks: Piece[], to: number): boolean {
   return blocks.some(
-    (b) => ("to" in b && b.to === to) || ("children" in b && pressing(b.children, to)) || ("actions" in b && b.actions?.some((a) => a.to === to)) ||
+    (b) => ("to" in b && b.to === to) || ("children" in b && pressing(b.children, to)) || ("actions" in b && b.actions?.some((a) => a.to === to)) || ("back" in b && b.back === to) ||
       (b.type === "chips" && b.options.some((o) => o.to === to)),
   );
 }
