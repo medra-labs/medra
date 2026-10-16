@@ -5,8 +5,8 @@ Provisional. Nothing is scheduled. Each step should leave something that works o
 1. **Ideas and docs.** Vision, decisions, design language. In progress.
 2. **Shell.** A native Android app in Kotlin that can also act as the home screen, with the apps still reachable underneath. It runs in the emulator first, and on a real phone once there is one.
 3. **Client.** The interface in Compose, in the elastic-ui design language, with a home, a chat and cards that open in place. The catalogue of pieces is written down with test cases the backend shares.
-4. **First agent.** One agent with one tool and memory kept as Markdown notes, answering through the client.
-5. **Specialists.** A router and small specialist models, each for one job.
+4. **First agent.** A general agent on a harness of our own in Python: a loop, tools for the agent such as web search and notes, and memory kept as Markdown notes. It talks to a model API at first. Conversations have a history, and each message shows the name and icon of the agent that wrote it.
+5. **Specialists.** A router and small specialist models, each for one job. An agent can start others, and agents can talk to each other, all in view of the person.
 6. **Proactive layer.** A small always-on watcher that wakes larger models when needed. Each step is optional.
 7. **The system makes things.** Skills, agents, mini-apps and adapters created from repeated habits, with suggest or act set per kind.
 8. **Deeper system access.** Only if the app with its home screen mode turns out not to be enough.
@@ -18,6 +18,7 @@ Things that will come alongside the steps, without a fixed place in the order:
 - **A real phone.** One to live with the app day to day, starting with one already at hand. A used Pixel only if a custom ROM gets tested. Each step can then be seen on a real device.
 - **Landing page.** One page with the question, the web demo playing in a phone, and this roadmap. It reuses the demo and its scenarios, so the landing, the demo and later the app all show the same moments.
 - **Web demo.** A browser version with sample data, so anyone can try Medra without installing anything. The first version exists, with nine scenarios and no model. Next come more scenarios from real cases and logs, and a place to host it.
+- **OpenUI.** Open an issue, and maybe contribute a Compose renderer, if the project is interested.
 - **Hero image or short clip for the README,** once something runs and there is something to show.
 - **Name and domain check** before any public launch.
 - **License,** decided when the repository opens.

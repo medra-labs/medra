@@ -10,3 +10,5 @@ Working conventions for this repository.
 - Do not hardcode anything a user could reasonably want to change: models, prompts, thresholds, limits, autonomy, texts, the look. Each one is a named setting in typed config with a default, and the default is a value, not a code path.
 - Record decisions in `docs/DECISIONS.md` when they are made, with the reason.
 - Write in the voice described in `docs/VOICE.md`: direct, curious, respectful, and never belittling anything.
+- What the assistant proposes goes to "Open" in `docs/DECISIONS.md` as a question. Only what the person decides is recorded as made.
+- Before showing interface work, check it against `docs/DESIGN.md` and elastic-ui's `DECISIONS.md` and `USAGE.md`, and look at it in zoomed screenshots.

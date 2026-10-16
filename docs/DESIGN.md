@@ -16,8 +16,54 @@ Medra looks and moves like [elastic-ui](https://github.com/JoseEstevez520/elasti
 - Fields are trays: a tone off their surroundings, no line at rest.
 - The aurora is the light of the AI. It shows only while an agent is working.
 - Over color, glass. Never a solid panel cut into the color.
-- Color appears only where it means something (danger, local or remote).
+- Color appears only where it means something. The next section says what.
 - The screen keeps one visual language. Atmosphere, such as rain or night, lives inside the one piece that shows it and never tints the whole screen.
+
+## Color
+
+Grey is the default. A color is there because it stands for something, and the screen says what, with a legend, a label or the words beside it. There are five kinds and no others.
+
+- **Outcome.** Ok, warning and danger: what went well, what needs care, what went wrong. Nothing else takes these colors.
+- **Accent.** What you can act on, or where you are. It may be a neutral grey.
+- **Agent.** The violet. An agent is here, or changed this.
+- **Place.** Local and remote, as already used for where a model runs.
+- **Data.** A color that encodes a value or a category in a bar, a ring or a chart. It follows the three rules below.
+
+Colors in data:
+
+1. **An amount is one hue in steps.** More is stronger. Never a rainbow.
+2. **A measure against a target or a limit is a scale from danger through warning to ok.** Hours slept against the goal, a price against a budget, a day's load against what fits. It is one continuous scale of four calm stops (a coral, a soft orange, a gold and a sage-emerald), mixed in a perceptual color space so no step turns neon or muddy, and never a pure lime or a pure red. The same scale serves hours slept, a rating, the better of two things and the free times of a day, and it is drawn near the chart with its end points written on it.
+3. **A category takes a hue only when there are up to four of them,** always in the same order and with a legend. With more, they stay grey.
+
+A color already says it, so there is no badge, pill or dot beside it that repeats the word or the number: "Rested" next to a green bar, a coloured dot under a day, a pill round a rating. A mark is there only when it says something the text and the color do not. A day's availability is the tone of its own tile, with the scale drawn once beneath.
+
+The same value is the same color on every screen. A color is never there to tell apart what the labels already tell apart, or to decorate.
+
+Pure black is not a color of the interface. Text is ink. A solid fill, such as the chosen day, the primary button or the winning bar, takes the fill tone: a deep slate in light and a pale grey in dark. What can be tapped and is not chosen sits on a surface tone. The strongest tone is for one thing per view, so the eye knows where to land.
+
+## Visual first
+
+A generated screen is something to look at before it is something to read. Text is for what a picture cannot say.
+
+- **A number gets a shape.** An amount is a bar or a ring with its scale, and its target marked. A comparison is bars side by side with the winner marked, not a table. Sizes are drawn to scale. A step through something is a row of cards with pictures that you swipe, and a line of progress that follows the swipe.
+- **A choice shows what it is.** A style is its photo, a day is a tile, a time is a slot. What is taken is dimmed and struck through, never removed, so the person sees what there was.
+- **A real image stands for a thing,** such as a glove, a dish, a film or a place. Icons are for actions and for the first level of navigation, never for a thing that has a photo. A letter or an emoji never stands for a thing.
+- **Chosen is a tone,** not an outline, a ring or a glow.
+- **Text over a photo sits on glass.** No dark scrim.
+- **Loading is a line of status with a shimmer.** No grey shapes standing in for content. When the content arrives it comes into focus.
+- **A slider is a tray with a fill and one plain thumb.** No halo, no outline round the thumb.
+- **One result line.** After a comparison or a chart, one sentence says what it shows.
+
+## Conversation
+
+- The agent's words are plain text on the screen. The person's words are bubbles.
+- Who is talking is in the header, with the agent's name and icon. A helper that speaks gets a small name tag with its own icon above its text.
+- The back arrow is at the top left, with no fill.
+- A new answer opens at its first line, with the person's message just above it. The thread keeps room at its end so a short answer can sit at the top too.
+- A reply is text, a screen made for the request, or both. A screen sits between two stretches of text, and the text around it stays text.
+- What you tap inside a screen changes that screen where it is. A film, a place or a glove opens a full page, made when you tap it.
+- No button asks whether to continue. The person answers by writing.
+- The bar is a text field with the microphone inside it. The suggestions under an answer ("What's next?") can be turned off.
 
 ## Type
 
@@ -40,7 +86,7 @@ The demo is where these rules are tried first, and the Android app follows the s
 
 ## Brand
 
-- **Shape.** The logo is two soft companions, a large one holding a small one, nearly round and with no eyes. That softness is the identity, and it repeats in the avatars of the agents, which each get their own soft shape.
+- **Shape.** The logo is two soft companions, a large one holding a small one, nearly round and with no eyes. That softness is the identity, and it repeats in the avatars of the agents. Each agent has a name and an icon for what it does, such as a fist for boxing or a calendar for planning, inside its own soft shape. An agent can also have an image. A letter is never its face.
 - **Violet means an agent is here.** The violet of the logo, `#7c5cf0` and its light tint, marks where an agent is present: the logo, the ring around an agent that is working, the aurora while something runs in the background, the point that says where the project stands and the highlight on a line of memory that changed. Whatever is violet has an agent behind it. Everything else stays neutral, so the violet is never decoration.
 - **No other accent.** There is no second brand colour. State colours (ok, warning, danger, local, remote) keep their own meaning and are not part of the brand.
 - **Motion.** The brand moves like the rest of the interface: a shape changes in place, with one curve and no bounce. A logo that animates by itself was tried on the landing and dropped, because it read as a gimmick.
