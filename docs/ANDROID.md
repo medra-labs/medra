@@ -1,0 +1,42 @@
+# Android setup
+
+What you need to build and run the Android app on Linux, and how an agent drives it.
+
+## Set up
+
+You need Linux x86_64, Java 17 or newer, `curl` and a working `/dev/kvm` for the emulator.
+
+```bash
+scripts/setup-android.sh
+```
+
+It installs Google's [Android CLI](https://developer.android.com/tools/agents) in `~/.local/bin`, the SDK packages in `~/Android/Sdk`, one emulator (`medium_phone`) and the official [Android skills](https://github.com/android/skills) for Claude Code. It needs no root and can be run again: whatever is installed is skipped. The packages it installs are listed at the top of the script.
+
+The Android CLI sends usage data unless a command gets `--no-metrics`. The script passes it, and so should anything else that runs `android`.
+
+## Daily use
+
+```bash
+android emulator start medium_phone     # boots the emulator
+android create --list                   # project templates
+android run --apks=app-debug.apk        # installs and launches a built app
+android screen capture --output=a.png   # a screenshot of the device
+android layout                          # the UI tree of what is on screen
+android input tap <selector>            # taps the element that matches; swipe, text and key work too
+android docs search "navigation 3"      # official docs, for agents and for people
+android emulator stop medium_phone
+```
+
+The app builds with Gradle (`./gradlew assembleDebug` inside `apps/android`), which makes the APK for `android run`. The Gradle project is not part of pnpm.
+
+## Agents
+
+An agent working on the Android app uses the `android` CLI instead of Android Studio, and reads the skills in `~/.claude/skills` before it writes Compose, navigation or tests. Skills update with `android skills update --all`.
+
+## What was checked
+
+On Fedora 44 with Java 25: the emulator boots, the CLI takes a screenshot of it, and a project made with `android create` builds with `./gradlew assembleDebug`. Not checked yet: installing and running an app on the emulator with `android run`, the exact selector syntax of `android input`, and Compose previews.
+
+## Why no Docker
+
+The emulator needs KVM and the host's graphics, and a container makes both harder. A container for building in CI may come later.

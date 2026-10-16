@@ -60,6 +60,8 @@
 - Where the images of a generated screen come from: a search with licences, an API, or images the model makes. The mockup uses photos from Wikimedia Commons as stand-ins, each with its own licence.
 - Photos and maps in a scenario. For now a scenario names a photo or a map (`glove1`, `porto`) and each client keeps the files, so the data never points at the web and a client can swap its images. The demo's photos come from Wikimedia Commons, with their credits in `apps/web/public/photos/CREDITS.md`. Open: whether that stays once images come from a search or from a model.
 
+- Android toolchain. Proposed, not decided: Google's Android CLI and the official `android/skills`, set up by `scripts/setup-android.sh` and written down in `docs/ANDROID.md`, with no Docker for development. The emulator needs KVM and the host's graphics. A container for CI builds is for later. Confirm it, or say if Android Studio alone is preferred.
+
 ## Later
 
 - Real app blocking: no Play Store (F-Droid or Aurora), DNS filtering, device owner set over ADB.

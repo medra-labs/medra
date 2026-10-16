@@ -8,6 +8,7 @@
 | `apps/web` | The landing page and the web demo: a phone simulated in the browser, with scripted scenarios. |
 | `packages/contract` | The catalogue of interface pieces and the scenarios that exercise it, with its JSON Schema. |
 | `services` | Agent backend (Python). Empty for now. |
+| `scripts` | Setup scripts. `setup-android.sh` installs the Android toolchain, see `docs/ANDROID.md`. |
 | `assets` | The logo, and the brand explorations in `assets/identity`. |
 | `docs` | Vision, design, decisions, research notes and references. |
 | `docs/mockups` | Five interactive scenes in the elastic-ui look. Open `index.html` in a browser, no install needed. |

@@ -12,3 +12,4 @@ Working conventions for this repository.
 - Write in the voice described in `docs/VOICE.md`: direct, curious, respectful, and never belittling anything.
 - What the assistant proposes goes to "Open" in `docs/DECISIONS.md` as a question. Only what the person decides is recorded as made.
 - Before showing interface work, check it against `docs/DESIGN.md` and elastic-ui's `DECISIONS.md` and `USAGE.md`, and look at it in zoomed screenshots.
+- Android work: set up with `scripts/setup-android.sh` and follow `docs/ANDROID.md`. Use the `android` CLI, always with `--no-metrics`, and read the Android skills before writing Compose, navigation or tests.
