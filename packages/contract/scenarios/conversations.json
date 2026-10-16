@@ -2711,13 +2711,6 @@
             ]
           },
           {
-            "type": "row",
-            "id": "sum",
-            "title": "Classic cut, €26",
-            "text": "Thu 16, 17:30, 45 min",
-            "icon": "calendar-clock"
-          },
-          {
             "type": "button",
             "id": "book",
             "label": "Book it",
@@ -3385,8 +3378,8 @@
           {
             "type": "callout",
             "id": "done",
-            "title": "Booked, Thu 16 at 17:30",
-            "text": "Classic cut, 45 min. It is in your calendar.",
+            "title": "Booked",
+            "text": "The day and the time you picked are in your calendar.",
             "tone": "ok",
             "app": "calendar"
           }

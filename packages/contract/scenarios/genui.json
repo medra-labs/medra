@@ -405,13 +405,6 @@
             "selected": 2
           },
           {
-            "type": "row",
-            "id": "sum",
-            "title": "Classic cut, €26",
-            "text": "Thu 16, 17:30, 45 min",
-            "icon": "calendar-clock"
-          },
-          {
             "type": "button",
             "id": "book",
             "label": "Book it",
