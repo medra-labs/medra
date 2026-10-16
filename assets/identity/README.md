@@ -6,10 +6,11 @@ Ideas for how Medra looks and moves as a brand, tried on small pages before anyt
 
 | File | What is in it |
 | --- | --- |
+| `brand.html` | The brand in one page: logo on each ground, the idea, colour, type, the agents' shapes, sample pieces (avatars, app icon, cover, link cards) and the rules. Light and dark |
 | `index.html` | First round: nine ideas built from the liquid logo, each one interactive. Click or hover the stages |
 | `field.html` | Five ways to use the field of drops as the brand texture: slow and large, dense and small, a liquid level, behind the landing hero, and one that follows what the agents are doing |
 
-Open either file in a browser. They need no server. Both have a light/dark switch, and the tokens are the same as the web app (`--logo-a`, `--logo-b`, the warm greys, Geist).
+Open any of them in a browser. They need no server. All have a light/dark switch, and the tokens are the same as the web app (`--logo-a`, `--logo-b`, the warm greys, Geist).
 
 ## Where each idea stands
 

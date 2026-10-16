@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Medra brand</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+:root {
+  --ground: #eceef1; --surface: #f5f6f8; --raised: #ffffff; --line: rgba(16,18,20,.09);
+  --fg: #101214; --fg2: #4a5058; --muted: #868d96;
+  --ok: #2f9e66; --warn: #c98a1b; --danger: #d6453d; --local: #2f9e66; --remote: #6a8bd8;
+  --logo-a: #7c5cf0; --logo-b: #c4b5fa; --a1: #9d86f5; --a2: #7c5cf0; --a3: #c4b5fa; --a4: #8f74f2;
+  --s1: #d9605a; --s2: #e68a4b; --s3: #e3b342; --s4: #4ea67c;
+  --fill: #2e343c; --fill-ink: #fff;
+  --font: "Geist", system-ui, sans-serif; --mono: "Geist Mono", ui-monospace, monospace;
+  --ease: cubic-bezier(.32,.72,0,1);
+}
+:root[data-theme="dark"] {
+  --ground: #0b0c0e; --surface: #141619; --raised: #1c1f23; --line: rgba(255,255,255,.08);
+  --fg: #f2f3f5; --fg2: #a3a9b1; --muted: #6b727a; --remote: #8aa6ea; --warn: #e0a640;
+  --logo-a: #9d86f5; --logo-b: #d9cffb; --fill: #e3e6ea; --fill-ink: #101214;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--fg); font: 400 16px/1.5 var(--font); padding: 32px 20px 96px; }
+.wrap { max-width: 1040px; margin: 0 auto; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+h1 { margin: 0; font-size: 28px; line-height: 1.15; letter-spacing: -.02em; font-weight: 600; }
+h2 { margin: 0 0 4px; font-size: 20px; line-height: 1.25; letter-spacing: -.01em; font-weight: 600; }
+p { margin: 0; }
+.meta { font-size: 12px; color: var(--muted); }
+.lead { font-size: 14px; color: var(--fg2); }
+header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 4px; }
+.title { display: flex; align-items: center; gap: 14px; }
+.title svg { width: 40px; height: 40px; }
+.theme { font-size: 12px; padding: 6px 12px; border-radius: 999px; background: var(--surface); color: var(--fg2); }
+nav { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 20px 0 8px; font-size: 14px; }
+nav a { color: var(--fg2); text-decoration: none; }
+nav a:hover { color: var(--fg); }
+section { margin-top: 56px; }
+.head { margin-bottom: 20px; display: flex; flex-direction: column; gap: 2px; }
+.grid { display: grid; gap: 16px; }
+.g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 760px) { .g2, .g3, .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .g2, .g3, .g4 { grid-template-columns: 1fr; } }
+.tile { border-radius: 24px; background: var(--surface); padding: 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.stage { border-radius: 18px; display: grid; place-items: center; min-height: 160px; padding: 20px; }
+.stage.light { background: #f5f6f8; color: #101214; --logo-a: #7c5cf0; --logo-b: #c4b5fa; }
+.stage.dark { background: #0b0c0e; color: #f2f3f5; --logo-a: #9d86f5; --logo-b: #d9cffb; }
+.stage.violet { background: #7c5cf0; color: #fff; }
+.stage.tint { background: #c4b5fa; color: #1b1340; }
+.cap { display: flex; flex-direction: column; gap: 0; }
+.cap b { font-size: 14px; font-weight: 500; }
+.cap span { font-size: 12px; color: var(--muted); }
+.mark { width: 96px; height: 96px; }
+.mark.sm { width: 24px; height: 24px; }
+.mark.md { width: 48px; height: 48px; }
+.lock { display: flex; align-items: center; gap: 14px; }
+.lock.v { flex-direction: column; gap: 10px; }
+.lock b { font-size: 28px; line-height: 1; letter-spacing: -.02em; font-weight: 600; }
+.lock .mark { width: 56px; height: 56px; }
+.lock.v .mark { width: 72px; height: 72px; }
+.space { position: relative; padding: 36px; border: 1px dashed var(--muted); border-radius: 6px; }
+.space::after { content: "x"; position: absolute; left: 12px; top: 8px; font: 500 12px var(--mono); color: var(--muted); }
+.space .mark { display: block; width: 72px; height: 72px; outline: 1px solid color-mix(in srgb, var(--logo-a) 35%, transparent); outline-offset: 0; }
+.sw { height: 72px; border-radius: 16px; }
+.sw + .cap { margin-top: 8px; }
+.ramp { display: flex; gap: 8px; }
+.ramp i { flex: 1; height: 56px; border-radius: 14px; }
+.scale { height: 8px; border-radius: 4px; background: linear-gradient(in oklab 90deg, var(--s1), var(--s2), var(--s3), var(--s4)); }
+.state { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--raised); font-size: 14px; }
+.state i { width: 8px; height: 8px; border-radius: 50%; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.type .d { font-size: 28px; line-height: 1.15; letter-spacing: -.02em; font-weight: 600; }
+.type .t { font-size: 20px; line-height: 1.25; letter-spacing: -.01em; font-weight: 600; }
+.type .c { font-size: 16px; }
+.type .u { font-size: 14px; font-weight: 500; }
+.type .m { font-size: 12px; color: var(--muted); }
+.weights { display: flex; gap: 20px; font-size: 16px; }
+.agent { display: flex; align-items: center; gap: 12px; }
+.av { width: 48px; height: 48px; background: var(--raised); display: grid; place-items: center; color: var(--fg2); flex: none; }
+.av svg { width: 20px; height: 20px; }
+.av.on { box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--logo-a) 55%, transparent); color: var(--logo-a); animation: breathe 3.2s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: scale(1.06); } }
+.pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--raised); font-size: 14px; }
+.pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--logo-a); }
+.aurora { position: relative; overflow: hidden; border-radius: 18px; min-height: 120px; background: var(--raised); display: grid; place-items: end start; padding: 14px 16px; font-size: 14px; color: var(--fg2); }
+.aurora::before { content: ""; position: absolute; left: -10%; right: -10%; bottom: -20px; height: 90px; background: radial-gradient(60% 100% at 30% 100%, var(--a2), transparent 72%), radial-gradient(50% 100% at 72% 100%, var(--a3), transparent 72%); filter: blur(14px); opacity: .85; animation: drift 7s ease-in-out infinite alternate; }
+@keyframes drift { to { transform: translateX(6%); } }
+.pieces { display: grid; gap: 16px; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.pc { border-radius: 24px; overflow: hidden; min-width: 0; }
+.p-av { grid-column: span 3; aspect-ratio: 1; display: grid; place-items: center; background: var(--logo-a); }
+.p-av .mark { width: 56%; height: 56%; }
+.p-circ { grid-column: span 3; aspect-ratio: 1; display: grid; place-items: center; background: var(--raised); }
+.p-circ > div { width: 82%; height: 82%; border-radius: 50%; background: #0b0c0e; display: grid; place-items: center; }
+.p-circ .mark { width: 54%; height: 54%; --logo-a: #9d86f5; --logo-b: #d9cffb; }
+.p-icon { grid-column: span 3; aspect-ratio: 1; display: grid; place-items: center; background: var(--surface); }
+.p-icon > div { width: 62%; aspect-ratio: 1; border-radius: 22%; background: #f5f6f8; display: grid; place-items: center; --logo-a: #7c5cf0; --logo-b: #c4b5fa; outline: 1px solid rgba(16,18,20,.09); }
+.p-icon .mark { width: 62%; height: 62%; }
+.p-q { grid-column: span 3; aspect-ratio: 1; background: #0b0c0e; color: #f2f3f5; padding: 24px; display: flex; flex-direction: column; justify-content: flex-end; --logo-a: #9d86f5; --logo-b: #d9cffb; }
+.p-q b { font-size: 20px; line-height: 1.25; letter-spacing: -.01em; font-weight: 600; text-wrap: balance; }
+.p-cover { grid-column: span 12; aspect-ratio: 3 / 1; position: relative; background: #0b0c0e; color: #f2f3f5; display: flex; align-items: center; padding: 0 6%; gap: 5%; --logo-a: #9d86f5; --logo-b: #d9cffb; }
+.p-cover .mark { width: 22%; height: auto; max-height: 70%; aspect-ratio: 1; flex: none; }
+.p-cover b { font-size: 28px; line-height: 1.15; letter-spacing: -.02em; font-weight: 600; text-wrap: balance; }
+.p-cover::after { content: ""; position: absolute; inset: auto 0 -50px 0; height: 90px; background: radial-gradient(40% 100% at 70% 100%, #7c5cf0, transparent 70%), radial-gradient(30% 100% at 90% 100%, #c4b5fa, transparent 70%); filter: blur(22px); opacity: .55; }
+.p-card { grid-column: span 6; aspect-ratio: 1200 / 630; background: var(--logo-b); color: #1b1340; padding: 6%; display: flex; flex-direction: column; justify-content: space-between; --logo-a: #7c5cf0; --logo-b: #c4b5fa; }
+.p-card.l { background: #f5f6f8; color: #101214; }
+.p-card .mark { width: 14%; aspect-ratio: 1; height: auto; }
+.p-card b { font-size: 28px; line-height: 1.15; letter-spacing: -.02em; font-weight: 600; text-wrap: balance; }
+.p-card.d { background: #7c5cf0; color: #fff; }
+@media (max-width: 760px) { .p-av, .p-circ, .p-icon, .p-q { grid-column: span 6; } .p-card { grid-column: span 12; } .p-cover b { font-size: 20px; } }
+.rules { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 600px) { .rules { grid-template-columns: 1fr; } }
+.rule { border-radius: 24px; background: var(--surface); padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.rule .tag { font-size: 12px; font-weight: 600; }
+.rule.do .tag { color: var(--ok); }
+.rule.dont .tag { color: var(--danger); }
+.rule p { font-size: 14px; color: var(--fg2); }
+.rule b { font-size: 16px; font-weight: 500; color: var(--fg); }
+.demo { height: 56px; border-radius: 14px; display: flex; align-items: center; gap: 10px; padding: 0 14px; font-size: 14px; }
+.demo.tones { background: var(--raised); }
+.demo.shadow { background: var(--raised); box-shadow: 0 8px 22px rgba(0,0,0,.28); }
+.demo.violet { background: var(--raised); color: var(--logo-a); }
+.demo.second { background: #e68a4b; color: #fff; }
+.demo.logo { background: var(--raised); }
+.demo.ghost { background: var(--raised); }
+.demo.ghost .mark { opacity: 1; }
+.xs { width: 22px; height: 22px; flex: none; }
+@media (prefers-reduced-motion: reduce) { .av.on, .aurora::before { animation: none; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="m" viewBox="0 0 512 512">
+      <path fill="var(--logo-a)" d="M192.5 458.3A212.0 212.0 0 1 1 446.9 163.7A44.0 44.0 0 0 1 390.1 223.4A118.0 118.0 0 0 0 243.2 393.4A44.0 44.0 0 0 1 192.5 458.3Z"/>
+      <path fill="var(--logo-b)" d="M252.7 361.7A96 90 -18 1 1 435.3 302.3A96 90 -18 1 1 252.7 361.7Z"/>
+    </symbol>
+    <symbol id="mono" viewBox="0 0 512 512">
+      <path fill="currentColor" d="M192.5 458.3A212.0 212.0 0 1 1 446.9 163.7A44.0 44.0 0 0 1 390.1 223.4A118.0 118.0 0 0 0 243.2 393.4A44.0 44.0 0 0 1 192.5 458.3ZM252.7 361.7A96 90 -18 1 1 435.3 302.3A96 90 -18 1 1 252.7 361.7Z"/>
+    </symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.9 4.4 11 8.6a2 2 0 0 0 1.4 1.4l4.2 1.1-4.2 1.1a2 2 0 0 0-1.4 1.4L9.9 17.8 8.8 13.6a2 2 0 0 0-1.4-1.4L3.2 11l4.2-1.1a2 2 0 0 0 1.4-1.4Z"/><path d="M18 3v4M20 5h-4M19 16v4M21 18h-4"/></g></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 2v4M8 2v4M3 10h18"/><path d="M21 12.3V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6.3"/><circle cx="18" cy="18" r="4"/><path d="M18 16.5V18l1 .6"/></g></symbol>
+    <symbol id="i-plane" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2Z"/></g></symbol>
+    <symbol id="i-cap" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 10.9a1 1 0 0 0 0-1.8L12.8 5.2a2 2 0 0 0-1.6 0L2.6 9.1a1 1 0 0 0 0 1.8l8.6 3.9a2 2 0 0 0 1.6 0Z"/><path d="M22 10v6M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></g></symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <header>
+    <div class="title">
+      <svg viewBox="0 0 512 512" aria-hidden="true"><use href="#m" /></svg>
+      <div><h1>Medra brand</h1><p class="lead">The mark, the colour, the type and the pieces, in one place. Light and dark follow the web app's tokens.</p></div>
+    </div>
+    <button class="theme" id="theme" type="button">Dark</button>
+  </header>
+  <nav aria-label="Sections">
+    <a href="#logo">Logo</a><a href="#idea">Idea</a><a href="#colour">Colour</a><a href="#type">Type</a><a href="#agents">Agents</a><a href="#pieces">Pieces</a><a href="#rules">Rules</a>
+  </nav>
+
+  <section id="logo">
+    <div class="head"><h2>Logo</h2><p class="lead">Two soft companions: a large one holding a small one. Nearly round, no eyes. The mark is never a single ball.</p></div>
+    <div class="grid g4">
+      <div class="tile"><div class="stage light"><svg class="mark" viewBox="0 0 512 512"><use href="#m" /></svg></div><div class="cap"><b>On light</b><span>#7c5cf0 and #c4b5fa</span></div></div>
+      <div class="tile"><div class="stage dark"><svg class="mark" viewBox="0 0 512 512"><use href="#m" /></svg></div><div class="cap"><b>On dark</b><span>#9d86f5 and #d9cffb</span></div></div>
+      <div class="tile"><div class="stage violet"><svg class="mark" viewBox="0 0 512 512"><use href="#mono" /></svg></div><div class="cap"><b>On violet</b><span>One colour, white</span></div></div>
+      <div class="tile"><div class="stage tint"><svg class="mark" viewBox="0 0 512 512"><use href="#mono" /></svg></div><div class="cap"><b>One colour</b><span>Takes the text colour</span></div></div>
+    </div>
+    <div class="grid g3" style="margin-top:16px">
+      <div class="tile"><div class="stage light"><div class="lock"><svg class="mark" viewBox="0 0 512 512"><use href="#m" /></svg><b>Medra</b></div></div><div class="cap"><b>Horizontal</b><span>Geist 600, the mark at twice the cap height</span></div></div>
+      <div class="tile"><div class="stage dark"><div class="lock v"><svg class="mark" viewBox="0 0 512 512"><use href="#m" /></svg><b>Medra</b></div></div><div class="cap"><b>Vertical</b><span>For avatars and covers</span></div></div>
+      <div class="tile"><div class="stage light"><div class="space"><svg class="mark" viewBox="0 0 512 512"><use href="#m" /></svg></div></div><div class="cap"><b>Clear space</b><span>Half the mark on every side. Smallest size: 16 px</span></div></div>
+    </div>
+    <div class="tile" style="margin-top:16px"><div class="row" style="align-items:flex-end;gap:24px"><svg class="mark" viewBox="0 0 512 512" style="width:96px;height:96px"><use href="#m" /></svg><svg class="mark" viewBox="0 0 512 512" style="width:64px;height:64px"><use href="#m" /></svg><svg class="mark" viewBox="0 0 512 512" style="width:40px;height:40px"><use href="#m" /></svg><svg class="mark" viewBox="0 0 512 512" style="width:24px;height:24px"><use href="#m" /></svg><svg class="mark" viewBox="0 0 512 512" style="width:16px;height:16px"><use href="#m" /></svg></div><p class="meta">96, 64, 40, 24 and 16 px. Files: <code>assets/logo.svg</code>, <code>logo-dark.svg</code>, <code>logo-mono.svg</code>.</p></div>
+  </section>
+
+  <section id="idea">
+    <div class="head"><h2>The idea</h2><p class="lead">The name comes from the Galician <i>medrar</i>, to grow. A person and their agents get better together.</p></div>
+    <div class="tile">
+      <div class="stage light" style="min-height:220px"><div class="row" style="align-items:flex-end;gap:36px;flex-wrap:nowrap"><svg viewBox="0 0 512 512" style="width:56px;height:56px;opacity:.5"><use href="#m" /></svg><svg viewBox="0 0 512 512" style="width:96px;height:96px;opacity:.75"><use href="#m" /></svg><svg viewBox="0 0 512 512" style="width:144px;height:144px"><use href="#m" /></svg></div></div>
+      <p class="lead">The large companion holds the small one. It is the person and the agent, or an agent and the thing it is looking after. The shape stays soft and nearly round so that it reads as company and not as a tool.</p>
+    </div>
+  </section>
+
+  <section id="colour">
+    <div class="head"><h2>Colour</h2><p class="lead">Violet means an agent is here. It is the only brand colour, and nothing else is violet.</p></div>
+    <div class="grid g4">
+      <div><div class="sw" style="background:#7c5cf0"></div><div class="cap"><b>Violet</b><span>#7c5cf0 · light theme</span></div></div>
+      <div><div class="sw" style="background:#c4b5fa"></div><div class="cap"><b>Violet tint</b><span>#c4b5fa</span></div></div>
+      <div><div class="sw" style="background:#9d86f5"></div><div class="cap"><b>Violet, dark theme</b><span>#9d86f5</span></div></div>
+      <div><div class="sw" style="background:#d9cffb"></div><div class="cap"><b>Tint, dark theme</b><span>#d9cffb</span></div></div>
+    </div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="tile"><div class="cap"><b>Where violet shows up</b><span>Each one has an agent behind it</span></div>
+        <div class="agent"><span class="av on" style="border-radius:50% 50% 50% 50% / 55% 55% 45% 45%"><svg><use href="#i-sparkles" /></svg></span><div class="cap"><b>The ring</b><span>Around an agent that is working</span></div></div>
+        <div class="pill"><i></i>Planner is moving two blocks</div>
+        <div class="aurora">The aurora, while something runs in the background</div>
+      </div>
+      <div class="tile"><div class="cap"><b>Neutral by default</b><span>Warm greys and ink. Depth comes from tones, not shadows.</span></div>
+        <div class="ramp"><i style="background:var(--ground);box-shadow:inset 0 0 0 1px var(--line)"></i><i style="background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)"></i><i style="background:var(--raised);box-shadow:inset 0 0 0 1px var(--line)"></i><i style="background:var(--fill)"></i><i style="background:var(--fg2)"></i><i style="background:var(--muted)"></i></div>
+        <div class="row meta"><span>ground</span><span>·</span><span>surface</span><span>·</span><span>raised</span><span>·</span><span>fill</span><span>·</span><span>fg2</span><span>·</span><span>muted</span></div>
+      </div>
+    </div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="tile"><div class="cap"><b>State colours</b><span>They keep their own meaning and are not part of the brand.</span></div>
+        <div class="row"><span class="state"><i style="background:var(--ok)"></i>Ok</span><span class="state"><i style="background:var(--warn)"></i>Warning</span><span class="state"><i style="background:var(--danger)"></i>Danger</span><span class="state"><i style="background:var(--local)"></i>On the phone</span><span class="state"><i style="background:var(--remote)"></i>Remote</span></div>
+      </div>
+      <div class="tile"><div class="cap"><b>Better or worse</b><span>One scale for any measure: coral to sage-emerald.</span></div>
+        <div class="scale"></div><div class="row meta" style="justify-content:space-between"><span>worse</span><span>better</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="type">
+    <div class="head"><h2>Type</h2><p class="lead">Geist, in five sizes and three weights. One thing leads on each screen. Sentence case, no decorative capitals.</p></div>
+    <div class="grid g2">
+      <div class="tile type">
+        <div><div class="d">Good morning</div><div class="meta">28 · one title per page</div></div>
+        <div><div class="t">Tonight, training and a haircut</div><div class="meta">20 · a section or panel</div></div>
+        <div><div class="c">Text to read, in plain words.</div><div class="meta">16 · reading</div></div>
+        <div><div class="u">A line to act on or scan</div><div class="meta">14 · interface</div></div>
+        <div><div class="m">Dates, counts, hints</div><div class="meta">12 · meta</div></div>
+      </div>
+      <div class="tile">
+        <div class="weights"><span style="font-weight:400">Regular</span><span style="font-weight:500">Medium</span><span style="font-weight:600">Semibold</span></div>
+        <p class="meta">400 to read, 500 to act, 600 to announce.</p>
+        <div style="font-size:28px;line-height:1.15;letter-spacing:-.02em;font-weight:600;font-variant-numeric:tabular-nums">6.9<span style="font-size:20px;color:var(--fg2);margin-left:6px">h</span></div>
+        <p class="meta">Figures line up with tabular numbers. Geist Mono for code and times.</p>
+        <div style="font-family:var(--mono);font-size:14px;color:var(--fg2)">12:14 · memory / study.md</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="agents">
+    <div class="head"><h2>Agents</h2><p class="lead">Every agent gets its own soft shape, always the same one, and an icon. The shapes echo the logo.</p></div>
+    <div class="grid g4">
+      <div class="tile"><div class="agent"><span class="av" style="border-radius:50% 50% 50% 50% / 55% 55% 45% 45%"><svg><use href="#i-sparkles" /></svg></span><div class="cap"><b>Medra</b><span>General agent</span></div></div></div>
+      <div class="tile"><div class="agent"><span class="av" style="border-radius:58% 42% 52% 48% / 50% 58% 42% 50%"><svg><use href="#i-cal" /></svg></span><div class="cap"><b>Planner</b><span>Helper</span></div></div></div>
+      <div class="tile"><div class="agent"><span class="av" style="border-radius:46% 54% 44% 56% / 52% 46% 54% 48%"><svg><use href="#i-plane" /></svg></span><div class="cap"><b>Travel</b><span>Helper</span></div></div></div>
+      <div class="tile"><div class="agent"><span class="av" style="border-radius:52% 48% 58% 42% / 44% 54% 46% 56%"><svg><use href="#i-cap" /></svg></span><div class="cap"><b>Quizzer</b><span>Study help</span></div></div></div>
+    </div>
+  </section>
+
+  <section id="pieces">
+    <div class="head"><h2>Pieces</h2><p class="lead">Avatars, an app icon, a cover and link cards, drawn from the same parts. Sample layouts, not final files.</p></div>
+    <div class="pieces">
+      <div class="pc p-av"><svg class="mark" viewBox="0 0 512 512" style="color:#fff"><use href="#mono" /></svg></div>
+      <div class="pc p-circ"><div><svg class="mark" viewBox="0 0 512 512"><use href="#m" /></svg></div></div>
+      <div class="pc p-icon"><div><svg class="mark" viewBox="0 0 512 512"><use href="#m" /></svg></div></div>
+      <div class="pc p-q"><svg class="mark sm" viewBox="0 0 512 512" style="margin-bottom:12px"><use href="#m" /></svg><b>How would an operating system work if people and AI were meant to live together?</b></div>
+      <div class="pc p-cover"><svg class="mark" viewBox="0 0 512 512"><use href="#m" /></svg><b>How we should relate to technology</b></div>
+      <div class="pc p-card l"><svg class="mark" viewBox="0 0 512 512"><use href="#m" /></svg><b>Medra explores how we relate to technology.</b></div>
+      <div class="pc p-card d"><svg class="mark" viewBox="0 0 512 512" style="color:#fff"><use href="#mono" /></svg><b>A phone where you can make your own tools.</b></div>
+    </div>
+  </section>
+
+  <section id="rules">
+    <div class="head"><h2>Rules</h2><p class="lead">The short version of the brand section in <code>docs/DESIGN.md</code>.</p></div>
+    <div class="rules">
+      <div class="rule do"><span class="tag">Do</span><b>Use tone for depth</b><p>A surface a tone lighter or deeper than the one under it.</p><div class="demo tones">Raised on the ground</div></div>
+      <div class="rule dont"><span class="tag">Do not</span><b>Use shadows for depth</b><p>Only what floats gets a hairline, and almost no shadow.</p><div class="demo shadow">A heavy shadow</div></div>
+      <div class="rule do"><span class="tag">Do</span><b>Use violet where an agent is</b><p>The ring, the aurora, the line that changed in memory.</p><div class="demo violet"><svg class="xs" viewBox="0 0 512 512"><use href="#m" /></svg>Quizzer is writing</div></div>
+      <div class="rule dont"><span class="tag">Do not</span><b>Add a second brand colour</b><p>State colours stay for states. Nothing else is coloured for decoration.</p><div class="demo second">An orange accent</div></div>
+      <div class="rule do"><span class="tag">Do</span><b>Keep the mark whole</b><p>Two companions, a large and a small one, in the two tones or in one.</p><div class="demo logo"><svg class="xs" viewBox="0 0 512 512"><use href="#m" /></svg>Medra</div></div>
+      <div class="rule dont"><span class="tag">Do not</span><b>Animate the logo on its own</b><p>It was tried in the landing and read as a gimmick. The logo stays still.</p><div class="demo ghost"><svg class="xs" viewBox="0 0 512 512" style="transform:rotate(18deg) scale(1.15)"><use href="#m" /></svg>A spinning mark</div></div>
+    </div>
+    <p class="meta" style="margin-top:20px">Motion changes a shape in place, with one curve and no bounce. Explorations that were tried and dropped are in <a href="index.html" style="color:inherit">index.html</a> and <a href="field.html" style="color:inherit">field.html</a>.</p>
+  </section>
+</div>
+
+<script>
+const root = document.documentElement, btn = document.getElementById("theme");
+function set(t) { root.setAttribute("data-theme", t); btn.textContent = t === "dark" ? "Light" : "Dark"; }
+set(matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+btn.addEventListener("click", () => set(root.getAttribute("data-theme") === "dark" ? "light" : "dark"));
+</script>
+</body>
+</html>
