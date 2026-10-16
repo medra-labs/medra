@@ -54,6 +54,7 @@
 - How long conversations are carried: what stays word for word, what is summarised, and what moves to a memory note.
 - Whether to open an issue on OpenUI, and contribute a Compose renderer if they are interested.
 - Where the images of a generated screen come from: a search with licences, an API, or images the model makes. The mockup uses photos from Wikimedia Commons as stand-ins, each with its own licence.
+- Photos and maps in a scenario. For now a scenario names a photo or a map (`glove1`, `porto`) and each client keeps the files, so the data never points at the web and a client can swap its images. The demo's photos come from Wikimedia Commons, with their credits in `apps/web/public/photos/CREDITS.md`. Open: whether that stays once images come from a search or from a model.
 
 ## Later
 
