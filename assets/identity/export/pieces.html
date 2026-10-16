@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Medra pieces</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+/* Pieces with text, each drawn at its exact size. build.mjs opens this page with #name and takes the screenshot. */
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; font: 400 16px/1.4 "Geist", system-ui, sans-serif; }
+.piece { display: none; position: relative; overflow: hidden; }
+.piece:target { display: flex; }
+svg.m { flex: none; }
+b { font-weight: 600; letter-spacing: -.02em; text-wrap: balance; }
+.dark { background: #0b0c0e; color: #f2f3f5; }
+.light { background: #f5f6f8; color: #101214; }
+.violet { background: #7c5cf0; color: #fff; }
+
+#cover-github { width: 1500px; height: 500px; align-items: center; padding: 0 120px; gap: 90px; }
+#cover-github svg { width: 220px; height: 220px; }
+#cover-github b { font-size: 64px; line-height: 1.1; max-width: 760px; }
+#cover-linkedin { width: 1584px; height: 396px; align-items: center; padding: 0 120px; gap: 80px; }
+#cover-linkedin svg { width: 180px; height: 180px; }
+#cover-linkedin b { font-size: 56px; line-height: 1.1; max-width: 800px; }
+.glow::after { content: ""; position: absolute; inset: auto 0 -90px 0; height: 180px; background: radial-gradient(40% 100% at 72% 100%, #7c5cf0, transparent 70%), radial-gradient(30% 100% at 92% 100%, #c4b5fa, transparent 70%); filter: blur(40px); opacity: .55; }
+.card { width: 1200px; height: 630px; padding: 72px; flex-direction: column; justify-content: space-between; }
+.card svg { width: 96px; height: 96px; }
+.card b { font-size: 64px; line-height: 1.1; max-width: 900px; }
+#question { width: 1080px; height: 1080px; padding: 96px; flex-direction: column; justify-content: flex-end; gap: 40px; }
+#question svg { width: 96px; height: 96px; }
+#question b { font-size: 72px; line-height: 1.12; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="dark" viewBox="0 0 512 512"><path fill="#9d86f5" d="M192.5 458.3A212.0 212.0 0 1 1 446.9 163.7A44.0 44.0 0 0 1 390.1 223.4A118.0 118.0 0 0 0 243.2 393.4A44.0 44.0 0 0 1 192.5 458.3Z"/><path fill="#d9cffb" d="M252.7 361.7A96 90 -18 1 1 435.3 302.3A96 90 -18 1 1 252.7 361.7Z"/></symbol>
+    <symbol id="light" viewBox="0 0 512 512"><path fill="#7c5cf0" d="M192.5 458.3A212.0 212.0 0 1 1 446.9 163.7A44.0 44.0 0 0 1 390.1 223.4A118.0 118.0 0 0 0 243.2 393.4A44.0 44.0 0 0 1 192.5 458.3Z"/><path fill="#c4b5fa" d="M252.7 361.7A96 90 -18 1 1 435.3 302.3A96 90 -18 1 1 252.7 361.7Z"/></symbol>
+    <symbol id="white" viewBox="0 0 512 512"><path fill="#fff" d="M192.5 458.3A212.0 212.0 0 1 1 446.9 163.7A44.0 44.0 0 0 1 390.1 223.4A118.0 118.0 0 0 0 243.2 393.4A44.0 44.0 0 0 1 192.5 458.3ZM252.7 361.7A96 90 -18 1 1 435.3 302.3A96 90 -18 1 1 252.7 361.7Z"/></symbol>
+  </defs>
+</svg>
+
+<div class="piece dark glow" id="cover-github"><svg class="m" viewBox="0 0 512 512"><use href="#dark" /></svg><b>How we should relate to technology</b></div>
+<div class="piece dark glow" id="cover-linkedin"><svg class="m" viewBox="0 0 512 512"><use href="#dark" /></svg><b>How we should relate to technology</b></div>
+<div class="piece light card" id="card-light"><svg class="m" viewBox="0 0 512 512"><use href="#light" /></svg><b>Medra explores how we relate to technology.</b></div>
+<div class="piece dark card" id="card-dark"><svg class="m" viewBox="0 0 512 512"><use href="#dark" /></svg><b>Medra explores how we relate to technology.</b></div>
+<div class="piece violet card" id="card-violet"><svg class="m" viewBox="0 0 512 512"><use href="#white" /></svg><b>A phone where you can make your own tools.</b></div>
+<div class="piece dark" id="question"><svg class="m" viewBox="0 0 512 512"><use href="#dark" /></svg><b>How would an operating system work if people and AI were meant to live together?</b></div>
+</body>
+</html>

@@ -7,6 +7,7 @@ Ideas for how Medra looks and moves as a brand, tried on small pages before anyt
 | File | What is in it |
 | --- | --- |
 | `brand.html` | The brand in one page: logo on each ground, the idea, colour, type, the agents' shapes, sample pieces (avatars, app icon, cover, link cards) and the rules. Light and dark |
+| `export/` | The pieces of `brand.html` as files: the mark on light and dark, square and circle avatars, the app icon and favicon, GitHub and LinkedIn covers, three link cards and a square with the question. SVG in `svg/`, PNG in `png/`. Run `node export/build.mjs` to draw them again (needs a Chromium-based browser and ImageMagick) |
 | `index.html` | First round: nine ideas built from the liquid logo, each one interactive. Click or hover the stages |
 | `field.html` | Five ways to use the field of drops as the brand texture: slow and large, dense and small, a liquid level, behind the landing hero, and one that follows what the agents are doing |
 
