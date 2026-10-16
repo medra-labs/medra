@@ -11,20 +11,24 @@
   /* The curve iOS uses for sheets and drawers: fast to start, a long soft landing, no bounce. */
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
   --logo-a: #7c5cf0; --logo-b: #c4b5fa;
+  /* A solid fill (the chosen one, the main button, the winning bar) is a tone of its own, never pure ink. */
+  --fill: #2e343c; --fill-ink: #ffffff;
+  /* One scale for what is better or worse: coral, soft orange, gold and a sage-emerald, mixed in a perceptual space. */
+  --s1: #d9605a; --s2: #e68a4b; --s3: #e3b342; --s4: #4ea67c;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --ground: #0b0c0e; --surface: #141619; --raised: #1c1f23; --line: rgba(255, 255, 255, 0.08);
     --fg: #f2f3f5; --fg2: #a3a9b1; --muted: #6b727a; --remote: #8aa6ea; --warn: #e0a640;
     --glass: rgba(28, 31, 35, 0.6); --glass-line: rgba(255, 255, 255, 0.1); --aurora: 0.42;
-    color-scheme: dark; --logo-a: #9d86f5; --logo-b: #d9cffb;
+    color-scheme: dark; --logo-a: #9d86f5; --logo-b: #d9cffb; --fill: #e3e6ea; --fill-ink: #101214;
   }
 }
 :root[data-theme="dark"] {
   --ground: #0b0c0e; --surface: #141619; --raised: #1c1f23; --line: rgba(255, 255, 255, 0.08);
   --fg: #f2f3f5; --fg2: #a3a9b1; --muted: #6b727a; --remote: #8aa6ea; --warn: #e0a640;
   --glass: rgba(28, 31, 35, 0.6); --glass-line: rgba(255, 255, 255, 0.1); --aurora: 0.42;
-  color-scheme: dark; --logo-a: #9d86f5; --logo-b: #d9cffb;
+  color-scheme: dark; --logo-a: #9d86f5; --logo-b: #d9cffb; --fill: #e3e6ea; --fill-ink: #101214;
 }
 
 * { box-sizing: border-box; }
@@ -47,7 +51,7 @@ main { display: flex; flex-direction: column; align-items: center; gap: 14px; he
 .picker { position: relative; z-index: 20; display: flex; flex-direction: row; align-items: center; gap: 8px; }
 .themebtn { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: var(--fg2); background: var(--surface); transition: background 0.3s, color 0.3s; }
 .themebtn:hover { background: var(--raised); color: var(--fg); }
-.showbtn { padding: 6px 14px; font-size: 14px; font-weight: 500; border-radius: 999px; background: var(--fg); color: var(--ground); transition: opacity 0.3s; }
+.showbtn { padding: 6px 14px; font-size: 14px; font-weight: 500; border-radius: 999px; background: var(--fill); color: var(--fill-ink); transition: opacity 0.3s; }
 .showbtn[aria-pressed="true"] { background: var(--surface); color: var(--fg); }
 .current { display: flex; align-items: center; gap: 6px; padding: 6px 14px; font-size: 14px; font-weight: 500; border-radius: 999px; background: var(--surface); transition: background 0.3s; }
 .current:hover { background: var(--raised); }
@@ -77,7 +81,7 @@ main { display: flex; flex-direction: column; align-items: center; gap: 14px; he
 .dot { width: 18px; height: 18px; display: grid; place-items: center; }
 .dot::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); opacity: 0.45; transition: opacity 0.3s, transform 0.4s var(--ease); }
 .dot.alt::after { background: none; box-shadow: inset 0 0 0 1.5px var(--muted); }
-.dot.on::after { opacity: 1; background: var(--fg); transform: scale(1.4); box-shadow: none; }
+.dot.on::after { opacity: 1; background: var(--fill); transform: scale(1.4); box-shadow: none; }
 .why { font-size: 14px; color: var(--muted); padding: 4px 10px; border-radius: 999px; }
 .why:hover, .why[aria-expanded="true"] { color: var(--fg); background: var(--surface); }
 .whybox { position: absolute; left: 14px; right: 14px; bottom: calc(100% + 4px); z-index: 10; background: var(--raised); box-shadow: 0 0 0 1px var(--line), 0 12px 32px rgba(0, 0, 0, 0.12); border-radius: 18px; padding: 12px 16px; font-size: 14px; color: var(--fg2); text-align: left; }

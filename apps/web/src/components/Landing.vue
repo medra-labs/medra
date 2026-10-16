@@ -233,7 +233,7 @@ const smallIcons = [Mic, Image, GitBranch, ListFilter, Sparkles];
 .langbtn:hover { background: var(--raised); color: var(--fg); }
 .pill { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; background: var(--surface); color: var(--fg); transition: background 0.3s; }
 .pill:hover { background: var(--raised); }
-.pill.solid { background: var(--fg); color: var(--ground); }
+.pill.solid { background: var(--fill); color: var(--fill-ink); }
 .pill.solid:hover { background: color-mix(in srgb, var(--fg) 82%, var(--ground)); }
 
 .hero { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 24px; min-height: calc(100dvh - 56px); padding-bottom: 56px; }

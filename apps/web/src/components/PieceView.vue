@@ -33,6 +33,16 @@ function shape(name: string) {
   for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return shapes[h % shapes.length];
 }
+// A photo or a map is named in the scenario, and the client keeps the file.
+const photoUrl = (name: string) => `${import.meta.env.BASE_URL}photos/${name}.jpg`;
+const mapUrl = (name: string) => `${import.meta.env.BASE_URL}maps/${name}.jpg`;
+// One scale for what is better or worse: 0 is coral, 1 is sage-emerald, mixed in a perceptual space.
+function scaleColor(t: number) {
+  const x = Math.max(0, Math.min(1, t)) * 3;
+  const i = Math.min(2, Math.floor(x));
+  return `color-mix(in oklab, var(--s${i + 1}) ${Math.round((1 - (x - i)) * 100)}%, var(--s${i + 2}))`;
+}
+const RING = 2 * Math.PI * 48;
 const emit = defineEmits<{ go: [step: number] }>();
 const tapTo = inject("tapTo", ref<number | null>(null));
 </script>
@@ -191,13 +201,22 @@ const tapTo = inject("tapTo", ref<number | null>(null));
     >{{ o.label }}</button>
   </div>
 
-  <div v-else-if="piece.type === 'carousel'" class="carousel">
-    <div v-for="item in piece.items" :key="item.title" class="citem">
-      <component :is="icons[item.icon]" v-if="item.icon" :size="18" :stroke-width="1.6" class="cicon" />
+  <div v-else-if="piece.type === 'carousel'" class="carousel" :class="{ choosing: piece.items.some((i) => i.selected) }">
+    <component
+      :is="item.to !== undefined ? 'button' : 'div'"
+      v-for="item in piece.items"
+      :key="item.title"
+      class="citem"
+      :class="{ photo: item.photo, on: item.selected, tap: tapTo === item.to && item.to !== undefined }"
+      @click="item.to !== undefined && emit('go', item.to)"
+    >
+      <span v-if="item.photo" class="cphoto" :style="{ backgroundImage: `url(${photoUrl(item.photo)})` }"><Check v-if="item.selected" :size="14" :stroke-width="2.6" class="ctick" /></span>
+      <component :is="icons[item.icon]" v-else-if="item.icon" :size="18" :stroke-width="1.6" class="cicon" />
       <b>{{ item.title }}</b>
       <span v-if="item.text" class="meta">{{ item.text }}</span>
-      <span v-if="item.meta" class="ctag">{{ item.meta }}</span>
-    </div>
+      <span v-if="item.meta && !item.photo" class="ctag">{{ item.meta }}</span>
+      <span v-else-if="item.meta" class="meta">{{ item.meta }}</span>
+    </component>
   </div>
 
   <div v-else-if="piece.type === 'checklist'" class="checklist">
@@ -274,14 +293,81 @@ const tapTo = inject("tapTo", ref<number | null>(null));
     </div>
   </div>
 
-  <div v-else-if="piece.type === 'bars'" class="bars">
+  <div v-else-if="piece.type === 'bars'" class="bars" :class="{ scored: piece.scores }">
     <span v-if="piece.label" class="meta">{{ piece.label }}</span>
     <div class="cols">
-      <div v-for="(v, i) in piece.values" :key="i" class="col" :class="{ on: i === piece.highlight }">
-        <i :style="{ height: Math.max(4, (v / Math.max(...piece.values, 1)) * 100) + '%' }" />
+      <div v-for="(v, i) in piece.values" :key="i" class="col" :class="{ on: i === piece.highlight }" :style="piece.scores ? { '--c': scaleColor(piece.scores[i]) } : undefined">
+        <template v-if="piece.scores">
+          <span class="bv"><i :style="{ transform: `scaleY(${v / (piece.max ?? Math.max(...piece.values, 1))})` }" /></span>
+        </template>
+        <i v-else :style="{ height: Math.max(4, (v / (piece.max ?? Math.max(...piece.values, 1))) * 100) + '%' }" />
         <span v-if="piece.labels" class="meta">{{ piece.labels[i] }}</span>
       </div>
+      <span v-if="piece.goal" class="goal" :style="{ top: `calc((1 - ${piece.goal / (piece.max ?? Math.max(...piece.values, 1))}) * var(--bar-h, 112px))` }"><em>{{ piece.goal }}{{ piece.unit ?? "" }}</em></span>
     </div>
+  </div>
+
+  <div v-else-if="piece.type === 'photo'" class="photo" :class="piece.ratio ?? 'wide'" :style="{ backgroundImage: `url(${photoUrl(piece.name)})` }" role="img" :aria-label="piece.alt ?? piece.name" />
+
+  <div v-else-if="piece.type === 'meter'" class="meter">
+    <div v-for="r in piece.rows" :key="r.label" class="mrow">
+      <span class="mtitle">{{ r.label }}</span>
+      <div v-for="it in r.items" :key="it.name" class="mitem">
+        <span class="meta mname">{{ it.name }}</span>
+        <span class="mtrack"><i :style="{ transform: `scaleX(${it.value / r.max})`, background: scaleColor(it.score ?? 1) }" /></span>
+        <b class="mval">{{ it.text }}</b>
+      </div>
+    </div>
+  </div>
+
+  <div v-else-if="piece.type === 'ring'" class="ring">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <circle cx="60" cy="60" r="48" class="rtrack" :style="{ stroke: `color-mix(in srgb, ${scaleColor(piece.score ?? piece.value)} 16%, var(--raised))` }" />
+      <circle cx="60" cy="60" r="48" class="rfill" :style="{ stroke: scaleColor(piece.score ?? piece.value) }" :stroke-dasharray="`${RING * piece.value} ${RING}`" transform="rotate(-90 60 60)" />
+    </svg>
+    <div class="ringc"><b>{{ piece.label }}</b><span v-if="piece.sub" class="meta">{{ piece.sub }}</span></div>
+  </div>
+
+  <div v-else-if="piece.type === 'scale'" class="scale">
+    <i class="sbar" />
+    <div class="slabels"><span v-for="l in piece.labels" :key="l" class="meta">{{ l }}</span></div>
+  </div>
+
+  <div v-else-if="piece.type === 'days'" class="days">
+    <component
+      :is="d.to !== undefined && d.free ? 'button' : 'div'"
+      v-for="(d, i) in piece.items"
+      :key="d.day"
+      class="day"
+      :class="{ on: i === piece.selected, off: !d.free, tap: tapTo === d.to && d.to !== undefined }"
+      :style="d.free ? { '--c': scaleColor(d.free / (piece.max ?? 6)) } : undefined"
+      @click="d.to !== undefined && emit('go', d.to)"
+    >{{ d.label }}<b>{{ d.day }}</b></component>
+  </div>
+
+  <div v-else-if="piece.type === 'slots'" class="slots">
+    <button
+      v-for="(s, i) in piece.items"
+      :key="s.label"
+      class="slot"
+      :class="{ on: i === piece.selected, off: s.taken, tap: tapTo === s.to && s.to !== undefined }"
+      :disabled="s.taken || s.to === undefined"
+      @click="s.to !== undefined && emit('go', s.to)"
+    >{{ s.label }}</button>
+  </div>
+
+  <div v-else-if="piece.type === 'map'" class="map" :style="{ backgroundImage: `url(${mapUrl(piece.image)})` }" role="img" aria-label="Map">
+    <component
+      :is="p.to !== undefined ? 'button' : 'div'"
+      v-for="(p, i) in piece.pins"
+      :key="p.label"
+      class="mpin"
+      :class="{ on: i === piece.selected, tap: tapTo === p.to && p.to !== undefined }"
+      :style="{ left: p.x + '%', top: p.y + '%' }"
+      :aria-label="p.label"
+      @click="p.to !== undefined && emit('go', p.to)"
+    ><component :is="icons['map-pin']" :size="16" :stroke-width="1.8" /></component>
+    <span class="mattr">© OpenStreetMap contributors</span>
   </div>
 
   <div v-else-if="piece.type === 'note'" class="note">
@@ -347,11 +433,16 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .cicon { width: 36px; height: 36px; padding: 9px; border-radius: 50%; background: var(--raised); color: var(--fg); box-sizing: border-box; }
 .citem .meta { font-size: 12px; line-height: 1.35; }
 .ctag { align-self: flex-start; margin-top: auto; font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--raised); color: var(--fg2); }
+.citem.photo { width: 128px; min-height: 0; padding: 0; background: none; border-radius: 0; gap: 2px; text-align: left; transition: opacity 0.4s; }
+.citem.photo b { margin-top: 6px; line-height: 1.25; }
+.cphoto { position: relative; display: block; height: 118px; border-radius: 20px; background: var(--surface) center / cover no-repeat; }
+.ctick { position: absolute; right: 8px; top: 8px; width: 26px; height: 26px; padding: 6px; border-radius: 50%; background: var(--fill); color: var(--fill-ink); box-sizing: border-box; }
+.carousel.choosing .citem.photo:not(.on) { opacity: 0.55; }
 
 .checklist { display: flex; flex-direction: column; }
 .citemrow { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 14px; }
 .box { width: 18px; height: 18px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--muted); display: grid; place-items: center; color: var(--ground); transition: background 0.3s; }
-.citemrow.done .box { background: var(--fg); box-shadow: none; }
+.citemrow.done .box { background: var(--fill); box-shadow: none; }
 .citemrow.done > span:last-child { color: var(--muted); text-decoration: line-through; }
 
 .compare { display: grid; gap: 6px 10px; align-items: center; }
@@ -368,13 +459,13 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .tray svg { color: var(--muted); }
 .slide { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
 .strack { position: relative; flex: 1; height: 4px; border-radius: 2px; background: var(--raised); }
-.strack i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--fg); border-radius: 2px; }
+.strack i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--fill); border-radius: 2px; }
 .strack b { position: absolute; top: 50%; width: 16px; height: 16px; border-radius: 50%; background: var(--ground); box-shadow: 0 0 0 1.5px var(--fg), 0 1px 4px rgba(0, 0, 0, 0.15); transform: translate(-50%, -50%); }
 .sval { font-size: 14px; font-variant-numeric: tabular-nums; min-width: 40px; text-align: right; }
 .sw { width: 40px; height: 24px; border-radius: 12px; background: var(--raised); position: relative; transition: background 0.3s; flex: none; }
 .sw i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--muted); transition: transform 0.35s var(--ease), background 0.3s; }
-.sw.on { background: var(--fg); }
-.sw.on i { transform: translateX(16px); background: var(--ground); }
+.sw.on { background: var(--fill); }
+.sw.on i { transform: translateX(16px); background: var(--fill-ink); }
 
 .badge { align-self: center;  font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--surface); color: var(--fg2); }
 .badge.ok, .badge.local { color: var(--ok); }
@@ -383,7 +474,7 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .badge.danger { color: var(--danger); }
 
 .btn { padding: 9px 16px; border-radius: 999px; font-size: 14px; font-weight: 500; transition: transform 0.2s var(--ease), opacity 0.2s; align-self: flex-start; }
-.btn.solid { background: var(--fg); color: var(--ground); }
+.btn.solid { background: var(--fill); color: var(--fill-ink); }
 .btn.solid:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 82%, var(--ground)); }
 .btn.soft:hover:not(:disabled) { background: color-mix(in srgb, var(--raised) 70%, var(--fg) 10%); }
 .btn.soft { background: var(--raised); color: var(--fg); }
@@ -393,7 +484,7 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 
 .progress { display: flex; flex-direction: column; gap: 6px; }
 .track { height: 4px; border-radius: 2px; background: var(--raised); overflow: hidden; }
-.track i { display: block; height: 100%; background: var(--fg); border-radius: 2px; transition: width 0.6s var(--ease); }
+.track i { display: block; height: 100%; background: var(--fill); border-radius: 2px; transition: width 0.6s var(--ease); }
 
 .row { display: flex; justify-content: flex-start; align-items: baseline; gap: 12px; padding: 8px 0; text-align: left; width: 100%; }
 .row .rtext { flex: 1; }
@@ -423,7 +514,7 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .choice { display: flex; flex-direction: column; gap: 6px; }
 .options { display: flex; background: var(--raised); border-radius: 999px; padding: 3px; align-self: flex-start; }
 .option { font-size: 14px; padding: 6px 14px; border-radius: 999px; color: var(--muted); transition: background 0.4s var(--ease), color 0.3s; }
-.option.on { background: var(--fg); color: var(--ground); font-weight: 500; }
+.option.on { background: var(--fill); color: var(--fill-ink); font-weight: 500; }
 
 .chat { display: flex; flex-direction: column; gap: 12px; }
 .line { display: flex; gap: 8px; align-items: flex-end; }
@@ -439,17 +530,17 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .caret { display: inline-block; width: 1.5px; height: 14px; background: var(--fg); margin-left: 2px; vertical-align: -2px; animation: blink 1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 .asend { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); color: var(--muted); transition: background 0.4s, color 0.4s; }
-.asend.ready { background: var(--fg); color: var(--ground); }
+.asend.ready { background: var(--fill); color: var(--fill-ink); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 500; background: var(--raised); color: var(--fg); transition: background 0.3s, color 0.3s, transform 0.2s var(--ease); }
 .chip:hover:not(:disabled) { background: color-mix(in srgb, var(--raised) 70%, var(--fg) 10%); }
-.chip.on { background: var(--fg); color: var(--ground); }
+.chip.on { background: var(--fill); color: var(--fill-ink); }
 .chip.tap { transform: scale(0.95); box-shadow: 0 0 0 4px color-mix(in srgb, var(--fg) 18%, transparent); }
 .chip:disabled { cursor: default; }
 .msg { max-width: 82%; font-size: 14px; line-height: 1.4; padding: 8px 12px 6px; border-radius: 18px; display: flex; flex-direction: column; gap: 2px; }
 .msg.other { align-self: flex-start; background: var(--raised); border-bottom-left-radius: 6px; }
-.msg.you { align-self: flex-end; background: var(--fg); color: var(--ground); border-bottom-right-radius: 6px; }
+.msg.you { align-self: flex-end; background: var(--fill); color: var(--fill-ink); border-bottom-right-radius: 6px; }
 .msg.draft { background: none; color: var(--fg); box-shadow: inset 0 0 0 1.5px var(--muted); }
 .who { font-size: 12px; font-weight: 600; color: var(--fg2); }
 .stamp { align-self: flex-end; font-size: 11px; opacity: 0.6; font-variant-numeric: tabular-nums; }
@@ -462,8 +553,8 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .pact:not(:disabled):active { transform: scale(0.96); }
 .pact.back { background: none; margin: 0 -2px 0 -8px; color: var(--fg); }
 .pact.back:hover:not(:disabled) { background: none; color: var(--fg); }
-.pact.primary { background: var(--fg); color: var(--ground); padding: 0 14px 0 11px; }
-.pact.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 82%, var(--ground)); color: var(--ground); }
+.pact.primary { background: var(--fill); color: var(--fill-ink); padding: 0 14px 0 11px; }
+.pact.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--fill) 82%, var(--ground)); color: var(--fill-ink); }
 .pact.tap { transform: scale(0.94); box-shadow: 0 0 0 4px color-mix(in srgb, var(--fg) 18%, transparent); }
 .facts { display: flex; flex-wrap: wrap; gap: 6px 12px; }
 .fact { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--fg2); }
@@ -510,6 +601,52 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .cols { display: flex; gap: 8px; align-items: flex-end; height: 76px; }
 .col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
 .col i { display: block; width: 100%; border-radius: 6px; background: var(--fg); opacity: 0.16; transition: height 0.6s var(--ease), opacity 0.4s; }
+.bars.scored .cols { --bar-h: 112px; position: relative; height: auto; align-items: flex-start; gap: 8px; }
+.bars.scored .col { height: auto; justify-content: flex-start; gap: 6px; }
+.bars.scored .bv { display: block; position: relative; width: 100%; height: var(--bar-h); border-radius: 10px; background: var(--raised); overflow: hidden; }
+.bars.scored .bv i { position: absolute; inset: 0; height: auto; transform-origin: bottom; border-radius: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 82%, #fff), var(--c)); opacity: 0.66; animation: growy 0.7s var(--ease) backwards; transition: opacity 0.4s; }
+.bars.scored .col.on i { opacity: 1; }
+.bars.scored .col.on .meta { color: var(--fg); }
+.goal { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--muted); pointer-events: none; }
+.goal em { position: absolute; right: 0; top: -17px; font-style: normal; font-size: 12px; color: var(--muted); background: var(--surface); padding: 0 4px; }
+@keyframes growy { from { transform: scaleY(0); } }
+.photo { border-radius: 20px; background: var(--raised) center / cover no-repeat; }
+.photo.wide { aspect-ratio: 16 / 9; }
+.photo.square { aspect-ratio: 1; }
+.meter { display: flex; flex-direction: column; gap: 18px; }
+.mrow { display: flex; flex-direction: column; gap: 6px; }
+.mtitle { text-align: center; font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.mitem { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; gap: 8px; }
+.mname { font-size: 12px; }
+.mtrack { height: 14px; border-radius: 7px; background: var(--raised); overflow: hidden; }
+.mtrack i { display: block; width: 100%; height: 100%; border-radius: 7px; transform-origin: left; animation: growx 0.7s var(--ease) backwards; }
+.mval { text-align: right; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+@keyframes growx { from { transform: scaleX(0); } }
+.ring { position: relative; width: 136px; height: 136px; margin: 4px auto; }
+.ring svg { width: 100%; height: 100%; display: block; }
+.rtrack, .rfill { fill: none; stroke-width: 10; }
+.rfill { stroke-linecap: round; }
+.ringc { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ringc b { font-size: 28px; line-height: 1; font-weight: 600; letter-spacing: -0.02em; }
+.ringc .meta { margin-top: 6px; }
+.scale { display: flex; flex-direction: column; gap: 6px; }
+.sbar { display: block; height: 6px; border-radius: 3px; background: linear-gradient(in oklab 90deg, var(--s1), var(--s2), var(--s3), var(--s4)); }
+.slabels { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+.days { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.day { --c: var(--muted); padding: 8px 0 9px; border-radius: 14px; background: color-mix(in srgb, var(--c) 26%, var(--raised)); font-size: 12px; color: var(--fg2); text-align: center; transition: background 0.3s, color 0.3s; }
+.day b { display: block; font-size: 14px; font-weight: 600; color: var(--fg); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.day.on { background: var(--fill); color: var(--fill-ink); }
+.day.on b { color: var(--fill-ink); }
+.day.off { opacity: 0.35; }
+.day.tap, .slot.tap, .mpin.tap, .citem.tap { transform: scale(0.97); }
+.slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.slot { padding: 11px 0; border-radius: 14px; background: var(--raised); font-size: 14px; font-variant-numeric: tabular-nums; transition: background 0.3s, color 0.3s; }
+.slot.on { background: var(--fill); color: var(--fill-ink); }
+.slot.off { opacity: 0.35; text-decoration: line-through; cursor: default; }
+.map { position: relative; aspect-ratio: 640 / 460; border-radius: 20px; overflow: hidden; background: var(--raised) center / cover no-repeat; }
+.mpin { position: absolute; width: 36px; height: 36px; border-radius: 50%; background: var(--raised); color: var(--fg); display: grid; place-items: center; transform: translate(-50%, -50%); box-shadow: 0 0 0 1px rgba(16, 18, 20, 0.14); transition: background 0.3s, color 0.3s, width 0.4s var(--ease), height 0.4s var(--ease); }
+.mpin.on { background: var(--fill); color: var(--fill-ink); width: 44px; height: 44px; z-index: 2; }
+.mattr { position: absolute; left: 8px; bottom: 6px; font-size: 12px; line-height: 1; color: #333; background: rgba(255, 255, 255, 0.75); padding: 3px 6px; border-radius: 6px; }
 .col.on i { opacity: 0.85; }
 
 .note { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--raised); font-family: var(--mono); }

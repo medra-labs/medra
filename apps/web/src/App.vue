@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, provide, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from "vue";
 import type { Piece } from "@medra/contract";
 import Phone from "./components/Phone.vue";
 import PageView from "./components/PageView.vue";
@@ -95,6 +95,8 @@ function settle() {
   const body = document.querySelector<HTMLElement>(".phone .body");
   body?.scrollTo({ top: focus.value === "chat" ? body.scrollHeight : 0 });
 }
+// A link into the middle of a conversation opens at its newest message.
+onMounted(() => nextTick(settle));
 function go(i: number) {
   morph(async () => {
     stepIndex.value = i;
@@ -125,7 +127,7 @@ function showPath() {
 }
 function pressing(blocks: Piece[], to: number): boolean {
   return blocks.some(
-    (b) => ("to" in b && b.to === to) || ("children" in b && pressing(b.children, to)) || ("actions" in b && b.actions?.some((a) => a.to === to)) || ("back" in b && b.back === to) ||
+    (b) => ("to" in b && b.to === to) || ("children" in b && pressing(b.children, to)) || ("actions" in b && b.actions?.some((a) => a.to === to)) || ("back" in b && b.back === to) || ("items" in b && Array.isArray(b.items) && b.items.some((x: { to?: number }) => x && x.to === to)) || ("pins" in b && b.pins.some((x) => x.to === to)) ||
       (b.type === "chips" && b.options.some((o) => o.to === to)),
   );
 }

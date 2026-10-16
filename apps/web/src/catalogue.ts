@@ -77,5 +77,22 @@ export const examples: { [K in Piece["type"]]: Extract<Piece, { type: K }> } = {
     facts: [{ icon: "file-text", text: "Your notes" }, { icon: "lock", text: "Stays here" }],
     actions: [{ icon: "user-plus", label: "Hire", primary: true }, { icon: "x", label: "Not now" }],
   },
+  photo: { type: "photo", name: "glove1", alt: "A pair of boxing gloves" },
+  meter: {
+    type: "meter",
+    rows: [
+      { label: "Battery", max: 20, items: [{ name: "Air 13", value: 15, text: "15 h", score: 0.55 }, { name: "Pro 14", value: 18, text: "18 h", score: 1 }] },
+      { label: "Weight", max: 2.2, items: [{ name: "Air 13", value: 1.24, text: "1.24 kg", score: 1 }, { name: "Pro 14", value: 1.55, text: "1.55 kg", score: 0.55 }] },
+    ],
+  },
+  ring: { type: "ring", value: 0.86, label: "6.9 h", sub: "of 8 h a night", score: 0.58 },
+  scale: { type: "scale", labels: ["5.5 h or less", "6.5", "7.5", "8 h or more"] },
+  days: {
+    type: "days",
+    items: [{ label: "Mon", day: "13", free: 0 }, { label: "Tue", day: "14", free: 6 }, { label: "Wed", day: "15", free: 4 }, { label: "Thu", day: "16", free: 6 }, { label: "Fri", day: "17", free: 2 }],
+    selected: 3,
+  },
+  slots: { type: "slots", items: [{ label: "16:00" }, { label: "16:45", taken: true }, { label: "17:30" }, { label: "18:15" }], selected: 2 },
+  map: { type: "map", image: "porto", pins: [{ x: 52, y: 84, label: "Miyake" }, { x: 75, y: 19, label: "Nori Bar" }, { x: 23, y: 47, label: "Hana" }], selected: 0 },
   note: { type: "note", title: "Memory / study.md", lines: [{ text: "# Study" }, { text: "- Studies in the morning", changed: true }] },
 };
