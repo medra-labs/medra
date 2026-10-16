@@ -178,6 +178,9 @@
             },
             "muted": {
               "type": "boolean"
+            },
+            "center": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -211,6 +214,9 @@
                   "const": 2
                 }
               ]
+            },
+            "center": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -437,6 +443,9 @@
                 "plane",
                 "graduation-cap"
               ]
+            },
+            "photo": {
+              "type": "string"
             }
           },
           "required": [
