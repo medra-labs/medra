@@ -173,20 +173,20 @@
           },
           {
             "type": "text",
-            "id": "nh",
+            "id": "nh_1",
             "text": "What's next?",
             "center": true
           },
           {
             "type": "row",
-            "id": "nx0",
+            "id": "nx0_1",
             "title": "Which gloves should I buy?",
             "photo": "glove1",
             "to": 2
           },
           {
             "type": "row",
-            "id": "nx1",
+            "id": "nx1_1",
             "title": "Plan my week around training",
             "photo": "night",
             "to": 3
@@ -340,20 +340,20 @@
           },
           {
             "type": "text",
-            "id": "nh",
+            "id": "nh_2",
             "text": "What's next?",
             "center": true
           },
           {
             "type": "row",
-            "id": "nx0",
+            "id": "nx0_2",
             "title": "Plan my week around training",
             "photo": "night",
             "to": 3
           },
           {
             "type": "row",
-            "id": "nx1",
+            "id": "nx1_2",
             "title": "Where to eat after?",
             "photo": "room",
             "to": 5
@@ -759,20 +759,20 @@
           },
           {
             "type": "text",
-            "id": "nh",
+            "id": "nh_4",
             "text": "What's next?",
             "center": true
           },
           {
             "type": "row",
-            "id": "nx0",
+            "id": "nx0_4",
             "title": "Where to eat after training?",
             "photo": "room",
             "to": 5
           },
           {
             "type": "row",
-            "id": "nx1",
+            "id": "nx1_4",
             "title": "How did I sleep this week?",
             "photo": "night",
             "to": 6
@@ -1081,20 +1081,20 @@
           },
           {
             "type": "text",
-            "id": "nh",
+            "id": "nh_5",
             "text": "What's next?",
             "center": true
           },
           {
             "type": "row",
-            "id": "nx0",
+            "id": "nx0_5",
             "title": "How did I sleep this week?",
             "photo": "night",
             "to": 6
           },
           {
             "type": "row",
-            "id": "nx1",
+            "id": "nx1_5",
             "title": "Compare two laptops",
             "photo": "lap_air",
             "to": 7
@@ -1501,20 +1501,20 @@
           },
           {
             "type": "text",
-            "id": "nh",
+            "id": "nh_6",
             "text": "What's next?",
             "center": true
           },
           {
             "type": "row",
-            "id": "nx0",
+            "id": "nx0_6",
             "title": "Compare two laptops",
             "photo": "lap_air",
             "to": 7
           },
           {
             "type": "row",
-            "id": "nx1",
+            "id": "nx1_6",
             "title": "Book a haircut",
             "photo": "shop2",
             "to": 8
@@ -2023,20 +2023,20 @@
           },
           {
             "type": "text",
-            "id": "nh",
+            "id": "nh_7",
             "text": "What's next?",
             "center": true
           },
           {
             "type": "row",
-            "id": "nx0",
+            "id": "nx0_7",
             "title": "Book a haircut",
             "photo": "shop2",
             "to": 8
           },
           {
             "type": "row",
-            "id": "nx1",
+            "id": "nx1_7",
             "title": "Which gloves should I buy?",
             "photo": "glove1",
             "to": 2
