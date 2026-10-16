@@ -174,7 +174,9 @@ function tick() {
 function schedule() {
   clearTimeout(timer);
   if (!playing.value) return;
-  timer = setTimeout(tick, 1000 + step.value.caption.length * 13);
+  // A turn of a conversation takes a few seconds to arrive, so the show waits for it.
+  const arriving = step.value.page.blocks.some((b) => b.type === "profile" && b.back !== undefined) ? 3600 : 0;
+  timer = setTimeout(tick, 1000 + step.value.caption.length * 13 + arriving);
 }
 function startShow() {
   if (show.value) return stop();

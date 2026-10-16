@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import type { Piece } from "@medra/contract";
 import AppLogo from "./AppLogo.vue";
+import StreamText from "./StreamText.vue";
 import { icons } from "../icons";
 import { inject, ref } from "vue";
 import { vt } from "../motion";
 import { Check, ChevronDown } from "@lucide/vue";
 
 defineOptions({ name: "PieceView" });
-defineProps<{ piece: Piece }>();
+defineProps<{ piece: Piece; stream?: boolean }>();
 // Soft, nearly round shapes, like the companions in the logo. Each name always gets the same one.
 const shapes = [
   "50% 50% 50% 50% / 55% 55% 45% 45%",
@@ -117,7 +118,7 @@ const tapTo = inject("tapTo", ref<number | null>(null));
           <span class="avatar tiny" aria-hidden="true" :style="{ borderRadius: shape(m.name) }"><component :is="icons[m.icon ?? 'bot']" :size="12" :stroke-width="1.9" /></span>
           {{ m.name }}
         </span>
-        <span class="abody">{{ m.text }}</span>
+        <span class="abody"><StreamText :text="m.text" :run="stream" /></span>
       </div>
       <div v-else class="msg" :class="[m.from, { draft: m.draft }]">
         <span v-if="m.name" class="who">{{ m.name }}</span>
