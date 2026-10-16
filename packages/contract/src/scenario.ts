@@ -56,6 +56,14 @@ export function checkScenario(s: Scenario): string[] {
       const targets: (number | undefined)[] = [(p as { to?: number }).to];
       if (p.type === "profile") targets.push(p.back, ...(p.actions ?? []).map((a) => a.to));
       if (p.type === "chips" || p.type === "tabs") targets.push(...p.options.map((o) => o.to));
+      if (p.type === "days" || p.type === "slots" || p.type === "carousel") targets.push(...p.items.map((o) => o.to));
+      if (p.type === "map") targets.push(...p.pins.map((o) => o.to));
+      if ((p.type === "days" || p.type === "slots" || p.type === "map") && p.selected !== undefined) {
+        const n = p.type === "map" ? p.pins.length : p.items.length;
+        if (p.selected >= n) problems.push(`step ${i}: ${p.type} selects ${p.selected}, there are ${n}`);
+      }
+      if (p.type === "bars" && p.scores && p.scores.length !== p.values.length) problems.push(`step ${i}: bars has ${p.values.length} values and ${p.scores.length} scores`);
+      if (p.type === "meter" && p.rows.some((r) => r.items.some((x) => x.value > r.max))) problems.push(`step ${i}: a meter value is above its max`);
       for (const target of targets) {
         if (target !== undefined && target > last) problems.push(`step ${i}: a piece jumps to step ${target}, there are ${s.steps.length}`);
       }

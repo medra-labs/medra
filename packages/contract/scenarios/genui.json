@@ -8,7 +8,8 @@
     1,
     2,
     3,
-    4
+    4,
+    5
   ],
   "steps": [
     {
@@ -77,10 +78,10 @@
     },
     {
       "time": "08:01",
-      "caption": "Two laptops side by side. The best value in each row is marked.",
+      "caption": "Two laptops side by side: photos, a bar for each thing that matters, and one line with the result.",
       "why": "It picked pieces from a fixed catalogue and arranged them. It wrote no code, so every piece looks and behaves like the rest of the app.",
       "trace": [
-        "Pieces: compare, buttons.",
+        "Pieces: photos, meters, text, buttons.",
         "Data: the two product pages you had open."
       ],
       "page": {
@@ -92,65 +93,101 @@
             "text": "Compare the two laptops"
           },
           {
-            "type": "card",
-            "id": "main",
-            "children": [
+            "type": "carousel",
+            "id": "pair",
+            "items": [
               {
-                "type": "compare",
-                "columns": [
-                  "Air 13",
-                  "Pro 14"
-                ],
-                "rows": [
+                "title": "Air 13",
+                "text": "From €1,090",
+                "photo": "lap_air"
+              },
+              {
+                "title": "Pro 14",
+                "text": "From €1,250",
+                "photo": "lap_pro"
+              }
+            ]
+          },
+          {
+            "type": "meter",
+            "id": "bars",
+            "rows": [
+              {
+                "label": "Battery",
+                "max": 20,
+                "items": [
                   {
-                    "label": "Price",
-                    "values": [
-                      "€1,090",
-                      "€1,250"
-                    ],
-                    "best": 0
+                    "name": "Air 13",
+                    "value": 15,
+                    "text": "15 h",
+                    "score": 0.55
                   },
                   {
-                    "label": "Battery",
-                    "values": [
-                      "15 h",
-                      "18 h"
-                    ],
-                    "best": 1
-                  },
-                  {
-                    "label": "Weight",
-                    "values": [
-                      "1.2 kg",
-                      "1.6 kg"
-                    ],
-                    "best": 0
-                  },
-                  {
-                    "label": "Screen",
-                    "values": [
-                      "13.6\"",
-                      "14.2\""
-                    ]
+                    "name": "Pro 14",
+                    "value": 18,
+                    "text": "18 h",
+                    "score": 1
                   }
                 ]
               },
               {
-                "type": "group",
-                "layout": "row",
-                "children": [
+                "label": "Weight",
+                "max": 2.2,
+                "items": [
                   {
-                    "type": "button",
-                    "label": "Pick Air",
-                    "to": 2
+                    "name": "Air 13",
+                    "value": 1.24,
+                    "text": "1.24 kg",
+                    "score": 1
                   },
                   {
-                    "type": "button",
-                    "label": "Pick Pro",
-                    "kind": "soft",
-                    "to": 2
+                    "name": "Pro 14",
+                    "value": 1.55,
+                    "text": "1.55 kg",
+                    "score": 0.55
                   }
                 ]
+              },
+              {
+                "label": "Price",
+                "max": 1800,
+                "items": [
+                  {
+                    "name": "Air 13",
+                    "value": 1090,
+                    "text": "€1,090",
+                    "score": 1
+                  },
+                  {
+                    "name": "Pro 14",
+                    "value": 1250,
+                    "text": "€1,250",
+                    "score": 0.62
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "id": "verdict",
+            "text": "Pro 14 lasts 3 hours longer, for €160 more."
+          },
+          {
+            "type": "group",
+            "id": "act",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Pick Air",
+                "to": 2
+              },
+              {
+                "type": "button",
+                "label": "Pick Pro",
+                "kind": "soft",
+                "to": 2
               }
             ]
           }
@@ -159,10 +196,10 @@
     },
     {
       "time": "08:02",
-      "caption": "A month of sleep as a line, with the average and the best night.",
+      "caption": "A ring against the goal, a bar for each night in the color of how it went, and the scale under them.",
       "why": "It picked pieces from a fixed catalogue and arranged them. It wrote no code, so every piece looks and behaves like the rest of the app.",
       "trace": [
-        "Pieces: line chart, stats.",
+        "Pieces: ring, bars, scale, text.",
         "Data: the watch you connected."
       ],
       "page": {
@@ -171,62 +208,76 @@
           {
             "type": "ask",
             "id": "ask",
-            "text": "How did I sleep this month?"
+            "text": "How did I sleep this week?"
           },
           {
-            "type": "card",
-            "id": "main",
-            "children": [
-              {
-                "type": "line",
-                "label": "Hours slept, October",
-                "values": [
-                  6.8,
-                  7.1,
-                  6.2,
-                  5.9,
-                  7.4,
-                  7.0,
-                  7.6,
-                  6.5,
-                  7.2,
-                  7.8
-                ],
-                "labels": [
-                  "1 Oct",
-                  "15 Oct"
-                ],
-                "unit": " h"
-              },
-              {
-                "type": "group",
-                "layout": "row",
-                "children": [
-                  {
-                    "type": "stat",
-                    "label": "Average",
-                    "value": "7.0 h",
-                    "delta": "+0.3"
-                  },
-                  {
-                    "type": "stat",
-                    "label": "Best night",
-                    "value": "8.1 h"
-                  }
-                ]
-              }
+            "type": "ring",
+            "id": "avg",
+            "value": 0.86,
+            "label": "6.9 h",
+            "sub": "of 8 h a night",
+            "score": 0.58
+          },
+          {
+            "type": "bars",
+            "id": "nights",
+            "values": [
+              6.8,
+              7.1,
+              6.2,
+              5.9,
+              7.4,
+              7.0,
+              7.8
+            ],
+            "labels": [
+              "M",
+              "T",
+              "W",
+              "T",
+              "F",
+              "S",
+              "S"
+            ],
+            "highlight": 6,
+            "goal": 8,
+            "max": 9,
+            "unit": " h",
+            "scores": [
+              0.52,
+              0.64,
+              0.28,
+              0.16,
+              0.76,
+              0.6,
+              0.92
             ]
+          },
+          {
+            "type": "scale",
+            "id": "scale",
+            "labels": [
+              "5.5 h or less",
+              "6.5",
+              "7.5",
+              "8 h or more"
+            ]
+          },
+          {
+            "type": "text",
+            "id": "note",
+            "text": "Sunday was the best night at 7.8 h. Thursday was the shortest at 5.9 h."
           }
         ]
       }
     },
     {
       "time": "08:03",
-      "caption": "A booking form, drawn from what it needs to ask: a day, a time, a length, a reminder.",
+      "caption": "A booking drawn from what it needs to ask: a style, a day, a time. What is taken is dimmed.",
       "why": "It picked pieces from a fixed catalogue and arranged them. It wrote no code, so every piece looks and behaves like the rest of the app.",
       "trace": [
-        "Pieces: form (select, slider, switch), button.",
-        "Data: free slots at your gym."
+        "Pieces: photo cards, days, slots, button.",
+        "Data: free times at the barber."
       ],
       "page": {
         "type": "page",
@@ -234,53 +285,144 @@
           {
             "type": "ask",
             "id": "ask",
-            "text": "Book a gym slot"
+            "text": "Book a haircut"
           },
           {
-            "type": "card",
-            "id": "main",
-            "children": [
+            "type": "carousel",
+            "id": "styles",
+            "items": [
               {
-                "type": "form",
-                "fields": [
-                  {
-                    "kind": "select",
-                    "label": "Day",
-                    "value": "Thursday"
-                  },
-                  {
-                    "kind": "select",
-                    "label": "Time",
-                    "value": "18:00"
-                  },
-                  {
-                    "kind": "slider",
-                    "label": "Length",
-                    "value": 60,
-                    "min": 30,
-                    "max": 120,
-                    "unit": " min"
-                  },
-                  {
-                    "kind": "switch",
-                    "label": "Remind me",
-                    "on": true
-                  }
-                ]
+                "title": "Clipper cut",
+                "text": "30 min · €18",
+                "photo": "cut_clip"
               },
               {
-                "type": "button",
-                "label": "Book it",
-                "to": 4
+                "title": "Classic cut",
+                "text": "45 min · €26",
+                "photo": "cut_scissor",
+                "selected": true
+              },
+              {
+                "title": "Cut and beard",
+                "text": "60 min · €34",
+                "photo": "cut_chair"
               }
             ]
+          },
+          {
+            "type": "text",
+            "id": "l1",
+            "text": "Day",
+            "muted": true
+          },
+          {
+            "type": "days",
+            "id": "days",
+            "items": [
+              {
+                "label": "Mon",
+                "day": "13",
+                "free": 0
+              },
+              {
+                "label": "Tue",
+                "day": "14",
+                "free": 6
+              },
+              {
+                "label": "Wed",
+                "day": "15",
+                "free": 4
+              },
+              {
+                "label": "Thu",
+                "day": "16",
+                "free": 6
+              },
+              {
+                "label": "Fri",
+                "day": "17",
+                "free": 2
+              },
+              {
+                "label": "Sat",
+                "day": "18",
+                "free": 5
+              },
+              {
+                "label": "Sun",
+                "day": "19",
+                "free": 0
+              }
+            ],
+            "selected": 3
+          },
+          {
+            "type": "scale",
+            "id": "dscale",
+            "labels": [
+              "Few times left",
+              "Many"
+            ]
+          },
+          {
+            "type": "text",
+            "id": "l2",
+            "text": "Time",
+            "muted": true
+          },
+          {
+            "type": "slots",
+            "id": "times",
+            "items": [
+              {
+                "label": "16:00"
+              },
+              {
+                "label": "16:45",
+                "taken": true
+              },
+              {
+                "label": "17:30"
+              },
+              {
+                "label": "18:15"
+              },
+              {
+                "label": "19:00"
+              },
+              {
+                "label": "19:45",
+                "taken": true
+              },
+              {
+                "label": "20:30"
+              },
+              {
+                "label": "21:15"
+              }
+            ],
+            "selected": 2
+          },
+          {
+            "type": "row",
+            "id": "sum",
+            "title": "Classic cut, €26",
+            "text": "Thu 16, 17:30, 45 min",
+            "icon": "calendar-clock"
+          },
+          {
+            "type": "button",
+            "id": "book",
+            "label": "Book it",
+            "to": 4
           }
         ]
       }
     },
     {
       "time": "08:04",
-      "caption": "Ideas for the weekend: cards you slide through, each with what decides it, and a filter.",
+      "caption": "Ideas for the weekend: cards with a photo, each with what decides it, and a filter.",
       "why": "It picked pieces from a fixed catalogue and arranged them. It wrote no code, so every piece looks and behaves like the rest of the app.",
       "trace": [
         "Pieces: carousel.",
@@ -302,25 +444,29 @@
                 "title": "Coastal walk",
                 "text": "2 h, dry on Saturday",
                 "meta": "free",
-                "icon": "footprints"
+                "icon": "footprints",
+                "photo": "coast"
               },
               {
                 "title": "Museum",
                 "text": "Rain on Sunday, so indoors",
                 "meta": "€8",
-                "icon": "umbrella"
+                "icon": "umbrella",
+                "photo": "museum"
               },
               {
                 "title": "Study together",
                 "text": "Marta and Leo are free",
                 "meta": "with friends",
-                "icon": "users"
+                "icon": "users",
+                "photo": "study"
               },
               {
                 "title": "Long breakfast",
                 "text": "Quiet, near home",
                 "meta": "€12",
-                "icon": "sun"
+                "icon": "sun",
+                "photo": "breakfast"
               }
             ]
           },
@@ -340,6 +486,70 @@
               {
                 "label": "Indoors",
                 "to": 4
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "08:05",
+      "caption": "A place on a map. The pick is dark and the others are one tap away.",
+      "why": "It picked pieces from a fixed catalogue and arranged them. It wrote no code, so every piece looks and behaves like the rest of the app.",
+      "trace": [
+        "Pieces: map, photo cards.",
+        "Data: places near you."
+      ],
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "ask",
+            "id": "ask",
+            "text": "Somewhere to eat after"
+          },
+          {
+            "type": "map",
+            "id": "map",
+            "image": "porto",
+            "selected": 0,
+            "pins": [
+              {
+                "x": 52.47,
+                "y": 83.69,
+                "label": "Miyake"
+              },
+              {
+                "x": 75.05,
+                "y": 19.12,
+                "label": "Nori Bar"
+              },
+              {
+                "x": 22.62,
+                "y": 47.37,
+                "label": "Hana"
+              }
+            ]
+          },
+          {
+            "type": "carousel",
+            "id": "places",
+            "items": [
+              {
+                "title": "Miyake",
+                "text": "4.7 · $$$$ · 1.1 km",
+                "photo": "sushi",
+                "selected": true
+              },
+              {
+                "title": "Nori Bar",
+                "text": "4.5 · $$ · 600 m",
+                "photo": "room"
+              },
+              {
+                "title": "Hana",
+                "text": "4.6 · $$$ · 1.8 km",
+                "photo": "sushi2"
               }
             ]
           }

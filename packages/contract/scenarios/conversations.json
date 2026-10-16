@@ -1072,19 +1072,22 @@
                 "title": "Training 12 oz",
                 "text": "Padded, easy to wash",
                 "meta": "€45",
-                "icon": "hand-fist"
+                "icon": "hand-fist",
+                "photo": "glove0"
               },
               {
                 "title": "All-round 14 oz",
                 "text": "More wrist support",
                 "meta": "€60",
-                "icon": "hand-fist"
+                "icon": "hand-fist",
+                "photo": "glove1"
               },
               {
                 "title": "Bag gloves",
                 "text": "Light, for the bag only",
                 "meta": "€30",
-                "icon": "hand-fist"
+                "icon": "hand-fist",
+                "photo": "glove2"
               }
             ]
           },

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Icon } from "./icon.ts";
 
 // The catalogue of pieces a client knows how to draw. A page is a tree of these.
+// Photos and maps are named, not linked: the client keeps the files, so a scenario never points at the web.
 // Colour appears only where it means something: ok, warn, danger, local or remote.
 
 export const Tone = z.enum(["neutral", "ok", "warn", "danger", "local", "remote"]);
@@ -24,12 +25,12 @@ export type Piece =
   | { type: "chat"; id?: string; messages: { from: "you" | "other"; name?: string; text: string; time?: string; draft?: boolean; agent?: boolean; icon?: Icon }[] }
   | { type: "hero"; id?: string; icon: Icon; title: string; text?: string; scene?: "rain" | "night" }
   | { type: "timeline"; id?: string; from: string; to: string; lanes: { label: string; start: string; end: string; tone?: Tone }[] }
-  | { type: "bars"; id?: string; label?: string; values: number[]; labels?: string[]; highlight?: number }
+  | { type: "bars"; id?: string; label?: string; values: number[]; labels?: string[]; highlight?: number; goal?: number; max?: number; unit?: string; scores?: number[] }
   | { type: "note"; id?: string; title: string; lines: { text: string; changed?: boolean }[] }
   | { type: "table"; id?: string; columns: string[]; rows: string[][]; caption?: string }
   | { type: "line"; id?: string; label?: string; values: number[]; labels?: string[]; unit?: string }
   | { type: "tabs"; id?: string; options: { label: string; to?: number; selected?: boolean }[] }
-  | { type: "carousel"; id?: string; items: { title: string; text?: string; meta?: string; icon?: Icon }[] }
+  | { type: "carousel"; id?: string; items: { title: string; text?: string; meta?: string; icon?: Icon; photo?: string; selected?: boolean; to?: number }[] }
   | { type: "checklist"; id?: string; items: { text: string; done?: boolean }[] }
   | { type: "compare"; id?: string; columns: string[]; rows: { label: string; values: string[]; best?: number }[] }
   | {
@@ -46,6 +47,13 @@ export type Piece =
   | { type: "chips"; id?: string; options: { label: string; to?: number; selected?: boolean }[] }
   | { type: "profile"; id?: string; name: string; role: string; icon?: Icon; back?: number; voice?: string; text?: string; tags?: string[]; facts?: { icon: Icon; text: string }[]; actions?: { icon: Icon; label: string; to?: number; primary?: boolean }[]; status?: "working" | "paused" | "idle"; small?: boolean }
   | { type: "route"; id?: string; hops: { label: string; detail: string; where: "local" | "remote" }[] }
+  | { type: "photo"; id?: string; name: string; alt?: string; ratio?: "wide" | "square" }
+  | { type: "meter"; id?: string; rows: { label: string; max: number; items: { name: string; value: number; text: string; score?: number }[] }[] }
+  | { type: "ring"; id?: string; value: number; label: string; sub?: string; score?: number }
+  | { type: "scale"; id?: string; labels: string[] }
+  | { type: "days"; id?: string; items: { label: string; day: string; free: number; to?: number }[]; selected?: number; max?: number }
+  | { type: "slots"; id?: string; items: { label: string; taken?: boolean; to?: number }[]; selected?: number }
+  | { type: "map"; id?: string; image: string; pins: { x: number; y: number; label: string; to?: number }[]; selected?: number }
   | { type: "card"; id?: string; title?: string; app?: App; children: Piece[] }
   | { type: "group"; id?: string; layout?: "column" | "row"; children: Piece[] };
 
@@ -79,7 +87,18 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
       to: time,
       lanes: z.array(z.object({ label: z.string(), start: time, end: time, tone: Tone.optional() })).min(1),
     }),
-    z.object({ type: z.literal("bars"), id, label: z.string().optional(), values: z.array(z.number().min(0)).min(1), labels: z.array(z.string()).optional(), highlight: z.number().int().nonnegative().optional() }),
+    z.object({
+      type: z.literal("bars"),
+      id,
+      label: z.string().optional(),
+      values: z.array(z.number().min(0)).min(1),
+      labels: z.array(z.string()).optional(),
+      highlight: z.number().int().nonnegative().optional(),
+      goal: z.number().positive().optional(),
+      max: z.number().positive().optional(),
+      unit: z.string().optional(),
+      scores: z.array(z.number().min(0).max(1)).optional(),
+    }),
     z.object({ type: z.literal("note"), id, title: z.string(), lines: z.array(z.object({ text: z.string(), changed: z.boolean().optional() })).min(1) }),
     z.object({ type: z.literal("table"), id, columns: z.array(z.string()).min(1), rows: z.array(z.array(z.string())), caption: z.string().optional() }),
     z.object({
@@ -98,7 +117,7 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
     z.object({
       type: z.literal("carousel"),
       id,
-      items: z.array(z.object({ title: z.string(), text: z.string().optional(), meta: z.string().optional(), icon: Icon.optional() })).min(2),
+      items: z.array(z.object({ title: z.string(), text: z.string().optional(), meta: z.string().optional(), icon: Icon.optional(), photo: z.string().optional(), selected: z.boolean().optional(), to })).min(2),
     }),
     z.object({ type: z.literal("checklist"), id, items: z.array(z.object({ text: z.string(), done: z.boolean().optional() })).min(1) }),
     z.object({
@@ -146,6 +165,42 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
       type: z.literal("route"),
       id,
       hops: z.array(z.object({ label: z.string(), detail: z.string(), where: z.enum(["local", "remote"]) })).min(1),
+    }),
+    z.object({ type: z.literal("photo"), id, name: z.string().min(1), alt: z.string().optional(), ratio: z.enum(["wide", "square"]).optional() }),
+    z.object({
+      type: z.literal("meter"),
+      id,
+      rows: z
+        .array(
+          z.object({
+            label: z.string(),
+            max: z.number().positive(),
+            items: z.array(z.object({ name: z.string(), value: z.number().min(0), text: z.string(), score: z.number().min(0).max(1).optional() })).min(1),
+          }),
+        )
+        .min(1),
+    }),
+    z.object({ type: z.literal("ring"), id, value: z.number().min(0).max(1), label: z.string(), sub: z.string().optional(), score: z.number().min(0).max(1).optional() }),
+    z.object({ type: z.literal("scale"), id, labels: z.array(z.string()).min(2).max(5) }),
+    z.object({
+      type: z.literal("days"),
+      id,
+      items: z.array(z.object({ label: z.string(), day: z.string(), free: z.number().int().nonnegative(), to })).min(2),
+      selected: z.number().int().nonnegative().optional(),
+      max: z.number().int().positive().optional(),
+    }),
+    z.object({
+      type: z.literal("slots"),
+      id,
+      items: z.array(z.object({ label: z.string(), taken: z.boolean().optional(), to })).min(2),
+      selected: z.number().int().nonnegative().optional(),
+    }),
+    z.object({
+      type: z.literal("map"),
+      id,
+      image: z.string().min(1),
+      pins: z.array(z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100), label: z.string(), to })).min(1),
+      selected: z.number().int().nonnegative().optional(),
     }),
     z.object({ type: z.literal("card"), id, title: z.string().optional(), app: App.optional(), children: z.array(Piece) }),
     z.object({ type: z.literal("group"), id, layout: z.enum(["column", "row"]).optional(), children: z.array(Piece) }),
