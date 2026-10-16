@@ -35,7 +35,7 @@ const emit = defineEmits<{ go: [step: number] }>();
 .page { --bleed: 18px; position: relative; display: flex; flex-direction: column; gap: 12px; }
 .blk-enter-active { transition: opacity 0.4s var(--ease) 0.15s, filter 0.4s var(--ease) 0.15s, transform 0.4s var(--ease) 0.15s; }
 .blk-leave-active { transition: opacity 0.2s, filter 0.2s; position: absolute; width: 100%; }
-.pinned { position: sticky; top: -14px; z-index: 3; margin-top: -14px; padding: 14px 0 10px; background: var(--ground); }
+.pinned { position: sticky; top: -14px; z-index: 3; margin: -14px calc(var(--bleed) * -1) 0; padding: 14px var(--bleed) 10px; background: var(--ground); }
 .blk-move { transition: transform 0.5s var(--ease); }
 .blk-enter-from { opacity: 0; filter: blur(6px); transform: translateY(8px); }
 .blk-leave-to { opacity: 0; filter: blur(6px); }

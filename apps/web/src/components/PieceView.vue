@@ -48,9 +48,9 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 </script>
 
 <template>
-  <h2 v-if="piece.type === 'heading'" class="heading" :class="{ big: (piece.level ?? 1) === 1 }">{{ piece.text }}</h2>
+  <h2 v-if="piece.type === 'heading'" class="heading" :class="{ big: (piece.level ?? 1) === 1, center: piece.center }">{{ piece.text }}</h2>
 
-  <p v-else-if="piece.type === 'text'" class="text" :class="{ muted: piece.muted }">{{ piece.text }}</p>
+  <p v-else-if="piece.type === 'text'" class="text" :class="{ muted: piece.muted, center: piece.center }">{{ piece.text }}</p>
 
   <div v-else-if="piece.type === 'stat'" class="stat">
     <span class="meta">{{ piece.label }}</span>
@@ -80,7 +80,8 @@ const tapTo = inject("tapTo", ref<number | null>(null));
     :class="[piece.tone ?? 'neutral', { tappable: piece.to !== undefined, tap: tapTo === piece.to }]"
     @click="piece.to !== undefined && emit('go', piece.to)"
   >
-    <AppLogo v-if="piece.app" :app="piece.app" class="lead" />
+    <span v-if="piece.photo" class="rphoto" :style="{ backgroundImage: `url(${photoUrl(piece.photo)})` }" aria-hidden="true" />
+    <AppLogo v-else-if="piece.app" :app="piece.app" class="lead" />
     <component :is="icons[piece.icon]" v-else-if="piece.icon" :size="16" :stroke-width="1.75" class="lead leadicon" />
     <span class="rtext">
       <span class="rtitle">{{ piece.title }}</span>
@@ -610,6 +611,8 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .goal { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--muted); pointer-events: none; }
 .goal em { position: absolute; right: 0; top: -17px; font-style: normal; font-size: 12px; color: var(--muted); background: var(--surface); padding: 0 4px; }
 @keyframes growy { from { transform: scaleY(0); } }
+.center { text-align: center; }
+.rphoto { width: 44px; height: 44px; flex: none; border-radius: 14px; background: var(--surface) center / cover no-repeat; }
 .photo { border-radius: 20px; background: var(--raised) center / cover no-repeat; }
 .photo.wide { aspect-ratio: 16 / 9; }
 .photo.square { aspect-ratio: 1; }

@@ -21,3 +21,9 @@ The photos in this folder come from Wikimedia Commons and stand in for what an a
 | room | Yamazato Restaurant - Sushi counter.jpg | CC0 | Photo Republic |
 | sushi | Nigiri Moriawase (Sushi Sei) (42217840971).jpg | CC BY-SA 2.0 | Asok5 from Budapest, Hungary |
 | sushi2 | Uramaki and nigiri plate.jpeg | CC BY-SA 3.0 | User:BryanDavis |
+| cinema | Piccadilly Cinema interior, Perth.jpg | CC BY 2.0 | Rob Chandler |
+| film0 | Lighthouse at night, Chania.jpg | CC BY-SA 2.0 | Martin Belam |
+| film1 | Night Sky Stars Trees 02.jpg | CC BY-SA 3.0 | Michael J. Bennett |
+| film2 | Coastal road leading through Newton-by-the-Sea - geograph.org.uk - 3532903.jpg | CC BY-SA 2.0 | James Denham  |
+| film3 | Orizuru.jpg | Public domain | unknown |
+| gym0 | US Navy 081011-N-5345W-134 Navy boxers spar during the All-Navy Boxing Team mini-camp at Rockwell Hall Gym at Naval Amphibious Base Little Creek.jpg | Public domain | U.S. Navy photo by Mass Communication Specialist 2nd Class Kristopher  |

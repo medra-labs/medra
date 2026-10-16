@@ -90,10 +90,21 @@ function open(i: number) {
     settle();
   });
 }
-// A conversation grows downward, so it opens at its newest message. A list opens at the top.
+// A new answer opens at its first line, with the person's message just above it. The thread keeps room at its
+// end so a short answer can sit at the top too. A list opens at the top.
 function settle() {
   const body = document.querySelector<HTMLElement>(".phone .body");
-  body?.scrollTo({ top: focus.value === "chat" ? body.scrollHeight : 0 });
+  if (!body) return;
+  if (focus.value !== "chat") {
+    body.style.paddingBottom = "";
+    body.scrollTo({ top: 0 });
+    return;
+  }
+  body.style.paddingBottom = `${Math.round(body.clientHeight * 0.7)}px`;
+  const mine = body.querySelectorAll<HTMLElement>(".line.you");
+  const last = mine[mine.length - 1];
+  const top = last ? last.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop : body.scrollHeight;
+  body.scrollTo({ top: Math.max(0, top - 58) });
 }
 // A link into the middle of a conversation opens at its newest message.
 onMounted(() => nextTick(settle));
