@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">Medra</string>
+    <string name="good_morning">Good morning</string>
+    <string name="good_afternoon">Good afternoon</string>
+    <string name="good_evening">Good evening</string>
+    <string name="ask">Ask</string>
 </resources>

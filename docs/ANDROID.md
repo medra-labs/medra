@@ -29,13 +29,24 @@ android emulator stop medium_phone
 
 The app builds with Gradle (`./gradlew assembleDebug` inside `apps/android`), which makes the APK for `android run`. The Gradle project is not part of pnpm.
 
+## Medra as the home screen
+
+The app declares itself as a home screen. On the emulator, set it with:
+
+```bash
+adb shell cmd package set-home-activity dev.medra.app/.MainActivity
+adb shell input keyevent KEYCODE_HOME
+```
+
+On a real phone the person picks it in the system settings, under default apps, so it stays their choice. Whether Medra shows the apps is a setting in `HomeSettings`.
+
 ## Agents
 
 An agent working on the Android app uses the `android` CLI instead of Android Studio, and reads the skills in `~/.claude/skills` before it writes Compose, navigation or tests. Skills update with `android skills update --all`.
 
 ## What was checked
 
-On Fedora 44 with Java 25: the emulator boots, the CLI takes a screenshot of it, and `apps/android` builds with `./gradlew assembleDebug`, installs with `android run --apks=app/build/outputs/apk/debug/app-debug.apk` and opens on the emulator. Not checked yet: the exact selector syntax of `android input` and Compose previews.
+On Fedora 44 with Java 25: the emulator boots, the CLI takes a screenshot of it, and `apps/android` builds with `./gradlew assembleDebug`, passes `./gradlew testDebugUnitTest`, installs with `android run --apks=app/build/outputs/apk/debug/app-debug.apk` and opens on the emulator. As the home screen it shows the greeting, the ask bar and the installed apps, a tap opens an app and the home key returns to Medra. Not checked yet: the exact selector syntax of `android input` and Compose previews.
 
 ## Why no Docker
 

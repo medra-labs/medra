@@ -3,7 +3,7 @@
 Provisional. Nothing is scheduled. Each step should leave something that works on its own.
 
 1. **Ideas and docs.** Vision, decisions, design language. Done. The launcher follows the web demo, and whether it is the home screen and whether it shows the apps are settings.
-2. **Shell.** A native Android app in Kotlin that can also act as the home screen, with the apps still reachable underneath. It runs in the emulator first, and on a real phone once there is one.
+2. **Shell.** A native Android app in Kotlin that can also act as the home screen, with the apps still reachable underneath. It runs in the emulator first, and on a real phone once there is one. A first version exists: it can be the home screen and shows the apps.
 3. **Client.** The interface in Compose, in the elastic-ui design language, with a home, a chat and cards that open in place. The catalogue of pieces is written down with test cases the backend shares.
 4. **First agent.** A general agent on a harness of our own in Python: a loop, tools for the agent such as web search and notes, and memory kept as Markdown notes. It talks to a model API at first. Conversations have a history, and each message shows the name and icon of the agent that wrote it.
 5. **Specialists.** A router and small specialist models, each for one job. An agent can start others, and agents can talk to each other, all in view of the person.

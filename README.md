@@ -25,7 +25,7 @@ The name comes from the Galician word *medrar*, to grow. A person and their agen
 
 ## Where it stands
 
-The web demo runs: a phone simulated in the browser that plays scripted scenarios. No model runs behind it. The Android app is a bare project that runs in the emulator, and the backend is still empty.
+The web demo runs: a phone simulated in the browser that plays scripted scenarios. No model runs behind it. The Android app is a first home screen that runs in the emulator, and the backend is still empty.
 
 ## Try it
 

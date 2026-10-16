@@ -25,7 +25,7 @@ El nombre viene de la palabra gallega *medrar*, crecer. Una persona y sus agente
 
 ## Dónde estamos
 
-La demo web funciona: un móvil simulado en el navegador que reproduce escenarios guionizados. No hay ningún modelo detrás. La app de Android es un proyecto básico que arranca en el emulador, y el backend sigue vacío.
+La demo web funciona: un móvil simulado en el navegador que reproduce escenarios guionizados. No hay ningún modelo detrás. La app de Android es una primera pantalla de inicio que corre en el emulador, y el backend sigue vacío.
 
 ## Probarlo
 
