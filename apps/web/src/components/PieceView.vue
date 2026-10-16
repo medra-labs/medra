@@ -608,7 +608,9 @@ const vFade = {
 .stamp { align-self: flex-end; font-size: 11px; opacity: 0.6; font-variant-numeric: tabular-nums; }
 
 .profile { display: flex; flex-direction: column; gap: 10px; padding: 2px 0; transition: opacity 0.4s; }
-.phead { display: flex; gap: 12px; align-items: center; }
+.phead { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; }
+.phead .rtext { flex: 1 1 70px; min-width: 70px; }
+.phead .rtitle, .phead .meta { white-space: nowrap; }
 .pactions { margin-left: auto; display: flex; gap: 6px; align-items: center; flex: none; }
 .pact { height: 34px; min-width: 34px; padding: 0 9px; border-radius: 999px; background: var(--raised); color: var(--fg2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 500; transition: background 0.3s, color 0.3s, transform 0.2s var(--ease); }
 .pact:hover:not(:disabled) { color: var(--fg); background: color-mix(in srgb, var(--raised) 60%, var(--fg) 12%); }
