@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { nextTick, ref, watch } from "vue";
+import { ArrowUp } from "@lucide/vue";
 import type { App } from "@medra/contract";
 import AppLogo from "./AppLogo.vue";
 import { vt } from "../motion";
 
-const props = defineProps<{ time: string; aurora: boolean; blank?: "idle" | "cover" | "uncover"; fast?: boolean; focus?: "bar" | "chat"; badges?: Partial<Record<App, number>> }>();
+const props = defineProps<{ time: string; aurora: boolean; blank?: "idle" | "cover" | "uncover"; fast?: boolean; focus?: "bar" | "chat"; badges?: Partial<Record<App, number>>; composer?: { text: string; sending: boolean } }>();
+// What is being written shows its end, as a field does.
+const ctext = ref<HTMLElement | null>(null);
+watch(() => props.composer?.text, () => nextTick(() => ctext.value && (ctext.value.scrollLeft = ctext.value.scrollWidth)));
 // While you talk to it the apps step aside. A tap on the bottom edge brings them back, another sends them away.
 const apps = ref(false);
 watch(() => props.focus, () => (apps.value = false));
@@ -19,7 +23,13 @@ const dock: App[] = ["whatsapp", "gmail", "maps", "calendar"];
       <div class="body"><slot /></div>
       <div class="blank" :class="[blank, { fast }]" aria-hidden="true" />
       <div class="foot" :class="[focus, { apps }]">
-        <div class="tray" :style="vt && focus !== 'bar' ? { viewTransitionName: 'bar' } : undefined">Ask</div>
+        <div class="tray" :class="{ typing: composer?.text }" :style="vt && focus !== 'bar' ? { viewTransitionName: 'bar' } : undefined">
+          <template v-if="composer?.text">
+            <span ref="ctext" class="ctext" :style="vt && composer.sending ? { viewTransitionName: 'sendmsg' } : undefined">{{ composer.text }}<i v-if="!composer.sending" class="caret" /></span>
+            <span class="csend" :class="{ press: composer.sending }"><ArrowUp :size="16" :stroke-width="2" /></span>
+          </template>
+          <template v-else>Ask</template>
+        </div>
         <div class="dock" aria-label="Your apps stay where they are">
           <span v-for="(app, i) in dock" :key="app" class="app" :style="{ '--i': i }">
             <AppLogo :app="app" class="mark" />
@@ -61,6 +71,12 @@ const dock: App[] = ["whatsapp", "gmail", "maps", "calendar"];
 .foot.bar { gap: 0; }
 .foot.bar .tray { max-height: 0; opacity: 0; padding-block: 0; overflow: hidden; }
 .foot.bar:not(.apps) .dock, .foot.chat:not(.apps) .dock { max-height: 0; opacity: 0; overflow: hidden; }
+.tray.typing { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; color: var(--fg); }
+.ctext { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; }
+.caret { display: inline-block; width: 1.5px; height: 14px; background: var(--fg); margin-left: 2px; vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.csend { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--fill); color: var(--fill-ink); transition: transform 0.2s var(--ease), opacity 0.3s; }
+.csend.press { transform: scale(0.88); }
 .tray { background: var(--surface); border-radius: 26px; padding: 12px 16px; font-size: 14px; color: var(--muted); }
 .dock { display: flex; justify-content: space-between; padding: 0 6px; }
 .app { position: relative; width: 52px; height: 52px; border-radius: 15px; background: var(--surface); display: grid; place-items: center; transition: transform 0.5s var(--ease), opacity 0.35s; transition-delay: calc(var(--i) * 45ms); }

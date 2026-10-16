@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, inject, onBeforeUnmount, ref, watch } from "vue";
 import type { Page, Piece } from "@medra/contract";
 import PieceView from "./PieceView.vue";
 import { vt } from "../motion";
 
 const props = defineProps<{ page: Page }>();
 const emit = defineEmits<{ go: [step: number] }>();
+const sendBlock = inject("sendBlock", ref<string | null>(null));
 const reduced = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // A conversation scrolls. A shared-element transition draws what is scrolled out of view without the clip,
@@ -15,6 +16,8 @@ const conversation = computed(() => isConversation(props.page));
 function shared(block: Piece): string | undefined {
   if (!vt) return undefined;
   if (block.type === "ask") return "bar";
+  // the message that was just sent travels up from the bar to its place in the thread
+  if (block.id && block.id === sendBlock.value) return "sendmsg";
   if (conversation.value && !(block.type === "profile" && block.back !== undefined)) return undefined;
   return block.id ? `b-${block.id}` : undefined;
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, watch } from "vue";
 import type { Piece } from "@medra/contract";
 import Phone from "./components/Phone.vue";
 import PageView from "./components/PageView.vue";
@@ -108,12 +108,53 @@ function settle() {
 }
 // A link into the middle of a conversation opens at its newest message.
 onMounted(() => nextTick(settle));
-function go(i: number) {
-  morph(async () => {
-    stepIndex.value = i;
-    await nextTick();
-    settle();
-  });
+// The bar at the bottom is where a message is written. In a conversation a step forward is a person typing,
+// pressing send, and the message travelling up into the thread, and then the answer arrives.
+const composer = reactive({ text: "", sending: false });
+const sendBlock = ref<string | null>(null);
+provide("sendBlock", sendBlock);
+const calm = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+function newTurn(i: number) {
+  if (i <= stepIndex.value) return null;
+  const here = new Set(step.value.page.blocks.map((b) => b.id).filter(Boolean));
+  const fresh = scenario.value.steps[i].page.blocks.filter((b) => !(b.id && here.has(b.id)) && b.type === "chat" && b.messages[0]?.from === "you");
+  const last = fresh[fresh.length - 1];
+  return last && last.type === "chat" ? { id: last.id ?? "", text: last.messages[0].text } : null;
+}
+async function typeIn(text: string) {
+  composer.text = "";
+  await wait(260);
+  for (let n = 1; n <= text.length; n++) {
+    composer.text = text.slice(0, n);
+    await wait(22 + (text[n - 1] === " " ? 38 : 0) + Math.random() * 26);
+  }
+  await wait(340);
+  composer.sending = true;
+  await wait(260);
+}
+let busy = false;
+async function go(i: number, how: "typed" | "tapped" = "typed") {
+  if (busy) return;
+  busy = true;
+  try {
+    const turn = newTurn(i);
+    const inChat = focus.value === "chat" && step.value.page.blocks.some((b) => b.type === "profile" && b.back !== undefined);
+    if (turn && how === "typed" && inChat && !calm) await typeIn(turn.text);
+    if (turn) sendBlock.value = turn.id;
+    await new Promise<void>((resolve) => {
+      morph(async () => {
+        composer.text = "";
+        composer.sending = false;
+        stepIndex.value = i;
+        await nextTick();
+        settle();
+        resolve();
+      });
+    });
+  } finally {
+    sendBlock.value = null;
+    busy = false;
+  }
 }
 function next() {
   const tour = scenario.value.tour;
@@ -147,8 +188,8 @@ function tick() {
     const tour = scenario.value.tour;
     const pos = tourPos.value;
     if (pos >= 0 && pos < tour.length - 1) {
-      go(tour[pos + 1]);
-      return schedule();
+      go(tour[pos + 1]).then(schedule);
+      return;
     }
     return stop();
   }
@@ -163,12 +204,10 @@ function tick() {
     tapTo.value = target;
     timer = setTimeout(() => {
       tapTo.value = null;
-      go(target);
-      schedule();
+      go(target, "tapped").then(schedule);
     }, 380);
   } else {
-    go(target);
-    schedule();
+    go(target).then(schedule);
   }
 }
 function schedule() {
@@ -277,8 +316,8 @@ function toggleTheme() {
       </Transition>
     </nav>
 
-    <Phone :time="step.time" :aurora="step.aurora ?? false" :blank="blank" :fast="fast" :focus="focus" :badges="step.badges">
-      <PageView :page="step.page" @go="go" />
+    <Phone :time="step.time" :aurora="step.aurora ?? false" :blank="blank" :fast="fast" :focus="focus" :badges="step.badges" :composer="composer">
+      <PageView :page="step.page" @go="(i: number) => go(i, 'tapped')" />
     </Phone>
 
     <section class="under">

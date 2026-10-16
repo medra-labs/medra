@@ -45,6 +45,15 @@ function scaleColor(t: number) {
 }
 const RING = 2 * Math.PI * 48;
 const emit = defineEmits<{ go: [step: number] }>();
+// A suggestion that is tapped becomes the message that is sent: the row travels up into the thread.
+function tapRow(e: MouseEvent, to: number, travels: boolean) {
+  const el = e.currentTarget as HTMLElement;
+  if (travels && vt) {
+    el.style.viewTransitionName = "sendmsg";
+    setTimeout(() => (el.style.viewTransitionName = ""), 800);
+  }
+  emit("go", to);
+}
 const tapTo = inject("tapTo", ref<number | null>(null));
 </script>
 
@@ -79,7 +88,7 @@ const tapTo = inject("tapTo", ref<number | null>(null));
     v-else-if="piece.type === 'row'"
     class="row"
     :class="[piece.tone ?? 'neutral', { tappable: piece.to !== undefined, tap: tapTo === piece.to }]"
-    @click="piece.to !== undefined && emit('go', piece.to)"
+    @click="piece.to !== undefined && tapRow($event, piece.to, !!piece.photo)"
   >
     <span v-if="piece.photo" class="rphoto" :style="{ backgroundImage: `url(${photoUrl(piece.photo)})` }" aria-hidden="true" />
     <AppLogo v-else-if="piece.app" :app="piece.app" class="lead" />
