@@ -21,6 +21,7 @@ const dock: App[] = ["whatsapp", "gmail", "maps", "calendar"];
       <div class="aurora" :class="{ on: aurora }" aria-hidden="true"><i /><i /><i /><i /></div>
       <div class="status"><span>{{ time }}</span></div>
       <div class="body"><slot /></div>
+      <slot name="overlay" />
       <div class="blank" :class="[blank, { fast }]" aria-hidden="true" />
       <div class="foot" :class="[focus, { apps }]">
         <div class="tray" :class="{ typing: composer?.text }" :style="vt && focus !== 'bar' ? { viewTransitionName: 'bar' } : undefined">

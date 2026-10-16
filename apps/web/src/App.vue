@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, watch } from "vue";
 import type { Piece } from "@medra/contract";
 import Phone from "./components/Phone.vue";
+import SheetView from "./components/SheetView.vue";
 import PageView from "./components/PageView.vue";
 import { ChevronDown, LayoutGrid, Moon, Sun } from "@lucide/vue";
 import Catalogue from "./components/Catalogue.vue";
@@ -145,9 +146,10 @@ async function go(i: number, how: "typed" | "tapped" = "typed") {
       morph(async () => {
         composer.text = "";
         composer.sending = false;
+        const before = step.value.page.blocks.map((b) => b.id).join();
         stepIndex.value = i;
         await nextTick();
-        settle();
+        if (step.value.page.blocks.map((b) => b.id).join() !== before) settle();
         resolve();
       });
     });
@@ -214,7 +216,7 @@ function schedule() {
   clearTimeout(timer);
   if (!playing.value) return;
   // A turn of a conversation takes a few seconds to arrive, so the show waits for it.
-  const arriving = step.value.page.blocks.some((b) => b.type === "profile" && b.back !== undefined) ? 3600 : 0;
+  const arriving = step.value.sheet ? 2400 : step.value.page.blocks.some((b) => b.type === "profile" && b.back !== undefined) ? 3600 : 0;
   timer = setTimeout(tick, 1000 + step.value.caption.length * 13 + arriving);
 }
 function startShow() {
@@ -318,6 +320,11 @@ function toggleTheme() {
 
     <Phone :time="step.time" :aurora="step.aurora ?? false" :blank="blank" :fast="fast" :focus="focus" :badges="step.badges" :composer="composer">
       <PageView :page="step.page" @go="(i: number) => go(i, 'tapped')" />
+      <template #overlay>
+        <Transition name="sheet">
+          <SheetView v-if="step.sheet" :key="stepIndex" :sheet="step.sheet" @go="(i: number) => go(i, 'tapped')" />
+        </Transition>
+      </template>
     </Phone>
 
     <section class="under">

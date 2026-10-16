@@ -626,6 +626,7 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .photo { border-radius: 20px; background: var(--raised) center / cover no-repeat; }
 .photo.wide { aspect-ratio: 16 / 9; }
 .photo.square { aspect-ratio: 1; }
+.photo.cover { aspect-ratio: 4 / 3; }
 .meter { display: flex; flex-direction: column; gap: 18px; }
 .mrow { display: flex; flex-direction: column; gap: 6px; }
 .mtitle { text-align: center; font-size: 14px; font-weight: 600; margin-bottom: 4px; }

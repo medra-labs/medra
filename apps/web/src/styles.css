@@ -99,3 +99,8 @@ main { display: flex; flex-direction: column; align-items: center; gap: 14px; he
   html { scroll-behavior: auto; }
   * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+
+/* A page made from a tap rises over the conversation, and goes back down a little faster. */
+.sheet-enter-active { transition: transform 0.55s var(--ease); }
+.sheet-leave-active { transition: transform 0.32s var(--ease); }
+.sheet-enter-from, .sheet-leave-to { transform: translateY(105%); }
