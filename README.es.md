@@ -11,6 +11,8 @@
   <p><a href="docs/VISION.md">Documentación</a> · <a href="README.md">English</a></p>
 </div>
 
+<img src="assets/readme/hero.png" alt="La pregunta y cuatro pantallas de la demo web: conversaciones, lluvia, una entrega y conexiones" width="100%">
+
 ## ¿Qué es Medra?
 
 Medra es la exploración de cómo deberíamos relacionarnos con la tecnología.

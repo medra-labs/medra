@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Medra README image</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+/* The image that opens the README: the question, and four screens of the web demo. build.mjs takes the screenshot. */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { width: 2400px; height: 1200px; overflow: hidden; background: #eceef1; color: #101214; font: 400 16px/1.4 "Geist", system-ui, sans-serif; position: relative; }
+.top { position: absolute; left: 120px; top: 96px; display: flex; flex-direction: column; gap: 28px; }
+.top svg { width: 72px; height: 72px; }
+h1 { margin: 0; max-width: 1500px; font-size: 72px; line-height: 1.1; letter-spacing: -.02em; font-weight: 600; text-wrap: balance; }
+.note { position: absolute; right: 120px; top: 120px; max-width: 420px; font-size: 28px; line-height: 1.35; color: #4a5058; text-align: right; }
+.phones { position: absolute; left: 0; right: 0; top: 440px; display: flex; justify-content: center; gap: 48px; }
+.phones img { width: 500px; height: auto; display: block; }
+.phones img:nth-child(odd) { margin-top: 36px; }
+</style>
+</head>
+<body>
+<div class="top">
+  <svg viewBox="0 0 512 512" role="img" aria-label="Medra"><path fill="#7c5cf0" d="M192.5 458.3A212.0 212.0 0 1 1 446.9 163.7A44.0 44.0 0 0 1 390.1 223.4A118.0 118.0 0 0 0 243.2 393.4A44.0 44.0 0 0 1 192.5 458.3Z"/><path fill="#c4b5fa" d="M252.7 361.7A96 90 -18 1 1 435.3 302.3A96 90 -18 1 1 252.7 361.7Z"/></svg>
+  <h1>How would an operating system work if people and AI were meant to live together?</h1>
+</div>
+<p class="note">Four screens of the web demo. Scripted scenes with sample data, no model behind them.</p>
+<div class="phones">
+  <img src="shots/conversations.png" alt="" />
+  <img src="shots/rain.png" alt="" />
+  <img src="shots/deadline.png" alt="" />
+  <img src="shots/connections.png" alt="" />
+</div>
+</body>
+</html>
