@@ -9,6 +9,9 @@ import { Check, ChevronDown } from "@lucide/vue";
 
 defineOptions({ name: "PieceView" });
 defineProps<{ piece: Piece; stream?: boolean }>();
+// What is tapped inside an answer (a day, an hour, a pin, a photo card) is picked in place, as a field would be.
+const chosen = ref<number | null>(null);
+const pickedOf = (selected?: number) => chosen.value ?? selected;
 // Soft, nearly round shapes, like the companions in the logo. Each name always gets the same one.
 const shapes = [
   "50% 50% 50% 50% / 55% 55% 45% 45%",
@@ -221,16 +224,16 @@ const tapTo = inject("tapTo", ref<number | null>(null));
     >{{ o.label }}</button>
   </div>
 
-  <div v-else-if="piece.type === 'carousel'" class="carousel" :class="{ choosing: piece.items.some((i) => i.selected) }">
+  <div v-else-if="piece.type === 'carousel'" class="carousel" :class="{ choosing: chosen !== null || piece.items.some((i) => i.selected) }">
     <component
-      :is="item.to !== undefined ? 'button' : 'div'"
-      v-for="item in piece.items"
+      :is="item.to !== undefined || item.photo ? 'button' : 'div'"
+      v-for="(item, ci) in piece.items"
       :key="item.title"
       class="citem"
-      :class="{ photo: item.photo, on: item.selected, tap: tapTo === item.to && item.to !== undefined }"
-      @click="item.to !== undefined && tapCard($event, item.to, !!item.photo)"
+      :class="{ photo: item.photo, on: chosen !== null ? ci === chosen : item.selected, tap: tapTo === item.to && item.to !== undefined }"
+      @click="item.to !== undefined ? tapCard($event, item.to, !!item.photo) : item.photo && (chosen = ci)"
     >
-      <span v-if="item.photo" class="cphoto" :style="{ backgroundImage: `url(${photoUrl(item.photo)})` }"><Check v-if="item.selected" :size="14" :stroke-width="2.6" class="ctick" /></span>
+      <span v-if="item.photo" class="cphoto" :style="{ backgroundImage: `url(${photoUrl(item.photo)})` }"><Check v-if="chosen !== null ? ci === chosen : item.selected" :size="14" :stroke-width="2.6" class="ctick" /></span>
       <component :is="icons[item.icon]" v-else-if="item.icon" :size="18" :stroke-width="1.6" class="cicon" />
       <b>{{ item.title }}</b>
       <span v-if="item.text" class="meta">{{ item.text }}</span>
@@ -355,13 +358,13 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 
   <div v-else-if="piece.type === 'days'" class="days">
     <component
-      :is="d.to !== undefined && d.free ? 'button' : 'div'"
+      :is="d.free ? 'button' : 'div'"
       v-for="(d, i) in piece.items"
       :key="d.day"
       class="day"
-      :class="{ on: i === piece.selected, off: !d.free, tap: tapTo === d.to && d.to !== undefined }"
+      :class="{ on: i === pickedOf(piece.selected), off: !d.free, tap: tapTo === d.to && d.to !== undefined }"
       :style="d.free ? { '--c': scaleColor(d.free / (piece.max ?? 6)) } : undefined"
-      @click="d.to !== undefined && emit('go', d.to)"
+      @click="d.to !== undefined ? emit('go', d.to) : d.free && (chosen = i)"
     >{{ d.label }}<b>{{ d.day }}</b></component>
   </div>
 
@@ -370,22 +373,22 @@ const tapTo = inject("tapTo", ref<number | null>(null));
       v-for="(s, i) in piece.items"
       :key="s.label"
       class="slot"
-      :class="{ on: i === piece.selected, off: s.taken, tap: tapTo === s.to && s.to !== undefined }"
-      :disabled="s.taken || s.to === undefined"
-      @click="s.to !== undefined && emit('go', s.to)"
+      :class="{ on: i === pickedOf(piece.selected), off: s.taken, tap: tapTo === s.to && s.to !== undefined }"
+      :disabled="s.taken"
+      @click="s.to !== undefined ? emit('go', s.to) : (chosen = i)"
     >{{ s.label }}</button>
   </div>
 
   <div v-else-if="piece.type === 'map'" class="map" :style="{ backgroundImage: `url(${mapUrl(piece.image)})` }" role="img" aria-label="Map">
     <component
-      :is="p.to !== undefined ? 'button' : 'div'"
+      :is="'button'"
       v-for="(p, i) in piece.pins"
       :key="p.label"
       class="mpin"
-      :class="{ on: i === piece.selected, tap: tapTo === p.to && p.to !== undefined }"
+      :class="{ on: i === pickedOf(piece.selected), tap: tapTo === p.to && p.to !== undefined }"
       :style="{ left: p.x + '%', top: p.y + '%' }"
       :aria-label="p.label"
-      @click="p.to !== undefined && emit('go', p.to)"
+      @click="p.to !== undefined ? emit('go', p.to) : (chosen = i)"
     ><component :is="icons['map-pin']" :size="16" :stroke-width="1.8" /></component>
     <span class="mattr">© OpenStreetMap contributors</span>
   </div>
@@ -661,7 +664,8 @@ const tapTo = inject("tapTo", ref<number | null>(null));
 .day.on { background: var(--fill); color: var(--fill-ink); }
 .day.on b { color: var(--fill-ink); }
 .day.off { opacity: 0.35; }
-.day.tap, .slot.tap, .mpin.tap, .citem.tap { transform: scale(0.97); }
+.day.tap, .slot.tap, .mpin.tap, .citem.tap { filter: brightness(0.94); }
+.day:active, .slot:active:not(.off), .mpin:active, .citem.photo:active .cphoto { filter: brightness(0.94); }
 .slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .slot { padding: 11px 0; border-radius: 14px; background: var(--raised); font-size: 14px; font-variant-numeric: tabular-nums; transition: background 0.3s, color 0.3s; }
 .slot.on { background: var(--fill); color: var(--fill-ink); }
