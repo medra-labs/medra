@@ -33,3 +33,25 @@ reply with rules: words where words are enough, a screen where a screen helps, n
 markers in plain text, and a screen that OpenUI's reference reader accepts (`packages/library`, `npm run check`). Each case is
 a conversation that once went wrong. It spends a few model calls, so it runs by hand after a change to a prompt, a piece
 description or a tool, not on every test.
+
+## Running safely
+
+The server has no login by default and it spends the owner's model credit, so who can reach it matters.
+
+- Bind to loopback: `uv run uvicorn medra.server:create_app --factory --host 127.0.0.1 --port 8000`. Reach it from the
+  emulator or from a phone on USB with `adb reverse tcp:8000 tcp:8000` and point the app at `http://127.0.0.1:8000`.
+  Binding `0.0.0.0` (what `10.0.2.2` needs) opens it to everyone on the same network.
+- Turn the token on when the server leaves loopback (shared Wi-Fi, a tunnel, a VPS). Put `MEDRA_AUTH_TOKEN=<long random string>`
+  in `.env` (or set `auth_token` in `medra.toml`) and have the client send `Authorization: Bearer <token>`. It covers
+  `/chat`, `/approve` and `/agents`. It is off when unset, so the current app keeps working. Use HTTPS if the token crosses a network you do not own.
+- Approval ids are random and live only while the turn waits. A closed connection drops its pending question.
+- Limits are settings with defaults: `max_message_chars`, `max_history_messages`, `max_history_chars`, `max_concurrent_turns`,
+  `max_pending_approvals`, `provider_timeout_seconds`, `tool_timeout_seconds`, `max_note_bytes`, `max_tool_result_chars`.
+  There is no per-client rate limit; put a reverse proxy in front if the server is public.
+- Errors reach the client as one generic line (`prompts.server_error`). The cause goes to the server log, which holds no messages or keys.
+
+What the permission model protects: a tool that writes or reaches out asks the person first, also when the model was told
+to call it by text inside a note or a forecast. What it does not protect: reads are allowed, so text the model reads can be
+repeated to the person; the question shows what the model asked for, not why; and anyone who holds the token is the owner.
+Notes are plain `.md` files inside `notes_dir`; symlinks and odd names are ignored.
+Settings come from `medra.toml` or the file `MEDRA_SETTINGS` names: both belong to the operator, never to the client.
