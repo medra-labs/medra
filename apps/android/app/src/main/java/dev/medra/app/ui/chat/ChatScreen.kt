@@ -40,7 +40,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
+import dev.medra.app.contract.Piece
+import dev.medra.app.contract.Status
 import dev.medra.app.ui.render.Meta
+import dev.medra.app.ui.render.ProvideGo
 import dev.medra.app.ui.render.PieceView
 import dev.medra.app.ui.render.ProvideSay
 import dev.medra.app.ui.render.ProvideTap
@@ -52,23 +55,35 @@ fun ChatScreen(onExit: () -> Unit, modifier: Modifier = Modifier) {
   val context = LocalContext.current
   val viewModel: ChatViewModel = viewModel { ChatViewModel(context.applicationContext) }
   val turns by viewModel.turns.collectAsStateWithLifecycle()
+  val agent by viewModel.agent.collectAsStateWithLifecycle()
   val list = rememberLazyListState()
   BackHandler { onExit() }
+  // A new answer opens at its first line, with the person's message just above it.
   LaunchedEffect(turns.size) { if (turns.isNotEmpty()) list.animateScrollToItem(turns.lastIndex) }
   Column(modifier.fillMaxSize()) {
+    // Who is talking stays in place while the conversation scrolls.
+    agent?.let { face ->
+      val working = turns.lastOrNull()?.working == true
+      Box(Modifier.padding(horizontal = 20.dp)) {
+        ProvideGo({ onExit() }) { PieceView(Piece.Profile(name = face.name, role = face.role, icon = face.icon, back = 0, small = true, status = if (working) Status.Working else Status.Idle)) }
+      }
+    }
     LazyColumn(Modifier.weight(1f).padding(horizontal = 20.dp), list, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-      item { Box(Modifier.height(8.dp)) }
       itemsIndexed(turns) { i, turn ->
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
           Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
             Text(turn.said, Modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyLarge)
           }
+          // The agent's words are plain text on the page. A screen sits between two stretches of them.
+          if (turn.before.isNotEmpty()) Text(turn.before, style = MaterialTheme.typography.bodyLarge)
           turn.screen.piece?.let { piece -> ProvideSay(viewModel::send) { ProvideTap({ viewModel.tap(i, it) }) { PieceView(piece) } } }
+          if (turn.after.isNotEmpty()) Text(turn.after, style = MaterialTheme.typography.bodyLarge)
           turn.failure?.let { Meta(it, color = MaterialTheme.colorScheme.error) }
-          if (turn.working && turn.screen.piece == null) Meta("…")
+          if (turn.working && turn.before.isEmpty() && turn.screen.piece == null) Meta("…")
         }
       }
-      item { Box(Modifier.height(8.dp)) }
+      // Room at the end, so a short answer can sit at the top too.
+      item { Box(Modifier.fillParentMaxHeight(1f)) }
     }
     Composer(onSend = viewModel::send, Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
   }

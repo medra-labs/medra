@@ -73,6 +73,7 @@ class AgentManifest(Strict):
     id: str = Field(min_length=1)
     name: str = Field(min_length=1)
     icon: str = Field(description="One of the contract's icons: what the agent does, as a picture.")
+    role: str = Field(default="Agent", description="What it is, in a few words, as the conversation's header shows it.")
     description: str
     instructions: str = Field(default="", description="What the agent is told about its job, added after the screen language.")
     version: str = "0.1.0"

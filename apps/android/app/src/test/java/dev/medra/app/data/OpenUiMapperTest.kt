@@ -16,31 +16,30 @@ class OpenUiMapperTest {
   private fun session(text: String) = Session(library).also { it.push(text); it.end() }
 
   @Test
-  fun aCardOfPiecesBecomesTheCardOfPieces() {
+  fun aReplyOfPiecesBecomesAGroupOfPieces() {
     val screen = OpenUiMapper.screen(
       session(
         """
-        root = Card([head, row], "Today")
+        root = Reply([head, row])
         head = Heading("Good morning", 1)
         row = Row("Databases", null, "Room 4", "11:30")
         """.trimIndent(),
       ),
     )
     assertEquals(emptyList<String>(), screen.errors.map { it.code })
-    val card = screen.piece as Piece.Card
-    assertEquals("Today", card.title)
-    assertEquals(listOf("Heading", "Row"), card.children.map { it::class.simpleName })
-    assertEquals("Databases", (card.children[1] as Piece.Row).title)
+    val reply = screen.piece as Piece.Group
+    assertEquals(listOf("Heading", "Row"), reply.children.map { it::class.simpleName })
+    assertEquals("Databases", (reply.children[1] as Piece.Row).title)
   }
 
   @Test
   fun aPressedButtonKeepsItsStatementAndTheTapReachesTheHost() {
     val events = ArrayList<String>()
     val session = Session(library, onEvent = { events += it.humanFriendlyMessage }).also {
-      it.push("root = Card([go])\ngo = Button(\"Book it\", @ToAssistant(\"book the room\"))")
+      it.push("root = Reply([go])\ngo = Button(\"Book it\", @ToAssistant(\"book the room\"))")
       it.end()
     }
-    val button = (OpenUiMapper.screen(session).piece as Piece.Card).children.single() as Piece.Button
+    val button = (OpenUiMapper.screen(session).piece as Piece.Group).children.single() as Piece.Button
     assertNotNull(button.id)
     session.click(button.id!!)
     assertTrue(events.toString(), events.any { "book the room" in it })
@@ -48,8 +47,8 @@ class OpenUiMapperTest {
 
   @Test
   fun aPieceWithoutItsRequiredFieldsIsLeftOut() {
-    val screen = OpenUiMapper.screen(session("root = Card([Stat(\"Average\")])"))
-    assertEquals(emptyList<Piece>(), (screen.piece as Piece.Card).children)
+    val screen = OpenUiMapper.screen(session("root = Reply([Stat(\"Average\")])"))
+    assertEquals(emptyList<Piece>(), (screen.piece as Piece.Group).children)
     assertEquals(listOf("missing-required"), screen.errors.map { it.code })
   }
 
@@ -66,9 +65,9 @@ class OpenUiMapperTest {
 
   @Test
   fun halfAValueDropsOnlyThatPieceAndDoesNotCrash() {
-    val session = Session(library).also { it.push("root = Card([Heading(\"Hi\"), Hero(\"sun\", \"Clear\", \"All day\", \"r") }
+    val session = Session(library).also { it.push("root = Reply([Heading(\"Hi\"), Hero(\"sun\", \"Clear\", \"All day\", \"r") }
     val screen = OpenUiMapper.screen(session)
-    assertEquals(listOf("Heading"), (screen.piece as Piece.Card).children.map { it::class.simpleName })
+    assertEquals(listOf("Heading"), (screen.piece as Piece.Group).children.map { it::class.simpleName })
     assertTrue(screen.errors.any { it.code == "invalid-piece" })
   }
 }

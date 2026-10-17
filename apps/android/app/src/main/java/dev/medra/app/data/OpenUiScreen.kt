@@ -49,7 +49,8 @@ object OpenUiMapper {
 
   private fun piece(c: Component): JsonObject {
     val out = LinkedHashMap<String, JsonElement>()
-    out["type"] = JsonPrimitive(c.type.replaceFirstChar { it.lowercase() })
+    // The reply has no frame: it is a group, one piece under another.
+    out["type"] = JsonPrimitive(if (c.type == "Reply") "group" else c.type.replaceFirstChar { it.lowercase() })
     if (c.props["action"] is ActionValue && c.statementId != null) out["id"] = JsonPrimitive(c.statementId)
     for ((k, v) in c.props) {
       if (k == "action") continue

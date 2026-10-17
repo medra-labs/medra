@@ -90,3 +90,9 @@ async def test_unset_the_model_follows_each_message_and_the_phone_only_breaks_a_
     [e async for e in run_turn(agent(), Settings(), free, [], "ola", locale="es-ES")]
     system = free.calls[0][0]["content"]
     assert "language of the person's message" in system and "The person's phone is set to es-ES" in system
+
+
+def test_a_client_can_read_an_agents_face_but_not_its_instructions():
+    app = create_app(provider_of=lambda s, name: Scripted())
+    body = TestClient(app).get("/agents/general").json()
+    assert body == {"id": "general", "name": "Medra", "icon": "sparkles", "role": "General agent"}

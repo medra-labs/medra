@@ -69,8 +69,17 @@ const Card = defineComponent({
   component: "card",
 });
 
-export const components = [...leaves.map((t) => built.get(t)!), Card, Group];
+// The whole answer: texts and screens one after another, with no frame of its own. It is the root of every
+// reply, and a card or a group inside it holds a block that should look like one.
+const Reply = defineComponent({
+  name: "Reply",
+  description: "The whole answer: plain texts and screens one after another, with no frame",
+  props: z.object({ children: z.array(z.union([...leafRefs(), Card.ref, Group.ref] as unknown as [z.ZodType, ...z.ZodType[]])) }),
+  component: "reply",
+});
 
-export function medraLibrary(root = "Card") {
+export const components = [...leaves.map((t) => built.get(t)!), Card, Group, Reply];
+
+export function medraLibrary(root = "Reply") {
   return createLibrary({ components, root });
 }

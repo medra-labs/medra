@@ -36,6 +36,14 @@ def create_app(
     agents = load_agents()
     app = FastAPI(title="Medra")
 
+    @app.get("/agents/{agent_id}")
+    async def agent_card(agent_id: str) -> dict[str, str]:
+        """What a client shows of an agent: its name, icon and role. Never its instructions."""
+        agent = agents.get(agent_id)
+        if agent is None:
+            raise HTTPException(404, f"no agent named {agent_id}")
+        return {"id": agent.id, "name": agent.name, "icon": agent.icon, "role": agent.role}
+
     @app.post("/chat")
     async def chat(request: ChatRequest) -> StreamingResponse:
         agent = agents.get(request.agent)

@@ -1,3 +1,4 @@
-root = Card([sleepBars, sleepAvg], "Sleep this week")
-sleepBars = Bars([6.5, 7.2, 7, 6.1, 7.8], "Hours per night", ["Mon", "Tue", "Wed", "Thu", "Fri"], 4, 8, 9, "h")
-sleepAvg = Stat("Average", "6.9 h", "Below the 8 h goal")
+root = Reply([intro, chart, note])
+intro = Text("You slept 6.9 hours a night on average this week, an hour short of your goal.")
+chart = Bars([6.5, 7.2, 7, 6.1, 7.8], "Hours slept", ["Mon", "Tue", "Wed", "Thu", "Fri"], 3, 8, 9, "h")
+note = Text("Only Friday came close. Thursday was the shortest night at 6.1 hours.")

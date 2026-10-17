@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -25,6 +26,9 @@ sealed interface AssistantEvent {
 }
 
 data class Turn(val role: String, val content: String)
+
+/** What the header of a conversation shows of an agent. */
+data class AgentFace(val id: String, val name: String, val icon: String, val role: String)
 
 /** Asks the backend and gives back its server-sent events as they arrive. */
 class AssistantClient(private val settings: AssistantSettings = AssistantSettings()) {
@@ -62,6 +66,23 @@ class AssistantClient(private val settings: AssistantSettings = AssistantSetting
         connection.disconnect()
       }
     }.flowOn(Dispatchers.IO)
+
+  /** The agent's name, icon and role, for the header. Null when the assistant cannot be reached. */
+  suspend fun agent(): AgentFace? =
+    withContext(Dispatchers.IO) {
+      try {
+        val connection = (URL("${settings.baseUrl}/agents/${settings.agent}").openConnection() as HttpURLConnection).apply { connectTimeout = 10_000; readTimeout = 10_000 }
+        try {
+          if (connection.responseCode != 200) return@withContext null
+          val o = Json.parseToJsonElement(connection.inputStream.bufferedReader().use { it.readText() }).jsonObject
+          AgentFace(o.getValue("id").jsonPrimitive.content, o.getValue("name").jsonPrimitive.content, o.getValue("icon").jsonPrimitive.content, o.getValue("role").jsonPrimitive.content)
+        } finally {
+          connection.disconnect()
+        }
+      } catch (e: java.io.IOException) {
+        null
+      }
+    }
 
   companion object {
     /** One line of the stream: a `data:` line holds an event, anything else is a blank separator. */

@@ -74,8 +74,20 @@
       "title": "Icon",
       "type": "string"
     },
+    "role": {
+      "default": "Agent",
+      "description": "What it is, in a few words, as the conversation's header shows it.",
+      "title": "Role",
+      "type": "string"
+    },
     "description": {
       "title": "Description",
+      "type": "string"
+    },
+    "instructions": {
+      "default": "",
+      "description": "What the agent is told about its job, added after the screen language.",
+      "title": "Instructions",
       "type": "string"
     },
     "version": {

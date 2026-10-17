@@ -1,5 +1,5 @@
 {
-  "root": "Card",
+  "root": "Reply",
   "components": {
     "Text": {
       "signature": "Text(text: string, muted?: boolean, center?: boolean)",
@@ -148,6 +148,10 @@
     "Group": {
       "signature": "Group(children: (Text | Heading | Stat | Badge | Button | Progress | Row | Callout | Choice | Chat | Hero | Timeline | Bars | Note | Table | Line | Tabs | Carousel | Checklist | Compare | Form | Ask | Chips | Profile | Route | Photo | Meter | Metric | Search | Threads | Ring | Scale | Days | Slots | Map)[], layout?: \"column\" | \"row\")",
       "description": "Puts pieces side by side or one under another"
+    },
+    "Reply": {
+      "signature": "Reply(children: (Text | Heading | Stat | Badge | Button | Progress | Row | Callout | Choice | Chat | Hero | Timeline | Bars | Note | Table | Line | Tabs | Carousel | Checklist | Compare | Form | Ask | Chips | Profile | Route | Photo | Meter | Metric | Search | Threads | Ring | Scale | Days | Slots | Map | Card | Group)[])",
+      "description": "The whole answer: plain texts and screens one after another, with no frame"
     }
   },
   "schema": {
@@ -264,6 +268,9 @@
       },
       "Group": {
         "$ref": "#/$defs/Group"
+      },
+      "Reply": {
+        "$ref": "#/$defs/Reply"
       }
     },
     "required": [
@@ -303,7 +310,8 @@
       "Slots",
       "Map",
       "Card",
-      "Group"
+      "Group",
+      "Reply"
     ],
     "additionalProperties": false,
     "$defs": {
@@ -2377,6 +2385,134 @@
         ],
         "additionalProperties": false,
         "description": "Puts pieces side by side or one under another"
+      },
+      "Reply": {
+        "type": "object",
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Text"
+                },
+                {
+                  "$ref": "#/$defs/Heading"
+                },
+                {
+                  "$ref": "#/$defs/Stat"
+                },
+                {
+                  "$ref": "#/$defs/Badge"
+                },
+                {
+                  "$ref": "#/$defs/Button"
+                },
+                {
+                  "$ref": "#/$defs/Progress"
+                },
+                {
+                  "$ref": "#/$defs/Row"
+                },
+                {
+                  "$ref": "#/$defs/Callout"
+                },
+                {
+                  "$ref": "#/$defs/Choice"
+                },
+                {
+                  "$ref": "#/$defs/Chat"
+                },
+                {
+                  "$ref": "#/$defs/Hero"
+                },
+                {
+                  "$ref": "#/$defs/Timeline"
+                },
+                {
+                  "$ref": "#/$defs/Bars"
+                },
+                {
+                  "$ref": "#/$defs/Note"
+                },
+                {
+                  "$ref": "#/$defs/Table"
+                },
+                {
+                  "$ref": "#/$defs/Line"
+                },
+                {
+                  "$ref": "#/$defs/Tabs"
+                },
+                {
+                  "$ref": "#/$defs/Carousel"
+                },
+                {
+                  "$ref": "#/$defs/Checklist"
+                },
+                {
+                  "$ref": "#/$defs/Compare"
+                },
+                {
+                  "$ref": "#/$defs/Form"
+                },
+                {
+                  "$ref": "#/$defs/Ask"
+                },
+                {
+                  "$ref": "#/$defs/Chips"
+                },
+                {
+                  "$ref": "#/$defs/Profile"
+                },
+                {
+                  "$ref": "#/$defs/Route"
+                },
+                {
+                  "$ref": "#/$defs/Photo"
+                },
+                {
+                  "$ref": "#/$defs/Meter"
+                },
+                {
+                  "$ref": "#/$defs/Metric"
+                },
+                {
+                  "$ref": "#/$defs/Search"
+                },
+                {
+                  "$ref": "#/$defs/Threads"
+                },
+                {
+                  "$ref": "#/$defs/Ring"
+                },
+                {
+                  "$ref": "#/$defs/Scale"
+                },
+                {
+                  "$ref": "#/$defs/Days"
+                },
+                {
+                  "$ref": "#/$defs/Slots"
+                },
+                {
+                  "$ref": "#/$defs/Map"
+                },
+                {
+                  "$ref": "#/$defs/Card"
+                },
+                {
+                  "$ref": "#/$defs/Group"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "The whole answer: plain texts and screens one after another, with no frame"
       }
     }
   }
