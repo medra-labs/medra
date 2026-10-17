@@ -30,6 +30,19 @@ class ConversationStoreTest {
   }
 
   @Test
+  fun aFileWithoutAnAgentIdBelongsToTheGeneralAgent() {
+    File(folder.root, "old.json").writeText("""{"id":"old","title":"t","updated":1,"agent":"Medra","icon":"sparkles","turns":[]}""")
+    assertEquals("general", ConversationStore(folder.root).load("old")?.agentId)
+  }
+
+  @Test
+  fun theAgentIdIsKept() {
+    val store = ConversationStore(folder.root)
+    store.save(conversation("a", 1).copy(agentId = "planner"))
+    assertEquals("planner", store.load("a")?.agentId)
+  }
+
+  @Test
   fun aConversationCanBeDeleted() {
     val store = ConversationStore(folder.root)
     store.save(conversation("a", 1))

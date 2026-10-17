@@ -4,6 +4,8 @@ import dev.medra.app.settings.AssistantSettings
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -28,22 +30,21 @@ sealed interface AssistantEvent {
   data class Done(val text: String) : AssistantEvent
   /** [message] is the backend's own, or null when the assistant could not be reached or did not answer. */
   data class Failed(val message: String?) : AssistantEvent
+  /** The agent cannot answer: it is paused (409) or it is no longer the person's (404). */
+  data class Unavailable(val paused: Boolean) : AssistantEvent
 }
 
 data class Turn(val role: String, val content: String)
 
-/** What the header of a conversation shows of an agent. */
-data class AgentFace(val id: String, val name: String, val icon: String, val role: String)
-
 /** Asks the backend and gives back its server-sent events as they arrive. */
 class AssistantClient(private val settings: AssistantSettings = AssistantSettings()) {
   /** [edit] says the person acted on a screen, and the assistant should answer with a patch of it. */
-  fun chat(message: String, history: List<Turn>, edit: Boolean = false): Flow<AssistantEvent> =
+  fun chat(message: String, history: List<Turn>, edit: Boolean = false, agent: String = settings.agent): Flow<AssistantEvent> =
     flow {
       val body = JsonObject(
         mapOf(
           "message" to JsonPrimitive(message),
-          "agent" to JsonPrimitive(settings.agent),
+          "agent" to JsonPrimitive(agent),
           "edit" to JsonPrimitive(edit),
           // The phone's language only breaks a tie: the assistant follows the language of each message.
           "locale" to JsonPrimitive(java.util.Locale.getDefault().toLanguageTag()),
@@ -60,8 +61,11 @@ class AssistantClient(private val settings: AssistantSettings = AssistantSetting
       }
       try {
         connection.outputStream.use { it.write(body.toByteArray()) }
-        if (connection.responseCode != 200) {
-          emit(AssistantEvent.Failed(null))
+        // Stopping the answer closes the connection, which ends the read that waits for the next line.
+        currentCoroutineContext()[Job]?.invokeOnCompletion { connection.disconnect() }
+        val code = connection.responseCode
+        if (code != 200) {
+          emit(if (code == 409 || code == 404) AssistantEvent.Unavailable(paused = code == 409) else AssistantEvent.Failed(null))
           return@flow
         }
         connection.inputStream.bufferedReader().useLines { lines ->
@@ -96,23 +100,6 @@ class AssistantClient(private val settings: AssistantSettings = AssistantSetting
       }
     }
   }
-
-  /** The agent's name, icon and role, for the header. Null when the assistant cannot be reached. */
-  suspend fun agent(): AgentFace? =
-    withContext(Dispatchers.IO) {
-      try {
-        val connection = (URL("${settings.baseUrl}/agents/${settings.agent}").openConnection() as HttpURLConnection).apply { connectTimeout = 10_000; readTimeout = 10_000 }
-        try {
-          if (connection.responseCode != 200) return@withContext null
-          val o = Json.parseToJsonElement(connection.inputStream.bufferedReader().use { it.readText() }).jsonObject
-          AgentFace(o.getValue("id").jsonPrimitive.content, o.getValue("name").jsonPrimitive.content, o.getValue("icon").jsonPrimitive.content, o.getValue("role").jsonPrimitive.content)
-        } finally {
-          connection.disconnect()
-        }
-      } catch (e: java.io.IOException) {
-        null
-      }
-    }
 
   companion object {
     /** One line of the stream: a `data:` line holds an event, anything else is a blank separator. */

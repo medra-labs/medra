@@ -47,6 +47,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
 import dev.medra.app.data.AssistantEvent
 import dev.medra.app.contract.Piece
+import dev.medra.app.ui.components.TwoAnswers
+import dev.medra.app.contract.Status
 import dev.medra.app.ui.render.Meta
 import dev.medra.app.ui.render.ProvideGo
 import dev.medra.app.ui.render.PieceView
@@ -56,11 +58,11 @@ import dev.medra.app.ui.render.lucide
 
 /** The person asks and the assistant answers with a screen that fills in as it is written. */
 @Composable
-fun ChatScreen(conversationId: String?, onExit: () -> Unit, modifier: Modifier = Modifier) {
+fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modifier: Modifier = Modifier) {
   val context = LocalContext.current
-  val viewModel: ChatViewModel = viewModel(key = conversationId ?: "new-${rememberSaveable { System.nanoTime() }}") { ChatViewModel(context.applicationContext, conversationId) }
+  val viewModel: ChatViewModel = viewModel(key = conversationId ?: "new-${rememberSaveable { System.nanoTime() }}") { ChatViewModel(context.applicationContext, conversationId, agent) }
   val turns by viewModel.turns.collectAsStateWithLifecycle()
-  val agent by viewModel.agent.collectAsStateWithLifecycle()
+  val face by viewModel.agent.collectAsStateWithLifecycle()
   val list = rememberLazyListState()
   BackHandler { onExit() }
   // A new answer opens at its first line, with the person's message just above it.
@@ -69,7 +71,7 @@ fun ChatScreen(conversationId: String?, onExit: () -> Unit, modifier: Modifier =
   Column(modifier.fillMaxSize().imePadding()) {
     // Who is talking stays in place while the conversation scrolls.
     Box(Modifier.padding(horizontal = 20.dp)) {
-      ProvideGo({ onExit() }) { PieceView(Piece.Profile(name = agent.name, role = "", icon = agent.icon, back = 0, small = true)) }
+      ProvideGo({ onExit() }) { PieceView(Piece.Profile(name = face.name, role = "", icon = face.icon, back = 0, small = true, status = if (face.paused) Status.Paused else null)) }
     }
     LazyColumn(Modifier.weight(1f).padding(horizontal = 20.dp), list, contentPadding = PaddingValues(top = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
       itemsIndexed(turns) { i, turn ->
@@ -82,19 +84,19 @@ fun ChatScreen(conversationId: String?, onExit: () -> Unit, modifier: Modifier =
           turn.screen.piece?.let { piece -> ProvideSay({ viewModel.interact(i, it) }) { ProvideTap({ viewModel.tap(i, it) }) { PieceView(piece) } } }
           if (turn.after.isNotEmpty()) SelectionContainer { Text(turn.after, style = MaterialTheme.typography.bodyLarge) }
           turn.asking?.let { ask -> Approval(ask) { viewModel.answer(i, it) } }
-          turn.failure?.let { Meta(it, color = MaterialTheme.colorScheme.error) }
+          turn.failure?.let { Failure(it, retry = if (turn.retry && i == turns.lastIndex) viewModel::retry else null) }
           if (turn.working && turn.asking == null && (turn.status != null || (turn.before.isEmpty() && turn.screen.piece == null))) Meta(turn.status ?: "…")
         }
       }
       // Room at the end, so a short answer can sit at the top too.
       item { Box(Modifier.fillParentMaxHeight(1f)) }
     }
-    Composer(onSend = viewModel::send, Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+    Composer(working = turns.any { it.working }, onSend = viewModel::send, onStop = viewModel::stop, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
   }
 }
 
 @Composable
-private fun Composer(onSend: (String) -> Boolean, modifier: Modifier = Modifier) {
+private fun Composer(working: Boolean, onSend: (String) -> Boolean, onStop: () -> Unit, modifier: Modifier = Modifier) {
   var text by rememberSaveable { mutableStateOf("") }
   // What the person wrote stays in the bar until it is taken.
   val send = { if (onSend(text.trim())) text = "" }
@@ -112,7 +114,9 @@ private fun Composer(onSend: (String) -> Boolean, modifier: Modifier = Modifier)
         keyboardActions = KeyboardActions(onSend = { send() }),
       )
     }
-    lucide("arrow-up")?.let { Icon(it, stringResource(R.string.send), Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).clickable { send() }.padding(12.dp), tint = MaterialTheme.colorScheme.onPrimary) }
+    // While an answer is being written the arrow gives way to a stop button, and what was typed stays in the bar.
+    if (working) lucide("square")?.let { Icon(it, stringResource(R.string.stop), Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).clickable(onClick = onStop).padding(15.dp), tint = MaterialTheme.colorScheme.onPrimary) }
+    else lucide("arrow-up")?.let { Icon(it, stringResource(R.string.send), Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).clickable { send() }.padding(12.dp), tint = MaterialTheme.colorScheme.onPrimary) }
   }
 }
 
@@ -122,18 +126,26 @@ private fun Approval(ask: AssistantEvent.Ask, onAnswer: (Boolean) -> Unit) {
   val colors = MaterialTheme.colorScheme
   Column(Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(22.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Text(ask.title, style = MaterialTheme.typography.titleMedium)
-    if (ask.detail.isNotBlank()) Text(ask.detail, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      AnswerButton(stringResource(R.string.allow), colors.primary, colors.onPrimary) { onAnswer(true) }
-      AnswerButton(stringResource(R.string.not_now), colors.surfaceContainer, colors.onSurface) { onAnswer(false) }
-    }
+    val detail = plainDetail(ask.detail)
+    if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    TwoAnswers(stringResource(R.string.allow), stringResource(R.string.not_now), { onAnswer(true) }, { onAnswer(false) })
   }
 }
 
-/** One of the two answers of a question. It is 48 dp tall so a thumb finds it. */
+/** What went wrong, in plain words, with a way to send the message again when that can help. */
 @Composable
-private fun AnswerButton(label: String, fill: androidx.compose.ui.graphics.Color, ink: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
-  Box(Modifier.heightIn(min = 48.dp).clip(CircleShape).background(fill).clickable(onClick = onClick).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-    Text(label, style = MaterialTheme.typography.labelLarge, color = ink)
+private fun Failure(message: String, retry: (() -> Unit)?) {
+  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Meta(message, color = MaterialTheme.colorScheme.error)
+    if (retry != null) Text(stringResource(R.string.retry), Modifier.heightIn(min = 48.dp).clip(CircleShape).clickable(onClick = retry).padding(horizontal = 4.dp, vertical = 13.dp), style = MaterialTheme.typography.labelLarge)
   }
 }
+
+private val keyPrefix = Regex("^[A-Za-z_][\\w.-]*: ")
+
+/**
+ * The arguments of a tool as the backend sends them are `key: value` lines. The question shows only the values, one per
+ * line, under the tool's title. A line without a key is the rest of a value that spans lines.
+ */
+internal fun plainDetail(detail: String): String =
+  detail.lineSequence().map { it.replace(keyPrefix, "") }.filter { it.isNotBlank() }.joinToString("\n")

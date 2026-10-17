@@ -3,7 +3,9 @@ package dev.medra.app.ui.render
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,6 +58,7 @@ import dev.medra.app.contract.Piece
 import dev.medra.app.contract.Ratio
 import dev.medra.app.contract.Sender
 import dev.medra.app.contract.Status
+import dev.medra.app.contract.Thread
 import dev.medra.app.ui.components.FadingText
 
 private val Glass = Color(0x8C101214)
@@ -239,25 +242,33 @@ fun PieceProfile(p: Piece.Profile) {
 fun PieceThreads(p: Piece.Threads) {
   val go = LocalGo.current
   val say = LocalSay.current
-  val colors = MaterialTheme.colorScheme
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    p.items.forEach { t ->
-      Row(Modifier.fillMaxWidth().clickable(enabled = t.to != null || say != null) { t.to?.let(go) ?: say?.invoke(t.title) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(48.dp).background(colors.surface, CircleShape), contentAlignment = Alignment.Center) { lucide(t.icon)?.let { Icon(it, t.agent, Modifier.size(20.dp), tint = colors.onSurfaceVariant) } }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-          Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            FadingText(AnnotatedString(t.title), MaterialTheme.typography.bodyLarge.copy(fontWeight = if (t.unread != null) FontWeight.SemiBold else FontWeight.Medium), Modifier.weight(1f))
-            Meta(t.time)
-          }
-          Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            FadingText(
-              buildAnnotatedString { withStyle(SpanStyle(color = colors.onSurface)) { append(t.agent) }; append("  "); withStyle(SpanStyle(color = if (t.working == true) colors.secondary else colors.onSurfaceVariant)) { append(t.text) } },
-              MaterialTheme.typography.bodyMedium,
-              Modifier.weight(1f),
-            )
-            if (t.unread != null) Text(t.unread.toString(), Modifier.background(colors.primary, CircleShape).padding(horizontal = 7.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = colors.onPrimary)
-          }
-        }
+    p.items.forEach { t -> ThreadRow(t, enabled = t.to != null || say != null, onClick = { t.to?.let(go) ?: say?.invoke(t.title) }) }
+  }
+}
+
+/** One row of a list of conversations. The agent's name is left out of the preview when [Thread.agent] is blank. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun ThreadRow(t: Thread, enabled: Boolean = true, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  Row(Modifier.fillMaxWidth().combinedClickable(enabled = enabled, onLongClick = onLongClick, onClick = onClick).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Box(Modifier.size(48.dp).background(colors.surface, CircleShape), contentAlignment = Alignment.Center) { lucide(t.icon)?.let { Icon(it, t.agent, Modifier.size(20.dp), tint = colors.onSurfaceVariant) } }
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+      Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        FadingText(AnnotatedString(t.title), MaterialTheme.typography.bodyLarge.copy(fontWeight = if (t.unread != null) FontWeight.SemiBold else FontWeight.Medium), Modifier.weight(1f))
+        Meta(t.time)
+      }
+      Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        FadingText(
+          buildAnnotatedString {
+            if (t.agent.isNotBlank()) { withStyle(SpanStyle(color = colors.onSurface)) { append(t.agent) }; append("  ") }
+            withStyle(SpanStyle(color = if (t.working == true) colors.secondary else colors.onSurfaceVariant)) { append(t.text) }
+          },
+          MaterialTheme.typography.bodyMedium,
+          Modifier.weight(1f),
+        )
+        if (t.unread != null) Text(t.unread.toString(), Modifier.background(colors.primary, CircleShape).padding(horizontal = 7.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = colors.onPrimary)
       }
     }
   }
