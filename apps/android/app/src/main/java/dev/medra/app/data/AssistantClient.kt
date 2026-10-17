@@ -34,6 +34,8 @@ class AssistantClient(private val settings: AssistantSettings = AssistantSetting
         mapOf(
           "message" to JsonPrimitive(message),
           "agent" to JsonPrimitive(settings.agent),
+          // The phone's language only breaks a tie: the assistant follows the language of each message.
+          "locale" to JsonPrimitive(java.util.Locale.getDefault().toLanguageTag()),
           "history" to JsonArray(history.map { JsonObject(mapOf("role" to JsonPrimitive(it.role), "content" to JsonPrimitive(it.content))) }),
         ),
       ).toString()

@@ -19,6 +19,7 @@ class ChatRequest(BaseModel):
     message: str
     agent: str = "general"
     history: list[Message] = []
+    locale: str | None = None
 
 
 def load_agents(folder: Path = AGENTS) -> dict[str, AgentManifest]:
@@ -44,7 +45,7 @@ def create_app(
 
         async def events():
             try:
-                async for event in run_turn(agent, settings, provider, request.history, request.message, check):
+                async for event in run_turn(agent, settings, provider, request.history, request.message, check, request.locale):
                     yield event.sse()
             except Exception as error:  # a stream that fails says so, rather than going quiet
                 yield f"data: {json.dumps({'type': 'error', 'text': str(error)})}\n\n"

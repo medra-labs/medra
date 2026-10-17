@@ -78,10 +78,15 @@ def test_an_unknown_agent_is_a_404():
 
 
 @pytest.mark.anyio
-async def test_a_set_language_is_told_to_the_model_and_unset_it_follows_the_person():
+async def test_a_set_language_is_told_to_the_model():
     fixed = Scripted('root = Text("x")')
     [e async for e in run_turn(agent(), Settings(language="Spanish"), fixed, [], "ola")]
     assert "Write every text of the screen in Spanish." in fixed.calls[0][0]["content"]
+
+
+@pytest.mark.anyio
+async def test_unset_the_model_follows_each_message_and_the_phone_only_breaks_a_tie():
     free = Scripted('root = Text("x")')
-    [e async for e in run_turn(agent(), Settings(), free, [], "ola")]
-    assert "does not change it" in free.calls[0][0]["content"]
+    [e async for e in run_turn(agent(), Settings(), free, [], "ola", locale="es-ES")]
+    system = free.calls[0][0]["content"]
+    assert "language of the person's message" in system and "The person's phone is set to es-ES" in system
