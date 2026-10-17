@@ -1,0 +1,2383 @@
+{
+  "root": "Card",
+  "components": {
+    "Text": {
+      "signature": "Text(text: string, muted?: boolean, center?: boolean)",
+      "description": "A line or paragraph of plain text"
+    },
+    "Heading": {
+      "signature": "Heading(text: string, level?: 1 | 2, center?: boolean)",
+      "description": "A title; level 1 is the page title, 2 a section"
+    },
+    "Stat": {
+      "signature": "Stat(label: string, value: string, note?: string, delta?: string)",
+      "description": "One figure with its label, an optional change and a note"
+    },
+    "Badge": {
+      "signature": "Badge(text: string, tone?: \"neutral\" | \"ok\" | \"warn\" | \"danger\" | \"local\" | \"remote\")",
+      "description": "A short label; tone only when the colour means something"
+    },
+    "Button": {
+      "signature": "Button(label: string, action?: ActionExpression, kind?: \"solid\" | \"soft\")",
+      "description": "A button. Its action says what happens when it is pressed"
+    },
+    "Progress": {
+      "signature": "Progress(label: string, value: number)",
+      "description": "A labelled bar; value from 0 to 1"
+    },
+    "Row": {
+      "signature": "Row(title: string, action?: ActionExpression, text?: string, meta?: string, tone?: \"neutral\" | \"ok\" | \"warn\" | \"danger\" | \"local\" | \"remote\", app?: \"whatsapp\" | \"gmail\" | \"calendar\" | \"maps\" | \"moodle\" | \"telegram\", icon?: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\", photo?: string)",
+      "description": "A line with a title, optional detail and time, and the app or icon it comes from"
+    },
+    "Callout": {
+      "signature": "Callout(title: string, text?: string, tone?: \"neutral\" | \"ok\" | \"warn\" | \"danger\" | \"local\" | \"remote\", app?: \"whatsapp\" | \"gmail\" | \"calendar\" | \"maps\" | \"moodle\" | \"telegram\")",
+      "description": "Something that needs attention, with a tone and the app it comes from"
+    },
+    "Choice": {
+      "signature": "Choice(label: string, options: string[], selected: number)",
+      "description": "A setting with two or more options; selected is the index of the current one"
+    },
+    "Chat": {
+      "signature": "Chat(messages: {from: \"you\" | \"other\", name?: string, text: string, time?: string, draft?: boolean, agent?: boolean, icon?: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\"}[])",
+      "description": "A conversation: messages from the person or from someone else, drafts included"
+    },
+    "Hero": {
+      "signature": "Hero(icon: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\", title: string, text?: string, scene?: \"rain\" | \"night\")",
+      "description": "A large opening block with an icon, a title and a scene (rain or night)"
+    },
+    "Timeline": {
+      "signature": "Timeline(from: string, to: string, lanes: {label: string, start: string, end: string, tone?: \"neutral\" | \"ok\" | \"warn\" | \"danger\" | \"local\" | \"remote\"}[])",
+      "description": "Time lanes between two times, for what happens when"
+    },
+    "Bars": {
+      "signature": "Bars(values: number[], label?: string, labels?: string[], highlight?: number, goal?: number, max?: number, unit?: string, scores?: number[])",
+      "description": "Bars over time or categories, with an optional goal and highlighted bar"
+    },
+    "Note": {
+      "signature": "Note(title: string, lines: {text: string, changed?: boolean}[])",
+      "description": "A titled note whose lines can be marked as changed"
+    },
+    "Table": {
+      "signature": "Table(columns: string[], rows: string[][], caption?: string)",
+      "description": "Rows and columns of text"
+    },
+    "Line": {
+      "signature": "Line(values: number[], label?: string, labels?: string[], unit?: string)",
+      "description": "A line chart of values over labels"
+    },
+    "Tabs": {
+      "signature": "Tabs(options: {label: string, selected?: boolean}[])",
+      "description": "Two or more tabs; one is selected"
+    },
+    "Carousel": {
+      "signature": "Carousel(items: {title: string, text?: string, meta?: string, icon?: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\", photo?: string, selected?: boolean}[], variant?: \"poster\" | \"tiles\" | \"list\" | \"versus\")",
+      "description": "Items to browse sideways, as posters, tiles, a list or a versus"
+    },
+    "Checklist": {
+      "signature": "Checklist(items: {text: string, done?: boolean}[])",
+      "description": "Items that can be done or not"
+    },
+    "Compare": {
+      "signature": "Compare(columns: string[], rows: {label: string, values: string[], best?: number}[])",
+      "description": "Two or three options side by side across rows; best is the index of the winner in a row"
+    },
+    "Form": {
+      "signature": "Form(fields: ({kind: \"select\", label: string, value: string} | {kind: \"text\", label: string, value: string} | {kind: \"slider\", label: string, value: number, min: number, max: number, unit?: string} | {kind: \"switch\", label: string, on: boolean})[])",
+      "description": "Fields to fill: select, text, slider or switch"
+    },
+    "Ask": {
+      "signature": "Ask(text: string, typing?: boolean)",
+      "description": "The line where the person asks the assistant; typing shows it being written"
+    },
+    "Chips": {
+      "signature": "Chips(options: {label: string, selected?: boolean}[])",
+      "description": "Short options to pick from"
+    },
+    "Profile": {
+      "signature": "Profile(name: string, role: string, icon?: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\", back?: number, voice?: string, text?: string, tags?: string[], facts?: {icon: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\", text: string}[], actions?: {icon: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\", label: string, primary?: boolean}[], status?: \"working\" | \"paused\" | \"idle\", small?: boolean)",
+      "description": "An agent or person: name, role, voice, tags, facts and actions"
+    },
+    "Route": {
+      "signature": "Route(hops: {label: string, detail: string, where: \"local\" | \"remote\"}[])",
+      "description": "Where each step ran, on the phone (local) or hosted (remote)"
+    },
+    "Photo": {
+      "signature": "Photo(name: string, alt?: string, ratio?: \"wide\" | \"square\" | \"cover\", title?: string, sub?: string)",
+      "description": "A named photo from the app's collection. Never a link"
+    },
+    "Meter": {
+      "signature": "Meter(rows: {label: string, max: number, items: {name: string, value: number, text: string, score?: number}[]}[])",
+      "description": "Rows of measured items, each with a value and a score from 0 to 1"
+    },
+    "Metric": {
+      "signature": "Metric(label: string, value: string, values: number[], unit?: string, note?: string, score?: number, labels?: string[], scores?: number[], max?: number, goal?: number, highlight?: number, low?: number)",
+      "description": "A figure with its history: value, unit, a score and the values behind it"
+    },
+    "Search": {
+      "signature": "Search(text: string)",
+      "description": "A search field showing a query"
+    },
+    "Threads": {
+      "signature": "Threads(items: {title: string, text: string, agent: string, icon: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\", time: string, unread?: number, working?: boolean}[])",
+      "description": "A list of conversations with agents, with unread counts"
+    },
+    "Ring": {
+      "signature": "Ring(value: number, label: string, sub?: string, score?: number)",
+      "description": "A ring that shows a share from 0 to 1 with a label"
+    },
+    "Scale": {
+      "signature": "Scale(labels: string[])",
+      "description": "A scale of two to five labels, low to high"
+    },
+    "Days": {
+      "signature": "Days(items: {label: string, day: string, free: number}[], selected?: number, max?: number)",
+      "description": "Days with how many slots are free"
+    },
+    "Slots": {
+      "signature": "Slots(items: {label: string, taken?: boolean}[], selected?: number)",
+      "description": "Time slots, some already taken"
+    },
+    "Map": {
+      "signature": "Map(image: string, pins: {x: number, y: number, label: string}[], selected?: number, title?: string, sub?: string)",
+      "description": "A named map with pins placed in percent from the top left"
+    },
+    "Card": {
+      "signature": "Card(children: (Text | Heading | Stat | Badge | Button | Progress | Row | Callout | Choice | Chat | Hero | Timeline | Bars | Note | Table | Line | Tabs | Carousel | Checklist | Compare | Form | Ask | Chips | Profile | Route | Photo | Meter | Metric | Search | Threads | Ring | Scale | Days | Slots | Map | Group)[], title?: string, app?: \"whatsapp\" | \"gmail\" | \"calendar\" | \"maps\" | \"moodle\" | \"telegram\")",
+      "description": "A titled container; the app it comes from can be shown in its corner"
+    },
+    "Group": {
+      "signature": "Group(children: (Text | Heading | Stat | Badge | Button | Progress | Row | Callout | Choice | Chat | Hero | Timeline | Bars | Note | Table | Line | Tabs | Carousel | Checklist | Compare | Form | Ask | Chips | Profile | Route | Photo | Meter | Metric | Search | Threads | Ring | Scale | Days | Slots | Map)[], layout?: \"column\" | \"row\")",
+      "description": "Puts pieces side by side or one under another"
+    }
+  },
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "Text": {
+        "$ref": "#/$defs/Text"
+      },
+      "Heading": {
+        "$ref": "#/$defs/Heading"
+      },
+      "Stat": {
+        "$ref": "#/$defs/Stat"
+      },
+      "Badge": {
+        "$ref": "#/$defs/Badge"
+      },
+      "Button": {
+        "$ref": "#/$defs/Button"
+      },
+      "Progress": {
+        "$ref": "#/$defs/Progress"
+      },
+      "Row": {
+        "$ref": "#/$defs/Row"
+      },
+      "Callout": {
+        "$ref": "#/$defs/Callout"
+      },
+      "Choice": {
+        "$ref": "#/$defs/Choice"
+      },
+      "Chat": {
+        "$ref": "#/$defs/Chat"
+      },
+      "Hero": {
+        "$ref": "#/$defs/Hero"
+      },
+      "Timeline": {
+        "$ref": "#/$defs/Timeline"
+      },
+      "Bars": {
+        "$ref": "#/$defs/Bars"
+      },
+      "Note": {
+        "$ref": "#/$defs/Note"
+      },
+      "Table": {
+        "$ref": "#/$defs/Table"
+      },
+      "Line": {
+        "$ref": "#/$defs/Line"
+      },
+      "Tabs": {
+        "$ref": "#/$defs/Tabs"
+      },
+      "Carousel": {
+        "$ref": "#/$defs/Carousel"
+      },
+      "Checklist": {
+        "$ref": "#/$defs/Checklist"
+      },
+      "Compare": {
+        "$ref": "#/$defs/Compare"
+      },
+      "Form": {
+        "$ref": "#/$defs/Form"
+      },
+      "Ask": {
+        "$ref": "#/$defs/Ask"
+      },
+      "Chips": {
+        "$ref": "#/$defs/Chips"
+      },
+      "Profile": {
+        "$ref": "#/$defs/Profile"
+      },
+      "Route": {
+        "$ref": "#/$defs/Route"
+      },
+      "Photo": {
+        "$ref": "#/$defs/Photo"
+      },
+      "Meter": {
+        "$ref": "#/$defs/Meter"
+      },
+      "Metric": {
+        "$ref": "#/$defs/Metric"
+      },
+      "Search": {
+        "$ref": "#/$defs/Search"
+      },
+      "Threads": {
+        "$ref": "#/$defs/Threads"
+      },
+      "Ring": {
+        "$ref": "#/$defs/Ring"
+      },
+      "Scale": {
+        "$ref": "#/$defs/Scale"
+      },
+      "Days": {
+        "$ref": "#/$defs/Days"
+      },
+      "Slots": {
+        "$ref": "#/$defs/Slots"
+      },
+      "Map": {
+        "$ref": "#/$defs/Map"
+      },
+      "Card": {
+        "$ref": "#/$defs/Card"
+      },
+      "Group": {
+        "$ref": "#/$defs/Group"
+      }
+    },
+    "required": [
+      "Text",
+      "Heading",
+      "Stat",
+      "Badge",
+      "Button",
+      "Progress",
+      "Row",
+      "Callout",
+      "Choice",
+      "Chat",
+      "Hero",
+      "Timeline",
+      "Bars",
+      "Note",
+      "Table",
+      "Line",
+      "Tabs",
+      "Carousel",
+      "Checklist",
+      "Compare",
+      "Form",
+      "Ask",
+      "Chips",
+      "Profile",
+      "Route",
+      "Photo",
+      "Meter",
+      "Metric",
+      "Search",
+      "Threads",
+      "Ring",
+      "Scale",
+      "Days",
+      "Slots",
+      "Map",
+      "Card",
+      "Group"
+    ],
+    "additionalProperties": false,
+    "$defs": {
+      "Text": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "muted": {
+            "type": "boolean"
+          },
+          "center": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "A line or paragraph of plain text"
+      },
+      "Heading": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "number",
+                "const": 1
+              },
+              {
+                "type": "number",
+                "const": 2
+              }
+            ]
+          },
+          "center": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "A title; level 1 is the page title, 2 a section"
+      },
+      "Stat": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "delta": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "additionalProperties": false,
+        "description": "One figure with its label, an optional change and a note"
+      },
+      "Badge": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "tone": {
+            "type": "string",
+            "enum": [
+              "neutral",
+              "ok",
+              "warn",
+              "danger",
+              "local",
+              "remote"
+            ]
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "A short label; tone only when the colour means something"
+      },
+      "Button": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "action": {
+            "$ref": "#/$defs/ActionExpression"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "solid",
+              "soft"
+            ]
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "additionalProperties": false,
+        "description": "A button. Its action says what happens when it is pressed"
+      },
+      "ActionExpression": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "open_url"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "url"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "continue_conversation"
+              },
+              "context": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "params": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "Progress": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "additionalProperties": false,
+        "description": "A labelled bar; value from 0 to 1"
+      },
+      "Row": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "action": {
+            "$ref": "#/$defs/ActionExpression"
+          },
+          "text": {
+            "type": "string"
+          },
+          "meta": {
+            "type": "string"
+          },
+          "tone": {
+            "type": "string",
+            "enum": [
+              "neutral",
+              "ok",
+              "warn",
+              "danger",
+              "local",
+              "remote"
+            ]
+          },
+          "app": {
+            "type": "string",
+            "enum": [
+              "whatsapp",
+              "gmail",
+              "calendar",
+              "maps",
+              "moodle",
+              "telegram"
+            ]
+          },
+          "icon": {
+            "type": "string",
+            "enum": [
+              "cloud-rain",
+              "calendar-clock",
+              "moon",
+              "bell-ring",
+              "repeat",
+              "layout-grid",
+              "user-plus",
+              "notebook-text",
+              "eye",
+              "sun",
+              "map-pin",
+              "umbrella",
+              "footprints",
+              "clock",
+              "check",
+              "plug",
+              "watch",
+              "sliders",
+              "file-text",
+              "monitor",
+              "lock",
+              "pause",
+              "play",
+              "x",
+              "user-minus",
+              "undo",
+              "smartphone",
+              "bot",
+              "zap",
+              "cpu",
+              "message-circle",
+              "circle-help",
+              "users",
+              "compass",
+              "arrow-up",
+              "sparkles",
+              "mic",
+              "image",
+              "git-branch",
+              "list-filter",
+              "arrow-left",
+              "hand-fist",
+              "plane",
+              "graduation-cap",
+              "search"
+            ]
+          },
+          "photo": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false,
+        "description": "A line with a title, optional detail and time, and the app or icon it comes from"
+      },
+      "Callout": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "tone": {
+            "type": "string",
+            "enum": [
+              "neutral",
+              "ok",
+              "warn",
+              "danger",
+              "local",
+              "remote"
+            ]
+          },
+          "app": {
+            "type": "string",
+            "enum": [
+              "whatsapp",
+              "gmail",
+              "calendar",
+              "maps",
+              "moodle",
+              "telegram"
+            ]
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false,
+        "description": "Something that needs attention, with a tone and the app it comes from"
+      },
+      "Choice": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "options": {
+            "minItems": 2,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "selected": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "label",
+          "options",
+          "selected"
+        ],
+        "additionalProperties": false,
+        "description": "A setting with two or more options; selected is the index of the current one"
+      },
+      "Chat": {
+        "type": "object",
+        "properties": {
+          "messages": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "enum": [
+                    "you",
+                    "other"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": "string"
+                },
+                "draft": {
+                  "type": "boolean"
+                },
+                "agent": {
+                  "type": "boolean"
+                },
+                "icon": {
+                  "type": "string",
+                  "enum": [
+                    "cloud-rain",
+                    "calendar-clock",
+                    "moon",
+                    "bell-ring",
+                    "repeat",
+                    "layout-grid",
+                    "user-plus",
+                    "notebook-text",
+                    "eye",
+                    "sun",
+                    "map-pin",
+                    "umbrella",
+                    "footprints",
+                    "clock",
+                    "check",
+                    "plug",
+                    "watch",
+                    "sliders",
+                    "file-text",
+                    "monitor",
+                    "lock",
+                    "pause",
+                    "play",
+                    "x",
+                    "user-minus",
+                    "undo",
+                    "smartphone",
+                    "bot",
+                    "zap",
+                    "cpu",
+                    "message-circle",
+                    "circle-help",
+                    "users",
+                    "compass",
+                    "arrow-up",
+                    "sparkles",
+                    "mic",
+                    "image",
+                    "git-branch",
+                    "list-filter",
+                    "arrow-left",
+                    "hand-fist",
+                    "plane",
+                    "graduation-cap",
+                    "search"
+                  ]
+                }
+              },
+              "required": [
+                "from",
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "messages"
+        ],
+        "additionalProperties": false,
+        "description": "A conversation: messages from the person or from someone else, drafts included"
+      },
+      "Hero": {
+        "type": "object",
+        "properties": {
+          "icon": {
+            "type": "string",
+            "enum": [
+              "cloud-rain",
+              "calendar-clock",
+              "moon",
+              "bell-ring",
+              "repeat",
+              "layout-grid",
+              "user-plus",
+              "notebook-text",
+              "eye",
+              "sun",
+              "map-pin",
+              "umbrella",
+              "footprints",
+              "clock",
+              "check",
+              "plug",
+              "watch",
+              "sliders",
+              "file-text",
+              "monitor",
+              "lock",
+              "pause",
+              "play",
+              "x",
+              "user-minus",
+              "undo",
+              "smartphone",
+              "bot",
+              "zap",
+              "cpu",
+              "message-circle",
+              "circle-help",
+              "users",
+              "compass",
+              "arrow-up",
+              "sparkles",
+              "mic",
+              "image",
+              "git-branch",
+              "list-filter",
+              "arrow-left",
+              "hand-fist",
+              "plane",
+              "graduation-cap",
+              "search"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "scene": {
+            "type": "string",
+            "enum": [
+              "rain",
+              "night"
+            ]
+          }
+        },
+        "required": [
+          "icon",
+          "title"
+        ],
+        "additionalProperties": false,
+        "description": "A large opening block with an icon, a title and a scene (rain or night)"
+      },
+      "Timeline": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{2}:\\d{2}$"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^\\d{2}:\\d{2}$"
+          },
+          "lanes": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "start": {
+                  "type": "string",
+                  "pattern": "^\\d{2}:\\d{2}$"
+                },
+                "end": {
+                  "type": "string",
+                  "pattern": "^\\d{2}:\\d{2}$"
+                },
+                "tone": {
+                  "type": "string",
+                  "enum": [
+                    "neutral",
+                    "ok",
+                    "warn",
+                    "danger",
+                    "local",
+                    "remote"
+                  ]
+                }
+              },
+              "required": [
+                "label",
+                "start",
+                "end"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "lanes"
+        ],
+        "additionalProperties": false,
+        "description": "Time lanes between two times, for what happens when"
+      },
+      "Bars": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "label": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "highlight": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "goal": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "max": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "unit": {
+            "type": "string"
+          },
+          "scores": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "additionalProperties": false,
+        "description": "Bars over time or categories, with an optional goal and highlighted bar"
+      },
+      "Note": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "lines": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "changed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "title",
+          "lines"
+        ],
+        "additionalProperties": false,
+        "description": "A titled note whose lines can be marked as changed"
+      },
+      "Table": {
+        "type": "object",
+        "properties": {
+          "columns": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "caption": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "columns",
+          "rows"
+        ],
+        "additionalProperties": false,
+        "description": "Rows and columns of text"
+      },
+      "Line": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "minItems": 2,
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "label": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "additionalProperties": false,
+        "description": "A line chart of values over labels"
+      },
+      "Tabs": {
+        "type": "object",
+        "properties": {
+          "options": {
+            "minItems": 2,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "selected": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "label"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "options"
+        ],
+        "additionalProperties": false,
+        "description": "Two or more tabs; one is selected"
+      },
+      "Carousel": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "minItems": 2,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "meta": {
+                  "type": "string"
+                },
+                "icon": {
+                  "type": "string",
+                  "enum": [
+                    "cloud-rain",
+                    "calendar-clock",
+                    "moon",
+                    "bell-ring",
+                    "repeat",
+                    "layout-grid",
+                    "user-plus",
+                    "notebook-text",
+                    "eye",
+                    "sun",
+                    "map-pin",
+                    "umbrella",
+                    "footprints",
+                    "clock",
+                    "check",
+                    "plug",
+                    "watch",
+                    "sliders",
+                    "file-text",
+                    "monitor",
+                    "lock",
+                    "pause",
+                    "play",
+                    "x",
+                    "user-minus",
+                    "undo",
+                    "smartphone",
+                    "bot",
+                    "zap",
+                    "cpu",
+                    "message-circle",
+                    "circle-help",
+                    "users",
+                    "compass",
+                    "arrow-up",
+                    "sparkles",
+                    "mic",
+                    "image",
+                    "git-branch",
+                    "list-filter",
+                    "arrow-left",
+                    "hand-fist",
+                    "plane",
+                    "graduation-cap",
+                    "search"
+                  ]
+                },
+                "photo": {
+                  "type": "string"
+                },
+                "selected": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "title"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "variant": {
+            "type": "string",
+            "enum": [
+              "poster",
+              "tiles",
+              "list",
+              "versus"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "Items to browse sideways, as posters, tiles, a list or a versus"
+      },
+      "Checklist": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "done": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "Items that can be done or not"
+      },
+      "Compare": {
+        "type": "object",
+        "properties": {
+          "columns": {
+            "minItems": 2,
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rows": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "best": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "label",
+                "values"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "columns",
+          "rows"
+        ],
+        "additionalProperties": false,
+        "description": "Two or three options side by side across rows; best is the index of the winner in a row"
+      },
+      "Form": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "select"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "label",
+                    "value"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "text"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "label",
+                    "value"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "slider"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "number"
+                    },
+                    "min": {
+                      "type": "number"
+                    },
+                    "max": {
+                      "type": "number"
+                    },
+                    "unit": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "label",
+                    "value",
+                    "min",
+                    "max"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "switch"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "on": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "label",
+                    "on"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "fields"
+        ],
+        "additionalProperties": false,
+        "description": "Fields to fill: select, text, slider or switch"
+      },
+      "Ask": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "typing": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "The line where the person asks the assistant; typing shows it being written"
+      },
+      "Chips": {
+        "type": "object",
+        "properties": {
+          "options": {
+            "minItems": 2,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "selected": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "label"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "options"
+        ],
+        "additionalProperties": false,
+        "description": "Short options to pick from"
+      },
+      "Profile": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string",
+            "enum": [
+              "cloud-rain",
+              "calendar-clock",
+              "moon",
+              "bell-ring",
+              "repeat",
+              "layout-grid",
+              "user-plus",
+              "notebook-text",
+              "eye",
+              "sun",
+              "map-pin",
+              "umbrella",
+              "footprints",
+              "clock",
+              "check",
+              "plug",
+              "watch",
+              "sliders",
+              "file-text",
+              "monitor",
+              "lock",
+              "pause",
+              "play",
+              "x",
+              "user-minus",
+              "undo",
+              "smartphone",
+              "bot",
+              "zap",
+              "cpu",
+              "message-circle",
+              "circle-help",
+              "users",
+              "compass",
+              "arrow-up",
+              "sparkles",
+              "mic",
+              "image",
+              "git-branch",
+              "list-filter",
+              "arrow-left",
+              "hand-fist",
+              "plane",
+              "graduation-cap",
+              "search"
+            ]
+          },
+          "back": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "voice": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "icon": {
+                  "type": "string",
+                  "enum": [
+                    "cloud-rain",
+                    "calendar-clock",
+                    "moon",
+                    "bell-ring",
+                    "repeat",
+                    "layout-grid",
+                    "user-plus",
+                    "notebook-text",
+                    "eye",
+                    "sun",
+                    "map-pin",
+                    "umbrella",
+                    "footprints",
+                    "clock",
+                    "check",
+                    "plug",
+                    "watch",
+                    "sliders",
+                    "file-text",
+                    "monitor",
+                    "lock",
+                    "pause",
+                    "play",
+                    "x",
+                    "user-minus",
+                    "undo",
+                    "smartphone",
+                    "bot",
+                    "zap",
+                    "cpu",
+                    "message-circle",
+                    "circle-help",
+                    "users",
+                    "compass",
+                    "arrow-up",
+                    "sparkles",
+                    "mic",
+                    "image",
+                    "git-branch",
+                    "list-filter",
+                    "arrow-left",
+                    "hand-fist",
+                    "plane",
+                    "graduation-cap",
+                    "search"
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "icon",
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "icon": {
+                  "type": "string",
+                  "enum": [
+                    "cloud-rain",
+                    "calendar-clock",
+                    "moon",
+                    "bell-ring",
+                    "repeat",
+                    "layout-grid",
+                    "user-plus",
+                    "notebook-text",
+                    "eye",
+                    "sun",
+                    "map-pin",
+                    "umbrella",
+                    "footprints",
+                    "clock",
+                    "check",
+                    "plug",
+                    "watch",
+                    "sliders",
+                    "file-text",
+                    "monitor",
+                    "lock",
+                    "pause",
+                    "play",
+                    "x",
+                    "user-minus",
+                    "undo",
+                    "smartphone",
+                    "bot",
+                    "zap",
+                    "cpu",
+                    "message-circle",
+                    "circle-help",
+                    "users",
+                    "compass",
+                    "arrow-up",
+                    "sparkles",
+                    "mic",
+                    "image",
+                    "git-branch",
+                    "list-filter",
+                    "arrow-left",
+                    "hand-fist",
+                    "plane",
+                    "graduation-cap",
+                    "search"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "primary": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "icon",
+                "label"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "working",
+              "paused",
+              "idle"
+            ]
+          },
+          "small": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "role"
+        ],
+        "additionalProperties": false,
+        "description": "An agent or person: name, role, voice, tags, facts and actions"
+      },
+      "Route": {
+        "type": "object",
+        "properties": {
+          "hops": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "where": {
+                  "type": "string",
+                  "enum": [
+                    "local",
+                    "remote"
+                  ]
+                }
+              },
+              "required": [
+                "label",
+                "detail",
+                "where"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "hops"
+        ],
+        "additionalProperties": false,
+        "description": "Where each step ran, on the phone (local) or hosted (remote)"
+      },
+      "Photo": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "alt": {
+            "type": "string"
+          },
+          "ratio": {
+            "type": "string",
+            "enum": [
+              "wide",
+              "square",
+              "cover"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "sub": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "description": "A named photo from the app's collection. Never a link"
+      },
+      "Meter": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "max": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "items": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "text": {
+                        "type": "string"
+                      },
+                      "score": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "value",
+                      "text"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "label",
+                "max",
+                "items"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "additionalProperties": false,
+        "description": "Rows of measured items, each with a value and a score from 0 to 1"
+      },
+      "Metric": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "values": {
+            "minItems": 2,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "unit": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "scores": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "max": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "goal": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "highlight": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "low": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "label",
+          "value",
+          "values"
+        ],
+        "additionalProperties": false,
+        "description": "A figure with its history: value, unit, a score and the values behind it"
+      },
+      "Search": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "A search field showing a query"
+      },
+      "Threads": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "agent": {
+                  "type": "string"
+                },
+                "icon": {
+                  "type": "string",
+                  "enum": [
+                    "cloud-rain",
+                    "calendar-clock",
+                    "moon",
+                    "bell-ring",
+                    "repeat",
+                    "layout-grid",
+                    "user-plus",
+                    "notebook-text",
+                    "eye",
+                    "sun",
+                    "map-pin",
+                    "umbrella",
+                    "footprints",
+                    "clock",
+                    "check",
+                    "plug",
+                    "watch",
+                    "sliders",
+                    "file-text",
+                    "monitor",
+                    "lock",
+                    "pause",
+                    "play",
+                    "x",
+                    "user-minus",
+                    "undo",
+                    "smartphone",
+                    "bot",
+                    "zap",
+                    "cpu",
+                    "message-circle",
+                    "circle-help",
+                    "users",
+                    "compass",
+                    "arrow-up",
+                    "sparkles",
+                    "mic",
+                    "image",
+                    "git-branch",
+                    "list-filter",
+                    "arrow-left",
+                    "hand-fist",
+                    "plane",
+                    "graduation-cap",
+                    "search"
+                  ]
+                },
+                "time": {
+                  "type": "string"
+                },
+                "unread": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "working": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "title",
+                "text",
+                "agent",
+                "icon",
+                "time"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "A list of conversations with agents, with unread counts"
+      },
+      "Ring": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "label": {
+            "type": "string"
+          },
+          "sub": {
+            "type": "string"
+          },
+          "score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "additionalProperties": false,
+        "description": "A ring that shows a share from 0 to 1 with a label"
+      },
+      "Scale": {
+        "type": "object",
+        "properties": {
+          "labels": {
+            "minItems": 2,
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "labels"
+        ],
+        "additionalProperties": false,
+        "description": "A scale of two to five labels, low to high"
+      },
+      "Days": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "minItems": 2,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": "string"
+                },
+                "free": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "label",
+                "day",
+                "free"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "selected": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "max": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "Days with how many slots are free"
+      },
+      "Slots": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "minItems": 2,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "taken": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "label"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "selected": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "Time slots, some already taken"
+      },
+      "Map": {
+        "type": "object",
+        "properties": {
+          "image": {
+            "type": "string",
+            "minLength": 1
+          },
+          "pins": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "label"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "selected": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "title": {
+            "type": "string"
+          },
+          "sub": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "image",
+          "pins"
+        ],
+        "additionalProperties": false,
+        "description": "A named map with pins placed in percent from the top left"
+      },
+      "Card": {
+        "type": "object",
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Text"
+                },
+                {
+                  "$ref": "#/$defs/Heading"
+                },
+                {
+                  "$ref": "#/$defs/Stat"
+                },
+                {
+                  "$ref": "#/$defs/Badge"
+                },
+                {
+                  "$ref": "#/$defs/Button"
+                },
+                {
+                  "$ref": "#/$defs/Progress"
+                },
+                {
+                  "$ref": "#/$defs/Row"
+                },
+                {
+                  "$ref": "#/$defs/Callout"
+                },
+                {
+                  "$ref": "#/$defs/Choice"
+                },
+                {
+                  "$ref": "#/$defs/Chat"
+                },
+                {
+                  "$ref": "#/$defs/Hero"
+                },
+                {
+                  "$ref": "#/$defs/Timeline"
+                },
+                {
+                  "$ref": "#/$defs/Bars"
+                },
+                {
+                  "$ref": "#/$defs/Note"
+                },
+                {
+                  "$ref": "#/$defs/Table"
+                },
+                {
+                  "$ref": "#/$defs/Line"
+                },
+                {
+                  "$ref": "#/$defs/Tabs"
+                },
+                {
+                  "$ref": "#/$defs/Carousel"
+                },
+                {
+                  "$ref": "#/$defs/Checklist"
+                },
+                {
+                  "$ref": "#/$defs/Compare"
+                },
+                {
+                  "$ref": "#/$defs/Form"
+                },
+                {
+                  "$ref": "#/$defs/Ask"
+                },
+                {
+                  "$ref": "#/$defs/Chips"
+                },
+                {
+                  "$ref": "#/$defs/Profile"
+                },
+                {
+                  "$ref": "#/$defs/Route"
+                },
+                {
+                  "$ref": "#/$defs/Photo"
+                },
+                {
+                  "$ref": "#/$defs/Meter"
+                },
+                {
+                  "$ref": "#/$defs/Metric"
+                },
+                {
+                  "$ref": "#/$defs/Search"
+                },
+                {
+                  "$ref": "#/$defs/Threads"
+                },
+                {
+                  "$ref": "#/$defs/Ring"
+                },
+                {
+                  "$ref": "#/$defs/Scale"
+                },
+                {
+                  "$ref": "#/$defs/Days"
+                },
+                {
+                  "$ref": "#/$defs/Slots"
+                },
+                {
+                  "$ref": "#/$defs/Map"
+                },
+                {
+                  "$ref": "#/$defs/Group"
+                }
+              ]
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "app": {
+            "type": "string",
+            "enum": [
+              "whatsapp",
+              "gmail",
+              "calendar",
+              "maps",
+              "moodle",
+              "telegram"
+            ]
+          }
+        },
+        "required": [
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "A titled container; the app it comes from can be shown in its corner"
+      },
+      "Group": {
+        "type": "object",
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Text"
+                },
+                {
+                  "$ref": "#/$defs/Heading"
+                },
+                {
+                  "$ref": "#/$defs/Stat"
+                },
+                {
+                  "$ref": "#/$defs/Badge"
+                },
+                {
+                  "$ref": "#/$defs/Button"
+                },
+                {
+                  "$ref": "#/$defs/Progress"
+                },
+                {
+                  "$ref": "#/$defs/Row"
+                },
+                {
+                  "$ref": "#/$defs/Callout"
+                },
+                {
+                  "$ref": "#/$defs/Choice"
+                },
+                {
+                  "$ref": "#/$defs/Chat"
+                },
+                {
+                  "$ref": "#/$defs/Hero"
+                },
+                {
+                  "$ref": "#/$defs/Timeline"
+                },
+                {
+                  "$ref": "#/$defs/Bars"
+                },
+                {
+                  "$ref": "#/$defs/Note"
+                },
+                {
+                  "$ref": "#/$defs/Table"
+                },
+                {
+                  "$ref": "#/$defs/Line"
+                },
+                {
+                  "$ref": "#/$defs/Tabs"
+                },
+                {
+                  "$ref": "#/$defs/Carousel"
+                },
+                {
+                  "$ref": "#/$defs/Checklist"
+                },
+                {
+                  "$ref": "#/$defs/Compare"
+                },
+                {
+                  "$ref": "#/$defs/Form"
+                },
+                {
+                  "$ref": "#/$defs/Ask"
+                },
+                {
+                  "$ref": "#/$defs/Chips"
+                },
+                {
+                  "$ref": "#/$defs/Profile"
+                },
+                {
+                  "$ref": "#/$defs/Route"
+                },
+                {
+                  "$ref": "#/$defs/Photo"
+                },
+                {
+                  "$ref": "#/$defs/Meter"
+                },
+                {
+                  "$ref": "#/$defs/Metric"
+                },
+                {
+                  "$ref": "#/$defs/Search"
+                },
+                {
+                  "$ref": "#/$defs/Threads"
+                },
+                {
+                  "$ref": "#/$defs/Ring"
+                },
+                {
+                  "$ref": "#/$defs/Scale"
+                },
+                {
+                  "$ref": "#/$defs/Days"
+                },
+                {
+                  "$ref": "#/$defs/Slots"
+                },
+                {
+                  "$ref": "#/$defs/Map"
+                }
+              ]
+            }
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "column",
+              "row"
+            ]
+          }
+        },
+        "required": [
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "Puts pieces side by side or one under another"
+      }
+    }
+  }
+}

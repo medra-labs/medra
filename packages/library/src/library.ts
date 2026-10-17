@@ -1,0 +1,76 @@
+import { action, createLibrary, defineComponent } from "@openuidev/lang-core";
+import { z } from "zod";
+import { Piece } from "@medra/contract";
+import { descriptions } from "./descriptions.ts";
+
+// The library is derived from the contract, so a piece added there shows up here and the two cannot drift.
+// What changes on the way: `type` and `id` go away (the component name is the type), a step index `to` becomes
+// an action on the pieces that are pressed, and required props move in front of optional ones, which the
+// language requires of positional arguments.
+
+type Def = { type?: string; innerType?: z.ZodType; element?: z.ZodType; shape?: Record<string, z.ZodType>; checks?: unknown[] };
+const def = (s: z.ZodType) => (s as unknown as { def: Def }).def;
+
+// Nested items cannot carry `to`: a step index means nothing outside a scripted scene.
+function strip(s: z.ZodType): z.ZodType {
+  const d = def(s);
+  if (d.type === "optional") return strip(d.innerType!).optional();
+  if (d.type === "array") {
+    const out = z.array(strip(d.element!));
+    return d.checks?.length ? out.check(...(d.checks as Parameters<typeof out.check>)) : out;
+  }
+  if (d.type === "object") return z.object(Object.fromEntries(Object.entries(d.shape!).filter(([k, v]) => !isStepIndex(k, v)).map(([k, v]) => [k, strip(v)])));
+  if (d.type === "union") return s; // the form fields: a discriminated union with no `to` inside
+  return s;
+}
+
+const isOptional = (s: z.ZodType) => def(s).type === "optional";
+// A step index is an optional integer. The timeline's `to` is a time and stays.
+const isStepIndex = (k: string, s: z.ZodType) => k === "to" && isOptional(s);
+
+// Containers take other pieces. A card holds the leaves and groups, a group holds the leaves.
+type Built = ReturnType<typeof defineComponent>;
+const built = new Map<string, Built>();
+const leaves: string[] = [];
+const pressed = new Set(["button", "row"]);
+
+const options = (Piece as unknown as { def: { getter: () => { options: z.ZodObject[] } } }).def.getter().options;
+
+for (const o of options) {
+  const type = (def(o.shape.type) as unknown as { values: string[] }).values[0]!;
+  if (type === "card" || type === "group") continue;
+  const entries = Object.entries(o.shape).filter(([k, v]) => k !== "type" && k !== "id" && !isStepIndex(k, v));
+  const shape: Record<string, z.ZodType> = {};
+  const required = entries.filter(([, v]) => !isOptional(v));
+  const optional = entries.filter(([, v]) => isOptional(v));
+  for (const [k, v] of required) shape[k] = strip(v);
+  if (pressed.has(type)) shape.action = action().optional();
+  for (const [k, v] of optional) shape[k] = strip(v);
+  const name = type[0]!.toUpperCase() + type.slice(1);
+  built.set(type, defineComponent({ name, props: z.object(shape), description: descriptions[type as keyof typeof descriptions], component: type }));
+  leaves.push(type);
+}
+
+const leafRefs = () => leaves.map((t) => built.get(t)!.ref);
+const Group = defineComponent({
+  name: "Group",
+  description: "Puts pieces side by side or one under another",
+  props: z.object({ children: z.array(z.union(leafRefs() as unknown as [z.ZodType, ...z.ZodType[]])), layout: z.enum(["column", "row"]).optional() }),
+  component: "group",
+});
+const Card = defineComponent({
+  name: "Card",
+  description: "A titled container; the app it comes from can be shown in its corner",
+  props: z.object({
+    children: z.array(z.union([...leafRefs(), Group.ref] as unknown as [z.ZodType, ...z.ZodType[]])),
+    title: z.string().optional(),
+    app: z.enum(["whatsapp", "gmail", "calendar", "maps", "moodle", "telegram"]).optional(),
+  }),
+  component: "card",
+});
+
+export const components = [...leaves.map((t) => built.get(t)!), Card, Group];
+
+export function medraLibrary(root = "Card") {
+  return createLibrary({ components, root });
+}

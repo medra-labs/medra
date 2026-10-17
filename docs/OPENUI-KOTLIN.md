@@ -61,4 +61,4 @@ The Kotlin core is written: `packages/openui-kotlin`. It reads OpenUI Lang 1.0 w
 4. The library spec for Medra's pieces and a mapper from the OpenUI tree to the pieces the app already draws.
 5. Offer the module to OpenUI as the answer to #395, or start from #614 together with its author.
 
-Steps 1 to 3 are done. What remains is step 4, Medra's pieces as an OpenUI library and the mapper to what the app draws, and step 5.
+Steps 1 to 3 are done. Step 4 is half done: `packages/library` describes the pieces as an OpenUI library, derived from the contract, and `pnpm --filter @medra/library generate` writes `generated/library.json` and `generated/prompt.txt`, which the Kotlin tests read. What remains of step 4 is the mapper from the OpenUI tree to the pieces the app draws and wiring the module into `apps/android`. Then step 5.

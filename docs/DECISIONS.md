@@ -63,6 +63,7 @@
 - Photos and maps in a scenario. For now a scenario names a photo or a map (`glove1`, `porto`) and each client keeps the files, so the data never points at the web and a client can swap its images. The demo's photos come from Wikimedia Commons, with their credits in `apps/web/public/photos/CREDITS.md`. Open: whether that stays once images come from a search or from a model.
 
 - Android toolchain. Proposed, not decided: Google's Android CLI and the official `android/skills`, set up by `scripts/setup-android.sh` and written down in `docs/ANDROID.md`, with no Docker for development. The emulator needs KVM and the host's graphics. A container for CI builds is for later. Confirm it, or say if Android Studio alone is preferred.
+- What the model sees of the pieces (`packages/library`). Proposed, not decided: the library is derived from the contract, so there is one source for the pieces. A card holds pieces and groups, a group holds pieces, and neither nests itself. Pieces inside lists (a tab, a carousel item, a thread, a day, a slot, a pin) carry no action yet, because the step index `to` only means something in a scripted scene. Open: whether tapping one of them should send its label back to the assistant, as a button without an action does, or take a real action of its own.
 
 ## Later
 
