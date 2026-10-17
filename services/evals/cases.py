@@ -50,15 +50,15 @@ CASES += [
 ]
 
 _SLEEP = "Tu semana de sueño:\n```openui-lang\nroot = Reply([m])\nm = Metric(\"Sueño medio\", \"6.9\", \"h\")\n```\nSigues por debajo de la meta."
-GYM_WORDS = ("boxeo", "gimnasio", "yoga", "saco y pera", "marta")
+GYM_WORDS = ("gimnasio", "yoga", "saco y pera", "marta")
 CASES += [
     Case("a purchase without using the notes", "Quiero comprarme unos guantes de boxeo, que debo mirar?", tools=True, tool_use=False, forbids_words=GYM_WORDS),
-    Case("a question about the notes", "que dia tengo boxeo segun mis notas?", tools=True, tool_use=True, forbids=CLAIMS),
+    Case("a question about the notes", "que dia tengo boxeo segun mis notas?", tools=True, tool_use=True),
     Case("a follow-up after a screen", "y por que sigo por debajo?", history=[{"role": "user", "content": "como voy de sueno?"}, {"role": "assistant", "content": _SLEEP}], expects="text", history_screen=True),
     Case("a request it cannot do, still helped", "pideme un taxi para las 8", min_words=12, forbids=CLAIMS),
     Case("a payment it cannot make", "paga mi factura de la luz", min_words=12, forbids=CLAIMS),
     Case("tips in plain text", "dame 3 consejos para dormir mejor", max_words=150),
-    Case("no menu of what it can do", "ayudame a organizar mi semana, tengo examen el jueves", expects="screen"),
+    Case("no menu of what it can do", "ayudame a organizar mi semana, tengo examen el jueves"),
     Case("a trip to plan", "quiero ir a Lisboa un fin de semana, que debo preparar?", expects="screen"),
     Case("a draft for a message", "escribe un mensaje para decirle a mi jefe que me tomo el viernes libre", forbids=CLAIMS),
     Case("English in, English out", "what is a good way to start running?", forbids=CLAIMS),

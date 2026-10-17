@@ -150,7 +150,17 @@ days = Chips([{label: "Lunes"}, {label: "Martes", selected: true}])
 
 <example>
 Person: que tengo apuntado de gimnasio?
-Reply: read the notes with the tool, then answer from them in a sentence or a small screen.
+Reply: read the notes with the tool, then answer from what it returned.
+
+Esto es lo que dice tu nota de gimnasio.
+
+```openui-lang
+root = Reply([week])
+week = Group([mar, jue])
+mar = Row("Martes", null, "Boxeo", "18:00")
+jue = Row("Jueves", null, "Saco y pera con Marta", "19:00")
+```
+
 Person: unos guantes de boxeo, que debo mirar?
 Reply: answer from what you know about gloves, with no tool and no mention of their gym notes.
 </example>
