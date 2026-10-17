@@ -34,7 +34,9 @@ fun MainNavigation(open: androidx.navigation3.runtime.NavKey? = null) {
         entry<Scenarios> { ScenarioListScreen(onOpen = { backStack.add(Player(it)) }, modifier = Modifier.safeDrawingPadding()) }
         // The window already resizes for the keyboard, so only the system bars are left out here.
         entry<Conversations> { ConversationsScreen(onOpen = { backStack.add(Chat(it)) }, onNew = { backStack.add(Chat()) }, modifier = Modifier.systemBarsPadding()) }
-        entry<Chat> { key -> ChatScreen(key.id, key.agent, onExit = { backStack.removeLastOrNull() }, modifier = Modifier.systemBarsPadding()) }
+        // One mechanism for the insets, as the Android edge-to-edge guide asks: safeDrawing already holds the keyboard, so nothing
+        // else (imePadding) is added below it, or the composer would sit too high.
+        entry<Chat> { key -> ChatScreen(key.id, key.agent, onExit = { backStack.removeLastOrNull() }, modifier = Modifier.safeDrawingPadding()) }
         entry<Preview> { key -> OpenUiPreview(key.sample, onExit = { backStack.removeLastOrNull() }, modifier = Modifier.safeDrawingPadding()) }
         entry<Player> { key -> ScenarioPlayer(key.id, key.step, key.chrome, onExit = { backStack.removeLastOrNull() }, modifier = Modifier.safeDrawingPadding()) }
       },

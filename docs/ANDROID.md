@@ -63,3 +63,7 @@ On Fedora 44 with Java 25: the emulator boots, the CLI takes a screenshot of it,
 ## Why no Docker
 
 The emulator needs KVM and the host's graphics, and a container makes both harder. A container for building in CI may come later.
+
+## The keyboard on a real phone
+
+The chat's input bar must sit just above the keyboard. Two things move it, and they add up if both are on: the insets (`safeDrawingPadding()` in `Navigation.kt`, which already holds the keyboard, as the Android edge-to-edge guide asks) and the system moving the whole window. On a Galaxy S21 with Android 15 the window came up with `adjust=pan` even though the manifest said otherwise, so the bar sat far above the keyboard. `MainActivity` now sets `SOFT_INPUT_ADJUST_NOTHING` itself and the insets do the work. How it was found, in case it comes back: log `WindowInsets.ime`, `safeDrawing` and each layout's `boundsInWindow()` with the keyboard open, and read the window's mode with `adb shell dumpsys window windows` (the `sim={adjust=...}` of `MainActivity`). The emulator does not show a keyboard, so this only shows on a real device.

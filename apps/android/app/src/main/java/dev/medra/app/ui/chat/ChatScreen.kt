@@ -68,7 +68,7 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
   // A new answer opens at its first line, with the person's message just above it.
   LaunchedEffect(turns.size) { if (turns.isNotEmpty()) list.animateScrollToItem(turns.lastIndex) }
   // The keyboard pushes the bar up: with edge-to-edge the window no longer resizes for it.
-  Column(modifier.fillMaxSize().imePadding()) {
+  Column(modifier.fillMaxSize()) {
     // Who is talking stays in place while the conversation scrolls.
     Box(Modifier.padding(horizontal = 20.dp)) {
       ProvideGo({ onExit() }) { PieceView(Piece.Profile(name = face.name, role = "", icon = face.icon, back = 0, small = true, status = if (face.paused) Status.Paused else null)) }

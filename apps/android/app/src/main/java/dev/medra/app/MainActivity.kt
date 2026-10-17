@@ -29,6 +29,10 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     open = playerFrom(intent)
 
+    // The keyboard is handled with insets (safeDrawingPadding in Navigation), so the window must not also move for it.
+    // The manifest says the same, but a Galaxy S21 on Android 15 came up with adjust=pan anyway and shifted the whole
+    // window up on top of the space the insets already made, so the bar sat far above the keyboard.
+    window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
     enableEdgeToEdge()
     setContent {
       MedraTheme { Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { MainNavigation(open) } }
