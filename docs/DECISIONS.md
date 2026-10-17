@@ -72,6 +72,8 @@
 - Evals (proposed). Rule-based evals replay conversations that went wrong against the real model and run by hand after a change to a prompt, a piece or a tool. Open: an LLM judge for the quality of the prose, and forbidding in code a reply whose only child is a card, rather than asking the model.
 - Photos and maps are hidden from what the model can write until the app's collection of names is part of its prompt, because it invented names. This follows the open question about where images come from.
 - The wording of a permission question (proposed). The tool should give a sentence for the question instead of the app formatting its arguments. Open: a `summary` on the ask event, and a structured error from the chat endpoint to tell an agent that ended from one that was let go.
+- Which tools may the day card use on its own? (2026-10-17, proposed) The first version lets the agent prepare it with the notes tools and the weather, and refuses any write or approval. The weather counts as an external effect, not a read, so it is allowed through a list in `proactive_tools`. Is that list right, or should the card use only local notes?
+- Should the day card respect a paused agent? (2026-10-17, proposed) The card takes its agent from the templates, not from the agents the person hired, so pausing an agent does not stop it. It could follow the pause, since the person said it should not work.
 
 ## Later
 
