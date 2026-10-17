@@ -74,6 +74,7 @@ class AgentManifest(Strict):
     name: str = Field(min_length=1)
     icon: str = Field(description="One of the contract's icons: what the agent does, as a picture.")
     description: str
+    instructions: str = Field(default="", description="What the agent is told about its job, added after the screen language.")
     version: str = "0.1.0"
     model: str = Field(default="default", description="A name from the model settings, never a vendor's model id.")
     tools: list[str] = Field(default_factory=list, description="Names of the tools the agent has. It has no others.")

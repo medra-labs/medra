@@ -1,0 +1,20 @@
+# Medra services
+
+The backend. For now it runs one agent that answers with a screen, written in OpenUI Lang and streamed to the app.
+
+```
+uv sync
+uv run pytest
+uv run uvicorn medra.server:create_app --factory --port 8000
+```
+
+The key for a model provider goes in the repository's `.env`, as `DEEPSEEK_API_KEY`. Nothing else names DeepSeek:
+`src/medra/settings.py` maps a model name (`default`, `strong`) to a provider and its model, and a `medra.toml` in the
+repository overrides any of it. A new provider that speaks the OpenAI chat format is one more entry.
+
+`POST /chat` takes `{ "message": "...", "agent": "general", "history": [] }` and answers with server-sent events:
+`delta` for each piece of text, `retry` when the screen is discarded for a corrected one, `done` with the whole text,
+`error` if the stream fails. Agents are the manifests in `agents/`.
+
+The reader that finds faults in a screen lives in the clients, so the repair loop runs only when a `check` is given
+to the app. Nothing gives it one yet.

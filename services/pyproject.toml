@@ -6,10 +6,17 @@ requires-python = ">=3.12"
 dependencies = [
   "mcp>=2.3",
   "a2a-sdk>=1.2",
+  "openai>=3.33.0",
+  "fastapi>=0.143.3",
+  "uvicorn[standard]>=0.54.0",
+  "python-dotenv>=1.2.4",
 ]
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = [
+    "httpx>=0.28.1",
+    "pytest>=8",
+]
 
 [build-system]
 requires = ["hatchling"]

@@ -1,0 +1,54 @@
+import json
+from collections.abc import Callable
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
+
+from medra.harness.loop import Check, run_turn
+from medra.harness.manifest import AgentManifest
+from medra.providers.base import Message, ModelProvider
+from medra.providers.openai_compatible import provider_for
+from medra.settings import ROOT, Settings, load_settings
+
+AGENTS = ROOT / "services" / "agents"
+
+
+class ChatRequest(BaseModel):
+    message: str
+    agent: str = "general"
+    history: list[Message] = []
+
+
+def load_agents(folder: Path = AGENTS) -> dict[str, AgentManifest]:
+    agents = [AgentManifest.model_validate_json(f.read_text()) for f in sorted(folder.glob("*.json"))]
+    return {a.id: a for a in agents}
+
+
+def create_app(
+    settings: Settings | None = None,
+    provider_of: Callable[[Settings, str], ModelProvider] = provider_for,
+    check: Check | None = None,
+) -> FastAPI:
+    settings = settings or load_settings()
+    agents = load_agents()
+    app = FastAPI(title="Medra")
+
+    @app.post("/chat")
+    async def chat(request: ChatRequest) -> StreamingResponse:
+        agent = agents.get(request.agent)
+        if agent is None:
+            raise HTTPException(404, f"no agent named {request.agent}")
+        provider = provider_of(settings, settings.models[agent.model].provider)
+
+        async def events():
+            try:
+                async for event in run_turn(agent, settings, provider, request.history, request.message, check):
+                    yield event.sse()
+            except Exception as error:  # a stream that fails says so, rather than going quiet
+                yield f"data: {json.dumps({'type': 'error', 'text': str(error)})}\n\n"
+
+        return StreamingResponse(events(), media_type="text/event-stream")
+
+    return app

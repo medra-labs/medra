@@ -1,0 +1,77 @@
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from medra.harness.loop import run_turn
+from medra.harness.manifest import AgentManifest
+from medra.server import create_app, load_agents
+from medra.settings import Settings
+
+
+class Scripted:
+    """A provider that answers from a list, one answer per call, in small pieces."""
+
+    def __init__(self, *answers: str):
+        self.answers = list(answers)
+        self.calls: list[list[dict[str, str]]] = []
+
+    async def stream(self, messages, *, model, temperature=None):
+        self.calls.append(messages)
+        text = self.answers.pop(0)
+        for i in range(0, len(text), 5):
+            yield text[i : i + 5]
+
+
+def agent() -> AgentManifest:
+    return load_agents()["general"]
+
+
+async def collect(provider, check=None, history=None):
+    return [e async for e in run_turn(agent(), Settings(), provider, history or [], "hi", check)]
+
+
+@pytest.mark.anyio
+async def test_the_screen_streams_in_pieces_and_closes_with_the_whole_text():
+    events = await collect(Scripted('root = Text("Hello")'))
+    assert [e.type for e in events[:-1]] == ["delta"] * (len(events) - 1)
+    assert events[-1].type == "done" and events[-1].text == 'root = Text("Hello")'
+
+
+@pytest.mark.anyio
+async def test_the_prompt_has_the_pieces_and_the_agents_own_words():
+    provider = Scripted("root = Text(\"x\")")
+    await collect(provider)
+    system = provider.calls[0][0]["content"]
+    assert "Component Signatures" in system and agent().instructions in system
+
+
+@pytest.mark.anyio
+async def test_a_screen_with_faults_goes_back_to_the_model_once_corrected_it_stops():
+    provider = Scripted("root = Stat(1)", 'root = Text("ok")')
+    events = await collect(provider, check=lambda t: ["Stat needs a label"] if "Stat" in t else [])
+    assert [e.type for e in events if e.type != "delta"] == ["retry", "done"]
+    assert events[-1].text == 'root = Text("ok")'
+    assert "Stat needs a label" in provider.calls[1][-1]["content"]
+
+
+@pytest.mark.anyio
+async def test_the_repair_has_a_limit_which_is_a_setting():
+    provider = Scripted("bad", "bad", "bad")
+    events = await collect(provider, check=lambda t: ["still wrong"])
+    assert [e.type for e in events if e.type == "retry"] == ["retry", "retry"]
+    assert events[-1].type == "done" and not provider.answers
+
+
+def test_the_endpoint_sends_server_sent_events():
+    app = create_app(provider_of=lambda s, name: Scripted('root = Text("Hello")'))
+    with TestClient(app) as client:
+        response = client.post("/chat", json={"message": "hi"})
+    lines = [json.loads(l[6:]) for l in response.text.splitlines() if l.startswith("data: ")]
+    assert lines[-1] == {"type": "done", "text": 'root = Text("Hello")'}
+    assert response.headers["content-type"].startswith("text/event-stream")
+
+
+def test_an_unknown_agent_is_a_404():
+    app = create_app(provider_of=lambda s, name: Scripted())
+    assert TestClient(app).post("/chat", json={"message": "hi", "agent": "nobody"}).status_code == 404
