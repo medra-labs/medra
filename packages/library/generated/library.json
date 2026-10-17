@@ -11,7 +11,7 @@
     },
     "Stat": {
       "signature": "Stat(label: string, value: string, note?: string, delta?: string)",
-      "description": "One figure with its label, an optional change and a note"
+      "description": "One figure with its label, an optional change and a note. Put the unit inside value (\"6.9 h\")"
     },
     "Badge": {
       "signature": "Badge(text: string, tone?: \"neutral\" | \"ok\" | \"warn\" | \"danger\" | \"local\" | \"remote\")",
@@ -51,7 +51,7 @@
     },
     "Bars": {
       "signature": "Bars(values: number[], label?: string, labels?: string[], highlight?: number, goal?: number, max?: number, unit?: string, scores?: number[])",
-      "description": "Bars over time or categories, with an optional goal and highlighted bar"
+      "description": "Bars over time or categories. Always give a label for every bar. goal is a value on the same scale, highlight the index of the bar that matters"
     },
     "Note": {
       "signature": "Note(title: string, lines: {text: string, changed?: boolean}[])",
@@ -111,7 +111,7 @@
     },
     "Metric": {
       "signature": "Metric(label: string, value: string, values: number[], unit?: string, note?: string, score?: number, labels?: string[], scores?: number[], max?: number, goal?: number, highlight?: number, low?: number)",
-      "description": "A figure with its history: value, unit, a score and the values behind it"
+      "description": "A figure with its history. value is the number only (\"6.9\") and unit goes in unit (\"h\"), never both in value. values and labels are the history behind it"
     },
     "Search": {
       "signature": "Search(text: string)",
@@ -375,7 +375,7 @@
           "value"
         ],
         "additionalProperties": false,
-        "description": "One figure with its label, an optional change and a note"
+        "description": "One figure with its label, an optional change and a note. Put the unit inside value (\"6.9 h\")"
       },
       "Badge": {
         "type": "object",
@@ -937,7 +937,7 @@
           "values"
         ],
         "additionalProperties": false,
-        "description": "Bars over time or categories, with an optional goal and highlighted bar"
+        "description": "Bars over time or categories. Always give a label for every bar. goal is a value on the same scale, highlight the index of the bar that matters"
       },
       "Note": {
         "type": "object",
@@ -1819,7 +1819,7 @@
           "values"
         ],
         "additionalProperties": false,
-        "description": "A figure with its history: value, unit, a score and the values behind it"
+        "description": "A figure with its history. value is the number only (\"6.9\") and unit goes in unit (\"h\"), never both in value. values and labels are the history behind it"
       },
       "Search": {
         "type": "object",
