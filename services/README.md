@@ -26,6 +26,37 @@ A call is allowed, asked or denied by `decide` in `harness/manifest.py`. Asking 
 which is not built, so a tool that would ask does not run and the model is told. The notes are Markdown files in `data/notes`
 (ignored by git). The weather needs no key. The loop streams `status` events with what a tool is doing.
 
+## The day card
+
+An agent can prepare something without being asked. The first case is a card for the start of the day: what the notes
+say about today and, when the plan depends on it, the weather. `src/medra/proactive.py` runs one turn of the agent in
+`proactive_agent` (`planner`) with a standing instruction, `prompts.proactive_day`, and keeps the result in
+`data/proactive/<date>.json` as `{date, agent, screen, created_at, tools_used}`. The file is written to a temporary name
+and renamed, so nobody reads half a card. If the card for a date exists, it is returned and the model is not called.
+
+A proactive run has nobody to answer a question, so it never writes and never asks. It gets only the tools named in
+`proactive_tools` that the agent has, that do not write, and that the agent allows without asking. A call to anything else
+does not run, and the model is told. The run stops after `proactive_max_rounds` tool rounds or `proactive_timeout_seconds`,
+and a run that fails leaves the previous card as it was.
+
+- `GET /proactive/today` returns today's card and prepares it the first time it is asked for.
+- `POST /proactive/refresh` prepares a new one, at most once every `proactive_refresh_seconds`; sooner is a 429 with `Retry-After`.
+- With `proactive_enabled` off, both answer 404. Both need the token when one is set, as `/chat` does.
+- With `proactive_schedule` on, the server also prepares the card every day at `proactive_time` (local time, `HH:MM`).
+  It is off by default because each card is a model call.
+
+| Setting | Default |
+| --- | --- |
+| `proactive_enabled` | `true` |
+| `proactive_agent` | `planner` |
+| `proactive_tools` | `notes_list`, `notes_read`, `notes_search`, `weather_forecast` |
+| `proactive_max_rounds` | `3` |
+| `proactive_timeout_seconds` | `90` |
+| `proactive_dir` | `data/proactive` |
+| `proactive_refresh_seconds` | `60` |
+| `proactive_schedule` | `false` |
+| `proactive_time` | `07:00` |
+
 ## Evals
 
 `uv run python -m evals.run [case name ...]` sends the conversations in `evals/cases.py` to the real model and checks each
