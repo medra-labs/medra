@@ -6,4 +6,8 @@ data class HomeSettings(
   val showApps: Boolean = true,
   /** How many app icons fit in a row. */
   val appColumns: Int = 4,
+  /** How many of the apps live in the dock at the bottom instead of the grid. */
+  val dockSize: Int = 4,
+  /** Fold the dock away while the person is in a conversation. A handle at the bottom brings it back. */
+  val hideDockInConversation: Boolean = true,
 )
