@@ -65,6 +65,12 @@ class PromptTexts(Strict):
         "as in the screen: a name written again replaces the old one, and `name = null` removes it. Write words outside the block "
         "only if the words around the screen must change, and then in one short sentence."
     )
+    proactive_day: str = (
+        "Nobody has asked you anything. Prepare the card the person sees when their day starts, for {date}. "
+        "Read their notes and, if the plan depends on it, the weather. Say what matters today in a few plain lines: "
+        "what is due or open, and what the weather changes. If the notes say nothing about today, say that and stop. "
+        "Do not invent plans, and do not offer to do anything: you can only read, and this card is a single screen."
+    )
 
 
 class Settings(Strict):
@@ -106,6 +112,18 @@ class Settings(Strict):
     max_note_bytes: int = Field(default=200_000, ge=1, description="The most a note may hold, to write and to read.")
     max_tool_result_chars: int = Field(default=20_000, ge=1, description="A tool result longer than this is cut before the model sees it.")
     max_pending_approvals: int = Field(default=16, ge=1, description="How many questions to the person may wait for an answer at once.")
+    proactive_enabled: bool = Field(default=True, description="Whether an agent may prepare the day card when it is asked for (GET /proactive/today).")
+    proactive_agent: str = Field(default="planner", description="The agent that prepares the day card. It must be a shipped template.")
+    proactive_tools: list[str] = Field(
+        default_factory=lambda: ["notes_list", "notes_read", "notes_search", "weather_forecast"],
+        description="The only tools a proactive run may use, and only if the agent has them, they do not write and the agent allows them without asking.",
+    )
+    proactive_max_rounds: int = Field(default=3, ge=0, description="How many times a proactive run may ask for tools before it has to answer.")
+    proactive_timeout_seconds: float = Field(default=90.0, gt=0, description="How long a proactive run may take in all.")
+    proactive_dir: Path = Field(default=ROOT / "data" / "proactive", description="Where the cards are kept, one file per date.")
+    proactive_refresh_seconds: float = Field(default=60.0, ge=0, description="The least time between two forced refreshes (POST /proactive/refresh). 0 means no limit.")
+    proactive_schedule: bool = Field(default=False, description="Whether the server prepares the card by itself every day. Off by default because it spends model calls.")
+    proactive_time: str = Field(default="07:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="The local time of day the scheduler prepares the card, as HH:MM.")
 
 
 def load_settings(path: Path | None = None) -> Settings:

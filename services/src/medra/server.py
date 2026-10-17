@@ -1,6 +1,10 @@
+import asyncio
 import hmac
 import json
 import logging
+import time
+from contextlib import asynccontextmanager
+from datetime import date
 from collections.abc import Callable
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -11,6 +15,7 @@ from medra.harness.agents import AgentBook, AgentError, load_templates
 from medra.harness.approvals import Approvals
 from medra.harness.manifest import AgentState
 from medra.harness.loop import Check, run_turn
+from medra.proactive import ProactiveError, prepare_day_card, run_schedule
 from medra.providers.base import Message, ModelProvider
 from medra.providers.openai_compatible import provider_for
 from medra.settings import Settings, auth_token, load_settings
@@ -55,7 +60,36 @@ def create_app(
     approvals = Approvals(settings.max_pending_approvals)
     token = auth_token(settings)
     running = 0
-    app = FastAPI(title="Medra")
+    proactive_lock = asyncio.Lock()
+    last_refresh: float | None = None
+
+    async def prepare(day: date, fresh: bool = False) -> dict[str, object]:
+        """The day card for [day], made if it is missing. Only one run at a time, so two requests do not pay twice."""
+        agent = book.templates.get(settings.proactive_agent)
+        if agent is None:
+            raise HTTPException(404, f"no agent named {settings.proactive_agent}")
+        async with proactive_lock:
+            provider = provider_of(settings, settings.models[agent.model].provider)
+            try:
+                return await prepare_day_card(settings, agent, provider, day, tools, check, force=fresh)
+            except ProactiveError as error:
+                raise HTTPException(503, str(error)) from error
+            except Exception:
+                log.exception("the day card failed")
+                raise HTTPException(503, settings.prompts.server_error) from None
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        task = None
+        if settings.proactive_enabled and settings.proactive_schedule:
+            task = asyncio.create_task(run_schedule(settings, prepare))
+        try:
+            yield
+        finally:
+            if task:
+                task.cancel()
+
+    app = FastAPI(title="Medra", lifespan=lifespan)
 
     async def authorize(request: Request) -> None:
         """With a shared secret set, a request without it is refused. Without one the server is open, as before."""
@@ -141,5 +175,27 @@ def create_app(
                 running -= 1
 
         return StreamingResponse(events(), media_type="text/event-stream")
+
+    def require_proactive() -> None:
+        if not settings.proactive_enabled:
+            raise HTTPException(404, "the day card is turned off")
+
+    @app.get("/proactive/today", dependencies=[Depends(authorize)])
+    async def proactive_today() -> dict[str, object]:
+        """The card for the start of the person's day. It is prepared the first time it is asked for."""
+        require_proactive()
+        return await prepare(date.today())
+
+    @app.post("/proactive/refresh", dependencies=[Depends(authorize)])
+    async def proactive_refresh() -> dict[str, object]:
+        """Forces a new card for today. Refused when the last forced one was too recent: each costs model calls."""
+        require_proactive()
+        nonlocal last_refresh
+        now = time.monotonic()
+        if last_refresh is not None and now - last_refresh < settings.proactive_refresh_seconds:
+            wait = int(settings.proactive_refresh_seconds - (now - last_refresh)) + 1
+            raise HTTPException(429, "the card was refreshed a moment ago", headers={"Retry-After": str(wait)})
+        last_refresh = now
+        return await prepare(date.today(), fresh=True)
 
     return app
