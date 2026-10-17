@@ -10,6 +10,7 @@ import dev.medra.app.data.OpenUiMapper
 import dev.medra.app.data.OpenUiScreen
 import dev.medra.app.data.ReplySplit
 import dev.medra.app.data.Turn
+import dev.openui.lang.Editing
 import dev.openui.lang.Library
 import dev.openui.lang.Session
 import kotlinx.coroutines.Dispatchers
@@ -54,7 +55,7 @@ class ChatViewModel(
     val history = _turns.value.flatMap { listOf(Turn("user", it.said), Turn("assistant", it.text)) }
     _turns.update { it + ChatTurn(message) }
     running = viewModelScope.launch {
-      val lib = library ?: withContext(Dispatchers.IO) { Library.parse(context.assets.open("openui/library.json").bufferedReader().use { it.readText() }) }.also { library = it }
+      val lib = library()
       var text = ""
       client.chat(message, history).collect { event ->
         when (event) {
@@ -72,8 +73,8 @@ class ChatViewModel(
   private fun show(index: Int, lib: Library, text: String, final: Boolean) {
     val parts = ReplySplit.of(text)
     val screen = parts.code?.let { code ->
-      // A button the person presses sends its message as their next words.
-      val session = Session(lib, onEvent = { if (it.type == "continue_conversation") send(it.humanFriendlyMessage) })
+      // A button the person presses with an action tells the model, and the screen changes where it is.
+      val session = Session(lib, onEvent = { if (it.type == "continue_conversation") interact(index, it.humanFriendlyMessage) })
       session.push(code)
       if (final) session.end()
       sessions[index] = session
@@ -81,6 +82,41 @@ class ChatViewModel(
     } ?: OpenUiScreen(null, emptyList())
     change(index) { it.copy(before = parts.before, screen = screen, after = parts.after) }
   }
+
+  /**
+   * The person acted inside a screen. Nothing is written in the thread: the model is told what they chose, and
+   * the screen of that turn changes where it is, once the model's patch has finished arriving.
+   */
+  fun interact(index: Int, chose: String) {
+    if (_turns.value.any { it.working }) return
+    val turn = _turns.value.getOrNull(index) ?: return
+    val code = ReplySplit.of(turn.text).code ?: return
+    val history = _turns.value.take(index + 1).flatMap { listOf(Turn("user", it.said), Turn("assistant", it.text)) }
+    change(index) { it.copy(working = true, failure = null) }
+    running = viewModelScope.launch {
+      val lib = library()
+      var answer: String? = null
+      client.chat("The person chose: $chose", history, edit = true).collect { event ->
+        when (event) {
+          is AssistantEvent.Done -> answer = event.text
+          is AssistantEvent.Failed -> change(index) { it.copy(failure = event.message) }
+          else -> Unit
+        }
+      }
+      answer?.let { reply ->
+        val patch = ReplySplit.of(reply)
+        val now = _turns.value[index]
+        val merged = patch.code?.let { Editing.merge(code, it, lib) } ?: code
+        val text = listOf(patch.before.ifEmpty { now.before }, "```openui-lang\n$merged\n```", patch.after.ifEmpty { now.after }).filter { it.isNotEmpty() }.joinToString("\n\n")
+        show(index, lib, text, final = true)
+        change(index) { it.copy(text = text) }
+      }
+      change(index) { it.copy(working = false) }
+    }
+  }
+
+  private suspend fun library(): Library =
+    library ?: withContext(Dispatchers.IO) { Library.parse(context.assets.open("openui/library.json").bufferedReader().use { it.readText() }) }.also { library = it }
 
   /** The person pressed a piece of an earlier screen. */
   fun tap(turn: Int, statement: String) { sessions[turn]?.click(statement) }

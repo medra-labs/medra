@@ -32,12 +32,14 @@ data class AgentFace(val id: String, val name: String, val icon: String, val rol
 
 /** Asks the backend and gives back its server-sent events as they arrive. */
 class AssistantClient(private val settings: AssistantSettings = AssistantSettings()) {
-  fun chat(message: String, history: List<Turn>): Flow<AssistantEvent> =
+  /** [edit] says the person acted on a screen, and the assistant should answer with a patch of it. */
+  fun chat(message: String, history: List<Turn>, edit: Boolean = false): Flow<AssistantEvent> =
     flow {
       val body = JsonObject(
         mapOf(
           "message" to JsonPrimitive(message),
           "agent" to JsonPrimitive(settings.agent),
+          "edit" to JsonPrimitive(edit),
           // The phone's language only breaks a tie: the assistant follows the language of each message.
           "locale" to JsonPrimitive(java.util.Locale.getDefault().toLanguageTag()),
           "history" to JsonArray(history.map { JsonObject(mapOf("role" to JsonPrimitive(it.role), "content" to JsonPrimitive(it.content))) }),

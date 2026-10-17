@@ -25,20 +25,14 @@ class Event:
 Check = Callable[[str], list[str]]
 
 
-def system_prompt(agent: AgentManifest, settings: Settings, locale: str | None = None) -> str:
+def system_prompt(agent: AgentManifest, settings: Settings, locale: str | None = None, edit: bool = False) -> str:
+    words = settings.prompts
     if settings.language:
-        language = f"Write every text of the screen in {settings.language}."
+        language = words.fixed_language.format(language=settings.language)
     else:
-        language = (
-            "Write in the language of the person's message, whatever it is. A short or misspelled message, such as a greeting, "
-            "does not change it: keep the language of the earlier messages."
-        )
-        if locale:
-            language += (
-                f" The person's phone is set to {locale}. Use that only when the message could belong to several languages "
-                "and there are no earlier messages. A message that is clearly in another language, such as an English greeting, is answered in that language."
-            )
-    return "\n\n".join(p for p in (settings.library_prompt.read_text().strip(), agent.instructions.strip(), language) if p)
+        language = words.follow_language + (" " + words.phone_language.format(locale=locale) if locale else "")
+    parts = (settings.library_prompt.read_text().strip(), agent.instructions.strip(), language, words.edit if edit else "")
+    return "\n\n".join(p for p in parts if p)
 
 
 async def run_turn(
@@ -49,9 +43,10 @@ async def run_turn(
     message: str,
     check: Check | None = None,
     locale: str | None = None,
+    edit: bool = False,
 ) -> AsyncIterator[Event]:
     ref = settings.models[agent.model]
-    messages: list[Message] = [{"role": "system", "content": system_prompt(agent, settings, locale)}]
+    messages: list[Message] = [{"role": "system", "content": system_prompt(agent, settings, locale, edit)}]
     messages += history[-settings.history_turns * 2 :]
     messages.append({"role": "user", "content": message})
     for attempt in range(settings.repair_attempts + 1):

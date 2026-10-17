@@ -33,6 +33,26 @@ class ModelRef(Strict):
     temperature: float | None = None
 
 
+class PromptTexts(Strict):
+    """The words the harness adds to a prompt, so they can be changed without touching code."""
+
+    follow_language: str = (
+        "Write in the language of the person's message, whatever it is. A short or misspelled message, such as a greeting, "
+        "does not change it: keep the language of the earlier messages."
+    )
+    phone_language: str = (
+        "The person's phone is set to {locale}. Use that only when the message could belong to several languages "
+        "and there are no earlier messages. A message that is clearly in another language, such as an English greeting, is answered in that language."
+    )
+    fixed_language: str = "Write every text of the screen in {language}."
+    edit: str = (
+        "The person has acted on the screen above, and their message says what they chose. Do not write the screen again. "
+        "Answer with one fenced openui-lang block that holds only the statements that change or are new, with the same names "
+        "as in the screen: a name written again replaces the old one, and `name = null` removes it. Write words outside the block "
+        "only if the words around the screen must change."
+    )
+
+
 class Settings(Strict):
     providers: dict[str, Provider] = Field(
         default_factory=lambda: {"deepseek": Provider(base_url="https://api.deepseek.com", api_key_env="DEEPSEEK_API_KEY")}
@@ -47,6 +67,7 @@ class Settings(Strict):
         default=None,
         description="The language every text is written in. Unset, the model follows the person, and a short or misspelled message does not change it.",
     )
+    prompts: PromptTexts = Field(default_factory=PromptTexts)
     library_prompt: Path = ROOT / "packages/library/generated/prompt.txt"
     repair_attempts: int = Field(default=2, ge=0, description="How many times the model is asked to correct a screen the reader found faults in.")
     history_turns: int = Field(default=20, ge=1, description="How many earlier turns are sent with a new message.")

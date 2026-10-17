@@ -96,3 +96,12 @@ def test_a_client_can_read_an_agents_face_but_not_its_instructions():
     app = create_app(provider_of=lambda s, name: Scripted())
     body = TestClient(app).get("/agents/general").json()
     assert body == {"id": "general", "name": "Medra", "icon": "sparkles", "role": "General agent"}
+
+
+@pytest.mark.anyio
+async def test_an_edit_asks_for_a_patch_and_a_new_reply_does_not():
+    plain, patch = Scripted("x"), Scripted("x")
+    [e async for e in run_turn(agent(), Settings(), plain, [], "hi")]
+    [e async for e in run_turn(agent(), Settings(), patch, [], "The person chose: B", edit=True)]
+    assert "only the statements that change" not in plain.calls[0][0]["content"]
+    assert "only the statements that change" in patch.calls[0][0]["content"]
