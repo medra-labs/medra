@@ -13,11 +13,17 @@ from evals.cases_extra import CASES_EXTRA
 from medra.harness.loop import run_turn
 from medra.providers.openai_compatible import provider_for
 from medra.server import load_agents
-from medra.settings import ROOT, load_settings
+from medra.settings import ROOT, load_settings as _load_settings
 from medra.tools.catalogue import build_tools
 
 FENCE = re.compile(r"```[^\n]*\n(.*?)(?:```|\Z)", re.DOTALL)
 LIBRARY = ROOT / "packages" / "library"
+# The cases read invented notes that ship with the evals, never the person's own.
+NOTES = ROOT / "services" / "evals" / "notes"
+
+
+def load_settings():
+    return _load_settings().model_copy(update={"notes_dir": NOTES})
 
 
 def read_screen(code: str) -> dict:

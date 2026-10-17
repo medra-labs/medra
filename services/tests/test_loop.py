@@ -109,8 +109,8 @@ async def test_an_edit_asks_for_a_patch_and_a_new_reply_does_not():
     plain, patch = Scripted("x"), Scripted("x")
     [e async for e in run_turn(agent(), Settings(), plain, [], "hi")]
     [e async for e in run_turn(agent(), Settings(), patch, [], "The person chose: B", edit=True)]
-    assert "only the statements that change" not in plain.calls[0][0]["content"]
-    assert "only the statements that change" in patch.calls[0][0]["content"]
+    assert "has acted on the screen above" not in plain.calls[0][0]["content"]
+    assert "has acted on the screen above" in patch.calls[0][0]["content"]
 
 
 def test_only_the_latest_screens_travel_in_full():

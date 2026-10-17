@@ -2,6 +2,8 @@
 
 from typing import Any
 
+import asyncio
+
 import httpx
 
 from medra.harness.manifest import Effect
@@ -11,27 +13,38 @@ GEOCODING = "https://geocoding-api.open-meteo.com/v1/search"
 FORECAST = "https://api.open-meteo.com/v1/forecast"
 
 
+async def get(http: httpx.AsyncClient, url: str, params: dict[str, Any], attempts: int = 3) -> httpx.Response:
+    """A GET that tries again a couple of times when the free service is busy (429 or a server error)."""
+    for attempt in range(attempts):
+        response = await http.get(url, params=params)
+        if response.status_code < 500 and response.status_code != 429:
+            return response
+        if attempt + 1 < attempts:
+            await asyncio.sleep(0.5 * (attempt + 1))
+    return response
+
+
 def weather_tools(timeout: float = 10.0, transport: httpx.AsyncBaseTransport | None = None) -> list[ToolEntry]:
     async def forecast(args: dict[str, Any]) -> str:
         async with httpx.AsyncClient(timeout=timeout, transport=transport) as http:
-            first = await http.get(GEOCODING, params={"name": args["place"], "count": 1})
+            first = await get(http, GEOCODING, {"name": args["place"], "count": 5})
             first.raise_for_status()
             found = first.json().get("results")
             if not found:
                 return f"No place called {args['place']} was found."
-            place = found[0]
-            second = (
-                await http.get(
-                    FORECAST,
-                    params={
-                        "latitude": place["latitude"],
-                        "longitude": place["longitude"],
-                        "hourly": "temperature_2m,precipitation_probability",
-                        "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum",
-                        "timezone": "auto",
-                        "forecast_days": 2,
-                    },
-                )
+            # The most populated match: "Lisboa" is the capital of Portugal, not a village elsewhere.
+            place = max(found, key=lambda p: p.get("population") or 0)
+            second = await get(
+                http,
+                FORECAST,
+                {
+                    "latitude": place["latitude"],
+                    "longitude": place["longitude"],
+                    "hourly": "temperature_2m,precipitation_probability",
+                    "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum",
+                    "timezone": "auto",
+                    "forecast_days": 2,
+                },
             )
             second.raise_for_status()
             data = second.json()

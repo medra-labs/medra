@@ -10,7 +10,8 @@ const types = (Piece as unknown as { def: { getter: () => { options: { shape: { 
 describe("the library", () => {
   it("has a component for every piece of the contract", () => {
     const names = Object.keys(spec.components).map((n) => n.toLowerCase());
-    expect(types.filter((t) => !names.includes(t))).toEqual([]);
+    // Photos and maps are left out on purpose: the model is not given the collection of names.
+    expect(types.filter((t) => !names.includes(t) && !["photo", "map"].includes(t))).toEqual([]);
   });
 
   it("names no step index: scenes jump with actions instead", () => {

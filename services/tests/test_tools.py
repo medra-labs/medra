@@ -155,3 +155,19 @@ async def test_a_no_or_silence_means_the_tool_does_not_run(tmp_path):
     assert not (tmp_path / "gym.md").exists()
     assert "chose not to allow" in provider.calls[1][-1]["content"]
     assert approvals.answer("ask1", True) is False
+
+
+@pytest.mark.anyio
+async def test_a_busy_weather_service_is_tried_again_and_the_biggest_place_wins():
+    calls = {"forecast": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "geocoding" in request.url.host:
+            return httpx.Response(200, json={"results": [{"name": "Lisboa", "country_code": "MZ", "latitude": -1, "longitude": 1, "population": 500}, {"name": "Lisbon", "country_code": "PT", "latitude": 38.7, "longitude": -9.1, "population": 500000}]})
+        calls["forecast"] += 1
+        if calls["forecast"] == 1:
+            return httpx.Response(503)
+        return httpx.Response(200, json={"daily": {"time": ["2026-10-17"], "temperature_2m_min": [12], "temperature_2m_max": [20], "precipitation_sum": [0.0]}, "hourly": {"time": ["2026-10-17T12:00"], "temperature_2m": [19], "precipitation_probability": [5]}})
+
+    out = await weather_tools(transport=httpx.MockTransport(handler))[0].run({"place": "Lisboa"})
+    assert "Lisbon, PT" in out and calls["forecast"] == 2

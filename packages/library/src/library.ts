@@ -19,10 +19,15 @@ function strip(s: z.ZodType): z.ZodType {
     const out = z.array(strip(d.element!));
     return d.checks?.length ? out.check(...(d.checks as Parameters<typeof out.check>)) : out;
   }
-  if (d.type === "object") return z.object(Object.fromEntries(Object.entries(d.shape!).filter(([k, v]) => !isStepIndex(k, v)).map(([k, v]) => [k, strip(v)])));
+  if (d.type === "object") return z.object(Object.fromEntries(Object.entries(d.shape!).filter(([k, v]) => !hiddenProps.has(k) && !isStepIndex(k, v)).map(([k, v]) => [k, strip(v)])));
   if (d.type === "union") return s; // the form fields: a discriminated union with no `to` inside
   return s;
 }
+
+// Photos and maps are named from a collection the app keeps, and the model is not given that list, so it would
+// invent names. They stay out of what the model can write until the collection is part of the prompt.
+const hiddenPieces = new Set(["photo", "map"]);
+const hiddenProps = new Set(["photo"]);
 
 const isOptional = (s: z.ZodType) => def(s).type === "optional";
 // A step index is an optional integer. The timeline's `to` is a time and stays.
@@ -38,8 +43,8 @@ const options = (Piece as unknown as { def: { getter: () => { options: z.ZodObje
 
 for (const o of options) {
   const type = (def(o.shape.type) as unknown as { values: string[] }).values[0]!;
-  if (type === "card" || type === "group") continue;
-  const entries = Object.entries(o.shape).filter(([k, v]) => k !== "type" && k !== "id" && !isStepIndex(k, v));
+  if (type === "card" || type === "group" || hiddenPieces.has(type)) continue;
+  const entries = Object.entries(o.shape).filter(([k, v]) => k !== "type" && k !== "id" && !hiddenProps.has(k) && !isStepIndex(k, v));
   const shape: Record<string, z.ZodType> = {};
   const required = entries.filter(([, v]) => !isOptional(v));
   const optional = entries.filter(([, v]) => isOptional(v));

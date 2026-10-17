@@ -26,7 +26,7 @@
       "description": "A labelled bar; value from 0 to 1"
     },
     "Row": {
-      "signature": "Row(title: string, action?: ActionExpression, text?: string, meta?: string, tone?: \"neutral\" | \"ok\" | \"warn\" | \"danger\" | \"local\" | \"remote\", app?: \"whatsapp\" | \"gmail\" | \"calendar\" | \"maps\" | \"moodle\" | \"telegram\", icon?: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\", photo?: string)",
+      "signature": "Row(title: string, action?: ActionExpression, text?: string, meta?: string, tone?: \"neutral\" | \"ok\" | \"warn\" | \"danger\" | \"local\" | \"remote\", app?: \"whatsapp\" | \"gmail\" | \"calendar\" | \"maps\" | \"moodle\" | \"telegram\", icon?: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\")",
       "description": "A line with a title, optional detail and time, and the app or icon it comes from"
     },
     "Callout": {
@@ -70,7 +70,7 @@
       "description": "Two or more tabs; one is selected"
     },
     "Carousel": {
-      "signature": "Carousel(items: {title: string, text?: string, meta?: string, icon?: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\", photo?: string, selected?: boolean}[], variant?: \"poster\" | \"tiles\" | \"list\" | \"versus\")",
+      "signature": "Carousel(items: {title: string, text?: string, meta?: string, icon?: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\", selected?: boolean}[], variant?: \"poster\" | \"tiles\" | \"list\" | \"versus\")",
       "description": "Items to browse sideways, as posters, tiles, a list or a versus"
     },
     "Checklist": {
@@ -100,10 +100,6 @@
     "Route": {
       "signature": "Route(hops: {label: string, detail: string, where: \"local\" | \"remote\"}[])",
       "description": "Where each step ran, on the phone (local) or hosted (remote)"
-    },
-    "Photo": {
-      "signature": "Photo(name: string, alt?: string, ratio?: \"wide\" | \"square\" | \"cover\", title?: string, sub?: string)",
-      "description": "A named photo from the app's collection. Never a link"
     },
     "Meter": {
       "signature": "Meter(rows: {label: string, max: number, items: {name: string, value: number, text: string, score?: number}[]}[])",
@@ -137,20 +133,16 @@
       "signature": "Slots(items: {label: string, taken?: boolean}[], selected?: number)",
       "description": "Time slots, some already taken"
     },
-    "Map": {
-      "signature": "Map(image: string, pins: {x: number, y: number, label: string}[], selected?: number, title?: string, sub?: string)",
-      "description": "A named map with pins placed in percent from the top left"
-    },
     "Card": {
-      "signature": "Card(children: (Text | Heading | Stat | Badge | Button | Progress | Row | Callout | Choice | Chat | Hero | Timeline | Bars | Note | Table | Line | Tabs | Carousel | Checklist | Compare | Form | Ask | Chips | Profile | Route | Photo | Meter | Metric | Search | Threads | Ring | Scale | Days | Slots | Map | Group)[], title?: string, app?: \"whatsapp\" | \"gmail\" | \"calendar\" | \"maps\" | \"moodle\" | \"telegram\")",
+      "signature": "Card(children: (Text | Heading | Stat | Badge | Button | Progress | Row | Callout | Choice | Chat | Hero | Timeline | Bars | Note | Table | Line | Tabs | Carousel | Checklist | Compare | Form | Ask | Chips | Profile | Route | Meter | Metric | Search | Threads | Ring | Scale | Days | Slots | Group)[], title?: string, app?: \"whatsapp\" | \"gmail\" | \"calendar\" | \"maps\" | \"moodle\" | \"telegram\")",
       "description": "A titled container; the app it comes from can be shown in its corner"
     },
     "Group": {
-      "signature": "Group(children: (Text | Heading | Stat | Badge | Button | Progress | Row | Callout | Choice | Chat | Hero | Timeline | Bars | Note | Table | Line | Tabs | Carousel | Checklist | Compare | Form | Ask | Chips | Profile | Route | Photo | Meter | Metric | Search | Threads | Ring | Scale | Days | Slots | Map)[], layout?: \"column\" | \"row\")",
+      "signature": "Group(children: (Text | Heading | Stat | Badge | Button | Progress | Row | Callout | Choice | Chat | Hero | Timeline | Bars | Note | Table | Line | Tabs | Carousel | Checklist | Compare | Form | Ask | Chips | Profile | Route | Meter | Metric | Search | Threads | Ring | Scale | Days | Slots)[], layout?: \"column\" | \"row\")",
       "description": "Puts pieces side by side or one under another"
     },
     "Reply": {
-      "signature": "Reply(children: (Text | Heading | Stat | Badge | Button | Progress | Row | Callout | Choice | Chat | Hero | Timeline | Bars | Note | Table | Line | Tabs | Carousel | Checklist | Compare | Form | Ask | Chips | Profile | Route | Photo | Meter | Metric | Search | Threads | Ring | Scale | Days | Slots | Map | Card | Group)[])",
+      "signature": "Reply(children: (Text | Heading | Stat | Badge | Button | Progress | Row | Callout | Choice | Chat | Hero | Timeline | Bars | Note | Table | Line | Tabs | Carousel | Checklist | Compare | Form | Ask | Chips | Profile | Route | Meter | Metric | Search | Threads | Ring | Scale | Days | Slots | Card | Group)[])",
       "description": "The whole answer: plain texts and screens one after another, with no frame"
     }
   },
@@ -233,9 +225,6 @@
       "Route": {
         "$ref": "#/$defs/Route"
       },
-      "Photo": {
-        "$ref": "#/$defs/Photo"
-      },
       "Meter": {
         "$ref": "#/$defs/Meter"
       },
@@ -259,9 +248,6 @@
       },
       "Slots": {
         "$ref": "#/$defs/Slots"
-      },
-      "Map": {
-        "$ref": "#/$defs/Map"
       },
       "Card": {
         "$ref": "#/$defs/Card"
@@ -299,7 +285,6 @@
       "Chips",
       "Profile",
       "Route",
-      "Photo",
       "Meter",
       "Metric",
       "Search",
@@ -308,7 +293,6 @@
       "Scale",
       "Days",
       "Slots",
-      "Map",
       "Card",
       "Group",
       "Reply"
@@ -593,9 +577,6 @@
               "graduation-cap",
               "search"
             ]
-          },
-          "photo": {
-            "type": "string"
           }
         },
         "required": [
@@ -1136,9 +1117,6 @@
                     "search"
                   ]
                 },
-                "photo": {
-                  "type": "string"
-                },
                 "selected": {
                   "type": "boolean"
                 }
@@ -1667,37 +1645,6 @@
         "additionalProperties": false,
         "description": "Where each step ran, on the phone (local) or hosted (remote)"
       },
-      "Photo": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1
-          },
-          "alt": {
-            "type": "string"
-          },
-          "ratio": {
-            "type": "string",
-            "enum": [
-              "wide",
-              "square",
-              "cover"
-            ]
-          },
-          "title": {
-            "type": "string"
-          },
-          "sub": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "additionalProperties": false,
-        "description": "A named photo from the app's collection. Never a link"
-      },
       "Meter": {
         "type": "object",
         "properties": {
@@ -2064,60 +2011,6 @@
         "additionalProperties": false,
         "description": "Time slots, some already taken"
       },
-      "Map": {
-        "type": "object",
-        "properties": {
-          "image": {
-            "type": "string",
-            "minLength": 1
-          },
-          "pins": {
-            "minItems": 1,
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "x": {
-                  "type": "number",
-                  "minimum": 0,
-                  "maximum": 100
-                },
-                "y": {
-                  "type": "number",
-                  "minimum": 0,
-                  "maximum": 100
-                },
-                "label": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "x",
-                "y",
-                "label"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "selected": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          },
-          "title": {
-            "type": "string"
-          },
-          "sub": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "image",
-          "pins"
-        ],
-        "additionalProperties": false,
-        "description": "A named map with pins placed in percent from the top left"
-      },
       "Card": {
         "type": "object",
         "properties": {
@@ -2201,9 +2094,6 @@
                   "$ref": "#/$defs/Route"
                 },
                 {
-                  "$ref": "#/$defs/Photo"
-                },
-                {
                   "$ref": "#/$defs/Meter"
                 },
                 {
@@ -2226,9 +2116,6 @@
                 },
                 {
                   "$ref": "#/$defs/Slots"
-                },
-                {
-                  "$ref": "#/$defs/Map"
                 },
                 {
                   "$ref": "#/$defs/Group"
@@ -2340,9 +2227,6 @@
                   "$ref": "#/$defs/Route"
                 },
                 {
-                  "$ref": "#/$defs/Photo"
-                },
-                {
                   "$ref": "#/$defs/Meter"
                 },
                 {
@@ -2365,9 +2249,6 @@
                 },
                 {
                   "$ref": "#/$defs/Slots"
-                },
-                {
-                  "$ref": "#/$defs/Map"
                 }
               ]
             }
@@ -2469,9 +2350,6 @@
                   "$ref": "#/$defs/Route"
                 },
                 {
-                  "$ref": "#/$defs/Photo"
-                },
-                {
                   "$ref": "#/$defs/Meter"
                 },
                 {
@@ -2494,9 +2372,6 @@
                 },
                 {
                   "$ref": "#/$defs/Slots"
-                },
-                {
-                  "$ref": "#/$defs/Map"
                 },
                 {
                   "$ref": "#/$defs/Card"
