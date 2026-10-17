@@ -1,6 +1,7 @@
 """One turn of an agent: the model writes a screen as a stream, and a screen the reader finds faults in is sent back."""
 
 import json
+import re
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from typing import Literal
@@ -25,6 +26,23 @@ class Event:
 Check = Callable[[str], list[str]]
 
 
+FENCE = re.compile(r"```[^\n]*\n.*?(```|\Z)", re.DOTALL)
+
+
+def trim_screens(history: list[Message], settings: Settings) -> list[Message]:
+    """Older screens become a marker. The model sees only the latest ones in full, so it does not copy them into new answers."""
+    keep = settings.keep_screens
+    seen = 0
+    out: list[Message] = []
+    for message in reversed(history):
+        if message["role"] == "assistant" and FENCE.search(message["content"]):
+            seen += 1
+            if seen > keep:
+                message = {**message, "content": FENCE.sub(settings.prompts.screen_marker, message["content"])}
+        out.append(message)
+    return out[::-1]
+
+
 def system_prompt(agent: AgentManifest, settings: Settings, locale: str | None = None, edit: bool = False) -> str:
     words = settings.prompts
     if settings.language:
@@ -47,7 +65,7 @@ async def run_turn(
 ) -> AsyncIterator[Event]:
     ref = settings.models[agent.model]
     messages: list[Message] = [{"role": "system", "content": system_prompt(agent, settings, locale, edit)}]
-    messages += history[-settings.history_turns * 2 :]
+    messages += trim_screens(history[-settings.history_turns * 2 :], settings)
     messages.append({"role": "user", "content": message})
     for attempt in range(settings.repair_attempts + 1):
         text = ""

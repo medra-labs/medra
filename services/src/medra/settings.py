@@ -45,11 +45,12 @@ class PromptTexts(Strict):
         "and there are no earlier messages. A message that is clearly in another language, such as an English greeting, is answered in that language."
     )
     fixed_language: str = "Write every text of the screen in {language}."
+    screen_marker: str = "[a screen was shown here]"
     edit: str = (
         "The person has acted on the screen above, and their message says what they chose. Do not write the screen again. "
         "Answer with one fenced openui-lang block that holds only the statements that change or are new, with the same names "
         "as in the screen: a name written again replaces the old one, and `name = null` removes it. Write words outside the block "
-        "only if the words around the screen must change."
+        "only if the words around the screen must change, and then in one short sentence."
     )
 
 
@@ -70,6 +71,7 @@ class Settings(Strict):
     prompts: PromptTexts = Field(default_factory=PromptTexts)
     library_prompt: Path = ROOT / "packages/library/generated/prompt.txt"
     repair_attempts: int = Field(default=2, ge=0, description="How many times the model is asked to correct a screen the reader found faults in.")
+    keep_screens: int = Field(default=1, ge=0, description="How many of the latest screens in the history are sent in full. Older ones become a marker, so the model does not copy them.")
     history_turns: int = Field(default=20, ge=1, description="How many earlier turns are sent with a new message.")
 
 

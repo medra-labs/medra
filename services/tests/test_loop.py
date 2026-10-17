@@ -105,3 +105,14 @@ async def test_an_edit_asks_for_a_patch_and_a_new_reply_does_not():
     [e async for e in run_turn(agent(), Settings(), patch, [], "The person chose: B", edit=True)]
     assert "only the statements that change" not in plain.calls[0][0]["content"]
     assert "only the statements that change" in patch.calls[0][0]["content"]
+
+
+def test_only_the_latest_screens_travel_in_full():
+    from medra.harness.loop import trim_screens
+
+    fence = "Here.\n\n```openui-lang\nroot = Reply([a])\n```\n\nDone."
+    history = [{"role": "user", "content": "a"}, {"role": "assistant", "content": fence}, {"role": "user", "content": "b"}, {"role": "assistant", "content": fence}]
+    kept = trim_screens(history, Settings())
+    assert "[a screen was shown here]" in kept[1]["content"] and "Here." in kept[1]["content"] and "Done." in kept[1]["content"]
+    assert "root = Reply" not in kept[1]["content"] and "root = Reply" in kept[3]["content"]
+    assert "root = Reply" in trim_screens(history, Settings(keep_screens=2))[1]["content"]
