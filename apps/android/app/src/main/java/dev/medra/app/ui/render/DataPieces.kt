@@ -2,7 +2,6 @@ package dev.medra.app.ui.render
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.medra.app.contract.Piece
+import dev.medra.app.ui.motion.pressTone
 
 private fun minutes(t: String): Int = t.substringBefore(':').toInt() * 60 + t.substringAfter(':').toInt()
 
@@ -203,7 +203,7 @@ fun PieceDays(p: Piece.Days) {
       val on = i == picked
       val tint = if (d.free == 0) colors.surfaceContainer else scaleColor(d.free.toDouble() / max).copy(alpha = 0.26f).compositeOver(colors.surfaceContainer)
       Column(
-        Modifier.weight(1f).background(if (on) colors.primary else tint, RoundedCornerShape(14.dp)).clickable(enabled = d.free > 0) { picked = i; d.to?.let(go) ?: say?.invoke("${d.label} ${d.day}") }.padding(vertical = 8.dp),
+        Modifier.weight(1f).background(if (on) colors.primary else tint, RoundedCornerShape(14.dp)).pressTone(RoundedCornerShape(14.dp), enabled = d.free > 0) { picked = i; d.to?.let(go) ?: say?.invoke("${d.label} ${d.day}") }.padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
         Text(d.label, style = MaterialTheme.typography.labelSmall, color = if (on) colors.onPrimary else colors.onSurfaceVariant)
@@ -227,7 +227,7 @@ fun PieceSlots(p: Piece.Slots) {
           val on = i == picked
           Text(
             s.label,
-            Modifier.weight(1f).background(if (on) colors.primary else colors.surfaceContainer, RoundedCornerShape(14.dp)).clickable(enabled = s.taken != true) { picked = i; s.to?.let(go) ?: say?.invoke(s.label) }.padding(vertical = 11.dp),
+            Modifier.weight(1f).background(if (on) colors.primary else colors.surfaceContainer, RoundedCornerShape(14.dp)).pressTone(RoundedCornerShape(14.dp), enabled = s.taken != true) { picked = i; s.to?.let(go) ?: say?.invoke(s.label) }.padding(vertical = 11.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = if (on) colors.onPrimary else colors.onSurface.copy(alpha = if (s.taken == true) 0.35f else 1f),
             textAlign = TextAlign.Center,

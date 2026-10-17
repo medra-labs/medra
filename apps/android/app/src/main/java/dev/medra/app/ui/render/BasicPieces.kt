@@ -1,7 +1,6 @@
 package dev.medra.app.ui.render
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +34,9 @@ import androidx.compose.foundation.Image
 import dev.medra.app.contract.ButtonKind
 import dev.medra.app.contract.Piece
 import dev.medra.app.contract.Tone
+import dev.medra.app.ui.motion.goFrom
+import dev.medra.app.ui.motion.opensFrom
+import dev.medra.app.ui.motion.pressTone
 
 /** A surface a tone off the page, the way depth is made: no line, no shadow. */
 @Composable
@@ -92,6 +94,7 @@ fun PieceButton(p: Piece.Button) {
   val go = LocalGo.current
   val tap = LocalTap.current
   val say = LocalSay.current
+  val from = goFrom(go)
   val colors = MaterialTheme.colorScheme
   val solid = p.kind != ButtonKind.Soft
   Text(
@@ -100,7 +103,8 @@ fun PieceButton(p: Piece.Button) {
     color = if (solid) colors.onPrimary else colors.onSurface,
     modifier =
       Modifier.background(if (solid) colors.primary else colors.surfaceContainer, CircleShape)
-        .clickable(enabled = p.to != null || p.id != null || say != null) { p.to?.let(go) ?: p.id?.let(tap) ?: say?.invoke(p.label) }
+        .opensFrom("button:${p.id ?: p.label}", 24.dp)
+        .pressTone(CircleShape, enabled = p.to != null || p.id != null || say != null) { p.to?.let { from("button:${p.id ?: p.label}", it) } ?: p.id?.let(tap) ?: say?.invoke(p.label) }
         .padding(horizontal = 18.dp, vertical = 11.dp),
   )
 }
@@ -121,9 +125,12 @@ fun PieceRow(p: Piece.Row) {
   val go = LocalGo.current
   val tap = LocalTap.current
   val say = LocalSay.current
+  val from = goFrom(go)
   val colors = MaterialTheme.colorScheme
   Row(
-    Modifier.fillMaxWidth().clickable(enabled = p.to != null || p.id != null || say != null) { p.to?.let(go) ?: p.id?.let(tap) ?: say?.invoke(p.title) }.padding(vertical = 8.dp),
+    Modifier.fillMaxWidth().opensFrom("row:${p.id ?: p.title}", 12.dp)
+      .pressTone(RoundedCornerShape(12.dp), enabled = p.to != null || p.id != null || say != null) { p.to?.let { from("row:${p.id ?: p.title}", it) } ?: p.id?.let(tap) ?: say?.invoke(p.title) }
+      .padding(vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
@@ -170,7 +177,7 @@ fun Pills(options: List<Pair<String, Int?>>, selected: Int?) {
         label,
         style = MaterialTheme.typography.labelLarge,
         color = if (on) colors.onPrimary else colors.onSurface,
-        modifier = Modifier.background(if (on) colors.primary else colors.surfaceContainer, CircleShape).clickable { picked = i; to?.let(go) ?: say?.invoke(label) }.padding(horizontal = 16.dp, vertical = 9.dp),
+        modifier = Modifier.background(if (on) colors.primary else colors.surfaceContainer, CircleShape).pressTone(CircleShape) { picked = i; to?.let(go) ?: say?.invoke(label) }.padding(horizontal = 16.dp, vertical = 9.dp),
       )
     }
   }
