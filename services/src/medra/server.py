@@ -1,8 +1,10 @@
+import hmac
 import json
+import logging
 from collections.abc import Callable
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
@@ -11,11 +13,12 @@ from medra.harness.loop import Check, run_turn
 from medra.harness.manifest import AgentManifest
 from medra.providers.base import Message, ModelProvider
 from medra.providers.openai_compatible import provider_for
-from medra.settings import ROOT, Settings, load_settings
+from medra.settings import ROOT, Settings, auth_token, load_settings
 from medra.tools.catalogue import build_tools
 from medra.tools.registry import ToolEntry
 
 AGENTS = ROOT / "services" / "agents"
+log = logging.getLogger("medra")
 
 
 class ApproveRequest(BaseModel):
@@ -46,10 +49,30 @@ def create_app(
     settings = settings or load_settings()
     agents = load_agents()
     tools = build_tools(settings) if tools is None else tools
-    approvals = Approvals()
+    approvals = Approvals(settings.max_pending_approvals)
+    token = auth_token(settings)
+    running = 0
     app = FastAPI(title="Medra")
 
-    @app.get("/agents/{agent_id}")
+    async def authorize(request: Request) -> None:
+        """With a shared secret set, a request without it is refused. Without one the server is open, as before."""
+        if token is None:
+            return
+        given = request.headers.get("authorization", "")
+        scheme, _, value = given.partition(" ")
+        if scheme.lower() != "bearer" or not hmac.compare_digest(value.encode(), token.encode()):
+            raise HTTPException(401, "missing or wrong token", headers={"WWW-Authenticate": "Bearer"})
+
+    def check_size(request: ChatRequest) -> None:
+        history_chars = sum(len(m.get("content") or "") for m in request.history)
+        if (
+            len(request.message) > settings.max_message_chars
+            or len(request.history) > settings.max_history_messages
+            or history_chars > settings.max_history_chars
+        ):
+            raise HTTPException(413, "the request is too large")
+
+    @app.get("/agents/{agent_id}", dependencies=[Depends(authorize)])
     async def agent_card(agent_id: str) -> dict[str, str]:
         """What a client shows of an agent: its name, icon and role. Never its instructions."""
         agent = agents.get(agent_id)
@@ -57,24 +80,33 @@ def create_app(
             raise HTTPException(404, f"no agent named {agent_id}")
         return {"id": agent.id, "name": agent.name, "icon": agent.icon, "role": agent.role}
 
-    @app.post("/approve")
+    @app.post("/approve", dependencies=[Depends(authorize)])
     async def approve(request: ApproveRequest) -> dict[str, bool]:
         """The person's answer to a question a turn is waiting on."""
         return {"accepted": approvals.answer(request.id, request.allow)}
 
-    @app.post("/chat")
+    @app.post("/chat", dependencies=[Depends(authorize)])
     async def chat(request: ChatRequest) -> StreamingResponse:
         agent = agents.get(request.agent)
         if agent is None:
             raise HTTPException(404, f"no agent named {request.agent}")
+        check_size(request)
+        nonlocal running
+        if settings.max_concurrent_turns and running >= settings.max_concurrent_turns:
+            raise HTTPException(429, "too many conversations at once")
         provider = provider_of(settings, settings.models[agent.model].provider)
+        running += 1
 
         async def events():
+            nonlocal running
             try:
                 async for event in run_turn(agent, settings, provider, request.history, request.message, check, request.locale, request.edit, tools, approvals):
                     yield event.sse()
-            except Exception as error:  # a stream that fails says so, rather than going quiet
-                yield f"data: {json.dumps({'type': 'error', 'text': str(error)})}\n\n"
+            except Exception:  # a stream that fails says so, rather than going quiet; the cause stays in the log
+                log.exception("a turn failed")
+                yield f"data: {json.dumps({'type': 'error', 'text': settings.prompts.server_error})}\n\n"
+            finally:
+                running -= 1
 
         return StreamingResponse(events(), media_type="text/event-stream")
 

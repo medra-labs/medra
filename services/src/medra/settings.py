@@ -56,7 +56,8 @@ class PromptTexts(Strict):
         "(\"Vale, no lo apunto\") and do not call it an error or a denied permission. Do not ask again unless they bring it up."
     )
     tool_bad_arguments: str = "The arguments for {name} were not valid: {error}. Call it again with valid ones."
-    tool_failed: str = "{name} failed: {error}. Tell the person it did not work, and answer without it."
+    tool_failed: str = "{name} failed ({error}). Tell the person it did not work, and answer without it."
+    server_error: str = "Something went wrong on the server. Try again in a moment."
     screen_marker: str = "[a screen was shown here]"
     edit: str = (
         "The person has acted on the screen above, and their message says what they chose. Do not write the screen again. "
@@ -88,12 +89,30 @@ class Settings(Strict):
     repair_attempts: int = Field(default=2, ge=0, description="How many times the model is asked to correct a screen the reader found faults in.")
     keep_screens: int = Field(default=1, ge=0, description="How many of the latest screens in the history are sent in full. Older ones become a marker, so the model does not copy them.")
     history_turns: int = Field(default=20, ge=1, description="How many earlier turns are sent with a new message.")
+    auth_token: str | None = Field(
+        default=None,
+        description="A shared secret. When set (or when the variable named by auth_token_env is), every request must send it as `Authorization: Bearer <token>`. Unset, the server is open.",
+    )
+    auth_token_env: str = Field(default="MEDRA_AUTH_TOKEN", description="The variable that holds the shared secret, read from the environment or from `.env`, so it need not live in medra.toml.")
+    max_message_chars: int = Field(default=20_000, ge=1, description="The longest message a request may carry.")
+    max_history_messages: int = Field(default=400, ge=0, description="How many earlier messages a request may carry. More is refused, not cut.")
+    max_history_chars: int = Field(default=400_000, ge=0, description="The most text all earlier messages of a request may hold together.")
+    max_concurrent_turns: int = Field(default=8, ge=0, description="How many turns may run at once. 0 means no limit. Over it, a request is refused with 429.")
+    provider_timeout_seconds: float = Field(default=60.0, gt=0, description="How long a call to a model provider may wait for a reply before it fails.")
+    tool_timeout_seconds: float = Field(default=10.0, gt=0, description="How long a tool that reaches the web may wait.")
+    max_note_bytes: int = Field(default=200_000, ge=1, description="The most a note may hold, to write and to read.")
+    max_tool_result_chars: int = Field(default=20_000, ge=1, description="A tool result longer than this is cut before the model sees it.")
+    max_pending_approvals: int = Field(default=16, ge=1, description="How many questions to the person may wait for an answer at once.")
 
 
 def load_settings(path: Path | None = None) -> Settings:
     """Defaults, overridden by a TOML file when there is one (`MEDRA_SETTINGS`, or `medra.toml` in the repository)."""
     file = path or Path(os.environ.get("MEDRA_SETTINGS", ROOT / "medra.toml"))
     return Settings.model_validate(tomllib.loads(file.read_text())) if file.exists() else Settings()
+
+
+def auth_token(settings: Settings) -> str | None:
+    return settings.auth_token or secret(settings.auth_token_env)
 
 
 def secret(name: str) -> str | None:
