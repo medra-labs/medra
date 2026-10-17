@@ -26,6 +26,5 @@ object Editing {
     return kept.joinToString("\n") { it.text.trim() }
   }
 
-  private fun statements(text: String): List<Statement> =
-    Splitter.split(Source.prepare(text)).mapNotNull { StatementParser.parse(it.text) }
+  private fun statements(text: String): List<Statement> = OpenUiParser.read(Splitter.autoClose(Source.prepare(text)).text)
 }

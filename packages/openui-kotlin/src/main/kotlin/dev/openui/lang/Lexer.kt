@@ -1,14 +1,14 @@
 package dev.openui.lang
 
 internal enum class T {
-  IDENT, COMP, STATE, FUNC, STR, NUM, TRUE, FALSE, NULL,
+  IDENT, COMP, STATE, FUNC, STR, NUM, TRUE, FALSE, NULL, NEWLINE,
   LPAREN, RPAREN, LBRACK, RBRACK, LBRACE, RBRACE, COMMA, COLON, QUESTION, DOT,
   EQ, EQEQ, NEQ, GT, GTE, LT, LTE, AND, OR, NOT, PLUS, MINUS, STAR, SLASH, PERCENT,
   EOF,
 }
 
 /** [text] is the source text of identifiers and numbers. [value] is a string's content or a number's value. */
-internal class Token(val t: T, val text: String = "", val value: Any? = null)
+internal class Token(val t: T, val text: String = "", val value: Any? = null, val start: Int = 0, val end: Int = 0)
 
 internal class Lexed(val tokens: List<Token>, val unterminatedString: Boolean)
 
@@ -23,11 +23,14 @@ internal object Lexer {
     var unterminated = false
     var i = 0
     val n = src.length
-    fun add(t: T, text: String = "", value: Any? = null) = tokens.add(Token(t, text, value))
+    var tokenStart = 0
+    fun add(t: T, text: String = "", value: Any? = null) = tokens.add(Token(t, text, value, tokenStart, tokenStart))
     while (i < n) {
       val c = src[i]
+      tokenStart = i
       when {
-        c == ' ' || c == '\t' || c == '\r' || c == '\n' -> i++
+        c == ' ' || c == '\t' || c == '\r' -> i++
+        c == '\n' -> { add(T.NEWLINE); i++ }
         c == '(' -> { add(T.LPAREN); i++ }
         c == ')' -> { add(T.RPAREN); i++ }
         c == '[' -> { add(T.LBRACK); i++ }
@@ -94,7 +97,7 @@ internal object Lexer {
         else -> i++ // any other character is skipped
       }
     }
-    tokens.add(Token(T.EOF))
+    tokens.add(Token(T.EOF, start = n, end = n))
     return Lexed(tokens, unterminated)
   }
 
@@ -108,7 +111,7 @@ internal object Lexer {
 
   private fun afterValue(tokens: List<Token>): Boolean {
     val p = tokens.lastOrNull()?.t ?: return false
-    return p == T.NUM || p == T.STR || p == T.IDENT || p == T.COMP || p == T.STATE || p == T.RPAREN || p == T.RBRACK || p == T.TRUE || p == T.FALSE || p == T.NULL
+    return p == T.NUM || p == T.STR || p == T.IDENT || p == T.COMP || p == T.STATE || p == T.FUNC || p == T.RPAREN || p == T.RBRACK || p == T.TRUE || p == T.FALSE || p == T.NULL
   }
 
   private fun number(src: String, from: Int, tokens: MutableList<Token>): Int {
@@ -128,7 +131,7 @@ internal object Lexer {
     val text = src.substring(from, i)
     // A dangling exponent ("1e") is not a usable number.
     val value = text.toDoubleOrNull() ?: 0.0
-    tokens.add(Token(T.NUM, text = text, value = value))
+    tokens.add(Token(T.NUM, text = text, value = value, start = from, end = i))
     return i
   }
 

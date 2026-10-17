@@ -6,6 +6,9 @@ internal object Builtins {
 
   fun isBuiltin(name: String) = name in names
 
+  /** The built-in action steps. Like the functions they need the `@`. */
+  fun isStep(name: String) = name == "Set" || name == "Reset" || name == "Run" || name == "ToAssistant" || name == "OpenUrl"
+
   fun call(name: String, args: List<Expr>, scope: Map<String, Any?>, interp: Interpreter): Any? {
     fun arg(i: Int): Any? = args.getOrNull(i)?.let { interp.eval(it, scope) }
     fun list(i: Int): List<Any?>? = arg(i) as? List<*>

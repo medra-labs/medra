@@ -31,26 +31,33 @@ class Program internal constructor(
     first?.let { Entry(it, true) }
   }
 
-  /** Names used but not defined. State variables and loop variables are never unresolved. */
-  val unresolved: Set<String> by lazy {
-    val out = linkedSetOf<String>()
-    for (s in byId.values) refs(s.expr, emptySet()) { name, scope -> if (name !in scope && name !in byId) out += name }
-    out
-  }
-
-  /** Value statements the entry cannot reach. With no entry there are no orphans. */
-  val orphans: Set<String> by lazy {
-    val start = entry ?: return@lazy emptySet<String>()
-    val reached = HashSet<String>()
+  /** Statements read while evaluating: the entry's, and everything it reaches, plus state, queries and mutations. */
+  private val reached: Set<String> by lazy {
+    val seen = LinkedHashSet<String>()
     val queue = ArrayDeque<String>()
-    fun visit(id: String) { if (reached.add(id)) queue.add(id) }
-    visit(start.statement.id)
-    // State declarations, queries and mutations always count, and so do the statements their arguments use.
+    fun visit(id: String) { if (seen.add(id)) queue.add(id) }
+    entry?.let { visit(it.statement.id) }
     byId.values.filter { kind(it) != Kind.VALUE }.forEach { visit(it.id) }
     while (queue.isNotEmpty()) {
       val s = byId[queue.removeFirst()] ?: continue
       refs(s.expr, emptySet()) { name, scope -> if (name !in scope && name in byId) visit(name) }
     }
+    seen
+  }
+
+  /** Names used but not defined, among the statements that are read. State and loop variables are never unresolved. */
+  val unresolved: Set<String> by lazy {
+    val out = linkedSetOf<String>()
+    for (id in reached) {
+      val s = byId[id] ?: continue
+      refs(s.expr, emptySet()) { name, scope -> if (name !in scope && name !in byId) out += name }
+    }
+    out
+  }
+
+  /** Value statements the entry cannot reach. With no entry there are no orphans. */
+  val orphans: Set<String> by lazy {
+    if (entry == null) return@lazy emptySet<String>()
     byId.values.filter { kind(it) == Kind.VALUE && it.id !in reached }.map { it.id }.toSet()
   }
 
@@ -63,6 +70,9 @@ class Program internal constructor(
     }
     out
   }
+
+  /** The names a query's or mutation's expression refers to, leaving out loop variables. */
+  internal fun refsOf(e: Expr, onRef: (String) -> Unit) = refs(e, emptySet()) { name, scope -> if (name !in scope) onRef(name) }
 
   private fun refs(e: Expr, scope: Set<String>, onRef: (String, Set<String>) -> Unit) {
     when (e) {

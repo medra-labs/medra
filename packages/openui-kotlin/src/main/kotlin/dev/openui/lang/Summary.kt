@@ -38,6 +38,13 @@ class Summary internal constructor(private val program: Program, private val run
       when (a.name) {
         "Run" -> a.args.map { (it as? Expr.Ref)?.name }
         "Set", "Reset" -> a.args.mapIndexed { i, e -> if (e is Expr.State && (a.name == "Reset" || i == 0)) e.name else interpreter.eval(e, a.scope) }
+        // The message and the url are text, and the message is there even when the call gave none.
+        "ToAssistant" -> {
+          val message = a.args.getOrNull(0)?.let { interpreter.eval(it, a.scope) }
+          val context = a.args.getOrNull(1)?.let { interpreter.eval(it, a.scope) }
+          if (context == null) listOf(Js.toStr(message)) else listOf(Js.toStr(message), context)
+        }
+        "OpenUrl" -> listOf(Js.toStr(a.args.getOrNull(0)?.let { interpreter.eval(it, a.scope) }))
         else -> a.args.map { interpreter.eval(it, a.scope) }
       }
     return JsonObject(mapOf("action" to JsonPrimitive(a.name), "args" to JsonArray(args.map { value(it) })))

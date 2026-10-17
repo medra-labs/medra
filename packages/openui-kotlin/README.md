@@ -51,3 +51,14 @@ program, the JavaScript number and equality rules, the message markers, and 3,00
   that shows the errors, and `Rendered.errors` has what it needs.
 - Sorting uses the JVM's root collation for `localeCompare`. It agrees with the fixtures, but another locale's
   collation may order some strings differently from a browser.
+
+## Where it differs from the TypeScript reference
+
+Compared against the reference over 6,000 generated programs with realistic mistakes, the results match except where
+this module follows the spec instead:
+
+- Reachability is static and includes the arguments of queries and mutations.
+- A component inside a computed expression is validated like any other.
+- Errors are reported on every evaluated path, so a rule reached twice can list its error twice.
+- A text cut off mid-string keeps enum values only in the reference; here they are checked once the text is final.
+- A rule that refers to itself, with no `root`, is shown once rather than expanded one level.

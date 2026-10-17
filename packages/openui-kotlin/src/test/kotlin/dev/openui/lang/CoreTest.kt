@@ -63,8 +63,9 @@ class CoreTest {
   }
 
   @Test
-  fun aClosingBracketThatDoesNotMatchIsSkipped() {
-    assertEquals("{\"type\":\"Stack\",\"props\":{\"children\":[{\"type\":\"Text\",\"props\":{\"text\":\"a\"}}]}}", tree("root = Stack([Text(\"a\")) ]"))
+  fun aClosingBracketThatDoesNotMatchIsIgnoredWhenClosingAndReadAsNull() {
+    // The text is closed ignoring the stray `)`, then the stray token starts no expression, so it reads as a null element.
+    assertEquals("{\"type\":\"Stack\",\"props\":{\"children\":[{\"type\":\"Text\",\"props\":{\"text\":\"a\"}},null]}}", tree("root = Stack([Text(\"a\")) ])"))
   }
 
   @Test

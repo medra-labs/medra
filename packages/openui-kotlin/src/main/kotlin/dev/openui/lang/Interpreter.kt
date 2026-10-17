@@ -22,9 +22,10 @@ class Rendered(
  */
 internal class Interpreter(private val program: Program, private val runtime: Runtime, private val final: Boolean) {
   private val library = program.library
-  private val errors = LinkedHashSet<OpenUiError>()
+  private val errors = ArrayList<OpenUiError>()
   private val evaluating = ArrayList<String>()
   private val currentStatement: String? get() = evaluating.lastOrNull()
+
 
   fun render(): Rendered =
     try {
@@ -40,17 +41,39 @@ internal class Interpreter(private val program: Program, private val runtime: Ru
     var root: Component? = null
     val entry = program.entry
     if (entry == null) {
-      if (final) { if (program.hasText && program.statements.isEmpty()) errors += OpenUiError("parser", "parse-failed", message = "the response has text but no statements") else fatalNoRoot() }
+      if (final && program.hasText) { if (program.statements.isEmpty()) errors += OpenUiError("parser", "parse-failed", message = "the response has text but no statements") else fatalNoRoot() }
     } else {
       when (val v = statementValue(entry.statement.id)) {
         is Component -> {
           root = v
           if (entry.fallback && final) errors += noRoot("warning")
         }
-        else -> if (final) fatalNoRoot()
+        else -> if (final && !mayHoldComponent(entry.statement.expr)) fatalNoRoot()
       }
     }
     return Rendered(root, errors.toList(), program.unresolved + cycleUnresolved, program.orphans, program.incomplete, LinkedHashMap(runtime.state))
+  }
+
+  /** A root that follows references to a component call, or that holds one inside an expression, is not a `no-root`: a dropped component already has its own error. */
+  private fun mayHoldComponent(start: Expr): Boolean {
+    var e = start
+    val seen = HashSet<String>()
+    while (e is Expr.Ref && seen.add(e.name)) e = program.byId[e.name]?.expr ?: return false
+    fun has(x: Expr): Boolean =
+      when (x) {
+        is Expr.Call -> x.name != "Query" && x.name != "Mutation" && x.name != "Action" || x.args.any(::has)
+        is Expr.Func -> x.args.any(::has)
+        is Expr.Arr -> x.items.any(::has)
+        is Expr.Obj -> x.entries.any { has(it.second) }
+        is Expr.Unary -> has(x.operand)
+        is Expr.Binary -> has(x.left) || has(x.right)
+        is Expr.Ternary -> has(x.cond) || has(x.then) || has(x.otherwise)
+        is Expr.Member -> has(x.target)
+        is Expr.Index -> has(x.target) || has(x.index)
+        is Expr.Assign -> has(x.value)
+        else -> false
+      }
+    return e is Expr.Call && e.name != "Query" && e.name != "Mutation" && e.name != "Action" || has(e)
   }
 
   private fun noRoot(severity: String?) = OpenUiError("parser", "no-root", null, message = "no usable entry", severity = severity)
@@ -104,7 +127,15 @@ internal class Interpreter(private val program: Program, private val runtime: Ru
   fun eval(e: Expr, scope: Map<String, Any?>, valuePos: Boolean): Any? =
     when (e) {
       is Expr.Lit -> e.value
-      is Expr.Arr -> e.items.map { eval(it, scope, true) }.filter { it !== Unresolved && it !== Dropped }
+      is Expr.Arr -> ArrayList<Any?>().also { out ->
+        for (item in e.items) {
+          val v = eval(item, scope, true)
+          val gone = v === Unresolved || v === Dropped
+          // A name with no statement, or a component that was dropped, leaves the array. A computed element that ends up empty stays as null.
+          if (gone && (item is Expr.Ref || item is Expr.Call)) continue
+          out += if (gone) null else v
+        }
+      }
       is Expr.Obj -> LinkedHashMap<String, Any?>().also { m -> e.entries.forEach { (k, v) -> m[k] = clean(eval(v, scope, false)) } }
       is Expr.Ref -> if (e.name in scope) scope[e.name] else statementValue(e.name, valuePos)
       is Expr.State -> runtime.state[e.name]
@@ -197,49 +228,81 @@ internal class Interpreter(private val program: Program, private val runtime: Ru
     errors += OpenUiError(source, code, currentStatement, component, path, message, hint)
   }
 
+  /** True when the value cannot be known by reading: it needs state, an operator, a function or a loop variable. */
+  private fun isDynamic(e: Expr, scope: Map<String, Any?>, seen: Set<String> = emptySet()): Boolean =
+    when (e) {
+      is Expr.Lit -> false
+      is Expr.Arr -> e.items.any { isDynamic(it, scope, seen) }
+      is Expr.Obj -> e.entries.any { isDynamic(it.second, scope, seen) }
+      is Expr.Ref -> when {
+        e.name in scope -> true
+        e.name in seen -> false
+        else -> program.byId[e.name]?.let { s -> program.kind(s).let { it == Kind.QUERY || it == Kind.MUTATION || isDynamic(s.expr, scope, seen + e.name) } } ?: false
+      }
+      is Expr.Func -> !(e.name !in actionNames && e.name !in library.actions && !Builtins.isBuiltin(e.name) && e.name !in library.functions)
+      is Expr.Call -> e.name == "Action" || e.name == "Query" || e.name == "Mutation"
+      else -> true
+    }
+
   private fun component(e: Expr.Call, scope: Map<String, Any?>, valuePos: Boolean): Any? {
     val def = library.component(e.name)
     if (def == null) {
       report("parser", "unknown-component", e.name, message = "unknown component ${e.name}", hint = "Available: " + library.components.keys.joinToString(", "))
       return if (valuePos) Dropped else Component(e.name, emptyMap(), null, rendered = false)
     }
-    if (e.args.size > def.props.size) report("parser", "excess-args", e.name, message = "${e.name} takes ${def.props.size} arguments", hint = library.hint(def))
     val props = LinkedHashMap<String, Any?>()
+    val dynamicProps = HashSet<String>()
+    var dropComponent = false
     for ((i, prop) in def.props.withIndex()) {
-      val argExpr = e.args.getOrNull(i)
+      val argExpr = e.args.getOrNull(i) ?: break
       val path = "/" + prop.name
-      if (argExpr == null) {
-        if (prop.required && !fillDefault(prop, props)) return missing("missing-required", e, prop, path, def)
-        continue
-      }
-      if (prop.bindable && argExpr is Expr.State) { props[prop.name] = Binding(argExpr.name); continue }
-      val raw = eval(argExpr, scope, true)
-      if (raw === Unresolved || raw === Dropped) {
-        if (prop.required && !fillDefault(prop, props)) {
-          if (final && raw === Dropped) return missing("missing-required", e, prop, path, def)
-          if (!final) return Dropped
-          return missing("missing-required", e, prop, path, def)
+      if (prop.bindable && argExpr is Expr.State) { props[prop.name] = Binding(argExpr.name); dynamicProps += prop.name; continue }
+      if (argExpr is Expr.Arr && (prop.schema["type"] as? JsonPrimitive)?.content == "array") {
+        // An array written out is checked item by item, so an item that needs state or a function is left alone.
+        val items = prop.schema["items"] as? JsonObject
+        val kept = ArrayList<Any?>()
+        var index = 0 // error paths keep the original indices
+        for (itemExpr in argExpr.items) {
+          var v = eval(itemExpr, scope, true)
+          val gone = v === Unresolved || v === Dropped
+          if (gone && (itemExpr is Expr.Ref || itemExpr is Expr.Call)) continue
+          if (gone) v = null
+          val i = index++
+          if (v == null || items == null || isDynamic(itemExpr, scope)) { kept += v; continue }
+          val c = check(v, items, "$path/$i", e.name)
+          if (c !== INVALID) kept += c
         }
+        props[prop.name] = kept
         continue
       }
-      if (raw == null) {
-        if (prop.required && !fillDefault(prop, props)) return missing("null-required", e, prop, path, def)
-        continue
-      }
-      when (val c = check(raw, prop.schema, path, e.name)) {
-        is Checked.Ok -> props[prop.name] = c.value
-        is Checked.Mismatch -> {
-          report("parser", "type-mismatch", e.name, path, "${prop.name} does not match its type", library.hint(def))
-          if (!fillDefault(prop, props) && prop.required) return Dropped
-        }
+      var value = eval(argExpr, scope, true)
+      if (value === Unresolved || value === Dropped) value = null
+      props[prop.name] = value
+      // A value that needs state or a function counts as given, even when it ends up empty: it is left out then.
+      if (isDynamic(argExpr, scope)) { dynamicProps += prop.name; continue }
+      if (value == null) continue
+      var next: Any? = check(value, prop.schema, path, e.name)
+      if (next === INVALID) next = prop.default?.let { fromJson(it) } ?: if (prop.required) INVALID else ABSENT
+      when {
+        next === INVALID -> dropComponent = true
+        next === ABSENT -> props.remove(prop.name)
+        else -> props[prop.name] = next
       }
     }
+    if (e.args.size > def.props.size) report("parser", "excess-args", e.name, message = "${e.name} takes ${def.props.size} arguments", hint = library.hint(def))
+    // A required prop that is absent or null is filled from its default, or the component is dropped.
+    val missing = def.props.filter { it.required && it.name !in dynamicProps && props[it.name] == null }
+    var stillMissing = false
+    for (p in missing) {
+      val d = p.default
+      if (d != null) props[p.name] = fromJson(d)
+      else {
+        report("parser", if (p.name in props) "null-required" else "missing-required", e.name, "/" + p.name, "required field \"/${p.name}\" is missing", library.hint(def))
+        stillMissing = true
+      }
+    }
+    if (stillMissing || dropComponent) return Dropped
     return Component(e.name, props)
-  }
-
-  private fun missing(code: String, e: Expr.Call, prop: PropDef, path: String, def: CallDef): Any? {
-    report("parser", code, e.name, path, "missing required field \"$path\"", library.hint(def))
-    return Dropped
   }
 
   private fun fillDefault(prop: PropDef, props: MutableMap<String, Any?>): Boolean {
@@ -248,53 +311,82 @@ internal class Interpreter(private val program: Program, private val runtime: Ru
     return true
   }
 
-  private sealed interface Checked {
-    class Ok(val value: Any?) : Checked
+  private object INVALID
 
-    data object Mismatch : Checked
-  }
+  private object ABSENT
 
-  /** Checks a value against a prop's schema (language.md, 8.2 and 8.4). Array items are checked one by one. */
-  private fun check(v: Any?, schema: JsonObject, path: String, componentName: String): Checked {
-    val ref = library.refName(schema)
-    if (ref != null) {
-      if (library.isComponent(ref)) return if (v is Component) Checked.Ok(v) else Checked.Mismatch
-      if (library.isActionName(ref)) return if (v is ActionValue || (v is List<*> && v.all { it is ActionValue })) Checked.Ok(v) else Checked.Mismatch
-      val target = library.resolve("#/\$defs/$ref") ?: return Checked.Ok(v)
-      return check(v, target, path, componentName)
+  /** The reference's `validateSchemaValue`: a violation is reported, and INVALID tells the caller to resolve it. */
+  private fun check(v: Any?, schema: JsonObject, path: String, componentName: String): Any? {
+    if (v == null) return v
+    val composite = schema.containsKey("\$ref") || schema.containsKey("anyOf") || schema.containsKey("oneOf") || schema.containsKey("allOf")
+    if (v is Component) {
+      if (composite) return v
+      if (schema["type"] is JsonPrimitive || schema.containsKey("enum") || schema.containsKey("const")) {
+        report("parser", "type-mismatch", componentName, path, "a component where a plain value is expected")
+        return INVALID
+      }
+      return v
     }
-    (schema["anyOf"] as? JsonArray)?.let { options ->
-      val objs = options.map { it as JsonObject }
-      if (library.isComponentSlot(schema)) return if (v is Component) Checked.Ok(v) else Checked.Mismatch
-      if (library.isActionSlot(schema)) return if (v is ActionValue) Checked.Ok(v) else Checked.Mismatch
-      for (o in objs) if (check(v, o, path, componentName) is Checked.Ok) return Checked.Ok(v)
-      return Checked.Mismatch
+    if (composite) {
+      if (!library.isComponentSlot(schema)) return v
+      report("parser", "type-mismatch", componentName, path, "expected a component")
+      return INVALID
     }
-    schema["const"]?.let { c -> return if (jsonEquals(c, v)) Checked.Ok(v) else Checked.Mismatch }
-    (schema["enum"] as? JsonArray)?.let { values ->
-      return if (!final || values.any { jsonEquals(it, v) }) Checked.Ok(v) else Checked.Mismatch
-    }
-    return when ((schema["type"] as? JsonPrimitive)?.content) {
-      "string" -> if (v is String) Checked.Ok(v) else Checked.Mismatch
-      "number" -> if (v is Double) Checked.Ok(v) else Checked.Mismatch
-      "integer" -> if (v is Double && v == Math.floor(v)) Checked.Ok(v) else Checked.Mismatch
-      "boolean" -> if (v is Boolean) Checked.Ok(v) else Checked.Mismatch
-      "object" -> if (v is Map<*, *>) Checked.Ok(v) else Checked.Mismatch
-      "array" -> {
-        if (v !is List<*>) return Checked.Mismatch
-        val items = schema["items"] as? JsonObject ?: return Checked.Ok(v)
-        val kept = ArrayList<Any?>()
-        v.forEachIndexed { i, item ->
-          if (item == null) { kept += null; return@forEachIndexed }
-          when (check(item, items, "$path/$i", componentName)) {
-            is Checked.Ok -> kept += item
-            is Checked.Mismatch -> report("parser", "type-mismatch", componentName, "$path/$i", "item $i does not match its type")
+    when ((schema["type"] as? JsonPrimitive)?.content) {
+      "object" -> {
+        if (v !is Map<*, *>) { report("parser", "type-mismatch", componentName, path, "expected object"); return INVALID }
+        val props = schema["properties"] as? JsonObject
+        val required = (schema["required"] as? JsonArray)?.map { (it as JsonPrimitive).content } ?: emptyList()
+        val out = LinkedHashMap<Any?, Any?>(v)
+        var invalid = false
+        if (final) for (key in required) {
+          if (out[key] == null) {
+            val d = (props?.get(key) as? JsonObject)?.get("default")
+            if (d != null) out[key] = fromJson(d)
+            else { report("parser", if (v.containsKey(key)) "null-required" else "missing-required", componentName, "$path/$key"); invalid = true }
           }
         }
-        Checked.Ok(kept)
+        if (props != null) for ((key, sub) in props) {
+          if (!out.containsKey(key)) continue
+          var next = check(out[key], sub as? JsonObject ?: continue, "$path/$key", componentName)
+          if (next === INVALID) {
+            val d = (sub as JsonObject)["default"]
+            next = if (d != null) fromJson(d) else if (key in required) INVALID else ABSENT
+            if (next === INVALID) { invalid = true; continue }
+          }
+          if (next === ABSENT) out.remove(key) else out[key] = next
+        }
+        return if (invalid) INVALID else out
       }
-      else -> Checked.Ok(v)
+      "array" -> {
+        if (v !is List<*>) { report("parser", "type-mismatch", componentName, path, "expected array"); return INVALID }
+        val items = schema["items"] as? JsonObject ?: return v
+        val kept = ArrayList<Any?>()
+        v.forEachIndexed { i, item ->
+          val c = check(item, items, "$path/$i", componentName)
+          if (c !== INVALID) kept += c
+        }
+        return kept
+      }
     }
+    // A scalar or enum leaf. Enum membership waits for the end of the stream: a partial literal may still complete.
+    val enumValues = (schema["enum"] as? JsonArray) ?: schema["const"]?.let { JsonArray(listOf(it)) }
+    if (enumValues != null) {
+      if (!final) return v
+      val scalar = v is String || v is Double || v is Boolean
+      if (!scalar || enumValues.any { jsonEquals(it, v) }) return v
+      report("parser", "type-mismatch", componentName, path, "not one of the allowed values")
+      return INVALID
+    }
+    val expected = (schema["type"] as? JsonPrimitive)?.content
+    val ok = when (expected) {
+      "string" -> v is String
+      "number", "integer" -> v is Double
+      "boolean" -> v is Boolean
+      else -> true
+    }
+    if (!ok) { report("parser", "type-mismatch", componentName, path, "expected $expected"); return INVALID }
+    return v
   }
 
   private fun jsonEquals(j: JsonElement, v: Any?): Boolean =
@@ -348,21 +440,22 @@ internal class Interpreter(private val program: Program, private val runtime: Ru
         if (default != null) params[prop.name] = default else if (prop.required) return null
         continue
       }
-      when (val c = check(v, prop.schema, "/" + prop.name, e.name)) {
-        is Checked.Ok -> params[prop.name] = c.value
-        is Checked.Mismatch -> {
-          if (default != null) params[prop.name] = default
-          else if (prop.required) {
-            if (final) report(if (argExpr is Expr.Lit) "parser" else "runtime", if (argExpr is Expr.Lit) "type-mismatch" else "runtime-error", path = "/" + prop.name, message = "${prop.name} does not match its type")
-            return null
-          }
-        }
+      val before = errors.size
+      val c = check(v, prop.schema, "/" + prop.name, e.name)
+      val literal = !isDynamic(argExpr, scope)
+      // A literal argument is checked when reading, with the parser's codes. One known only at run time reports `runtime-error`.
+      if (!literal && errors.size > before) {
+        while (errors.size > before) errors.removeAt(errors.lastIndex)
+        if (final) report("runtime", "runtime-error", path = "/" + prop.name, message = "${prop.name} does not match its type")
       }
+      if (c !== INVALID) params[prop.name] = c
+      else if (default != null) params[prop.name] = default
+      else if (prop.required) return null
     }
     val impl = runtime.functions[e.name] ?: return null
     val result = try { impl(params) } catch (t: Throwable) { if (final) report("runtime", "runtime-error", message = "@${e.name} threw: ${t.message}"); return null }
     def.returns?.let { r ->
-      if (check(result, r, "", e.name) is Checked.Mismatch) { if (final) report("runtime", "runtime-error", message = "@${e.name} returned the wrong type"); return null }
+      if (check(result, r, "", e.name) === INVALID) { if (final) report("runtime", "runtime-error", message = "@${e.name} returned the wrong type"); return null }
     }
     return result
   }

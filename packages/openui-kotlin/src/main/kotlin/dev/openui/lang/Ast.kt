@@ -39,8 +39,6 @@ internal class Statement(
   val id: String,
   val expr: Expr,
   val text: String,
-  /** The text needed closing brackets or a closing quote to parse. */
-  val closedImplicitly: Boolean,
 ) {
   val isState get() = id.startsWith("$")
 }
