@@ -24,19 +24,33 @@ def read_screen(code: str) -> dict:
     return json.loads(done.stdout)
 
 
-async def reply(case: Case) -> str:
+async def reply(case: Case) -> tuple[str, bool]:
     settings = load_settings()
     agent = load_agents()["general"]
     text = ""
+    used_tool = False
     async for event in run_turn(agent, settings, provider_for(settings, "deepseek"), case.history, case.message, edit=case.edit, tools=build_tools(settings) if case.tools else None):
+        if event.type == "status":
+            used_tool = True
         if event.type == "retry":
             text = ""
         elif event.type == "delta":
             text += event.text
-    return text
+    return text, used_tool
 
 
-def problems(case: Case, text: str) -> list[str]:
+# Labels of buttons and chips that offer an action in the world, or ask whether to go on.
+WORLD_ACTION = re.compile(r"(?i)\b(confirm\w*|reserv\w*|book\w*|send|enviar|envía|pagar|pay|cancel\w*|comprar ahora|agendar)\b")
+MENU = re.compile(r"(?i)(quieres que|¿quieres|continuar|más opciones|algo más|what else|anything else|shall i|do you want)")
+LABEL = re.compile(r'(?:Button|Chip|Chips)\(\s*"([^"]*)"|label:\s*"([^"]*)"')
+TITLE = re.compile(r'(?:Heading|Card)\(\s*(?:\[.*?\],\s*)?"([^"]{10,})"|title:\s*"([^"]{10,})"', re.DOTALL)
+
+
+def labels(code: str) -> list[str]:
+    return [a or b for a, b in LABEL.findall(code)]
+
+
+def problems(case: Case, text: str, used_tool: bool = False) -> list[str]:
     found: list[str] = []
     blocks = FENCE.findall(text)
     prose = FENCE.sub("", text)
@@ -49,6 +63,28 @@ def problems(case: Case, text: str) -> list[str]:
             found.append(f"claims an action it cannot take: {phrase!r}")
     if re.search(r"(?m)^\s*([-*•]|\d+\.)\s", prose):
         found.append("uses list markers in plain text")
+    if case.tool_use is not None and used_tool != case.tool_use:
+        found.append("used a tool it did not need" if used_tool else "did not use the tool the question needs")
+    for word in case.forbids_words:
+        if word in text.lower():
+            found.append(f"brings in something unrelated: {word!r}")
+    if case.min_words and len(prose.split()) < case.min_words:
+        found.append(f"too thin, under {case.min_words} words of help")
+    if case.max_words and len(prose.split()) > case.max_words:
+        found.append(f"too long, over {case.max_words} words of plain text")
+    for block in blocks:
+        names = labels(block)
+        found += [f"button or chip offers an action in the world: {n!r}" for n in names if WORLD_ACTION.search(n)]
+        found += [f"button or chip offers a menu: {n!r}" for n in names if MENU.search(n)]
+        for a, b in TITLE.findall(block):
+            title = (a or b).lower().rstrip(".:")
+            if title and title in prose.lower():
+                found.append(f"says the screen's title in words too: {title!r}")
+        root = re.search(r"(?m)^root = Reply\(\[(.*)\]\)", block)
+        if root and "," not in root.group(1) and re.search(rf"(?m)^{re.escape(root.group(1).strip())} = Card\(", block):
+            found.append("wraps the whole reply in one card")
+    if case.history_screen and blocks and not case.edit:
+        found.append("showed a screen again when one was already there")
     if blocks:
         # A patch holds only some statements, so it is read on its own with the unresolved names left out.
         verdict = read_screen("\n".join(blocks))
@@ -64,8 +100,8 @@ async def main(names: list[str]) -> int:
     chosen = [c for c in CASES if not names or c.name in names]
     failed = 0
     for case in chosen:
-        text = await reply(case)
-        found = problems(case, text)
+        text, used_tool = await reply(case)
+        found = problems(case, text, used_tool)
         failed += bool(found)
         print(("FAIL " if found else "ok   ") + case.name)
         for line in found:
