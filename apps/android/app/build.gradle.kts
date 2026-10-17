@@ -18,6 +18,10 @@ android {
     }
 
     buildTypes {
+        // Parallel work on one emulator: -PmedraSuffix=.a installs next to the other copies instead of over them.
+        debug {
+            providers.gradleProperty("medraSuffix").orNull?.let { applicationIdSuffix = it }
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

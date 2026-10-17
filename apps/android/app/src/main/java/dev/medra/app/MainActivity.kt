@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import dev.medra.app.theme.MedraTheme
+import dev.medra.app.ui.motion.ProvideMotion
 
 class MainActivity : ComponentActivity() {
   private var open by mutableStateOf<androidx.navigation3.runtime.NavKey?>(null)
@@ -35,7 +36,7 @@ class MainActivity : ComponentActivity() {
     window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
     enableEdgeToEdge()
     setContent {
-      MedraTheme { Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { MainNavigation(open) } }
+      MedraTheme { ProvideMotion { Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { MainNavigation(open) } } }
     }
   }
 }
