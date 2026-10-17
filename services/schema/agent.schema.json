@@ -1,0 +1,130 @@
+{
+  "$defs": {
+    "Autonomy": {
+      "additionalProperties": false,
+      "description": "The permission a call gets when the agent has no grant for that tool, by what the call does.",
+      "properties": {
+        "read": {
+          "$ref": "#/$defs/Permission",
+          "default": "allow"
+        },
+        "write": {
+          "$ref": "#/$defs/Permission",
+          "default": "ask"
+        },
+        "external": {
+          "$ref": "#/$defs/Permission",
+          "default": "ask"
+        }
+      },
+      "title": "Autonomy",
+      "type": "object"
+    },
+    "Grant": {
+      "additionalProperties": false,
+      "properties": {
+        "tool": {
+          "title": "Tool",
+          "type": "string"
+        },
+        "permission": {
+          "$ref": "#/$defs/Permission"
+        }
+      },
+      "required": [
+        "tool",
+        "permission"
+      ],
+      "title": "Grant",
+      "type": "object"
+    },
+    "Permission": {
+      "enum": [
+        "allow",
+        "ask",
+        "deny"
+      ],
+      "title": "Permission",
+      "type": "string"
+    },
+    "Status": {
+      "enum": [
+        "working",
+        "paused",
+        "idle"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "icon": {
+      "description": "One of the contract's icons: what the agent does, as a picture.",
+      "title": "Icon",
+      "type": "string"
+    },
+    "description": {
+      "title": "Description",
+      "type": "string"
+    },
+    "version": {
+      "default": "0.1.0",
+      "title": "Version",
+      "type": "string"
+    },
+    "model": {
+      "default": "default",
+      "description": "A name from the model settings, never a vendor's model id.",
+      "title": "Model",
+      "type": "string"
+    },
+    "tools": {
+      "description": "Names of the tools the agent has. It has no others.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Tools",
+      "type": "array"
+    },
+    "skills": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Skills",
+      "type": "array"
+    },
+    "autonomy": {
+      "$ref": "#/$defs/Autonomy"
+    },
+    "grants": {
+      "items": {
+        "$ref": "#/$defs/Grant"
+      },
+      "title": "Grants",
+      "type": "array"
+    },
+    "status": {
+      "$ref": "#/$defs/Status",
+      "default": "idle"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "icon",
+    "description"
+  ],
+  "title": "AgentManifest",
+  "type": "object"
+}

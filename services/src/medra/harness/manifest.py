@@ -1,0 +1,117 @@
+"""What an agent is, and what it may do.
+
+Tools are MCP tools and the agent's public face is an A2A Agent Card, so the standards carry what they already
+define. This module holds the thin layer that has no standard: which model an agent uses, which tools it has,
+and the permission each call needs. A tool's own annotations are untrusted (the MCP specification says so), so
+they never loosen a permission here. Everything that a person could want to change is a field with a default.
+"""
+
+from enum import StrEnum
+
+from a2a.types import AgentCapabilities, AgentCard, AgentInterface
+from mcp.types import Tool
+from pydantic import BaseModel, ConfigDict, Field
+
+META_KEY = "dev.medra"
+
+
+class Effect(StrEnum):
+    """What a call does to the world. Reading changes nothing, writing changes the person's data, external reaches out."""
+
+    READ = "read"
+    WRITE = "write"
+    EXTERNAL = "external"
+
+
+class Runs(StrEnum):
+    BACKEND = "backend"
+    PHONE = "phone"
+
+
+class Permission(StrEnum):
+    ALLOW = "allow"
+    ASK = "ask"
+    DENY = "deny"
+
+
+class Status(StrEnum):
+    WORKING = "working"
+    PAUSED = "paused"
+    IDLE = "idle"
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ToolMeta(Strict):
+    """What Medra knows about a tool that MCP does not say. It travels in the tool's `_meta` under [META_KEY]."""
+
+    runs: Runs
+    effect: Effect
+    connections: list[str] = Field(default_factory=list, description="Connections the tool reads or acts through.")
+    undoable: bool = False
+
+
+class Autonomy(Strict):
+    """The permission a call gets when the agent has no grant for that tool, by what the call does."""
+
+    read: Permission = Permission.ALLOW
+    write: Permission = Permission.ASK
+    external: Permission = Permission.ASK
+
+    def for_effect(self, effect: Effect) -> Permission:
+        return getattr(self, effect.value)
+
+
+class Grant(Strict):
+    tool: str
+    permission: Permission
+
+
+class AgentManifest(Strict):
+    id: str = Field(min_length=1)
+    name: str = Field(min_length=1)
+    icon: str = Field(description="One of the contract's icons: what the agent does, as a picture.")
+    description: str
+    version: str = "0.1.0"
+    model: str = Field(default="default", description="A name from the model settings, never a vendor's model id.")
+    tools: list[str] = Field(default_factory=list, description="Names of the tools the agent has. It has no others.")
+    skills: list[str] = Field(default_factory=list)
+    autonomy: Autonomy = Field(default_factory=Autonomy)
+    grants: list[Grant] = Field(default_factory=list)
+    status: Status = Status.IDLE
+
+
+def tool_meta(tool: Tool) -> ToolMeta | None:
+    raw = (tool.meta or {}).get(META_KEY)
+    return ToolMeta.model_validate(raw) if raw is not None else None
+
+
+def effect_of(tool: Tool) -> Effect:
+    """A tool that does not say what it does is treated as reaching out: its annotations are not trusted to say otherwise."""
+    meta = tool_meta(tool)
+    return meta.effect if meta else Effect.EXTERNAL
+
+
+def decide(agent: AgentManifest, tool: Tool) -> Permission:
+    """The permission a call by [agent] to [tool] needs. An agent has no tool outside its list, and a grant beats autonomy."""
+    if tool.name not in agent.tools:
+        return Permission.DENY
+    for grant in agent.grants:
+        if grant.tool == tool.name:
+            return grant.permission
+    return agent.autonomy.for_effect(effect_of(tool))
+
+
+def agent_card(agent: AgentManifest, url: str) -> AgentCard:
+    """The agent as an A2A Agent Card, so other agents can find it. Skills are added once they are described."""
+    return AgentCard(
+        name=agent.name,
+        description=agent.description,
+        version=agent.version,
+        supported_interfaces=[AgentInterface(url=url, protocol_binding="JSONRPC", protocol_version="1.0")],
+        capabilities=AgentCapabilities(streaming=True),
+        default_input_modes=["text/plain"],
+        default_output_modes=["text/plain"],
+    )
