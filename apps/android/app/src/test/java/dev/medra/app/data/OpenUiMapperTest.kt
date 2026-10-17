@@ -52,4 +52,23 @@ class OpenUiMapperTest {
     assertEquals(emptyList<Piece>(), (screen.piece as Piece.Card).children)
     assertEquals(listOf("missing-required"), screen.errors.map { it.code })
   }
+
+  @Test
+  fun everySampleReadsWithoutErrors() {
+    val samples = File("../../../packages/library/samples").listFiles { f -> f.extension == "openui" }.orEmpty()
+    assertTrue(samples.isNotEmpty())
+    samples.forEach { f ->
+      val screen = OpenUiMapper.screen(session(f.readText()))
+      assertEquals(f.name, emptyList<String>(), screen.errors.map { it.code })
+      assertNotNull(f.name, screen.piece)
+    }
+  }
+
+  @Test
+  fun halfAValueDropsOnlyThatPieceAndDoesNotCrash() {
+    val session = Session(library).also { it.push("root = Card([Heading(\"Hi\"), Hero(\"sun\", \"Clear\", \"All day\", \"r") }
+    val screen = OpenUiMapper.screen(session)
+    assertEquals(listOf("Heading"), (screen.piece as Piece.Card).children.map { it::class.simpleName })
+    assertTrue(screen.errors.any { it.code == "invalid-piece" })
+  }
 }

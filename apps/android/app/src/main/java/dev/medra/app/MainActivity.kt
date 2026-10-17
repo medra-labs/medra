@@ -15,14 +15,15 @@ import androidx.compose.ui.Modifier
 import dev.medra.app.theme.MedraTheme
 
 class MainActivity : ComponentActivity() {
-  private var open by mutableStateOf<Player?>(null)
+  private var open by mutableStateOf<androidx.navigation3.runtime.NavKey?>(null)
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     open = playerFrom(intent)
   }
 
-  private fun playerFrom(intent: Intent?) = intent?.getStringExtra("scenario")?.let { Player(it, intent.getIntExtra("step", -1)) }
+  private fun playerFrom(intent: Intent?): androidx.navigation3.runtime.NavKey? =
+    intent?.getStringExtra("scenario")?.let { Player(it, intent.getIntExtra("step", -1)) } ?: intent?.getStringExtra("openui")?.let { Preview(it) }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)

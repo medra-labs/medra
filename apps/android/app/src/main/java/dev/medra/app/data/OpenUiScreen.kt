@@ -7,6 +7,7 @@ import dev.openui.lang.Binding
 import dev.openui.lang.Component
 import dev.openui.lang.OpenUiError
 import dev.openui.lang.Session
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -25,8 +26,25 @@ object OpenUiMapper {
   fun screen(session: Session): OpenUiScreen {
     val rendered = session.render()
     val root = rendered.root?.takeIf { it.rendered }
-    val piece = root?.let { Contract.json.decodeFromJsonElement(Piece.serializer(), piece(it)) }
-    return OpenUiScreen(piece, rendered.errors)
+    val rejected = ArrayList<OpenUiError>()
+    val piece = root?.let { clean(piece(it), rejected) }?.let { Contract.json.decodeFromJsonElement(Piece.serializer(), it) }
+    return OpenUiScreen(piece, rendered.errors + rejected)
+  }
+
+  /**
+   * The contract decoder is strict, and a text that is still arriving can hold half a value (`"r"` on its way to
+   * `"rain"`). A piece that does not decode is left out and reported, like the reader does with a bad component.
+   */
+  private fun clean(json: JsonObject, rejected: MutableList<OpenUiError>): JsonObject? {
+    val kids = json["children"] as? JsonArray
+    val node = if (kids == null) json else JsonObject(json + ("children" to JsonArray(kids.mapNotNull { (it as? JsonObject)?.let { k -> clean(k, rejected) } })))
+    return try {
+      Contract.json.decodeFromJsonElement(Piece.serializer(), node)
+      node
+    } catch (e: SerializationException) {
+      rejected += OpenUiError("host", "invalid-piece", component = (json["type"] as? JsonPrimitive)?.content, message = e.message ?: "")
+      null
+    }
   }
 
   private fun piece(c: Component): JsonObject {

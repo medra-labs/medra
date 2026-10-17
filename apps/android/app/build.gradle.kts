@@ -52,6 +52,8 @@ abstract class SyncContractAssets : DefaultTask() {
     @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val scenarios: DirectoryProperty
     @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val photos: DirectoryProperty
     @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val maps: DirectoryProperty
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val library: DirectoryProperty
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val samples: DirectoryProperty
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
 
     @TaskAction
@@ -61,6 +63,8 @@ abstract class SyncContractAssets : DefaultTask() {
             from(scenarios) { include("*.json"); into("scenarios") }
             from(photos) { include("*.jpg"); into("photos") }
             from(maps) { include("*.jpg"); into("maps") }
+            from(library) { include("library.json"); into("openui") }
+            from(samples) { include("*.openui"); into("openui/samples") }
         }
     }
 }
@@ -69,6 +73,8 @@ val syncContractAssets = tasks.register<SyncContractAssets>("syncContractAssets"
     scenarios.set(rootProject.file("../../packages/contract/scenarios"))
     photos.set(rootProject.file("../web/public/photos"))
     maps.set(rootProject.file("../web/public/maps"))
+    library.set(rootProject.file("../../packages/library/generated"))
+    samples.set(rootProject.file("../../packages/library/samples"))
     outputDir.set(layout.buildDirectory.dir("generated/contract-assets"))
 }
 androidComponents {

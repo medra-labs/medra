@@ -6,16 +6,18 @@ import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
+import dev.medra.app.ui.demo.OpenUiPreview
 import dev.medra.app.ui.demo.ScenarioListScreen
 import dev.medra.app.ui.demo.ScenarioPlayer
 import dev.medra.app.ui.home.HomeScreen
 
 @Composable
-fun MainNavigation(open: Player? = null) {
+fun MainNavigation(open: androidx.navigation3.runtime.NavKey? = null) {
   val backStack = rememberNavBackStack(Home)
 
-  // A scenario and step can be opened from outside, for checking a screen quickly:
+  // A scenario and step, or an OpenUI sample, can be opened from outside, for checking a screen quickly:
   // adb shell am start -n dev.medra.app/.MainActivity --es scenario rain --ei step 1
+  // adb shell am start -n dev.medra.app/.MainActivity --es openui morning
   androidx.compose.runtime.LaunchedEffect(open) { if (open != null) backStack.add(open) }
 
   NavDisplay(
@@ -25,6 +27,7 @@ fun MainNavigation(open: Player? = null) {
       entryProvider {
         entry<Home> { HomeScreen(onAsk = { backStack.add(Player("conversations", 0, chrome = false)) }, onScenarios = { backStack.add(Scenarios) }, modifier = Modifier.safeDrawingPadding()) }
         entry<Scenarios> { ScenarioListScreen(onOpen = { backStack.add(Player(it)) }, modifier = Modifier.safeDrawingPadding()) }
+        entry<Preview> { key -> OpenUiPreview(key.sample, onExit = { backStack.removeLastOrNull() }, modifier = Modifier.safeDrawingPadding()) }
         entry<Player> { key -> ScenarioPlayer(key.id, key.step, key.chrome, onExit = { backStack.removeLastOrNull() }, modifier = Modifier.safeDrawingPadding()) }
       },
   )

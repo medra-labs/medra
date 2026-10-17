@@ -1,0 +1,5 @@
+root = Card([hero, next, week, ask], "Today")
+hero = Hero("cloud-rain", "Rain from 17:15", "Until 18:30. Your walk home fits before it.", "rain")
+next = Row("Databases", null, "Room 4", "11:30", "neutral", "calendar")
+week = Bars([6.5, 7.2, 7.0, 6.1, 7.8], "Sleep", ["Mon", "Tue", "Wed", "Thu", "Fri"], 4, 8, 10, "h")
+ask = Button("Move my walk", @ToAssistant("Move my walk to before the rain"))
