@@ -19,6 +19,12 @@ import dev.medra.app.contract.Tone
 /** What a tap on a piece does: jump to a step of the scenario. Pieces call it with the step number. */
 val LocalGo = compositionLocalOf<(Int) -> Unit> { {} }
 
+/** What a tap on a piece with an id does when the screen was written by a model: tell the session which statement was pressed. */
+val LocalTap = compositionLocalOf<(String) -> Unit> { {} }
+
+@Composable
+fun ProvideTap(tap: (String) -> Unit, content: @Composable () -> Unit) = CompositionLocalProvider(LocalTap provides tap, content = content)
+
 @Composable
 fun ProvideGo(go: (Int) -> Unit, content: @Composable () -> Unit) = CompositionLocalProvider(LocalGo provides go, content = content)
 

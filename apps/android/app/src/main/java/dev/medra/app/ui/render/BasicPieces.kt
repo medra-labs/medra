@@ -90,6 +90,7 @@ fun PieceBadge(p: Piece.Badge) {
 @Composable
 fun PieceButton(p: Piece.Button) {
   val go = LocalGo.current
+  val tap = LocalTap.current
   val colors = MaterialTheme.colorScheme
   val solid = p.kind != ButtonKind.Soft
   Text(
@@ -98,7 +99,7 @@ fun PieceButton(p: Piece.Button) {
     color = if (solid) colors.onPrimary else colors.onSurface,
     modifier =
       Modifier.background(if (solid) colors.primary else colors.surfaceContainer, CircleShape)
-        .clickable(enabled = p.to != null) { p.to?.let(go) }
+        .clickable(enabled = p.to != null || p.id != null) { p.to?.let(go) ?: p.id?.let(tap) }
         .padding(horizontal = 18.dp, vertical = 11.dp),
   )
 }
@@ -117,9 +118,10 @@ fun PieceProgress(p: Piece.Progress) {
 @Composable
 fun PieceRow(p: Piece.Row) {
   val go = LocalGo.current
+  val tap = LocalTap.current
   val colors = MaterialTheme.colorScheme
   Row(
-    Modifier.fillMaxWidth().clickable(enabled = p.to != null) { p.to?.let(go) }.padding(vertical = 8.dp),
+    Modifier.fillMaxWidth().clickable(enabled = p.to != null || p.id != null) { p.to?.let(go) ?: p.id?.let(tap) }.padding(vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {

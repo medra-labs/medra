@@ -1,11 +1,13 @@
 package dev.medra.app
 
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
+import dev.medra.app.ui.chat.ChatScreen
 import dev.medra.app.ui.demo.OpenUiPreview
 import dev.medra.app.ui.demo.ScenarioListScreen
 import dev.medra.app.ui.demo.ScenarioPlayer
@@ -25,8 +27,10 @@ fun MainNavigation(open: androidx.navigation3.runtime.NavKey? = null) {
     onBack = { backStack.removeLastOrNull() },
     entryProvider =
       entryProvider {
-        entry<Home> { HomeScreen(onAsk = { backStack.add(Player("conversations", 0, chrome = false)) }, onScenarios = { backStack.add(Scenarios) }, modifier = Modifier.safeDrawingPadding()) }
+        entry<Home> { HomeScreen(onAsk = { backStack.add(Chat) }, onScenarios = { backStack.add(Scenarios) }, modifier = Modifier.safeDrawingPadding()) }
         entry<Scenarios> { ScenarioListScreen(onOpen = { backStack.add(Player(it)) }, modifier = Modifier.safeDrawingPadding()) }
+        // The window already resizes for the keyboard, so only the system bars are left out here.
+        entry<Chat> { ChatScreen(onExit = { backStack.removeLastOrNull() }, modifier = Modifier.systemBarsPadding()) }
         entry<Preview> { key -> OpenUiPreview(key.sample, onExit = { backStack.removeLastOrNull() }, modifier = Modifier.safeDrawingPadding()) }
         entry<Player> { key -> ScenarioPlayer(key.id, key.step, key.chrome, onExit = { backStack.removeLastOrNull() }, modifier = Modifier.safeDrawingPadding()) }
       },
