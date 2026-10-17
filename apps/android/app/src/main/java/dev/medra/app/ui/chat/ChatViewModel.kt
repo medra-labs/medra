@@ -59,11 +59,12 @@ class ChatViewModel(
   private var library: Library? = null
   private var running: Job? = null
 
-  private val _agent = MutableStateFlow<AgentFace?>(null)
-  val agent: StateFlow<AgentFace?> = _agent
+  /** The header shows at once with the app's own face, and takes the agent's when the backend answers. Without a backend it still has its back arrow. */
+  private val _agent = MutableStateFlow(AgentFace("", context.getString(R.string.app_name), "sparkles", ""))
+  val agent: StateFlow<AgentFace> = _agent
 
   init {
-    viewModelScope.launch { _agent.value = client.agent() }
+    viewModelScope.launch { client.agent()?.let { _agent.value = it } }
     // An earlier conversation comes back as the person's words and the assistant's text, and the screens are read again from the text.
     conversationId?.let { saved ->
       viewModelScope.launch {
@@ -81,7 +82,7 @@ class ChatViewModel(
     if (done.isEmpty()) return
     val key = id ?: System.currentTimeMillis().toString().also { id = it }
     val face = _agent.value
-    val conversation = Conversation(key, done.first().said.take(48), System.currentTimeMillis(), face?.name ?: "Medra", face?.icon ?: "sparkles", done.map { StoredTurn(it.said, it.text) })
+    val conversation = Conversation(key, done.first().said.take(48), System.currentTimeMillis(), face.name, face.icon, done.map { StoredTurn(it.said, it.text) })
     viewModelScope.launch(Dispatchers.IO) { store.save(conversation) }
   }
 

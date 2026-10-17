@@ -68,10 +68,8 @@ fun ChatScreen(conversationId: String?, onExit: () -> Unit, modifier: Modifier =
   // The keyboard pushes the bar up: with edge-to-edge the window no longer resizes for it.
   Column(modifier.fillMaxSize().imePadding()) {
     // Who is talking stays in place while the conversation scrolls.
-    agent?.let { face ->
-      Box(Modifier.padding(horizontal = 20.dp)) {
-        ProvideGo({ onExit() }) { PieceView(Piece.Profile(name = face.name, role = "", icon = face.icon, back = 0, small = true)) }
-      }
+    Box(Modifier.padding(horizontal = 20.dp)) {
+      ProvideGo({ onExit() }) { PieceView(Piece.Profile(name = agent.name, role = "", icon = agent.icon, back = 0, small = true)) }
     }
     LazyColumn(Modifier.weight(1f).padding(horizontal = 20.dp), list, contentPadding = PaddingValues(top = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
       itemsIndexed(turns) { i, turn ->
@@ -85,7 +83,7 @@ fun ChatScreen(conversationId: String?, onExit: () -> Unit, modifier: Modifier =
           if (turn.after.isNotEmpty()) SelectionContainer { Text(turn.after, style = MaterialTheme.typography.bodyLarge) }
           turn.asking?.let { ask -> Approval(ask) { viewModel.answer(i, it) } }
           turn.failure?.let { Meta(it, color = MaterialTheme.colorScheme.error) }
-          if (turn.working && turn.asking == null && turn.before.isEmpty() && turn.screen.piece == null) Meta(turn.status ?: "…")
+          if (turn.working && turn.asking == null && (turn.status != null || (turn.before.isEmpty() && turn.screen.piece == null))) Meta(turn.status ?: "…")
         }
       }
       // Room at the end, so a short answer can sit at the top too.
