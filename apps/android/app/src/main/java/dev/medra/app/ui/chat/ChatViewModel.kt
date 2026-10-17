@@ -6,6 +6,9 @@ import androidx.lifecycle.viewModelScope
 import dev.medra.app.data.AgentFace
 import dev.medra.app.data.AssistantClient
 import dev.medra.app.data.AssistantEvent
+import dev.medra.app.data.Conversation
+import dev.medra.app.data.ConversationStore
+import dev.medra.app.data.StoredTurn
 import dev.medra.app.data.OpenUiMapper
 import dev.medra.app.data.OpenUiScreen
 import dev.medra.app.data.ReplySplit
@@ -39,8 +42,12 @@ data class ChatTurn(
 
 class ChatViewModel(
   private val context: Context,
+  /** The conversation to continue, or null to start a new one. */
+  conversationId: String? = null,
+  private val store: ConversationStore = ConversationStore(context),
   private val client: AssistantClient = AssistantClient(),
 ) : ViewModel() {
+  private var id: String? = conversationId
   private val _turns = MutableStateFlow<List<ChatTurn>>(emptyList())
   val turns: StateFlow<List<ChatTurn>> = _turns
 
@@ -51,7 +58,28 @@ class ChatViewModel(
   private val _agent = MutableStateFlow<AgentFace?>(null)
   val agent: StateFlow<AgentFace?> = _agent
 
-  init { viewModelScope.launch { _agent.value = client.agent() } }
+  init {
+    viewModelScope.launch { _agent.value = client.agent() }
+    // An earlier conversation comes back as the person's words and the assistant's text, and the screens are read again from the text.
+    conversationId?.let { saved ->
+      viewModelScope.launch {
+        val conversation = withContext(Dispatchers.IO) { store.load(saved) } ?: return@launch
+        val lib = library()
+        _turns.value = conversation.turns.map { ChatTurn(it.said, text = it.text, working = false) }
+        conversation.turns.forEachIndexed { i, turn -> show(i, lib, turn.text, final = true) }
+      }
+    }
+  }
+
+  /** Keeps what has been said so far. Only turns that finished are kept. */
+  private fun persist() {
+    val done = _turns.value.filter { !it.working && it.text.isNotEmpty() }
+    if (done.isEmpty()) return
+    val key = id ?: System.currentTimeMillis().toString().also { id = it }
+    val face = _agent.value
+    val conversation = Conversation(key, done.first().said.take(48), System.currentTimeMillis(), face?.name ?: "Medra", face?.icon ?: "sparkles", done.map { StoredTurn(it.said, it.text) })
+    viewModelScope.launch(Dispatchers.IO) { store.save(conversation) }
+  }
 
   fun send(message: String) {
     if (message.isBlank() || _turns.value.lastOrNull()?.working == true) return
@@ -67,7 +95,7 @@ class ChatViewModel(
           AssistantEvent.Retry -> { text = ""; show(index, lib, text, final = false) }
           is AssistantEvent.Status -> change(index) { it.copy(status = event.text, asking = null) }
           is AssistantEvent.Ask -> change(index) { it.copy(asking = event) }
-          is AssistantEvent.Done -> { show(index, lib, event.text, final = true); change(index) { it.copy(text = event.text, status = null, asking = null, working = false) } }
+          is AssistantEvent.Done -> { show(index, lib, event.text, final = true); change(index) { it.copy(text = event.text, status = null, asking = null, working = false) }; persist() }
           is AssistantEvent.Failed -> change(index) { it.copy(failure = event.message, status = null, asking = null, working = false) }
         }
       }
@@ -120,6 +148,7 @@ class ChatViewModel(
         change(index) { it.copy(text = text) }
       }
       change(index) { it.copy(working = false) }
+      persist()
     }
   }
 

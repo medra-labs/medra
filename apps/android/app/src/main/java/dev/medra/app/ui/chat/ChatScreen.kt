@@ -51,9 +51,9 @@ import dev.medra.app.ui.render.lucide
 
 /** The person asks and the assistant answers with a screen that fills in as it is written. */
 @Composable
-fun ChatScreen(onExit: () -> Unit, modifier: Modifier = Modifier) {
+fun ChatScreen(conversationId: String?, onExit: () -> Unit, modifier: Modifier = Modifier) {
   val context = LocalContext.current
-  val viewModel: ChatViewModel = viewModel { ChatViewModel(context.applicationContext) }
+  val viewModel: ChatViewModel = viewModel(key = conversationId ?: "new-${remember { System.nanoTime() }}") { ChatViewModel(context.applicationContext, conversationId) }
   val turns by viewModel.turns.collectAsStateWithLifecycle()
   val agent by viewModel.agent.collectAsStateWithLifecycle()
   val list = rememberLazyListState()

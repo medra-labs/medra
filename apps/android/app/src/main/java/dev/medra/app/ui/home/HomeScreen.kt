@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -38,16 +39,16 @@ import dev.medra.app.ui.components.AskTray
 import java.time.LocalTime
 
 @Composable
-fun HomeScreen(onAsk: () -> Unit, onScenarios: () -> Unit, modifier: Modifier = Modifier) {
+fun HomeScreen(onAsk: () -> Unit, onScenarios: () -> Unit, onConversations: () -> Unit = {}, modifier: Modifier = Modifier) {
   val context = LocalContext.current
   val viewModel: HomeViewModel = viewModel { HomeViewModel(PackageManagerApps(context.applicationContext)) }
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val apps = (state as? HomeUiState.Ready)?.apps.orEmpty()
-  HomeScreen(apps = apps, columns = viewModel.settings.appColumns, onOpen = { context.open(it) }, onAsk = onAsk, onScenarios = onScenarios, modifier = modifier)
+  HomeScreen(apps = apps, columns = viewModel.settings.appColumns, onOpen = { context.open(it) }, onAsk = onAsk, onScenarios = onScenarios, onConversations = onConversations, modifier = modifier)
 }
 
 @Composable
-internal fun HomeScreen(apps: List<AppEntry>, columns: Int, onOpen: (AppEntry) -> Unit, onAsk: () -> Unit, onScenarios: () -> Unit, modifier: Modifier = Modifier) {
+internal fun HomeScreen(apps: List<AppEntry>, columns: Int, onOpen: (AppEntry) -> Unit, onAsk: () -> Unit, onScenarios: () -> Unit, onConversations: () -> Unit = {}, modifier: Modifier = Modifier) {
   Column(modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
     Text(
       text = stringResource(greetingFor(remember { LocalTime.now().hour })),
@@ -56,7 +57,10 @@ internal fun HomeScreen(apps: List<AppEntry>, columns: Int, onOpen: (AppEntry) -
     )
     AskTray(onClick = onAsk)
     // Until the agents exist, the scenarios of the contract can be walked through from here.
-    Text(stringResource(R.string.scenarios), Modifier.clickable(onClick = onScenarios).padding(vertical = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+      Text(stringResource(R.string.conversations), Modifier.clickable(onClick = onConversations).padding(vertical = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Text(stringResource(R.string.scenarios), Modifier.clickable(onClick = onScenarios).padding(vertical = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     if (apps.isNotEmpty()) {
       LazyVerticalGrid(
         columns = GridCells.Fixed(columns),
