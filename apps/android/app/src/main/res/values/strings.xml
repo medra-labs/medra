@@ -15,4 +15,23 @@
     <string name="send">Send</string>
     <string name="no_answer">The assistant did not answer</string>
     <string name="back">Back</string>
+    <string name="stop">Stop</string>
+    <string name="retry">Retry</string>
+    <string name="agents">Agents</string>
+    <string name="agents_offers">You could hire</string>
+    <string name="agents_unreachable">Can’t reach the assistant. Tap to try again.</string>
+    <string name="agent_action_failed">That didn’t work. Try again.</string>
+    <string name="agent_until">until %1$s</string>
+    <string name="agent_paused_label">Paused</string>
+    <string name="agent_let_go_confirm">Let go of %1$s? What it made stays.</string>
+    <string name="agent_paused">That agent is paused. Resume it to talk.</string>
+    <string name="agent_gone">That agent is not yours anymore.</string>
+    <string name="talk">Talk</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="let_go">Let go</string>
+    <string name="keep">Keep</string>
+    <string name="hire">Hire</string>
+    <string name="delete">Delete</string>
+    <string name="delete_conversation">Delete this conversation?</string>
 </resources>

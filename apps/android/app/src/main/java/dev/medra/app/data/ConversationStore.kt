@@ -16,13 +16,15 @@ data class Conversation(
   val agent: String,
   val icon: String,
   val turns: List<StoredTurn>,
+  /** The id of the agent of this conversation. Files saved before agents existed have none, and belong to the general one. */
+  val agentId: String = "general",
 )
 
 /** Conversations as one JSON file each in the app's private storage, so they survive closing the app. */
 class ConversationStore(private val dir: File) {
   constructor(context: Context) : this(File(context.filesDir, "conversations"))
 
-  private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
+  private val json = Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true }
 
   fun save(conversation: Conversation) {
     dir.mkdirs()

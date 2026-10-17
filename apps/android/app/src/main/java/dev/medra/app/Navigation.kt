@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
+import dev.medra.app.ui.agents.AgentsScreen
 import dev.medra.app.ui.chat.ChatScreen
 import dev.medra.app.ui.chat.ConversationsScreen
 import dev.medra.app.ui.demo.OpenUiPreview
@@ -28,11 +29,12 @@ fun MainNavigation(open: androidx.navigation3.runtime.NavKey? = null) {
     onBack = { backStack.removeLastOrNull() },
     entryProvider =
       entryProvider {
-        entry<Home> { HomeScreen(onAsk = { backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) }, onScenarios = { backStack.add(Scenarios) }, modifier = Modifier.safeDrawingPadding()) }
+        entry<Home> { HomeScreen(onAsk = { backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) }, onAgents = { backStack.add(Agents) }, onScenarios = { backStack.add(Scenarios) }, modifier = Modifier.safeDrawingPadding()) }
+        entry<Agents> { AgentsScreen(onTalk = { backStack.add(Chat(agent = it)) }, modifier = Modifier.safeDrawingPadding()) }
         entry<Scenarios> { ScenarioListScreen(onOpen = { backStack.add(Player(it)) }, modifier = Modifier.safeDrawingPadding()) }
         // The window already resizes for the keyboard, so only the system bars are left out here.
         entry<Conversations> { ConversationsScreen(onOpen = { backStack.add(Chat(it)) }, onNew = { backStack.add(Chat()) }, modifier = Modifier.systemBarsPadding()) }
-        entry<Chat> { key -> ChatScreen(key.id, onExit = { backStack.removeLastOrNull() }, modifier = Modifier.systemBarsPadding()) }
+        entry<Chat> { key -> ChatScreen(key.id, key.agent, onExit = { backStack.removeLastOrNull() }, modifier = Modifier.systemBarsPadding()) }
         entry<Preview> { key -> OpenUiPreview(key.sample, onExit = { backStack.removeLastOrNull() }, modifier = Modifier.safeDrawingPadding()) }
         entry<Player> { key -> ScenarioPlayer(key.id, key.step, key.chrome, onExit = { backStack.removeLastOrNull() }, modifier = Modifier.safeDrawingPadding()) }
       },
