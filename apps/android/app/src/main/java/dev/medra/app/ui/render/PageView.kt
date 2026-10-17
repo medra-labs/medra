@@ -14,6 +14,7 @@ import dev.medra.app.ui.motion.LocalOpenMotion
 import dev.medra.app.ui.motion.softWipe
 import dev.medra.app.ui.motion.staggered
 import dev.medra.app.ui.render.rich.RichCompare
+import dev.medra.app.ui.render.basic.BasicForm
 import dev.medra.app.ui.render.rich.RichDays
 import dev.medra.app.ui.render.rich.RichHero
 import dev.medra.app.ui.render.rich.RichRing
@@ -39,13 +40,13 @@ fun PieceView(piece: Piece) {
     is Piece.Note -> PieceNote(piece)
     is Piece.Table -> PieceTable(piece)
     is Piece.Line -> PieceLine(piece)
-    is Piece.Tabs -> Pills(piece.options.map { it.label to it.to }, piece.options.indexOfFirst { it.selected == true })
+    is Piece.Tabs -> PieceTabs(piece)
     is Piece.Carousel -> PieceCarousel(piece)
     is Piece.Checklist -> PieceChecklist(piece)
     is Piece.Compare -> RichCompare(piece)
-    is Piece.Form -> PieceForm(piece)
+    is Piece.Form -> BasicForm(piece.fields)
     is Piece.Ask -> PieceAsk(piece)
-    is Piece.Chips -> Pills(piece.options.map { it.label to it.to }, piece.options.indexOfFirst { it.selected == true })
+    is Piece.Chips -> PieceChips(piece)
     is Piece.Profile -> PieceProfile(piece)
     is Piece.Route -> PieceRoute(piece)
     is Piece.Photo -> PiecePhoto(piece)

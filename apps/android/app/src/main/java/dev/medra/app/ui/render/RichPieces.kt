@@ -316,42 +316,6 @@ fun PieceChat(p: Piece.Chat) {
   }
 }
 
-@Composable
-fun PieceForm(p: Piece.Form) {
-  val colors = MaterialTheme.colorScheme
-  Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    p.fields.forEach { f ->
-      when (f) {
-        is Field.Select -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-          Meta(f.label)
-          Row(Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(f.value, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            lucide("chevron-down")?.let { Icon(it, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }
-          }
-        }
-        is Field.Text -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-          Meta(f.label)
-          Text(f.value, Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyMedium)
-        }
-        is Field.Slider -> {
-          var v by remember { mutableFloatStateOf(f.value.toFloat()) }
-          Column {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Meta(f.label); Meta(trimNum(v.toDouble()) + (f.unit ?: "")) }
-            Slider(v, { v = it }, valueRange = f.min.toFloat()..f.max.toFloat())
-          }
-        }
-        is Field.Switch -> {
-          var on by remember { mutableStateOf(f.on) }
-          Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(f.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Switch(on, { on = it })
-          }
-        }
-      }
-    }
-  }
-}
-
 private fun trimNum(v: Double) = if (v == Math.rint(v)) v.toLong().toString() else "%.1f".format(v)
 
 @Composable
