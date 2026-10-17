@@ -43,7 +43,16 @@ data class ChatTurn(
   val failure: String? = null,
   /** Whether the failure was the connection or an answer that never came, so sending the message again can help. */
   val retry: Boolean = false,
+  /** What the assistant did on the way, one step per status line it sent. */
+  val steps: List<ChatStep> = emptyList(),
+  /** The question the person answered, kept as a quiet line. */
+  val answered: Answered? = null,
+  /** What the assistant offers at the end of its answer. */
+  val offers: List<ChatOffer> = emptyList(),
 )
+
+/** The turn once it stops working: the step still running is over, or failed when the turn did. */
+internal fun ChatTurn.settled(failed: Boolean = false): ChatTurn = copy(working = false, status = null, asking = null, steps = stepsSettled(steps, failed))
 
 /** What the model is given of the conversation so far: only exchanges that were answered. */
 internal fun historyOf(turns: List<ChatTurn>): List<Turn> = turns.filter { it.text.isNotEmpty() }.flatMap { listOf(Turn("user", it.said), Turn("assistant", it.text)) }
@@ -116,14 +125,14 @@ class ChatViewModel(
           // The text is kept as it arrives, so stopping the answer keeps what was written.
           is AssistantEvent.Delta -> { text += event.text; show(index, lib, text, final = false); change(index) { it.copy(text = text) } }
           AssistantEvent.Retry -> { text = ""; show(index, lib, text, final = false); change(index) { it.copy(text = "") } }
-          is AssistantEvent.Status -> change(index) { it.copy(status = event.text, asking = null) }
+          is AssistantEvent.Status -> change(index) { it.copy(status = event.text, asking = null, steps = stepsAfterStatus(it.steps, event.text)) }
           is AssistantEvent.Ask -> change(index) { it.copy(asking = event) }
-          is AssistantEvent.Done -> { show(index, lib, event.text, final = true); change(index) { it.copy(text = event.text, status = null, asking = null, working = false) }; persist() }
-          is AssistantEvent.Failed -> change(index) { it.copy(failure = event.message ?: context.getString(R.string.no_answer), status = null, asking = null, working = false, retry = true) }
-          is AssistantEvent.Unavailable -> change(index) { it.copy(failure = unavailable(event), status = null, asking = null, working = false) }
+          is AssistantEvent.Done -> { show(index, lib, event.text, final = true); change(index) { it.settled().copy(text = event.text) }; persist() }
+          is AssistantEvent.Failed -> change(index) { it.settled(failed = true).copy(failure = event.message ?: context.getString(R.string.no_answer), retry = true) }
+          is AssistantEvent.Unavailable -> change(index) { it.settled(failed = true).copy(failure = unavailable(event)) }
         }
       }
-      change(index) { it.copy(working = false) }
+      change(index) { it.copy(working = false, steps = stepsSettled(it.steps)) }
     }
     return true
   }
@@ -153,7 +162,7 @@ class ChatViewModel(
       if (turn.text.isEmpty()) dropped += i
       else {
         if (lib != null) show(i, lib, turn.text, final = true)
-        change(i) { it.copy(working = false, status = null, asking = null) }
+        change(i) { it.settled() }
       }
     }
     if (dropped.isNotEmpty()) _turns.update { list -> list.filterIndexed { i, _ -> i !in dropped } }
@@ -183,14 +192,14 @@ class ChatViewModel(
     val turn = _turns.value.getOrNull(index) ?: return
     val code = ReplySplit.of(turn.text).code ?: return
     val history = historyOf(_turns.value.take(index + 1))
-    change(index) { it.copy(working = true, failure = null) }
+    change(index) { it.copy(working = true, failure = null, steps = emptyList(), answered = null) }
     running = viewModelScope.launch {
       val lib = library()
       var answer: String? = null
       client.chat("The person chose: $chose", history, edit = true, agent = agentId).collect { event ->
         when (event) {
           is AssistantEvent.Done -> answer = event.text
-          is AssistantEvent.Status -> change(index) { it.copy(status = event.text, asking = null) }
+          is AssistantEvent.Status -> change(index) { it.copy(status = event.text, asking = null, steps = stepsAfterStatus(it.steps, event.text)) }
           is AssistantEvent.Ask -> change(index) { it.copy(asking = event) }
           is AssistantEvent.Failed -> change(index) { it.copy(failure = event.message ?: context.getString(R.string.no_answer)) }
           is AssistantEvent.Unavailable -> change(index) { it.copy(failure = unavailable(event)) }
@@ -205,7 +214,7 @@ class ChatViewModel(
         show(index, lib, text, final = true)
         change(index) { it.copy(text = text) }
       }
-      change(index) { it.copy(working = false) }
+      change(index) { it.copy(working = false, steps = stepsSettled(it.steps)) }
       persist()
     }
   }
@@ -216,9 +225,12 @@ class ChatViewModel(
   /** The person answered a question the assistant is waiting on. */
   fun answer(index: Int, allow: Boolean) {
     val ask = _turns.value.getOrNull(index)?.asking ?: return
-    change(index) { it.copy(asking = null, status = if (allow) it.status else null) }
+    change(index) { it.copy(asking = null, answered = Answered(ask.title, allow), status = if (allow) it.status else null) }
     viewModelScope.launch { client.answer(ask.id, allow) }
   }
+
+  /** The person answered an offer: make it, or not now. A turned-down offer is not made again. */
+  fun decideOffer(index: Int, id: String, make: Boolean) = change(index) { it.copy(offers = offersAfter(it.offers, id, make)) }
 
   /** The person pressed a piece of an earlier screen. */
   fun tap(turn: Int, statement: String) { sessions[turn]?.click(statement) }
