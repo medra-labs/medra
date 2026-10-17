@@ -28,3 +28,6 @@ medra.toml
 
 # Personal data
 /data/
+
+# Claude Code working copies
+.claude/worktrees/
