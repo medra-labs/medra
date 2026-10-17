@@ -31,6 +31,8 @@ data class ChatTurn(
   val text: String = "",
   /** What the assistant is doing while it works, until words or a screen arrive. */
   val status: String? = null,
+  /** A question to the person that the turn waits on. */
+  val asking: AssistantEvent.Ask? = null,
   val working: Boolean = true,
   val failure: String? = null,
 )
@@ -63,9 +65,10 @@ class ChatViewModel(
         when (event) {
           is AssistantEvent.Delta -> { text += event.text; show(index, lib, text, final = false) }
           AssistantEvent.Retry -> { text = ""; show(index, lib, text, final = false) }
-          is AssistantEvent.Status -> change(index) { it.copy(status = event.text) }
-          is AssistantEvent.Done -> { show(index, lib, event.text, final = true); change(index) { it.copy(text = event.text, status = null, working = false) } }
-          is AssistantEvent.Failed -> change(index) { it.copy(failure = event.message, status = null, working = false) }
+          is AssistantEvent.Status -> change(index) { it.copy(status = event.text, asking = null) }
+          is AssistantEvent.Ask -> change(index) { it.copy(asking = event) }
+          is AssistantEvent.Done -> { show(index, lib, event.text, final = true); change(index) { it.copy(text = event.text, status = null, asking = null, working = false) } }
+          is AssistantEvent.Failed -> change(index) { it.copy(failure = event.message, status = null, asking = null, working = false) }
         }
       }
       change(index) { it.copy(working = false) }
@@ -102,7 +105,8 @@ class ChatViewModel(
       client.chat("The person chose: $chose", history, edit = true).collect { event ->
         when (event) {
           is AssistantEvent.Done -> answer = event.text
-          is AssistantEvent.Status -> change(index) { it.copy(status = event.text) }
+          is AssistantEvent.Status -> change(index) { it.copy(status = event.text, asking = null) }
+          is AssistantEvent.Ask -> change(index) { it.copy(asking = event) }
           is AssistantEvent.Failed -> change(index) { it.copy(failure = event.message) }
           else -> Unit
         }
@@ -121,6 +125,13 @@ class ChatViewModel(
 
   private suspend fun library(): Library =
     library ?: withContext(Dispatchers.IO) { Library.parse(context.assets.open("openui/library.json").bufferedReader().use { it.readText() }) }.also { library = it }
+
+  /** The person answered a question the assistant is waiting on. */
+  fun answer(index: Int, allow: Boolean) {
+    val ask = _turns.value.getOrNull(index)?.asking ?: return
+    change(index) { it.copy(asking = null, status = if (allow) it.status else null) }
+    viewModelScope.launch { client.answer(ask.id, allow) }
+  }
 
   /** The person pressed a piece of an earlier screen. */
   fun tap(turn: Int, statement: String) { sessions[turn]?.click(statement) }

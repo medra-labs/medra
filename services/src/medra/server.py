@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+from medra.harness.approvals import Approvals
 from medra.harness.loop import Check, run_turn
 from medra.harness.manifest import AgentManifest
 from medra.providers.base import Message, ModelProvider
@@ -15,6 +16,11 @@ from medra.tools.catalogue import build_tools
 from medra.tools.registry import ToolEntry
 
 AGENTS = ROOT / "services" / "agents"
+
+
+class ApproveRequest(BaseModel):
+    id: str
+    allow: bool
 
 
 class ChatRequest(BaseModel):
@@ -40,6 +46,7 @@ def create_app(
     settings = settings or load_settings()
     agents = load_agents()
     tools = build_tools(settings) if tools is None else tools
+    approvals = Approvals()
     app = FastAPI(title="Medra")
 
     @app.get("/agents/{agent_id}")
@@ -50,6 +57,11 @@ def create_app(
             raise HTTPException(404, f"no agent named {agent_id}")
         return {"id": agent.id, "name": agent.name, "icon": agent.icon, "role": agent.role}
 
+    @app.post("/approve")
+    async def approve(request: ApproveRequest) -> dict[str, bool]:
+        """The person's answer to a question a turn is waiting on."""
+        return {"accepted": approvals.answer(request.id, request.allow)}
+
     @app.post("/chat")
     async def chat(request: ChatRequest) -> StreamingResponse:
         agent = agents.get(request.agent)
@@ -59,7 +71,7 @@ def create_app(
 
         async def events():
             try:
-                async for event in run_turn(agent, settings, provider, request.history, request.message, check, request.locale, request.edit, tools):
+                async for event in run_turn(agent, settings, provider, request.history, request.message, check, request.locale, request.edit, tools, approvals):
                     yield event.sse()
             except Exception as error:  # a stream that fails says so, rather than going quiet
                 yield f"data: {json.dumps({'type': 'error', 'text': str(error)})}\n\n"

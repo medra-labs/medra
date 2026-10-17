@@ -8,6 +8,7 @@ from typing import Literal
 
 import jsonschema
 
+from medra.harness.approvals import Approval, Approvals
 from medra.harness.manifest import AgentManifest, Permission, decide
 from medra.providers.base import Message, ModelProvider, ToolCall
 from medra.settings import Settings
@@ -18,7 +19,7 @@ from medra.tools.registry import ToolEntry, for_model
 class Event:
     # `delta` is text of the screen being written. `retry` says the screen so far is discarded and a corrected
     # one follows. `done` closes the turn with the whole text.
-    type: Literal["delta", "retry", "status", "done"]
+    type: Literal["delta", "retry", "status", "ask", "done"]
     text: str = ""
 
     def sse(self) -> str:
@@ -27,6 +28,15 @@ class Event:
 
 # Reads a finished screen and returns what is wrong with it, in words the model can act on. None means nobody checks.
 Check = Callable[[str], list[str]]
+
+
+def describe(arguments: str) -> str:
+    """What a call would do, in the person's terms: its arguments, one per line."""
+    try:
+        values = json.loads(arguments)
+    except json.JSONDecodeError:
+        return arguments
+    return "\n".join(f"{key}: {value}" for key, value in values.items()) if isinstance(values, dict) else str(values)
 
 
 FENCE = re.compile(r"```[^\n]*\n.*?(```|\Z)", re.DOTALL)
@@ -66,6 +76,7 @@ async def run_turn(
     locale: str | None = None,
     edit: bool = False,
     tools: dict[str, ToolEntry] | None = None,
+    approvals: Approvals | None = None,
 ) -> AsyncIterator[Event]:
     ref = settings.models[agent.model]
     available = {name: tools[name] for name in agent.tools if tools and name in tools}
@@ -90,8 +101,17 @@ async def run_turn(
             messages.append({"role": "assistant", "content": text or None, "tool_calls": [{"id": c.id, "type": "function", "function": {"name": c.name, "arguments": c.arguments}} for c in calls]})
             for call in calls:
                 entry = available.get(call.name)
-                yield Event("status", entry.tool.title or call.name if entry else call.name)
-                messages.append({"role": "tool", "tool_call_id": call.id, "content": await run_tool(agent, entry, call, settings)})
+                label = entry.tool.title or call.name if entry else call.name
+                allowed = False
+                if entry and approvals and decide(agent, entry.tool) is Permission.ASK:
+                    request = Approval(approvals.new_id(), call.name, label, describe(call.arguments))
+                    yield Event("ask", json.dumps({"id": request.id, "title": request.title, "detail": request.detail}))
+                    allowed = await approvals.wait(request, settings.approval_seconds)
+                    if not allowed:
+                        messages.append({"role": "tool", "tool_call_id": call.id, "content": settings.prompts.tool_refused.format(name=call.name)})
+                        continue
+                yield Event("status", label)
+                messages.append({"role": "tool", "tool_call_id": call.id, "content": await run_tool(agent, entry, call, settings, allowed)})
             continue
         faults = check(text) if check else []
         if not faults or repairs >= settings.repair_attempts:
@@ -105,7 +125,7 @@ async def run_turn(
         ]
 
 
-async def run_tool(agent: AgentManifest, entry: ToolEntry | None, call: ToolCall, settings: Settings) -> str:
+async def run_tool(agent: AgentManifest, entry: ToolEntry | None, call: ToolCall, settings: Settings, approved: bool = False) -> str:
     """What the model is told after it asked for a tool. A refusal or a failure is an answer too, never a crash."""
     words = settings.prompts
     if entry is None:
@@ -113,7 +133,7 @@ async def run_tool(agent: AgentManifest, entry: ToolEntry | None, call: ToolCall
     permission = decide(agent, entry.tool)
     if permission is Permission.DENY:
         return words.tool_denied.format(name=call.name)
-    if permission is Permission.ASK:
+    if permission is Permission.ASK and not approved:
         return words.tool_needs_approval.format(name=call.name)
     try:
         arguments = json.loads(call.arguments)

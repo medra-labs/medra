@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
+import dev.medra.app.data.AssistantEvent
 import dev.medra.app.contract.Piece
 import dev.medra.app.ui.render.Meta
 import dev.medra.app.ui.render.ProvideGo
@@ -76,8 +77,9 @@ fun ChatScreen(onExit: () -> Unit, modifier: Modifier = Modifier) {
           if (turn.before.isNotEmpty()) Text(turn.before, style = MaterialTheme.typography.bodyLarge)
           turn.screen.piece?.let { piece -> ProvideSay({ viewModel.interact(i, it) }) { ProvideTap({ viewModel.tap(i, it) }) { PieceView(piece) } } }
           if (turn.after.isNotEmpty()) Text(turn.after, style = MaterialTheme.typography.bodyLarge)
+          turn.asking?.let { ask -> Approval(ask) { viewModel.answer(i, it) } }
           turn.failure?.let { Meta(it, color = MaterialTheme.colorScheme.error) }
-          if (turn.working && turn.before.isEmpty() && turn.screen.piece == null) Meta(turn.status ?: "…")
+          if (turn.working && turn.asking == null && turn.before.isEmpty() && turn.screen.piece == null) Meta(turn.status ?: "…")
         }
       }
       // Room at the end, so a short answer can sit at the top too.
@@ -106,5 +108,19 @@ private fun Composer(onSend: (String) -> Unit, modifier: Modifier = Modifier) {
       )
     }
     lucide("arrow-up")?.let { Icon(it, "Send", Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).clickable { send() }.padding(8.dp), tint = MaterialTheme.colorScheme.onPrimary) }
+  }
+}
+
+/** A question the assistant waits on: what it wants to do, and the person's yes or no. */
+@Composable
+private fun Approval(ask: AssistantEvent.Ask, onAnswer: (Boolean) -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  Column(Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(22.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Text(ask.title, style = MaterialTheme.typography.titleMedium)
+    if (ask.detail.isNotBlank()) Text(ask.detail, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Text(stringResource(R.string.allow), Modifier.clip(CircleShape).background(colors.primary).clickable { onAnswer(true) }.padding(horizontal = 18.dp, vertical = 10.dp), style = MaterialTheme.typography.labelLarge, color = colors.onPrimary)
+      Text(stringResource(R.string.not_now), Modifier.clip(CircleShape).background(colors.surfaceContainer).clickable { onAnswer(false) }.padding(horizontal = 18.dp, vertical = 10.dp), style = MaterialTheme.typography.labelLarge, color = colors.onSurface)
+    }
   }
 }

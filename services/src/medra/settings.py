@@ -48,8 +48,12 @@ class PromptTexts(Strict):
     tool_unknown: str = "There is no tool called {name}."
     tool_denied: str = "You may not use {name}. Tell the person you cannot do that."
     tool_needs_approval: str = (
-        "Using {name} needs the person's approval, and the app cannot ask for it yet, so it did not run. "
+        "Using {name} needs the person's approval, and there is no way to ask for it now, so it did not run. "
         "Tell the person what you wanted to do and why, and answer without it."
+    )
+    tool_refused: str = (
+        "The person chose not to allow {name}, so it did not run. That is their right, not a fault: accept it in a few plain words "
+        "(\"Vale, no lo apunto\") and do not call it an error or a denied permission. Do not ask again unless they bring it up."
     )
     tool_bad_arguments: str = "The arguments for {name} were not valid: {error}. Call it again with valid ones."
     tool_failed: str = "{name} failed: {error}. Tell the person it did not work, and answer without it."
@@ -78,6 +82,7 @@ class Settings(Strict):
     )
     prompts: PromptTexts = Field(default_factory=PromptTexts)
     notes_dir: Path = ROOT / "data" / "notes"
+    approval_seconds: float = Field(default=120.0, gt=0, description="How long a question to the person waits for an answer before it counts as no.")
     max_tool_rounds: int = Field(default=4, ge=0, description="How many times in one turn the model may ask for tools before it has to answer.")
     library_prompt: Path = ROOT / "packages/library/generated/prompt.txt"
     repair_attempts: int = Field(default=2, ge=0, description="How many times the model is asked to correct a screen the reader found faults in.")

@@ -109,3 +109,49 @@ async def test_the_weather_reads_open_meteo():
 def test_the_tools_are_offered_to_the_model_in_its_format():
     offered = for_model([define("a_b", "T", "Does a thing", {"x": {"type": "string"}}, Effect.READ, lambda a: None, ["x"])])
     assert offered[0]["function"]["parameters"]["required"] == ["x"]
+
+
+@pytest.mark.anyio
+async def test_a_tool_that_asks_waits_for_the_person_and_runs_when_allowed(tmp_path):
+    import asyncio
+
+    from medra.harness.approvals import Approvals
+
+    tools = {e.tool.name: e for e in notes_tools(tmp_path)}
+    approvals = Approvals()
+    provider = Scripted(ToolCall("1", "notes_add", json.dumps({"name": "gym", "text": "Friday 18:00"})), "Saved.")
+    seen = []
+
+    async def person():
+        while not seen:
+            await asyncio.sleep(0.01)
+        approvals.answer(seen[0], True)
+
+    task = asyncio.create_task(person())
+    events = []
+    async for e in run_turn(agent(tools=["notes_add"]), Settings(), provider, [], "hi", tools=tools, approvals=approvals):
+        events.append(e)
+        if e.type == "ask":
+            seen.append(json.loads(e.text)["id"])
+    await task
+    ask = next(e for e in events if e.type == "ask")
+    assert "text: Friday 18:00" in json.loads(ask.text)["detail"]
+    assert (tmp_path / "gym.md").read_text() == "Friday 18:00\n"
+    assert events[-1].text == "Saved."
+
+
+@pytest.mark.anyio
+async def test_a_no_or_silence_means_the_tool_does_not_run(tmp_path):
+    import asyncio
+
+    from medra.harness.approvals import Approvals
+
+    tools = {e.tool.name: e for e in notes_tools(tmp_path)}
+    approvals = Approvals()
+    provider = Scripted(ToolCall("1", "notes_add", json.dumps({"name": "gym", "text": "x"})), "Ok, not saved.")
+    events = []
+    async for e in run_turn(agent(tools=["notes_add"]), Settings(approval_seconds=0.05), provider, [], "hi", tools=tools, approvals=approvals):
+        events.append(e)
+    assert not (tmp_path / "gym.md").exists()
+    assert "chose not to allow" in provider.calls[1][-1]["content"]
+    assert approvals.answer("ask1", True) is False

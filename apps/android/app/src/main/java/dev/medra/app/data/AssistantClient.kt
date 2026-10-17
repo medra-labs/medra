@@ -23,6 +23,8 @@ sealed interface AssistantEvent {
   data object Retry : AssistantEvent
   /** A line saying what the assistant is doing while it works, such as looking at the weather. */
   data class Status(val text: String) : AssistantEvent
+  /** The assistant wants to use something that needs the person's yes, and waits for it. */
+  data class Ask(val id: String, val title: String, val detail: String) : AssistantEvent
   data class Done(val text: String) : AssistantEvent
   data class Failed(val message: String) : AssistantEvent
 }
@@ -71,6 +73,29 @@ class AssistantClient(private val settings: AssistantSettings = AssistantSetting
       }
     }.flowOn(Dispatchers.IO)
 
+  /** The person's answer to an [AssistantEvent.Ask]. */
+  suspend fun answer(id: String, allow: Boolean) {
+    withContext(Dispatchers.IO) {
+      try {
+        val connection = (URL("${settings.baseUrl}/approve").openConnection() as HttpURLConnection).apply {
+          requestMethod = "POST"
+          doOutput = true
+          setRequestProperty("content-type", "application/json")
+          connectTimeout = 10_000
+          readTimeout = 10_000
+        }
+        try {
+          connection.outputStream.use { it.write(JsonObject(mapOf("id" to JsonPrimitive(id), "allow" to JsonPrimitive(allow))).toString().toByteArray()) }
+          connection.responseCode
+        } finally {
+          connection.disconnect()
+        }
+      } catch (e: java.io.IOException) {
+        // The turn waiting for the answer times out and counts it as a no.
+      }
+    }
+  }
+
   /** The agent's name, icon and role, for the header. Null when the assistant cannot be reached. */
   suspend fun agent(): AgentFace? =
     withContext(Dispatchers.IO) {
@@ -98,6 +123,7 @@ class AssistantClient(private val settings: AssistantSettings = AssistantSetting
         "delta" -> AssistantEvent.Delta(text)
         "retry" -> AssistantEvent.Retry
         "status" -> AssistantEvent.Status(text)
+        "ask" -> Json.parseToJsonElement(text).jsonObject.let { AssistantEvent.Ask(it.getValue("id").jsonPrimitive.content, it.getValue("title").jsonPrimitive.content, it.getValue("detail").jsonPrimitive.content) }
         "done" -> AssistantEvent.Done(text)
         "error" -> AssistantEvent.Failed(text)
         else -> null
