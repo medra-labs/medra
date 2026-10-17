@@ -8,4 +8,12 @@
     <string name="agents_empty">Aún no hay agentes</string>
     <string name="agents_empty_hint">Los que contrates aparecerán aquí.</string>
     <string name="making_page">Preparando esta página…</string>
+    <string name="copy">Copiar</string>
+    <string name="copied">Copiado</string>
+    <string name="steps_taken">%1$d pasos dados</string>
+    <string name="step_failed">no funcionó</string>
+    <string name="make_it">Hacerlo</string>
+    <string name="offer_reads">Lee %1$s</string>
+    <string name="offer_unlocks">Permite %1$s</string>
+    <string name="offer_made">Hecho</string>
 </resources>

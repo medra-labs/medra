@@ -1,0 +1,28 @@
+package dev.medra.app.ui.chat
+
+import androidx.compose.runtime.staticCompositionLocalOf
+
+/**
+ * What only the conversation lets the person change, each with its default. Nothing in the screens decides these.
+ * The motion of the conversation has its own settings in [dev.medra.app.settings.MotionSettings].
+ */
+data class ChatSettings(
+  /** The violet light behind the screen while an agent works. Off draws nothing. */
+  val aurora: Boolean = true,
+  /** How bright the aurora gets at its fullest, from 0 to 1. */
+  val auroraIntensity: Float = 0.5f,
+  /** The share of that brightness that is left once the agent is done. Zero lets it go out. */
+  val auroraAtRest: Float = 0f,
+  /** How long a lap of the aurora's lights takes while the agent is thinking. Writing the answer is slower. */
+  val auroraDriftMillis: Int = 9000,
+  /** How long the aurora takes to come and to go. */
+  val auroraFadeMillis: Int = 1600,
+  /** Whether the steps an answer took start out open. */
+  val stepsOpen: Boolean = false,
+  /** How long a copy button shows its check before it is a copy button again. */
+  val copiedMillis: Int = 2000,
+  /** The share of full strength a send button has when there is nothing to send. */
+  val idleSend: Float = 0.4f,
+)
+
+val LocalChatSettings = staticCompositionLocalOf { ChatSettings() }

@@ -42,4 +42,12 @@
     <string name="delete_conversation">Delete this conversation?</string>
     <string name="show_apps">Show apps</string>
     <string name="hide_apps">Hide apps</string>
+    <string name="copy">Copy</string>
+    <string name="copied">Copied</string>
+    <string name="steps_taken">Took %1$d steps</string>
+    <string name="step_failed">did not work</string>
+    <string name="make_it">Make it</string>
+    <string name="offer_reads">Reads %1$s</string>
+    <string name="offer_unlocks">Unlocks %1$s</string>
+    <string name="offer_made">Made</string>
 </resources>

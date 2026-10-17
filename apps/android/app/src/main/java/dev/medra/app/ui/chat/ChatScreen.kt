@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -53,7 +54,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
 import dev.medra.app.data.AssistantEvent
 import dev.medra.app.contract.Piece
-import dev.medra.app.ui.components.TwoAnswers
+import dev.medra.app.ui.components.Aurora
+import dev.medra.app.ui.components.CopyButton
 import dev.medra.app.contract.Status
 import dev.medra.app.ui.render.Meta
 import dev.medra.app.ui.render.ProvideGo
@@ -77,6 +79,8 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
   val face by viewModel.agent.collectAsStateWithLifecycle()
   val list = rememberLazyListState()
   val motion = LocalMotion.current
+  val settings = LocalChatSettings.current
+  val activity = auroraActivity(turns)
   // The message that is travelling from the bar, and the two places the flight is measured against.
   var flight by remember { mutableStateOf<Flight?>(null) }
   var landing by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -87,6 +91,8 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
   LaunchedEffect(turns.size) { if (turns.isNotEmpty()) list.animateScrollToItem(turns.lastIndex) }
   // The keyboard pushes the bar up: with edge-to-edge the window no longer resizes for it.
   Box(modifier.fillMaxSize().onGloballyPositioned { root = it.positionInWindow() }) {
+    // The violet light is only behind an agent at work, and holds still when it is done.
+    Aurora(auroraLevel(activity, settings), auroraPace(activity), settings.auroraDriftMillis, settings.auroraFadeMillis)
     Column(Modifier.fillMaxSize()) {
       // Who is talking stays in place while the conversation scrolls.
       Box(Modifier.padding(horizontal = 20.dp)) {
@@ -102,11 +108,17 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
               // While the message travels the bubble holds its place, unseen, and the flying one lands on it.
               SentBubble(turn.said, Modifier.graphicsLayer { alpha = if (flight?.index == i) 0f else 1f }.onGloballyPositioned { if (flight?.index == i) landing = it })
             }
+            // What the answer did on the way sits in one line above its words.
+            StepsCompartment(turn.steps)
             // The agent's words are plain text on the page. A screen sits between two stretches of them.
             if (turn.before.isNotEmpty()) SelectionContainer { WordsIn(turn.before, MaterialTheme.typography.bodyLarge, animate = arriving) }
             turn.screen.piece?.let { piece -> ProvideSay({ viewModel.interact(i, it) }) { ProvideTap({ viewModel.tap(i, it) }) { ScreenIn(piece, arriving, stagger) } } }
             if (turn.after.isNotEmpty()) SelectionContainer { WordsIn(turn.after, MaterialTheme.typography.bodyLarge, animate = arriving) }
-            turn.asking?.let { ask -> Approval(ask) { viewModel.answer(i, it) } }
+            if (turn.asking != null || turn.answered != null) Proposal(turn.asking, turn.answered, turn.working, onAnswer = { viewModel.answer(i, it) })
+            turn.offers.forEach { offer -> OfferCard(offer, { viewModel.decideOffer(i, offer.id, it) }) }
+            // Only an answer that is written can be copied, and only its words: a screen is not text.
+            val words = listOf(turn.before, turn.after).filter { it.isNotEmpty() }.joinToString("\n\n")
+            if (!turn.working && words.isNotEmpty()) CopyButton(words, settings.copiedMillis, Modifier.offset(x = (-12).dp))
             turn.failure?.let { Failure(it, retry = if (turn.retry && i == turns.lastIndex) viewModel::retry else null) }
             if (turn.working && turn.asking == null && (turn.status != null || (turn.before.isEmpty() && turn.screen.piece == null))) WipeIn(true, null) { ShimmerText(turn.status ?: stringResource(R.string.making_answer)) }
           }
@@ -128,45 +140,6 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
       )
     }
     flight?.let { FlyingBubble(it, { landing }, { root }, { flight = null }) }
-  }
-}
-
-@Composable
-private fun Composer(working: Boolean, onSend: (String, Offset) -> Boolean, onStop: () -> Unit, modifier: Modifier = Modifier) {
-  var text by rememberSaveable { mutableStateOf("") }
-  // Where the typed text is, so a message can start its flight from there.
-  var textAt by remember { mutableStateOf(Offset.Zero) }
-  // What the person wrote stays in the bar until it is taken.
-  val send = { if (onSend(text.trim(), textAt)) text = "" }
-  Row(modifier.fillMaxWidth().heightIn(min = 52.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(26.dp)).padding(start = 20.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.weight(1f).padding(vertical = 12.dp).onGloballyPositioned { textAt = it.positionInWindow() }) {
-      if (text.isEmpty()) Text(stringResource(R.string.ask), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-      BasicTextField(
-        text,
-        { text = it },
-        Modifier.fillMaxWidth(),
-        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-        cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
-        maxLines = 5,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-        keyboardActions = KeyboardActions(onSend = { send() }),
-      )
-    }
-    // While an answer is being written the arrow gives way to a stop button, and what was typed stays in the bar.
-    if (working) lucide("square")?.let { Icon(it, stringResource(R.string.stop), Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).clickable(onClick = onStop).padding(15.dp), tint = MaterialTheme.colorScheme.onPrimary) }
-    else lucide("arrow-up")?.let { Icon(it, stringResource(R.string.send), Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).clickable { send() }.padding(12.dp), tint = MaterialTheme.colorScheme.onPrimary) }
-  }
-}
-
-/** A question the assistant waits on: what it wants to do, and the person's yes or no. */
-@Composable
-private fun Approval(ask: AssistantEvent.Ask, onAnswer: (Boolean) -> Unit) {
-  val colors = MaterialTheme.colorScheme
-  Column(Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(22.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    Text(ask.title, style = MaterialTheme.typography.titleMedium)
-    val detail = plainDetail(ask.detail)
-    if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-    TwoAnswers(stringResource(R.string.allow), stringResource(R.string.not_now), { onAnswer(true) }, { onAnswer(false) })
   }
 }
 
