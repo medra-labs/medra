@@ -1,6 +1,7 @@
 """Runs the cases against the real model and reports what failed. `uv run python -m evals.run [name ...]`"""
 
 import asyncio
+import contextlib
 import json
 import re
 import subprocess
@@ -8,6 +9,7 @@ import sys
 from pathlib import Path
 
 from evals.cases import CASES, Case
+from evals.cases_extra import CASES_EXTRA
 from medra.harness.loop import run_turn
 from medra.providers.openai_compatible import provider_for
 from medra.server import load_agents
@@ -96,19 +98,39 @@ def problems(case: Case, text: str, used_tool: bool = False) -> list[str]:
     return found
 
 
+async def judge(case: Case, gate: asyncio.Semaphore, web: asyncio.Semaphore) -> tuple[str, list[str]]:
+    # Cases with tools go through `web` too: the free weather service answers errors to a burst of calls.
+    async with gate, (web if case.tools else contextlib.nullcontext()):
+        try:
+            text, used_tool = await reply(case)
+        except Exception as error:  # a crash is a result too
+            return "", [f"raised {type(error).__name__}: {error}"]
+    found = problems(case, text, used_tool)
+    rules = getattr(case, "rules", None)  # cases with their own rules (cases_extra)
+    return text, found + (rules(text) if rules else [])
+
+
 async def main(names: list[str]) -> int:
-    chosen = [c for c in CASES if not names or c.name in names]
-    failed = 0
-    for case in chosen:
-        text, used_tool = await reply(case)
-        found = problems(case, text, used_tool)
-        failed += bool(found)
-        print(("FAIL " if found else "ok   ") + case.name)
-        for line in found:
-            print("       -", line)
+    chosen = [c for c in CASES + CASES_EXTRA if not names or c.name in names]
+    gate, web = asyncio.Semaphore(8), asyncio.Semaphore(2)
+    results = await asyncio.gather(*(judge(c, gate, web) for c in chosen))
+    failed = expected = 0
+    for case, (text, found) in zip(chosen, results):
+        known = getattr(case, "known_fault", "")
+        if found and known:
+            expected += 1
+            label = "XFAIL"
+        elif known:
+            label = "XPASS"  # the fault is gone: drop the mark
+        else:
+            failed += bool(found)
+            label = "FAIL " if found else "ok   "
+        print(f"{label} {case.name}")
         if found:
+            for line in found:
+                print("       -", line)
             print("       " + text[:300].replace("\n", "\n       "))
-    print(f"\n{len(chosen) - failed}/{len(chosen)} passed")
+    print(f"\n{len(chosen) - failed - expected}/{len(chosen)} passed, {expected} known faults")
     return 1 if failed else 0
 
 
