@@ -2,6 +2,8 @@
 
 Provisional. Nothing is scheduled. Each step should leave something that works on its own.
 
+The order changed on 2026-10-17 (see `docs/DECISIONS.md`). From here: client polish and motion, then a small proactive slice, then connections and per-agent memory, then the router and a local model, and last the system making things. The list below keeps the original numbering.
+
 1. **Ideas and docs.** Vision, decisions, design language. Done. The launcher follows the web demo, and whether it is the home screen and whether it shows the apps are settings.
 2. **Shell.** A native Android app in Kotlin that can also act as the home screen, with the apps still reachable underneath. It runs in the emulator first, and on a real phone once there is one. A first version exists: it can be the home screen and shows the apps.
 3. **Client.** The interface in Compose, in the elastic-ui design language, with a home, a chat and cards that open in place. The catalogue of pieces is written down with test cases the backend shares. The Android client already draws every piece of the contract and plays all the scenarios, with the same files as the web demo.
