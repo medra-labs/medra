@@ -28,6 +28,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,33 +58,32 @@ import dev.medra.app.ui.render.lucide
 @Composable
 fun ChatScreen(conversationId: String?, onExit: () -> Unit, modifier: Modifier = Modifier) {
   val context = LocalContext.current
-  val viewModel: ChatViewModel = viewModel(key = conversationId ?: "new-${remember { System.nanoTime() }}") { ChatViewModel(context.applicationContext, conversationId) }
+  val viewModel: ChatViewModel = viewModel(key = conversationId ?: "new-${rememberSaveable { System.nanoTime() }}") { ChatViewModel(context.applicationContext, conversationId) }
   val turns by viewModel.turns.collectAsStateWithLifecycle()
   val agent by viewModel.agent.collectAsStateWithLifecycle()
   val list = rememberLazyListState()
   BackHandler { onExit() }
   // A new answer opens at its first line, with the person's message just above it.
   LaunchedEffect(turns.size) { if (turns.isNotEmpty()) list.animateScrollToItem(turns.lastIndex) }
-  Column(modifier.fillMaxSize()) {
+  // The keyboard pushes the bar up: with edge-to-edge the window no longer resizes for it.
+  Column(modifier.fillMaxSize().imePadding()) {
     // Who is talking stays in place while the conversation scrolls.
-    agent?.let { face ->
-      Box(Modifier.padding(horizontal = 20.dp)) {
-        ProvideGo({ onExit() }) { PieceView(Piece.Profile(name = face.name, role = face.role, icon = face.icon, back = 0, small = true)) }
-      }
+    Box(Modifier.padding(horizontal = 20.dp)) {
+      ProvideGo({ onExit() }) { PieceView(Piece.Profile(name = agent.name, role = "", icon = agent.icon, back = 0, small = true)) }
     }
-    LazyColumn(Modifier.weight(1f).padding(horizontal = 20.dp), list, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    LazyColumn(Modifier.weight(1f).padding(horizontal = 20.dp), list, contentPadding = PaddingValues(top = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
       itemsIndexed(turns) { i, turn ->
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
           Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
             Text(turn.said, Modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyLarge)
           }
           // The agent's words are plain text on the page. A screen sits between two stretches of them.
-          if (turn.before.isNotEmpty()) Text(turn.before, style = MaterialTheme.typography.bodyLarge)
+          if (turn.before.isNotEmpty()) SelectionContainer { Text(turn.before, style = MaterialTheme.typography.bodyLarge) }
           turn.screen.piece?.let { piece -> ProvideSay({ viewModel.interact(i, it) }) { ProvideTap({ viewModel.tap(i, it) }) { PieceView(piece) } } }
-          if (turn.after.isNotEmpty()) Text(turn.after, style = MaterialTheme.typography.bodyLarge)
+          if (turn.after.isNotEmpty()) SelectionContainer { Text(turn.after, style = MaterialTheme.typography.bodyLarge) }
           turn.asking?.let { ask -> Approval(ask) { viewModel.answer(i, it) } }
           turn.failure?.let { Meta(it, color = MaterialTheme.colorScheme.error) }
-          if (turn.working && turn.asking == null && turn.before.isEmpty() && turn.screen.piece == null) Meta(turn.status ?: "…")
+          if (turn.working && turn.asking == null && (turn.status != null || (turn.before.isEmpty() && turn.screen.piece == null))) Meta(turn.status ?: "…")
         }
       }
       // Room at the end, so a short answer can sit at the top too.
@@ -90,11 +94,12 @@ fun ChatScreen(conversationId: String?, onExit: () -> Unit, modifier: Modifier =
 }
 
 @Composable
-private fun Composer(onSend: (String) -> Unit, modifier: Modifier = Modifier) {
-  var text by remember { mutableStateOf("") }
-  val send = { if (text.isNotBlank()) { onSend(text.trim()); text = "" } }
-  Row(modifier.fillMaxWidth().height(52.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.weight(1f)) {
+private fun Composer(onSend: (String) -> Boolean, modifier: Modifier = Modifier) {
+  var text by rememberSaveable { mutableStateOf("") }
+  // What the person wrote stays in the bar until it is taken.
+  val send = { if (onSend(text.trim())) text = "" }
+  Row(modifier.fillMaxWidth().heightIn(min = 52.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(26.dp)).padding(start = 20.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
       if (text.isEmpty()) Text(stringResource(R.string.ask), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
       BasicTextField(
         text,
@@ -102,12 +107,12 @@ private fun Composer(onSend: (String) -> Unit, modifier: Modifier = Modifier) {
         Modifier.fillMaxWidth(),
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
-        singleLine = true,
+        maxLines = 5,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
         keyboardActions = KeyboardActions(onSend = { send() }),
       )
     }
-    lucide("arrow-up")?.let { Icon(it, "Send", Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).clickable { send() }.padding(8.dp), tint = MaterialTheme.colorScheme.onPrimary) }
+    lucide("arrow-up")?.let { Icon(it, stringResource(R.string.send), Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).clickable { send() }.padding(12.dp), tint = MaterialTheme.colorScheme.onPrimary) }
   }
 }
 
@@ -119,8 +124,16 @@ private fun Approval(ask: AssistantEvent.Ask, onAnswer: (Boolean) -> Unit) {
     Text(ask.title, style = MaterialTheme.typography.titleMedium)
     if (ask.detail.isNotBlank()) Text(ask.detail, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      Text(stringResource(R.string.allow), Modifier.clip(CircleShape).background(colors.primary).clickable { onAnswer(true) }.padding(horizontal = 18.dp, vertical = 10.dp), style = MaterialTheme.typography.labelLarge, color = colors.onPrimary)
-      Text(stringResource(R.string.not_now), Modifier.clip(CircleShape).background(colors.surfaceContainer).clickable { onAnswer(false) }.padding(horizontal = 18.dp, vertical = 10.dp), style = MaterialTheme.typography.labelLarge, color = colors.onSurface)
+      AnswerButton(stringResource(R.string.allow), colors.primary, colors.onPrimary) { onAnswer(true) }
+      AnswerButton(stringResource(R.string.not_now), colors.surfaceContainer, colors.onSurface) { onAnswer(false) }
     }
+  }
+}
+
+/** One of the two answers of a question. It is 48 dp tall so a thumb finds it. */
+@Composable
+private fun AnswerButton(label: String, fill: androidx.compose.ui.graphics.Color, ink: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+  Box(Modifier.heightIn(min = 48.dp).clip(CircleShape).background(fill).clickable(onClick = onClick).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+    Text(label, style = MaterialTheme.typography.labelLarge, color = ink)
   }
 }

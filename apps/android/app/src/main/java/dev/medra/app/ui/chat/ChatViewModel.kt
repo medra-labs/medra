@@ -3,6 +3,7 @@ package dev.medra.app.ui.chat
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.medra.app.R
 import dev.medra.app.data.AgentFace
 import dev.medra.app.data.AssistantClient
 import dev.medra.app.data.AssistantEvent
@@ -40,6 +41,9 @@ data class ChatTurn(
   val failure: String? = null,
 )
 
+/** What the model is given of the conversation so far: only exchanges that were answered. */
+internal fun historyOf(turns: List<ChatTurn>): List<Turn> = turns.filter { it.text.isNotEmpty() }.flatMap { listOf(Turn("user", it.said), Turn("assistant", it.text)) }
+
 class ChatViewModel(
   private val context: Context,
   /** The conversation to continue, or null to start a new one. */
@@ -55,11 +59,12 @@ class ChatViewModel(
   private var library: Library? = null
   private var running: Job? = null
 
-  private val _agent = MutableStateFlow<AgentFace?>(null)
-  val agent: StateFlow<AgentFace?> = _agent
+  /** The header shows at once with the app's own face, and takes the agent's when the backend answers. Without a backend it still has its back arrow. */
+  private val _agent = MutableStateFlow(AgentFace("", context.getString(R.string.app_name), "sparkles", ""))
+  val agent: StateFlow<AgentFace> = _agent
 
   init {
-    viewModelScope.launch { _agent.value = client.agent() }
+    viewModelScope.launch { client.agent()?.let { _agent.value = it } }
     // An earlier conversation comes back as the person's words and the assistant's text, and the screens are read again from the text.
     conversationId?.let { saved ->
       viewModelScope.launch {
@@ -77,14 +82,18 @@ class ChatViewModel(
     if (done.isEmpty()) return
     val key = id ?: System.currentTimeMillis().toString().also { id = it }
     val face = _agent.value
-    val conversation = Conversation(key, done.first().said.take(48), System.currentTimeMillis(), face?.name ?: "Medra", face?.icon ?: "sparkles", done.map { StoredTurn(it.said, it.text) })
+    val conversation = Conversation(key, done.first().said.take(48), System.currentTimeMillis(), face.name, face.icon, done.map { StoredTurn(it.said, it.text) })
     viewModelScope.launch(Dispatchers.IO) { store.save(conversation) }
   }
 
-  fun send(message: String) {
-    if (message.isBlank() || _turns.value.lastOrNull()?.working == true) return
+  /** Whether a message can be sent now: not blank, and no answer is still being written. */
+  fun canSend(message: String): Boolean = message.isNotBlank() && _turns.value.none { it.working }
+
+  /** Sends the message and says whether it was taken, so the bar keeps what the person wrote when it was not. */
+  fun send(message: String): Boolean {
+    if (!canSend(message)) return false
     val index = _turns.value.size
-    val history = _turns.value.flatMap { listOf(Turn("user", it.said), Turn("assistant", it.text)) }
+    val history = historyOf(_turns.value)
     _turns.update { it + ChatTurn(message) }
     running = viewModelScope.launch {
       val lib = library()
@@ -96,11 +105,12 @@ class ChatViewModel(
           is AssistantEvent.Status -> change(index) { it.copy(status = event.text, asking = null) }
           is AssistantEvent.Ask -> change(index) { it.copy(asking = event) }
           is AssistantEvent.Done -> { show(index, lib, event.text, final = true); change(index) { it.copy(text = event.text, status = null, asking = null, working = false) }; persist() }
-          is AssistantEvent.Failed -> change(index) { it.copy(failure = event.message, status = null, asking = null, working = false) }
+          is AssistantEvent.Failed -> change(index) { it.copy(failure = event.message ?: context.getString(R.string.no_answer), status = null, asking = null, working = false) }
         }
       }
       change(index) { it.copy(working = false) }
     }
+    return true
   }
 
   /** Words go on the page as they arrive, and the screen inside the fence is read again with what has come so far. */
@@ -125,7 +135,7 @@ class ChatViewModel(
     if (_turns.value.any { it.working }) return
     val turn = _turns.value.getOrNull(index) ?: return
     val code = ReplySplit.of(turn.text).code ?: return
-    val history = _turns.value.take(index + 1).flatMap { listOf(Turn("user", it.said), Turn("assistant", it.text)) }
+    val history = historyOf(_turns.value.take(index + 1))
     change(index) { it.copy(working = true, failure = null) }
     running = viewModelScope.launch {
       val lib = library()
@@ -135,7 +145,7 @@ class ChatViewModel(
           is AssistantEvent.Done -> answer = event.text
           is AssistantEvent.Status -> change(index) { it.copy(status = event.text, asking = null) }
           is AssistantEvent.Ask -> change(index) { it.copy(asking = event) }
-          is AssistantEvent.Failed -> change(index) { it.copy(failure = event.message) }
+          is AssistantEvent.Failed -> change(index) { it.copy(failure = event.message ?: context.getString(R.string.no_answer)) }
           else -> Unit
         }
       }
