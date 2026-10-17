@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,7 +48,8 @@ fun ConversationsScreen(onOpen: (String) -> Unit, onNew: () -> Unit, modifier: M
     if (conversations.isEmpty()) Meta(stringResource(R.string.no_conversations))
     else {
       val rows = conversations.mapIndexed { i, c -> Thread(title = c.title, text = c.turns.last().text.preview(), agent = c.agent, icon = c.icon, time = c.updated.label(), to = i) }
-      ProvideGo({ onOpen(conversations[it].id) }) { PieceView(Threads(items = rows)) }
+      // The list scrolls on its own, under the title and the button.
+      Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { ProvideGo({ onOpen(conversations[it].id) }) { PieceView(Threads(items = rows)) } }
     }
   }
 }

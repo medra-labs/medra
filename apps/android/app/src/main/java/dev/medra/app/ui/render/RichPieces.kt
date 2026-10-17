@@ -37,6 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import dev.medra.app.R
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.AnnotatedString
@@ -201,14 +203,14 @@ fun PieceProfile(p: Piece.Profile) {
   val colors = MaterialTheme.colorScheme
   Column(Modifier.fillMaxWidth().alpha(if (p.status == Status.Paused) 0.55f else 1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-      if (p.back != null) lucide("arrow-left")?.let { Icon(it, "Back", Modifier.size(32.dp).clickable { go(p.back) }.padding(6.dp)) }
+      if (p.back != null) lucide("arrow-left")?.let { Icon(it, stringResource(R.string.back), Modifier.size(48.dp).clip(CircleShape).clickable { go(p.back) }.padding(12.dp)) }
       val size = if (p.small == true) 32.dp else 40.dp
       Box(Modifier.size(size).background(colors.surfaceContainer, CircleShape).then(if (p.status == Status.Working) Modifier.border(2.5.dp, colors.secondary.copy(alpha = 0.55f), CircleShape) else Modifier), contentAlignment = Alignment.Center) {
         lucide(p.icon ?: "bot")?.let { Icon(it, p.name, Modifier.size(size * 0.45f), tint = colors.onSurfaceVariant) }
       }
       Column(Modifier.weight(1f)) {
         Text(p.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1)
-        Meta(p.role)
+        if (p.role.isNotBlank()) Meta(p.role)
       }
       p.actions?.forEach { a ->
         val primary = a.primary == true

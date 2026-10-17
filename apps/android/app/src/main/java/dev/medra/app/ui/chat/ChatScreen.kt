@@ -31,6 +31,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,14 +65,15 @@ fun ChatScreen(conversationId: String?, onExit: () -> Unit, modifier: Modifier =
   BackHandler { onExit() }
   // A new answer opens at its first line, with the person's message just above it.
   LaunchedEffect(turns.size) { if (turns.isNotEmpty()) list.animateScrollToItem(turns.lastIndex) }
-  Column(modifier.fillMaxSize()) {
+  // The keyboard pushes the bar up: with edge-to-edge the window no longer resizes for it.
+  Column(modifier.fillMaxSize().imePadding()) {
     // Who is talking stays in place while the conversation scrolls.
     agent?.let { face ->
       Box(Modifier.padding(horizontal = 20.dp)) {
-        ProvideGo({ onExit() }) { PieceView(Piece.Profile(name = face.name, role = face.role, icon = face.icon, back = 0, small = true)) }
+        ProvideGo({ onExit() }) { PieceView(Piece.Profile(name = face.name, role = "", icon = face.icon, back = 0, small = true)) }
       }
     }
-    LazyColumn(Modifier.weight(1f).padding(horizontal = 20.dp), list, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    LazyColumn(Modifier.weight(1f).padding(horizontal = 20.dp), list, contentPadding = PaddingValues(top = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
       itemsIndexed(turns) { i, turn ->
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
           Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
@@ -97,7 +100,7 @@ private fun Composer(onSend: (String) -> Boolean, modifier: Modifier = Modifier)
   var text by rememberSaveable { mutableStateOf("") }
   // What the person wrote stays in the bar until it is taken.
   val send = { if (onSend(text.trim())) text = "" }
-  Row(modifier.fillMaxWidth().height(52.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+  Row(modifier.fillMaxWidth().heightIn(min = 52.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(26.dp)).padding(start = 20.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
     Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
       if (text.isEmpty()) Text(stringResource(R.string.ask), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
       BasicTextField(
