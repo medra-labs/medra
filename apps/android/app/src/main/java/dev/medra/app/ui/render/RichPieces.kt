@@ -81,6 +81,7 @@ fun PiecePhoto(p: Piece.Photo) {
 fun PieceMap(p: Piece.Map) {
   val image = rememberAsset("maps", p.image)
   val go = LocalGo.current
+  val say = LocalSay.current
   var picked by remember { mutableIntStateOf(p.selected ?: -1) }
   val colors = MaterialTheme.colorScheme
   BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(640f / 460f).clip(RoundedCornerShape(20.dp)).background(colors.surfaceContainer)) {
@@ -90,7 +91,7 @@ fun PieceMap(p: Piece.Map) {
       val d: Dp = if (on) 44.dp else 36.dp
       Box(
         Modifier.offset(x = maxWidth * (pin.x / 100.0).toFloat() - d / 2, y = maxHeight * (pin.y / 100.0).toFloat() - d / 2)
-          .size(d).background(if (on) colors.primary else colors.surfaceContainer, CircleShape).clickable { picked = i; pin.to?.let(go) },
+          .size(d).background(if (on) colors.primary else colors.surfaceContainer, CircleShape).clickable { picked = i; pin.to?.let(go) ?: say?.invoke(pin.label) },
         contentAlignment = Alignment.Center,
       ) { lucide("map-pin")?.let { Icon(it, pin.label, Modifier.size(16.dp), tint = if (on) colors.onPrimary else colors.onSurface) } }
     }
@@ -108,8 +109,9 @@ private fun Mark(text: String, modifier: Modifier) {
 @Composable
 fun PieceCarousel(p: Piece.Carousel) {
   val go = LocalGo.current
+  val say = LocalSay.current
   var chosen by remember { mutableIntStateOf(p.items.indexOfFirst { it.selected == true }) }
-  val pick: (Int, CarouselItem) -> Unit = { i, item -> if (item.to != null) go(item.to) else if (item.photo != null) chosen = i }
+  val pick: (Int, CarouselItem) -> Unit = { i, item -> if (item.to != null) go(item.to) else if (say != null) { chosen = i; say(item.title) } else if (item.photo != null) chosen = i }
   when (p.variant) {
     CarouselVariant.Poster -> Cards(p.items, chosen, 150.dp, 214.dp, 22.dp, true, pick)
     CarouselVariant.Tiles -> Cards(p.items, chosen, 128.dp, 118.dp, 20.dp, true, pick)
@@ -234,10 +236,11 @@ fun PieceProfile(p: Piece.Profile) {
 @Composable
 fun PieceThreads(p: Piece.Threads) {
   val go = LocalGo.current
+  val say = LocalSay.current
   val colors = MaterialTheme.colorScheme
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     p.items.forEach { t ->
-      Row(Modifier.fillMaxWidth().clickable(enabled = t.to != null) { t.to?.let(go) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+      Row(Modifier.fillMaxWidth().clickable(enabled = t.to != null || say != null) { t.to?.let(go) ?: say?.invoke(t.title) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(48.dp).background(colors.surface, CircleShape), contentAlignment = Alignment.Center) { lucide(t.icon)?.let { Icon(it, t.agent, Modifier.size(20.dp), tint = colors.onSurfaceVariant) } }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
           Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -338,6 +341,7 @@ fun PieceCard(p: Piece.Card) {
 
 @Composable
 fun PieceGroup(p: Piece.Group) {
-  if (p.layout == Layout.Row) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { p.children.forEach { PieceView(it) } }
+  // A row wraps onto the next line when its pieces do not fit, instead of squeezing the last one.
+  if (p.layout == Layout.Row) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) { p.children.forEach { PieceView(it) } }
   else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { p.children.forEach { PieceView(it) } }
 }

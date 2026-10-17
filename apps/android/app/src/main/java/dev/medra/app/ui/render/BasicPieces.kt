@@ -91,6 +91,7 @@ fun PieceBadge(p: Piece.Badge) {
 fun PieceButton(p: Piece.Button) {
   val go = LocalGo.current
   val tap = LocalTap.current
+  val say = LocalSay.current
   val colors = MaterialTheme.colorScheme
   val solid = p.kind != ButtonKind.Soft
   Text(
@@ -99,7 +100,7 @@ fun PieceButton(p: Piece.Button) {
     color = if (solid) colors.onPrimary else colors.onSurface,
     modifier =
       Modifier.background(if (solid) colors.primary else colors.surfaceContainer, CircleShape)
-        .clickable(enabled = p.to != null || p.id != null) { p.to?.let(go) ?: p.id?.let(tap) }
+        .clickable(enabled = p.to != null || p.id != null || say != null) { p.to?.let(go) ?: p.id?.let(tap) ?: say?.invoke(p.label) }
         .padding(horizontal = 18.dp, vertical = 11.dp),
   )
 }
@@ -119,9 +120,10 @@ fun PieceProgress(p: Piece.Progress) {
 fun PieceRow(p: Piece.Row) {
   val go = LocalGo.current
   val tap = LocalTap.current
+  val say = LocalSay.current
   val colors = MaterialTheme.colorScheme
   Row(
-    Modifier.fillMaxWidth().clickable(enabled = p.to != null || p.id != null) { p.to?.let(go) ?: p.id?.let(tap) }.padding(vertical = 8.dp),
+    Modifier.fillMaxWidth().clickable(enabled = p.to != null || p.id != null || say != null) { p.to?.let(go) ?: p.id?.let(tap) ?: say?.invoke(p.title) }.padding(vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
@@ -158,6 +160,7 @@ fun PieceCallout(p: Piece.Callout) {
 @Composable
 fun Pills(options: List<Pair<String, Int?>>, selected: Int?) {
   val go = LocalGo.current
+  val say = LocalSay.current
   var picked by remember { mutableIntStateOf(selected ?: -1) }
   val colors = MaterialTheme.colorScheme
   FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -167,7 +170,7 @@ fun Pills(options: List<Pair<String, Int?>>, selected: Int?) {
         label,
         style = MaterialTheme.typography.labelLarge,
         color = if (on) colors.onPrimary else colors.onSurface,
-        modifier = Modifier.background(if (on) colors.primary else colors.surfaceContainer, CircleShape).clickable { picked = i; to?.let(go) }.padding(horizontal = 16.dp, vertical = 9.dp),
+        modifier = Modifier.background(if (on) colors.primary else colors.surfaceContainer, CircleShape).clickable { picked = i; to?.let(go) ?: say?.invoke(label) }.padding(horizontal = 16.dp, vertical = 9.dp),
       )
     }
   }

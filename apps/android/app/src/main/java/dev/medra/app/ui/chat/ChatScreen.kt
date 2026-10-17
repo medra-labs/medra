@@ -42,6 +42,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
 import dev.medra.app.ui.render.Meta
 import dev.medra.app.ui.render.PieceView
+import dev.medra.app.ui.render.ProvideSay
 import dev.medra.app.ui.render.ProvideTap
 import dev.medra.app.ui.render.lucide
 
@@ -62,7 +63,7 @@ fun ChatScreen(onExit: () -> Unit, modifier: Modifier = Modifier) {
           Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
             Text(turn.said, Modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyLarge)
           }
-          turn.screen.piece?.let { piece -> ProvideTap({ viewModel.tap(i, it) }) { PieceView(piece) } }
+          turn.screen.piece?.let { piece -> ProvideSay(viewModel::send) { ProvideTap({ viewModel.tap(i, it) }) { PieceView(piece) } } }
           turn.failure?.let { Meta(it, color = MaterialTheme.colorScheme.error) }
           if (turn.working && turn.screen.piece == null) Meta("…")
         }

@@ -22,6 +22,15 @@ val LocalGo = compositionLocalOf<(Int) -> Unit> { {} }
 /** What a tap on a piece with an id does when the screen was written by a model: tell the session which statement was pressed. */
 val LocalTap = compositionLocalOf<(String) -> Unit> { {} }
 
+/**
+ * What a tap does on a piece that names no action, on a screen a model wrote: it says the piece's own words as the
+ * person's next message, as a button without an action does in OpenUI. Scenarios leave it unset and those pieces stay still.
+ */
+val LocalSay = compositionLocalOf<((String) -> Unit)?> { null }
+
+@Composable
+fun ProvideSay(say: (String) -> Unit, content: @Composable () -> Unit) = CompositionLocalProvider(LocalSay provides say, content = content)
+
 @Composable
 fun ProvideTap(tap: (String) -> Unit, content: @Composable () -> Unit) = CompositionLocalProvider(LocalTap provides tap, content = content)
 
