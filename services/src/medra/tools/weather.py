@@ -1,0 +1,53 @@
+"""The weather, from Open-Meteo: free and with no key. It reaches out to the web, so by default a call asks first."""
+
+from typing import Any
+
+import httpx
+
+from medra.harness.manifest import Effect
+from medra.tools.registry import ToolEntry, define
+
+GEOCODING = "https://geocoding-api.open-meteo.com/v1/search"
+FORECAST = "https://api.open-meteo.com/v1/forecast"
+
+
+def weather_tools(timeout: float = 10.0, transport: httpx.AsyncBaseTransport | None = None) -> list[ToolEntry]:
+    async def forecast(args: dict[str, Any]) -> str:
+        async with httpx.AsyncClient(timeout=timeout, transport=transport) as http:
+            found = (await http.get(GEOCODING, params={"name": args["place"], "count": 1})).json().get("results")
+            if not found:
+                return f"No place called {args['place']} was found."
+            place = found[0]
+            data = (
+                await http.get(
+                    FORECAST,
+                    params={
+                        "latitude": place["latitude"],
+                        "longitude": place["longitude"],
+                        "hourly": "temperature_2m,precipitation_probability",
+                        "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum",
+                        "timezone": "auto",
+                        "forecast_days": 2,
+                    },
+                )
+            ).json()
+        daily, hourly = data["daily"], data["hourly"]
+        lines = [f"{place['name']}, {place.get('country_code', '')}"]
+        for i, day in enumerate(daily["time"]):
+            lines.append(f"{day}: {daily['temperature_2m_min'][i]} to {daily['temperature_2m_max'][i]} C, {daily['precipitation_sum'][i]} mm of rain")
+        lines.append("Hour by hour (time, C, chance of rain %):")
+        lines += [f"{t[-5:] if t[:10] == daily['time'][0] else t[5:]} {temp} {rain}" for t, temp, rain in zip(hourly["time"], hourly["temperature_2m"], hourly["precipitation_probability"], strict=True)][:48]
+        return "\n".join(lines)
+
+    return [
+        define(
+            "weather_forecast",
+            "Looking at the weather",
+            "The forecast for today and tomorrow in a place: temperatures, rain per day and hour by hour. Give the place by name.",
+            {"place": {"type": "string", "description": "A city or town, for example Vigo"}},
+            Effect.EXTERNAL,
+            forecast,
+            ["place"],
+            ["open-meteo"],
+        )
+    ]

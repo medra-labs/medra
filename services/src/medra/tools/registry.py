@@ -1,0 +1,29 @@
+"""The tools an agent can use. Each is an MCP tool (a name, a description and a JSON Schema) and a function that runs it."""
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Any
+
+from mcp.types import Tool
+
+from medra.harness.manifest import META_KEY, Effect, Runs
+
+Run = Callable[[dict[str, Any]], Awaitable[str]]
+
+
+@dataclass(frozen=True)
+class ToolEntry:
+    tool: Tool
+    run: Run
+
+
+def define(name: str, title: str, description: str, params: dict[str, Any], effect: Effect, run: Run, required: list[str] | None = None, connections: list[str] | None = None) -> ToolEntry:
+    """A tool that runs on the backend. Its effect says what a call does, which is what its permission is decided by."""
+    meta = {"runs": Runs.BACKEND.value, "effect": effect.value, "connections": connections or [], "undoable": False}
+    schema = {"type": "object", "properties": params, "required": required or [], "additionalProperties": False}
+    return ToolEntry(Tool(name=name, title=title, description=description, input_schema=schema, meta={META_KEY: meta}), run)
+
+
+def for_model(entries: list[ToolEntry]) -> list[dict[str, Any]]:
+    """The tools in the shape the OpenAI chat format takes them."""
+    return [{"type": "function", "function": {"name": e.tool.name, "description": e.tool.description or "", "parameters": e.tool.input_schema}} for e in entries]

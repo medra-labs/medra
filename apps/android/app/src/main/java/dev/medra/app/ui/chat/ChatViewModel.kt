@@ -29,6 +29,8 @@ data class ChatTurn(
   val screen: OpenUiScreen = OpenUiScreen(null, emptyList()),
   val after: String = "",
   val text: String = "",
+  /** What the assistant is doing while it works, until words or a screen arrive. */
+  val status: String? = null,
   val working: Boolean = true,
   val failure: String? = null,
 )
@@ -61,8 +63,9 @@ class ChatViewModel(
         when (event) {
           is AssistantEvent.Delta -> { text += event.text; show(index, lib, text, final = false) }
           AssistantEvent.Retry -> { text = ""; show(index, lib, text, final = false) }
-          is AssistantEvent.Done -> { show(index, lib, event.text, final = true); change(index) { it.copy(text = event.text, working = false) } }
-          is AssistantEvent.Failed -> change(index) { it.copy(failure = event.message, working = false) }
+          is AssistantEvent.Status -> change(index) { it.copy(status = event.text) }
+          is AssistantEvent.Done -> { show(index, lib, event.text, final = true); change(index) { it.copy(text = event.text, status = null, working = false) } }
+          is AssistantEvent.Failed -> change(index) { it.copy(failure = event.message, status = null, working = false) }
         }
       }
       change(index) { it.copy(working = false) }
@@ -99,6 +102,7 @@ class ChatViewModel(
       client.chat("The person chose: $chose", history, edit = true).collect { event ->
         when (event) {
           is AssistantEvent.Done -> answer = event.text
+          is AssistantEvent.Status -> change(index) { it.copy(status = event.text) }
           is AssistantEvent.Failed -> change(index) { it.copy(failure = event.message) }
           else -> Unit
         }

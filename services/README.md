@@ -20,3 +20,8 @@ The model answers in plain text, and when a screen helps it puts it in a fenced 
 
 The reader that finds faults in a screen lives in the clients, so the repair loop runs only when a `check` is given
 to the app. Nothing gives it one yet.
+
+Tools live in `src/medra/tools`. Each is an MCP tool plus a function, and an agent can use only the ones its manifest lists.
+A call is allowed, asked or denied by `decide` in `harness/manifest.py`. Asking needs the app to show the person a question,
+which is not built, so a tool that would ask does not run and the model is told. The notes are Markdown files in `data/notes`
+(ignored by git). The weather needs no key. The loop streams `status` events with what a tool is doing.

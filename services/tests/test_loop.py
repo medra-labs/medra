@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from medra.harness.loop import run_turn
+from medra.providers.base import ToolCall
 from medra.harness.manifest import AgentManifest
 from medra.server import create_app, load_agents
 from medra.settings import Settings
@@ -12,15 +13,20 @@ from medra.settings import Settings
 class Scripted:
     """A provider that answers from a list, one answer per call, in small pieces."""
 
-    def __init__(self, *answers: str):
+    def __init__(self, *answers):
         self.answers = list(answers)
-        self.calls: list[list[dict[str, str]]] = []
+        self.calls: list[list[dict]] = []
+        self.offered: list[list[dict] | None] = []
 
-    async def stream(self, messages, *, model, temperature=None):
-        self.calls.append(messages)
-        text = self.answers.pop(0)
-        for i in range(0, len(text), 5):
-            yield text[i : i + 5]
+    async def stream(self, messages, *, model, temperature=None, tools=None):
+        self.calls.append(list(messages))
+        self.offered.append(tools)
+        answer = self.answers.pop(0)
+        if isinstance(answer, ToolCall):
+            yield answer
+            return
+        for i in range(0, len(answer), 5):
+            yield answer[i : i + 5]
 
 
 def agent() -> AgentManifest:

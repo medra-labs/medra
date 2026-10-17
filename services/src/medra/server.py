@@ -11,6 +11,8 @@ from medra.harness.manifest import AgentManifest
 from medra.providers.base import Message, ModelProvider
 from medra.providers.openai_compatible import provider_for
 from medra.settings import ROOT, Settings, load_settings
+from medra.tools.catalogue import build_tools
+from medra.tools.registry import ToolEntry
 
 AGENTS = ROOT / "services" / "agents"
 
@@ -33,9 +35,11 @@ def create_app(
     settings: Settings | None = None,
     provider_of: Callable[[Settings, str], ModelProvider] = provider_for,
     check: Check | None = None,
+    tools: dict[str, ToolEntry] | None = None,
 ) -> FastAPI:
     settings = settings or load_settings()
     agents = load_agents()
+    tools = build_tools(settings) if tools is None else tools
     app = FastAPI(title="Medra")
 
     @app.get("/agents/{agent_id}")
@@ -55,7 +59,7 @@ def create_app(
 
         async def events():
             try:
-                async for event in run_turn(agent, settings, provider, request.history, request.message, check, request.locale, request.edit):
+                async for event in run_turn(agent, settings, provider, request.history, request.message, check, request.locale, request.edit, tools):
                     yield event.sse()
             except Exception as error:  # a stream that fails says so, rather than going quiet
                 yield f"data: {json.dumps({'type': 'error', 'text': str(error)})}\n\n"

@@ -1,0 +1,10 @@
+from medra.settings import Settings
+from medra.tools.notes import notes_tools
+from medra.tools.registry import ToolEntry
+from medra.tools.weather import weather_tools
+
+
+def build_tools(settings: Settings) -> dict[str, ToolEntry]:
+    """Every tool this backend can run, by name. An agent has only the ones its manifest lists."""
+    entries = [*notes_tools(settings.notes_dir), *weather_tools()]
+    return {e.tool.name: e for e in entries}

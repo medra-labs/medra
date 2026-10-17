@@ -813,6 +813,7 @@ source = { editable = "." }
 dependencies = [
     { name = "a2a-sdk" },
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "mcp" },
     { name = "openai" },
     { name = "python-dotenv" },
@@ -829,6 +830,7 @@ dev = [
 requires-dist = [
     { name = "a2a-sdk", specifier = ">=1.2" },
     { name = "fastapi", specifier = ">=0.143.3" },
+    { name = "httpx", specifier = ">=0.28.1" },
     { name = "mcp", specifier = ">=2.3" },
     { name = "openai", specifier = ">=3.33.0" },
     { name = "python-dotenv", specifier = ">=1.2.4" },

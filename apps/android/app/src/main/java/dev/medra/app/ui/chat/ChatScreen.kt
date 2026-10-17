@@ -41,7 +41,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
 import dev.medra.app.contract.Piece
-import dev.medra.app.contract.Status
 import dev.medra.app.ui.render.Meta
 import dev.medra.app.ui.render.ProvideGo
 import dev.medra.app.ui.render.PieceView
@@ -63,9 +62,8 @@ fun ChatScreen(onExit: () -> Unit, modifier: Modifier = Modifier) {
   Column(modifier.fillMaxSize()) {
     // Who is talking stays in place while the conversation scrolls.
     agent?.let { face ->
-      val working = turns.any { it.working }
       Box(Modifier.padding(horizontal = 20.dp)) {
-        ProvideGo({ onExit() }) { PieceView(Piece.Profile(name = face.name, role = face.role, icon = face.icon, back = 0, small = true, status = if (working) Status.Working else Status.Idle)) }
+        ProvideGo({ onExit() }) { PieceView(Piece.Profile(name = face.name, role = face.role, icon = face.icon, back = 0, small = true)) }
       }
     }
     LazyColumn(Modifier.weight(1f).padding(horizontal = 20.dp), list, verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -79,7 +77,7 @@ fun ChatScreen(onExit: () -> Unit, modifier: Modifier = Modifier) {
           turn.screen.piece?.let { piece -> ProvideSay({ viewModel.interact(i, it) }) { ProvideTap({ viewModel.tap(i, it) }) { PieceView(piece) } } }
           if (turn.after.isNotEmpty()) Text(turn.after, style = MaterialTheme.typography.bodyLarge)
           turn.failure?.let { Meta(it, color = MaterialTheme.colorScheme.error) }
-          if (turn.working && turn.before.isEmpty() && turn.screen.piece == null) Meta("…")
+          if (turn.working && turn.before.isEmpty() && turn.screen.piece == null) Meta(turn.status ?: "…")
         }
       }
       // Room at the end, so a short answer can sit at the top too.

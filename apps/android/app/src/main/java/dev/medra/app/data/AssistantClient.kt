@@ -21,6 +21,8 @@ sealed interface AssistantEvent {
   data class Delta(val text: String) : AssistantEvent
   /** The screen so far is discarded, and a corrected one follows. */
   data object Retry : AssistantEvent
+  /** A line saying what the assistant is doing while it works, such as looking at the weather. */
+  data class Status(val text: String) : AssistantEvent
   data class Done(val text: String) : AssistantEvent
   data class Failed(val message: String) : AssistantEvent
 }
@@ -95,6 +97,7 @@ class AssistantClient(private val settings: AssistantSettings = AssistantSetting
       return when (o["type"]?.jsonPrimitive?.content) {
         "delta" -> AssistantEvent.Delta(text)
         "retry" -> AssistantEvent.Retry
+        "status" -> AssistantEvent.Status(text)
         "done" -> AssistantEvent.Done(text)
         "error" -> AssistantEvent.Failed(text)
         else -> null

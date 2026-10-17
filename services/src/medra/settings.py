@@ -45,6 +45,14 @@ class PromptTexts(Strict):
         "and there are no earlier messages. A message that is clearly in another language, such as an English greeting, is answered in that language."
     )
     fixed_language: str = "Write every text of the screen in {language}."
+    tool_unknown: str = "There is no tool called {name}."
+    tool_denied: str = "You may not use {name}. Tell the person you cannot do that."
+    tool_needs_approval: str = (
+        "Using {name} needs the person's approval, and the app cannot ask for it yet, so it did not run. "
+        "Tell the person what you wanted to do and why, and answer without it."
+    )
+    tool_bad_arguments: str = "The arguments for {name} were not valid: {error}. Call it again with valid ones."
+    tool_failed: str = "{name} failed: {error}. Tell the person it did not work, and answer without it."
     screen_marker: str = "[a screen was shown here]"
     edit: str = (
         "The person has acted on the screen above, and their message says what they chose. Do not write the screen again. "
@@ -69,6 +77,8 @@ class Settings(Strict):
         description="The language every text is written in. Unset, the model follows the person, and a short or misspelled message does not change it.",
     )
     prompts: PromptTexts = Field(default_factory=PromptTexts)
+    notes_dir: Path = ROOT / "data" / "notes"
+    max_tool_rounds: int = Field(default=4, ge=0, description="How many times in one turn the model may ask for tools before it has to answer.")
     library_prompt: Path = ROOT / "packages/library/generated/prompt.txt"
     repair_attempts: int = Field(default=2, ge=0, description="How many times the model is asked to correct a screen the reader found faults in.")
     keep_screens: int = Field(default=1, ge=0, description="How many of the latest screens in the history are sent in full. Older ones become a marker, so the model does not copy them.")

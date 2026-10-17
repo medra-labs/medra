@@ -25,3 +25,6 @@ __pycache__/
 
 # Personal settings
 medra.toml
+
+# Personal data
+data/

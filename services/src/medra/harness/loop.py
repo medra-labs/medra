@@ -6,16 +6,19 @@ from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from typing import Literal
 
-from medra.harness.manifest import AgentManifest
-from medra.providers.base import Message, ModelProvider
+import jsonschema
+
+from medra.harness.manifest import AgentManifest, Permission, decide
+from medra.providers.base import Message, ModelProvider, ToolCall
 from medra.settings import Settings
+from medra.tools.registry import ToolEntry, for_model
 
 
 @dataclass(frozen=True)
 class Event:
     # `delta` is text of the screen being written. `retry` says the screen so far is discarded and a corrected
     # one follows. `done` closes the turn with the whole text.
-    type: Literal["delta", "retry", "done"]
+    type: Literal["delta", "retry", "status", "done"]
     text: str = ""
 
     def sse(self) -> str:
@@ -62,22 +65,61 @@ async def run_turn(
     check: Check | None = None,
     locale: str | None = None,
     edit: bool = False,
+    tools: dict[str, ToolEntry] | None = None,
 ) -> AsyncIterator[Event]:
     ref = settings.models[agent.model]
+    available = {name: tools[name] for name in agent.tools if tools and name in tools}
+    offered = for_model(list(available.values())) or None
     messages: list[Message] = [{"role": "system", "content": system_prompt(agent, settings, locale, edit)}]
     messages += trim_screens(history[-settings.history_turns * 2 :], settings)
     messages.append({"role": "user", "content": message})
-    for attempt in range(settings.repair_attempts + 1):
+    repairs = tool_rounds = 0
+    while True:
         text = ""
-        async for delta in provider.stream(messages, model=ref.model, temperature=ref.temperature):
-            text += delta
-            yield Event("delta", delta)
+        calls: list[ToolCall] = []
+        async for item in provider.stream(messages, model=ref.model, temperature=ref.temperature, tools=offered if tool_rounds < settings.max_tool_rounds else None):
+            if isinstance(item, ToolCall):
+                calls.append(item)
+            else:
+                text += item
+                yield Event("delta", item)
+        if calls:
+            # Whatever was written before the call is dropped: the answer comes after the tool has run.
+            yield Event("retry")
+            tool_rounds += 1
+            messages.append({"role": "assistant", "content": text or None, "tool_calls": [{"id": c.id, "type": "function", "function": {"name": c.name, "arguments": c.arguments}} for c in calls]})
+            for call in calls:
+                entry = available.get(call.name)
+                yield Event("status", entry.tool.title or call.name if entry else call.name)
+                messages.append({"role": "tool", "tool_call_id": call.id, "content": await run_tool(agent, entry, call, settings)})
+            continue
         faults = check(text) if check else []
-        if not faults or attempt == settings.repair_attempts:
+        if not faults or repairs >= settings.repair_attempts:
             yield Event("done", text)
             return
+        repairs += 1
         yield Event("retry")
         messages += [
             {"role": "assistant", "content": text},
             {"role": "user", "content": "The reader found these faults:\n- " + "\n- ".join(faults) + "\nWrite the whole screen again, corrected."},
         ]
+
+
+async def run_tool(agent: AgentManifest, entry: ToolEntry | None, call: ToolCall, settings: Settings) -> str:
+    """What the model is told after it asked for a tool. A refusal or a failure is an answer too, never a crash."""
+    words = settings.prompts
+    if entry is None:
+        return words.tool_unknown.format(name=call.name)
+    permission = decide(agent, entry.tool)
+    if permission is Permission.DENY:
+        return words.tool_denied.format(name=call.name)
+    if permission is Permission.ASK:
+        return words.tool_needs_approval.format(name=call.name)
+    try:
+        arguments = json.loads(call.arguments)
+        jsonschema.validate(arguments, entry.tool.input_schema)
+        return await entry.run(arguments)
+    except (json.JSONDecodeError, jsonschema.ValidationError) as error:
+        return words.tool_bad_arguments.format(name=call.name, error=getattr(error, "message", str(error)))
+    except Exception as error:  # a tool that fails tells the model, which can say so
+        return words.tool_failed.format(name=call.name, error=error)

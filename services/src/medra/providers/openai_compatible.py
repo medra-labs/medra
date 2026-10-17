@@ -1,8 +1,9 @@
 from collections.abc import AsyncIterator
+from typing import Any
 
 from openai import AsyncOpenAI
 
-from medra.providers.base import Message
+from medra.providers.base import Message, StreamItem, ToolCall
 from medra.settings import Provider, Settings, secret
 
 
@@ -12,12 +13,37 @@ class OpenAICompatible:
     def __init__(self, base_url: str, api_key: str):
         self.client = AsyncOpenAI(base_url=base_url, api_key=api_key)
 
-    async def stream(self, messages: list[Message], *, model: str, temperature: float | None = None) -> AsyncIterator[str]:
-        extra = {} if temperature is None else {"temperature": temperature}
+    async def stream(
+        self,
+        messages: list[Message],
+        *,
+        model: str,
+        temperature: float | None = None,
+        tools: list[dict[str, Any]] | None = None,
+    ) -> AsyncIterator[StreamItem]:
+        extra: dict[str, Any] = {}
+        if temperature is not None:
+            extra["temperature"] = temperature
+        if tools:
+            extra["tools"] = tools
         response = await self.client.chat.completions.create(model=model, messages=messages, stream=True, **extra)  # type: ignore[arg-type]
+        calls: dict[int, dict[str, str]] = {}
         async for chunk in response:
-            if chunk.choices and chunk.choices[0].delta.content:
-                yield chunk.choices[0].delta.content
+            if not chunk.choices:
+                continue
+            delta = chunk.choices[0].delta
+            if delta.content:
+                yield delta.content
+            # A tool call arrives in pieces: its name once, its arguments a few characters at a time.
+            for piece in delta.tool_calls or []:
+                call = calls.setdefault(piece.index, {"id": "", "name": "", "arguments": ""})
+                call["id"] = piece.id or call["id"]
+                if piece.function:
+                    call["name"] += piece.function.name or ""
+                    call["arguments"] += piece.function.arguments or ""
+        for index in sorted(calls):
+            call = calls[index]
+            yield ToolCall(call["id"] or f"call_{index}", call["name"], call["arguments"] or "{}")
 
 
 def provider_for(settings: Settings, name: str) -> OpenAICompatible:
