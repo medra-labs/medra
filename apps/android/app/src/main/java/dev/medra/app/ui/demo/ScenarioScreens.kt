@@ -65,7 +65,7 @@ fun ScenarioListScreen(onOpen: (String) -> Unit, modifier: Modifier = Modifier) 
 
 /** One scenario, a page at a time. A tap on a piece jumps to the step it names, the arrows follow the tour. */
 @Composable
-fun ScenarioPlayer(id: String, startStep: Int, onExit: () -> Unit, modifier: Modifier = Modifier) {
+fun ScenarioPlayer(id: String, startStep: Int, chrome: Boolean, onExit: () -> Unit, modifier: Modifier = Modifier) {
   val context = LocalContext.current
   val scenario by produceState<Scenario?>(null) { value = ScenarioLibrary.all(context).firstOrNull { it.id == id } }
   val s = scenario ?: return
@@ -88,7 +88,7 @@ fun ScenarioPlayer(id: String, startStep: Int, onExit: () -> Unit, modifier: Mod
         }
       }
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    if (chrome) Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
       Text(current.caption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
       if (showWhy && (current.why != null || current.trace != null)) {
         Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

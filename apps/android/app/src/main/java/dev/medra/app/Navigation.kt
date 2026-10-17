@@ -6,9 +6,6 @@ import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
-import dev.medra.app.data.SampleThreads
-import dev.medra.app.ui.chat.ChatScreen
-import dev.medra.app.ui.conversations.ConversationsScreen
 import dev.medra.app.ui.demo.ScenarioListScreen
 import dev.medra.app.ui.demo.ScenarioPlayer
 import dev.medra.app.ui.home.HomeScreen
@@ -26,16 +23,9 @@ fun MainNavigation(open: Player? = null) {
     onBack = { backStack.removeLastOrNull() },
     entryProvider =
       entryProvider {
-        entry<Home> { HomeScreen(onAsk = { backStack.add(Conversations) }, onScenarios = { backStack.add(Scenarios) }, modifier = Modifier.safeDrawingPadding()) }
-        entry<Conversations> {
-          ConversationsScreen(
-            onOpen = { if (SampleThreads.has(it.title)) backStack.add(Chat(it.title)) },
-            modifier = Modifier.safeDrawingPadding(),
-          )
-        }
+        entry<Home> { HomeScreen(onAsk = { backStack.add(Player("conversations", 0, chrome = false)) }, onScenarios = { backStack.add(Scenarios) }, modifier = Modifier.safeDrawingPadding()) }
         entry<Scenarios> { ScenarioListScreen(onOpen = { backStack.add(Player(it)) }, modifier = Modifier.safeDrawingPadding()) }
-        entry<Player> { key -> ScenarioPlayer(key.id, key.step, onExit = { backStack.removeLastOrNull() }, modifier = Modifier.safeDrawingPadding()) }
-        entry<Chat> { key -> ChatScreen(key.title, onBack = { backStack.removeLastOrNull() }, modifier = Modifier.safeDrawingPadding()) }
+        entry<Player> { key -> ScenarioPlayer(key.id, key.step, key.chrome, onExit = { backStack.removeLastOrNull() }, modifier = Modifier.safeDrawingPadding()) }
       },
   )
 }

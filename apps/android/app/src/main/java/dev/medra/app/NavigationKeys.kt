@@ -5,10 +5,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object Home : NavKey
 
-@Serializable data object Conversations : NavKey
-
-@Serializable data class Chat(val title: String) : NavKey
-
 @Serializable data object Scenarios : NavKey
 
-@Serializable data class Player(val id: String, val step: Int = -1) : NavKey
+@Serializable data class Player(val id: String, val step: Int = -1, val chrome: Boolean = true) : NavKey
