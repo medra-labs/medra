@@ -45,6 +45,12 @@ import dev.medra.app.ui.render.Meta
 import dev.medra.app.ui.render.PageView
 import dev.medra.app.ui.render.ScrollingPage
 import dev.medra.app.ui.render.lucide
+import dev.medra.app.ui.render.rich.LocalRichLook
+import dev.medra.app.ui.render.rich.sheetStatusAlpha
+import dev.medra.app.ui.motion.ShimmerText
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
+import dev.medra.app.R
 
 /** Every scenario of the contract, to open one and walk through it on the phone. */
 @Composable
@@ -88,8 +94,11 @@ fun ScenarioPlayer(id: String, startStep: Int, chrome: Boolean, onExit: () -> Un
         // A card that was tapped grows into its page and folds back into the card; a page reached any other way rises and sinks.
         OpenInPlace(current.sheet, origins, onDismiss = { current.sheet?.let { step = it.close } }) { sheet, reveal, leaving ->
           Column(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxWidth().padding(12.dp)) {
-              lucide("x")?.let { Icon(it, "Close", Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface).pressTone(CircleShape) { step = sheet.close }.padding(8.dp)) }
+            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+              // The control sits on glass, so a photo under it shows through.
+              lucide("x")?.let { Icon(it, stringResource(R.string.close), Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface.copy(alpha = LocalRichLook.current.glassVeil)).pressTone(CircleShape) { step = sheet.close }.padding(8.dp)) }
+              // The shape comes first and says the page is being made until its parts start to arrive.
+              Box(Modifier.graphicsLayer { alpha = sheetStatusAlpha(reveal(), leaving()) }) { ShimmerText(stringResource(R.string.making_page)) }
             }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 12.dp)) {
               PageView(sheet.blocks, go = { step = it }, reveal = reveal, leaving = leaving, keepFirst = sheet.blocks.firstOrNull() is Piece.Photo)

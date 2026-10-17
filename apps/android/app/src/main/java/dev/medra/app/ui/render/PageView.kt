@@ -13,6 +13,11 @@ import dev.medra.app.contract.Piece
 import dev.medra.app.ui.motion.LocalOpenMotion
 import dev.medra.app.ui.motion.softWipe
 import dev.medra.app.ui.motion.staggered
+import dev.medra.app.ui.render.rich.RichCompare
+import dev.medra.app.ui.render.rich.RichDays
+import dev.medra.app.ui.render.rich.RichHero
+import dev.medra.app.ui.render.rich.RichRing
+import dev.medra.app.ui.render.rich.RichSlots
 
 /** Draws one piece of the contract. The `when` has no else: a piece added to the contract fails to compile until it is drawn. */
 @Composable
@@ -28,7 +33,7 @@ fun PieceView(piece: Piece) {
     is Piece.Callout -> PieceCallout(piece)
     is Piece.Choice -> PieceChoice(piece)
     is Piece.Chat -> PieceChat(piece)
-    is Piece.Hero -> PieceHero(piece)
+    is Piece.Hero -> RichHero(piece)
     is Piece.Timeline -> PieceTimeline(piece)
     is Piece.Bars -> PieceBars(piece)
     is Piece.Note -> PieceNote(piece)
@@ -37,7 +42,7 @@ fun PieceView(piece: Piece) {
     is Piece.Tabs -> Pills(piece.options.map { it.label to it.to }, piece.options.indexOfFirst { it.selected == true })
     is Piece.Carousel -> PieceCarousel(piece)
     is Piece.Checklist -> PieceChecklist(piece)
-    is Piece.Compare -> PieceCompare(piece)
+    is Piece.Compare -> RichCompare(piece)
     is Piece.Form -> PieceForm(piece)
     is Piece.Ask -> PieceAsk(piece)
     is Piece.Chips -> Pills(piece.options.map { it.label to it.to }, piece.options.indexOfFirst { it.selected == true })
@@ -48,10 +53,10 @@ fun PieceView(piece: Piece) {
     is Piece.Metric -> PieceMetric(piece)
     is Piece.Search -> PieceSearch(piece)
     is Piece.Threads -> PieceThreads(piece)
-    is Piece.Ring -> PieceRing(piece)
+    is Piece.Ring -> RichRing(piece)
     is Piece.Scale -> PieceScale(piece)
-    is Piece.Days -> PieceDays(piece)
-    is Piece.Slots -> PieceSlots(piece)
+    is Piece.Days -> RichDays(piece)
+    is Piece.Slots -> RichSlots(piece)
     is Piece.Map -> PieceMap(piece)
     is Piece.Card -> PieceCard(piece)
     is Piece.Group -> PieceGroup(piece)

@@ -1,0 +1,95 @@
+package dev.medra.app.ui.render.rich
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import dev.medra.app.contract.Piece
+import dev.medra.app.ui.motion.LocalMotion
+import dev.medra.app.ui.motion.press
+import dev.medra.app.ui.motion.pressTone
+import dev.medra.app.ui.render.LocalGo
+import dev.medra.app.ui.render.LocalSay
+import dev.medra.app.ui.render.scaleColor
+
+private val Cell = RoundedCornerShape(14.dp)
+
+/** Days with room left. A day with none is still in the row, dimmed and struck through, and cannot be picked. */
+@Composable
+fun RichDays(p: Piece.Days) {
+  val go = LocalGo.current
+  val say = LocalSay.current
+  val look = LocalRichLook.current
+  val motion = LocalMotion.current
+  var picked by remember { mutableIntStateOf(p.selected ?: -1) }
+  val colors = MaterialTheme.colorScheme
+  val max = (p.max ?: p.items.maxOf { it.free }).coerceAtLeast(1)
+  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    p.items.forEachIndexed { i, d ->
+      val taken = d.free == 0
+      val on = i == picked
+      val free = scaleColor(d.free.toDouble() / max).copy(alpha = 0.26f).compositeOver(colors.surfaceContainer)
+      val fill by animateColorAsState(if (on) colors.primary else if (taken) colors.surfaceContainer else free, motion.press(), label = "day")
+      val ink = if (on) colors.onPrimary else colors.onSurface
+      Column(
+        Modifier.weight(1f).background(fill, Cell).pressTone(Cell, enabled = !taken) { picked = i; d.to?.let(go) ?: say?.invoke("${d.label} ${d.day}") }.padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+      ) {
+        val dim = if (taken) look.takenAlpha else 1f
+        Text(d.label, style = MaterialTheme.typography.labelSmall, color = (if (on) colors.onPrimary else colors.onSurfaceVariant).copy(alpha = dim))
+        Text(d.day, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = ink.copy(alpha = dim), textDecoration = if (taken) TextDecoration.LineThrough else null)
+      }
+    }
+  }
+}
+
+/** Times of a day, four to a row. A taken time stays where it is, dimmed and struck through; the pick changes tone on the press time. */
+@Composable
+fun RichSlots(p: Piece.Slots) {
+  val go = LocalGo.current
+  val say = LocalSay.current
+  val look = LocalRichLook.current
+  val motion = LocalMotion.current
+  var picked by remember { mutableIntStateOf(p.selected ?: -1) }
+  val colors = MaterialTheme.colorScheme
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    p.items.chunked(4).forEachIndexed { row, items ->
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.forEachIndexed { j, s ->
+          val i = row * 4 + j
+          val taken = s.taken == true
+          val on = i == picked
+          val fill by animateColorAsState(if (on) colors.primary else colors.surfaceContainer, motion.press(), label = "slot")
+          Text(
+            s.label,
+            Modifier.weight(1f).background(fill, Cell).pressTone(Cell, enabled = !taken) { picked = i; s.to?.let(go) ?: say?.invoke(s.label) }.padding(vertical = 11.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = (if (on) colors.onPrimary else colors.onSurface).copy(alpha = if (taken) look.takenAlpha else 1f),
+            textAlign = TextAlign.Center,
+            textDecoration = if (taken) TextDecoration.LineThrough else null,
+          )
+        }
+        repeat(4 - items.size) { Box(Modifier.weight(1f)) }
+      }
+    }
+  }
+}
