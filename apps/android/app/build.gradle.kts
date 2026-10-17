@@ -80,6 +80,9 @@ dependencies {
   // Icons: the same Lucide set as the web demo
   implementation(libs.lucide.icons)
 
+  // The shared contract is JSON
+  implementation(libs.kotlinx.serialization.json)
+
   // Navigation
   implementation(libs.androidx.navigation3.ui)
   implementation(libs.androidx.navigation3.runtime)
