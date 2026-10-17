@@ -1,0 +1,28 @@
+package dev.medra.app.ui.home
+
+import dev.medra.app.data.AppEntry
+
+/** Where the person is, as far as the dock cares. */
+enum class Place { Home, Conversation, Elsewhere }
+
+/** What the dock does on a screen: on show, folded away with a handle to bring it back, or not there at all. */
+enum class DockMode { Shown, Folded, Gone }
+
+fun dockModeFor(place: Place, hideInConversation: Boolean): DockMode =
+  when (place) {
+    Place.Home -> DockMode.Shown
+    Place.Conversation -> if (hideInConversation) DockMode.Folded else DockMode.Shown
+    Place.Elsewhere -> DockMode.Gone
+  }
+
+/** Whether the apps are out: always when shown, and when folded only after the handle was tapped. */
+fun DockMode.isOpen(peeking: Boolean): Boolean = this == DockMode.Shown || (this == DockMode.Folded && peeking)
+
+/** The handle is there whenever the dock can be brought back, and stays to send it away again. */
+fun DockMode.hasHandle(): Boolean = this == DockMode.Folded
+
+/** The first [size] apps go in the dock and the rest stay on the home screen. */
+fun splitDock(apps: List<AppEntry>, size: Int): Pair<List<AppEntry>, List<AppEntry>> {
+  val n = size.coerceIn(0, apps.size)
+  return apps.take(n) to apps.drop(n)
+}

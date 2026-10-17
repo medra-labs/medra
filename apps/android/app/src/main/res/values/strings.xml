@@ -34,4 +34,6 @@
     <string name="hire">Hire</string>
     <string name="delete">Delete</string>
     <string name="delete_conversation">Delete this conversation?</string>
+    <string name="show_apps">Show apps</string>
+    <string name="hide_apps">Hide apps</string>
 </resources>
