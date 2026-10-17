@@ -1,0 +1,343 @@
+package dev.medra.app.ui.render
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import dev.medra.app.contract.CarouselItem
+import dev.medra.app.contract.CarouselVariant
+import dev.medra.app.contract.Field
+import dev.medra.app.contract.Layout
+import dev.medra.app.contract.Piece
+import dev.medra.app.contract.Ratio
+import dev.medra.app.contract.Sender
+import dev.medra.app.contract.Status
+import dev.medra.app.ui.components.FadingText
+
+private val Glass = Color(0x8C101214)
+
+/** A title and a line over a photo or a map, on glass: the picture shows through and the text reads on it. */
+@Composable
+private fun GlassCaption(title: String, sub: String?, modifier: Modifier = Modifier) {
+  Column(modifier.padding(10.dp).background(Glass, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
+    Text(title, style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
+    if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.82f))
+  }
+}
+
+@Composable
+fun PiecePhoto(p: Piece.Photo) {
+  val image = rememberAsset("photos", p.name)
+  val ratio = when (p.ratio) { Ratio.Square -> 1f; Ratio.Cover -> 4f / 3f; else -> 16f / 9f }
+  Box(Modifier.fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainer)) {
+    if (image != null) Image(image, p.alt ?: p.name, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+    if (p.title != null) GlassCaption(p.title, p.sub, Modifier.align(Alignment.BottomStart))
+  }
+}
+
+@Composable
+fun PieceMap(p: Piece.Map) {
+  val image = rememberAsset("maps", p.image)
+  val go = LocalGo.current
+  var picked by remember { mutableIntStateOf(p.selected ?: -1) }
+  val colors = MaterialTheme.colorScheme
+  BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(640f / 460f).clip(RoundedCornerShape(20.dp)).background(colors.surfaceContainer)) {
+    if (image != null) Image(image, "Map", Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+    p.pins.forEachIndexed { i, pin ->
+      val on = i == picked
+      val d: Dp = if (on) 44.dp else 36.dp
+      Box(
+        Modifier.offset(x = maxWidth * (pin.x / 100.0).toFloat() - d / 2, y = maxHeight * (pin.y / 100.0).toFloat() - d / 2)
+          .size(d).background(if (on) colors.primary else colors.surfaceContainer, CircleShape).clickable { picked = i; pin.to?.let(go) },
+        contentAlignment = Alignment.Center,
+      ) { lucide("map-pin")?.let { Icon(it, pin.label, Modifier.size(16.dp), tint = if (on) colors.onPrimary else colors.onSurface) } }
+    }
+    if (p.title != null) GlassCaption(p.title, p.sub, Modifier.align(Alignment.TopStart))
+    Text("© OpenStreetMap contributors", Modifier.align(Alignment.BottomStart).padding(8.dp).background(Color.White.copy(alpha = 0.75f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall, color = Color(0xFF333333))
+  }
+}
+
+@Composable
+private fun Mark(text: String, modifier: Modifier) {
+  val colors = MaterialTheme.colorScheme
+  Text(text, modifier.padding(8.dp).background(colors.surfaceContainer.copy(alpha = 0.86f), CircleShape).padding(horizontal = 9.dp, vertical = 5.dp), style = MaterialTheme.typography.labelMedium, color = colors.onSurface)
+}
+
+@Composable
+fun PieceCarousel(p: Piece.Carousel) {
+  val go = LocalGo.current
+  var chosen by remember { mutableIntStateOf(p.items.indexOfFirst { it.selected == true }) }
+  val pick: (Int, CarouselItem) -> Unit = { i, item -> if (item.to != null) go(item.to) else if (item.photo != null) chosen = i }
+  when (p.variant) {
+    CarouselVariant.Poster -> Cards(p.items, chosen, 150.dp, 214.dp, 22.dp, true, pick)
+    CarouselVariant.Tiles -> Cards(p.items, chosen, 128.dp, 118.dp, 20.dp, true, pick)
+    CarouselVariant.Versus ->
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        p.items.chunked(2).forEachIndexed { r, row ->
+          Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            row.forEachIndexed { j, item -> Box(Modifier.weight(1f)) { PhotoCard(item, chosen == r * 2 + j, null, 150.dp, 22.dp, true) { pick(r * 2 + j, item) } } }
+            if (row.size == 1) Box(Modifier.weight(1f)) {}
+          }
+        }
+      }
+    CarouselVariant.List -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { p.items.forEachIndexed { i, item -> ListCard(item, chosen == i) { pick(i, item) } } }
+    null -> Cards(p.items, chosen, 128.dp, 118.dp, 20.dp, false, pick)
+  }
+}
+
+@Composable
+private fun Cards(items: List<CarouselItem>, chosen: Int, width: Dp, photoHeight: Dp, radius: Dp, chips: Boolean, pick: (Int, CarouselItem) -> Unit) {
+  Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    items.forEachIndexed { i, item ->
+      if (item.photo != null) PhotoCard(item, chosen == i, width, photoHeight, radius, chips) { pick(i, item) } else TextCard(item, width) { pick(i, item) }
+    }
+  }
+}
+
+@Composable
+private fun PhotoCard(item: CarouselItem, on: Boolean, width: Dp?, photoHeight: Dp, radius: Dp, chip: Boolean, onClick: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  val image = rememberAsset("photos", item.photo!!)
+  Column((if (width != null) Modifier.width(width) else Modifier.fillMaxWidth()).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Box(Modifier.fillMaxWidth().height(photoHeight).clip(RoundedCornerShape(radius)).background(colors.surfaceContainer)) {
+      if (image != null) Image(image, item.title, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+      if (on) lucide("check")?.let { Icon(it, null, Modifier.align(Alignment.TopEnd).padding(8.dp).size(26.dp).background(colors.primary, CircleShape).padding(6.dp), tint = colors.onPrimary) }
+      if (chip && item.meta != null) Mark(item.meta, Modifier.align(Alignment.BottomStart))
+    }
+    Text(item.title, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    if (item.text != null) Meta(item.text)
+    if (!chip && item.meta != null) Meta(item.meta)
+  }
+}
+
+@Composable
+private fun TextCard(item: CarouselItem, width: Dp, onClick: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  Column(Modifier.width(width).background(colors.surfaceVariant, RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    lucide(item.icon)?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
+    Text(item.title, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+    if (item.text != null) Meta(item.text)
+    if (item.meta != null) Text(item.meta, style = MaterialTheme.typography.labelSmall, modifier = Modifier.background(colors.surfaceContainer, CircleShape).padding(horizontal = 10.dp, vertical = 3.dp))
+  }
+}
+
+@Composable
+private fun ListCard(item: CarouselItem, on: Boolean, onClick: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  val image = item.photo?.let { rememberAsset("photos", it) }
+  Row(
+    Modifier.fillMaxWidth().background(if (on) colors.surfaceContainer else colors.surfaceVariant, RoundedCornerShape(22.dp)).then(if (on) Modifier.border(1.5.dp, colors.primary, RoundedCornerShape(22.dp)) else Modifier).clickable(onClick = onClick).padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 14.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    if (image != null) Image(image, item.title, Modifier.size(68.dp).clip(RoundedCornerShape(16.dp)), contentScale = ContentScale.Crop)
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+      Text(item.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+      if (item.text != null) Meta(item.text)
+    }
+    if (item.meta != null) Text(item.meta, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+  }
+}
+
+@Composable
+fun PieceHero(p: Piece.Hero) {
+  val colors = MaterialTheme.colorScheme
+  Row(Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(20.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    Box(Modifier.size(56.dp).background(colors.surfaceContainer, CircleShape), contentAlignment = Alignment.Center) { lucide(p.icon)?.let { Icon(it, null, Modifier.size(26.dp)) } }
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Text(p.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+      if (p.text != null) Text(p.text, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    }
+  }
+}
+
+@Composable
+fun PieceProfile(p: Piece.Profile) {
+  val go = LocalGo.current
+  val colors = MaterialTheme.colorScheme
+  Column(Modifier.fillMaxWidth().alpha(if (p.status == Status.Paused) 0.55f else 1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+      if (p.back != null) lucide("arrow-left")?.let { Icon(it, "Back", Modifier.size(32.dp).clickable { go(p.back) }.padding(6.dp)) }
+      val size = if (p.small == true) 32.dp else 40.dp
+      Box(Modifier.size(size).background(colors.surfaceContainer, CircleShape).then(if (p.status == Status.Working) Modifier.border(2.5.dp, colors.secondary.copy(alpha = 0.55f), CircleShape) else Modifier), contentAlignment = Alignment.Center) {
+        lucide(p.icon ?: "bot")?.let { Icon(it, p.name, Modifier.size(size * 0.45f), tint = colors.onSurfaceVariant) }
+      }
+      Column(Modifier.weight(1f)) {
+        Text(p.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1)
+        Meta(p.role)
+      }
+      p.actions?.forEach { a ->
+        val primary = a.primary == true
+        Row(
+          Modifier.height(34.dp).background(if (primary) colors.primary else colors.surfaceContainer, CircleShape).clickable(enabled = a.to != null) { a.to?.let(go) }.padding(horizontal = if (primary) 14.dp else 9.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          lucide(a.icon)?.let { Icon(it, a.label, Modifier.size(16.dp), tint = if (primary) colors.onPrimary else colors.onSurfaceVariant) }
+          if (primary) Text(a.label, style = MaterialTheme.typography.labelLarge, color = colors.onPrimary)
+        }
+      }
+    }
+    if (p.voice != null) Text("“${p.voice}”", style = MaterialTheme.typography.bodyMedium)
+    if (p.text != null) Text(p.text, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    p.tags?.let { tags -> FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { tags.forEach { Text(it, Modifier.background(colors.surfaceContainer, CircleShape).padding(horizontal = 10.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall) } } }
+    p.facts?.let { facts ->
+      FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        facts.forEach { f -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) { lucide(f.icon)?.let { Icon(it, null, Modifier.size(14.dp), tint = colors.onSurfaceVariant) }; Meta(f.text) } }
+      }
+    }
+  }
+}
+
+@Composable
+fun PieceThreads(p: Piece.Threads) {
+  val go = LocalGo.current
+  val colors = MaterialTheme.colorScheme
+  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    p.items.forEach { t ->
+      Row(Modifier.fillMaxWidth().clickable(enabled = t.to != null) { t.to?.let(go) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(48.dp).background(colors.surface, CircleShape), contentAlignment = Alignment.Center) { lucide(t.icon)?.let { Icon(it, t.agent, Modifier.size(20.dp), tint = colors.onSurfaceVariant) } }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+          Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            FadingText(AnnotatedString(t.title), MaterialTheme.typography.bodyLarge.copy(fontWeight = if (t.unread != null) FontWeight.SemiBold else FontWeight.Medium), Modifier.weight(1f))
+            Meta(t.time)
+          }
+          Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            FadingText(
+              buildAnnotatedString { withStyle(SpanStyle(color = colors.onSurface)) { append(t.agent) }; append("  "); withStyle(SpanStyle(color = if (t.working == true) colors.secondary else colors.onSurfaceVariant)) { append(t.text) } },
+              MaterialTheme.typography.bodyMedium,
+              Modifier.weight(1f),
+            )
+            if (t.unread != null) Text(t.unread.toString(), Modifier.background(colors.primary, CircleShape).padding(horizontal = 7.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = colors.onPrimary)
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+fun PieceChat(p: Piece.Chat) {
+  val colors = MaterialTheme.colorScheme
+  Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    p.messages.forEach { m ->
+      val mine = m.from == Sender.You
+      Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (!mine && (m.name != null || m.icon != null)) {
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            lucide(m.icon)?.let { Icon(it, null, Modifier.size(20.dp).background(colors.surfaceContainer, CircleShape).padding(4.dp), tint = colors.onSurfaceVariant) }
+            if (m.name != null) Meta(m.name, color = colors.onSurface)
+          }
+        }
+        if (mine) {
+          Text(m.text, style = MaterialTheme.typography.bodyMedium, color = colors.onPrimary, modifier = Modifier.background(colors.primary, RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 9.dp))
+        } else if (m.agent == true) {
+          Text(m.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.fillMaxWidth())
+        } else {
+          Column(Modifier.then(if (m.draft == true) Modifier.border(1.5.dp, colors.onSurfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(18.dp)) else Modifier.background(colors.surfaceContainer, RoundedCornerShape(18.dp))).padding(horizontal = 14.dp, vertical = 9.dp)) {
+            Text(m.text, style = MaterialTheme.typography.bodyMedium)
+            if (m.time != null || m.draft == true) Meta(listOfNotNull(m.time, if (m.draft == true) "Draft, not sent" else null).joinToString(" · "))
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+fun PieceForm(p: Piece.Form) {
+  val colors = MaterialTheme.colorScheme
+  Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    p.fields.forEach { f ->
+      when (f) {
+        is Field.Select -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          Meta(f.label)
+          Row(Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(f.value, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            lucide("chevron-down")?.let { Icon(it, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }
+          }
+        }
+        is Field.Text -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          Meta(f.label)
+          Text(f.value, Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyMedium)
+        }
+        is Field.Slider -> {
+          var v by remember { mutableFloatStateOf(f.value.toFloat()) }
+          Column {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Meta(f.label); Meta(trimNum(v.toDouble()) + (f.unit ?: "")) }
+            Slider(v, { v = it }, valueRange = f.min.toFloat()..f.max.toFloat())
+          }
+        }
+        is Field.Switch -> {
+          var on by remember { mutableStateOf(f.on) }
+          Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(f.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Switch(on, { on = it })
+          }
+        }
+      }
+    }
+  }
+}
+
+private fun trimNum(v: Double) = if (v == Math.rint(v)) v.toLong().toString() else "%.1f".format(v)
+
+@Composable
+fun PieceCard(p: Piece.Card) {
+  val colors = MaterialTheme.colorScheme
+  Column(Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(20.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (p.title != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      lucide(appIcon(p.app))?.let { Icon(it, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }
+      Text(p.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
+    }
+    p.children.forEach { PieceView(it) }
+  }
+}
+
+@Composable
+fun PieceGroup(p: Piece.Group) {
+  if (p.layout == Layout.Row) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { p.children.forEach { PieceView(it) } }
+  else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { p.children.forEach { PieceView(it) } }
+}

@@ -40,6 +40,18 @@ adb shell input keyevent KEYCODE_HOME
 
 On a real phone the person picks it in the system settings, under default apps, so it stays their choice. Whether Medra shows the apps is a setting in `HomeSettings`.
 
+## The shared contract on Android
+
+The app plays the same scenarios as the web demo. `packages/contract/scenarios`, `apps/web/public/photos` and `apps/web/public/maps` are copied into the app's assets at build time, so there is one copy of each. The Kotlin models in `dev.medra.app.contract` mirror `packages/contract/src`, and parsing is strict: a field the contract adds and Kotlin lacks fails `ScenarioContractTest`, which reads every scenario file. A piece added to the contract also fails to compile until `ui/render/PageView.kt` draws it, because its `when` has no `else`.
+
+The home screen has a small "Scenarios" link that lists them all and walks through one. To open a scenario and step straight from the terminal, for checking a screen:
+
+```bash
+adb shell am start -n dev.medra.app/.MainActivity --es scenario rain --ei step 1
+```
+
+The photos need their credits shown somewhere in the app before it is shared. They are in `apps/web/public/photos/CREDITS.md`.
+
 ## Agents
 
 An agent working on the Android app uses the `android` CLI instead of Android Studio, and reads the skills in `~/.claude/skills` before it writes Compose, navigation or tests. Skills update with `android skills update --all`.
