@@ -41,7 +41,7 @@ class OpenUiParser(val library: Library) {
         }
         statements += s
       }
-      return Program(statements, library, incomplete)
+      return Program(statements, library, incomplete, hasText = prepared.isNotBlank())
     }
   }
 }

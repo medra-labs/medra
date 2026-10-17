@@ -6,6 +6,7 @@
 | --- | --- |
 | `apps/android` | The Android launcher (Kotlin, Compose, Gradle). A Compose project that runs in the emulator as a first home screen: a greeting, the ask bar and the apps. Set up in `docs/ANDROID.md`. |
 | `apps/web` | The landing page and the web demo: a phone simulated in the browser, with scripted scenarios. |
+| `packages/openui-kotlin` | An OpenUI Lang 1.0 client in plain Kotlin, tested with the specification's own fixtures. Gradle, outside pnpm. |
 | `packages/contract` | The catalogue of interface pieces and the scenarios that exercise it, with its JSON Schema. |
 | `services` | Agent backend (Python). Empty for now. |
 | `scripts` | Setup scripts. `setup-android.sh` installs the Android toolchain, see `docs/ANDROID.md`. |

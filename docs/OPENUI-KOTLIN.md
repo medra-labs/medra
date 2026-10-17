@@ -49,7 +49,11 @@ The library, meaning the pieces Medra draws, would be written once as an OpenUI 
 
 One thing changes. The scenarios jump between steps with `to: 3`, which only means something in a scripted demo. In OpenUI the equivalent is an action such as `@ToAssistant("...")` that goes back to the model. The pieces stay the same.
 
-## A plan, if the Kotlin core is the choice
+## Where it stands
+
+The Kotlin core is written: `packages/openui-kotlin`. It reads OpenUI Lang 1.0 with streaming, evaluation, state, actions and edit merging, and it passes all 59 conformance fixtures at both levels, plus its own tests. The module's README says what is missing. The Android app does not use it yet.
+
+## The plan that was followed
 
 1. A plain Kotlin module with the lexer, the parser and the program model, tested against the `grammar`, `entry` and `errors` fixtures.
 2. Streaming and editing, against `streaming` and `editing`.
@@ -57,4 +61,4 @@ One thing changes. The scenarios jump between steps with `to: 3`, which only mea
 4. The library spec for Medra's pieces and a mapper from the OpenUI tree to the pieces the app already draws.
 5. Offer the module to OpenUI as the answer to #395, or start from #614 together with its author.
 
-No estimate here is checked. Steps 1 to 3 are the bulk of the work.
+Steps 1 to 3 are done. What remains is step 4, Medra's pieces as an OpenUI library and the mapper to what the app draws, and step 5.

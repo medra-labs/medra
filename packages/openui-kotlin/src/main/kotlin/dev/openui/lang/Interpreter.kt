@@ -26,12 +26,21 @@ internal class Interpreter(private val program: Program, private val runtime: Ru
   private val evaluating = ArrayList<String>()
   private val currentStatement: String? get() = evaluating.lastOrNull()
 
-  fun render(): Rendered {
+  fun render(): Rendered =
+    try {
+      renderTree()
+    } catch (e: Throwable) {
+      // Nothing a model writes may crash the host (language.md, section 10).
+      errors += OpenUiError("parser", "parse-exception", message = e.message ?: e.javaClass.simpleName)
+      Rendered(null, errors.toList(), program.unresolved, program.orphans, program.incomplete, LinkedHashMap(runtime.state))
+    }
+
+  private fun renderTree(): Rendered {
     initState()
     var root: Component? = null
     val entry = program.entry
     if (entry == null) {
-      if (final) fatalNoRoot()
+      if (final) { if (program.hasText && program.statements.isEmpty()) errors += OpenUiError("parser", "parse-failed", message = "the response has text but no statements") else fatalNoRoot() }
     } else {
       when (val v = statementValue(entry.statement.id)) {
         is Component -> {

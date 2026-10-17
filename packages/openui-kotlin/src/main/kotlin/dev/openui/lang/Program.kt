@@ -3,7 +3,13 @@ package dev.openui.lang
 internal enum class Kind { VALUE, STATE, QUERY, MUTATION }
 
 /** The statements of one program and what can be known without evaluating (language.md, section 2). */
-class Program internal constructor(internal val statements: List<Statement>, val library: Library, val incomplete: Boolean) {
+class Program internal constructor(
+  internal val statements: List<Statement>,
+  val library: Library,
+  val incomplete: Boolean,
+  /** The text, once prepared, had something in it. With no statement, that is `parse-failed`. */
+  internal val hasText: Boolean = true,
+) {
   internal val byId: Map<String, Statement> = LinkedHashMap<String, Statement>().also { m -> statements.forEach { m[it.id] = it } }
 
   internal fun kind(s: Statement): Kind =

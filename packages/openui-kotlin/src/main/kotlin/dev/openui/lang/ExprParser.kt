@@ -1,5 +1,9 @@
 package dev.openui.lang
 
+internal class TooDeep : RuntimeException("nesting too deep")
+
+private const val MAX_DEPTH = 400
+
 /** Reads one statement's tokens into an [Expr] by recursive descent over the grammar of language.md, 1.6. */
 internal class ExprParser(private val tokens: List<Token>) {
   private var pos = 0
@@ -9,6 +13,8 @@ internal class ExprParser(private val tokens: List<Token>) {
   /** True when the tokens ended before an open bracket was closed. */
   var closedImplicitly = false
     private set
+
+  private var depth = 0
 
   private fun peek(offset: Int = 0) = tokens[minOf(pos + offset, tokens.lastIndex)]
 
@@ -26,7 +32,11 @@ internal class ExprParser(private val tokens: List<Token>) {
     return head.text to expr
   }
 
-  fun expression(): Expr? = ternary()
+  fun expression(): Expr? {
+    if (depth > MAX_DEPTH) throw TooDeep()
+    depth++
+    try { return ternary() } finally { depth-- }
+  }
 
   private fun ternary(): Expr? {
     val cond = or() ?: return null
@@ -188,10 +198,16 @@ internal class ExprParser(private val tokens: List<Token>) {
 
 /** Reads statement text into a [Statement], or null when the text is not a statement. */
 internal object StatementParser {
-  fun parse(text: String): Statement? {
-    val lexed = Lexer.lex(text)
-    val parser = ExprParser(lexed.tokens)
-    val (id, expr) = parser.statement() ?: return null
-    return Statement(id, expr, text, closedImplicitly = lexed.unterminatedString || parser.closedImplicitly)
-  }
+  /** Never throws: a statement nested too deeply to read is skipped like any line that is not a statement. */
+  fun parse(text: String): Statement? =
+    try {
+      val lexed = Lexer.lex(text)
+      val parser = ExprParser(lexed.tokens)
+      val (id, expr) = parser.statement() ?: return null
+      Statement(id, expr, text, closedImplicitly = lexed.unterminatedString || parser.closedImplicitly)
+    } catch (e: TooDeep) {
+      null
+    } catch (e: StackOverflowError) {
+      null
+    }
 }
