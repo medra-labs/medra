@@ -82,6 +82,9 @@ class Settings(Strict):
         description="The language every text is written in. Unset, the model follows the person, and a short or misspelled message does not change it.",
     )
     prompts: PromptTexts = Field(default_factory=PromptTexts)
+    agents_dir: Path = ROOT / "data" / "agents"
+    core_agent: str = Field(default="general", description="The agent that is always there: it cannot be paused or let go.")
+    default_hire_days: int | None = Field(default=14, ge=1, description="How long a hired agent works before its term ends. None means it has no end.")
     notes_dir: Path = ROOT / "data" / "notes"
     approval_seconds: float = Field(default=120.0, gt=0, description="How long a question to the person waits for an answer before it counts as no.")
     max_tool_rounds: int = Field(default=4, ge=0, description="How many times in one turn the model may ask for tools before it has to answer.")

@@ -6,6 +6,7 @@ and the permission each call needs. A tool's own annotations are untrusted (the 
 they never loosen a permission here. Everything that a person could want to change is a field with a default.
 """
 
+from datetime import date
 from enum import StrEnum
 
 from a2a.types import AgentCapabilities, AgentCard, AgentInterface
@@ -38,6 +39,11 @@ class Status(StrEnum):
     WORKING = "working"
     PAUSED = "paused"
     IDLE = "idle"
+
+
+class AgentState(StrEnum):
+    ACTIVE = "active"
+    PAUSED = "paused"
 
 
 class Strict(BaseModel):
@@ -83,6 +89,9 @@ class AgentManifest(Strict):
     autonomy: Autonomy = Field(default_factory=Autonomy)
     grants: list[Grant] = Field(default_factory=list)
     status: Status = Status.IDLE
+    # Set when the person hires the agent: it works until `ends`, and pausing keeps everything it made.
+    state: AgentState = AgentState.ACTIVE
+    ends: date | None = None
 
 
 def tool_meta(tool: Tool) -> ToolMeta | None:
