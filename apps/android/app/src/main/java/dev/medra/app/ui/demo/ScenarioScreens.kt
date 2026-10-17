@@ -29,12 +29,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.medra.app.contract.Piece
 import dev.medra.app.contract.Scenario
 import dev.medra.app.data.ScenarioLibrary
+import dev.medra.app.ui.motion.OpenInPlace
+import dev.medra.app.ui.motion.OpenOrigins
+import dev.medra.app.ui.motion.ProvideOrigins
+import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.ui.render.Meta
 import dev.medra.app.ui.render.PageView
 import dev.medra.app.ui.render.ScrollingPage
@@ -71,19 +77,23 @@ fun ScenarioPlayer(id: String, startStep: Int, chrome: Boolean, onExit: () -> Un
   val s = scenario ?: return
   var step by remember { mutableIntStateOf(if (startStep in s.steps.indices) startStep else s.tour.first()) }
   var showWhy by remember { mutableStateOf(false) }
+  val origins = remember { OpenOrigins() }
   val current = s.steps[step]
   val pos = s.tour.indexOf(step)
   BackHandler { onExit() }
   Column(modifier.fillMaxSize()) {
     Box(Modifier.weight(1f)) {
-      ScrollingPage(current.page.blocks, go = { step = it; showWhy = false }, modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 16.dp), key = step)
-      current.sheet?.let { sheet ->
-        Column(Modifier.fillMaxSize().padding(top = 36.dp).background(MaterialTheme.colorScheme.background, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))) {
-          Box(Modifier.fillMaxWidth().padding(12.dp)) {
-            lucide("x")?.let { Icon(it, "Close", Modifier.size(36.dp).background(MaterialTheme.colorScheme.surface, CircleShape).clickable { step = sheet.close }.padding(8.dp)) }
-          }
-          Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 12.dp)) {
-            PageView(sheet.blocks, go = { step = it })
+      ProvideOrigins(origins) {
+        ScrollingPage(current.page.blocks, go = { step = it; showWhy = false }, modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 16.dp), key = step)
+        // A card that was tapped grows into its page and folds back into the card; a page reached any other way rises and sinks.
+        OpenInPlace(current.sheet, origins, onDismiss = { current.sheet?.let { step = it.close } }) { sheet, reveal, leaving ->
+          Column(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxWidth().padding(12.dp)) {
+              lucide("x")?.let { Icon(it, "Close", Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface).pressTone(CircleShape) { step = sheet.close }.padding(8.dp)) }
+            }
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 12.dp)) {
+              PageView(sheet.blocks, go = { step = it }, reveal = reveal, leaving = leaving, keepFirst = sheet.blocks.firstOrNull() is Piece.Photo)
+            }
           }
         }
       }
