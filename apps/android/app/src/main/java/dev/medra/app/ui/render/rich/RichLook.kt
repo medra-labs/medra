@@ -19,6 +19,10 @@ data class RichLook(
   /** The dot of the card in view stretches to this many dots wide. */
   val dotActiveStretch: Float = 2.6f,
   val dotGap: Dp = 6.dp,
+  /** One fall of a rain drop in a hero, and how faint drops and stars are. */
+  val rainMillis: Int = 2400,
+  val sceneAlpha: Float = 0.16f,
+  val starAlpha: Float = 0.22f,
 )
 
 val LocalRichLook = staticCompositionLocalOf { RichLook() }
@@ -29,3 +33,6 @@ internal fun activeDot(firstVisible: Int, canScrollForward: Boolean, count: Int)
 
 /** The alpha of a card: dimmed when something was chosen and it is not that one. */
 internal fun cardAlpha(index: Int, chosen: Int, dimmed: Float): Float = if (chosen >= 0 && index != chosen) dimmed else 1f
+
+/** The alpha of the "making this page" line: whole while the shape opens, gone by the time [share] of the content has arrived, and never shown on the way out. */
+fun sheetStatusAlpha(reveal: Float, leaving: Boolean, share: Float = 0.4f): Float = if (leaving) 0f else (1f - reveal / share).coerceIn(0f, 1f)

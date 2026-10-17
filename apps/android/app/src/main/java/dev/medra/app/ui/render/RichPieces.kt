@@ -217,18 +217,6 @@ private fun ListCard(key: String, item: CarouselItem, on: Boolean, onClick: () -
 }
 
 @Composable
-fun PieceHero(p: Piece.Hero) {
-  val colors = MaterialTheme.colorScheme
-  Row(Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(20.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-    Box(Modifier.size(56.dp).background(colors.surfaceContainer, CircleShape), contentAlignment = Alignment.Center) { lucide(p.icon)?.let { Icon(it, null, Modifier.size(26.dp)) } }
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-      Text(p.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-      if (p.text != null) Text(p.text, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-    }
-  }
-}
-
-@Composable
 fun PieceProfile(p: Piece.Profile) {
   val go = LocalGo.current
   val colors = MaterialTheme.colorScheme
