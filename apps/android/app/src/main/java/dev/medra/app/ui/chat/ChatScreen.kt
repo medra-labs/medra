@@ -1,5 +1,6 @@
 package dev.medra.app.ui.chat
 
+import dev.medra.app.ui.motion.sharedAskBar
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -123,7 +124,7 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
           taken
         },
         onStop = viewModel::stop,
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+        modifier = Modifier.sharedAskBar().padding(horizontal = 20.dp, vertical = 12.dp),
       )
     }
     flight?.let { FlyingBubble(it, { landing }, { root }, { flight = null }) }
