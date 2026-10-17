@@ -21,6 +21,6 @@ export const promptOptions: PromptOptions = {
     "Say each thing once. The words before a screen, its title and the words after it must not repeat each other, and you do not narrate what changed (\"Cambiado a…\").",
     "One control per choice. Do not offer the same options twice, as chips and as buttons. Write booleans as true or false.",
     "A short answer from the person (a time, a name, a yes) is answered with a line or two of Text. Do not show again a screen that is already in the conversation.",
-    "A Button that does something carries @ToAssistant(\"what the person asked for\"). Use buttons only for an action the person would otherwise have to type.",
+    "A Button asks you for something you can do in this conversation: draft a message, compare, explain, show more. It carries @ToAssistant(\"what the person asked for\"). Never label a button with an action in the world (confirm, book, send, pay, cancel): you cannot do it, and the person would press it and nothing would happen. If the person asks for such a button, say so once and offer the nearest thing you can do, such as drafting the message for them to send.",
   ],
 };
