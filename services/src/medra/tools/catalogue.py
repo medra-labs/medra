@@ -6,5 +6,5 @@ from medra.tools.weather import weather_tools
 
 def build_tools(settings: Settings) -> dict[str, ToolEntry]:
     """Every tool this backend can run, by name. An agent has only the ones its manifest lists."""
-    entries = [*notes_tools(settings.notes_dir), *weather_tools()]
+    entries = [*notes_tools(settings.notes_dir, settings.max_note_bytes), *weather_tools(settings.tool_timeout_seconds)]
     return {e.tool.name: e for e in entries}

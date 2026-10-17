@@ -14,11 +14,13 @@ FORECAST = "https://api.open-meteo.com/v1/forecast"
 def weather_tools(timeout: float = 10.0, transport: httpx.AsyncBaseTransport | None = None) -> list[ToolEntry]:
     async def forecast(args: dict[str, Any]) -> str:
         async with httpx.AsyncClient(timeout=timeout, transport=transport) as http:
-            found = (await http.get(GEOCODING, params={"name": args["place"], "count": 1})).json().get("results")
+            first = await http.get(GEOCODING, params={"name": args["place"], "count": 1})
+            first.raise_for_status()
+            found = first.json().get("results")
             if not found:
                 return f"No place called {args['place']} was found."
             place = found[0]
-            data = (
+            second = (
                 await http.get(
                     FORECAST,
                     params={
@@ -30,7 +32,9 @@ def weather_tools(timeout: float = 10.0, transport: httpx.AsyncBaseTransport | N
                         "forecast_days": 2,
                     },
                 )
-            ).json()
+            )
+            second.raise_for_status()
+            data = second.json()
         daily, hourly = data["daily"], data["hourly"]
         lines = [f"{place['name']}, {place.get('country_code', '')}"]
         for i, day in enumerate(daily["time"]):
@@ -44,7 +48,7 @@ def weather_tools(timeout: float = 10.0, transport: httpx.AsyncBaseTransport | N
             "weather_forecast",
             "Looking at the weather",
             "The forecast for today and tomorrow in a place: temperatures, rain per day and hour by hour. Give the place by name.",
-            {"place": {"type": "string", "description": "A city or town, for example Vigo"}},
+            {"place": {"type": "string", "maxLength": 100, "description": "A city or town, for example Vigo"}},
             Effect.EXTERNAL,
             forecast,
             ["place"],

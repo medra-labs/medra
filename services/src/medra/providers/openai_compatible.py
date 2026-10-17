@@ -10,8 +10,8 @@ from medra.settings import Provider, Settings, secret
 class OpenAICompatible:
     """Any service with the OpenAI chat format, DeepSeek included, reached through the official client."""
 
-    def __init__(self, base_url: str, api_key: str):
-        self.client = AsyncOpenAI(base_url=base_url, api_key=api_key)
+    def __init__(self, base_url: str, api_key: str, timeout: float = 60.0):
+        self.client = AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=timeout)
 
     async def stream(
         self,
@@ -51,4 +51,4 @@ def provider_for(settings: Settings, name: str) -> OpenAICompatible:
     key = secret(config.api_key_env)
     if key is None:
         raise RuntimeError(f"{config.api_key_env} is not set: put it in the environment or in .env")
-    return OpenAICompatible(config.base_url, key)
+    return OpenAICompatible(config.base_url, key, settings.provider_timeout_seconds)

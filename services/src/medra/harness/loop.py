@@ -1,6 +1,7 @@
 """One turn of an agent: the model writes a screen as a stream, and a screen the reader finds faults in is sent back."""
 
 import json
+import logging
 import re
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
@@ -13,6 +14,8 @@ from medra.harness.manifest import AgentManifest, Permission, decide
 from medra.providers.base import Message, ModelProvider, ToolCall
 from medra.settings import Settings
 from medra.tools.registry import ToolEntry, for_model
+
+log = logging.getLogger("medra")
 
 
 @dataclass(frozen=True)
@@ -138,8 +141,9 @@ async def run_tool(agent: AgentManifest, entry: ToolEntry | None, call: ToolCall
     try:
         arguments = json.loads(call.arguments)
         jsonschema.validate(arguments, entry.tool.input_schema)
-        return await entry.run(arguments)
+        return (await entry.run(arguments))[: settings.max_tool_result_chars]
     except (json.JSONDecodeError, jsonschema.ValidationError) as error:
         return words.tool_bad_arguments.format(name=call.name, error=getattr(error, "message", str(error)))
-    except Exception as error:  # a tool that fails tells the model, which can say so
-        return words.tool_failed.format(name=call.name, error=error)
+    except Exception as error:  # a tool that fails tells the model, which can say so; the details stay in the log
+        log.exception("tool %s failed", call.name)
+        return words.tool_failed.format(name=call.name, error=type(error).__name__)
