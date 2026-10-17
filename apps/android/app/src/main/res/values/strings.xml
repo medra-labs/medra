@@ -12,4 +12,6 @@
     <string name="search_conversations">Search conversations</string>
     <string name="all">All</string>
     <string name="scenarios">Scenarios</string>
+    <string name="send">Send</string>
+    <string name="no_answer">The assistant did not answer</string>
 </resources>

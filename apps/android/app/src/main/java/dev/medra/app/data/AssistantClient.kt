@@ -26,7 +26,8 @@ sealed interface AssistantEvent {
   /** The assistant wants to use something that needs the person's yes, and waits for it. */
   data class Ask(val id: String, val title: String, val detail: String) : AssistantEvent
   data class Done(val text: String) : AssistantEvent
-  data class Failed(val message: String) : AssistantEvent
+  /** [message] is the backend's own, or null when the assistant could not be reached or did not answer. */
+  data class Failed(val message: String?) : AssistantEvent
 }
 
 data class Turn(val role: String, val content: String)
@@ -60,14 +61,14 @@ class AssistantClient(private val settings: AssistantSettings = AssistantSetting
       try {
         connection.outputStream.use { it.write(body.toByteArray()) }
         if (connection.responseCode != 200) {
-          emit(AssistantEvent.Failed("The assistant answered ${connection.responseCode}"))
+          emit(AssistantEvent.Failed(null))
           return@flow
         }
         connection.inputStream.bufferedReader().useLines { lines ->
           for (line in lines) event(line)?.let { emit(it) }
         }
       } catch (e: java.io.IOException) {
-        emit(AssistantEvent.Failed(e.message ?: "The assistant could not be reached"))
+        emit(AssistantEvent.Failed(null))
       } finally {
         connection.disconnect()
       }
