@@ -58,19 +58,32 @@ import dev.medra.app.contract.Ratio
 import dev.medra.app.contract.Sender
 import dev.medra.app.contract.Status
 import dev.medra.app.contract.Thread
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import dev.medra.app.theme.Violet
+import dev.medra.app.ui.motion.LocalMotion
+import dev.medra.app.ui.motion.press
+import dev.medra.app.ui.render.rich.CarouselDots
+import dev.medra.app.ui.render.rich.LocalRichLook
+import dev.medra.app.ui.render.rich.MedraAvatar
+import dev.medra.app.ui.render.rich.RevealImage
+import dev.medra.app.ui.render.rich.activeDot
+import dev.medra.app.ui.render.rich.cardAlpha
 import dev.medra.app.ui.components.FadingText
 import dev.medra.app.ui.motion.goFrom
 import dev.medra.app.ui.motion.opensFrom
 import dev.medra.app.ui.motion.pressTone
 
-private val Glass = Color(0x8C101214)
-
-/** A title and a line over a photo or a map, on glass: the picture shows through and the text reads on it. */
+/** A title and a line over a photo or a map, on glass: a light veil the picture shows through, with no dark scrim, and the text reads on it. */
 @Composable
 private fun GlassCaption(title: String, sub: String?, modifier: Modifier = Modifier) {
-  Column(modifier.padding(10.dp).background(Glass, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
-    Text(title, style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
-    if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.82f))
+  val colors = MaterialTheme.colorScheme
+  Column(modifier.padding(10.dp).background(colors.surface.copy(alpha = LocalRichLook.current.glassVeil), RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
+    Text(title, style = MaterialTheme.typography.titleMedium, color = colors.onSurface, fontWeight = FontWeight.SemiBold)
+    if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
   }
 }
 
@@ -79,7 +92,7 @@ fun PiecePhoto(p: Piece.Photo) {
   val image = rememberAsset("photos", p.name)
   val ratio = when (p.ratio) { Ratio.Square -> 1f; Ratio.Cover -> 4f / 3f; else -> 16f / 9f }
   Box(Modifier.fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainer)) {
-    if (image != null) Image(image, p.alt ?: p.name, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+    if (image != null) RevealImage(image, p.alt ?: p.name, Modifier.matchParentSize())
     if (p.title != null) GlassCaption(p.title, p.sub, Modifier.align(Alignment.BottomStart))
   }
 }
@@ -93,7 +106,7 @@ fun PieceMap(p: Piece.Map) {
   var picked by remember { mutableIntStateOf(p.selected ?: -1) }
   val colors = MaterialTheme.colorScheme
   BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(640f / 460f).clip(RoundedCornerShape(20.dp)).background(colors.surfaceContainer)) {
-    if (image != null) Image(image, "Map", Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+    if (image != null) RevealImage(image, "Map", Modifier.matchParentSize())
     p.pins.forEachIndexed { i, pin ->
       val on = i == picked
       val d: Dp = if (on) 44.dp else 36.dp
@@ -142,10 +155,19 @@ fun PieceCarousel(p: Piece.Carousel) {
 
 @Composable
 private fun Cards(base: String, items: List<CarouselItem>, chosen: Int, width: Dp, photoHeight: Dp, radius: Dp, chips: Boolean, pick: (Int, CarouselItem) -> Unit) {
-  Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-    items.forEachIndexed { i, item ->
-      if (item.photo != null) PhotoCard("$base:$i", item, chosen == i, width, photoHeight, radius, chips) { pick(i, item) } else TextCard("$base:$i", item, width) { pick(i, item) }
+  val look = LocalRichLook.current
+  val state = rememberLazyListState()
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // The row settles on a card when let go, and the cards that were not chosen dim once one was.
+    LazyRow(state = state, flingBehavior = rememberSnapFlingBehavior(state), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+      itemsIndexed(items) { i, item ->
+        val alpha by animateFloatAsState(cardAlpha(i, chosen, look.dimmedAlpha), LocalMotion.current.press(), label = "chosen")
+        Box(Modifier.alpha(alpha)) {
+          if (item.photo != null) PhotoCard("$base:$i", item, chosen == i, width, photoHeight, radius, chips) { pick(i, item) } else TextCard("$base:$i", item, width) { pick(i, item) }
+        }
+      }
     }
+    if (state.canScrollForward || state.canScrollBackward) CarouselDots(items.size, activeDot(state.firstVisibleItemIndex, state.canScrollForward, items.size))
   }
 }
 
@@ -155,7 +177,7 @@ private fun PhotoCard(key: String, item: CarouselItem, on: Boolean, width: Dp?, 
   val image = rememberAsset("photos", item.photo!!)
   Column((if (width != null) Modifier.width(width) else Modifier.fillMaxWidth()).opensFrom(key, radius).pressTone(RoundedCornerShape(radius), onClick = onClick), verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Box(Modifier.fillMaxWidth().height(photoHeight).clip(RoundedCornerShape(radius)).background(colors.surfaceContainer)) {
-      if (image != null) Image(image, item.title, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+      if (image != null) RevealImage(image, item.title, Modifier.matchParentSize())
       if (on) lucide("check")?.let { Icon(it, null, Modifier.align(Alignment.TopEnd).padding(8.dp).size(26.dp).background(colors.primary, CircleShape).padding(6.dp), tint = colors.onPrimary) }
       if (chip && item.meta != null) Mark(item.meta, Modifier.align(Alignment.BottomStart))
     }
@@ -185,7 +207,7 @@ private fun ListCard(key: String, item: CarouselItem, on: Boolean, onClick: () -
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    if (image != null) Image(image, item.title, Modifier.size(68.dp).clip(RoundedCornerShape(16.dp)), contentScale = ContentScale.Crop)
+    if (image != null) RevealImage(image, item.title, Modifier.size(68.dp).clip(RoundedCornerShape(16.dp)))
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
       Text(item.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
       if (item.text != null) Meta(item.text)
@@ -214,9 +236,7 @@ fun PieceProfile(p: Piece.Profile) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
       if (p.back != null) lucide("arrow-left")?.let { Icon(it, stringResource(R.string.back), Modifier.size(48.dp).clip(CircleShape).pressTone(CircleShape) { go(p.back) }.padding(12.dp)) }
       val size = if (p.small == true) 32.dp else 40.dp
-      Box(Modifier.size(size).background(colors.surfaceContainer, CircleShape).then(if (p.status == Status.Working) Modifier.border(2.5.dp, colors.secondary.copy(alpha = 0.55f), CircleShape) else Modifier), contentAlignment = Alignment.Center) {
-        lucide(p.icon ?: "bot")?.let { Icon(it, p.name, Modifier.size(size * 0.45f), tint = colors.onSurfaceVariant) }
-      }
+      MedraAvatar(p.icon ?: "bot", p.name, size, working = p.status == Status.Working)
       Column(Modifier.weight(1f)) {
         Text(p.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1)
         if (p.role.isNotBlank()) Meta(p.role)
@@ -259,7 +279,7 @@ fun PieceThreads(p: Piece.Threads) {
 fun ThreadRow(t: Thread, enabled: Boolean = true, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
   val colors = MaterialTheme.colorScheme
   Row(Modifier.fillMaxWidth().combinedClickable(enabled = enabled, onLongClick = onLongClick, onClick = onClick).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-    Box(Modifier.size(48.dp).background(colors.surface, CircleShape), contentAlignment = Alignment.Center) { lucide(t.icon)?.let { Icon(it, t.agent, Modifier.size(20.dp), tint = colors.onSurfaceVariant) } }
+    MedraAvatar(t.icon, t.agent, 48.dp, working = t.working == true, tone = colors.surface)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         FadingText(AnnotatedString(t.title), MaterialTheme.typography.bodyLarge.copy(fontWeight = if (t.unread != null) FontWeight.SemiBold else FontWeight.Medium), Modifier.weight(1f))
@@ -269,7 +289,7 @@ fun ThreadRow(t: Thread, enabled: Boolean = true, onLongClick: (() -> Unit)? = n
         FadingText(
           buildAnnotatedString {
             if (t.agent.isNotBlank()) { withStyle(SpanStyle(color = colors.onSurface)) { append(t.agent) }; append("  ") }
-            withStyle(SpanStyle(color = if (t.working == true) colors.secondary else colors.onSurfaceVariant)) { append(t.text) }
+            withStyle(SpanStyle(color = if (t.working == true) Violet else colors.onSurfaceVariant)) { append(t.text) }
           },
           MaterialTheme.typography.bodyMedium,
           Modifier.weight(1f),
@@ -289,7 +309,7 @@ fun PieceChat(p: Piece.Chat) {
       Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (!mine && (m.name != null || m.icon != null)) {
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            lucide(m.icon)?.let { Icon(it, null, Modifier.size(20.dp).background(colors.surfaceContainer, CircleShape).padding(4.dp), tint = colors.onSurfaceVariant) }
+            MedraAvatar(m.icon, m.name ?: "", 24.dp)
             if (m.name != null) Meta(m.name, color = colors.onSurface)
           }
         }

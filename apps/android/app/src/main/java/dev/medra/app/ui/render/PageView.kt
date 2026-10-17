@@ -13,6 +13,8 @@ import dev.medra.app.contract.Piece
 import dev.medra.app.ui.motion.LocalOpenMotion
 import dev.medra.app.ui.motion.softWipe
 import dev.medra.app.ui.motion.staggered
+import dev.medra.app.ui.render.rich.RichDays
+import dev.medra.app.ui.render.rich.RichSlots
 
 /** Draws one piece of the contract. The `when` has no else: a piece added to the contract fails to compile until it is drawn. */
 @Composable
@@ -50,8 +52,8 @@ fun PieceView(piece: Piece) {
     is Piece.Threads -> PieceThreads(piece)
     is Piece.Ring -> PieceRing(piece)
     is Piece.Scale -> PieceScale(piece)
-    is Piece.Days -> PieceDays(piece)
-    is Piece.Slots -> PieceSlots(piece)
+    is Piece.Days -> RichDays(piece)
+    is Piece.Slots -> RichSlots(piece)
     is Piece.Map -> PieceMap(piece)
     is Piece.Card -> PieceCard(piece)
     is Piece.Group -> PieceGroup(piece)

@@ -53,7 +53,7 @@ import dev.medra.app.ui.motion.close
 import dev.medra.app.ui.motion.open
 import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.ui.motion.timeline
-import dev.medra.app.ui.render.lucide
+import dev.medra.app.ui.render.rich.MedraAvatar
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -92,9 +92,7 @@ fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier) {
 
 @Composable
 private fun Face(agent: Agent) {
-  Box(Modifier.size(48.dp).background(MaterialTheme.colorScheme.surface, CircleShape), contentAlignment = Alignment.Center) {
-    lucide(agent.icon)?.let { Icon(it, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-  }
+  MedraAvatar(agent.icon, agent.name, 48.dp, tone = MaterialTheme.colorScheme.surface)
 }
 
 /** The end of the term as plain text, such as "until 31 Oct". */
