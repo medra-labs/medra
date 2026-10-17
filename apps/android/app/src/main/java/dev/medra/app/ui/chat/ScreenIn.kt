@@ -1,0 +1,27 @@
+package dev.medra.app.ui.chat
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import dev.medra.app.contract.Layout
+import dev.medra.app.contract.Piece
+import dev.medra.app.ui.motion.Stagger
+import dev.medra.app.ui.motion.WipeIn
+import dev.medra.app.ui.render.PieceView
+
+/**
+ * A generated screen whose pieces come into focus one after another. A piece that is already there keeps its place
+ * and changes where it is when the screen is edited, so only a piece that is new plays its entrance.
+ */
+@Composable
+fun ScreenIn(piece: Piece, animate: Boolean, stagger: Stagger) {
+  // The reply is a group in a column: its pieces come in one by one, laid out as the group would.
+  val pieces = if (piece is Piece.Group && piece.layout != Layout.Row) piece.children else listOf(piece)
+  Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    pieces.forEachIndexed { i, each -> key(i) { WipeIn(animate, stagger) { PieceView(each) } } }
+  }
+}

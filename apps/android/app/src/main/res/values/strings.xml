@@ -16,6 +16,7 @@
     <string name="no_answer">The assistant did not answer</string>
     <string name="back">Back</string>
     <string name="stop">Stop</string>
+    <string name="making_answer">Making the answer…</string>
     <string name="retry">Retry</string>
     <string name="agents">Agents</string>
     <string name="agents_offers">You could hire</string>
