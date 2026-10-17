@@ -79,7 +79,7 @@
     },
     "Compare": {
       "signature": "Compare(columns: string[], rows: {label: string, values: string[], best?: number}[])",
-      "description": "Two or three options side by side across rows; best is the index of the winner in a row"
+      "description": "Two or three options side by side across rows; best is the index of the winner in a row. It takes only its columns and its rows: put any summary in a Text after it"
     },
     "Form": {
       "signature": "Form(fields: ({kind: \"select\", label: string, value: string} | {kind: \"text\", label: string, value: string} | {kind: \"slider\", label: string, value: number, min: number, max: number, unit?: string} | {kind: \"switch\", label: string, on: boolean})[])",
@@ -1239,7 +1239,7 @@
           "rows"
         ],
         "additionalProperties": false,
-        "description": "Two or three options side by side across rows; best is the index of the winner in a row"
+        "description": "Two or three options side by side across rows; best is the index of the winner in a row. It takes only its columns and its rows: put any summary in a Text after it"
       },
       "Form": {
         "type": "object",

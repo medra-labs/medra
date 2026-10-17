@@ -25,3 +25,11 @@ Tools live in `src/medra/tools`. Each is an MCP tool plus a function, and an age
 A call is allowed, asked or denied by `decide` in `harness/manifest.py`. Asking needs the app to show the person a question,
 which is not built, so a tool that would ask does not run and the model is told. The notes are Markdown files in `data/notes`
 (ignored by git). The weather needs no key. The loop streams `status` events with what a tool is doing.
+
+## Evals
+
+`uv run python -m evals.run [case name ...]` sends the conversations in `evals/cases.py` to the real model and checks each
+reply with rules: words where words are enough, a screen where a screen helps, no claim of an action it cannot take, no list
+markers in plain text, and a screen that OpenUI's reference reader accepts (`packages/library`, `npm run check`). Each case is
+a conversation that once went wrong. It spends a few model calls, so it runs by hand after a change to a prompt, a piece
+description or a tool, not on every test.

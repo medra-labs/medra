@@ -22,7 +22,7 @@ export const descriptions: { [K in Exclude<Piece["type"], "card" | "group">]: st
   tabs: "Two or more tabs; one is selected",
   carousel: "Items to browse sideways, as posters, tiles, a list or a versus",
   checklist: "Items that can be done or not",
-  compare: "Two or three options side by side across rows; best is the index of the winner in a row",
+  compare: "Two or three options side by side across rows; best is the index of the winner in a row. It takes only its columns and its rows: put any summary in a Text after it",
   form: "Fields to fill: select, text, slider or switch",
   ask: "The line where the person asks the assistant; typing shows it being written",
   chips: "Short options to pick from",
