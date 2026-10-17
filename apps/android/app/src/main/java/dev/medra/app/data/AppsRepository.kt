@@ -18,10 +18,15 @@ class PackageManagerApps(private val context: Context) : AppsRepository {
     withContext(Dispatchers.IO) {
       val pm = context.packageManager
       val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-      pm.queryIntentActivities(intent, 0)
-        .filter { it.activityInfo.packageName != context.packageName }
-        .map { AppEntry(label = it.loadLabel(pm).toString(), packageName = it.activityInfo.packageName) }
-        .distinctBy { it.packageName }
-        .sortedBy { it.label.lowercase() }
+      appEntries(pm.queryIntentActivities(intent, 0).filter { it.activityInfo.packageName != context.packageName }) {
+        AppEntry(label = it.loadLabel(pm).toString(), packageName = it.activityInfo.packageName)
+      }
     }
 }
+
+/**
+ * The entries for what the system listed, sorted by name. An app can be removed for the user while the list is being
+ * read, and then loading its label throws: that one is left out instead of taking the whole home screen down.
+ */
+internal fun <T> appEntries(items: List<T>, entry: (T) -> AppEntry): List<AppEntry> =
+  items.mapNotNull { runCatching { entry(it) }.getOrNull() }.distinctBy { it.packageName }.sortedBy { it.label.lowercase() }
