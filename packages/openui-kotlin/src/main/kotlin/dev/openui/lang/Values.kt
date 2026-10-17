@@ -1,7 +1,7 @@
 package dev.openui.lang
 
 /** A component the model asked for, with its props mapped by name. [statementId] names the statement it was the value of. */
-class Component(val type: String, val props: Map<String, Any?>, val statementId: String? = null, internal val rendered: Boolean = true)
+class Component(val type: String, val props: Map<String, Any?>, val statementId: String? = null, val rendered: Boolean = true)
 
 /** A `$variable` passed to a bindable prop: the component shows the value and writes user changes back. */
 class Binding(val name: String)

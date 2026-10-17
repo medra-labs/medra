@@ -31,3 +31,5 @@ plugins {
 
 rootProject.name = "Medra"
 include(":app")
+// The OpenUI Lang reader lives in packages and is built with the app.
+includeBuild("../../packages/openui-kotlin")
