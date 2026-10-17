@@ -1,6 +1,7 @@
 package dev.medra.app.ui.render
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -9,6 +10,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.medra.app.contract.Piece
+import dev.medra.app.ui.motion.LocalOpenMotion
+import dev.medra.app.ui.motion.softWipe
+import dev.medra.app.ui.motion.staggered
 
 /** Draws one piece of the contract. The `when` has no else: a piece added to the contract fails to compile until it is drawn. */
 @Composable
@@ -73,8 +77,32 @@ fun ScrollingPage(blocks: List<Piece>, go: (Int) -> Unit, modifier: Modifier = M
   }
 }
 
-/** A page: its pieces one under another. A tap that names a step calls [go] with it. */
+/**
+ * A page: its pieces one under another. A tap that names a step calls [go] with it. With [reveal] the pieces wipe in
+ * one after another as it goes from 0 to 1, and out again top to bottom when [leaving]; [keepFirst] leaves the first
+ * one, a photo, in place from the start so the card that was tapped can grow into it.
+ */
 @Composable
-fun PageView(blocks: List<Piece>, go: (Int) -> Unit, modifier: Modifier = Modifier) {
-  ProvideGo(go) { Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) { blocks.forEach { PieceView(it) } } }
+fun PageView(
+  blocks: List<Piece>,
+  go: (Int) -> Unit,
+  modifier: Modifier = Modifier,
+  reveal: (() -> Float)? = null,
+  leaving: () -> Boolean = { false },
+  keepFirst: Boolean = false,
+) {
+  val look = LocalOpenMotion.current
+  ProvideGo(go) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      blocks.forEachIndexed { i, block ->
+        if (reveal == null || (keepFirst && i == 0)) PieceView(block)
+        else {
+          val n = blocks.size
+          // On the way out the first piece goes first, so the order is mirrored.
+          val progress = { staggered(reveal(), if (leaving()) n - 1 - i else i, n, look.blockOverlap) }
+          Box(Modifier.softWipe(progress, leaving, look.wipeEdge)) { PieceView(block) }
+        }
+      }
+    }
+  }
 }

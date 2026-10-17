@@ -4,7 +4,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -60,6 +59,9 @@ import dev.medra.app.contract.Sender
 import dev.medra.app.contract.Status
 import dev.medra.app.contract.Thread
 import dev.medra.app.ui.components.FadingText
+import dev.medra.app.ui.motion.goFrom
+import dev.medra.app.ui.motion.opensFrom
+import dev.medra.app.ui.motion.pressTone
 
 private val Glass = Color(0x8C101214)
 
@@ -87,6 +89,7 @@ fun PieceMap(p: Piece.Map) {
   val image = rememberAsset("maps", p.image)
   val go = LocalGo.current
   val say = LocalSay.current
+  val from = goFrom(go)
   var picked by remember { mutableIntStateOf(p.selected ?: -1) }
   val colors = MaterialTheme.colorScheme
   BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(640f / 460f).clip(RoundedCornerShape(20.dp)).background(colors.surfaceContainer)) {
@@ -96,7 +99,8 @@ fun PieceMap(p: Piece.Map) {
       val d: Dp = if (on) 44.dp else 36.dp
       Box(
         Modifier.offset(x = maxWidth * (pin.x / 100.0).toFloat() - d / 2, y = maxHeight * (pin.y / 100.0).toFloat() - d / 2)
-          .size(d).background(if (on) colors.primary else colors.surfaceContainer, CircleShape).clickable { picked = i; pin.to?.let(go) ?: say?.invoke(pin.label) },
+          .size(d).background(if (on) colors.primary else colors.surfaceContainer, CircleShape).opensFrom("pin:${p.id ?: p.image}:$i", 22.dp)
+          .pressTone(CircleShape) { picked = i; pin.to?.let { from("pin:${p.id ?: p.image}:$i", it) } ?: say?.invoke(pin.label) },
         contentAlignment = Alignment.Center,
       ) { lucide("map-pin")?.let { Icon(it, pin.label, Modifier.size(16.dp), tint = if (on) colors.onPrimary else colors.onSurface) } }
     }
@@ -115,39 +119,41 @@ private fun Mark(text: String, modifier: Modifier) {
 fun PieceCarousel(p: Piece.Carousel) {
   val go = LocalGo.current
   val say = LocalSay.current
+  val from = goFrom(go)
+  val base = p.id ?: "carousel"
   var chosen by remember { mutableIntStateOf(p.items.indexOfFirst { it.selected == true }) }
-  val pick: (Int, CarouselItem) -> Unit = { i, item -> if (item.to != null) go(item.to) else if (say != null) { chosen = i; say(item.title) } else if (item.photo != null) chosen = i }
+  val pick: (Int, CarouselItem) -> Unit = { i, item -> if (item.to != null) from("$base:$i", item.to) else if (say != null) { chosen = i; say(item.title) } else if (item.photo != null) chosen = i }
   when (p.variant) {
-    CarouselVariant.Poster -> Cards(p.items, chosen, 150.dp, 214.dp, 22.dp, true, pick)
-    CarouselVariant.Tiles -> Cards(p.items, chosen, 128.dp, 118.dp, 20.dp, true, pick)
+    CarouselVariant.Poster -> Cards(base, p.items, chosen, 150.dp, 214.dp, 22.dp, true, pick)
+    CarouselVariant.Tiles -> Cards(base, p.items, chosen, 128.dp, 118.dp, 20.dp, true, pick)
     CarouselVariant.Versus ->
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         p.items.chunked(2).forEachIndexed { r, row ->
           Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            row.forEachIndexed { j, item -> Box(Modifier.weight(1f)) { PhotoCard(item, chosen == r * 2 + j, null, 150.dp, 22.dp, true) { pick(r * 2 + j, item) } } }
+            row.forEachIndexed { j, item -> Box(Modifier.weight(1f)) { PhotoCard("$base:${r * 2 + j}", item, chosen == r * 2 + j, null, 150.dp, 22.dp, true) { pick(r * 2 + j, item) } } }
             if (row.size == 1) Box(Modifier.weight(1f)) {}
           }
         }
       }
-    CarouselVariant.List -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { p.items.forEachIndexed { i, item -> ListCard(item, chosen == i) { pick(i, item) } } }
-    null -> Cards(p.items, chosen, 128.dp, 118.dp, 20.dp, false, pick)
+    CarouselVariant.List -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { p.items.forEachIndexed { i, item -> ListCard("$base:$i", item, chosen == i) { pick(i, item) } } }
+    null -> Cards(base, p.items, chosen, 128.dp, 118.dp, 20.dp, false, pick)
   }
 }
 
 @Composable
-private fun Cards(items: List<CarouselItem>, chosen: Int, width: Dp, photoHeight: Dp, radius: Dp, chips: Boolean, pick: (Int, CarouselItem) -> Unit) {
+private fun Cards(base: String, items: List<CarouselItem>, chosen: Int, width: Dp, photoHeight: Dp, radius: Dp, chips: Boolean, pick: (Int, CarouselItem) -> Unit) {
   Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
     items.forEachIndexed { i, item ->
-      if (item.photo != null) PhotoCard(item, chosen == i, width, photoHeight, radius, chips) { pick(i, item) } else TextCard(item, width) { pick(i, item) }
+      if (item.photo != null) PhotoCard("$base:$i", item, chosen == i, width, photoHeight, radius, chips) { pick(i, item) } else TextCard("$base:$i", item, width) { pick(i, item) }
     }
   }
 }
 
 @Composable
-private fun PhotoCard(item: CarouselItem, on: Boolean, width: Dp?, photoHeight: Dp, radius: Dp, chip: Boolean, onClick: () -> Unit) {
+private fun PhotoCard(key: String, item: CarouselItem, on: Boolean, width: Dp?, photoHeight: Dp, radius: Dp, chip: Boolean, onClick: () -> Unit) {
   val colors = MaterialTheme.colorScheme
   val image = rememberAsset("photos", item.photo!!)
-  Column((if (width != null) Modifier.width(width) else Modifier.fillMaxWidth()).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+  Column((if (width != null) Modifier.width(width) else Modifier.fillMaxWidth()).opensFrom(key, radius).pressTone(RoundedCornerShape(radius), onClick = onClick), verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Box(Modifier.fillMaxWidth().height(photoHeight).clip(RoundedCornerShape(radius)).background(colors.surfaceContainer)) {
       if (image != null) Image(image, item.title, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
       if (on) lucide("check")?.let { Icon(it, null, Modifier.align(Alignment.TopEnd).padding(8.dp).size(26.dp).background(colors.primary, CircleShape).padding(6.dp), tint = colors.onPrimary) }
@@ -160,9 +166,9 @@ private fun PhotoCard(item: CarouselItem, on: Boolean, width: Dp?, photoHeight: 
 }
 
 @Composable
-private fun TextCard(item: CarouselItem, width: Dp, onClick: () -> Unit) {
+private fun TextCard(key: String, item: CarouselItem, width: Dp, onClick: () -> Unit) {
   val colors = MaterialTheme.colorScheme
-  Column(Modifier.width(width).background(colors.surfaceVariant, RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+  Column(Modifier.width(width).background(colors.surfaceVariant, RoundedCornerShape(18.dp)).opensFrom(key, 18.dp).pressTone(RoundedCornerShape(18.dp), onClick = onClick).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
     lucide(item.icon)?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
     Text(item.title, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
     if (item.text != null) Meta(item.text)
@@ -171,11 +177,11 @@ private fun TextCard(item: CarouselItem, width: Dp, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ListCard(item: CarouselItem, on: Boolean, onClick: () -> Unit) {
+private fun ListCard(key: String, item: CarouselItem, on: Boolean, onClick: () -> Unit) {
   val colors = MaterialTheme.colorScheme
   val image = item.photo?.let { rememberAsset("photos", it) }
   Row(
-    Modifier.fillMaxWidth().background(if (on) colors.surfaceContainer else colors.surfaceVariant, RoundedCornerShape(22.dp)).then(if (on) Modifier.border(1.5.dp, colors.primary, RoundedCornerShape(22.dp)) else Modifier).clickable(onClick = onClick).padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 14.dp),
+    Modifier.fillMaxWidth().background(if (on) colors.surfaceContainer else colors.surfaceVariant, RoundedCornerShape(22.dp)).then(if (on) Modifier.border(1.5.dp, colors.primary, RoundedCornerShape(22.dp)) else Modifier).opensFrom(key, 22.dp).pressTone(RoundedCornerShape(22.dp), onClick = onClick).padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 14.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
@@ -206,7 +212,7 @@ fun PieceProfile(p: Piece.Profile) {
   val colors = MaterialTheme.colorScheme
   Column(Modifier.fillMaxWidth().alpha(if (p.status == Status.Paused) 0.55f else 1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-      if (p.back != null) lucide("arrow-left")?.let { Icon(it, stringResource(R.string.back), Modifier.size(48.dp).clip(CircleShape).clickable { go(p.back) }.padding(12.dp)) }
+      if (p.back != null) lucide("arrow-left")?.let { Icon(it, stringResource(R.string.back), Modifier.size(48.dp).clip(CircleShape).pressTone(CircleShape) { go(p.back) }.padding(12.dp)) }
       val size = if (p.small == true) 32.dp else 40.dp
       Box(Modifier.size(size).background(colors.surfaceContainer, CircleShape).then(if (p.status == Status.Working) Modifier.border(2.5.dp, colors.secondary.copy(alpha = 0.55f), CircleShape) else Modifier), contentAlignment = Alignment.Center) {
         lucide(p.icon ?: "bot")?.let { Icon(it, p.name, Modifier.size(size * 0.45f), tint = colors.onSurfaceVariant) }
@@ -218,7 +224,7 @@ fun PieceProfile(p: Piece.Profile) {
       p.actions?.forEach { a ->
         val primary = a.primary == true
         Row(
-          Modifier.height(34.dp).background(if (primary) colors.primary else colors.surfaceContainer, CircleShape).clickable(enabled = a.to != null) { a.to?.let(go) }.padding(horizontal = if (primary) 14.dp else 9.dp),
+          Modifier.height(34.dp).background(if (primary) colors.primary else colors.surfaceContainer, CircleShape).pressTone(CircleShape, enabled = a.to != null) { a.to?.let(go) }.padding(horizontal = if (primary) 14.dp else 9.dp),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
