@@ -22,3 +22,6 @@ docs/local/
 __pycache__/
 .venv/
 .pytest_cache/
+
+# Personal settings
+medra.toml

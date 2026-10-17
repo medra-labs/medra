@@ -26,7 +26,11 @@ Check = Callable[[str], list[str]]
 
 
 def system_prompt(agent: AgentManifest, settings: Settings) -> str:
-    return "\n\n".join(p for p in (settings.library_prompt.read_text().strip(), agent.instructions.strip()) if p)
+    language = f"Write every text of the screen in {settings.language}." if settings.language else (
+        "Write in the language the person writes in. A short or misspelled message, such as a greeting, does not change it: "
+        "keep the language of the earlier messages, and without any, answer in the language of the message."
+    )
+    return "\n\n".join(p for p in (settings.library_prompt.read_text().strip(), agent.instructions.strip(), language) if p)
 
 
 async def run_turn(

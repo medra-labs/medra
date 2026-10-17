@@ -75,3 +75,13 @@ def test_the_endpoint_sends_server_sent_events():
 def test_an_unknown_agent_is_a_404():
     app = create_app(provider_of=lambda s, name: Scripted())
     assert TestClient(app).post("/chat", json={"message": "hi", "agent": "nobody"}).status_code == 404
+
+
+@pytest.mark.anyio
+async def test_a_set_language_is_told_to_the_model_and_unset_it_follows_the_person():
+    fixed = Scripted('root = Text("x")')
+    [e async for e in run_turn(agent(), Settings(language="Spanish"), fixed, [], "ola")]
+    assert "Write every text of the screen in Spanish." in fixed.calls[0][0]["content"]
+    free = Scripted('root = Text("x")')
+    [e async for e in run_turn(agent(), Settings(), free, [], "ola")]
+    assert "does not change it" in free.calls[0][0]["content"]

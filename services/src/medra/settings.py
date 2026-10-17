@@ -43,6 +43,10 @@ class Settings(Strict):
             "strong": ModelRef(provider="deepseek", model="deepseek-v4-pro"),
         }
     )
+    language: str | None = Field(
+        default=None,
+        description="The language every text is written in. Unset, the model follows the person, and a short or misspelled message does not change it.",
+    )
     library_prompt: Path = ROOT / "packages/library/generated/prompt.txt"
     repair_attempts: int = Field(default=2, ge=0, description="How many times the model is asked to correct a screen the reader found faults in.")
     history_turns: int = Field(default=20, ge=1, description="How many earlier turns are sent with a new message.")
