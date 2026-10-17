@@ -6,3 +6,5 @@ import kotlinx.serialization.Serializable
 @Serializable data object Home : NavKey
 
 @Serializable data object Conversations : NavKey
+
+@Serializable data class Chat(val title: String) : NavKey

@@ -34,6 +34,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
 import dev.medra.app.data.AppEntry
 import dev.medra.app.data.PackageManagerApps
+import dev.medra.app.ui.components.AskTray
 import java.time.LocalTime
 
 @Composable
@@ -53,7 +54,7 @@ internal fun HomeScreen(apps: List<AppEntry>, columns: Int, onOpen: (AppEntry) -
       style = MaterialTheme.typography.headlineMedium,
       modifier = Modifier.padding(top = 24.dp),
     )
-    AskTray(onAsk)
+    AskTray(onClick = onAsk)
     if (apps.isNotEmpty()) {
       LazyVerticalGrid(
         columns = GridCells.Fixed(columns),
@@ -64,21 +65,6 @@ internal fun HomeScreen(apps: List<AppEntry>, columns: Int, onOpen: (AppEntry) -
         items(apps, key = { it.packageName }) { AppIcon(it, onOpen) }
       }
     }
-  }
-}
-
-/** The bar where the person asks. For now it only opens the conversations. */
-@Composable
-private fun AskTray(onAsk: () -> Unit) {
-  Box(
-    Modifier.fillMaxWidth()
-      .height(52.dp)
-      .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(percent = 50))
-      .clickable(onClick = onAsk)
-      .padding(horizontal = 20.dp),
-    contentAlignment = Alignment.CenterStart,
-  ) {
-    Text(stringResource(R.string.ask), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
   }
 }
 

@@ -38,21 +38,22 @@ import dev.medra.app.R
 import dev.medra.app.data.AgentIcon
 import dev.medra.app.data.Conversation
 import dev.medra.app.data.SampleConversations
+import dev.medra.app.ui.components.AgentAvatar
 import dev.medra.app.ui.components.FadingText
 
 @Composable
-fun ConversationsScreen(modifier: Modifier = Modifier, viewModel: ConversationsViewModel = viewModel { ConversationsViewModel(SampleConversations()) }) {
+fun ConversationsScreen(onOpen: (Conversation) -> Unit, modifier: Modifier = Modifier, viewModel: ConversationsViewModel = viewModel { ConversationsViewModel(SampleConversations()) }) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
-  ConversationsScreen(state = state, onFilter = viewModel::select, modifier = modifier)
+  ConversationsScreen(state = state, onFilter = viewModel::select, onOpen = onOpen, modifier = modifier)
 }
 
 @Composable
-internal fun ConversationsScreen(state: ConversationsUiState, onFilter: (String?) -> Unit, modifier: Modifier = Modifier) {
+internal fun ConversationsScreen(state: ConversationsUiState, onFilter: (String?) -> Unit, onOpen: (Conversation) -> Unit, modifier: Modifier = Modifier) {
   Column(modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
     Text(stringResource(R.string.conversations), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 24.dp))
     SearchTray()
     FilterChips(state.agents, state.filter, onFilter)
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) { items(state.conversations, key = { it.title }) { ConversationRow(it) } }
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) { items(state.conversations, key = { it.title }) { ConversationRow(it, onOpen) } }
   }
 }
 
@@ -89,12 +90,10 @@ private fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ConversationRow(conversation: Conversation) {
+private fun ConversationRow(conversation: Conversation, onOpen: (Conversation) -> Unit) {
   val colors = MaterialTheme.colorScheme
-  Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-    Box(Modifier.size(48.dp).background(colors.surface, CircleShape), contentAlignment = Alignment.Center) {
-      Icon(painterResource(conversation.icon.drawable()), contentDescription = conversation.agent, modifier = Modifier.size(20.dp), tint = colors.onSurfaceVariant)
-    }
+  Row(Modifier.fillMaxWidth().clickable { onOpen(conversation) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    AgentAvatar(conversation.icon, conversation.agent)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         FadingText(
@@ -124,13 +123,4 @@ private fun preview(c: Conversation, agent: androidx.compose.ui.graphics.Color, 
     withStyle(SpanStyle(color = agent)) { append(c.agent) }
     append("  ")
     withStyle(SpanStyle(color = text)) { append(c.text) }
-  }
-
-@DrawableRes
-private fun AgentIcon.drawable() =
-  when (this) {
-    AgentIcon.Sparkles -> Lucide.drawable.lucide_ic_sparkles
-    AgentIcon.CalendarClock -> Lucide.drawable.lucide_ic_calendar_clock
-    AgentIcon.Plane -> Lucide.drawable.lucide_ic_plane
-    AgentIcon.GraduationCap -> Lucide.drawable.lucide_ic_graduation_cap
   }
