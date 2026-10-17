@@ -37,23 +37,23 @@ import dev.medra.app.data.PackageManagerApps
 import java.time.LocalTime
 
 @Composable
-fun HomeScreen(modifier: Modifier = Modifier) {
+fun HomeScreen(onAsk: () -> Unit, modifier: Modifier = Modifier) {
   val context = LocalContext.current
   val viewModel: HomeViewModel = viewModel { HomeViewModel(PackageManagerApps(context.applicationContext)) }
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val apps = (state as? HomeUiState.Ready)?.apps.orEmpty()
-  HomeScreen(apps = apps, columns = viewModel.settings.appColumns, onOpen = { context.open(it) }, modifier = modifier)
+  HomeScreen(apps = apps, columns = viewModel.settings.appColumns, onOpen = { context.open(it) }, onAsk = onAsk, modifier = modifier)
 }
 
 @Composable
-internal fun HomeScreen(apps: List<AppEntry>, columns: Int, onOpen: (AppEntry) -> Unit, modifier: Modifier = Modifier) {
+internal fun HomeScreen(apps: List<AppEntry>, columns: Int, onOpen: (AppEntry) -> Unit, onAsk: () -> Unit, modifier: Modifier = Modifier) {
   Column(modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
     Text(
       text = stringResource(greetingFor(remember { LocalTime.now().hour })),
       style = MaterialTheme.typography.headlineMedium,
       modifier = Modifier.padding(top = 24.dp),
     )
-    AskTray()
+    AskTray(onAsk)
     if (apps.isNotEmpty()) {
       LazyVerticalGrid(
         columns = GridCells.Fixed(columns),
@@ -67,13 +67,14 @@ internal fun HomeScreen(apps: List<AppEntry>, columns: Int, onOpen: (AppEntry) -
   }
 }
 
-/** The bar where the person asks. It does nothing yet. */
+/** The bar where the person asks. For now it only opens the conversations. */
 @Composable
-private fun AskTray() {
+private fun AskTray(onAsk: () -> Unit) {
   Box(
     Modifier.fillMaxWidth()
       .height(52.dp)
       .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(percent = 50))
+      .clickable(onClick = onAsk)
       .padding(horizontal = 20.dp),
     contentAlignment = Alignment.CenterStart,
   ) {

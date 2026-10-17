@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
+import dev.medra.app.ui.conversations.ConversationsScreen
 import dev.medra.app.ui.home.HomeScreen
 
 @Composable
@@ -15,6 +16,10 @@ fun MainNavigation() {
   NavDisplay(
     backStack = backStack,
     onBack = { backStack.removeLastOrNull() },
-    entryProvider = entryProvider { entry<Home> { HomeScreen(Modifier.safeDrawingPadding()) } },
+    entryProvider =
+      entryProvider {
+        entry<Home> { HomeScreen(onAsk = { backStack.add(Conversations) }, modifier = Modifier.safeDrawingPadding()) }
+        entry<Conversations> { ConversationsScreen(Modifier.safeDrawingPadding()) }
+      },
   )
 }

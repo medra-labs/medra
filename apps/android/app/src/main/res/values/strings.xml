@@ -4,4 +4,7 @@
     <string name="good_afternoon">Good afternoon</string>
     <string name="good_evening">Good evening</string>
     <string name="ask">Ask</string>
+    <string name="conversations">Conversations</string>
+    <string name="search_conversations">Search conversations</string>
+    <string name="all">All</string>
 </resources>
