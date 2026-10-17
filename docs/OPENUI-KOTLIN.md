@@ -1,0 +1,60 @@
+# OpenUI for Kotlin
+
+What it would take to read OpenUI Lang on Android, found on 17 October 2026. Everything here is from the OpenUI repository and spec, and from the DeepSeek docs. Nothing has been built or tried.
+
+## What OpenUI is
+
+A short, line-based language the model writes to describe a screen. Each line names a value, and a name can be used before it is defined:
+
+```
+root = Card([header, chart])
+header = Header("Monthly Revenue")
+chart = BarChart(labels, [series])
+```
+
+The client parses it as it streams, so every partial text is a valid page. A mistake drops the smallest broken piece and the rest still renders. State, expressions and actions run in the client, with no round trip to the model. The claim is up to 67% fewer tokens than the same screen in JSON. That figure is OpenUI's own.
+
+## The state of the spec
+
+OpenUI 1.0 has a written spec (`spec/` in [thesysdev/openui](https://github.com/thesysdev/openui)) made for other implementations:
+
+- `language.md` has the grammar (about 30 lines of EBNF), the entry rules, hoisting, evaluation, streaming, state, actions, incremental editing and the error codes.
+- `fixtures/1.0/` has 59 conformance cases in eight areas: grammar, entry, streaming, evaluation, state, actions, editing and errors. Each is an input and the JSON that a correct client must produce. A client claims conformance by passing them.
+- `prompt.md` describes the library spec, the system prompt and the message format.
+
+The TypeScript core, `lang-core`, is about 6,700 lines for the parser and the runtime, without telemetry. Vue, Svelte and Angular renderers exist on top of it, between 600 and 2,500 lines each. React is the reference.
+
+## What already exists for Kotlin
+
+- Issue [#395](https://github.com/thesysdev/openui/issues/395), "Native Kotlin integration", is open and labelled `help wanted`. It asks for what Medra needs: typed component libraries, prompt generation, a streaming parser and a Compose renderer.
+- Pull request [#614](https://github.com/thesysdev/openui/pull/614) answers it. It adds about 1,400 lines in one commit from 7 June, with no review or comment since. Its parser is 529 lines and it has 4 tests, which the author did not run because Gradle was not installed. The TypeScript parser alone is ten times that, so it is a subset. It looks like a starting point, not an implementation of 1.0.
+- No other Kotlin or Compose port turned up in a GitHub search.
+
+## Ways to get it into the app
+
+| Way | What it takes | What it costs |
+| --- | --- | --- |
+| Write the Kotlin core against the spec | Lexer and parser, hoisting and entry, streaming with implicit closing, evaluator and the 15 built-ins, errors and recovery, state and actions, editing. Queries and mutations can wait. The 59 fixtures are the test. | Most work, no extra runtime. The core is plain Kotlin and its tests run on the JVM. |
+| Run `lang-core` in an embedded JavaScript engine | Bundle the core, load it in an engine such as QuickJS, pass chunks in and read the tree out as JSON. | Least code. It adds a second runtime to a launcher, with its size, start time and debugging. The notes in `DECISIONS.md` already say it needs a one-day test. |
+| A simpler format of our own, as Kolmi has | A grammar of about 150 lines. | Cheap, but it is not OpenUI and nothing outside Medra reads it. |
+| Keep JSON | What the app reads today. | Nothing new. See the next section. |
+
+## Why the format matters with DeepSeek
+
+DeepSeek's JSON output mode only promises valid JSON (`response_format` of `json_object`). The docs do not mention that it enforces a schema, and they warn that the content may come back empty. A model that writes JSON for Medra therefore needs checking and repair on our side, and a streamed JSON tree is not a valid page until it closes. OpenUI Lang is built for exactly that: it renders every partial text, and drops only what is broken. This is an argument, not a measurement. It has not been tried with DeepSeek.
+
+## Where the prompt comes from
+
+The library, meaning the pieces Medra draws, would be written once as an OpenUI library spec. The system prompt is generated from it. The generator is 794 lines of TypeScript in `lang-core`. The backend is in Python, so the cleanest way is to generate the prompt in the pnpm workspace, next to the contract, and ship it as a file the backend reads. That avoids a second port.
+
+One thing changes. The scenarios jump between steps with `to: 3`, which only means something in a scripted demo. In OpenUI the equivalent is an action such as `@ToAssistant("...")` that goes back to the model. The pieces stay the same.
+
+## A plan, if the Kotlin core is the choice
+
+1. A plain Kotlin module with the lexer, the parser and the program model, tested against the `grammar`, `entry` and `errors` fixtures.
+2. Streaming and editing, against `streaming` and `editing`.
+3. The evaluator, state and actions, against `evaluation`, `state` and `actions`.
+4. The library spec for Medra's pieces and a mapper from the OpenUI tree to the pieces the app already draws.
+5. Offer the module to OpenUI as the answer to #395, or start from #614 together with its author.
+
+No estimate here is checked. Steps 1 to 3 are the bulk of the work.
