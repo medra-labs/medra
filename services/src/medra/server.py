@@ -134,9 +134,9 @@ def create_app(
             raise refuse(error) from error
         return {"id": hired.id, "ends": hired.ends.isoformat() if hired.ends else None}
 
-    @app.patch("/agents/{agent_id}", dependencies=[Depends(authorize)])
+    @app.post("/agents/{agent_id}/terms", dependencies=[Depends(authorize)])
     async def change_terms(agent_id: str, request: TermsRequest) -> dict[str, object]:
-        """Changes a hire's term and autonomy in place. A term counts again from today."""
+        """Changes a hire's term and autonomy in place. A term counts again from today. (A POST, because the phone's HTTP client has no PATCH.)"""
         try:
             changed = book.terms(agent_id, request.days, request.autonomy, change_term="days" in request.model_fields_set)
         except AgentError as error:

@@ -53,10 +53,10 @@ def test_the_endpoints_change_terms_and_report_what_an_agent_said(tmp_path):
     app = create_app(Settings(agents_dir=tmp_path / "agents"), provider_of=lambda s, name: Scripted("Done."))
     client = TestClient(app)
     client.post("/agents/hire", json={"template": "planner"})
-    assert client.patch("/agents/planner", json={"days": None, "autonomy": "act"}).json() == {"id": "planner", "ends": None, "autonomy": "act"}
-    assert client.patch("/agents/planner", json={"autonomy": "ask"}).json()["ends"] is None
-    assert client.patch("/agents/planner", json={"days": 0}).status_code == 409
-    assert client.patch("/agents/general", json={"days": 3}).status_code == 409
+    assert client.post("/agents/planner/terms", json={"days": None, "autonomy": "act"}).json() == {"id": "planner", "ends": None, "autonomy": "act"}
+    assert client.post("/agents/planner/terms", json={"autonomy": "ask"}).json()["ends"] is None
+    assert client.post("/agents/planner/terms", json={"days": 0}).status_code == 409
+    assert client.post("/agents/general/terms", json={"days": 3}).status_code == 409
     client.post("/chat", json={"message": "hi", "agent": "planner"})
     row = {r["id"]: r for r in client.get("/agents").json()}["planner"]
     assert row["said"] == "Done." and row["working"] is False and row["autonomy"] == "ask"
