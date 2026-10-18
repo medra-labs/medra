@@ -108,10 +108,18 @@ internal fun HostedWidgetCell(
       // Looks at the touches before the widget does and takes none of them, so the widget still gets its taps.
       .pointerInput(editing) {
         if (editing) return@pointerInput
+        // A hold is a finger that stays: one that moves (a page swipe, the drawer pulled up) or lifts first is not one.
         awaitEachGesture {
-          awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-          val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation(PointerEventPass.Initial) }
-          if (up == null) onHeld()
+          val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+          val slop = viewConfiguration.touchSlop
+          val ended = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+            while (true) {
+              val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+              if (!change.pressed || change.isConsumed || (change.position - down.position).getDistance() > slop) break
+            }
+            true
+          }
+          if (ended == null) onHeld()
         }
       },
   ) {
