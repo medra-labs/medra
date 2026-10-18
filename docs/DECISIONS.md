@@ -80,6 +80,8 @@
 
 - May the day card use the web search? (2026-10-18, proposed) The card prepares itself with nobody to answer a question, so it can only use tools that run without asking. `web_search` and `image_search` ask by default, so the card does not use them. They could be added to `proactive_tools` and granted to the planner, at the cost of a search on every card. Is that wanted?
 
+- Which curve do the containers use on Android? (2026-10-18, proposed) The containers that follow elastic-ui (the conversation growing out of the ask bar, menus, toasts, disclosures, page changes) now use its three curves: emphasized for shapes, soft for content coming into focus, linear for content leaving. DESIGN.md still names the iOS sheet curve as the one curve. Both exist in the app today. Should the iOS curve give way everywhere, or stay for the home's own wipes and the dock?
+
 ## Later
 
 - Real app blocking: no Play Store (F-Droid or Aurora), DNS filtering, device owner set over ADB.
