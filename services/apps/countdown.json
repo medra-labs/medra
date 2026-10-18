@@ -10,13 +10,15 @@
       "name": "what",
       "label": "What you count down to",
       "kind": "text",
-      "default": "The big day"
+      "default": "Big day",
+      "hint": "the event, as a short name in the person's language: Navidad, Viaje a Lisboa"
     },
     {
       "name": "date",
       "label": "The date",
       "kind": "date",
-      "default": "+30"
+      "default": "+30",
+      "hint": "YYYY-MM-DD, worked out from today's date; a date without a year is the next one to come"
     }
   ],
   "reads": [
@@ -51,25 +53,61 @@
       "note_intro": "Medra keeps this note for the app. The last `- Date:` line is the day it counts down to. Add a new one to move it.",
       "today_is_the_day": "Today is the day",
       "days_left": "days left",
+      "day_left": "day left",
       "days_ago": "days ago",
-      "weeks": "weeks and",
+      "day_ago": "day ago",
+      "week": "week",
+      "weeks": "weeks",
+      "day": "day",
       "days": "days",
+      "and": " and ",
       "date": "Date",
       "in_weeks": "In weeks",
-      "new_date": "New date (2026-12-24)",
+      "new_date": "New date, like 2026-12-24",
       "move": "Move the date"
     },
     "es": {
       "note_intro": "Medra guarda esta nota para la app. La última línea `- Date:` es el día al que se cuenta. Añade otra para moverlo.",
       "today_is_the_day": "Hoy es el día",
       "days_left": "días que faltan",
+      "day_left": "día que falta",
       "days_ago": "días desde entonces",
-      "weeks": "semanas y",
+      "day_ago": "día desde entonces",
+      "week": "semana",
+      "weeks": "semanas",
+      "day": "día",
       "days": "días",
+      "and": " y ",
       "date": "Fecha",
       "in_weeks": "En semanas",
-      "new_date": "Nueva fecha (2026-12-24)",
+      "new_date": "Nueva fecha, como 2026-12-24",
       "move": "Mover la fecha"
+    }
+  },
+  "locales": {
+    "es": {
+      "name": "Cuenta atrás",
+      "reads": [
+        "Su propia nota"
+      ],
+      "keeps": [
+        "Se queda aquí"
+      ],
+      "unlocks": [
+        "Los días que faltan",
+        "Cuánto camino llevas",
+        "Mover la fecha si cambia"
+      ],
+      "params": {
+        "what": "Qué",
+        "date": "Fecha"
+      },
+      "defaults": {
+        "what": "Gran día"
+      },
+      "inputs": {
+        "date": "Nueva fecha"
+      }
     }
   },
   "screen": [
@@ -78,7 +116,7 @@
     "top = Group([ring, stats], \"row\")",
     "ring = Ring({{data.progress}}, {{data.days_text}}, {{data.state_text}})",
     "stats = Group([target, weeks], \"column\")",
-    "target = Stat({{text.date}}, {{data.target}}, {{param.what}})",
+    "target = Stat({{text.date}}, {{data.target}}, {{app.name}})",
     "weeks = Stat({{text.in_weeks}}, {{data.weeks_text}})",
     "form = Form([{\"kind\": \"text\", \"label\": {{text.new_date}}, \"value\": $in_date}])",
     "move = Button({{text.move}}, @ToAssistant({{text.move}} + \" \" + $in_date, {\"app\": {{app.id}}, \"entry\": {\"date\": $in_date}}), \"soft\")"

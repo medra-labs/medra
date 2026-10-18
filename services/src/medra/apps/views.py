@@ -7,12 +7,13 @@ same here. Nothing in this file raises on odd data: a figure that cannot be work
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
 
-from medra.apps.note import fmt
 from medra.apps.template import AppError, clean_text, date_of, number_of
+from medra.apps.words import counted, is_one, number, short_date, when
+from medra.settings import AppWords
 
 Entries = list[dict[str, Any]]
 
@@ -24,10 +25,19 @@ class Context:
     chart_days: int
     words: dict[str, str]
     max_text: int
+    shared: AppWords = field(default_factory=AppWords)
+
+    def n(self, value: float) -> str:
+        return number(value, self.shared)
+
+    def plural(self, value: float, one: str, many: str) -> str:
+        """A figure with the template's word for it that agrees with it: `day`/`days` gives "1 día", "2 días"."""
+        return counted(value, self.words[one], self.words[many], self.shared)
 
 
-def unit_text(number: float, unit: str) -> str:
-    return f"{fmt(number)} {unit}".strip()
+def unit_text(value: float, params: dict[str, Any], ctx: Context) -> str:
+    unit = str(params.get("unit", ""))
+    return counted(value, str(params.get("unit_one", "")) or unit, unit, ctx.shared)
 
 
 def last_days(ctx: Context) -> list[date]:
@@ -50,7 +60,7 @@ def given_date(values: dict[str, Any], ctx: Context) -> date:
 
 
 def count_text(n: int, ctx: Context) -> str:
-    return f"{n} {ctx.words['day'] if n == 1 else ctx.words['days']}"
+    return ctx.plural(n, "day", "days")
 
 
 # --- tracker: a value with a date -------------------------------------------------------------------------------
@@ -67,7 +77,6 @@ def tracker_entries(values: dict[str, Any], params: dict[str, Any], current: Ent
 
 
 def tracker_summary(entries: Entries, params: dict[str, Any], ctx: Context) -> dict[str, Any]:
-    unit = str(params.get("unit", ""))
     goal = float(params.get("goal", 0) or 0)
     adds = params.get("mode") != "latest"
     per_day: dict[date, float] = {}
@@ -84,16 +93,23 @@ def tracker_summary(entries: Entries, params: dict[str, Any], ctx: Context) -> d
     else:
         progress = min(current, goal) / max(current, goal) if current > 0 else 0
     last = entries[-1] if entries else None
+    if adds:
+        current_note = ctx.shared.today
+    else:
+        current_note = when(last["date"], ctx.today, ctx.shared) if last else ctx.words["nothing_yet"]
     return {
+        "variant": None if goal > 0 else "no_goal",
         "entries": len(entries),
         "current": current,
-        "current_text": unit_text(current, unit),
-        "goal_text": unit_text(goal, unit) if goal > 0 else "",
-        "ring_sub": f"{unit_text(current, unit)} / {unit_text(goal, unit)}" if goal > 0 else unit_text(current, unit),
+        "current_text": unit_text(current, params, ctx) if adds or last else "-",
+        "current_note": current_note,
+        "goal_text": unit_text(goal, params, ctx) if goal > 0 else "",
+        "ring_sub": f"{ctx.n(current)} / {unit_text(goal, params, ctx)}" if goal > 0 else unit_text(current, params, ctx),
         "progress": round(progress, 3),
-        "avg_text": unit_text(sum(logged) / len(logged), unit) if logged else "-",
-        "latest_text": unit_text(last["value"], unit) if last else "-",
-        "latest_note": last["date"].isoformat() if last else ctx.words["nothing_yet"],
+        "avg_text": unit_text(round(sum(logged) / len(logged), 2), params, ctx) if logged else "-",
+        "logged_text": ctx.words["logged_days"].format(logged=len(logged), days=len(days)) if logged else ctx.words["nothing_yet"],
+        "latest_text": unit_text(last["value"], params, ctx) if last else "-",
+        "latest_note": when(last["date"], ctx.today, ctx.shared) if last else ctx.words["nothing_yet"],
         "week": week,
         "week_labels": labels_of(days, ctx),
         "week_max": chart_max(week, goal),
@@ -139,7 +155,7 @@ def counter_summary(entries: Entries, params: dict[str, Any], ctx: Context) -> d
     return {
         "entries": len(entries),
         "today": today,
-        "today_text": f"{fmt(today)} / {fmt(goal)}",
+        "today_text": f"{ctx.n(today)} / {ctx.n(goal)}",
         "progress": round(min(today / goal, 1), 3),
         "streak": streak,
         "streak_text": count_text(streak, ctx),
@@ -172,12 +188,21 @@ def countdown_summary(entries: Entries, params: dict[str, Any], ctx: Context) ->
     left = (target - ctx.today).days
     span = (target - ctx.created).days
     progress = min(max((ctx.today - ctx.created).days / span, 0), 1) if span > 0 else (1.0 if left <= 0 else 0.0)
+    weeks, days = divmod(abs(left), 7)
+    parts = ([ctx.plural(weeks, "week", "weeks")] if weeks else []) + ([ctx.plural(days, "day", "days")] if days or not weeks else [])
+    if left == 0:
+        state = ctx.words["today_is_the_day"]
+    elif left > 0:
+        state = ctx.words["day_left" if is_one(left) else "days_left"]
+    else:
+        state = ctx.words["day_ago" if is_one(left) else "days_ago"]
     return {
-        "target": target.isoformat(),
+        "target": short_date(target, ctx.today, ctx.shared),
+        "target_date": target.isoformat(),
         "days_left": left,
         "days_text": str(abs(left)),
-        "state_text": ctx.words["today_is_the_day"] if left == 0 else (ctx.words["days_left"] if left > 0 else ctx.words["days_ago"]),
-        "weeks_text": f"{abs(left) // 7} {ctx.words['weeks']} {abs(left) % 7} {ctx.words['days']}",
+        "state_text": state,
+        "weeks_text": ctx.words["and"].join(parts),
         "progress": round(progress, 3),
     }
 
@@ -226,7 +251,8 @@ def checklist_summary(entries: Entries, params: dict[str, Any], ctx: Context) ->
         "total": total,
         "denom": max(total, 1),
         "done_count": done,
-        "left_text": f"{total - done} {ctx.words['left']}",
+        "left_text": ctx.plural(total - done, "left_one", "left"),
+        "done_word": ctx.words["done_one" if is_one(total) else "done"],  # "1 de 1 hecho", "2 de 5 hechos": it agrees with the total
         "progress": round(done / total, 3) if total else 0.0,
     }
 

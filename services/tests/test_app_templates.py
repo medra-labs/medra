@@ -104,8 +104,9 @@ def test_a_template_that_names_a_missing_param_or_word_is_refused():
 def test_params_are_checked_cut_and_given_their_defaults():
     t = load_templates()["tracker"]
     got = resolve_params(t, {"what": "  Peso\n\x00extra  ", "goal": "70,5 kg", "mode": "LATEST", "bogus": 1}, TODAY, 8)
-    assert got == {"what": "Peso ext", "unit": "L", "goal": 70.5, "mode": "latest"}
-    assert resolve_params(t, None, TODAY, 80) == {"what": "Water", "unit": "L", "goal": 0, "mode": "total"}
+    assert got == {"what": "Peso ext", "unit": "L", "unit_one": "L", "goal": 70.5, "mode": "latest"}
+    assert resolve_params(t, None, TODAY, 80) == {"what": "Water", "unit": "L", "unit_one": "L", "goal": 0, "mode": "total"}
+    assert resolve_params(t, None, TODAY, 80, lang="es")["what"] == "Agua"  # a default in the person's language
     for bad in ({"goal": "lots"}, {"goal": -1}, {"mode": "sometimes"}):
         with pytest.raises(AppError):
             resolve_params(t, bad, TODAY, 80)

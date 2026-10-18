@@ -36,6 +36,45 @@ class ModelRef(Strict):
     temperature: float | None = None
 
 
+class AppWords(Strict):
+    """The words apps share in one language: how a figure and a date are written, and the question card of the app tools.
+
+    A template's own words (its labels, its name) live in the template."""
+
+    decimal_point: str = "."
+    months: str = Field(default="Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec", description="The twelve short month names, with commas.")
+    short_date: str = Field(default="{month} {day}", description="A date this year. {day} and {month} are filled in.")
+    long_date: str = Field(default="{month} {day}, {year}", description="A date in another year.")
+    today: str = "today"
+    yesterday: str = "yesterday"
+    make_title: str = "Make an app"
+    update_title: str = "Change an app"
+    template: str = "Template"
+    separator: str = " · "
+    leading_words: list[str] = Field(
+        default_factory=lambda: ["the", "a", "an", "my"],
+        description="Words dropped from the start of an app's name ('the shopping list' is named 'Shopping list').",
+    )
+
+
+def default_app_words() -> dict[str, AppWords]:
+    return {
+        "en": AppWords(),
+        "es": AppWords(
+            decimal_point=",",
+            months="ene,feb,mar,abr,may,jun,jul,ago,sept,oct,nov,dic",
+            short_date="{day} {month}",
+            long_date="{day} {month} {year}",
+            today="hoy",
+            yesterday="ayer",
+            make_title="Crear una app",
+            update_title="Cambiar una app",
+            template="Plantilla",
+            leading_words=["el", "la", "los", "las", "un", "una", "unos", "unas", "mi", "mis"],
+        ),
+    }
+
+
 class PromptTexts(Strict):
     """The words the harness adds to a prompt, so they can be changed without touching code."""
 
@@ -57,7 +96,8 @@ class PromptTexts(Strict):
     )
     tool_refused: str = (
         "The person chose not to allow {name}, so it did not run. That is their right, not a fault: accept it in a few plain words "
-        "(\"Vale, no lo apunto\") and do not call it an error or a denied permission. Do not ask again unless they bring it up."
+        "(\"Vale, no lo apunto\") and do not call it an error or a denied permission. Do not ask again unless they bring it up, "
+        "do not offer it another way, and do not point to anything below your answer: there is nothing there."
     )
     tool_bad_arguments: str = "The arguments for {name} were not valid: {error}. Call it again with valid ones."
     tool_failed: str = "{name} failed ({error}). Tell the person it did not work, and answer without it."
@@ -165,6 +205,7 @@ class Settings(Strict):
     apps_dir: Path = Field(default=ROOT / "data" / "apps", description="Where the person's apps are kept, one JSON file each, plus `declined.json`.")
     app_note_pattern: str = Field(default="App - {name}", description="The name of the note an app keeps its data in. {name} is the app's name; a note that already exists gets a number.")
     app_default_language: str = Field(default="en", description="The language of an app's fixed words when none is asked for and the template has it. Falls back to English.")
+    app_words: dict[str, AppWords] = Field(default_factory=default_app_words, description="The words apps share, by language (figures, dates, the question card). English is the fallback.")
     max_apps: int = Field(default=50, ge=0, description="The most apps the person may have at once. 0 means no limit.")
     app_max_param_chars: int = Field(default=80, ge=1, description="A text the person names for an app (what to track, a unit) is cut to this.")
     app_max_list_chars: int = Field(default=600, ge=1, description="A list the person names for an app (the first items of a checklist) is cut to this.")
