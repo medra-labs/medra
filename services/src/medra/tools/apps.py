@@ -65,7 +65,7 @@ def apps_tools(book: AppBook) -> list[ToolEntry]:
         define(
             "app_offer",
             "Offering an app",
-            "Offer the person a small app made from a template, as a card at the end of your answer. Use it once, when what they say shows a habit they repeat; it creates nothing and they can say no. Templates: " + catalogue(),
+            "Offer the person a small app made from a template, as a card at the end of your answer. Use it once, when what they say shows a habit they repeat; it creates nothing and they can say no. Give every param you can tell from what they said (what, unit, goal): one you leave out gets the template's default, which may not fit. Templates: " + catalogue(),
             {"template": {"type": "string", "maxLength": 40}, "params": params_schema, "why": {"type": "string", "maxLength": 300, "description": "Why you offer it, in a sentence, from what the person said."}, "language": language_schema},
             Effect.READ,
             offer,
@@ -74,7 +74,7 @@ def apps_tools(book: AppBook) -> list[ToolEntry]:
         define(
             "app_make",
             "Making an app",
-            "Make a small app from a template, because the person asked for it. Its data is kept in a note they can read. Templates: " + catalogue(),
+            "Make a small app from a template, because the person asked for it. Its data is kept in a note they can read. Give every param you can tell from what they said (what, unit, goal): one you leave out gets the template's default, which may not fit. Templates: " + catalogue(),
             {"template": {"type": "string", "maxLength": 40}, "params": params_schema, "widget": {"type": "boolean", "description": "Also make a small widget of the app. Only if the person asked for one."}, "language": language_schema},
             Effect.WRITE,
             make,

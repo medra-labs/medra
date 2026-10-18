@@ -23,7 +23,7 @@
       "name": "goal",
       "label": "Goal (0 for none)",
       "kind": "number",
-      "default": 2,
+      "default": 0,
       "min": 0
     },
     {

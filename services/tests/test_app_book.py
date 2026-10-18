@@ -253,6 +253,15 @@ def test_offers_the_person_turned_down_are_remembered(tmp_path):
     assert b.listing() == []  # and the file is not mistaken for an app
 
 
+def test_an_offer_with_the_subject_reworded_counts_as_the_same_one(tmp_path):
+    b = book(tmp_path)
+    b.decline("tracker", {"what": "correr"})
+    assert b.is_declined("tracker", {"what": "salidas a correr"}) and b.is_declined("tracker", {"what": "Correr "})
+    assert not b.is_declined("tracker", {"what": "nadar"}) and not b.is_declined("counter", {"what": "correr"})
+    b.create("tracker", {"what": "beber agua"})
+    assert b.find("tracker", {"what": "Agua"}) and not b.find("tracker", {"what": "peso"}) and not b.find("counter", {"what": "agua"})
+
+
 def test_the_list_of_declined_offers_is_bounded_and_a_broken_file_is_empty(tmp_path):
     b = book(tmp_path, app_offers_remembered=2)
     for name in ("a", "b", "c"):

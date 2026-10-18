@@ -28,7 +28,7 @@ class Instance(BaseModel):
     template: str
     name: str
     icon: str
-    params: dict[str, str | float]
+    params: dict[str, str | int | float]
     widget: bool = False
     lang: str = "en"
     state: str = "active"
@@ -45,6 +45,16 @@ def subject_of(template: AppTemplate, params: dict[str, Any]) -> str:
     """What the app is about, for telling whether two are the same thing: the template's first param, as plain letters."""
     first = params.get(template.params[0].name, "")
     return slug(str(first))
+
+
+def words_of(text: str) -> set[str]:
+    """The stems of the words of a subject (their first four letters, words of three letters or more), to tell that
+    "correr" and "salidas a correr" are the same thing."""
+    return {w[:4] for w in slug(text).split("-") if len(w) >= 3}
+
+
+def same_subject(a: str, b: str) -> bool:
+    return slug(a) == slug(b) or bool(words_of(a) & words_of(b))
 
 
 class AppBook:
@@ -116,8 +126,8 @@ class AppBook:
     def find(self, template_id: str, params: dict[str, Any]) -> Instance | None:
         """An app of this template about the same subject, if the person already has one."""
         template = self.template(template_id)
-        subject = subject_of(template, params)
-        return next((a for a in self._all() if a.template == template_id and subject_of(template, a.params) == subject), None)
+        subject = str(params.get(template.params[0].name, ""))
+        return next((a for a in self._all() if a.template == template_id and same_subject(subject, str(a.params.get(template.params[0].name, "")))), None)
 
     # --- the note --------------------------------------------------------------------------------------------
 
@@ -248,8 +258,9 @@ class AppBook:
         return [r for r in raw if isinstance(r, dict) and isinstance(r.get("id"), str)] if isinstance(raw, list) else []
 
     def is_declined(self, template_id: str, params: dict[str, Any]) -> bool:
-        wanted = self.offer_id(template_id, params)
-        return any(r["id"] == wanted for r in self.declined())
+        template = self.template(template_id)
+        subject = str(params.get(template.params[0].name, ""))
+        return any(r.get("template") == template_id and same_subject(subject, str(r.get("subject", ""))) for r in self.declined())
 
     def decline(self, template_id: str, params: dict[str, Any] | None = None) -> str:
         """Remembers that the person said no to this offer, so it is not made again unless they ask for the app."""

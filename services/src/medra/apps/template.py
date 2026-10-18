@@ -220,7 +220,8 @@ def resolve_params(template: AppTemplate, given: dict[str, Any] | None, today: d
 
 
 def title_of(template: AppTemplate, params: dict[str, str | float]) -> str:
-    return PIECE.sub(lambda m: str(params[m.group(1)]), template.title).strip() or template.name
+    title = PIECE.sub(lambda m: str(params[m.group(1)]), template.title).strip() or template.name
+    return title[:1].upper() + title[1:]
 
 
 def literal(value: Any) -> str:
