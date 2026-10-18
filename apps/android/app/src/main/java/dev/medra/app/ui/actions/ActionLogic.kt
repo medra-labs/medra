@@ -27,6 +27,26 @@ data class ActionLabels(val label: String, val working: String, val done: String
 /** Only a button at rest takes a press: a second one mid-work would start the action again. */
 fun ActionPhase.pressable(): Boolean = this == ActionPhase.Rest
 
+/**
+ * A retry whose work is somebody else's (the conversation sending a message again): the button is working from the press
+ * until the work it started has run and stopped. [started] says the work has been seen running, so the moment before it
+ * starts, when it is still stopped, is not taken for its end.
+ */
+data class RetryTrack(val phase: ActionPhase = ActionPhase.Rest, val started: Boolean = false) {
+  fun press(): RetryTrack = if (phase == ActionPhase.Rest) RetryTrack(ActionPhase.Working) else this
+
+  /** What the work is doing now, and whether it ended in a failure that is still on screen. */
+  fun observe(working: Boolean, failed: Boolean): RetryTrack = when {
+    phase != ActionPhase.Working -> this
+    working -> copy(started = true)
+    started -> RetryTrack(if (failed) ActionPhase.Failed else ActionPhase.Done)
+    else -> this
+  }
+
+  /** The outcome has been read: back to rest. */
+  fun read(): RetryTrack = if (phase == ActionPhase.Done || phase == ActionPhase.Failed) RetryTrack() else this
+}
+
 /** Where a confirm button is. Leaving is the question fading before the pill folds back or the action starts. */
 enum class ConfirmState { Rest, Asking, Leaving, Working, Done, Failed }
 

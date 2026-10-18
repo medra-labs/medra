@@ -40,6 +40,7 @@ import dev.medra.app.ui.actions.ConfirmTone
 import dev.medra.app.ui.actions.ConfirmVariant
 import dev.medra.app.ui.actions.Glyph
 import dev.medra.app.ui.actions.MedraButton
+import dev.medra.app.ui.actions.RetryTrack
 import dev.medra.app.ui.actions.StatusText
 import dev.medra.app.ui.actions.actionSettings
 import dev.medra.app.ui.actions.asksAgain
@@ -165,25 +166,18 @@ fun OfferCard(offer: ChatOffer, onAnswer: (Boolean) -> Unit, modifier: Modifier 
 @Composable
 fun FailureLine(message: String?, working: Boolean, canRetry: Boolean, onRetry: () -> Unit, modifier: Modifier = Modifier) {
   val look = actionSettings()
-  var phase by remember { mutableStateOf(ActionPhase.Rest) }
+  var track by remember { mutableStateOf(RetryTrack()) }
   var seen by remember { mutableStateOf(message) }
   var retriable by remember { mutableStateOf(canRetry) }
-  var started by remember { mutableStateOf(false) }
   if (message != null) seen = message
   if (canRetry) retriable = true
+  val phase = track.phase
   // The second try is over when the turn stops working after it started working.
-  LaunchedEffect(working, message, phase) {
-    if (phase != ActionPhase.Working) return@LaunchedEffect
-    if (working) started = true
-    else if (started) {
-      started = false
-      phase = if (message != null) ActionPhase.Failed else ActionPhase.Done
-    }
-  }
+  LaunchedEffect(working, message) { track = track.observe(working, failed = message != null) }
   LaunchedEffect(phase) {
     if (phase == ActionPhase.Done || phase == ActionPhase.Failed) {
       delay(look.resultMillis.toLong())
-      phase = ActionPhase.Rest
+      track = track.read()
     }
   }
   val present = message != null || phase != ActionPhase.Rest
@@ -204,7 +198,7 @@ fun FailureLine(message: String?, working: Boolean, canRetry: Boolean, onRetry: 
           icon = "rotate-ccw",
           onClick = {
             if (phase == ActionPhase.Rest) {
-              phase = ActionPhase.Working
+              track = track.press()
               onRetry()
             }
           },

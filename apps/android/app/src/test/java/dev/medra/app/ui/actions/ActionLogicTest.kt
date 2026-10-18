@@ -119,4 +119,25 @@ class ActionLogicTest {
     assertEquals(2.dp, switchKnobX(false, 36.dp, 16.dp, 2.dp))
     assertEquals(18.dp, switchKnobX(true, 36.dp, 16.dp, 2.dp))
   }
+
+  @Test fun `a retry works from the press until the work it started has run and stopped`() {
+    var track = RetryTrack().press()
+    assertEquals(ActionPhase.Working, track.phase)
+    // The turn has not started yet: still stopped, which is not its end.
+    track = track.observe(working = false, failed = false)
+    assertEquals(ActionPhase.Working, track.phase)
+    track = track.observe(working = true, failed = false)
+    assertTrue(track.started)
+    assertEquals(ActionPhase.Done, track.observe(working = false, failed = false).phase)
+    assertEquals(ActionPhase.Failed, track.observe(working = false, failed = true).phase)
+  }
+
+  @Test fun `a retry presses once and goes back to rest only when its outcome was read`() {
+    val working = RetryTrack().press()
+    assertEquals(working, working.press())
+    assertEquals(working, working.read())
+    val done = working.observe(true, false).observe(false, false)
+    assertEquals(RetryTrack(), done.read())
+    assertEquals(RetryTrack(), RetryTrack().observe(working = true, failed = false))
+  }
 }
