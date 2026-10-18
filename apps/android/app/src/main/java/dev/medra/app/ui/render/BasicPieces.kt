@@ -239,17 +239,17 @@ fun PieceChoice(p: Piece.Choice) {
   }
 }
 
-/** Items to tick. A tap ticks one here: the box fills and its tick is drawn, and the words go quiet. */
+/** Items with their state. Nothing here answers back to the agent, so a tap does nothing: only what the agent marked as done shows ticked. */
 @Composable
 fun PieceChecklist(p: Piece.Checklist) {
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
   Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
     p.items.forEach { item ->
-      var done by remember { mutableStateOf(item.done == true) }
+      val done = item.done == true
       val ink by animateColorAsState(if (done) colors.onSurfaceVariant else colors.onSurface, motion.press(), label = "check ink")
       Row(
-        Modifier.fillMaxWidth().pressTone(RoundedCornerShape(10.dp), role = Role.Checkbox) { done = !done }.padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
       ) {
@@ -284,25 +284,6 @@ fun PieceTable(p: Piece.Table) {
     p.rows.forEach { r ->
       Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         r.forEachIndexed { j, c -> Text(c, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = if (j == 0) FontWeight.Medium else FontWeight.Normal) }
-      }
-    }
-  }
-}
-
-@Composable
-fun PieceCompare(p: Piece.Compare) {
-  val colors = MaterialTheme.colorScheme
-  Tray {
-    Row(Modifier.fillMaxWidth()) {
-      Box(Modifier.width(72.dp))
-      p.columns.forEach { Text(it, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold) }
-    }
-    p.rows.forEach { r ->
-      Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Meta(r.label, Modifier.width(72.dp))
-        r.values.forEachIndexed { i, v ->
-          Text(v, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = if (r.best == i) FontWeight.SemiBold else FontWeight.Normal, color = if (r.best == i) toneColor(Tone.Ok) else colors.onSurface)
-        }
       }
     }
   }

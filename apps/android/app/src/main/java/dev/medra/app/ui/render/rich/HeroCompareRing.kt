@@ -10,6 +10,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -92,17 +95,20 @@ fun RichHero(p: Piece.Hero) {
 @Composable
 fun RichCompare(p: Piece.Compare) {
   val colors = MaterialTheme.colorScheme
-  Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-      Box(Modifier.width(64.dp))
-      p.columns.forEach { Text(it, Modifier.weight(1f).padding(horizontal = 8.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold) }
+  val small = MaterialTheme.typography.bodySmall
+  Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      p.columns.forEach { Text(it, Modifier.weight(1f).padding(horizontal = 8.dp), style = small, fontWeight = FontWeight.SemiBold) }
     }
+    // The label sits above its values, so a cell has the full width of its column and not what a label leaves.
     p.rows.forEach { r ->
-      Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Meta(r.label, Modifier.width(64.dp))
-        r.values.forEachIndexed { i, v ->
-          val best = r.best == i
-          Text(v, Modifier.weight(1f).then(if (best) Modifier.background(colors.surfaceContainer, RoundedCornerShape(10.dp)) else Modifier).padding(horizontal = 8.dp, vertical = 6.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = if (best) FontWeight.SemiBold else FontWeight.Normal)
+      Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Meta(r.label, Modifier.padding(horizontal = 8.dp))
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          r.values.forEachIndexed { i, v ->
+            val best = r.best == i
+            Text(v, Modifier.weight(1f).fillMaxHeight().then(if (best) Modifier.background(colors.surfaceContainer, RoundedCornerShape(10.dp)) else Modifier).padding(horizontal = 8.dp, vertical = 6.dp), style = small, fontWeight = if (best) FontWeight.SemiBold else FontWeight.Normal)
+          }
         }
       }
     }

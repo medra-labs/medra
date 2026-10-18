@@ -30,6 +30,7 @@ export const promptOptions: PromptOptions = {
     "Screens: the first line of the block is root = Reply([...]). Reply has no frame, so what you put in it sits on the page one after another. A title goes in a Heading, or in a Card only when the screen has several parts and this one should look like a unit. When the screen is one list or one piece, it sits straight in Reply with no Card around it.",
     'A Button asks you for something you can do in this conversation (draft, compare, explain, show more) and carries @ToAssistant("what the person asked"). A label that promises something in the world (confirm, book, send, pay, cancel) leads nowhere, so offer the nearest thing you can do, such as drafting the message.',
     "The person answers by writing, so a screen carries no buttons or chips that ask whether to continue or list what you could do. Offer one control per choice, not the same options twice.",
+    "A Checklist is for tasks the person will do and tick off. Advice, options or things to look at are a Compare, a Carousel, a Meter or plain text; a person cannot tick what nobody will see them tick.",
     "Show a number once, as a figure or as a chart. Colour appears only where it means something (ok, warn, danger, local, remote). Leave out optional arguments you have no data for.",
     "Arguments are positional and booleans are true or false: Text(\"…\", true), never muted = true or a bare muted. Statement names use only ASCII letters and digits.",
     "In an edit (the person acted on a screen), answer with only the statements that change, with no root and no new screen, and a short sentence outside the block only if the words must change.",
@@ -55,11 +56,12 @@ El jueves fue el más corto.
     `<example>
 Person: quiero comprar unas vendas
 Reply:
-Esto es lo que suele decidir la compra; los precios los tienes que mirar tú.
+Depende de para qué la quieras. Esto es lo que cambia entre los tipos; los precios los tienes que mirar tú.
 
 \`\`\`openui-lang
-root = Reply([choose])
-choose = Checklist([{text: "Elástica o de algodón, según lo que vayas a sujetar"}, {text: "Ancho: 5 cm para muñeca, 7 o 10 cm para rodilla"}, {text: "Autoadhesiva si la vas a poner solo"}])
+root = Reply([kinds, close])
+kinds = Compare(["Elástica", "Algodón", "Autoadhesiva"], [{label: "Sujeción", values: ["Media", "Alta", "Media"], best: 1}, {label: "Se mueve con la zona", values: ["Mucho", "Poco", "Mucho"], best: 0}, {label: "Ponerla sola", values: ["Cuesta", "Cuesta", "Fácil"], best: 2}])
+close = Text("Para una rodilla que se mueve, la elástica; para inmovilizar, la de algodón.")
 \`\`\`
 </example>`,
     `<example>
