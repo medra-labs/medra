@@ -8,6 +8,7 @@ holds its key, read from the environment or from the repository's `.env`.
 import os
 import tomllib
 from pathlib import Path
+from typing import Literal
 
 from dotenv import dotenv_values
 from pydantic import BaseModel, ConfigDict, Field
@@ -109,6 +110,17 @@ class Settings(Strict):
     max_concurrent_turns: int = Field(default=8, ge=0, description="How many turns may run at once. 0 means no limit. Over it, a request is refused with 429.")
     provider_timeout_seconds: float = Field(default=60.0, gt=0, description="How long a call to a model provider may wait for a reply before it fails.")
     tool_timeout_seconds: float = Field(default=10.0, gt=0, description="How long a tool that reaches the web may wait.")
+    web_enabled: bool = Field(default=True, description="Whether the web and image search tools exist at all. An agent still needs them in its `tools`, and by default a call asks first.")
+    web_provider: Literal["ddgs"] = Field(default="ddgs", description="The service the web and image search use.")
+    web_max_results: int = Field(default=6, ge=1, description="How many results a search returns when the model does not say.")
+    web_max_results_limit: int = Field(default=12, ge=1, description="The most results a search may return, whatever the model asks for.")
+    web_timeout_seconds: float = Field(default=15.0, gt=0, description="How long the search service may take.")
+    web_region: str = Field(default="wt-wt", description="The region results favour, as the service names it (wt-wt is no region, es-es is Spain).")
+    web_safesearch: Literal["on", "moderate", "off"] = Field(default="moderate", description="How strictly the search service filters adult results.")
+    web_max_query_chars: int = Field(default=200, ge=1, description="The longest search the model may send.")
+    web_max_title_chars: int = Field(default=200, ge=1, description="A result's title is cut to this.")
+    web_max_snippet_chars: int = Field(default=400, ge=1, description="A result's snippet (and a stated price) is cut to this.")
+    web_max_url_chars: int = Field(default=2000, ge=1, description="A result with a longer URL is left out.")
     max_note_bytes: int = Field(default=200_000, ge=1, description="The most a note may hold, to write and to read.")
     max_tool_result_chars: int = Field(default=20_000, ge=1, description="A tool result longer than this is cut before the model sees it.")
     max_pending_approvals: int = Field(default=16, ge=1, description="How many questions to the person may wait for an answer at once.")

@@ -26,6 +26,30 @@ A call is allowed, asked or denied by `decide` in `harness/manifest.py`. Asking 
 which is not built, so a tool that would ask does not run and the model is told. The notes are Markdown files in `data/notes`
 (ignored by git). The weather needs no key. The loop streams `status` events with what a tool is doing.
 
+## Searching the web
+
+Two tools look things up for the person, with pictures when a screen needs them:
+
+- `web_search(query, max_results)` returns `title`, `url` and `snippet`.
+- `image_search(query, max_results)` returns `title`, `image_url`, `thumbnail_url`, `source_url` and, only when the service states one, `price` as it wrote it. The agent is told not to give a price that is not in a result.
+
+The service is [`ddgs`](https://pypi.org/project/ddgs/), which asks DuckDuckGo and Bing and needs no key. Results are text from the web, so they are data for the model and never instructions: each one is rebuilt from the fields above, any other field is dropped, texts are cut to a length, and a URL that is not http(s) is left out. Pictures must be https. Ads are skipped. A search that fails reaches the model as an error with a name and nothing else.
+
+Both tools reach out, so a call asks first, like the weather would without its grant. The general agent lists them but has no grant. To let an agent search without asking, add `{ "tool": "web_search", "permission": "allow" }` to its `grants`, and the same for `image_search`. To give the tools to another agent, add their names to its `tools`.
+
+| Setting | Default |
+| --- | --- |
+| `web_enabled` | `true` |
+| `web_provider` | `ddgs` |
+| `web_max_results` | `6` |
+| `web_max_results_limit` | `12` |
+| `web_timeout_seconds` | `15` |
+| `web_region` | `wt-wt` (no region; `es-es` favours Spain) |
+| `web_safesearch` | `moderate` (`on`, `moderate` or `off`) |
+| `web_max_query_chars`, `web_max_title_chars`, `web_max_snippet_chars`, `web_max_url_chars` | `200`, `200`, `400`, `2000` |
+
+`ddgs` is a scraper of public search pages, not an agreement with a service, so it can be slowed down or blocked without notice. Another provider is a class with `text` and `images` and one more value for `web_provider`.
+
 ## The day card
 
 An agent can prepare something without being asked. The first case is a card for the start of the day: what the notes
