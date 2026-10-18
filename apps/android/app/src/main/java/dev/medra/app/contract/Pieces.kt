@@ -156,11 +156,11 @@ sealed interface Piece {
 
   @Serializable @SerialName("line") data class Line(override val id: String? = null, val label: String? = null, val values: List<Double>, val labels: List<String>? = null, val unit: String? = null) : Piece
 
-  @Serializable @SerialName("tabs") data class Tabs(override val id: String? = null, val options: List<TabOption>) : Piece
+  @Serializable @SerialName("tabs") data class Tabs(override val id: String? = null, val options: List<TabOption>, val selected: Int? = null) : Piece
 
-  @Serializable @SerialName("carousel") data class Carousel(override val id: String? = null, val variant: CarouselVariant? = null, val items: List<CarouselItem>) : Piece
+  @Serializable @SerialName("carousel") data class Carousel(override val id: String? = null, val variant: CarouselVariant? = null, val items: List<CarouselItem>, val selected: Int? = null) : Piece
 
-  @Serializable @SerialName("checklist") data class Checklist(override val id: String? = null, val items: List<CheckItem>) : Piece
+  @Serializable @SerialName("checklist") data class Checklist(override val id: String? = null, val items: List<CheckItem>, val ticked: List<String>? = null) : Piece
 
   @Serializable @SerialName("compare") data class Compare(override val id: String? = null, val columns: List<String>, val rows: List<CompareRow>) : Piece
 
@@ -168,7 +168,7 @@ sealed interface Piece {
 
   @Serializable @SerialName("ask") data class Ask(override val id: String? = null, val text: String, val typing: Boolean? = null) : Piece
 
-  @Serializable @SerialName("chips") data class Chips(override val id: String? = null, val options: List<TabOption>) : Piece
+  @Serializable @SerialName("chips") data class Chips(override val id: String? = null, val options: List<TabOption>, val selected: Int? = null) : Piece
 
   @Serializable
   @SerialName("profile")
@@ -239,4 +239,7 @@ sealed interface Piece {
   @Serializable @SerialName("card") data class Card(override val id: String? = null, val title: String? = null, val app: String? = null, val children: List<Piece>) : Piece
 
   @Serializable @SerialName("group") data class Group(override val id: String? = null, val layout: Layout? = null, val children: List<Piece>) : Piece
+
+  /** Shows the child at [selected] and none while it is empty; a variable shared with a carousel, tabs or chips decides which. */
+  @Serializable @SerialName("detail") data class Detail(override val id: String? = null, val children: List<Piece>, val selected: Int? = null) : Piece
 }

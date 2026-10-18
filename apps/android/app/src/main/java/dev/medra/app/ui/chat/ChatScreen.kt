@@ -60,6 +60,7 @@ import dev.medra.app.contract.Status
 import dev.medra.app.ui.render.Meta
 import dev.medra.app.ui.render.ProvideGo
 import dev.medra.app.ui.render.PieceView
+import dev.medra.app.ui.render.ProvideLive
 import dev.medra.app.ui.render.ProvideSay
 import dev.medra.app.ui.render.ProvideTap
 import dev.medra.app.ui.render.lucide
@@ -105,7 +106,7 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
             StepsCompartment(turn.steps)
             // The agent's words are plain text on the page. A screen sits between two stretches of them.
             if (turn.before.isNotEmpty()) SelectionContainer { WordsIn(turn.before, MaterialTheme.typography.bodyLarge, animate = arriving) }
-            turn.screen.piece?.let { piece -> ProvideSay({ viewModel.interact(i, it) }) { ProvideTap({ viewModel.tap(i, it) }) { ScreenIn(piece, arriving, stagger) } } }
+            turn.screen.piece?.let { piece -> ProvideLive(turn.screen.live) { ProvideSay({ viewModel.interact(i, it) }) { ProvideTap({ viewModel.tap(i, it) }) { ScreenIn(piece, arriving, stagger) } } } }
             if (turn.after.isNotEmpty()) SelectionContainer { WordsIn(turn.after, MaterialTheme.typography.bodyLarge, animate = arriving) }
             if (turn.asking != null || turn.answered != null) Proposal(turn.asking, turn.answered, turn.working, onAnswer = { viewModel.answer(i, it) })
             turn.offers.forEach { offer -> OfferCard(offer, { viewModel.decideOffer(i, offer.id, it) }) }
