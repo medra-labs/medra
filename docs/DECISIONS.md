@@ -79,6 +79,7 @@
 - Should the day card respect a paused agent? (2026-10-17, proposed) The card takes its agent from the templates, not from the agents the person hired, so pausing an agent does not stop it. It could follow the pause, since the person said it should not work.
 
 - May the day card use the web search? (2026-10-18, proposed) The card prepares itself with nobody to answer a question, so it can only use tools that run without asking. `web_search` and `image_search` ask by default, so the card does not use them. They could be added to `proactive_tools` and granted to the planner, at the cost of a search on every card. Is that wanted?
+- Should the microphone in the bar open the system's speech dialog? (2026-10-18, proposed) The Android bar now has the microphone inside it, as `DESIGN.md` says, and pressing it opens the speech recognizer that comes with the phone. Medra asks for no permission, records nothing and keeps nothing; the words land in the bar after what is already there. The alternative is a recognizer of our own, which needs the microphone permission and a decision about where the audio goes. It is a setting (`FieldSettings.voice`) and off hides the microphone.
 
 ## Later
 
