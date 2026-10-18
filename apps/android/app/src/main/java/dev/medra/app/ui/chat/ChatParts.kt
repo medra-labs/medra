@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -27,7 +28,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
+import dev.medra.app.data.AssistantEvent
+import dev.medra.app.ui.components.FadingText
 import dev.medra.app.ui.components.TextMorph
+import dev.medra.app.ui.feedback.AnimatedList
+import dev.medra.app.ui.feedback.TimelineItem
+import dev.medra.app.ui.feedback.glass
 import dev.medra.app.ui.components.TwoAnswers
 import dev.medra.app.ui.motion.Disclosure
 import dev.medra.app.ui.motion.EaseEmphasized
@@ -68,11 +74,18 @@ fun StepsCompartment(steps: List<ChatStep>, modifier: Modifier = Modifier) {
         if (expandable) lucide("chevron-right")?.let { Icon(it, null, Modifier.size(14.dp).rotate(turn), tint = colors.outline) }
       }
       Disclosure(open && expandable) {
-        Column(Modifier.padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-          done.forEach { step ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-              Text(step.label, style = MaterialTheme.typography.bodyMedium, color = if (step.state == StepState.Error) colors.error else colors.onSurfaceVariant)
-              if (step.state == StepState.Error) Text(stringResource(R.string.step_failed), style = MaterialTheme.typography.bodyMedium, color = colors.outline)
+        // What was done sits on glass, so the aurora behind it comes through; each step is a node on one line, and a step
+        // that is added or goes finds its place the way the list's items do.
+        Column(Modifier.padding(bottom = 4.dp).glass(RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 12.dp)) {
+          AnimatedList(done.indices.toList(), key = { it }) { i ->
+            val step = done.getOrNull(i)
+            if (step != null) {
+              TimelineItem(last = i == done.lastIndex) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                  FadingText(step.label, Modifier.weight(1f, fill = false), MaterialTheme.typography.bodyMedium, if (step.state == StepState.Error) colors.error else colors.onSurfaceVariant)
+                  if (step.state == StepState.Error) Text(stringResource(R.string.step_failed), style = MaterialTheme.typography.bodyMedium, color = colors.outline)
+                }
+              }
             }
           }
         }
