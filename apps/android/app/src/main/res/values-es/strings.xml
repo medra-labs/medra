@@ -45,4 +45,21 @@
     <string name="source_notes">tus notas</string>
     <string name="source_weather">el tiempo</string>
     <string name="source_web">la web</string>
+    <string name="all_apps">Todas las apps</string>
+    <string name="no_apps_match">Ninguna app coincide</string>
+    <string name="add_to_home">Añadir al inicio</string>
+    <string name="remove_from_home">Quitar del inicio</string>
+    <string name="app_info">Información de la app</string>
+    <string name="uninstall">Desinstalar</string>
+    <string name="put_in_dock">Poner en el dock</string>
+    <string name="take_out_of_dock">Sacar del dock</string>
+    <string name="done">Hecho</string>
+    <string name="edit_hint">Mantén pulsada una app para moverla</string>
+    <string name="move_earlier">Mover antes</string>
+    <string name="move_later">Mover después</string>
+    <string name="page_of">Página %1$d de %2$d</string>
+    <string name="home">Inicio</string>
+    <string name="edit_home">Editar el inicio</string>
+    <string name="open_app">Abrir %1$s</string>
+    <string name="back">Atrás</string>
 </resources>
