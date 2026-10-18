@@ -43,32 +43,79 @@ def read_card(settings: Settings, day: date) -> dict[str, Any] | None:
     return card if isinstance(card, dict) and isinstance(card.get("screen"), str) else None
 
 
-def write_card(settings: Settings, day: date, card: dict[str, Any]) -> None:
-    """Written to a temporary file in the same folder and renamed, so a reader never sees half a card."""
-    folder = settings.proactive_dir
+def write_json(path: Path, value: dict[str, Any]) -> None:
+    """Written to a temporary file in the same folder and renamed, so a reader never sees half of it."""
+    folder = path.parent
     folder.mkdir(parents=True, exist_ok=True)
     fd, name = tempfile.mkstemp(dir=folder, prefix=".card-", suffix=".tmp")
     try:
         with os.fdopen(fd, "w") as out:
-            json.dump(card, out, ensure_ascii=False, indent=2)
+            json.dump(value, out, ensure_ascii=False, indent=2)
             out.flush()
             os.fsync(out.fileno())
-        os.replace(name, card_path(settings, day))
+        os.replace(name, path)
     except BaseException:
         Path(name).unlink(missing_ok=True)
         raise
 
 
-def read_only(agent: AgentManifest, settings: Settings, tools: dict[str, ToolEntry]) -> dict[str, ToolEntry]:
-    """The tools a proactive run may use: listed in the setting, the agent's own, never a write, and allowed without asking."""
+def write_card(settings: Settings, day: date, card: dict[str, Any]) -> None:
+    write_json(card_path(settings, day), card)
+
+
+def read_only(agent: AgentManifest, settings: Settings, tools: dict[str, ToolEntry], names: list[str] | None = None) -> dict[str, ToolEntry]:
+    """The tools a run with nobody there may use: listed in [names] (the day card's setting by default), the agent's own,
+    never a write, and allowed without asking."""
+    listed = settings.proactive_tools if names is None else names
     return {
         name: entry
         for name, entry in tools.items()
-        if name in settings.proactive_tools
+        if name in listed
         and name in agent.tools
         and effect_of(entry.tool) is not Effect.WRITE
         and decide(agent, entry.tool) is Permission.ALLOW
     }
+
+
+async def quiet_turn(
+    settings: Settings,
+    agent: AgentManifest,
+    provider: ModelProvider,
+    instruction: str,
+    tools: dict[str, ToolEntry],
+    check: Check | None,
+    max_rounds: int,
+    timeout: float,
+    too_long: str,
+) -> tuple[str, list[str]]:
+    """One turn with nobody there to answer: only [tools] (already read-only), no approvals, at most [max_rounds] tool
+    rounds and [timeout] seconds. Returns the final text and the tools it used, or raises ProactiveError([too_long])."""
+    used: list[str] = []
+
+    def recording(entry: ToolEntry) -> ToolEntry:
+        async def run(arguments: dict[str, Any]) -> str:
+            used.append(entry.tool.name)
+            return await entry.run(arguments)
+
+        return ToolEntry(entry.tool, run)
+
+    allowed = {name: recording(entry) for name, entry in tools.items()}
+    limited = settings.model_copy(update={"max_tool_rounds": max_rounds})
+    text = ""
+
+    async def turn() -> None:
+        nonlocal text
+        # No approvals object: a tool that would ask does not run, and the model is told.
+        async for event in run_turn(agent, limited, provider, [], instruction, check, None, False, allowed, None):
+            if event.type == "done":
+                text = event.text
+
+    try:
+        async with asyncio.timeout(timeout):
+            await turn()
+    except TimeoutError as error:
+        raise ProactiveError(too_long) from error
+    return text, used
 
 
 def screen_of(text: str) -> str:
@@ -90,32 +137,18 @@ async def prepare_day_card(
     existing = None if force else read_card(settings, today)
     if existing is not None:
         return existing
-    used: list[str] = []
-
-    def recording(entry: ToolEntry) -> ToolEntry:
-        async def run(arguments: dict[str, Any]) -> str:
-            used.append(entry.tool.name)
-            return await entry.run(arguments)
-
-        return ToolEntry(entry.tool, run)
-
-    allowed = {name: recording(entry) for name, entry in read_only(agent, settings, tools or {}).items()}
-    limited = settings.model_copy(update={"max_tool_rounds": settings.proactive_max_rounds})
     instruction = settings.prompts.proactive_day.format(date=today.isoformat())
-    text = ""
-
-    async def turn() -> None:
-        nonlocal text
-        # No approvals object: a tool that would ask does not run, and the model is told.
-        async for event in run_turn(agent, limited, provider, [], instruction, check, None, False, allowed, None):
-            if event.type == "done":
-                text = event.text
-
-    try:
-        async with asyncio.timeout(settings.proactive_timeout_seconds):
-            await turn()
-    except TimeoutError as error:
-        raise ProactiveError("the day card took too long") from error
+    text, used = await quiet_turn(
+        settings,
+        agent,
+        provider,
+        instruction,
+        read_only(agent, settings, tools or {}),
+        check,
+        settings.proactive_max_rounds,
+        settings.proactive_timeout_seconds,
+        "the day card took too long",
+    )
     screen = screen_of(text)
     if not screen:
         raise ProactiveError("the agent wrote no card")
