@@ -26,18 +26,17 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import dev.medra.app.R
 import dev.medra.app.data.AppEntry
 import dev.medra.app.ui.components.AskTray
+import dev.medra.app.ui.components.FadingText
 import dev.medra.app.ui.motion.LocalDockMotion
 import dev.medra.app.ui.motion.askBarOrigin
 import dev.medra.app.ui.motion.rememberScreenWipe
 import dev.medra.app.ui.motion.sharedAskBar
 import dev.medra.app.ui.motion.softWipe
-import java.time.LocalTime
 
 /** The home screen. The apps in [apps] fill the grid; the dock at the bottom belongs to the navigation, which folds it. */
 @Composable
@@ -53,11 +52,7 @@ internal fun HomeScreen(apps: List<AppEntry>, columns: Int, onOpen: (AppEntry) -
   val soft = LocalDockMotion.current.softEdge
   fun Modifier.wiped() = softWipe(fraction = { wipe.fraction.value }, leaving = wipe.leaving, soft = soft)
   Column(modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-    Text(
-      text = stringResource(greetingFor(remember { LocalTime.now().hour })),
-      style = MaterialTheme.typography.headlineMedium,
-      modifier = Modifier.padding(top = 24.dp).wiped(),
-    )
+    Greeting(Modifier.padding(top = 24.dp).wiped())
     // The conversation grows out of this box and folds back into it.
     AskTray(Modifier.sharedAskBar().askBarOrigin(26.dp), onClick = onAsk)
     // The scenarios of the contract can be walked through from here.
@@ -83,14 +78,8 @@ internal fun HomeScreen(apps: List<AppEntry>, columns: Int, onOpen: (AppEntry) -
 private fun AppIcon(app: AppEntry, onOpen: (AppEntry) -> Unit) {
   Column(Modifier.clickable { onOpen(app) }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
     AppIconImage(app)
-    Text(
-      text = app.label,
-      style = MaterialTheme.typography.labelSmall,
-      maxLines = 1,
-      overflow = TextOverflow.Ellipsis,
-      textAlign = TextAlign.Center,
-      modifier = Modifier.padding(top = 6.dp),
-    )
+    // A long name fades at its end instead of ending in dots.
+    FadingText(app.label, Modifier.padding(top = 6.dp), MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
   }
 }
 

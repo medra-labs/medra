@@ -41,6 +41,15 @@ data class FeedbackMotion(
   val auroraPaceEase: Float = 0.03f,
   /** How strong the wash under the lights is, as a share of their colour. */
   val auroraWash: Float = 0.18f,
+  /** An image being made: its grains come out of the light, travel to their place and the picture comes into focus over them. */
+  val imageGrain: Dp = 4.dp,
+  val imageEmergeMillis: Int = 350,
+  val imageTravelMillis: Int = 1100,
+  /** The picture comes into focus this long after the grains appear. */
+  val imageFocusMillis: Int = 1700,
+  /** Each grain sets off up to this long late, and curves by up to this many pixels on its way. */
+  val imageDelayMillis: Int = 500,
+  val imageSwirl: Float = 60f,
   /** The scroll indicator: a short line that slides down the edge, however long the page. */
   val indicatorLength: Dp = 40.dp,
   val indicatorWidth: Dp = 5.dp,
