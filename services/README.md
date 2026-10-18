@@ -104,7 +104,7 @@ and a run that fails leaves the previous card as it was.
 
 An app is a small screen made from a template, with its data in a note the person can read. An agent makes it when the person asks ("hazme una app para...") or offers it when it sees a habit. A widget is a smaller screen of the same app. Nothing is made from nothing: the model picks a template and names its params, and the screen is the template's own program.
 
-**Templates** are the JSON files in `apps/`: `tracker` (a value with a date: water, weight, mood), `checklist` (items to tick), `counter` (the habit: today's count and a streak) and `countdown` (days to a date). A template holds:
+**Templates** are the JSON files in `apps/`. Four keep their data in a note: `tracker` (a value with a date: water, weight, mood), `checklist` (items to tick), `counter` (the habit: today's count and a streak) and `countdown` (days to a date). Two are live and read their data by themselves (see [Live apps](#live-apps)): `weather` and `live`. A template holds:
 
 - `params`, what the person names: each has a `label`, a `kind` (`text`, `number`, `choice` or `date`), a `default` and a `hint` that tells the model what goes in it. The first param is what the app is about, and it becomes the app's name, capitalised and without a leading article ("la lista de la compra" is "Lista de la compra"). A tracker has a plural `unit` and a singular `unit_one`; a param with `singular_of` is worked out from the plural when nobody named it ("vasos" gives "vaso").
 - `reads`, `keeps` and `unlocks`: the chips and lines an offer shows ("Its own note", "Stays here", "Your streak").
@@ -112,7 +112,7 @@ An app is a small screen made from a template, with its data in a note the perso
 - `screen` and `widget`, OpenUI Lang programs with placeholders: `{{param.x}}` for what the person named, `{{data.x}}` for the figures worked out from the note, `{{text.x}}` for the fixed words (English and Spanish, chosen by the app's `language`), `{{app.name}}` and `{{app.id}}`. Each placeholder is written as a literal, so a name with quotes in it cannot break the program. A title on screen is `{{app.name}}`, never a bare param.
 - `variants`, other programs by name, picked by the view: a tracker with no goal uses `no_goal`, which shows the day's figure instead of an empty ring.
 - `locales`, the template's words outside the screen in another language: its name, the offer's chips, the labels of the question card and the form, and text defaults ("Agua" for "Water").
-- `view`, the name of the code in `src/medra/apps/views.py` that turns entries into figures (sums, streaks, days left).
+- `view`, the name of the code in `src/medra/apps/views.py` that turns entries into figures (sums, streaks, days left). A live template's view is `weather` (`src/medra/apps/weather.py`) or `live`, and it has no `entry` or `inputs`.
 
 A screen shows a number as a shape (a ring, bars, a stat). Figures agree with their number ("1 vaso", "2 vasos", "1 semana y 1 día"), decimals and dates follow the language ("1,5", "18 oct", "hoy"), with the words in the `app_words` setting (`src/medra/apps/words.py`). A test fills every template and every variant with its defaults, with data and with awkward names, and reads each program with the library's own reader. A new template is a new file there; a new kind of figure is a new view.
 
@@ -143,6 +143,7 @@ Reading is forgiving, because the person may edit the note. Headings and sentenc
 | `GET /apps/{id}` | The listing row plus `params`, `lang`, `inputs`, `program`, `widget_program` and `data`. |
 | `POST /apps/{id}/params` | `{params}` changes only the params named (a goal, a unit), checked as when the app is made; a name the template does not have is a 400 that lists the ones it has. The id, the note and the data stay; a new subject renames the app. |
 | `POST /apps/{id}/entries` | `{values}` writes what the person logged and returns the app as it is now. The values by template: tracker `{value, date?}`, habit `{value?, date?}` (one by default), countdown `{date}`, checklist `{item}` and/or `{ticked: [texts]}` (only the items whose state changed are written). 409 when paused. |
+| `POST /apps/{id}/refresh` | A live app's screen made again now (see Live apps). A note app comes back as it is. |
 | `POST /apps/{id}/state` | `{paused?, widget?}` pauses or resumes, adds or removes the widget. |
 | `DELETE /apps/{id}` | Deletes the app and keeps its note. |
 | `POST /apps/offers/decline` | `{template, params}`: the person said Not now to an offer. It is remembered. |
@@ -151,7 +152,7 @@ Reading is forgiving, because the person may edit the note. Headings and sentenc
 
 OpenUI Lang has no action that calls an endpoint, so a screen's button is `@ToAssistant(message, {app: "<id>", entry: {...}})`: the message plus a context that names the app and the entry. A client that knows the app should post that `entry` as `{values: ...}` to `/apps/{id}/entries` and redraw from the answer, and not send the message to the model. A client that does not will send it to the model, which sees the message and the context.
 
-**Tools.** The general agent has three. Their descriptions list every param of every template with its hint and options, and a goal is set only when the person said one. A call that breaks the schema, names a param the template does not have or gives a choice a value it does not take goes back to the model with what it can use, before the person is asked, so a corrected call asks once.
+**Tools.** The general agent has three. Their descriptions list every param of every template with its hint and options, and a goal is set only when the person said one. They tell the model to pick a note template when the person logs something, `weather` for the weather of a place and `live` for anything else, so a request for an app or a widget never ends in "I cannot". A call that breaks the schema, names a param the template does not have or gives a choice a value it does not take goes back to the model with what it can use, before the person is asked, so a corrected call asks once.
 
 - `app_offer(template, params, why, language)` is a read, so it needs no approval. It creates nothing. It validates the params, and if the person already has an app about the same thing, or turned the offer down, it tells the model and shows nothing. Otherwise the turn ends with an `offer` event, just before `done`, with its chips in the person's language and `why` as its own sentence. The model is told not to mention the card, so the words around it still read right once it is closed. Two identical offers in a turn show once.
 - `app_make(template, params, language, widget?)` is a write, so it asks first like any write (`approval_seconds`). The question is in the person's language: "Crear una app" and "Plantilla: Seguimiento · Qué: Agua · Unidad: vasos". It makes the app, unless one about the same thing exists, and tells the model where its note is. A No is remembered as a declined offer. `widget` is for "ponme un widget de X": the app is made with its widget, and if the person already has that app, its widget is turned on and nothing else is made or asked. The phone puts the widget on the home screen from the app's page.
@@ -183,6 +184,48 @@ The `offer` event is a server-sent event shaped like `ask`: `{"type": "offer", "
 | `app_chart_days` | `7` |
 | `app_offers_remembered` | `200` |
 | `prompts.today` | the sentence that tells the model the date |
+
+## Live apps
+
+A live app has no note and no entries: its data comes from a source that is read again when it gets old. A template says so with `"kind": "live"`. Two ship:
+
+- `weather` (params `place`, `units`: `celsius` or `fahrenheit`). It reads the same Open-Meteo forecast as the `weather_forecast` tool (`tools/weather.py`, `fetch_forecast`), with no model call. The screen is the template's own program: a Hero with the condition now, the day's temperature as a Line, today and tomorrow as rows with their rain, and one line that says whether it will rain. The widget is a Hero, the temperature now with the day's range as a Stat, and the rain as a second Stat. How a WMO code becomes words, an icon and a scene is the template's `conditions`; the figures are worked out in `apps/weather.py`. The forecast is kept as it came and the screen is filled again on every read.
+- `live` (params `what`, a short name; `instruction`, what to show in the person's words, required from the model; `every`, minutes between two screens, 15 to 1440, 60 by default). The backend runs the agent in `app_live_agent` (`general`) with the standing prompt `prompts.live_app`. It answers with two OpenUI blocks, the screen and then the widget (one Stat with the figure that matters, at most one more). Both are read by the library's reader, and the faults go back to the model as in chat (`repair_attempts`). A screen that still has faults is not kept; a widget that has them, or has no Stat, is replaced by the template's own.
+
+A live run has nobody to answer a question, so it uses the day card's machinery (`proactive.quiet_turn`): only the tools in `app_live_tools` that the agent has, that do not write, and that the agent allows without asking. With the general agent as it ships, that is the notes, the weather and `web_search`. If the person's version of the agent asks before a search, the search is left out. The run stops after `app_live_max_rounds` tool rounds or `app_live_timeout_seconds`.
+
+Each app keeps its last good result in `apps_dir/live/<id>.json` with `made_at`. A try that fails keeps that result and adds `failed_at` and `error`, so the person sees the last screen and when it was made. Opening the app does not try again until `app_live_retry_seconds` have passed since the failure. One run per app at a time: a second request waits and gets the same result. Changing the params (another place, another instruction) drops the kept result.
+
+- `GET /apps/{id}` makes a new result first when the app is active and its result is missing or older than its interval (`app_weather_refresh_minutes` for the weather, `every` for a live screen). A live screen made this way takes a model call, so the request can take some seconds.
+- `POST /apps/{id}/refresh` makes one now and returns the app. It is a 429 with `Retry-After` within `app_refresh_min_seconds` of the last forced refresh of that app. A note app is returned as it is.
+- `POST /apps/{id}/entries` on a live app is a 409: it has no entries.
+- With `app_refresh_schedule` on, the server looks every `app_schedule_minutes` for live apps that are due and refreshes the weather ones, which cost no model call. Live screens join only with `app_live_schedule` on.
+
+A live app in `GET /apps/{id}` has `template_kind: "live"`, `note: ""`, no `inputs`, an `icon` that follows the weather for the weather, and a `live` block:
+
+```
+"live": {"source": "weather" | "agent", "every_minutes": 30, "updated_at": "2026-10-19T09:00:00+02:00",
+         "updated_text": "Actualizado a las 09:00", "next_at": "2026-10-19T09:30:00+02:00", "stale": false,
+         "failed": false, "failed_at": null, "error": null, "tools_used": ["notes_read"]}
+```
+
+`updated_text` is in the app's language ("Updated Oct 18 at 22:10" on another day), from `app_words`. `failed` is true when the latest try failed, and then the program is still the last good one. Until a first result exists, the program is the template's `unavailable` variant (the weather) or its own screen (a live screen), which says why. `GET /apps` rows carry `template_kind` too.
+
+| Setting | Default |
+| --- | --- |
+| `app_weather_refresh_minutes` | `30` |
+| `app_weather_rain_percent` | `50` (from this chance of rain on, the day is marked and the line says it will rain) |
+| `app_weather_hour_step` | `3` (one temperature every three hours in the line) |
+| `app_live_agent` | `general` |
+| `app_live_tools` | `notes_list`, `notes_read`, `notes_search`, `weather_forecast`, `web_search` |
+| `app_live_max_rounds` | `4` |
+| `app_live_timeout_seconds` | `120` |
+| `app_live_retry_seconds` | `300` |
+| `app_refresh_min_seconds` | `30` (0 is no limit) |
+| `app_refresh_schedule` | `true` (the weather only) |
+| `app_live_schedule` | `false` (each live screen is a model call) |
+| `app_schedule_minutes` | `5` |
+| `prompts.live_app` | the standing prompt of a live screen's run |
 
 ## Evals
 
