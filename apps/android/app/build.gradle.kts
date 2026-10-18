@@ -125,6 +125,10 @@ dependencies {
   // Reads the screens a model writes in OpenUI Lang
   implementation("dev.openui:openui-kotlin")
 
+  // Pictures from the web (an `image` link on a piece): Coil 3 draws them in Compose, over OkHttp, with a disk cache
+  implementation(libs.coil.compose)
+  implementation(libs.coil.network.okhttp)
+
   // The shared contract is JSON
   implementation(libs.kotlinx.serialization.json)
 
