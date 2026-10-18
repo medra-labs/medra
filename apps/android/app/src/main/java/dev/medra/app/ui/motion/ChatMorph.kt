@@ -145,7 +145,7 @@ fun ChatMorph(blocks: Int, modifier: Modifier = Modifier, content: @Composable (
             this.shape = GrowShape(lerpRect(start(), Rect(0f, 0f, size.width, size.height), p), radius, radius)
           }
         }
-        .drawBehind { drawRect(lerp(bar, ground, if (fromBar) state.shape.value.coerceIn(0f, 1f) else 1f)) },
+        .drawBehind { drawRect(lerp(bar, ground, if (fromBar) boxTone(state.shape.value, state.elapsed.value, total) else 1f)) },
     ) {
       content(state)
     }
@@ -166,3 +166,11 @@ fun ChatMorph(blocks: Int, modifier: Modifier = Modifier, content: @Composable (
     }
   }
 }
+
+/**
+ * How far the box has turned from the bar's tone to the screen's (0 the bar's, 1 the screen's). The shape travels fast on the
+ * emphasized curve, so the tone follows the wave of the content instead, which starts halfway: the box stays seen as the bar
+ * grown while it grows. Closing, the wave is left where it was and the tone follows the shape back to the bar.
+ */
+fun boxTone(shape: Float, elapsed: Float, total: Float): Float =
+  minOf(shape.coerceIn(0f, 1f), if (total <= 0f) 1f else (elapsed / total).coerceIn(0f, 1f))

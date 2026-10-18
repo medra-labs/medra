@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -32,11 +33,9 @@ import dev.medra.app.R
 import dev.medra.app.data.AppEntry
 import dev.medra.app.ui.components.AskTray
 import dev.medra.app.ui.components.FadingText
-import dev.medra.app.ui.motion.LocalDockMotion
 import dev.medra.app.ui.motion.askBarOrigin
 import dev.medra.app.ui.motion.rememberScreenWipe
 import dev.medra.app.ui.motion.sharedAskBar
-import dev.medra.app.ui.motion.softWipe
 
 /** The home screen. The apps in [apps] fill the grid; the dock at the bottom belongs to the navigation, which folds it. */
 @Composable
@@ -47,10 +46,10 @@ fun HomeScreen(apps: List<AppEntry>, columns: Int, onAsk: () -> Unit, onScenario
 
 @Composable
 internal fun HomeScreen(apps: List<AppEntry>, columns: Int, onOpen: (AppEntry) -> Unit, onAsk: () -> Unit, onScenarios: () -> Unit, onConversations: () -> Unit = {}, onAgents: () -> Unit = {}, modifier: Modifier = Modifier) {
-  // The content leaves before the bar travels on, and wipes back in after the bar is home.
+  // The home stays where it is while the conversation's box grows out of the bar over it: what is around the bar only steps
+  // aside quietly (a little less opaque), so the box is seen leaving the bar and landing back on it.
   val wipe = rememberScreenWipe()
-  val soft = LocalDockMotion.current.softEdge
-  fun Modifier.wiped() = softWipe(fraction = { wipe.fraction.value }, leaving = wipe.leaving, soft = soft)
+  fun Modifier.wiped() = graphicsLayer { alpha = homeAlpha(wipe.fraction.value) }
   Column(modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
     Greeting(Modifier.padding(top = 24.dp).wiped())
     // The conversation grows out of this box and folds back into it.
@@ -94,3 +93,6 @@ internal fun AppIconImage(app: AppEntry, modifier: Modifier = Modifier) {
 internal fun Context.open(app: AppEntry) {
   packageManager.getLaunchIntentForPackage(app.packageName)?.let { startActivity(it) }
 }
+
+/** How much of the home's own content shows when [shown] of it is (1 whole): it never goes, it only dims to [floor] while a screen covers it. */
+internal fun homeAlpha(shown: Float, floor: Float = 0.55f): Float = floor + (1f - floor) * shown.coerceIn(0f, 1f)
