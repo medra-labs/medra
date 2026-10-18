@@ -159,9 +159,10 @@ fun ringLabel(figure: Figure.Ring, name: String, maxChars: Int = 7): String? =
  * How big a ring can be on a narrow widget [heightDp] tall, once the header, the ring's words, the extra line and the button
  * have their room: never more than [WidgetSettings.ringDp], never less than [WidgetSettings.ringMinDp].
  */
-fun ringSizeDp(heightDp: Float, face: AppFace, settings: WidgetSettings = WidgetSettings(), wide: Boolean = false): Int {
+fun ringSizeDp(heightDp: Float, face: AppFace, settings: WidgetSettings = WidgetSettings(), wide: Boolean = false, updatedLine: Boolean = false): Int {
   if (wide) return settings.ringDp
   var room = heightDp - 24f - 20f // padding and the header
+  if (updatedLine) room -= 16f
   if ((face.figure as? Figure.Ring)?.sub != null) room -= 22f
   if (face.extra != null) room -= 16f
   if (face.button != null && !face.paused) room -= 40f

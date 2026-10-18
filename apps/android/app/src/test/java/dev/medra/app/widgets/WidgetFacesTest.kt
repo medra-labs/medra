@@ -83,6 +83,9 @@ class WidgetFacesTest {
     assertEquals(54, ringSizeDp(176f, crowded, s))
     assertEquals(72, ringSizeDp(176f, plain, s))
     assertEquals(40, ringSizeDp(100f, crowded, s))
+    // The quiet updated line takes its room too.
+    assertEquals(40, ringSizeDp(176f, crowded, s, updatedLine = true))
+    assertEquals(54, ringSizeDp(192f, crowded, s, updatedLine = true))
     assertEquals(72, ringSizeDp(100f, crowded, s, wide = true))
     // A paused app shows no button, so its ring takes that room back.
     assertEquals(72, ringSizeDp(176f, crowded.copy(paused = true), s))
