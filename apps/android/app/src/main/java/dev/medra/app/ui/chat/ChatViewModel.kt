@@ -13,6 +13,7 @@ import dev.medra.app.data.ConversationStore
 import dev.medra.app.data.StoredTurn
 import dev.medra.app.data.OpenUiMapper
 import dev.medra.app.data.OpenUiScreen
+import dev.medra.app.data.OpenUiSessions
 import dev.medra.app.data.ReplySplit
 import dev.medra.app.data.Turn
 import dev.medra.app.settings.AssistantSettings
@@ -174,7 +175,7 @@ class ChatViewModel(
     val parts = ReplySplit.of(text)
     val screen = parts.code?.let { code ->
       // A button the person presses with an action tells the model, and the screen changes where it is.
-      val session = Session(lib, onEvent = { if (it.type == "continue_conversation") interact(index, it.humanFriendlyMessage) })
+      val session = OpenUiSessions.open(lib, sessions[index]) { interact(index, it) }
       session.push(code)
       if (final) session.end()
       sessions[index] = session

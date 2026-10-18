@@ -32,9 +32,9 @@ export type Piece =
   | { type: "note"; id?: string; title: string; lines: { text: string; changed?: boolean }[] }
   | { type: "table"; id?: string; columns: string[]; rows: string[][]; caption?: string }
   | { type: "line"; id?: string; label?: string; values: number[]; labels?: string[]; unit?: string }
-  | { type: "tabs"; id?: string; options: { label: string; to?: number; selected?: boolean }[] }
-  | { type: "carousel"; id?: string; variant?: "poster" | "tiles" | "list" | "versus"; items: { title: string; text?: string; meta?: string; icon?: Icon; photo?: string; image?: string; find?: string; selected?: boolean; to?: number }[] }
-  | { type: "checklist"; id?: string; items: { text: string; done?: boolean }[] }
+  | { type: "tabs"; id?: string; options: { label: string; to?: number; selected?: boolean }[]; selected?: number }
+  | { type: "carousel"; id?: string; variant?: "poster" | "tiles" | "list" | "versus"; selected?: number; items: { title: string; text?: string; meta?: string; icon?: Icon; photo?: string; image?: string; find?: string; selected?: boolean; to?: number }[] }
+  | { type: "checklist"; id?: string; items: { text: string; done?: boolean }[]; ticked?: string[] }
   | { type: "compare"; id?: string; columns: string[]; rows: { label: string; values: string[]; best?: number }[] }
   | {
       type: "form";
@@ -47,7 +47,7 @@ export type Piece =
       )[];
     }
   | { type: "ask"; id?: string; text: string; typing?: boolean }
-  | { type: "chips"; id?: string; options: { label: string; to?: number; selected?: boolean }[] }
+  | { type: "chips"; id?: string; options: { label: string; to?: number; selected?: boolean }[]; selected?: number }
   | { type: "profile"; id?: string; name: string; role: string; icon?: Icon; back?: number; voice?: string; text?: string; tags?: string[]; facts?: { icon: Icon; text: string }[]; actions?: { icon: Icon; label: string; to?: number; primary?: boolean }[]; status?: "working" | "paused" | "idle"; small?: boolean }
   | { type: "route"; id?: string; hops: { label: string; detail: string; where: "local" | "remote" }[] }
   | { type: "photo"; id?: string; name?: string; image?: string; find?: string; alt?: string; ratio?: "wide" | "square" | "cover"; title?: string; sub?: string }
@@ -61,7 +61,8 @@ export type Piece =
   | { type: "slots"; id?: string; items: { label: string; taken?: boolean; to?: number }[]; selected?: number }
   | { type: "map"; id?: string; image: string; pins: { x: number; y: number; label: string; to?: number }[]; selected?: number; title?: string; sub?: string }
   | { type: "card"; id?: string; title?: string; app?: App; children: Piece[] }
-  | { type: "group"; id?: string; layout?: "column" | "row"; children: Piece[] };
+  | { type: "group"; id?: string; layout?: "column" | "row"; children: Piece[] }
+  | { type: "detail"; id?: string; children: Piece[]; selected?: number };
 
 const id = z.string().min(1).optional();
 const time = z.string().regex(/^\d{2}:\d{2}$/);
@@ -125,14 +126,16 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
       type: z.literal("tabs"),
       id,
       options: z.array(z.object({ label: z.string(), to, selected: z.boolean().optional() })).min(2),
+      selected: to,
     }),
     z.object({
       type: z.literal("carousel"),
       id,
       variant: z.enum(["poster", "tiles", "list", "versus"]).optional(),
       items: z.array(z.object({ title: z.string(), text: z.string().optional(), meta: z.string().optional(), icon: Icon.optional(), photo: z.string().optional(), image, find, selected: z.boolean().optional(), to })).min(2),
+      selected: to,
     }),
-    z.object({ type: z.literal("checklist"), id, items: z.array(z.object({ text: z.string(), done: z.boolean().optional() })).min(1) }),
+    z.object({ type: z.literal("checklist"), id, items: z.array(z.object({ text: z.string(), done: z.boolean().optional() })).min(1), ticked: z.array(z.string()).optional() }),
     z.object({
       type: z.literal("compare"),
       id,
@@ -158,6 +161,7 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
       type: z.literal("chips"),
       id,
       options: z.array(z.object({ label: z.string(), to, selected: z.boolean().optional() })).min(2),
+      selected: to,
     }),
     z.object({
       type: z.literal("profile"),
@@ -243,6 +247,7 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
     }),
     z.object({ type: z.literal("card"), id, title: z.string().optional(), app: App.optional(), children: z.array(Piece) }),
     z.object({ type: z.literal("group"), id, layout: z.enum(["column", "row"]).optional(), children: z.array(Piece) }),
+    z.object({ type: z.literal("detail"), id, children: z.array(Piece), selected: to }),
   ]),
 );
 

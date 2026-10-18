@@ -1,8 +1,12 @@
 package dev.medra.app.data
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import dev.medra.app.contract.Contract
 import dev.medra.app.contract.Piece
 import dev.openui.lang.ActionValue
+import dev.openui.lang.Address
 import dev.openui.lang.Binding
 import dev.openui.lang.Component
 import dev.openui.lang.OpenUiError
@@ -14,21 +18,59 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** What a model's OpenUI text became: the piece to draw, and what the reader reported on the way. */
-class OpenUiScreen(val piece: Piece?, val errors: List<OpenUiError>)
+/**
+ * What a model's OpenUI text became: the piece to draw, and what the reader reported on the way. A screen that has
+ * a [live] session reads both from it, so a tap that changes a `$variable` changes the piece in place, and whatever
+ * draws it recomposes only where the new piece differs from the old one.
+ */
+class OpenUiScreen(private val first: Piece?, private val firstErrors: List<OpenUiError>, val live: LiveScreen? = null) {
+  val piece: Piece? get() = live?.piece ?: first
+  val errors: List<OpenUiError> get() = live?.errors ?: firstErrors
+}
+
+/** What the pieces call when the person changes a value. */
+interface LiveHandle {
+  /**
+   * Writes [value] to the `$variable` the screen bound to [key] of the piece [id]. False when nothing was bound there,
+   * so the piece can do what it did before variables: tell the assistant.
+   */
+  fun write(id: String, key: String, value: Any?): Boolean
+}
+
+/** The piece a session shows now, kept up to date as the session's state changes. */
+class LiveScreen internal constructor(private val session: Session) : LiveHandle {
+  private var shown by mutableStateOf(OpenUiMapper.read(session))
+
+  val piece: Piece? get() = shown.piece
+  val errors: List<OpenUiError> get() = shown.errors
+
+  init {
+    session.onChange = { shown = OpenUiMapper.read(session) }
+  }
+
+  override fun write(id: String, key: String, value: Any?) = session.write(id, key, value)
+}
 
 /**
  * Turns the tree the OpenUI reader produces into the pieces the app already draws. The library is derived from
- * the contract, so a component is the piece of the same name and its props are the piece's fields. A pressed
- * piece keeps the name of its statement as its id, and the person's tap goes back to the session with it.
+ * the contract, so a component is the piece of the same name and its props are the piece's fields. A piece the person
+ * can press, or whose value is a `$variable`, keeps the name of its statement (or its path, when it was written inline)
+ * as its id, and what the person does goes back to the session with it. A bound prop becomes the variable's current value.
  */
 object OpenUiMapper {
   fun screen(session: Session): OpenUiScreen {
+    val live = LiveScreen(session)
+    return OpenUiScreen(live.piece, live.errors, live)
+  }
+
+  internal class Read(val piece: Piece?, val errors: List<OpenUiError>)
+
+  internal fun read(session: Session): Read {
     val rendered = session.render()
     val root = rendered.root?.takeIf { it.rendered }
     val rejected = ArrayList<OpenUiError>()
-    val piece = root?.let { clean(piece(it), rejected) }?.let { Contract.json.decodeFromJsonElement(Piece.serializer(), it) }
-    return OpenUiScreen(piece, rendered.errors + rejected)
+    val piece = root?.let { clean(piece(it, Address.ROOT, rendered.state), rejected) }?.let { Contract.json.decodeFromJsonElement(Piece.serializer(), it) }
+    return Read(piece, rendered.errors + rejected)
   }
 
   /**
@@ -37,7 +79,10 @@ object OpenUiMapper {
    */
   private fun clean(json: JsonObject, rejected: MutableList<OpenUiError>): JsonObject? {
     val kids = json["children"] as? JsonArray
-    val node = if (kids == null) json else JsonObject(json + ("children" to JsonArray(kids.mapNotNull { (it as? JsonObject)?.let { k -> clean(k, rejected) } })))
+    // A detail picks a child by its place, so a child that is left out keeps its place as an empty group.
+    val keepPlace = (json["type"] as? JsonPrimitive)?.content == "detail"
+    val blank = JsonObject(mapOf("type" to JsonPrimitive("group"), "children" to JsonArray(emptyList())))
+    val node = if (kids == null) json else JsonObject(json + ("children" to JsonArray(kids.mapNotNull { (it as? JsonObject)?.let { k -> clean(k, rejected) ?: blank.takeIf { keepPlace } } })))
     return try {
       Contract.json.decodeFromJsonElement(Piece.serializer(), node)
       node
@@ -47,22 +92,76 @@ object OpenUiMapper {
     }
   }
 
-  private fun piece(c: Component): JsonObject {
+  private fun piece(c: Component, address: String, state: Map<String, Any?>): JsonObject {
     val out = LinkedHashMap<String, JsonElement>()
     // The reply has no frame: it is a group, one piece under another.
     out["type"] = JsonPrimitive(if (c.type == "Reply") "group" else c.type.replaceFirstChar { it.lowercase() })
-    if (c.props["action"] is ActionValue && c.statementId != null) out["id"] = JsonPrimitive(c.statementId)
+    val interactive = c.props["action"] is ActionValue || c.props.values.any { it is Binding } || c.refs.isNotEmpty()
+    if (interactive) out["id"] = JsonPrimitive(c.statementId ?: address)
     for ((k, v) in c.props) {
       if (k == "action") continue
-      val value = value(v)
+      val value = when (v) {
+        is Binding -> bound(c, k, state[v.name])
+        is Component -> if (v.rendered) piece(v, Address.child(address, k), state) else JsonNull
+        is List<*> -> JsonArray(v.mapIndexedNotNull { i, x -> (if (x is Component) (if (x.rendered) piece(x, Address.child(address, k, i), state) else JsonNull) else value(x)).takeIf { it !is JsonNull } })
+        else -> value(v)
+      }
       if (value !is JsonNull) out[k] = value
     }
+    // A choice always has a pick, and its variable may not have a value yet.
+    if (c.type == "Choice" && "selected" !in out) out["selected"] = JsonPrimitive(0)
+    (out["fields"] as? JsonArray)?.takeIf { c.type == "Form" }?.let { out["fields"] = fields(it) }
     return JsonObject(out)
   }
 
-  private fun value(v: Any?): JsonElement =
+  /** What a variable holds, as the prop it is bound to needs it. A value of the wrong kind is left out rather than dropping the piece. */
+  private fun bound(c: Component, prop: String, v: Any?): JsonElement =
+    when (prop) {
+      "selected" -> index(v, labels(c)).let { if (it == null) JsonNull else JsonPrimitive(it) }
+      "ticked" -> if (v is List<*>) JsonArray(v.filterNotNull().map { JsonPrimitive(text(it)) }) else JsonNull
+      else -> value(v)
+    }
+
+  /** The names an option can be picked by, in order, so a variable holding "Martes" picks the same option as 1 does. */
+  private fun labels(c: Component): List<String> {
+    fun of(list: Any?, key: String) = (list as? List<*>)?.map { ((it as? Map<*, *>)?.get(key) ?: it)?.let(::text) ?: "" } ?: emptyList()
+    return when (c.type) {
+      "Tabs", "Chips" -> of(c.props["options"], "label")
+      "Carousel" -> of(c.props["items"], "title")
+      "Choice" -> of(c.props["options"], "")
+      "Days", "Slots" -> of(c.props["items"], "label")
+      else -> emptyList()
+    }
+  }
+
+  private fun index(v: Any?, labels: List<String>): Int? =
     when (v) {
-      is Component -> if (v.rendered) piece(v) else JsonNull
+      is Double -> if (v == Math.floor(v) && v >= 0 && v < 1e9) v.toInt() else null
+      is String -> labels.indexOf(v).takeIf { it >= 0 } ?: v.toDoubleOrNull()?.let { index(it, labels) }
+      else -> null
+    }
+
+  private fun text(v: Any): String = if (v is Double && v == Math.floor(v) && Math.abs(v) < 1e15) v.toLong().toString() else v.toString()
+
+  /** A field that a variable fills: a slider takes a number, a text or select a string, a switch a yes or no. */
+  private fun fields(all: JsonArray): JsonArray =
+    JsonArray(
+      all.map { f ->
+        val o = f as? JsonObject ?: return@map f
+        val kind = (o["kind"] as? JsonPrimitive)?.content
+        fun number(key: String, fallback: Double) = ((o[key] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: fallback).let { if (it == Math.floor(it)) JsonPrimitive(it.toLong()) else JsonPrimitive(it) }
+        when (kind) {
+          "slider" -> JsonObject(o + ("value" to number("value", (o["min"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: 0.0)))
+          "text", "select" -> JsonObject(o + ("value" to JsonPrimitive((o["value"] as? JsonPrimitive)?.content ?: "")))
+          "switch" -> JsonObject(o + ("on" to JsonPrimitive((o["on"] as? JsonPrimitive)?.content.let { it == "true" })))
+          else -> f
+        }
+      },
+    )
+
+  internal fun value(v: Any?): JsonElement =
+    when (v) {
+      is Component -> if (v.rendered) piece(v, Address.ROOT, emptyMap()) else JsonNull
       is String -> JsonPrimitive(v)
       is Boolean -> JsonPrimitive(v)
       is Double -> JsonPrimitive(if (v == Math.floor(v) && Math.abs(v) < 1e15) v.toLong() else v)

@@ -29,6 +29,7 @@ import dev.medra.app.ui.motion.press
 import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.ui.render.LocalGo
 import dev.medra.app.ui.render.LocalSay
+import dev.medra.app.ui.render.rememberPicked
 import dev.medra.app.ui.render.scaleColor
 
 private val Cell = RoundedCornerShape(14.dp)
@@ -40,7 +41,8 @@ fun RichDays(p: Piece.Days) {
   val say = LocalSay.current
   val look = LocalRichLook.current
   val motion = LocalMotion.current
-  var picked by remember { mutableIntStateOf(p.selected ?: -1) }
+  val pick = rememberPicked(p.id, p.selected, -1)
+  val picked = pick.index
   val colors = MaterialTheme.colorScheme
   val max = (p.max ?: p.items.maxOf { it.free }).coerceAtLeast(1)
   Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -51,7 +53,7 @@ fun RichDays(p: Piece.Days) {
       val fill by animateColorAsState(if (on) colors.primary else if (taken) colors.surfaceContainer else free, motion.press(), label = "day")
       val ink = if (on) colors.onPrimary else colors.onSurface
       Column(
-        Modifier.weight(1f).background(fill, Cell).pressTone(Cell, enabled = !taken) { picked = i; d.to?.let(go) ?: say?.invoke("${d.label} ${d.day}") }.padding(vertical = 8.dp),
+        Modifier.weight(1f).background(fill, Cell).pressTone(Cell, enabled = !taken) { if (!pick.bind(i)) { pick.set(i); d.to?.let(go) ?: say?.invoke("${d.label} ${d.day}") } }.padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
         val dim = if (taken) look.takenAlpha else 1f
@@ -69,7 +71,8 @@ fun RichSlots(p: Piece.Slots) {
   val say = LocalSay.current
   val look = LocalRichLook.current
   val motion = LocalMotion.current
-  var picked by remember { mutableIntStateOf(p.selected ?: -1) }
+  val pick = rememberPicked(p.id, p.selected, -1)
+  val picked = pick.index
   val colors = MaterialTheme.colorScheme
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     p.items.chunked(4).forEachIndexed { row, items ->
@@ -81,7 +84,7 @@ fun RichSlots(p: Piece.Slots) {
           val fill by animateColorAsState(if (on) colors.primary else colors.surfaceContainer, motion.press(), label = "slot")
           Text(
             s.label,
-            Modifier.weight(1f).background(fill, Cell).pressTone(Cell, enabled = !taken) { picked = i; s.to?.let(go) ?: say?.invoke(s.label) }.padding(vertical = 11.dp),
+            Modifier.weight(1f).background(fill, Cell).pressTone(Cell, enabled = !taken) { if (!pick.bind(i)) { pick.set(i); s.to?.let(go) ?: say?.invoke(s.label) } }.padding(vertical = 11.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = (if (on) colors.onPrimary else colors.onSurface).copy(alpha = if (taken) look.takenAlpha else 1f),
             textAlign = TextAlign.Center,

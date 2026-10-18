@@ -1,0 +1,8 @@
+root = Reply([people, amounts, list, count, ask])
+$people = 4
+$have = []
+people = Form([{kind: "slider", label: "Comensales", value: $people, min: 1, max: 12}])
+amounts = Text("Para " + $people + " personas: " + $people * 100 + " g de pasta y " + $people * 150 + " g de tomate")
+list = Checklist([{text: "Pasta"}, {text: "Tomate triturado"}, {text: "Parmesano"}, {text: "Albahaca"}], $have)
+count = Progress(@Count($have) + " de 4 en casa", @Count($have) / 4)
+ask = Button("Dime qué me falta", @ToAssistant("Dime qué me falta por comprar", {people: $people, have: $have}))

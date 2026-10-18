@@ -217,27 +217,27 @@ const vFade = {
 
   <div v-else-if="piece.type === 'tabs'" class="tabs" role="tablist">
     <button
-      v-for="o in piece.options"
+      v-for="(o, oi) in piece.options"
       :key="o.label"
       class="tab"
       role="tab"
-      :aria-selected="!!o.selected"
-      :class="{ on: o.selected, tap: tapTo === o.to }"
+      :aria-selected="piece.selected !== undefined ? oi === piece.selected : !!o.selected"
+      :class="{ on: piece.selected !== undefined ? oi === piece.selected : o.selected, tap: tapTo === o.to }"
       :disabled="o.to === undefined"
       @click="o.to !== undefined && emit('go', o.to)"
     >{{ o.label }}</button>
   </div>
 
-  <div v-else-if="piece.type === 'carousel'" class="carousel" :class="[piece.variant, { choosing: chosen !== null || piece.items.some((i) => i.selected) }]">
+  <div v-else-if="piece.type === 'carousel'" class="carousel" :class="[piece.variant, { choosing: chosen !== null || piece.selected !== undefined || piece.items.some((i) => i.selected) }]">
     <component
       :is="item.to !== undefined || item.photo || item.image ? 'button' : 'div'"
       v-for="(item, ci) in piece.items"
       :key="item.title"
       class="citem"
-      :class="{ photo: item.photo || item.image, on: chosen !== null ? ci === chosen : item.selected, tap: tapTo === item.to && item.to !== undefined }"
+      :class="{ photo: item.photo || item.image, on: chosen !== null ? ci === chosen : piece.selected !== undefined ? ci === piece.selected : item.selected, tap: tapTo === item.to && item.to !== undefined }"
       @click="item.to !== undefined ? tapCard($event, item.to, !!(item.photo || item.image)) : (item.photo || item.image) && (chosen = ci)"
     >
-      <span v-if="item.photo || item.image" class="cphoto" :style="photoStyle(item.photo)"><RemoteImage v-if="item.image" :src="item.image" /><Check v-if="chosen !== null ? ci === chosen : item.selected" :size="14" :stroke-width="2.6" class="ctick" /><span v-if="item.meta && (piece.variant === 'poster' || piece.variant === 'tiles' || piece.variant === 'versus')" class="cchip">{{ item.meta }}</span></span>
+      <span v-if="item.photo || item.image" class="cphoto" :style="photoStyle(item.photo)"><RemoteImage v-if="item.image" :src="item.image" /><Check v-if="chosen !== null ? ci === chosen : piece.selected !== undefined ? ci === piece.selected : item.selected" :size="14" :stroke-width="2.6" class="ctick" /><span v-if="item.meta && (piece.variant === 'poster' || piece.variant === 'tiles' || piece.variant === 'versus')" class="cchip">{{ item.meta }}</span></span>
       <component :is="icons[item.icon]" v-else-if="item.icon" :size="18" :stroke-width="1.6" class="cicon" />
       <b>{{ item.title }}</b>
       <span v-if="item.text" class="meta">{{ item.text }}</span>
@@ -248,8 +248,8 @@ const vFade = {
   </div>
 
   <div v-else-if="piece.type === 'checklist'" class="checklist">
-    <div v-for="item in piece.items" :key="item.text" class="citemrow" :class="{ done: item.done }">
-      <span class="box"><Check v-if="item.done" :size="12" :stroke-width="3" /></span>
+    <div v-for="item in piece.items" :key="item.text" class="citemrow" :class="{ done: piece.ticked ? piece.ticked.includes(item.text) : item.done }">
+      <span class="box"><Check v-if="piece.ticked ? piece.ticked.includes(item.text) : item.done" :size="12" :stroke-width="3" /></span>
       <span>{{ item.text }}</span>
     </div>
   </div>
@@ -288,10 +288,10 @@ const vFade = {
 
   <div v-else-if="piece.type === 'chips'" class="chips">
     <button
-      v-for="o in piece.options"
+      v-for="(o, oi) in piece.options"
       :key="o.label"
       class="chip"
-      :class="{ on: o.selected, tap: tapTo === o.to }"
+      :class="{ on: piece.selected !== undefined ? oi === piece.selected : o.selected, tap: tapTo === o.to }"
       :disabled="o.to === undefined"
       @click="o.to !== undefined && emit('go', o.to)"
     >{{ o.label }}</button>
@@ -458,6 +458,10 @@ const vFade = {
     <h3 v-if="piece.title || piece.app" key="__title"><AppLogo v-if="piece.app" :app="piece.app" />{{ piece.title }}</h3>
     <PieceView v-for="(child, i) in piece.children" :key="child.id ?? `i${i}-${child.type}`" :piece="child" @go="emit('go', $event)" />
   </TransitionGroup>
+
+  <Transition v-else-if="piece.type === 'detail'" name="det" mode="out-in" :css="!vt">
+    <PieceView v-if="piece.selected !== undefined && piece.children[piece.selected]" :key="piece.selected" :piece="piece.children[piece.selected]" @go="emit('go', $event)" />
+  </Transition>
 
   <div v-else-if="piece.type === 'group'" class="group" :class="piece.layout ?? 'column'">
     <PieceView v-for="(child, i) in piece.children" :key="child.id ?? i" :piece="child" @go="emit('go', $event)" />
@@ -797,6 +801,10 @@ const vFade = {
 .cin-enter-active { transition: opacity 0.4s var(--ease) 0.12s, transform 0.4s var(--ease) 0.12s, filter 0.4s var(--ease) 0.12s; }
 .cin-leave-active { transition: opacity 0.15s; position: absolute; left: 14px; right: 14px; }
 .cin-move { transition: transform 0.45s var(--ease); }
+.det-enter-active { transition: opacity 0.4s var(--ease), filter 0.4s var(--ease); }
+.det-leave-active { transition: opacity 0.15s; }
+.det-enter-from { opacity: 0; filter: blur(4px); }
+.det-leave-to { opacity: 0; }
 .cin-enter-from { opacity: 0; transform: translateY(6px); filter: blur(4px); }
 .cin-leave-to { opacity: 0; }
 .card h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--fg2); display: flex; align-items: center; gap: 8px; }

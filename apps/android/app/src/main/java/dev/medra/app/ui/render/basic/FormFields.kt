@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,6 +56,7 @@ import dev.medra.app.ui.motion.close
 import dev.medra.app.ui.motion.open
 import dev.medra.app.ui.motion.press
 import dev.medra.app.ui.motion.pressTone
+import dev.medra.app.ui.render.LocalLive
 import dev.medra.app.ui.render.Meta
 import dev.medra.app.ui.render.lucide
 
@@ -62,17 +64,20 @@ import dev.medra.app.ui.render.lucide
  * The fields of a form, drawn as elastic-ui draws its own: a field is a tray a tone off the page with no line, and it
  * lifts one tone on focus. A select unfolds in place, a slider is a tray with a fill and one plain thumb, and a switch
  * is a track a knob slides along. [options] names the choices of a select; the contract carries none today, so a select
- * without any only shows its value.
+ * without any only shows its value. On a screen a model wrote, [id] names the form and a change goes to the `$variable` the
+ * field was written with (`fields/2/value`, or `fields/2/on` for a switch); a field with no variable keeps its value here.
  */
 @Composable
-fun BasicForm(fields: List<Field>, options: (Field.Select) -> List<String> = { emptyList() }) {
+fun BasicForm(fields: List<Field>, options: (Field.Select) -> List<String> = { emptyList() }, id: String? = null) {
+  val live = LocalLive.current
+  fun write(i: Int, key: String, value: Any?) { if (id != null) live?.write(id, "fields/$i/$key", value) }
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    fields.forEach { f ->
+    fields.forEachIndexed { i, f ->
       when (f) {
         is Field.Select -> FormSelect(f.label, f.value, options(f))
-        is Field.Text -> FormText(f.label, f.value)
-        is Field.Slider -> FormSlider(f)
-        is Field.Switch -> FormSwitch(f.label, f.on)
+        is Field.Text -> FormText(f.label, f.value) { write(i, "value", it) }
+        is Field.Slider -> FormSlider(f) { write(i, "value", it) }
+        is Field.Switch -> FormSwitch(f.label, f.on) { write(i, "on", it) }
       }
     }
   }
@@ -83,11 +88,12 @@ fun BasicForm(fields: List<Field>, options: (Field.Select) -> List<String> = { e
 private fun fieldStyle() = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface)
 
 @Composable
-fun FormText(label: String, initial: String) {
+fun FormText(label: String, initial: String, onChange: (String) -> Unit = {}) {
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
   val look = LocalBasicLook.current
-  var text by remember { mutableStateOf(initial) }
+  // A variable that something else changed puts its new text here.
+  var text by remember(initial) { mutableStateOf(initial) }
   val source = remember { MutableInteractionSource() }
   val focused by source.collectIsFocusedAsState()
   val tray by animateColorAsState(if (focused) colors.surfaceContainer else colors.surfaceVariant, motion.press(), label = "tray")
@@ -95,7 +101,7 @@ fun FormText(label: String, initial: String) {
     Meta(label)
     BasicTextField(
       text,
-      { text = it },
+      { text = it; onChange(it) },
       Modifier.fillMaxWidth().background(tray, RoundedCornerShape(look.trayRadius)).padding(horizontal = 14.dp, vertical = 12.dp),
       textStyle = fieldStyle(),
       cursorBrush = SolidColor(colors.onSurface),
@@ -144,13 +150,18 @@ fun FormSelect(label: String, initial: String, options: List<String>) {
 
 /** A tray with a fill that reaches the thumb, and one plain thumb: no halo, no outline. */
 @Composable
-fun FormSlider(f: Field.Slider) {
+fun FormSlider(f: Field.Slider, onChange: (Double) -> Unit = {}) {
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
   val look = LocalBasicLook.current
   val density = androidx.compose.ui.platform.LocalDensity.current
   val step = look.sliderStep(f.min, f.max)
   var value by remember { mutableDoubleStateOf(f.value) }
+  // What was last sent to the variable. A value that arrives and is not it came from somewhere else, and moves the thumb;
+  // the thumb itself is not moved by its own echo, which can be a frame behind the finger.
+  var sent by remember { mutableDoubleStateOf(f.value) }
+  LaunchedEffect(f.value) { if (f.value != sent) { value = f.value; sent = f.value } }
+  fun move(v: Double) { value = v; if (v != sent) { sent = v; onChange(v) } }
   var width by remember { mutableIntStateOf(0) }
   var dragging by remember { mutableStateOf(false) }
   val thumb = with(density) { look.sliderThumb.toPx() }
@@ -166,10 +177,10 @@ fun FormSlider(f: Field.Slider) {
       Modifier.fillMaxWidth().height(look.sliderHeight).clip(CircleShape).background(tray)
         .onSizeChanged { width = it.width }
         .semantics { contentDescription = f.label; stateDescription = text }
-        .pointerInput(f.min, f.max) { detectTapGestures { value = at(it.x) } }
+        .pointerInput(f.min, f.max) { detectTapGestures { move(at(it.x)) } }
         .pointerInput(f.min, f.max) {
-          detectHorizontalDragGestures(onDragStart = { dragging = true; value = at(it.x) }, onDragEnd = { dragging = false }, onDragCancel = { dragging = false }) { change, _ ->
-            value = at(change.position.x)
+          detectHorizontalDragGestures(onDragStart = { dragging = true; move(at(it.x)) }, onDragEnd = { dragging = false }, onDragCancel = { dragging = false }) { change, _ ->
+            move(at(change.position.x))
             change.consume()
           }
         }
@@ -185,17 +196,17 @@ fun FormSlider(f: Field.Slider) {
 
 /** A track a knob slides along, over the closing time: faster than opening, on the one ease. */
 @Composable
-fun FormSwitch(label: String, initial: Boolean) {
+fun FormSwitch(label: String, initial: Boolean, onChange: (Boolean) -> Unit = {}) {
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
   val look = LocalBasicLook.current
-  var on by remember { mutableStateOf(initial) }
+  var on by remember(initial) { mutableStateOf(initial) }
   val track by animateColorAsState(if (on) colors.primary else colors.surfaceVariant, motion.press(), label = "track")
   val knob by animateColorAsState(if (on) colors.onPrimary else colors.onSurfaceVariant, motion.press(), label = "knob")
   val inset = (look.switchHeight - look.switchThumb) / 2
   val x by animateDpAsState(if (on) look.switchWidth - look.switchThumb - inset else inset, motion.close(), label = "knob x")
   Row(
-    Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, interactionSource = null, indication = null) { on = it },
+    Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, interactionSource = null, indication = null) { on = it; onChange(it) },
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)

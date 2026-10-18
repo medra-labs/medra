@@ -188,24 +188,27 @@ fun PieceCallout(p: Piece.Callout) {
   }
 }
 
-/** A row of pills where one is picked. A tap picks it here, and jumps if the option names a step. The chosen one is a tone, and the tone changes over the press time. */
+/**
+ * A row of pills where one is picked. A tap picks it here and writes the pick to the piece's variable when it has one;
+ * without one it jumps if the option names a step, or tells the assistant. The chosen one is a tone, and the tone changes over the press time.
+ */
 @Composable
-fun Pills(options: List<Pair<String, Int?>>, selected: Int?) {
+fun Pills(options: List<Pair<String, Int?>>, selected: Int?, id: String? = null, bound: Int? = null) {
   val go = LocalGo.current
   val say = LocalSay.current
-  var picked by remember { mutableIntStateOf(selected ?: -1) }
+  val pick = rememberPicked(id, bound, selected ?: -1)
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
   FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     options.forEachIndexed { i, (label, to) ->
-      val on = i == picked
+      val on = i == pick.index
       val ground by animateColorAsState(if (on) colors.primary else colors.surfaceContainer, motion.press(), label = "chip tone")
       val ink by animateColorAsState(if (on) colors.onPrimary else colors.onSurface, motion.press(), label = "chip ink")
       Text(
         label,
         style = MaterialTheme.typography.labelLarge,
         color = ink,
-        modifier = Modifier.background(ground, CircleShape).pressTone(CircleShape) { picked = i; to?.let(go) ?: say?.invoke(label) }.padding(horizontal = 16.dp, vertical = 9.dp),
+        modifier = Modifier.background(ground, CircleShape).pressTone(CircleShape) { if (!pick.bind(i)) { pick.set(i); to?.let(go) ?: say?.invoke(label) } }.padding(horizontal = 16.dp, vertical = 9.dp),
       )
     }
   }
@@ -216,41 +219,58 @@ fun Pills(options: List<Pair<String, Int?>>, selected: Int?) {
 fun PieceTabs(p: Piece.Tabs) {
   val go = LocalGo.current
   val say = LocalSay.current
-  var picked by remember { mutableIntStateOf(p.options.indexOfFirst { it.selected == true }.coerceAtLeast(0)) }
-  Segments(p.options.map { it.label }, picked, SegmentStyle.Underline) { i ->
-    picked = i
-    p.options[i].to?.let(go) ?: say?.invoke(p.options[i].label)
+  val pick = rememberPicked(p.id, p.selected, p.options.indexOfFirst { it.selected == true }.coerceAtLeast(0))
+  Segments(p.options.map { it.label }, pick.index, SegmentStyle.Underline) { i ->
+    if (!pick.bind(i)) {
+      pick.set(i)
+      p.options[i].to?.let(go) ?: say?.invoke(p.options[i].label)
+    }
   }
 }
 
 @Composable
-fun PieceChips(p: Piece.Chips) = Pills(p.options.map { it.label to it.to }, p.options.indexOfFirst { it.selected == true })
+fun PieceChips(p: Piece.Chips) = Pills(p.options.map { it.label to it.to }, p.options.indexOfFirst { it.selected == true }, p.id, p.selected)
 
 /** A choice between a few: a tray with one fill that slides to the option picked. */
 @Composable
 fun PieceChoice(p: Piece.Choice) {
   val say = LocalSay.current
-  var picked by remember { mutableIntStateOf(p.selected) }
+  val pick = rememberPicked(p.id, p.selected, p.selected)
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Meta(p.label)
-    Segments(p.options, picked, SegmentStyle.Pill) { i ->
-      picked = i
-      say?.invoke(p.options[i])
+    Segments(p.options, pick.index, SegmentStyle.Pill) { i ->
+      if (!pick.bind(i)) {
+        pick.set(i)
+        say?.invoke(p.options[i])
+      }
     }
   }
 }
 
-/** Items with their state. Nothing here answers back to the agent, so a tap does nothing: only what the agent marked as done shows ticked. */
+/**
+ * Items the person ticks. On a screen a model wrote, a tap ticks or unticks and the ticked texts go to the variable the
+ * list is bound to, so they stay in the answer and travel with a button that sends them. In a scenario nothing answers
+ * back, so a tap does nothing and only what the scenario marked as done shows ticked.
+ */
 @Composable
 fun PieceChecklist(p: Piece.Checklist) {
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
+  val live = LocalLive.current
+  val interactive = live != null && p.id != null
+  var ticked by remember(p.ticked, p.items) { mutableStateOf(p.ticked?.toSet() ?: p.items.filter { it.done == true }.map { it.text }.toSet()) }
   Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
     p.items.forEach { item ->
-      val done = item.done == true
+      val done = item.text in ticked
       val ink by animateColorAsState(if (done) colors.onSurfaceVariant else colors.onSurface, motion.press(), label = "check ink")
       Row(
-        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().then(
+          if (!interactive) Modifier
+          else Modifier.pressTone(RoundedCornerShape(12.dp), role = Role.Checkbox) {
+            ticked = if (done) ticked - item.text else ticked + item.text
+            live?.write(p.id!!, "ticked", p.items.map { it.text }.filter { it in ticked })
+          },
+        ).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
       ) {

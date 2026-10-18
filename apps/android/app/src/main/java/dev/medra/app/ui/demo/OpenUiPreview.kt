@@ -17,6 +17,8 @@ import androidx.compose.ui.unit.dp
 import dev.medra.app.data.OpenUiMapper
 import dev.medra.app.data.OpenUiScreen
 import dev.medra.app.ui.render.Meta
+import dev.medra.app.ui.render.ProvideLive
+import dev.medra.app.ui.render.ProvideTap
 import dev.medra.app.ui.render.ScrollingPage
 import dev.openui.lang.Library
 import dev.openui.lang.Session
@@ -31,6 +33,7 @@ private const val EVERY_MS = 40L
 fun OpenUiPreview(sample: String, onExit: () -> Unit, modifier: Modifier = Modifier) {
   val context = LocalContext.current
   var screen by androidx.compose.runtime.remember { mutableStateOf(OpenUiScreen(null, emptyList())) }
+  var taps by androidx.compose.runtime.remember { mutableStateOf<(String) -> Unit>({}) }
   val done by produceState(false, sample) {
     val assets = context.assets
     val library = Library.parse(assets.open("openui/library.json").bufferedReader().use { it.readText() })
@@ -43,11 +46,13 @@ fun OpenUiPreview(sample: String, onExit: () -> Unit, modifier: Modifier = Modif
     }
     session.end()
     screen = OpenUiMapper.screen(session)
+    taps = { session.click(it) }
     value = true
   }
   BackHandler { onExit() }
   Column(modifier.fillMaxSize()) {
-    screen.piece?.let { ScrollingPage(listOf(it), go = {}, modifier = Modifier.weight(1f).padding(horizontal = 20.dp).padding(top = 16.dp), key = sample) }
+    // The screen works as it will in the chat: picks and ticks change it in place, and a button is only noted.
+    screen.piece?.let { ProvideLive(screen.live) { ProvideTap(taps) { ScrollingPage(listOf(it), go = {}, modifier = Modifier.weight(1f).padding(horizontal = 20.dp).padding(top = 16.dp), key = sample) } } }
     if (done) Meta(if (screen.errors.isEmpty()) "No errors" else screen.errors.joinToString { it.code }, Modifier.padding(20.dp))
     else Text("…", style = MaterialTheme.typography.bodySmall)
   }

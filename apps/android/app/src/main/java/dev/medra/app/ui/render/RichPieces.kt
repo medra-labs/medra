@@ -135,8 +135,16 @@ fun PieceCarousel(p: Piece.Carousel) {
   val say = LocalSay.current
   val from = goFrom(go)
   val base = p.id ?: "carousel"
-  var chosen by remember { mutableIntStateOf(p.items.indexOfFirst { it.selected == true }) }
-  val pick: (Int, CarouselItem) -> Unit = { i, item -> if (item.to != null) from("$base:$i", item.to) else if (say != null) { chosen = i; say(item.title) } else if (hasPicture(item.image, item.photo, item.find)) chosen = i }
+  val picked = rememberPicked(p.id, p.selected, p.items.indexOfFirst { it.selected == true })
+  val chosen = picked.index
+  val pick: (Int, CarouselItem) -> Unit = { i, item ->
+    when {
+      item.to != null -> from("$base:$i", item.to)
+      picked.bind(i) -> Unit
+      say != null -> { picked.set(i); say(item.title) }
+      hasPicture(item.image, item.photo, item.find) -> picked.set(i)
+    }
+  }
   when (p.variant) {
     CarouselVariant.Poster -> Cards(base, p.items, chosen, 150.dp, 214.dp, 22.dp, true, pick)
     CarouselVariant.Tiles -> Cards(base, p.items, chosen, 128.dp, 118.dp, 20.dp, true, pick)

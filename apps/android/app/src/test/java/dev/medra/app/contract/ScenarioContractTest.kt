@@ -15,6 +15,7 @@ class ScenarioContractTest {
       sequenceOf(p) + when (p) {
         is Piece.Card -> walk(p.children)
         is Piece.Group -> walk(p.children)
+        is Piece.Detail -> walk(p.children)
         else -> emptySequence()
       }
     }

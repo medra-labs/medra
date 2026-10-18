@@ -44,7 +44,7 @@ fun PieceView(piece: Piece) {
     is Piece.Carousel -> PieceCarousel(piece)
     is Piece.Checklist -> PieceChecklist(piece)
     is Piece.Compare -> RichCompare(piece)
-    is Piece.Form -> BasicForm(piece.fields)
+    is Piece.Form -> BasicForm(piece.fields, id = piece.id)
     is Piece.Ask -> PieceAsk(piece)
     is Piece.Chips -> PieceChips(piece)
     is Piece.Profile -> PieceProfile(piece)
@@ -61,6 +61,7 @@ fun PieceView(piece: Piece) {
     is Piece.Map -> PieceMap(piece)
     is Piece.Card -> PieceCard(piece)
     is Piece.Group -> PieceGroup(piece)
+    is Piece.Detail -> PieceDetail(piece)
   }
 }
 

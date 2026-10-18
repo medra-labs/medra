@@ -27,6 +27,15 @@ export const examples: { [K in Piece["type"]]: Extract<Piece, { type: K }> } = {
     ],
   },
   card: { type: "card", title: "Today", children: [{ type: "row", title: "Web design", meta: "09:00" }] },
+  detail: {
+    type: "detail",
+    selected: 1,
+    children: [
+      { type: "text", text: "Everlast Elite 2: padded, 12 oz." },
+      { type: "group", children: [{ type: "text", text: "Venum Challenger: holds the wrist, 14 oz." }, { type: "badge", text: "Good for starting", tone: "ok" }] },
+      { type: "text", text: "Bag gloves: light." },
+    ],
+  },
   group: { type: "group", layout: "row", children: [{ type: "button", label: "Yes", to: 0 }, { type: "button", label: "Not now", kind: "soft", to: 0 }] },
   hero: { type: "hero", icon: "cloud-rain", title: "Rain from 17:15", text: "Until 18:30.", scene: "rain" },
   timeline: {
@@ -44,12 +53,13 @@ export const examples: { [K in Piece["type"]]: Extract<Piece, { type: K }> } = {
   tabs: { type: "tabs", options: [{ label: "Mon", selected: true }, { label: "Tue" }, { label: "Wed" }] },
   carousel: {
     type: "carousel",
+    selected: 0,
     items: [
       { title: "Coastal walk", text: "2 h", meta: "free", icon: "footprints" },
       { title: "Museum", text: "Rain on Sunday", meta: "€8", icon: "umbrella" },
     ],
   },
-  checklist: { type: "checklist", items: [{ text: "Joins: 20 questions", done: true }, { text: "Deploy the site" }] },
+  checklist: { type: "checklist", items: [{ text: "Joins: 20 questions", done: true }, { text: "Deploy the site" }, { text: "Send the link" }], ticked: ["Joins: 20 questions", "Send the link"] },
   compare: {
     type: "compare",
     columns: ["Air 13", "Pro 14"],

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Piece } from "@medra/contract";
 import { medraLibrary } from "./library.ts";
@@ -40,5 +41,28 @@ describe("the library", () => {
       const order = Object.keys(d.properties ?? {}).map((k) => required.has(k));
       expect(order, name).toEqual([...order].sort((a, b) => Number(b) - Number(a)));
     }
+  });
+});
+
+describe("state", () => {
+  const sig = (name: string) => (spec.components as Record<string, { signature: string }>)[name]!.signature;
+
+  it("marks the props a variable can drive as bindings", () => {
+    for (const name of ["Carousel", "Tabs", "Chips", "Days", "Slots", "Detail"]) expect(sig(name), name).toContain("selected?: $binding<number>");
+    expect(sig("Choice")).toContain("selected: $binding<number>");
+    expect(sig("Checklist")).toContain("ticked?: $binding<string[]>");
+  });
+
+  it("has a detail that holds one child per option, and sits in a reply or a card", () => {
+    expect(sig("Detail")).toMatch(/^Detail\(children: \(/);
+    expect(sig("Reply")).toContain("Detail");
+    expect(sig("Card")).toContain("Detail");
+    // A detail does not nest in itself: its children are pieces and groups.
+    expect(sig("Detail").replace(/^Detail\(/, "").split("selected?")[0]).not.toContain("Detail");
+  });
+
+  it("shows the model the two screens that work on their own, as the samples the apps preview", () => {
+    const prompt = readFileSync(new URL("../generated/prompt.txt", import.meta.url), "utf8");
+    for (const name of ["gloves", "tool"]) expect(prompt, name).toContain(readFileSync(new URL(`../samples/${name}.openui`, import.meta.url), "utf8"));
   });
 });

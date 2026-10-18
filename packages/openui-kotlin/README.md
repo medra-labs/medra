@@ -20,11 +20,19 @@ val session = Session(library)                       // a program on screen: sta
 session.push(text); session.end()
 session.type("search", "late")                        // a bound $variable takes the text
 session.click("saveBtn")                              // actions run in order and reach onEvent
+session.onChange = { redraw() }                       // told once after a tap or a write that changed state
+session.write("gloves", "selected", 2.0)              // the person picked: the $variable bound there takes it
+session.write("form", "fields/0/value", 9.0)          // ...or the one written inside an object of an array prop
+session.click(Address.child(Address.ROOT, "children", 2))  // a component written inline is reached by its path
 ```
 
 - `OpenUiParser`, `Program`, `Rendered`: reading and evaluating, with the errors of language.md section 8 in the shape
   of section 8.3.
-- `Session`: state, two-way bindings, form fields, query re-runs, mutations, and the events the host receives.
+- `Session`: state, two-way bindings, form fields, query re-runs, mutations, and the events the host receives. `write`
+  puts a person's change in the `$variable` a prop was bound to (or a `$variable` written inside an object of an array prop,
+  which `Component.refs` records), and `onChange` tells the host once per tap. Keep the `Runtime` from one session to
+  the next and the person's values survive the model's patches; `@Reset` still goes back to what the program declares.
+- `Address`: names a component that is not a statement by its path from the root, so inline components can be tapped.
 - `Editing.merge`: the patch merge of section 7.
 - `Serializer`: a rendered tree back to text (section 9.2).
 - `Validation`: the form validation rules (section 5.4).

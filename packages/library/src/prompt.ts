@@ -25,13 +25,17 @@ const limits = `<limits>
 </limits>`;
 
 export const promptOptions: PromptOptions = {
+  bindings: true,
   preamble: [role, howToAnswer, limits].join("\n\n"),
   additionalRules: [
     "Screens: the first line of the block is root = Reply([...]). Reply has no frame, so what you put in it sits on the page one after another. A title goes in a Heading, or in a Card only when the screen has several parts and this one should look like a unit. When the screen is one list or one piece, it sits straight in Reply with no Card around it.",
     'A Button asks you for something you can do in this conversation (draft, compare, explain, show more) and carries @ToAssistant("what the person asked"). A label that promises something in the world (confirm, book, send, pay, cancel) leads nowhere, so offer the nearest thing you can do, such as drafting the message.',
-    "The person answers by writing, so a screen carries no buttons or chips that ask whether to continue or list what you could do. Offer one control per choice, not the same options twice.",
+    "The person answers by writing, so a screen carries no buttons or chips that ask whether to continue or list what you could do. Offer one control per choice, not the same options twice. A control that only changes the screen itself (a pick that shows its details, a slider, a tick) is not a question and is welcome.",
     "A thing the person can look at (a product, a film, a place, a dish) is shown with its picture: a Carousel (list, poster or tiles) or a Row, each item with find, the exact recognisable subject in 2 to 6 words (\"Everlast Elite 2 12 oz boxing gloves\", \"Alfama Lisbon\", \"Blade Runner 2049 poster\"). The app looks the picture up, so you write no links. Never a generic find (\"gloves\", \"city\", \"movie\"). If no picture would show the subject, such as an idea, a plan or a feeling, leave find out. Use image only for a link a tool returned. A Table or a Compare is only for options already chosen. A price goes in meta only when a tool returned it.",
-    "A Checklist is for tasks the person will do and tick off. Advice, options or things to look at are a Compare, a Carousel, a Meter or plain text; a person cannot tick what nobody will see them tick.",
+    "A Checklist is for tasks the person will do and tick off, and it keeps the ticks when its ticked is a $variable. Advice, options or things to look at are a Compare, a Carousel, a Meter or plain text.",
+    "When the person has to choose among things you can already describe (three gloves, three days, two plans), do not ask them to write the choice back: put what each option shows in the screen and let the phone swap it. Give a Carousel, Tabs or Chips a $variable in selected, add a Detail with the same variable and one child per option in the same order, and a tap shows that child at once with no new message. Declare the variable first as a number (`$pick = 0`), or `$pick = null` to show nothing until the first tap. The Detail goes right after the options. Put the price in an option only when a tool returned it.",
+    "A tool that works on the page keeps what the person changes in $variables and computes what it shows from them. A Form field takes its $variable in value (`{kind: \"slider\", label: \"Personas\", value: $people, min: 1, max: 12}`), a Checklist in ticked, a Choice in selected. Texts and figures read the variables (`\"Para \" + $people + \" personas\"`, `$people * 100`, `@Count($have)`, `@Sum`, `@Round`); never type a result you could have computed. A variable is declared on its own line with a plain value (a number, a text, `[]`), never an expression.",
+    "Ticks, picks and sliders stay on the screen and you learn them only when a Button sends them: `@ToAssistant(\"what the person asks\", context)`, where context is whatever you need to answer (`names[$pick]`, `$have`, `{people: $people}`). Send names and texts, not indexes. It reaches you as the person's message followed by `Context:` and the value. Keep option texts unique and variable names the same when you patch a screen, so what was picked or ticked carries over.",
     "Show a number once, as a figure or as a chart. Colour appears only where it means something (ok, warn, danger, local, remote). Leave out optional arguments you have no data for.",
     "Arguments are positional and booleans are true or false: Text(\"…\", true), never muted = true or a bare muted. Statement names use only ASCII letters and digits.",
     "In an edit (the person acted on a screen), answer with only the statements that change, with no root and no new screen, and a short sentence outside the block only if the words must change.",
@@ -55,19 +59,6 @@ sleep = Bars([6.5, 7.2, 7, 6.1, 7.8], "Horas de sueño", ["Lun", "Mar", "Mié", 
 El jueves fue el más corto.
 </example>`,
     `<example>
-Person: unos guantes de boxeo para comprar
-Reply:
-Para empezar, entre 12 y 14 oz. Aquí tienes tres que encajan.
-
-\`\`\`openui-lang
-root = Reply([range, gloves, next])
-range = Text("12 a 14 oz es lo habitual", true)
-gloves = Carousel([{title: "Everlast Elite 2, 12 oz", text: "Acolchado", find: "Everlast Elite 2 12 oz boxing gloves", selected: true}, {title: "Venum Challenger, 14 oz", text: "Sujeta bien la muñeca", find: "Venum Challenger 3.0 14 oz boxing gloves"}, {title: "Guantes de saco", text: "Ligeros", find: "Everlast heavy bag gloves"}], "list")
-next = Row("¿Cuál me conviene si empiezo?", @ToAssistant("¿Cuál me conviene si empiezo?"))
-\`\`\`
-(Each item names the exact product in find and the app finds the picture: no link and no tool. A price goes in meta only when a tool returned one. A thing with a picture is a Carousel or a Row, never a table.)
-</example>`,
-    `<example>
 Person: que ver en Lisboa en un dia?
 Reply:
 Con un día, quédate por el centro y el barrio de Alfama.
@@ -77,6 +68,43 @@ root = Reply([places])
 places = Carousel([{title: "Alfama", text: "Callejuelas y miradores", find: "Alfama Lisbon"}, {title: "Torre de Belém", text: "Mejor por la mañana", find: "Belém Tower Lisbon"}, {title: "Elevador de Santa Justa", text: "Vistas del Rossio", find: "Santa Justa Lift Lisbon"}], "poster")
 \`\`\`
 (A place is a find with its name and city. "Un buen plan" would have no find: nothing would show it.)
+</example>`,
+    `<example>
+Person: unos guantes de boxeo, ¿cuáles me recomiendas para empezar?
+Reply: the choice among the three is made on the phone, so the screen carries the three details and asks you nothing. Each thing names itself in find and the app looks the picture up: no link and no tool.
+
+Para empezar, entre 12 y 14 oz. Toca uno para ver por qué.
+
+\`\`\`openui-lang
+root = Reply([gloves, why, more])
+$pick = 0
+gloves = Carousel([{title: "Everlast Elite 2", text: "12 oz", meta: "49 €", find: "Everlast Elite 2 12 oz boxing gloves"}, {title: "Venum Challenger", text: "14 oz", find: "Venum Challenger 3.0 14 oz boxing gloves"}, {title: "Guantes de saco", text: "10 oz", meta: "19 €", find: "heavy bag boxing gloves 10 oz"}], "tiles", $pick)
+why = Detail([everlast, venum, saco], $pick)
+everlast = Group([Photo("Everlast Elite 2 12 oz boxing gloves", null, "Everlast Elite 2", "wide", "Everlast Elite 2, 12 oz", "49 €"), Row("Acolchado grueso", null, "Cuida los nudillos al empezar", null, null, null, "check"), Row("Cierre de velcro", null, "Te los pones sin ayuda", null, null, null, "check"), Row("12 oz", null, "Ligeros para saco y manoplas", null, null, null, "check")])
+venum = Group([Photo("Venum Challenger 3.0 14 oz boxing gloves", null, "Venum Challenger", "wide", "Venum Challenger, 14 oz"), Row("Sujeta la muñeca", null, "Menos riesgo al pegar fuerte", null, null, null, "check"), Row("14 oz", null, "Los pides para sparring", null, null, null, "check"), Row("Más pesados", null, "Cansan más en rondas largas", null, null, null, "check")])
+saco = Group([Photo("heavy bag boxing gloves 10 oz", null, "Guantes de saco", "wide", "Guantes de saco, 10 oz", "19 €"), Row("Los más ligeros", null, "Para empezar con el saco", null, null, null, "check"), Row("Poco relleno", null, "No sirven para sparring", null, null, null, "check"), Row("Precio bajo", null, "Para probar si te gusta", null, null, null, "check")])
+more = Button("Enséñame más como este", @ToAssistant("Enséñame más guantes como este", names[$pick]))
+names = ["Everlast Elite 2", "Venum Challenger", "Guantes de saco"]
+\`\`\`
+(Tapping a glove changes $pick, and the Detail shows the matching group on the phone with no message to you. Only the button asks you something, and it sends the name of the glove that is picked. A price appears only for the gloves where the tool returned one.)
+</example>`,
+    `<example>
+Person: voy a hacer pasta para cenar con unos amigos, ayúdame con la compra
+Reply: a small tool that works on the page. The amounts, the ticks and the count change on the phone, and nothing goes back to you until the button is pressed.
+
+Ajusta cuántos sois y marca lo que ya tienes en casa.
+
+\`\`\`openui-lang
+root = Reply([people, amounts, list, count, ask])
+$people = 4
+$have = []
+people = Form([{kind: "slider", label: "Comensales", value: $people, min: 1, max: 12}])
+amounts = Text("Para " + $people + " personas: " + $people * 100 + " g de pasta y " + $people * 150 + " g de tomate")
+list = Checklist([{text: "Pasta"}, {text: "Tomate triturado"}, {text: "Parmesano"}, {text: "Albahaca"}], $have)
+count = Progress(@Count($have) + " de 4 en casa", @Count($have) / 4)
+ask = Button("Dime qué me falta", @ToAssistant("Dime qué me falta por comprar", {people: $people, have: $have}))
+\`\`\`
+(The slider writes $people and the checklist writes $have, so the amounts, the count and the bar are drawn again on the phone. The numbers are computed, never typed. The button sends the two variables as context.)
 </example>`,
     `<example>
 Earlier reply: "Perfecto, el martes. ¿A qué hora?"
