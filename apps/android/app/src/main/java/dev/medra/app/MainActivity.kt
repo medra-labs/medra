@@ -2,6 +2,7 @@ package dev.medra.app
 
 import android.content.Intent
 import android.os.Bundle
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -14,7 +15,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import coil3.SingletonImageLoader
 import dev.medra.app.theme.MedraTheme
+import dev.medra.app.ui.render.LocalPictureFinder
 import dev.medra.app.ui.render.pictureLoader
+import dev.medra.app.ui.render.sessionPictureFinder
 import dev.medra.app.ui.motion.ProvideMotion
 
 class MainActivity : ComponentActivity() {
@@ -40,7 +43,7 @@ class MainActivity : ComponentActivity() {
     window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
     enableEdgeToEdge()
     setContent {
-      MedraTheme { ProvideMotion { Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { MainNavigation(open) } } }
+      MedraTheme { CompositionLocalProvider(LocalPictureFinder provides sessionPictureFinder) { ProvideMotion { Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { MainNavigation(open) } } } }
     }
   }
 }

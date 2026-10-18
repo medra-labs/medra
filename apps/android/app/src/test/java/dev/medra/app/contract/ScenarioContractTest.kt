@@ -40,11 +40,17 @@ class ScenarioContractTest {
     assertEquals(null, photos[0].name)
     assertEquals("https://upload.wikimedia.org/wikipedia/commons/a/a9/Example.jpg", photos[0].image)
     assertEquals("glove1", photos[1].name)
-    val row = page.blocks.filterIsInstance<Piece.Row>().single()
-    assertEquals("glove1", row.photo)
-    assertEquals("https://example.com/gloves-small.jpg", row.image)
+    assertEquals("Belém Tower Lisbon", photos[2].find)
+    assertEquals(null, photos[2].image)
+    val rows = page.blocks.filterIsInstance<Piece.Row>()
+    assertEquals("glove1", rows[0].photo)
+    assertEquals("https://example.com/gloves-small.jpg", rows[0].image)
+    assertEquals(null, rows[0].find)
+    assertEquals("Everlast Elite 2 12 oz boxing gloves", rows[1].find)
+    assertEquals(null, rows[1].image)
     val items = page.blocks.filterIsInstance<Piece.Carousel>().single().items
-    assertEquals(listOf("https://example.com/one.jpg", "https://example.com/two.jpg"), items.map { it.image })
+    assertEquals(listOf("https://example.com/one.jpg", "https://example.com/two.jpg", null), items.map { it.image })
+    assertEquals("Blade Runner 2049 poster", items[2].find)
     assertEquals(null, items[0].photo)
   }
 
