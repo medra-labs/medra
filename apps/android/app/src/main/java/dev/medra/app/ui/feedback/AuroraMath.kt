@@ -64,3 +64,13 @@ internal fun easedPace(current: Float, target: Float, seconds: Float, share: Flo
   val next = current + (target - current) * (1f - (1f - share).pow(seconds * 60f))
   return if (abs(target - next) < 0.01f) target else next
 }
+
+/**
+ * The stops of one light's glow: opaque at its centre, falling by a smooth bell (never a straight line, whose rim reads
+ * as an edge) to nothing at the radius. Each pair is the share of the radius and the share of the light's strength.
+ */
+internal val auroraFalloff: List<Pair<Float, Float>> = listOf(0f to 1f, 0.2f to 0.84f, 0.4f to 0.55f, 0.6f to 0.28f, 0.8f to 0.09f, 1f to 0f)
+
+/** The palette for the ground it sits on, and how strong the lights are there. */
+internal fun auroraPalette(dark: Boolean, look: FeedbackMotion) = if (dark) look.auroraColorsDark else look.auroraColorsLight
+internal fun auroraGroundFactor(dark: Boolean, look: FeedbackMotion): Float = if (dark) 1f else look.auroraLightFactor

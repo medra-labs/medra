@@ -1,6 +1,7 @@
 package dev.medra.app.ui.feedback
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -41,6 +42,18 @@ data class FeedbackMotion(
   val auroraPaceEase: Float = 0.03f,
   /** How strong the wash under the lights is, as a share of their colour. */
   val auroraWash: Float = 0.18f,
+  /**
+   * The aurora's four colours, one per light, all of the violet family (violet says an agent is here). Dark and light
+   * each have their own set; the light set is paler and, with [auroraLightFactor], much fainter, so text stays readable.
+   */
+  val auroraColorsDark: List<Color> = listOf(Color(0xFF6D4AD8), Color(0xFF8B5CF6), Color(0xFF5B3FBF), Color(0xFF9D6BE8)),
+  val auroraColorsLight: List<Color> = listOf(Color(0xFFA78BFA), Color(0xFFC4B5FD), Color(0xFFB79CF5), Color(0xFFD0B4FA)),
+  /** How strong the lights are over a light ground, as a share of their strength over a dark one. */
+  val auroraLightFactor: Float = 0.7f,
+  /** How far each light's glow reaches, as a multiple of its box: above 1 the lights overlap into one wash. */
+  val auroraReach: Float = 1.45f,
+  /** How strong the lights are, as a share of the level; the wash under them takes [auroraWash] of the same. */
+  val auroraStrength: Float = 0.85f,
   /** An image being made: its grains come out of the light, travel to their place and the picture comes into focus over them. */
   val imageGrain: Dp = 4.dp,
   val imageEmergeMillis: Int = 350,
