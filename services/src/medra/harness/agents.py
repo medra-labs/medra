@@ -129,7 +129,7 @@ class AgentBook:
     def remember(self, agent_id: str, reply: str) -> None:
         """Keeps the first line of what the agent said in words, leaving out the screen it drew. A reply with no words keeps what was there."""
         words = re.sub(r"```.*?(```|$)", "", reply, flags=re.S)
-        line = next((ln.strip().strip("\"“”") for ln in words.splitlines() if ln.strip()), "")
+        line = next((ln.strip().strip("\"“”") for ln in words.splitlines() if ln.strip() and not re.match(r"\w+ = ", ln.strip())), "")
         if not line or (not self.is_core(agent_id) and self.get(agent_id) is None):
             return
         if len(line) > self.settings.report_max_chars:
