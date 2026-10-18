@@ -9,6 +9,14 @@ from mcp.types import Tool
 from medra.harness.manifest import META_KEY, Effect, Runs
 
 Run = Callable[[dict[str, Any]], Awaitable[str]]
+# What a call would do, in the person's words: a title and a detail for the question card. None falls back to the arguments.
+Describe = Callable[[dict[str, Any]], tuple[str, str] | None]
+# What happens when the person says no to a call (an app they did not want is remembered as a declined offer).
+Refused = Callable[[dict[str, Any]], None]
+
+
+class Invalid(Exception):
+    """A call that cannot work, found out before the person is asked about it. The message goes to the model, which can correct the call."""
 
 
 class Told(str):
@@ -24,13 +32,26 @@ class Told(str):
 class ToolEntry:
     tool: Tool
     run: Run
+    describe: Describe | None = None
+    refused: Refused | None = None
 
 
-def define(name: str, title: str, description: str, params: dict[str, Any], effect: Effect, run: Run, required: list[str] | None = None, connections: list[str] | None = None) -> ToolEntry:
+def define(
+    name: str,
+    title: str,
+    description: str,
+    params: dict[str, Any],
+    effect: Effect,
+    run: Run,
+    required: list[str] | None = None,
+    connections: list[str] | None = None,
+    describe: Describe | None = None,
+    refused: Refused | None = None,
+) -> ToolEntry:
     """A tool that runs on the backend. Its effect says what a call does, which is what its permission is decided by."""
     meta = {"runs": Runs.BACKEND.value, "effect": effect.value, "connections": connections or [], "undoable": False}
     schema = {"type": "object", "properties": params, "required": required or [], "additionalProperties": False}
-    return ToolEntry(Tool(name=name, title=title, description=description, input_schema=schema, meta={META_KEY: meta}), run)
+    return ToolEntry(Tool(name=name, title=title, description=description, input_schema=schema, meta={META_KEY: meta}), run, describe, refused)
 
 
 def for_model(entries: list[ToolEntry]) -> list[dict[str, Any]]:
