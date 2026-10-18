@@ -116,8 +116,6 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
             if (turn.working && turn.asking == null && (turn.status != null || (turn.before.isEmpty() && turn.screen.piece == null))) WipeIn(true, null) { ShimmerText(turn.status ?: stringResource(R.string.making_answer)) }
           }
         }
-        // Room at the end, so a short answer can sit at the top too.
-        item { Box(Modifier.fillParentMaxHeight(1f)) }
       }
       Composer(
         working = turns.any { it.working },
