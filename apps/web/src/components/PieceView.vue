@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Piece } from "@medra/contract";
 import AppLogo from "./AppLogo.vue";
+import RemoteImage from "./RemoteImage.vue";
 import StreamText from "./StreamText.vue";
 import { icons } from "../icons";
 import { inject, ref } from "vue";
@@ -25,8 +26,10 @@ function minutes(t: string) {
 function place(from: string, to: string, at: string) {
   return ((minutes(at) - minutes(from)) / (minutes(to) - minutes(from))) * 100;
 }
-// A photo or a map is named in the scenario, and the client keeps the file.
+// A photo or a map is named in the scenario, and the client keeps the file. A picture from the web is an `image`
+// link that fades in over the named photo, which stays under it as the fallback while it loads or if it fails.
 const photoUrl = (name: string) => `${import.meta.env.BASE_URL}photos/${name}.jpg`;
+const photoStyle = (name?: string) => (name ? { backgroundImage: `url(${photoUrl(name)})` } : undefined);
 const mapUrl = (name: string) => `${import.meta.env.BASE_URL}maps/${name}.jpg`;
 // One scale for what is better or worse: 0 is coral, 1 is sage-emerald, mixed in a perceptual space.
 function scaleColor(t: number) {
@@ -99,9 +102,9 @@ const vFade = {
     v-else-if="piece.type === 'row'"
     class="row"
     :class="[piece.tone ?? 'neutral', { tappable: piece.to !== undefined, tap: tapTo === piece.to }]"
-    @click="piece.to !== undefined && tapRow($event, piece.to, !!piece.photo)"
+    @click="piece.to !== undefined && tapRow($event, piece.to, !!(piece.photo || piece.image))"
   >
-    <span v-if="piece.photo" class="rphoto" :style="{ backgroundImage: `url(${photoUrl(piece.photo)})` }" aria-hidden="true" />
+    <span v-if="piece.photo || piece.image" class="rphoto" :style="photoStyle(piece.photo)" aria-hidden="true"><RemoteImage v-if="piece.image" :src="piece.image" /></span>
     <AppLogo v-else-if="piece.app" :app="piece.app" class="lead" />
     <component :is="icons[piece.icon]" v-else-if="piece.icon" :size="16" :stroke-width="1.75" class="lead leadicon" />
     <span class="rtext">
@@ -225,18 +228,18 @@ const vFade = {
 
   <div v-else-if="piece.type === 'carousel'" class="carousel" :class="[piece.variant, { choosing: chosen !== null || piece.items.some((i) => i.selected) }]">
     <component
-      :is="item.to !== undefined || item.photo ? 'button' : 'div'"
+      :is="item.to !== undefined || item.photo || item.image ? 'button' : 'div'"
       v-for="(item, ci) in piece.items"
       :key="item.title"
       class="citem"
-      :class="{ photo: item.photo, on: chosen !== null ? ci === chosen : item.selected, tap: tapTo === item.to && item.to !== undefined }"
-      @click="item.to !== undefined ? tapCard($event, item.to, !!item.photo) : item.photo && (chosen = ci)"
+      :class="{ photo: item.photo || item.image, on: chosen !== null ? ci === chosen : item.selected, tap: tapTo === item.to && item.to !== undefined }"
+      @click="item.to !== undefined ? tapCard($event, item.to, !!(item.photo || item.image)) : (item.photo || item.image) && (chosen = ci)"
     >
-      <span v-if="item.photo" class="cphoto" :style="{ backgroundImage: `url(${photoUrl(item.photo)})` }"><Check v-if="chosen !== null ? ci === chosen : item.selected" :size="14" :stroke-width="2.6" class="ctick" /><span v-if="item.meta && (piece.variant === 'poster' || piece.variant === 'tiles' || piece.variant === 'versus')" class="cchip">{{ item.meta }}</span></span>
+      <span v-if="item.photo || item.image" class="cphoto" :style="photoStyle(item.photo)"><RemoteImage v-if="item.image" :src="item.image" /><Check v-if="chosen !== null ? ci === chosen : item.selected" :size="14" :stroke-width="2.6" class="ctick" /><span v-if="item.meta && (piece.variant === 'poster' || piece.variant === 'tiles' || piece.variant === 'versus')" class="cchip">{{ item.meta }}</span></span>
       <component :is="icons[item.icon]" v-else-if="item.icon" :size="18" :stroke-width="1.6" class="cicon" />
       <b>{{ item.title }}</b>
       <span v-if="item.text" class="meta">{{ item.text }}</span>
-      <span v-if="item.meta && !item.photo" class="ctag">{{ item.meta }}</span>
+      <span v-if="item.meta && !item.photo && !item.image" class="ctag">{{ item.meta }}</span>
       <span v-else-if="item.meta && piece.variant === 'list'" class="cprice">{{ item.meta }}</span>
       <span v-else-if="item.meta && !piece.variant" class="meta">{{ item.meta }}</span>
     </component>
@@ -330,7 +333,8 @@ const vFade = {
     </div>
   </div>
 
-  <div v-else-if="piece.type === 'photo'" class="photo" :class="piece.ratio ?? 'wide'" :style="{ backgroundImage: `url(${photoUrl(piece.name)})` }" role="img" :aria-label="piece.alt ?? piece.name">
+  <div v-else-if="piece.type === 'photo'" class="photo" :class="piece.ratio ?? 'wide'" :style="photoStyle(piece.name)" role="img" :aria-label="piece.alt ?? piece.name ?? piece.title">
+    <RemoteImage v-if="piece.image" :src="piece.image" />
     <span v-if="piece.title" class="pcap"><b>{{ piece.title }}</b><em v-if="piece.sub">{{ piece.sub }}</em></span>
   </div>
 
@@ -497,7 +501,7 @@ const vFade = {
 .ctag { align-self: flex-start; margin-top: auto; font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--raised); color: var(--fg2); }
 .citem.photo { width: 128px; min-height: 0; padding: 0; background: none; border-radius: 0; gap: 2px; text-align: left; transition: opacity 0.4s; }
 .citem.photo b { margin-top: 6px; line-height: 1.25; }
-.cphoto { position: relative; display: block; height: 118px; border-radius: 20px; background: var(--surface) center / cover no-repeat; }
+.cphoto { position: relative; overflow: hidden; display: block; height: 118px; border-radius: 20px; background: var(--surface) center / cover no-repeat; }
 .ctick { position: absolute; right: 8px; top: 8px; width: 26px; height: 26px; padding: 6px; border-radius: 50%; background: var(--fill); color: var(--fill-ink); box-sizing: border-box; }
 .carousel.choosing .citem.photo:not(.on) { opacity: 0.55; }
 
@@ -676,7 +680,7 @@ const vFade = {
 .goal em { position: absolute; right: 0; top: -17px; font-style: normal; font-size: 12px; color: var(--muted); background: var(--surface); padding: 0 4px; }
 @keyframes growy { from { transform: scaleY(0); } }
 .center { text-align: center; }
-.rphoto { width: 44px; height: 44px; flex: none; border-radius: 14px; background: var(--surface) center / cover no-repeat; }
+.rphoto { position: relative; overflow: hidden; width: 44px; height: 44px; flex: none; border-radius: 14px; background: var(--surface) center / cover no-repeat; }
 .photo { border-radius: 20px; background: var(--raised) center / cover no-repeat; }
 .photo { position: relative; overflow: hidden; }
 .pcap { position: absolute; inset: auto 10px 10px 10px; display: flex; flex-direction: column; gap: 2px; padding: 10px 14px 11px; border-radius: 16px; color: #fff; background: rgb(16 18 20 / 0.55); backdrop-filter: blur(10px); pointer-events: none; }

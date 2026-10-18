@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import coil3.SingletonImageLoader
 import dev.medra.app.theme.MedraTheme
+import dev.medra.app.ui.render.pictureLoader
 import dev.medra.app.ui.motion.ProvideMotion
 
 class MainActivity : ComponentActivity() {
@@ -29,6 +31,8 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     open = playerFrom(intent)
+    // Pictures from the web share one loader, with the disk cache the image settings ask for.
+    SingletonImageLoader.setSafe { context -> pictureLoader(context) }
 
     // The keyboard is handled with insets (safeDrawingPadding in Navigation), so the window must not also move for it.
     // The manifest says the same, but a Galaxy S21 on Android 15 came up with adjust=pan anyway and shifted the whole

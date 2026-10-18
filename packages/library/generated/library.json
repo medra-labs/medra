@@ -26,8 +26,8 @@
       "description": "A labelled bar; value from 0 to 1"
     },
     "Row": {
-      "signature": "Row(title: string, action?: ActionExpression, text?: string, meta?: string, tone?: \"neutral\" | \"ok\" | \"warn\" | \"danger\" | \"local\" | \"remote\", app?: \"whatsapp\" | \"gmail\" | \"calendar\" | \"maps\" | \"moodle\" | \"telegram\", icon?: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\")",
-      "description": "A line with a title, optional detail and time, and the app or icon it comes from"
+      "signature": "Row(title: string, action?: ActionExpression, text?: string, meta?: string, tone?: \"neutral\" | \"ok\" | \"warn\" | \"danger\" | \"local\" | \"remote\", app?: \"whatsapp\" | \"gmail\" | \"calendar\" | \"maps\" | \"moodle\" | \"telegram\", icon?: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\", image?: string)",
+      "description": "A line with a title, optional detail and time, and the app or icon it comes from. image is an https link to a small picture, only one a tool returned"
     },
     "Callout": {
       "signature": "Callout(title: string, text?: string, tone?: \"neutral\" | \"ok\" | \"warn\" | \"danger\" | \"local\" | \"remote\", app?: \"whatsapp\" | \"gmail\" | \"calendar\" | \"maps\" | \"moodle\" | \"telegram\")",
@@ -70,8 +70,8 @@
       "description": "Two or more tabs; one is selected"
     },
     "Carousel": {
-      "signature": "Carousel(items: {title: string, text?: string, meta?: string, icon?: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\", selected?: boolean}[], variant?: \"poster\" | \"tiles\" | \"list\" | \"versus\")",
-      "description": "Items to browse sideways, as posters, tiles, a list or a versus"
+      "signature": "Carousel(items: {title: string, text?: string, meta?: string, icon?: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\", image?: string, selected?: boolean}[], variant?: \"poster\" | \"tiles\" | \"list\" | \"versus\")",
+      "description": "Items to browse sideways, as posters, tiles, a list or a versus. An item's image is an https link, only one a tool returned"
     },
     "Checklist": {
       "signature": "Checklist(items: {text: string, done?: boolean}[])",
@@ -100,6 +100,10 @@
     "Route": {
       "signature": "Route(hops: {label: string, detail: string, where: \"local\" | \"remote\"}[])",
       "description": "Where each step ran, on the phone (local) or hosted (remote)"
+    },
+    "Photo": {
+      "signature": "Photo(image: string, alt?: string, ratio?: \"wide\" | \"square\" | \"cover\", title?: string, sub?: string)",
+      "description": "A picture from the web, from an image link the tools returned. Never invent a link"
     },
     "Meter": {
       "signature": "Meter(rows: {label: string, max: number, items: {name: string, value: number, text: string, score?: number}[]}[])",
@@ -134,15 +138,15 @@
       "description": "Time slots, some already taken"
     },
     "Card": {
-      "signature": "Card(children: (Text | Heading | Stat | Badge | Button | Progress | Row | Callout | Choice | Chat | Hero | Timeline | Bars | Note | Table | Line | Tabs | Carousel | Checklist | Compare | Form | Ask | Chips | Profile | Route | Meter | Metric | Search | Threads | Ring | Scale | Days | Slots | Group)[], title?: string, app?: \"whatsapp\" | \"gmail\" | \"calendar\" | \"maps\" | \"moodle\" | \"telegram\")",
+      "signature": "Card(children: (Text | Heading | Stat | Badge | Button | Progress | Row | Callout | Choice | Chat | Hero | Timeline | Bars | Note | Table | Line | Tabs | Carousel | Checklist | Compare | Form | Ask | Chips | Profile | Route | Photo | Meter | Metric | Search | Threads | Ring | Scale | Days | Slots | Group)[], title?: string, app?: \"whatsapp\" | \"gmail\" | \"calendar\" | \"maps\" | \"moodle\" | \"telegram\")",
       "description": "A titled container; the app it comes from can be shown in its corner"
     },
     "Group": {
-      "signature": "Group(children: (Text | Heading | Stat | Badge | Button | Progress | Row | Callout | Choice | Chat | Hero | Timeline | Bars | Note | Table | Line | Tabs | Carousel | Checklist | Compare | Form | Ask | Chips | Profile | Route | Meter | Metric | Search | Threads | Ring | Scale | Days | Slots)[], layout?: \"column\" | \"row\")",
+      "signature": "Group(children: (Text | Heading | Stat | Badge | Button | Progress | Row | Callout | Choice | Chat | Hero | Timeline | Bars | Note | Table | Line | Tabs | Carousel | Checklist | Compare | Form | Ask | Chips | Profile | Route | Photo | Meter | Metric | Search | Threads | Ring | Scale | Days | Slots)[], layout?: \"column\" | \"row\")",
       "description": "Puts pieces side by side or one under another"
     },
     "Reply": {
-      "signature": "Reply(children: (Text | Heading | Stat | Badge | Button | Progress | Row | Callout | Choice | Chat | Hero | Timeline | Bars | Note | Table | Line | Tabs | Carousel | Checklist | Compare | Form | Ask | Chips | Profile | Route | Meter | Metric | Search | Threads | Ring | Scale | Days | Slots | Card | Group)[])",
+      "signature": "Reply(children: (Text | Heading | Stat | Badge | Button | Progress | Row | Callout | Choice | Chat | Hero | Timeline | Bars | Note | Table | Line | Tabs | Carousel | Checklist | Compare | Form | Ask | Chips | Profile | Route | Photo | Meter | Metric | Search | Threads | Ring | Scale | Days | Slots | Card | Group)[])",
       "description": "The whole answer: plain texts and screens one after another, with no frame"
     }
   },
@@ -225,6 +229,9 @@
       "Route": {
         "$ref": "#/$defs/Route"
       },
+      "Photo": {
+        "$ref": "#/$defs/Photo"
+      },
       "Meter": {
         "$ref": "#/$defs/Meter"
       },
@@ -285,6 +292,7 @@
       "Chips",
       "Profile",
       "Route",
+      "Photo",
       "Meter",
       "Metric",
       "Search",
@@ -577,13 +585,18 @@
               "graduation-cap",
               "search"
             ]
+          },
+          "image": {
+            "type": "string",
+            "maxLength": 2048,
+            "format": "uri"
           }
         },
         "required": [
           "title"
         ],
         "additionalProperties": false,
-        "description": "A line with a title, optional detail and time, and the app or icon it comes from"
+        "description": "A line with a title, optional detail and time, and the app or icon it comes from. image is an https link to a small picture, only one a tool returned"
       },
       "Callout": {
         "type": "object",
@@ -1117,6 +1130,11 @@
                     "search"
                   ]
                 },
+                "image": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "format": "uri"
+                },
                 "selected": {
                   "type": "boolean"
                 }
@@ -1141,7 +1159,7 @@
           "items"
         ],
         "additionalProperties": false,
-        "description": "Items to browse sideways, as posters, tiles, a list or a versus"
+        "description": "Items to browse sideways, as posters, tiles, a list or a versus. An item's image is an https link, only one a tool returned"
       },
       "Checklist": {
         "type": "object",
@@ -1645,6 +1663,38 @@
         "additionalProperties": false,
         "description": "Where each step ran, on the phone (local) or hosted (remote)"
       },
+      "Photo": {
+        "type": "object",
+        "properties": {
+          "image": {
+            "type": "string",
+            "maxLength": 2048,
+            "format": "uri"
+          },
+          "alt": {
+            "type": "string"
+          },
+          "ratio": {
+            "type": "string",
+            "enum": [
+              "wide",
+              "square",
+              "cover"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "sub": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "image"
+        ],
+        "additionalProperties": false,
+        "description": "A picture from the web, from an image link the tools returned. Never invent a link"
+      },
       "Meter": {
         "type": "object",
         "properties": {
@@ -2094,6 +2144,9 @@
                   "$ref": "#/$defs/Route"
                 },
                 {
+                  "$ref": "#/$defs/Photo"
+                },
+                {
                   "$ref": "#/$defs/Meter"
                 },
                 {
@@ -2227,6 +2280,9 @@
                   "$ref": "#/$defs/Route"
                 },
                 {
+                  "$ref": "#/$defs/Photo"
+                },
+                {
                   "$ref": "#/$defs/Meter"
                 },
                 {
@@ -2348,6 +2404,9 @@
                 },
                 {
                   "$ref": "#/$defs/Route"
+                },
+                {
+                  "$ref": "#/$defs/Photo"
                 },
                 {
                   "$ref": "#/$defs/Meter"

@@ -8,6 +8,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -23,12 +25,25 @@ import dev.medra.app.ui.motion.open
  */
 @Composable
 fun RevealImage(image: ImageBitmap, description: String?, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop) {
+  val painter = remember(image) { BitmapPainter(image) }
+  RevealPainter(painter, description, modifier, contentScale, ready = true)
+}
+
+/**
+ * The same reveal for a picture that is still on its way: it stays invisible until [ready], then comes into focus.
+ * A picture from the web is ready when it has loaded, and one that fails never becomes ready, so nothing is drawn.
+ */
+@Composable
+fun RevealPainter(painter: Painter, description: String?, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop, ready: Boolean = true) {
   val motion = LocalMotion.current
   val blur = LocalConversationMotion.current.blurRadius
-  val progress = remember(image) { Animatable(if (motion.reduced) 1f else 0f) }
-  LaunchedEffect(image) { if (!motion.reduced) progress.animateTo(1f, motion.open()) }
+  val progress = remember(painter) { Animatable(if (motion.reduced && ready) 1f else 0f) }
+  LaunchedEffect(painter, ready) {
+    if (!ready) return@LaunchedEffect
+    if (motion.reduced) progress.snapTo(1f) else progress.animateTo(1f, motion.open())
+  }
   Image(
-    image,
+    painter,
     description,
     modifier.graphicsLayer {
       alpha = progress.value

@@ -53,6 +53,7 @@ import dev.medra.app.ui.render.basic.CheckBox
 import dev.medra.app.ui.render.basic.LocalBasicLook
 import dev.medra.app.ui.render.basic.SegmentStyle
 import dev.medra.app.ui.render.basic.Segments
+import dev.medra.app.ui.render.rich.Picture
 import dev.medra.app.ui.motion.opensFrom
 import dev.medra.app.ui.motion.pressTone
 
@@ -156,7 +157,7 @@ fun PieceRow(p: Piece.Row) {
     val photo = p.photo?.let { rememberAsset("photos", it) }
     val icon = lucide(p.icon ?: appIcon(p.app))
     when {
-      photo != null -> Image(photo, null, Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
+      photo != null || safeImageUrl(p.image) != null -> Picture(p.image, photo, null, Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(colors.surfaceContainer))
       icon != null -> Icon(icon, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
     }
     Column(Modifier.weight(1f)) {

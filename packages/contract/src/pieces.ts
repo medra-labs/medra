@@ -2,7 +2,9 @@ import { z } from "zod";
 import { Icon } from "./icon.ts";
 
 // The catalogue of pieces a client knows how to draw. A page is a tree of these.
-// Photos and maps are named, not linked: the client keeps the files, so a scenario never points at the web.
+// Photos and maps are named: the client keeps the files, so a scenario can play with no network.
+// A picture from the web is an `image`, an https link. Where both are given `image` wins and `photo` is what shows
+// while it loads or if it fails.
 // Colour appears only where it means something: ok, warn, danger, local or remote.
 
 export const Tone = z.enum(["neutral", "ok", "warn", "danger", "local", "remote"]);
@@ -19,7 +21,7 @@ export type Piece =
   | { type: "badge"; id?: string; text: string; tone?: Tone }
   | { type: "button"; id?: string; label: string; to?: number; kind?: "solid" | "soft" }
   | { type: "progress"; id?: string; label: string; value: number }
-  | { type: "row"; id?: string; title: string; text?: string; meta?: string; tone?: Tone; to?: number; app?: App; icon?: Icon; photo?: string }
+  | { type: "row"; id?: string; title: string; text?: string; meta?: string; tone?: Tone; to?: number; app?: App; icon?: Icon; photo?: string; image?: string }
   | { type: "callout"; id?: string; title: string; text?: string; tone?: Tone; app?: App }
   | { type: "choice"; id?: string; label: string; options: string[]; selected: number }
   | { type: "chat"; id?: string; messages: { from: "you" | "other"; name?: string; text: string; time?: string; draft?: boolean; agent?: boolean; icon?: Icon }[] }
@@ -30,7 +32,7 @@ export type Piece =
   | { type: "table"; id?: string; columns: string[]; rows: string[][]; caption?: string }
   | { type: "line"; id?: string; label?: string; values: number[]; labels?: string[]; unit?: string }
   | { type: "tabs"; id?: string; options: { label: string; to?: number; selected?: boolean }[] }
-  | { type: "carousel"; id?: string; variant?: "poster" | "tiles" | "list" | "versus"; items: { title: string; text?: string; meta?: string; icon?: Icon; photo?: string; selected?: boolean; to?: number }[] }
+  | { type: "carousel"; id?: string; variant?: "poster" | "tiles" | "list" | "versus"; items: { title: string; text?: string; meta?: string; icon?: Icon; photo?: string; image?: string; selected?: boolean; to?: number }[] }
   | { type: "checklist"; id?: string; items: { text: string; done?: boolean }[] }
   | { type: "compare"; id?: string; columns: string[]; rows: { label: string; values: string[]; best?: number }[] }
   | {
@@ -47,7 +49,7 @@ export type Piece =
   | { type: "chips"; id?: string; options: { label: string; to?: number; selected?: boolean }[] }
   | { type: "profile"; id?: string; name: string; role: string; icon?: Icon; back?: number; voice?: string; text?: string; tags?: string[]; facts?: { icon: Icon; text: string }[]; actions?: { icon: Icon; label: string; to?: number; primary?: boolean }[]; status?: "working" | "paused" | "idle"; small?: boolean }
   | { type: "route"; id?: string; hops: { label: string; detail: string; where: "local" | "remote" }[] }
-  | { type: "photo"; id?: string; name: string; alt?: string; ratio?: "wide" | "square" | "cover"; title?: string; sub?: string }
+  | { type: "photo"; id?: string; name?: string; image?: string; alt?: string; ratio?: "wide" | "square" | "cover"; title?: string; sub?: string }
   | { type: "meter"; id?: string; rows: { label: string; max: number; items: { name: string; value: number; text: string; score?: number }[] }[] }
   | { type: "metric"; id?: string; label: string; value: string; unit?: string; note?: string; score?: number; values: number[]; labels?: string[]; scores?: number[]; max?: number; goal?: number; highlight?: number; low?: number }
   | { type: "search"; id?: string; text: string }
@@ -63,6 +65,9 @@ export type Piece =
 const id = z.string().min(1).optional();
 const time = z.string().regex(/^\d{2}:\d{2}$/);
 const to = z.number().int().nonnegative().optional();
+// A picture from the web. Only https, so nothing travels in the clear and nothing like file: or data: gets in.
+export const ImageUrl = z.url({ protocol: /^https$/ }).max(2048);
+const image = ImageUrl.optional();
 
 export const Piece: z.ZodType<Piece> = z.lazy(() =>
   z.discriminatedUnion("type", [
@@ -72,7 +77,7 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
     z.object({ type: z.literal("badge"), id, text: z.string(), tone: Tone.optional() }),
     z.object({ type: z.literal("button"), id, label: z.string(), to, kind: z.enum(["solid", "soft"]).optional() }),
     z.object({ type: z.literal("progress"), id, label: z.string(), value: z.number().min(0).max(1) }),
-    z.object({ type: z.literal("row"), id, title: z.string(), text: z.string().optional(), meta: z.string().optional(), tone: Tone.optional(), to, app: App.optional(), icon: Icon.optional(), photo: z.string().optional() }),
+    z.object({ type: z.literal("row"), id, title: z.string(), text: z.string().optional(), meta: z.string().optional(), tone: Tone.optional(), to, app: App.optional(), icon: Icon.optional(), photo: z.string().optional(), image }),
     z.object({ type: z.literal("callout"), id, title: z.string(), text: z.string().optional(), tone: Tone.optional(), app: App.optional() }),
     z.object({ type: z.literal("choice"), id, label: z.string(), options: z.array(z.string()).min(2), selected: z.number().int().nonnegative() }),
     z.object({
@@ -121,7 +126,7 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
       type: z.literal("carousel"),
       id,
       variant: z.enum(["poster", "tiles", "list", "versus"]).optional(),
-      items: z.array(z.object({ title: z.string(), text: z.string().optional(), meta: z.string().optional(), icon: Icon.optional(), photo: z.string().optional(), selected: z.boolean().optional(), to })).min(2),
+      items: z.array(z.object({ title: z.string(), text: z.string().optional(), meta: z.string().optional(), icon: Icon.optional(), photo: z.string().optional(), image, selected: z.boolean().optional(), to })).min(2),
     }),
     z.object({ type: z.literal("checklist"), id, items: z.array(z.object({ text: z.string(), done: z.boolean().optional() })).min(1) }),
     z.object({
@@ -170,7 +175,9 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
       id,
       hops: z.array(z.object({ label: z.string(), detail: z.string(), where: z.enum(["local", "remote"]) })).min(1),
     }),
-    z.object({ type: z.literal("photo"), id, name: z.string().min(1), alt: z.string().optional(), ratio: z.enum(["wide", "square", "cover"]).optional(), title: z.string().optional(), sub: z.string().optional() }),
+    z
+      .object({ type: z.literal("photo"), id, name: z.string().min(1).optional(), image, alt: z.string().optional(), ratio: z.enum(["wide", "square", "cover"]).optional(), title: z.string().optional(), sub: z.string().optional() })
+      .refine((p) => p.name !== undefined || p.image !== undefined, { message: "A photo needs a name or an image", path: ["name"] }),
     z.object({
       type: z.literal("meter"),
       id,
