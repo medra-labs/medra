@@ -56,4 +56,12 @@ class PicturesTest {
     assertFalse(hasPicture("http://example.com/a.jpg", null))
     assertFalse(hasPicture(null, null))
   }
+
+  @Test
+  fun aFindCountsAsAPictureToLookUp() {
+    assertTrue(hasPicture(null, null, "Alfama Lisbon"))
+    assertFalse(hasPicture(null, null, "  "))
+    assertFalse(hasPicture(null, null, null))
+    assertTrue(hasPicture("not a link", "bundled", null))
+  }
 }

@@ -15,6 +15,7 @@ from medra.harness.agents import AgentBook, AgentError, load_templates
 from medra.harness.approvals import Approvals
 from medra.harness.manifest import AgentState
 from medra.harness.loop import Check, run_turn
+from medra.images import RATIOS, ImageFinder, ImageFindError, RateLimited
 from medra.proactive import ProactiveError, prepare_day_card, run_schedule
 from medra.providers.base import Message, ModelProvider
 from medra.providers.openai_compatible import provider_for
@@ -53,10 +54,12 @@ def create_app(
     provider_of: Callable[[Settings, str], ModelProvider] = provider_for,
     check: Check | None = None,
     tools: dict[str, ToolEntry] | None = None,
+    finder: ImageFinder | None = None,
 ) -> FastAPI:
     settings = settings or load_settings()
     book = AgentBook(settings)
     tools = build_tools(settings) if tools is None else tools
+    finder = finder or (ImageFinder(settings) if settings.image_find_enabled else None)
     approvals = Approvals(settings.max_pending_approvals)
     token = auth_token(settings)
     running = 0
@@ -175,6 +178,26 @@ def create_app(
                 running -= 1
 
         return StreamingResponse(events(), media_type="text/event-stream")
+
+    @app.get("/image", dependencies=[Depends(authorize)])
+    async def image(q: str = "", ratio: str | None = None) -> dict[str, str]:
+        """The picture for what a screen asks to see (`find`). A read the person asked for by seeing the answer, so it needs no approval."""
+        if finder is None:
+            raise HTTPException(404, "finding pictures is turned off")
+        if ratio is not None and ratio not in RATIOS:
+            raise HTTPException(400, "ratio must be wide, square or cover")
+        query = finder.normalise(q)
+        if len(query) < 2:
+            raise HTTPException(400, "q must be at least 2 characters")
+        try:
+            found = await finder.find(query, ratio)
+        except RateLimited as error:
+            raise HTTPException(429, str(error), headers={"Retry-After": str(error.wait)}) from error
+        except ImageFindError as error:
+            raise HTTPException(error.status, "the picture search is unavailable") from error
+        if found is None:
+            raise HTTPException(404, "no picture found")
+        return found
 
     def require_proactive() -> None:
         if not settings.proactive_enabled:

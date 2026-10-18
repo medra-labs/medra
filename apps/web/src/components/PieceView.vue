@@ -28,6 +28,8 @@ function place(from: string, to: string, at: string) {
 }
 // A photo or a map is named in the scenario, and the client keeps the file. A picture from the web is an `image`
 // link that fades in over the named photo, which stays under it as the fallback while it loads or if it fails.
+// A `find` is a text the Android app resolves through the backend. The demo has no backend, so it resolves nothing
+// and the named photo (or the plain tone) is what shows.
 const photoUrl = (name: string) => `${import.meta.env.BASE_URL}photos/${name}.jpg`;
 const photoStyle = (name?: string) => (name ? { backgroundImage: `url(${photoUrl(name)})` } : undefined);
 const mapUrl = (name: string) => `${import.meta.env.BASE_URL}maps/${name}.jpg`;

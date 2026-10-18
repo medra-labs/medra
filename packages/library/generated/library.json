@@ -26,8 +26,8 @@
       "description": "A labelled bar; value from 0 to 1"
     },
     "Row": {
-      "signature": "Row(title: string, action?: ActionExpression, text?: string, meta?: string, tone?: \"neutral\" | \"ok\" | \"warn\" | \"danger\" | \"local\" | \"remote\", app?: \"whatsapp\" | \"gmail\" | \"calendar\" | \"maps\" | \"moodle\" | \"telegram\", icon?: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\", image?: string)",
-      "description": "A line with a title, optional detail and time, and the app or icon it comes from. image is an https link to a small picture, only one a tool returned"
+      "signature": "Row(title: string, action?: ActionExpression, text?: string, meta?: string, tone?: \"neutral\" | \"ok\" | \"warn\" | \"danger\" | \"local\" | \"remote\", app?: \"whatsapp\" | \"gmail\" | \"calendar\" | \"maps\" | \"moodle\" | \"telegram\", icon?: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\", image?: string, find?: string)",
+      "description": "A line with a title, optional detail and time, and the app or icon it comes from. find is the exact thing to show a small picture of, in 2 to 6 words; image is an https link, only one a tool returned, and wins over find"
     },
     "Callout": {
       "signature": "Callout(title: string, text?: string, tone?: \"neutral\" | \"ok\" | \"warn\" | \"danger\" | \"local\" | \"remote\", app?: \"whatsapp\" | \"gmail\" | \"calendar\" | \"maps\" | \"moodle\" | \"telegram\")",
@@ -70,8 +70,8 @@
       "description": "Two or more tabs; one is selected"
     },
     "Carousel": {
-      "signature": "Carousel(items: {title: string, text?: string, meta?: string, icon?: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\", image?: string, selected?: boolean}[], variant?: \"poster\" | \"tiles\" | \"list\" | \"versus\")",
-      "description": "Items to browse sideways, as posters, tiles, a list or a versus. An item's image is an https link, only one a tool returned"
+      "signature": "Carousel(items: {title: string, text?: string, meta?: string, icon?: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\", image?: string, find?: string, selected?: boolean}[], variant?: \"poster\" | \"tiles\" | \"list\" | \"versus\")",
+      "description": "Items to browse sideways, as posters, tiles, a list or a versus. An item's find is the exact thing to show a picture of; its image is an https link, only one a tool returned, and wins over find"
     },
     "Checklist": {
       "signature": "Checklist(items: {text: string, done?: boolean}[])",
@@ -102,8 +102,8 @@
       "description": "Where each step ran, on the phone (local) or hosted (remote)"
     },
     "Photo": {
-      "signature": "Photo(image: string, alt?: string, ratio?: \"wide\" | \"square\" | \"cover\", title?: string, sub?: string)",
-      "description": "A picture from the web, from an image link the tools returned. Never invent a link"
+      "signature": "Photo(find: string, image?: string, alt?: string, ratio?: \"wide\" | \"square\" | \"cover\", title?: string, sub?: string)",
+      "description": "A picture of the exact thing described in find, which the app looks up. image is an https link, only one a tool returned. Never invent a link"
     },
     "Meter": {
       "signature": "Meter(rows: {label: string, max: number, items: {name: string, value: number, text: string, score?: number}[]}[])",
@@ -590,13 +590,18 @@
             "type": "string",
             "maxLength": 2048,
             "format": "uri"
+          },
+          "find": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
           }
         },
         "required": [
           "title"
         ],
         "additionalProperties": false,
-        "description": "A line with a title, optional detail and time, and the app or icon it comes from. image is an https link to a small picture, only one a tool returned"
+        "description": "A line with a title, optional detail and time, and the app or icon it comes from. find is the exact thing to show a small picture of, in 2 to 6 words; image is an https link, only one a tool returned, and wins over find"
       },
       "Callout": {
         "type": "object",
@@ -1135,6 +1140,11 @@
                   "maxLength": 2048,
                   "format": "uri"
                 },
+                "find": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
                 "selected": {
                   "type": "boolean"
                 }
@@ -1159,7 +1169,7 @@
           "items"
         ],
         "additionalProperties": false,
-        "description": "Items to browse sideways, as posters, tiles, a list or a versus. An item's image is an https link, only one a tool returned"
+        "description": "Items to browse sideways, as posters, tiles, a list or a versus. An item's find is the exact thing to show a picture of; its image is an https link, only one a tool returned, and wins over find"
       },
       "Checklist": {
         "type": "object",
@@ -1666,6 +1676,11 @@
       "Photo": {
         "type": "object",
         "properties": {
+          "find": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
           "image": {
             "type": "string",
             "maxLength": 2048,
@@ -1690,10 +1705,10 @@
           }
         },
         "required": [
-          "image"
+          "find"
         ],
         "additionalProperties": false,
-        "description": "A picture from the web, from an image link the tools returned. Never invent a link"
+        "description": "A picture of the exact thing described in find, which the app looks up. image is an https link, only one a tool returned. Never invent a link"
       },
       "Meter": {
         "type": "object",
