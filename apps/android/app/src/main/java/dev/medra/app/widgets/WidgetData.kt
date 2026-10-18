@@ -14,6 +14,11 @@ import dev.medra.app.data.MedraAppsClient
 import dev.medra.app.data.OpenUiMapper
 import dev.medra.app.data.OpenUiSessions
 import dev.medra.app.settings.AppsSettings
+import dev.medra.app.R
+import dev.medra.app.ui.apps.LiveWords
+import dev.medra.app.ui.apps.liveLine
+import dev.medra.app.ui.apps.livePhase
+import dev.medra.app.ui.apps.liveSummary
 import dev.medra.app.ui.apps.summaryLine
 import dev.openui.lang.Library
 import kotlinx.coroutines.Dispatchers
@@ -107,6 +112,13 @@ object WidgetSync {
   suspend fun faceOf(context: Context, detail: MedraAppDetail, now: Long = System.currentTimeMillis()): AppFace {
     val piece = WidgetPrograms.read(context, detail.widgetProgram)
     val app = detail.app
+    val live = detail.live
+    if (live != null) {
+      val words = LiveWords(context.getString(R.string.app_live_making), context.getString(R.string.app_live_failed_with), context.getString(R.string.app_live_failed))
+      val face = appFace(app.id, app.name, app.icon, piece, liveSummary(detail), detail.widgetProgram, app.paused, now)
+      // A live app has no entries, so its widget has no button even when its screen draws one.
+      return face.copy(button = null, liveLine = liveLine(live, livePhase(live, making = false), words))
+    }
     return appFace(app.id, app.name, app.icon, piece, summaryLine(app.template, detail.summary, AppsSettings()), detail.widgetProgram, app.paused, now)
   }
 

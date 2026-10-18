@@ -6,6 +6,10 @@ import androidx.lifecycle.viewModelScope
 import dev.medra.app.R
 import dev.medra.app.data.AppEntryCall
 import dev.medra.app.data.EntryOutcome
+import dev.medra.app.data.LiveCache
+import dev.medra.app.data.RefreshOutcome
+import dev.medra.app.settings.AppsSettings
+import java.time.Instant
 import dev.medra.app.data.MedraAppDetail
 import dev.medra.app.data.MedraAppsClient
 import dev.medra.app.data.OpenUiMapper
@@ -48,7 +52,11 @@ data class AppPageState(
   /** An entry is being written. */
   val logging: Boolean = false,
   val notice: AppNotice? = null,
-)
+  /** A live app's next screen is being made: the last one shows dimmed with a status line. */
+  val making: Boolean = false,
+) {
+  val phase: LivePhase? get() = livePhase(detail?.live, making)
+}
 
 /**
  * One app's page: its screen (the template's program, filled by the backend) drawn through the same OpenUI pipeline as the
@@ -58,7 +66,8 @@ data class AppPageState(
 class AppViewModel(
   private val context: Context,
   val id: String,
-  private val client: MedraAppsClient = MedraAppsClient(),
+  private val settings: AppsSettings = AppsSettings(),
+  private val client: MedraAppsClient = MedraAppsClient(options = settings),
 ) : ViewModel() {
   private val _state = MutableStateFlow(AppPageState())
   val state: StateFlow<AppPageState> = _state
@@ -70,15 +79,48 @@ class AppViewModel(
 
   fun load() {
     viewModelScope.launch {
-      val detail = client.get(id)
-      if (detail == null) {
-        _state.update { it.copy(loading = false, unreachable = it.detail == null) }
+      // A live app opens on its last screen kept on the phone; when that one is due, the read below makes the next one
+      // first, so it shows dimmed while it waits.
+      if (_state.value.detail == null && settings.keepLastLiveScreen) {
+        val kept = withContext(Dispatchers.IO) { LiveCache.get(context, id) }
+        if (kept != null) {
+          show(kept, fresh = false)
+          _state.update { it.copy(making = isDue(kept.live, Instant.now())) }
+        }
+      }
+      val read = client.getRaw(id)
+      if (read == null) {
+        _state.update { it.copy(loading = false, making = false, unreachable = it.detail == null) }
         return@launch
       }
+      val (detail, raw) = read
+      keep(detail, raw)
       show(detail, fresh = false)
-      _state.update { it.copy(loading = false, unreachable = false) }
+      _state.update { it.copy(loading = false, making = false, unreachable = false) }
     }
   }
+
+  private suspend fun keep(detail: MedraAppDetail, raw: String) {
+    if (settings.keepLastLiveScreen && detail.live != null) withContext(Dispatchers.IO) { LiveCache.put(context, id, raw, detail) }
+  }
+
+  /**
+   * Makes a live app's screen again now, and says what came of it for the button that asked. While it works the screen
+   * shows dimmed; on a refusal (too soon) or a miss it is left as it was.
+   */
+  fun refresh(): Deferred<RefreshOutcome> =
+    viewModelScope.async {
+      _state.update { it.copy(making = true) }
+      val (outcome, raw) = client.refresh(id)
+      if (outcome is RefreshOutcome.Made) {
+        if (raw != null) keep(outcome.detail, raw)
+        show(outcome.detail, fresh = false)
+        AppChanges.tell(AppChange(outcome.detail, id))
+        runCatching { WidgetSync.push(context, outcome.detail) }
+      }
+      _state.update { it.copy(making = false) }
+      outcome
+    }
 
   /** The screen is read again from the program. After an entry its values start over, so the field is empty for the next. */
   private suspend fun show(detail: MedraAppDetail, fresh: Boolean) {
@@ -95,7 +137,8 @@ class AppViewModel(
 
   /** A button logged an entry. One at a time: a second press while the first is written is let go. */
   fun log(call: AppEntryCall) {
-    if (_state.value.logging) return
+    // A live app has no entries: its screen is read, never logged to.
+    if (_state.value.logging || _state.value.detail?.live != null) return
     _state.update { it.copy(logging = true) }
     viewModelScope.launch {
       val outcome = client.entry(call.copy(app = id))
@@ -131,6 +174,7 @@ class AppViewModel(
   fun delete(): Deferred<Boolean> =
     viewModelScope.async {
       val ok = client.delete(id)
+      if (ok) withContext(Dispatchers.IO) { LiveCache.forget(context, id) }
       if (ok) AppChanges.tell(AppChange(null, id, deleted = true))
       else _state.update { it.copy(notice = AppNotice(context.getString(R.string.app_unreachable), error = true)) }
       ok

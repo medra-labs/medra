@@ -31,8 +31,8 @@ data class AppRow(val app: MedraApp, val line: String? = null)
  * no longer listed is dropped, and an app with no detail yet shows without a line rather than waiting for one.
  */
 fun appRows(apps: List<MedraApp>, details: Map<String, MedraAppDetail>, settings: AppsSettings = AppsSettings()): List<AppRow> =
-  apps.map { app -> AppRow(app, details[app.id]?.let { summaryLine(app.template, it.summary, settings) }) }
+  apps.map { app -> AppRow(app, details[app.id]?.let { rowLine(it, null, settings) }) }
 
 /** The list after one app changed in its page (paused, resumed, a new entry), without reading the whole list again. */
 fun rowsAfter(rows: List<AppRow>, detail: MedraAppDetail, settings: AppsSettings = AppsSettings()): List<AppRow> =
-  rows.map { if (it.app.id == detail.app.id) AppRow(detail.app, summaryLine(detail.app.template, detail.summary, settings)) else it }
+  rows.map { if (it.app.id == detail.app.id) AppRow(detail.app, rowLine(detail, null, settings)) else it }

@@ -53,8 +53,11 @@ import kotlinx.coroutines.launch
 /** `Ghost` has no fill at rest, for a row of quiet actions or a card. */
 enum class ActionVariant { Solid, Ghost }
 
-/** `Icon` keeps only the icon, in the square of the other icon buttons. */
-enum class ActionSize { Md, Icon }
+/**
+ * `Icon` keeps only the icon, in the square of the other icon buttons. `Compact` is an icon alone at rest, round, that
+ * gathers while it works and widens into what happened, for a header with no room for a word.
+ */
+enum class ActionSize { Md, Icon, Compact }
 
 /**
  * An action that tells how it went, kept inside its own button (elastic-ui's ActionButton). Pressed, it gathers into a
@@ -133,6 +136,8 @@ fun ActionButtonFace(
   val colors = MaterialTheme.colorScheme
   val iconOnly = size == ActionSize.Icon
   val working = phase == ActionPhase.Working
+  // A compact button has no word at rest or while it works; only what happened widens it.
+  val wordless = working || (size == ActionSize.Compact && phase == ActionPhase.Rest)
   val failed = phase == ActionPhase.Failed
   val danger = toneColor(Tone.Danger)
   val toneSpec = tween<androidx.compose.ui.graphics.Color>(look.widthMillis, easing = ElasticEase.Emphasized)
@@ -159,7 +164,7 @@ fun ActionButtonFace(
   val corner by animateDpAsState(if (!iconOnly || working) height / 2 else SquareCorner, tween(look.widthMillis, easing = ElasticEase.Emphasized), label = "action corner")
   val shape = RoundedCornerShape(corner)
   val side = (height - look.glyph) / 2
-  val word by animateFloatAsState(if (working) 0f else 1f, tween(look.widthMillis, easing = ElasticEase.Emphasized), label = "action word")
+  val word by animateFloatAsState(if (wordless) 0f else 1f, tween(look.widthMillis, easing = ElasticEase.Emphasized), label = "action word")
   val blur = with(LocalDensity.current) { look.blur.toPx() }
   val name = labels.name(phase)
   val body = Modifier
@@ -168,12 +173,12 @@ fun ActionButtonFace(
     .pressTone(shape, enabled = phase.pressable() && enabled, role = Role.Button, onClick = onClick)
     .let { if (iconOnly) it.size(height) else it.animateContentSize(tween(look.widthMillis, easing = ElasticEase.Emphasized)).height(height) }
     .semantics(mergeDescendants = true) {
-      if (iconOnly) contentDescription = name
+      if (iconOnly || size == ActionSize.Compact) contentDescription = name
       if (working) stateDescription = name
     }
   val face = @Composable {
     Row(
-      if (iconOnly) Modifier.size(height) else Modifier.padding(start = side, end = if (working) side else side + 4.dp),
+      if (iconOnly) Modifier.size(height) else Modifier.padding(start = side, end = if (wordless) side else side + 4.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = if (iconOnly) Arrangement.Center else Arrangement.Start,
     ) {
@@ -190,7 +195,7 @@ fun ActionButtonFace(
             .layout { measurable, _ ->
               val placed = measurable.measure(Constraints())
               val gap = 8.dp.roundToPx()
-              layout(if (working) 0 else gap + placed.width, placed.height) { placed.place(gap, 0) }
+              layout(if (wordless) 0 else gap + placed.width, placed.height) { placed.place(gap, 0) }
             }
             .graphicsLayer {
               alpha = word

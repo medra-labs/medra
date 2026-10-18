@@ -44,7 +44,16 @@ data class AppFace(
   val updatedAt: Long = 0,
   /** The last try to read it again failed: the widget keeps this snapshot and says when it is from. */
   val stale: Boolean = false,
+  /**
+   * A live app's line, in its language: when its screen was made ("Actualizado a las 09:00"), or that the last try
+   * failed. It takes the place of the phone's own "Updated at" line.
+   */
+  val liveLine: String? = null,
 )
+
+/** Whether a widget shows a small line under its figure: a live app always says when it is from. */
+fun showsBottomLine(face: AppFace, now: Long, settings: WidgetSettings = WidgetSettings()): Boolean =
+  face.liveLine != null || showsUpdatedAt(face.updatedAt, face.stale, now, settings)
 
 /** What the day card widget shows: the card's icon, its title and one line. */
 @Serializable

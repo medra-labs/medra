@@ -199,7 +199,7 @@ private fun AppBody(face: AppFace) {
   val size = LocalSize.current
   val wide = size.width >= 220.dp
   val figureInk = if (face.paused) Tones.inkSecondary else Tones.ink
-  val ring = ringSizeDp(size.height.value, face, settings, wide, updatedLine = showsUpdatedAt(face.updatedAt, face.stale, System.currentTimeMillis(), settings))
+  val ring = ringSizeDp(size.height.value, face, settings, wide, updatedLine = showsBottomLine(face, System.currentTimeMillis(), settings))
   Column(GlanceModifier.fillMaxSize().padding(12.dp)) {
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
       Glyph(face.icon, 16, Tones.inkSecondary)
@@ -219,7 +219,9 @@ private fun AppBody(face: AppFace) {
       Lines(face, center = true)
     }
     Spacer(GlanceModifier.defaultWeight())
-    UpdatedAt(face.updatedAt, face.stale)
+    val live = face.liveLine
+    if (live != null) Text(live, style = TextStyle(color = Tones.inkSecondary, fontSize = 12.sp), maxLines = 1)
+    else UpdatedAt(face.updatedAt, face.stale)
   }
 }
 

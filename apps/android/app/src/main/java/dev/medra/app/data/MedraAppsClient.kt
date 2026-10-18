@@ -1,5 +1,6 @@
 package dev.medra.app.data
 
+import dev.medra.app.settings.AppsSettings
 import dev.medra.app.settings.AssistantSettings
 import java.net.HttpURLConnection
 import java.net.URL
@@ -30,6 +31,29 @@ data class MedraApp(
   /** The note the app keeps its data in. It is the person's, and stays when the app is deleted. */
   val note: String = "",
   val created: String = "",
+  /** `note` for an app that keeps its data in a note, `live` for one that reads it by itself (the weather, a live screen). */
+  val templateKind: String = "note",
+) {
+  val live: Boolean get() = templateKind == "live"
+}
+
+/**
+ * When a live app's screen was made and whether it is due, as `GET /apps/{id}` sends it in `live` (services/README.md,
+ * Live apps). [updatedText] is already in the app's language ("Actualizado a las 09:00").
+ */
+data class LiveInfo(
+  /** `weather` (a forecast, no model call) or `agent` (a screen the model makes). */
+  val source: String = "agent",
+  val everyMinutes: Int = 60,
+  val updatedAt: String? = null,
+  val updatedText: String? = null,
+  val nextAt: String? = null,
+  val stale: Boolean = false,
+  /** The latest try failed; the program is still the last good one. */
+  val failed: Boolean = false,
+  val failedAt: String? = null,
+  val error: String? = null,
+  val toolsUsed: List<String> = emptyList(),
 )
 
 /** One app as `GET /apps/{id}` sends it: the row, the screen to draw (OpenUI Lang) and the figures worked out from the note. */
@@ -41,7 +65,22 @@ data class MedraAppDetail(
   val ignoredLines: Int = 0,
   /** The widget's screen (OpenUI Lang), when the app has its widget on. */
   val widgetProgram: String? = null,
+  /** Only for a live app. */
+  val live: LiveInfo? = null,
 )
+
+/** What came of asking a live app for a new screen now. */
+sealed interface RefreshOutcome {
+  data class Made(val detail: MedraAppDetail) : RefreshOutcome
+  /** Refreshed a moment ago (429): the backend says how many seconds to wait. */
+  data class TooSoon(val seconds: Int) : RefreshOutcome
+  /** The backend answered with something else, or what it sent could not be read. */
+  data object Failed : RefreshOutcome
+  data object Unreachable : RefreshOutcome
+}
+
+/** An answer from the backend: its status, its body and its `Retry-After`, in seconds, when it sent one. */
+data class Reply(val code: Int, val body: String, val retryAfter: Int? = null)
 
 /**
  * What an agent offers at the end of an answer: an app made from [template] with [params] already checked and complete.
@@ -72,10 +111,25 @@ sealed interface EntryOutcome {
 }
 
 /** Reads and changes the apps the person has. Every call is null or false when the backend cannot be reached. */
-class MedraAppsClient(private val settings: AssistantSettings = AssistantSettings()) {
+class MedraAppsClient(
+  private val settings: AssistantSettings = AssistantSettings(),
+  private val options: AppsSettings = AppsSettings(),
+) {
   suspend fun list(): List<MedraApp>? = call("GET", "/apps")?.takeIf { it.first == 200 }?.let { runCatching { apps(it.second) }.getOrNull() }
 
-  suspend fun get(id: String): MedraAppDetail? = call("GET", "/apps/$id")?.takeIf { it.first == 200 }?.let { runCatching { detail(it.second) }.getOrNull() }
+  /** The app now. A live screen that is due is made before the backend answers, so this can wait for the model. */
+  suspend fun get(id: String): MedraAppDetail? = getRaw(id)?.first
+
+  /** The same, with the body as it came, for the copy kept on the phone. */
+  suspend fun getRaw(id: String): Pair<MedraAppDetail, String>? =
+    call("GET", "/apps/$id", readTimeout = options.liveReadTimeoutMillis)?.takeIf { it.first == 200 }?.let { r -> runCatching { detail(r.second) to r.second }.getOrNull() }
+
+  /** A live app's screen made again now, with the body as it came when it was made. */
+  suspend fun refresh(id: String): Pair<RefreshOutcome, String?> {
+    val reply = request("POST", "/apps/$id/refresh", "{}", options.liveReadTimeoutMillis) ?: return RefreshOutcome.Unreachable to null
+    val outcome = refreshOutcome(reply, options.refreshWaitSeconds)
+    return outcome to reply.body.takeIf { outcome is RefreshOutcome.Made }
+  }
 
   /** Makes the app an offer named. */
   suspend fun make(offer: AppOffer, widget: Boolean = false): MedraAppDetail? =
@@ -98,13 +152,16 @@ class MedraAppsClient(private val settings: AssistantSettings = AssistantSetting
   /** Deletes the app. Its note stays. */
   suspend fun delete(id: String): Boolean = call("DELETE", "/apps/$id")?.first.let { it != null && it in 200..299 }
 
-  private suspend fun call(method: String, path: String, body: String? = null): Pair<Int, String>? =
+  private suspend fun call(method: String, path: String, body: String? = null, readTimeout: Int = options.readTimeoutMillis): Pair<Int, String>? =
+    request(method, path, body, readTimeout)?.let { it.code to it.body }
+
+  private suspend fun request(method: String, path: String, body: String?, readTimeout: Int): Reply? =
     withContext(Dispatchers.IO) {
       try {
         val connection = (URL("${settings.baseUrl()}$path").openConnection() as HttpURLConnection).apply {
           requestMethod = method
-          connectTimeout = 10_000
-          readTimeout = 15_000
+          connectTimeout = options.connectTimeoutMillis
+          this.readTimeout = readTimeout
           if (body != null) {
             doOutput = true
             setRequestProperty("content-type", "application/json")
@@ -113,7 +170,8 @@ class MedraAppsClient(private val settings: AssistantSettings = AssistantSetting
         try {
           if (body != null) connection.outputStream.use { it.write(body.toByteArray()) }
           val code = connection.responseCode
-          code to (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+          val text = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+          Reply(code, text, connection.getHeaderField("Retry-After")?.trim()?.toIntOrNull())
         } finally {
           connection.disconnect()
         }
@@ -141,7 +199,34 @@ class MedraAppsClient(private val settings: AssistantSettings = AssistantSetting
         widget = (o["widget"] as? JsonPrimitive)?.booleanOrNull ?: false,
         note = o.text("note").orEmpty(),
         created = o.text("created").orEmpty(),
+        templateKind = o.text("template_kind") ?: "note",
       )
+
+    private fun JsonObject.flag(key: String): Boolean = (this[key] as? JsonPrimitive)?.booleanOrNull ?: false
+
+    /** The `live` block of a live app, or null when there is none (a note app). */
+    fun liveInfo(o: JsonObject?): LiveInfo? {
+      o ?: return null
+      return LiveInfo(
+        source = o.text("source") ?: "agent",
+        everyMinutes = o.text("every_minutes")?.toDoubleOrNull()?.toInt() ?: 60,
+        updatedAt = o.text("updated_at"),
+        updatedText = o.text("updated_text")?.takeIf { it.isNotBlank() },
+        nextAt = o.text("next_at"),
+        stale = o.flag("stale"),
+        failed = o.flag("failed"),
+        failedAt = o.text("failed_at"),
+        error = o.text("error"),
+        toolsUsed = o.texts("tools_used"),
+      )
+    }
+
+    /** What a refresh's answer means. A 429 with no usable `Retry-After` waits [fallbackWait] seconds. */
+    fun refreshOutcome(reply: Reply, fallbackWait: Int = 30): RefreshOutcome = when {
+      reply.code in 200..299 -> runCatching { RefreshOutcome.Made(detail(reply.body)) }.getOrElse { RefreshOutcome.Failed }
+      reply.code == 429 -> RefreshOutcome.TooSoon((reply.retryAfter ?: fallbackWait).coerceAtLeast(1))
+      else -> RefreshOutcome.Failed
+    }
 
     fun detail(text: String): MedraAppDetail {
       val o = Json.parseToJsonElement(text).jsonObject
@@ -153,6 +238,7 @@ class MedraAppsClient(private val settings: AssistantSettings = AssistantSetting
         summary = data?.get("summary") as? JsonObject ?: JsonObject(emptyMap()),
         entries = (data?.get("entries") as? JsonArray)?.size ?: 0,
         ignoredLines = (data?.get("ignored_lines") as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 0,
+        live = liveInfo(o["live"] as? JsonObject),
       )
     }
 
