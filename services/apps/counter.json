@@ -1,0 +1,91 @@
+{
+  "id": "counter",
+  "name": "Habit",
+  "icon": "repeat",
+  "description": "Count how many times a day you do something, and keep the streak.",
+  "view": "counter",
+  "title": "{what}",
+  "params": [
+    {
+      "name": "what",
+      "label": "What to count",
+      "kind": "text",
+      "default": "Meditate"
+    },
+    {
+      "name": "goal",
+      "label": "Times a day to count the day",
+      "kind": "number",
+      "default": 1,
+      "min": 1
+    }
+  ],
+  "reads": [
+    "Its own note"
+  ],
+  "keeps": [
+    "Stays here"
+  ],
+  "unlocks": [
+    "Today's count against your goal",
+    "Your streak",
+    "The last seven days as bars"
+  ],
+  "entry": {
+    "line": "- {date}: +{value}",
+    "fields": [
+      {
+        "name": "date",
+        "kind": "date"
+      },
+      {
+        "name": "value",
+        "kind": "number"
+      }
+    ]
+  },
+  "inputs": [
+    {
+      "name": "value",
+      "label": "How many",
+      "kind": "number",
+      "default": 1
+    }
+  ],
+  "texts": {
+    "en": {
+      "note_intro": "Medra keeps this note for the app. One line per tap, like `- 2026-10-18: +1`. Edit it by hand and the app reads it.",
+      "streak": "Streak",
+      "best": "Best",
+      "day": "day",
+      "days": "days",
+      "weekdays": "M,T,W,T,F,S,S",
+      "add": "+1"
+    },
+    "es": {
+      "note_intro": "Medra guarda esta nota para la app. Una línea por toque, como `- 2026-10-18: +1`. Si la editas a mano, la app la lee.",
+      "streak": "Racha",
+      "best": "Mejor",
+      "day": "día",
+      "days": "días",
+      "weekdays": "L,M,X,J,V,S,D",
+      "add": "+1"
+    }
+  },
+  "screen": [
+    "root = Reply([top, week, log])",
+    "top = Group([ring, stats], \"row\")",
+    "ring = Ring({{data.progress}}, {{param.what}}, {{data.today_text}})",
+    "stats = Group([streak, best], \"column\")",
+    "streak = Stat({{text.streak}}, {{data.streak_text}})",
+    "best = Stat({{text.best}}, {{data.best_text}})",
+    "week = Bars({{data.week}}, {{param.what}}, {{data.week_labels}}, {{data.highlight}}, {{data.goal_line}}, {{data.week_max}})",
+    "log = Button({{text.add}}, @ToAssistant({{param.what}} + \" \" + {{text.add}}, {\"app\": {{app.id}}, \"entry\": {\"value\": 1}}))"
+  ],
+  "widget": [
+    "root = Reply([ring, streak, log])",
+    "ring = Ring({{data.progress}}, {{param.what}}, {{data.today_text}})",
+    "streak = Stat({{text.streak}}, {{data.streak_text}})",
+    "log = Button({{text.add}}, @ToAssistant({{param.what}} + \" \" + {{text.add}}, {\"app\": {{app.id}}, \"entry\": {\"value\": 1}}))"
+  ]
+}
