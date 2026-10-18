@@ -100,6 +100,85 @@ and a run that fails leaves the previous card as it was.
 | `proactive_schedule` | `false` |
 | `proactive_time` | `07:00` |
 
+## Apps and widgets
+
+An app is a small screen made from a template, with its data in a note the person can read. An agent makes it when the person asks ("hazme una app para...") or offers it when it sees a habit. A widget is a smaller screen of the same app. Nothing is made from nothing: the model picks a template and names its params, and the screen is the template's own program.
+
+**Templates** are the JSON files in `apps/`: `tracker` (a value with a date: water, weight, mood), `checklist` (items to tick), `counter` (the habit: today's count and a streak) and `countdown` (days to a date). A template holds:
+
+- `params`, what the person names: each has a `label`, a `kind` (`text`, `number`, `choice` or `date`) and a `default`. The first param is what the app is about, and it becomes the app's name.
+- `reads`, `keeps` and `unlocks`: the chips and lines an offer shows ("Its own note", "Stays here", "Your streak").
+- `entry`, the line an entry has in the note, such as `- {date}: {value}`. The same pattern writes a line and reads it back.
+- `screen` and `widget`, OpenUI Lang programs with placeholders: `{{param.x}}` for what the person named, `{{data.x}}` for the figures worked out from the note, `{{text.x}}` for the fixed words (English and Spanish, chosen by the app's `language`) and `{{app.id}}`. Each placeholder is written as a literal, so a name with quotes in it cannot break the program.
+- `view`, the name of the code in `src/medra/apps/views.py` that turns entries into figures (sums, streaks, days left).
+
+A screen shows a number as a shape (a ring, bars, a stat). A test fills every template with its defaults, with data and with awkward names, and reads each program with the library's own reader. A new template is a new file there; a new kind of figure is a new view.
+
+**The note.** An app keeps its data in `notes_dir`, in a note called after `app_note_pattern` (`App - Water`). It starts with a title and a line saying what the note is, then one entry per line:
+
+```
+# Water
+
+Medra keeps this note for the app. One line per entry...
+
+- 2026-10-18: 1.5
+- 2026-10-18: 0.5
+```
+
+A checklist reads `- [ ] Milk` and `- [x] Milk`, and the last line about an item says whether it is done. A habit reads `- 2026-10-18: +1`. A countdown reads `- Date: 2026-12-24`, and the last one is the day it counts to.
+
+Reading is forgiving, because the person may edit the note. Headings and sentences are skipped; so are lines with a date that does not exist or a value that is not a number. A bullet written with `*`, a comma for a decimal point and extra spaces all still read. Bad bytes become a replacement mark. Only the first `max_note_bytes` of a note are read, and only the latest `app_max_entries` entries count. `GET /apps/{id}` says how many bullet lines it skipped (`ignored_lines`). A note that was deleted starts again at the next entry, and a note that is a symlink is refused.
+
+**The book** (`src/medra/apps/book.py`) keeps one small file per app in `apps_dir` (`data/apps`): its template, params, language, whether it has a widget and whether it is paused. Pausing keeps everything and refuses new entries. Deleting an app leaves its note where it is, because the note is the person's.
+
+**Endpoints.** All need the token when one is set, as `/chat` does. They answer 404 with `apps_enabled` off.
+
+| Call | What it does |
+| --- | --- |
+| `GET /app-templates` | The templates: `id`, `name`, `icon`, `description`, `params` (with `options` for a choice), `reads`, `keeps`, `unlocks`, `languages`. |
+| `GET /apps` | The person's apps, each with `kind: "app"` so a client can show them in one list with agents and skills: `id`, `name`, `icon`, `template`, `template_name`, `description`, `state` (`active` or `paused`), `widget`, `note`, `created`. |
+| `POST /apps` | `{template, params, widget, language}` makes one and returns it as `GET /apps/{id}` does. 400 for an unknown template or a param that cannot be what it should; 409 past `max_apps`. |
+| `GET /apps/{id}` | The listing row plus `params`, `inputs`, `program`, `widget_program` and `data`. |
+| `POST /apps/{id}/entries` | `{values}` writes what the person logged and returns the app as it is now. The values by template: tracker `{value, date?}`, habit `{value?, date?}` (one by default), countdown `{date}`, checklist `{item}` and/or `{ticked: [texts]}` (only the items whose state changed are written). 409 when paused. |
+| `POST /apps/{id}/state` | `{paused?, widget?}` pauses or resumes, adds or removes the widget. |
+| `DELETE /apps/{id}` | Deletes the app and keeps its note. |
+| `POST /apps/offers/decline` | `{template, params}`: the person said Not now to an offer. It is remembered. |
+
+`program` and `widget_program` are filled OpenUI Lang, ready to draw, and they are worked out again on every read, so they show the note as it is now. `data` is `{entries, ignored_lines, summary}`: `entries` are the latest `app_entries_returned` as parsed (`date` as `YYYY-MM-DD`), and `summary` holds the figures the program uses. `inputs` lists what to ask the person when they log (`name`, `label`, `kind`, `default`) for a client that draws its own form.
+
+OpenUI Lang has no action that calls an endpoint, so a screen's button is `@ToAssistant(message, {app: "<id>", entry: {...}})`: the message plus a context that names the app and the entry. A client that knows the app should post that `entry` as `{values: ...}` to `/apps/{id}/entries` and redraw from the answer, and not send the message to the model. A client that does not will send it to the model, which sees the message and the context.
+
+**Tools.** The general agent has two:
+
+- `app_offer(template, params, why, language?)` is a read, so it needs no approval. It creates nothing. It validates the params, and if the person already has an app about the same thing, or turned the offer down, it tells the model and shows nothing. Otherwise the turn ends with an `offer` event, just before `done`. Two identical offers in a turn show once.
+- `app_make(template, params, widget?, language?)` is a write, so it asks first like any write (`approval_seconds`). It makes the app, unless one about the same thing exists, and tells the model where its note is.
+
+The `offer` event is a server-sent event shaped like `ask`: `{"type": "offer", "text": "<JSON>"}`, where the JSON is
+
+```
+{"type": "offer", "id": "offer-tracker-agua", "kind": "app", "title": "Tracker: Agua", "name": "Agua",
+ "reads": ["Its own note"], "keeps": ["Stays here"], "unlocks": ["Today against your goal", ...],
+ "template": "tracker", "params": {"what": "Agua", "unit": "L", "goal": 2, "mode": "total"},
+ "why": "You count your water most days.", "language": "es"}
+```
+
+`params` are already checked and complete. The card's two answers are plain calls: Make it is `POST /apps` with `template`, `params` and `language`; Not now is `POST /apps/offers/decline` with `template` and `params`. A declined offer is kept in `data/apps/declined.json` (the latest `app_offers_remembered`) and is not offered again, also when the model words the subject differently if a word of it starts the same way ("correr", "salidas a correr"). It still does not catch a synonym. If the person asks for the app in words, `app_make` does not look at that list. The model is also told today's date, since a countdown to "Navidad" needs a year.
+
+| Setting | Default |
+| --- | --- |
+| `apps_enabled` | `true` |
+| `app_templates_dir` | `services/apps` |
+| `apps_dir` | `data/apps` |
+| `app_note_pattern` | `App - {name}` |
+| `app_default_language` | `en` (the app's words fall back to English) |
+| `max_apps` | `50` (0 is no limit) |
+| `app_max_param_chars`, `app_max_list_chars`, `app_max_entry_chars` | `80`, `600`, `200` |
+| `app_max_entries` | `5000` |
+| `app_entries_returned` | `100` |
+| `app_chart_days` | `7` |
+| `app_offers_remembered` | `200` |
+| `prompts.today` | the sentence that tells the model the date |
+
 ## Evals
 
 `uv run python -m evals.run [case name ...]` sends the conversations in `evals/cases.py` to the real model and checks each
@@ -117,7 +196,7 @@ The server has no login by default and it spends the owner's model credit, so wh
   Binding `0.0.0.0` (what `10.0.2.2` needs) opens it to everyone on the same network.
 - Turn the token on when the server leaves loopback (shared Wi-Fi, a tunnel, a VPS). Put `MEDRA_AUTH_TOKEN=<long random string>`
   in `.env` (or set `auth_token` in `medra.toml`) and have the client send `Authorization: Bearer <token>`. It covers
-  `/chat`, `/approve` and `/agents`. It is off when unset, so the current app keeps working. Use HTTPS if the token crosses a network you do not own.
+  `/chat`, `/approve`, `/agents` and `/apps`. It is off when unset, so the current app keeps working. Use HTTPS if the token crosses a network you do not own.
 - Approval ids are random and live only while the turn waits. A closed connection drops its pending question.
 - Limits are settings with defaults: `max_message_chars`, `max_history_messages`, `max_history_chars`, `max_concurrent_turns`,
   `max_pending_approvals`, `provider_timeout_seconds`, `tool_timeout_seconds`, `max_note_bytes`, `max_tool_result_chars`.
