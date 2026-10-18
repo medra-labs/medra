@@ -126,8 +126,8 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
               Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
                 SentBubble(turn.said)
               }
-              // What the answer did on the way sits in one line above its words.
-              StepsCompartment(turn.steps)
+              // What the answer did on the way sits in one line above its words once it is done; while it works only the shimmering status line says so.
+              StepsCompartment(if (turn.working) emptyList() else turn.steps)
               // The agent's words are plain text on the page. A screen sits between two stretches of them.
               if (turn.before.isNotEmpty()) SelectionContainer { WordsIn(turn.before, MaterialTheme.typography.bodyLarge, animate = arriving) }
               turn.screen.piece?.let { piece -> ProvideLive(turn.screen.live) { ProvideSay({ viewModel.interact(i, it) }) { ProvideTap({ viewModel.tap(i, it) }) { ScreenIn(piece, arriving, stagger) } } } }
@@ -138,7 +138,7 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
               val words = listOf(turn.before, turn.after).filter { it.isNotEmpty() }.joinToString("\n\n")
               if (!turn.working && words.isNotEmpty()) CopyButton(words, settings.copiedMillis, Modifier.offset(x = (-12).dp))
               FailureLine(turn.failure, turn.working, canRetry = turn.retry && i == turns.lastIndex, onRetry = viewModel::retry)
-              if (turn.working && turn.asking == null && (turn.status != null || (turn.before.isEmpty() && turn.screen.piece == null))) WipeIn(true, null) { StatusText(turn.status ?: stringResource(R.string.making_answer), working = true, style = MaterialTheme.typography.labelSmall) }
+              if (turn.working && turn.asking == null && (turn.status != null || (turn.before.isEmpty() && turn.screen.piece == null))) WipeIn(true, null) { StatusText(turn.status ?: stringResource(R.string.making_answer), working = true, style = MaterialTheme.typography.labelMedium) }
             }
           }
         }
