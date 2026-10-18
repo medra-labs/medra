@@ -1,9 +1,8 @@
 package dev.medra.app.ui.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -17,16 +16,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
+import dev.medra.app.ui.actions.Hint
+import dev.medra.app.ui.actions.SquareCorner
+import dev.medra.app.ui.actions.actionSettings
+import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.ui.render.lucide
 import kotlinx.coroutines.delay
 
 /**
- * Copies [value] to the clipboard. Its icon turns into a check once copied, and back after [shownMillis], and what a
- * screen reader hears changes with it (elastic-ui's CopyButton). The touch target is 48 dp, the icon quieter than that.
+ * Copies [value] to the clipboard (elastic-ui's CopyButton, a ghost icon button). Its icon turns into a check once copied,
+ * and back after [shownMillis], and what a screen reader hears changes with it and is announced. The touch target is the
+ * size of the other icon buttons, the icon quieter than that; a long press says its name.
  */
 @Composable
 fun CopyButton(value: String, shownMillis: Int, modifier: Modifier = Modifier) {
@@ -40,13 +48,20 @@ fun CopyButton(value: String, shownMillis: Int, modifier: Modifier = Modifier) {
     }
   }
   val label = stringResource(if (copied) R.string.copied else R.string.copy)
-  Box(
-    modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = label) {
-      clipboard.setText(AnnotatedString(value))
-      copied = true
-    },
-    contentAlignment = Alignment.Center,
-  ) {
-    IconSwap(copied) { done -> lucide(if (done) "check" else "copy")?.let { Icon(it, label, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
+  val shape = RoundedCornerShape(SquareCorner)
+  Hint(label, modifier) {
+    Box(
+      Modifier
+        .size(actionSettings().size)
+        .clip(shape)
+        .pressTone(shape, role = Role.Button) {
+          clipboard.setText(AnnotatedString(value))
+          copied = true
+        }
+        .semantics { contentDescription = label; liveRegion = LiveRegionMode.Polite },
+      contentAlignment = Alignment.Center,
+    ) {
+      IconSwap(copied) { done -> lucide(if (done) "check" else "copy")?.let { Icon(it, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
+    }
   }
 }

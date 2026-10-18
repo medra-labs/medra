@@ -1,7 +1,7 @@
 package dev.medra.app.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import dev.medra.app.ui.motion.pressTone
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -16,10 +16,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 
-/** One of the two answers of a question. It is 48 dp tall so a thumb finds it. */
+/** One of the two answers of a question: a tone change on press, 48 dp tall so a thumb finds it. */
 @Composable
 fun AnswerButton(label: String, fill: androidx.compose.ui.graphics.Color, ink: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
-  Box(Modifier.heightIn(min = 48.dp).clip(CircleShape).background(fill).clickable(onClick = onClick).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+  Box(Modifier.heightIn(min = 48.dp).clip(CircleShape).background(fill).pressTone(CircleShape, onClick = onClick).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
     Text(label, style = MaterialTheme.typography.labelLarge, color = ink)
   }
 }
