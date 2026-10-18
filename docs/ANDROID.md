@@ -40,6 +40,20 @@ adb shell input keyevent KEYCODE_HOME
 
 On a real phone the person picks it in the system settings, under default apps, so it stays their choice. Whether Medra shows the apps is a setting in `HomeSettings`.
 
+## The home
+
+The home is a row of pages you swipe through, with dots under them. The first is Today (the greeting, the day card and the Ask tray); the ones after it hold apps in a grid, and how many there are follows what you placed. The dock sits under all of them and folds away in a conversation as before. The code is in `ui/home`.
+
+- **Where things are kept.** `HomeLayout` is the pages, the dock and the list of apps the home has already seen. It is one JSON file, `files/home/layout.json`, written whole after every change by `JsonHomeStore`. A file that cannot be read is ignored and the home starts over. A page holds `HomeItem`s, not apps: a widget will be one more case there, and nothing that moves or saves items has to change. Widget hosting is not built.
+- **What is installed.** The home reads the installed apps when it starts, when Medra comes to the front and when the system says a package came or went. An app that is gone leaves the pages, one that is new goes after the last app of the last page with room, and one you took off the home does not come back by itself (it stays in the drawer).
+- **Editing.** Touch and hold an icon or empty space. Icons tilt a little (a tone instead, with less motion), tap one to choose it, and the bar on top offers: take it off the home (it stays installed), put it in or take it out of the dock, its page in the system settings, uninstall (the system asks again), and Done. Drag an icon to reorder it; the others make room. Hold it at the screen edge and the page turns; past the last page of apps there is one empty page to start a new one on. Back also ends editing. For TalkBack each icon has "move earlier", "move later" and "remove" actions while editing.
+- **The drawer.** The button with the grid mark (in the dock, or in Medra's bar when it holds that button) grows into a sheet with every app in alphabetical order and a search that grows out of its icon. Touch and hold an app to add it to the home, take it off, see its page or uninstall it. Back, a tap above the sheet or a pull down at the top of the list close it. Dragging from the drawer onto a page is not built; "Add to home" does the same.
+- **Settings.** Columns, rows per page, dock size, whether the first run fills the pages, icon size, edge strip, dwell time, tilt and the drawer's pull distance are all in `HomeSettings`, with defaults.
+
+## Medra's own bottom bar
+
+While Medra is in front it hides the system navigation bar (`WindowInsetsControllerCompat`, transient bars by swipe, so a swipe from the edge still shows the system's for a moment) and draws its own: Back, Home and All apps, icons only, each with its name on a long press. Back asks the activity's back dispatcher, so predictive back and every back handler work as with the system button, and it is dimmed on the home when there is nothing to go back from. Home goes to the Today page from anywhere. The bar hides while the keyboard is up. There is no recents button: an app cannot open the recents screen without an accessibility service, and Medra does not ask for one. The first time the system bar goes, Android shows a "Viewing full screen" notice once; that notice is the system's. The buttons, the height and whether the bar shows at all are `BarSettings`. When Medra is not in front nothing changes, because the bars are only hidden while the window is up.
+
 ## The shared contract on Android
 
 The app plays the same scenarios as the web demo. `packages/contract/scenarios`, `apps/web/public/photos` and `apps/web/public/maps` are copied into the app's assets at build time, so there is one copy of each. The Kotlin models in `dev.medra.app.contract` mirror `packages/contract/src`, and parsing is strict: a field the contract adds and Kotlin lacks fails `ScenarioContractTest`, which reads every scenario file. A piece added to the contract also fails to compile until `ui/render/PageView.kt` draws it, because its `when` has no `else`.
