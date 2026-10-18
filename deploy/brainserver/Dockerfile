@@ -9,6 +9,7 @@ COPY services/pyproject.toml services/uv.lock services/README.md services/
 COPY services/src services/src
 RUN cd services && uv sync --frozen --no-dev
 COPY services/agents services/agents
+COPY services/apps services/apps
 COPY packages/library/generated packages/library/generated
 ENV PATH="/app/services/.venv/bin:$PATH"
 EXPOSE 8000
