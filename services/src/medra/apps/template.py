@@ -18,6 +18,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from medra.apps.words import natural_name, singular_of
+
 TEMPLATES = Path(__file__).parents[3] / "apps"
 PLACEHOLDER = re.compile(r"\{\{(param|data|text|app)\.(\w+)\}\}")
 PIECE = re.compile(r"\{(\w+)\}")
@@ -47,6 +49,11 @@ class Param(Strict):
     max: float | None = None
     allow_empty: bool = Field(default=False, description="For a text: whether the person may leave it empty on purpose. Left out, the default is used.")
     is_list: bool = Field(default=False, description="For a text: a list written with commas, semicolons or line breaks. It may be longer.")
+    singular_of: str | None = Field(default=None, description='For a text: left out, it is the singular of this other param (`unit_one` of `unit`: "vaso" of "vasos").')
+    hint: str = Field(default="", description="For the model: what to put here, and when to leave it out.")
+    option_labels: dict[str, str] = Field(default_factory=dict, description="For a choice: what each option means, in English, for the model and the question card.")
+    hide_when: str | float | None = Field(default=None, description="The question card leaves the param out when it has this value (a goal of 0 is no goal).")
+    on_card: bool = Field(default=True, description="Whether the question card shows it at all (a singular unit adds nothing to the plural).")
 
     @model_validator(mode="after")
     def coherent(self) -> "Param":
@@ -54,6 +61,8 @@ class Param(Strict):
             raise ValueError(f"the default of {self.name} is not one of its options")
         if self.kind == "number" and not isinstance(self.default, int | float):
             raise ValueError(f"the default of {self.name} is not a number")
+        if set(self.option_labels) - set(self.options):
+            raise ValueError(f"{self.name} labels an option it does not have")
         return self
 
 
@@ -86,6 +95,36 @@ class Input(Strict):
     default: str | float | None = None
 
 
+class Locale(Strict):
+    """A template in another language: what the person reads of it outside the screen (its name, the offer's chips, the
+    question card, the form) and the defaults that should be in that language. Anything left out is the English one."""
+
+    name: str | None = None
+    reads: list[str] | None = None
+    keeps: list[str] | None = None
+    unlocks: list[str] | None = None
+    params: dict[str, str] = Field(default_factory=dict, description="A short label per param, for the question card.")
+    options: dict[str, dict[str, str]] = Field(default_factory=dict, description="Per choice param, what each option means.")
+    defaults: dict[str, str] = Field(default_factory=dict, description="Per text param, the default in this language.")
+    inputs: dict[str, str] = Field(default_factory=dict, description="Per input, its label.")
+
+
+def joined(value: Any) -> Any:
+    return "\n".join(value) if isinstance(value, list) else value
+
+
+class Programs(Strict):
+    """Another screen and widget for the same app, used when the view says so (a tracker with no goal has no ring)."""
+
+    screen: str
+    widget: str
+
+    @field_validator("screen", "widget", mode="before")
+    @classmethod
+    def lines(cls, value: Any) -> Any:
+        return joined(value)
+
+
 class AppTemplate(Strict):
     id: str = Field(pattern=r"^[a-z][a-z0-9-]*$")
     name: str
@@ -100,13 +139,15 @@ class AppTemplate(Strict):
     entry: Entry
     inputs: list[Input]
     texts: dict[str, dict[str, str]] = Field(description="The app's fixed words by language. English is required and is the fallback.")
+    locales: dict[str, Locale] = Field(default_factory=dict, description="The template's own words in other languages, outside the screen.")
     screen: str
     widget: str
+    variants: dict[str, Programs] = Field(default_factory=dict, description="Other programs by name. The view's summary picks one with `variant`.")
 
     @field_validator("screen", "widget", mode="before")
     @classmethod
-    def joined(cls, value: Any) -> Any:
-        return "\n".join(value) if isinstance(value, list) else value
+    def lines(cls, value: Any) -> Any:
+        return joined(value)
 
     @model_validator(mode="after")
     def coherent(self) -> "AppTemplate":
@@ -117,7 +158,7 @@ class AppTemplate(Strict):
             raise ValueError("two params have the same name")
         if not set(PIECE.findall(self.title)) <= names:
             raise ValueError("the title names a param that does not exist")
-        for program in (self.screen, self.widget):
+        for program in self.programs():
             for kind, key in PLACEHOLDER.findall(program):
                 if kind == "param" and key not in names:
                     raise ValueError(f"the program uses param.{key}, which is not a param")
@@ -126,23 +167,68 @@ class AppTemplate(Strict):
         for lang, words in self.texts.items():
             if set(words) - set(self.texts["en"]):
                 raise ValueError(f"{lang} has words English does not")
+        choices = {p.name: set(p.options) for p in self.params if p.kind == "choice"}
+        for lang, locale in self.locales.items():
+            if set(locale.params) - names or set(locale.defaults) - names or set(locale.inputs) - {i.name for i in self.inputs}:
+                raise ValueError(f"the {lang} words name a param or an input that does not exist")
+            for name, labels in locale.options.items():
+                if name not in choices or set(labels) - choices[name]:
+                    raise ValueError(f"the {lang} words label an option that does not exist")
+        for param in self.params:
+            if param.singular_of is not None and param.singular_of not in names:
+                raise ValueError(f"{param.name} is the singular of a param that does not exist")
         return self
+
+    def programs(self) -> list[str]:
+        return [self.screen, self.widget] + [p for v in self.variants.values() for p in (v.screen, v.widget)]
+
+    def program(self, variant: str | None) -> Programs:
+        return self.variants.get(variant or "") or Programs(screen=self.screen, widget=self.widget)
 
     def words(self, lang: str) -> dict[str, str]:
         """The fixed words in [lang], with English under any that are missing."""
         return {**self.texts["en"], **self.texts.get(lang, {})}
 
-    def listing(self) -> dict[str, object]:
-        """What a client shows of a template: everything but its programs and words."""
+    def locale(self, lang: str) -> Locale:
+        return self.locales.get(lang) or Locale()
+
+    def name_in(self, lang: str) -> str:
+        return self.locale(lang).name or self.name
+
+    def offer_words(self, lang: str) -> dict[str, list[str]]:
+        """The chips and lines of an offer in [lang]."""
+        locale = self.locale(lang)
+        return {"reads": locale.reads or self.reads, "keeps": locale.keeps or self.keeps, "unlocks": locale.unlocks or self.unlocks}
+
+    def param(self, name: str) -> Param:
+        return next(p for p in self.params if p.name == name)
+
+    def param_label(self, name: str, lang: str) -> str:
+        return self.locale(lang).params.get(name) or self.param(name).label
+
+    def option_label(self, name: str, option: str, lang: str) -> str:
+        return self.locale(lang).options.get(name, {}).get(option) or self.param(name).option_labels.get(option) or option
+
+    def input_label(self, name: str, lang: str) -> str:
+        return self.locale(lang).inputs.get(name) or next(i.label for i in self.inputs if i.name == name)
+
+    def for_model(self) -> str:
+        """The template as the model is told of it: what it is and every param it takes, with what goes in each."""
+        parts = []
+        for p in self.params:
+            kind = p.kind if p.kind != "choice" else "one of " + ", ".join(f"{o} = {p.option_labels[o]}" if o in p.option_labels else o for o in p.options)
+            parts.append(f"{p.name} ({kind}{'; ' + p.hint if p.hint else ''})")
+        return f"{self.id}: {self.description.rstrip('.')}. Params: {'; '.join(parts)}."
+
+    def listing(self, lang: str = "en") -> dict[str, object]:
+        """What a client shows of a template: everything but its programs and words, in [lang] where it has them."""
         return {
             "id": self.id,
-            "name": self.name,
+            "name": self.name_in(lang),
             "icon": self.icon,
             "description": self.description,
-            "params": [p.model_dump(exclude_none=True) for p in self.params],
-            "reads": self.reads,
-            "keeps": self.keeps,
-            "unlocks": self.unlocks,
+            "params": [{**p.model_dump(exclude_none=True, exclude={"hint", "option_labels", "hide_when", "on_card"}), "label": self.param_label(p.name, lang)} for p in self.params],
+            **self.offer_words(lang),
             "languages": sorted(self.texts),
         }
 
@@ -175,27 +261,52 @@ def date_of(value: Any) -> date | None:
         return None
 
 
-def resolve_params(template: AppTemplate, given: dict[str, Any] | None, today: date, limit: int, list_limit: int = 600) -> dict[str, str | float]:
+def bound(value: float | None) -> str:
+    return "" if value is None else (str(int(value)) if float(value).is_integer() else str(value))
+
+
+def resolve_params(
+    template: AppTemplate,
+    given: dict[str, Any] | None,
+    today: date,
+    limit: int,
+    list_limit: int = 600,
+    lang: str = "en",
+    leading_words: list[str] | None = None,
+    strict: bool = False,
+) -> dict[str, str | float]:
     """The params of an app: what the person named, checked, and the template's default for what they did not.
 
-    A name the template does not have is ignored. A value that cannot be what the param is raises AppError."""
+    A name the template does not have is ignored, or refused when [strict] (the model's calls are strict, so the
+    error teaches it the params). A value that cannot be what the param is raises AppError, in words the model can
+    correct its call from. The first param is the app's subject and is written as a name: capitalised, without the
+    [leading_words] ("la lista de la compra" is "Lista de la compra"). Text defaults come in [lang] when the
+    template has them."""
     given = given or {}
+    known = [p.name for p in template.params]
+    unknown = [k for k in given if k not in known]
+    if strict and unknown:
+        raise AppError(f"the {template.id} template has no param called {', '.join(unknown)}; its params are {', '.join(known)}. Leave it out or use one of these")
+    defaults = template.locale(lang).defaults
     out: dict[str, str | float] = {}
+    later = []
     for param in template.params:
         value = given.get(param.name)
         blank = value is None or (isinstance(value, str) and not value.strip())
         if param.kind == "number":
             number = float(param.default) if blank else number_of(value)
             if number is None:
-                raise AppError(f"{param.label} must be a number")
+                raise AppError(f"{param.name} ({param.label}) must be a number")
             if (param.min is not None and number < param.min) or (param.max is not None and number > param.max):
-                raise AppError(f"{param.label} must be between {param.min} and {param.max}")
+                limits = f"at least {bound(param.min)}" if param.max is None else f"between {bound(param.min)} and {bound(param.max)}"
+                raise AppError(f"{param.name} ({param.label}) must be {limits}")
             out[param.name] = int(number) if number.is_integer() else number
         elif param.kind == "choice":
             chosen = str(param.default) if blank else str(value).strip().lower()
             matches = {o.lower(): o for o in param.options}
             if chosen.lower() not in matches:
-                raise AppError(f"{param.label} must be one of: {', '.join(param.options)}")
+                meanings = ", ".join(f"{o} ({param.option_labels[o]})" if o in param.option_labels else o for o in param.options)
+                raise AppError(f"{param.name} cannot be {clean_text(value, 40)!r}: it is one of {meanings}. Use one of these or leave it out")
             out[param.name] = matches[chosen.lower()]
         elif param.kind == "date":
             if blank:
@@ -205,18 +316,25 @@ def resolve_params(template: AppTemplate, given: dict[str, Any] | None, today: d
             else:
                 parsed = date_of(value)
                 if parsed is None:
-                    raise AppError(f"{param.label} must be a date such as 2026-12-24")
+                    raise AppError(f"{param.name} ({param.label}) must be a date such as 2026-12-24")
                 out[param.name] = parsed.isoformat()
+        elif param.singular_of and blank:
+            later.append(param)
         else:
+            default = defaults.get(param.name, param.default)
             if value is None:
-                text = clean_text(param.default, limit)
+                text = clean_text(default, limit)
             else:
                 raw = re.sub(r"[\r\n;]+", ", ", str(value)) if param.is_list else value
                 text = clean_text(raw, list_limit if param.is_list else limit)
                 if not text and not param.allow_empty:
-                    text = clean_text(param.default, limit)
+                    text = clean_text(default, limit)
+            if param is template.params[0] and text:
+                text = natural_name(text, leading_words or [])
             out[param.name] = text
-    return out
+    for param in later:
+        out[param.name] = singular_of(str(out.get(param.singular_of or "", "")), lang)
+    return {name: out[name] for name in known}
 
 
 def title_of(template: AppTemplate, params: dict[str, str | float]) -> str:

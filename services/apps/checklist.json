@@ -10,15 +10,17 @@
       "name": "what",
       "label": "What the list is for",
       "kind": "text",
-      "default": "Shopping"
+      "default": "Shopping",
+      "hint": "the list's name in the person's language, without an article: Lista de la compra, Maleta, Shopping"
     },
     {
       "name": "items",
-      "label": "First items, separated by commas",
+      "label": "First items",
       "kind": "text",
       "default": "",
       "allow_empty": true,
-      "is_list": true
+      "is_list": true,
+      "hint": "the items the person named, separated by commas; leave it out if they named none"
     }
   ],
   "reads": [
@@ -54,26 +56,57 @@
   "texts": {
     "en": {
       "note_intro": "Medra keeps this note for the app. One line per item: `- [ ] Milk` is open and `- [x] Milk` is done. The last line about an item counts.",
+      "of": "of",
       "done": "done",
+      "done_one": "done",
       "left": "left",
+      "left_one": "left",
       "new_item": "New item",
       "add": "Add",
       "save": "Save ticks"
     },
     "es": {
       "note_intro": "Medra guarda esta nota para la app. Una línea por elemento: `- [ ] Leche` está pendiente y `- [x] Leche` hecho. Cuenta la última línea de cada elemento.",
-      "done": "hecho",
+      "of": "de",
+      "done": "hechos",
+      "done_one": "hecho",
       "left": "pendientes",
+      "left_one": "pendiente",
       "new_item": "Elemento nuevo",
       "add": "Añadir",
       "save": "Guardar marcas"
+    }
+  },
+  "locales": {
+    "es": {
+      "name": "Lista",
+      "reads": [
+        "Su propia nota"
+      ],
+      "keeps": [
+        "Se queda aquí"
+      ],
+      "unlocks": [
+        "Lo que vas marcando",
+        "Cuántos quedan"
+      ],
+      "params": {
+        "what": "Para qué",
+        "items": "Primeros elementos"
+      },
+      "defaults": {
+        "what": "Compra"
+      },
+      "inputs": {
+        "item": "Elemento nuevo"
+      }
     }
   },
   "screen": [
     "root = Reply([ring, list, form, add, save])",
     "$ticked = {{data.ticked}}",
     "$in_item = \"\"",
-    "ring = Ring(@Count($ticked) / {{data.denom}}, @Count($ticked) + \" / \" + {{data.total}}, {{text.done}})",
+    "ring = Ring(@Count($ticked) / {{data.denom}}, @Count($ticked) + \" \" + {{text.of}} + \" \" + {{data.total}}, {{data.done_word}})",
     "list = Checklist({{data.items}}, $ticked)",
     "form = Form([{\"kind\": \"text\", \"label\": {{text.new_item}}, \"value\": $in_item}])",
     "add = Button({{text.add}}, @ToAssistant({{text.add}} + \" \" + $in_item, {\"app\": {{app.id}}, \"entry\": {\"item\": $in_item}}), \"soft\")",
@@ -81,6 +114,6 @@
   ],
   "widget": [
     "root = Reply([ring])",
-    "ring = Ring({{data.progress}}, {{data.done_count}} + \" / \" + {{data.total}}, {{data.left_text}})"
+    "ring = Ring({{data.progress}}, {{app.name}}, {{data.left_text}})"
   ]
 }

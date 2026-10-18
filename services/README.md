@@ -106,13 +106,15 @@ An app is a small screen made from a template, with its data in a note the perso
 
 **Templates** are the JSON files in `apps/`: `tracker` (a value with a date: water, weight, mood), `checklist` (items to tick), `counter` (the habit: today's count and a streak) and `countdown` (days to a date). A template holds:
 
-- `params`, what the person names: each has a `label`, a `kind` (`text`, `number`, `choice` or `date`) and a `default`. The first param is what the app is about, and it becomes the app's name.
+- `params`, what the person names: each has a `label`, a `kind` (`text`, `number`, `choice` or `date`), a `default` and a `hint` that tells the model what goes in it. The first param is what the app is about, and it becomes the app's name, capitalised and without a leading article ("la lista de la compra" is "Lista de la compra"). A tracker has a plural `unit` and a singular `unit_one`; a param with `singular_of` is worked out from the plural when nobody named it ("vasos" gives "vaso").
 - `reads`, `keeps` and `unlocks`: the chips and lines an offer shows ("Its own note", "Stays here", "Your streak").
 - `entry`, the line an entry has in the note, such as `- {date}: {value}`. The same pattern writes a line and reads it back.
-- `screen` and `widget`, OpenUI Lang programs with placeholders: `{{param.x}}` for what the person named, `{{data.x}}` for the figures worked out from the note, `{{text.x}}` for the fixed words (English and Spanish, chosen by the app's `language`) and `{{app.id}}`. Each placeholder is written as a literal, so a name with quotes in it cannot break the program.
+- `screen` and `widget`, OpenUI Lang programs with placeholders: `{{param.x}}` for what the person named, `{{data.x}}` for the figures worked out from the note, `{{text.x}}` for the fixed words (English and Spanish, chosen by the app's `language`), `{{app.name}}` and `{{app.id}}`. Each placeholder is written as a literal, so a name with quotes in it cannot break the program. A title on screen is `{{app.name}}`, never a bare param.
+- `variants`, other programs by name, picked by the view: a tracker with no goal uses `no_goal`, which shows the day's figure instead of an empty ring.
+- `locales`, the template's words outside the screen in another language: its name, the offer's chips, the labels of the question card and the form, and text defaults ("Agua" for "Water").
 - `view`, the name of the code in `src/medra/apps/views.py` that turns entries into figures (sums, streaks, days left).
 
-A screen shows a number as a shape (a ring, bars, a stat). A test fills every template with its defaults, with data and with awkward names, and reads each program with the library's own reader. A new template is a new file there; a new kind of figure is a new view.
+A screen shows a number as a shape (a ring, bars, a stat). Figures agree with their number ("1 vaso", "2 vasos", "1 semana y 1 día"), decimals and dates follow the language ("1,5", "18 oct", "hoy"), with the words in the `app_words` setting (`src/medra/apps/words.py`). A test fills every template and every variant with its defaults, with data and with awkward names, and reads each program with the library's own reader. A new template is a new file there; a new kind of figure is a new view.
 
 **The note.** An app keeps its data in `notes_dir`, in a note called after `app_note_pattern` (`App - Water`). It starts with a title and a line saying what the note is, then one entry per line:
 
@@ -135,10 +137,11 @@ Reading is forgiving, because the person may edit the note. Headings and sentenc
 
 | Call | What it does |
 | --- | --- |
-| `GET /app-templates` | The templates: `id`, `name`, `icon`, `description`, `params` (with `options` for a choice), `reads`, `keeps`, `unlocks`, `languages`. |
+| `GET /app-templates?language=es` | The templates: `id`, `name`, `icon`, `description`, `params` (with `options` for a choice), `reads`, `keeps`, `unlocks`, `languages`; names, labels and chips in `language` where the template has them. |
 | `GET /apps` | The person's apps, each with `kind: "app"` so a client can show them in one list with agents and skills: `id`, `name`, `icon`, `template`, `template_name`, `description`, `state` (`active` or `paused`), `widget`, `note`, `created`. |
 | `POST /apps` | `{template, params, widget, language}` makes one and returns it as `GET /apps/{id}` does. 400 for an unknown template or a param that cannot be what it should; 409 past `max_apps`. |
-| `GET /apps/{id}` | The listing row plus `params`, `inputs`, `program`, `widget_program` and `data`. |
+| `GET /apps/{id}` | The listing row plus `params`, `lang`, `inputs`, `program`, `widget_program` and `data`. |
+| `POST /apps/{id}/params` | `{params}` changes only the params named (a goal, a unit), checked as when the app is made; a name the template does not have is a 400 that lists the ones it has. The id, the note and the data stay; a new subject renames the app. |
 | `POST /apps/{id}/entries` | `{values}` writes what the person logged and returns the app as it is now. The values by template: tracker `{value, date?}`, habit `{value?, date?}` (one by default), countdown `{date}`, checklist `{item}` and/or `{ticked: [texts]}` (only the items whose state changed are written). 409 when paused. |
 | `POST /apps/{id}/state` | `{paused?, widget?}` pauses or resumes, adds or removes the widget. |
 | `DELETE /apps/{id}` | Deletes the app and keeps its note. |
@@ -148,17 +151,18 @@ Reading is forgiving, because the person may edit the note. Headings and sentenc
 
 OpenUI Lang has no action that calls an endpoint, so a screen's button is `@ToAssistant(message, {app: "<id>", entry: {...}})`: the message plus a context that names the app and the entry. A client that knows the app should post that `entry` as `{values: ...}` to `/apps/{id}/entries` and redraw from the answer, and not send the message to the model. A client that does not will send it to the model, which sees the message and the context.
 
-**Tools.** The general agent has two:
+**Tools.** The general agent has three. Their descriptions list every param of every template with its hint and options, and a goal is set only when the person said one. A call that breaks the schema, names a param the template does not have or gives a choice a value it does not take goes back to the model with what it can use, before the person is asked, so a corrected call asks once.
 
-- `app_offer(template, params, why, language?)` is a read, so it needs no approval. It creates nothing. It validates the params, and if the person already has an app about the same thing, or turned the offer down, it tells the model and shows nothing. Otherwise the turn ends with an `offer` event, just before `done`. Two identical offers in a turn show once.
-- `app_make(template, params, widget?, language?)` is a write, so it asks first like any write (`approval_seconds`). It makes the app, unless one about the same thing exists, and tells the model where its note is.
+- `app_offer(template, params, why, language)` is a read, so it needs no approval. It creates nothing. It validates the params, and if the person already has an app about the same thing, or turned the offer down, it tells the model and shows nothing. Otherwise the turn ends with an `offer` event, just before `done`, with its chips in the person's language and `why` as its own sentence. The model is told not to mention the card, so the words around it still read right once it is closed. Two identical offers in a turn show once.
+- `app_make(template, params, language, widget?)` is a write, so it asks first like any write (`approval_seconds`). The question is in the person's language: "Crear una app" and "Plantilla: Seguimiento · Qué: Agua · Unidad: vasos". It makes the app, unless one about the same thing exists, and tells the model where its note is. A No is remembered as a declined offer.
+- `app_update(app, params)` changes an app the person has, by its name or id ("cambia la meta a 10"). It asks first, with the change: "Agua · Meta al día: 8 vasos → 10 vasos".
 
 The `offer` event is a server-sent event shaped like `ask`: `{"type": "offer", "text": "<JSON>"}`, where the JSON is
 
 ```
-{"type": "offer", "id": "offer-tracker-agua", "kind": "app", "title": "Tracker: Agua", "name": "Agua",
- "reads": ["Its own note"], "keeps": ["Stays here"], "unlocks": ["Today against your goal", ...],
- "template": "tracker", "params": {"what": "Agua", "unit": "L", "goal": 2, "mode": "total"},
+{"type": "offer", "id": "offer-tracker-agua", "kind": "app", "title": "Seguimiento: Agua", "name": "Agua",
+ "reads": ["Su propia nota"], "keeps": ["Se queda aquí"], "unlocks": ["Cuánto llevas hoy, y tu meta si la pones", ...],
+ "template": "tracker", "params": {"what": "Agua", "unit": "vasos", "unit_one": "vaso", "goal": 0, "mode": "total"},
  "why": "You count your water most days.", "language": "es"}
 ```
 
@@ -171,6 +175,7 @@ The `offer` event is a server-sent event shaped like `ask`: `{"type": "offer", "
 | `apps_dir` | `data/apps` |
 | `app_note_pattern` | `App - {name}` |
 | `app_default_language` | `en` (the app's words fall back to English) |
+| `app_words` | per language: decimal point, month names, date patterns, "today" and "yesterday", the question card's words, the articles dropped from a name (`en` and `es`) |
 | `max_apps` | `50` (0 is no limit) |
 | `app_max_param_chars`, `app_max_list_chars`, `app_max_entry_chars` | `80`, `600`, `200` |
 | `app_max_entries` | `5000` |

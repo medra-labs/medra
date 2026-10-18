@@ -60,6 +60,10 @@ class EntryRequest(BaseModel):
     values: dict[str, Any]
 
 
+class ParamsRequest(BaseModel):
+    params: dict[str, Any]
+
+
 class AppStateRequest(BaseModel):
     paused: bool | None = None
     widget: bool | None = None
@@ -197,10 +201,10 @@ def create_app(
         return HTTPException(error.status, str(error))
 
     @app.get("/app-templates", dependencies=[Depends(authorize)])
-    async def app_templates() -> list[dict[str, object]]:
-        """The templates an app can be made from, with the params each one takes and what it reads, keeps and unlocks."""
+    async def app_templates(language: str | None = None) -> list[dict[str, object]]:
+        """The templates an app can be made from, with the params each one takes and what it reads, keeps and unlocks, in `language` where they have it."""
         require_apps()
-        return [t.listing() for t in apps.templates.values()]
+        return [t.listing(apps.language(language)) for t in apps.templates.values()]
 
     @app.get("/apps", dependencies=[Depends(authorize)])
     async def list_apps() -> list[dict[str, object]]:
@@ -240,6 +244,15 @@ def create_app(
         require_apps()
         try:
             return apps.append(app_id, request.values)
+        except AppsError as error:
+            raise app_failed(error) from error
+
+    @app.post("/apps/{app_id}/params", dependencies=[Depends(authorize)])
+    async def app_params(app_id: str, request: ParamsRequest) -> dict[str, Any]:
+        """Changes some params of an app (a goal, a unit), checked as when it is made. Its id, its note and its data stay."""
+        require_apps()
+        try:
+            return apps.update(app_id, request.params, strict=True)
         except AppsError as error:
             raise app_failed(error) from error
 
