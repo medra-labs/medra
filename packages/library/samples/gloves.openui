@@ -1,0 +1,9 @@
+root = Reply([gloves, why, more])
+$pick = 0
+gloves = Carousel([{title: "Everlast Elite 2", text: "12 oz", meta: "49 €", image: "https://cdn.example/everlast-12.jpg"}, {title: "Venum Challenger", text: "14 oz", image: "https://cdn.example/venum-14.jpg"}, {title: "Guantes de saco", text: "10 oz", meta: "19 €", image: "https://cdn.example/saco.jpg"}], "tiles", $pick)
+why = Detail([everlast, venum, saco], $pick)
+everlast = Group([Photo("https://cdn.example/everlast-12.jpg", "Everlast Elite 2", "wide", "Everlast Elite 2, 12 oz", "49 €"), Row("Acolchado grueso", null, "Cuida los nudillos al empezar", null, null, null, "check"), Row("Cierre de velcro", null, "Te los pones sin ayuda", null, null, null, "check"), Row("12 oz", null, "Ligeros para saco y manoplas", null, null, null, "check")])
+venum = Group([Photo("https://cdn.example/venum-14.jpg", "Venum Challenger", "wide", "Venum Challenger, 14 oz"), Row("Sujeta la muñeca", null, "Menos riesgo al pegar fuerte", null, null, null, "check"), Row("14 oz", null, "Los pides para sparring", null, null, null, "check"), Row("Más pesados", null, "Cansan más en rondas largas", null, null, null, "check")])
+saco = Group([Photo("https://cdn.example/saco.jpg", "Guantes de saco", "wide", "Guantes de saco, 10 oz", "19 €"), Row("Los más ligeros", null, "Para empezar con el saco", null, null, null, "check"), Row("Poco relleno", null, "No sirven para sparring", null, null, null, "check"), Row("Precio bajo", null, "Para probar si te gusta", null, null, null, "check")])
+more = Button("Enséñame más como este", @ToAssistant("Enséñame más guantes como este", names[$pick]))
+names = ["Everlast Elite 2", "Venum Challenger", "Guantes de saco"]
