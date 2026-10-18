@@ -1,5 +1,10 @@
-"""The weather, from Open-Meteo: free and with no key. It reaches out to the web, so by default a call asks first."""
+"""The weather, from Open-Meteo: free and with no key. It reaches out to the web, so by default a call asks first.
 
+`fetch_forecast` is the data itself, shared by the tool (which turns it into lines for the model) and by the weather
+app (which turns it into a screen). Fields the service leaves out come back empty, never as a crash.
+"""
+
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 import asyncio
@@ -11,6 +16,9 @@ from medra.tools.registry import ToolEntry, define
 
 GEOCODING = "https://geocoding-api.open-meteo.com/v1/search"
 FORECAST = "https://api.open-meteo.com/v1/forecast"
+
+# A place and its units in, the forecast out (None when no place has that name).
+Forecast = Callable[[str, str], Awaitable[dict[str, Any] | None]]
 
 
 async def get(http: httpx.AsyncClient, url: str, params: dict[str, Any], attempts: int = 3) -> httpx.Response:
@@ -24,14 +32,15 @@ async def get(http: httpx.AsyncClient, url: str, params: dict[str, Any], attempt
     return response
 
 
-def weather_tools(timeout: float = 10.0, transport: httpx.AsyncBaseTransport | None = None) -> list[ToolEntry]:
-    async def forecast(args: dict[str, Any]) -> str:
+def forecaster(timeout: float = 10.0, transport: httpx.AsyncBaseTransport | None = None) -> Forecast:
+    async def fetch_forecast(place_name: str, units: str = "celsius") -> dict[str, Any] | None:
+        """Today and tomorrow in [place_name]: `{place, country, current, daily, hourly}` as Open-Meteo names its fields."""
         async with httpx.AsyncClient(timeout=timeout, transport=transport) as http:
-            first = await get(http, GEOCODING, {"name": args["place"], "count": 5})
+            first = await get(http, GEOCODING, {"name": place_name, "count": 5})
             first.raise_for_status()
             found = first.json().get("results")
             if not found:
-                return f"No place called {args['place']} was found."
+                return None
             # The most populated match: "Lisboa" is the capital of Portugal, not a village elsewhere.
             place = max(found, key=lambda p: p.get("population") or 0)
             second = await get(
@@ -40,20 +49,43 @@ def weather_tools(timeout: float = 10.0, transport: httpx.AsyncBaseTransport | N
                 {
                     "latitude": place["latitude"],
                     "longitude": place["longitude"],
+                    "current": "temperature_2m,weather_code,is_day",
                     "hourly": "temperature_2m,precipitation_probability",
-                    "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum",
+                    "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max",
+                    "temperature_unit": "fahrenheit" if units == "fahrenheit" else "celsius",
                     "timezone": "auto",
                     "forecast_days": 2,
                 },
             )
             second.raise_for_status()
             data = second.json()
+        return {
+            "place": place.get("name", place_name),
+            "country": place.get("country_code", ""),
+            "units": "fahrenheit" if units == "fahrenheit" else "celsius",
+            "current": data.get("current") or {},
+            "daily": data.get("daily") or {},
+            "hourly": data.get("hourly") or {},
+        }
+
+    return fetch_forecast
+
+
+def weather_tools(timeout: float = 10.0, transport: httpx.AsyncBaseTransport | None = None) -> list[ToolEntry]:
+    fetch = forecaster(timeout, transport)
+
+    async def forecast(args: dict[str, Any]) -> str:
+        data = await fetch(args["place"], "celsius")
+        if data is None:
+            return f"No place called {args['place']} was found."
         daily, hourly = data["daily"], data["hourly"]
-        lines = [f"{place['name']}, {place.get('country_code', '')}"]
-        for i, day in enumerate(daily["time"]):
+        lines = [f"{data['place']}, {data['country']}"]
+        for i, day in enumerate(daily.get("time", [])):
             lines.append(f"{day}: {daily['temperature_2m_min'][i]} to {daily['temperature_2m_max'][i]} C, {daily['precipitation_sum'][i]} mm of rain")
         lines.append("Hour by hour (time, C, chance of rain %):")
-        lines += [f"{t[-5:] if t[:10] == daily['time'][0] else t[5:]} {temp} {rain}" for t, temp, rain in zip(hourly["time"], hourly["temperature_2m"], hourly["precipitation_probability"], strict=True)][:48]
+        first = (daily.get("time") or [""])[0]
+        rows = zip(hourly.get("time", []), hourly.get("temperature_2m", []), hourly.get("precipitation_probability", []), strict=False)
+        lines += [f"{t[-5:] if t[:10] == first else t[5:]} {temp} {rain}" for t, temp, rain in rows][:48]
         return "\n".join(lines)
 
     return [

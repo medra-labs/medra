@@ -137,7 +137,7 @@ def test_defaults_and_the_form_come_in_the_apps_language(tmp_path):
 @pytest.mark.parametrize("lang", ["en", "es"])
 def test_every_variant_of_every_program_passes_the_reader(tmp_path, lang):
     b = book(tmp_path)
-    for template in b.templates.values():
+    for template in (t for t in b.templates.values() if t.kind == "note"):
         for params in ({}, {"goal": 3}) if template.id == "tracker" else ({},):
             made = b.create(template.id, {"what": f"{template.id} {len(params)}", **params}, widget=True, lang=lang)
             b.append(made["id"], {"value": 1, "date": "2026-10-18", "item": "x"} if template.id != "countdown" else {"date": "2026-12-24"})

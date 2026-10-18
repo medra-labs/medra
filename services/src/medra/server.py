@@ -13,6 +13,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from medra.apps.book import AppBook
+from medra.apps.live import LiveApps, run_live_schedule
 from medra.apps.template import AppError as AppsError
 from medra.check import library_check
 from medra.harness.agents import AgentBook, AgentError, load_templates
@@ -26,6 +27,7 @@ from medra.providers.openai_compatible import provider_for
 from medra.settings import Settings, auth_token, load_settings
 from medra.tools.catalogue import build_tools
 from medra.tools.registry import ToolEntry
+from medra.tools.weather import Forecast, forecaster
 
 log = logging.getLogger("medra")
 
@@ -90,6 +92,7 @@ def create_app(
     check: Check | None = None,
     tools: dict[str, ToolEntry] | None = None,
     finder: ImageFinder | None = None,
+    forecast: Forecast | None = None,
 ) -> FastAPI:
     settings = settings or load_settings()
     check = check if check is not None else library_check(settings)
@@ -102,6 +105,16 @@ def create_app(
     running = 0
     proactive_lock = asyncio.Lock()
     last_refresh: float | None = None
+    last_app_refresh: dict[str, float] = {}
+    live = LiveApps(
+        settings,
+        apps,
+        forecast or forecaster(settings.tool_timeout_seconds),
+        lambda: book.get(settings.app_live_agent),
+        lambda agent: provider_of(settings, settings.models[agent.model].provider),
+        tools,
+        check,
+    )
 
     async def prepare(day: date, fresh: bool = False) -> dict[str, object]:
         """The day card for [day], made if it is missing. Only one run at a time, so two requests do not pay twice."""
@@ -120,13 +133,15 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        task = None
+        tasks = []
         if settings.proactive_enabled and settings.proactive_schedule:
-            task = asyncio.create_task(run_schedule(settings, prepare))
+            tasks.append(asyncio.create_task(run_schedule(settings, prepare)))
+        if settings.apps_enabled and settings.app_refresh_schedule:
+            tasks.append(asyncio.create_task(run_live_schedule(settings, live)))
         try:
             yield
         finally:
-            if task:
+            for task in tasks:
                 task.cancel()
 
     app = FastAPI(title="Medra", lifespan=lifespan)
@@ -234,9 +249,25 @@ def create_app(
         """The app: its screen as a filled program, its widget's program if it has a widget, and its data as the note says it now."""
         require_apps()
         try:
-            return apps.get(app_id)
+            return await live.get(app_id)
         except AppsError as error:
             raise app_failed(error) from error
+
+    @app.post("/apps/{app_id}/refresh", dependencies=[Depends(authorize)])
+    async def refresh_app(app_id: str) -> dict[str, Any]:
+        """Makes a live app's screen again now. A note app is returned as it is. Too soon after the last forced one is a 429."""
+        require_apps()
+        now = time.monotonic()
+        last = last_app_refresh.get(app_id)
+        if last is not None and now - last < settings.app_refresh_min_seconds:
+            wait = int(settings.app_refresh_min_seconds - (now - last)) + 1
+            raise HTTPException(429, "the app was refreshed a moment ago", headers={"Retry-After": str(wait)})
+        try:
+            made = await live.refresh(app_id, force=True)
+        except AppsError as error:
+            raise app_failed(error) from error
+        last_app_refresh[app_id] = now
+        return made
 
     @app.post("/apps/{app_id}/entries", dependencies=[Depends(authorize)])
     async def add_entry(app_id: str, request: EntryRequest) -> dict[str, Any]:

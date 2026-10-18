@@ -51,6 +51,8 @@ class AppWords(Strict):
     update_title: str = "Change an app"
     template: str = "Template"
     separator: str = " · "
+    updated_today: str = Field(default="Updated at {time}", description="When a live app's screen was made, today. {time} is HH:MM.")
+    updated_on: str = Field(default="Updated {date} at {time}", description="When a live app's screen was made, another day. {date} is a short date.")
     leading_words: list[str] = Field(
         default_factory=lambda: ["the", "a", "an", "my"],
         description="Words dropped from the start of an app's name ('the shopping list' is named 'Shopping list').",
@@ -70,6 +72,8 @@ def default_app_words() -> dict[str, AppWords]:
             make_title="Crear una app",
             update_title="Cambiar una app",
             template="Plantilla",
+            updated_today="Actualizado a las {time}",
+            updated_on="Actualizado el {date} a las {time}",
             leading_words=["el", "la", "los", "las", "un", "una", "unos", "unas", "mi", "mis"],
         ),
     }
@@ -114,6 +118,17 @@ class PromptTexts(Strict):
         "Read their notes and, if the plan depends on it, the weather. Say what matters today in a few plain lines: "
         "what is due or open, and what the weather changes. If the notes say nothing about today, say that and stop. "
         "Do not invent plans, and do not offer to do anything: you can only read, and this card is a single screen."
+    )
+    live_app: str = (
+        "Nobody is waiting on this turn. You keep a small app on the person's phone up to date, and this is one refresh of it. "
+        "The app is called {name}, and what the person asked it to show, in their words, is: {instruction}\n"
+        "Today is {date} and the time is {time}. Find what it needs with your tools (their notes, the weather, the web) and "
+        "answer with exactly two fenced openui-lang blocks and no other words. The first is the app's screen, `root = Reply([...])`, "
+        "with no greeting and no question: the figures and items that answer the instruction, the main one first. The second is its "
+        "widget, a tiny screen for the home screen: `root = Reply([...])` holding one Stat with the one figure that matters "
+        "(label, value, a short note), and at most one more Stat after it. Write every text in the language with the code {language}. "
+        "Use only facts your tools gave you, and say where a figure comes from when it is from the web. If the tools give nothing, "
+        "the screen says so in one Text and the widget's Stat value is \"-\". Do not offer to do anything: you can only read."
     )
 
 
@@ -214,6 +229,21 @@ class Settings(Strict):
     app_entries_returned: int = Field(default=100, ge=0, description="How many of the latest entries GET /apps/{id} sends along with the figures.")
     app_chart_days: int = Field(default=7, ge=2, le=31, description="How many days the charts of an app show.")
     app_offers_remembered: int = Field(default=200, ge=0, description="How many turned-down offers are remembered. The oldest go first.")
+    app_weather_refresh_minutes: float = Field(default=30, ge=1, description="How old the weather app's forecast may be before it is read again.")
+    app_weather_rain_percent: float = Field(default=50, ge=0, le=100, description="From this chance of rain on, the weather app says it will probably rain and marks the day.")
+    app_weather_hour_step: int = Field(default=3, ge=1, le=12, description="The weather app's line of the day shows one temperature every this many hours.")
+    app_live_agent: str = Field(default="general", description="The agent that makes a live screen. The person's own version of it is used, with its autonomy.")
+    app_live_tools: list[str] = Field(
+        default_factory=lambda: ["notes_list", "notes_read", "notes_search", "weather_forecast", "web_search"],
+        description="The only tools a live screen's run may use, and only if the agent has them, they do not write and the agent allows them without asking.",
+    )
+    app_live_max_rounds: int = Field(default=4, ge=0, description="How many times a live screen's run may ask for tools before it has to answer.")
+    app_live_timeout_seconds: float = Field(default=120.0, gt=0, description="How long a live screen's run may take in all.")
+    app_live_retry_seconds: float = Field(default=300.0, ge=0, description="After a refresh fails, how long opening the app shows the last screen before it tries again. A forced refresh tries at once.")
+    app_refresh_min_seconds: float = Field(default=30.0, ge=0, description="The least time between two forced refreshes of one app (POST /apps/{id}/refresh). 0 means no limit.")
+    app_refresh_schedule: bool = Field(default=True, description="Whether the server refreshes live apps by itself when they are due, only the cheap ones (the weather: no model call).")
+    app_live_schedule: bool = Field(default=False, description="Whether that schedule also makes agent screens again. Off by default because each one is a model call; they are made when the app is opened.")
+    app_schedule_minutes: float = Field(default=5.0, gt=0, description="How often the schedule looks for live apps that are due.")
 
 
 def load_settings(path: Path | None = None) -> Settings:

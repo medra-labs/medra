@@ -4,6 +4,10 @@ A template says what the person may name (its params), what the app reads and ke
 has in a note, and the screen and the widget as OpenUI Lang programs with placeholders. Nothing is made from
 nothing: the model chooses a template and fills its params, and the program is the template's own.
 
+A template is `note` (its data is lines in a note the person can read) or `live` (its data comes from a source that is
+read again on a schedule: the weather, or a screen the agent makes from an instruction). A live template has no
+entries, and its programs are filled from what the source last gave.
+
 Placeholders are `{{param.x}}` (what the person named), `{{data.x}}` (what the note says, worked out by the
 template's view), `{{text.x}}` (the app's fixed words, by language) and `{{app.id}}` / `{{app.name}}`. Every
 one is written as an OpenUI literal (a quoted string, a number, a list), so a name with quotes in it cannot break
@@ -47,6 +51,7 @@ class Param(Strict):
     options: list[str] = Field(default_factory=list, description="For a choice: the values it may take.")
     min: float | None = None
     max: float | None = None
+    required: bool = Field(default=False, description="Whether a call from the model must name it (a live screen's instruction). A client that leaves it out still gets the default.")
     allow_empty: bool = Field(default=False, description="For a text: whether the person may leave it empty on purpose. Left out, the default is used.")
     is_list: bool = Field(default=False, description="For a text: a list written with commas, semicolons or line breaks. It may be longer.")
     singular_of: str | None = Field(default=None, description='For a text: left out, it is the singular of this other param (`unit_one` of `unit`: "vaso" of "vasos").')
@@ -105,6 +110,7 @@ class Locale(Strict):
     unlocks: list[str] | None = None
     params: dict[str, str] = Field(default_factory=dict, description="A short label per param, for the question card.")
     options: dict[str, dict[str, str]] = Field(default_factory=dict, description="Per choice param, what each option means.")
+    title: str | None = Field(default=None, description="The app's name in this language, with {param} placeholders (\"Tiempo en {place}\").")
     defaults: dict[str, str] = Field(default_factory=dict, description="Per text param, the default in this language.")
     inputs: dict[str, str] = Field(default_factory=dict, description="Per input, its label.")
 
@@ -125,19 +131,31 @@ class Programs(Strict):
         return joined(value)
 
 
+class Condition(Strict):
+    """A kind of weather the screen names: the WMO codes it covers, its icon and its Hero scene. Its words are `cond_<key>` in the texts."""
+
+    key: str = Field(pattern=r"^[a-z_]+$")
+    codes: list[int]
+    icon: str
+    night_icon: str | None = Field(default=None, description="The icon at night, when it differs (a clear sky is a moon).")
+    scene: Literal["rain", "night", ""] = Field(default="", description="The Hero's scene. Left empty, a night gets the night scene.")
+
+
 class AppTemplate(Strict):
     id: str = Field(pattern=r"^[a-z][a-z0-9-]*$")
     name: str
     icon: str = Field(description="One of the contract's icons.")
     description: str = Field(description="What the app is, in one line.")
-    view: Literal["tracker", "checklist", "counter", "countdown"] = Field(description="How the note's entries become the figures the screen shows (apps/views.py).")
+    kind: Literal["note", "live"] = Field(default="note", description="note: the data is lines in a note. live: the data comes from a source read again on a schedule, and there are no entries.")
+    view: Literal["tracker", "checklist", "counter", "countdown", "weather", "live"] = Field(description="How the data becomes the figures the screen shows (apps/views.py, apps/live.py).")
     title: str = Field(description="The app's name, with {param} placeholders: it becomes the app's title and the note's name.")
     params: list[Param]
     reads: list[str] = Field(description="What the app reads, as short chips.")
     keeps: list[str] = Field(description="Where its data lives, as short chips.")
     unlocks: list[str] = Field(description="What the person gets, as short lines.")
-    entry: Entry
-    inputs: list[Input]
+    entry: Entry | None = Field(default=None, description="A note template's line format. A live template has none.")
+    inputs: list[Input] = Field(default_factory=list)
+    conditions: list[Condition] = Field(default_factory=list, description="For the weather: how a WMO code becomes words, an icon and a scene. The first one is the fallback.")
     texts: dict[str, dict[str, str]] = Field(description="The app's fixed words by language. English is required and is the fallback.")
     locales: dict[str, Locale] = Field(default_factory=dict, description="The template's own words in other languages, outside the screen.")
     screen: str
@@ -151,8 +169,19 @@ class AppTemplate(Strict):
 
     @model_validator(mode="after")
     def coherent(self) -> "AppTemplate":
-        if "en" not in self.texts or "note_intro" not in self.texts["en"]:
-            raise ValueError("a template needs its English words, with note_intro: the line after the note's title that tells a person what the note is")
+        if "en" not in self.texts:
+            raise ValueError("a template needs its English words")
+        if self.kind == "note" and (self.entry is None or "note_intro" not in self.texts["en"]):
+            raise ValueError("a note template needs an entry line and note_intro: the line after the note's title that tells a person what the note is")
+        if self.kind == "note" and self.view in ("weather", "live"):
+            raise ValueError("a note template's view reads a note: tracker, checklist, counter or countdown")
+        if self.view == "weather" and not self.conditions:
+            raise ValueError("the weather needs its conditions")
+        if self.kind == "live" and (self.entry is not None or self.inputs or self.view not in ("weather", "live")):
+            raise ValueError("a live template has no entries and no inputs, and its view is weather or live")
+        for condition in self.conditions:
+            if f"cond_{condition.key}" not in self.texts["en"]:
+                raise ValueError(f"the condition {condition.key} has no English words (cond_{condition.key})")
         names = {p.name for p in self.params}
         if len(names) != len(self.params):
             raise ValueError("two params have the same name")
@@ -169,6 +198,8 @@ class AppTemplate(Strict):
                 raise ValueError(f"{lang} has words English does not")
         choices = {p.name: set(p.options) for p in self.params if p.kind == "choice"}
         for lang, locale in self.locales.items():
+            if locale.title and not set(PIECE.findall(locale.title)) <= names:
+                raise ValueError(f"the {lang} title names a param that does not exist")
             if set(locale.params) - names or set(locale.defaults) - names or set(locale.inputs) - {i.name for i in self.inputs}:
                 raise ValueError(f"the {lang} words name a param or an input that does not exist")
             for name, labels in locale.options.items():
@@ -217,7 +248,7 @@ class AppTemplate(Strict):
         parts = []
         for p in self.params:
             kind = p.kind if p.kind != "choice" else "one of " + ", ".join(f"{o} = {p.option_labels[o]}" if o in p.option_labels else o for o in p.options)
-            parts.append(f"{p.name} ({kind}{'; ' + p.hint if p.hint else ''})")
+            parts.append(f"{p.name} ({kind}{', required' if p.required else ''}{'; ' + p.hint if p.hint else ''})")
         return f"{self.id}: {self.description.rstrip('.')}. Params: {'; '.join(parts)}."
 
     def listing(self, lang: str = "en") -> dict[str, object]:
@@ -293,6 +324,8 @@ def resolve_params(
     for param in template.params:
         value = given.get(param.name)
         blank = value is None or (isinstance(value, str) and not value.strip())
+        if strict and blank and param.required:
+            raise AppError(f"the {template.id} template needs {param.name} ({param.label}): {param.hint or 'name it'}")
         if param.kind == "number":
             number = float(param.default) if blank else number_of(value)
             if number is None:
@@ -337,8 +370,9 @@ def resolve_params(
     return {name: out[name] for name in known}
 
 
-def title_of(template: AppTemplate, params: dict[str, str | float]) -> str:
-    title = PIECE.sub(lambda m: str(params[m.group(1)]), template.title).strip() or template.name
+def title_of(template: AppTemplate, params: dict[str, str | float], lang: str = "en") -> str:
+    pattern = template.locale(lang).title or template.title
+    title = PIECE.sub(lambda m: str(params[m.group(1)]), pattern).strip() or template.name
     return title[:1].upper() + title[1:]
 
 

@@ -1,0 +1,190 @@
+"""Live apps: their data comes from a source read again on a schedule, not from a note.
+
+Two sources ship. The weather reads the forecast (no model call), and the app's screen is the template's own program
+filled with it. A live screen runs the agent named in `app_live_agent`, with only the tools that read and that the
+agent allows without asking (the day card's machinery, `proactive.quiet_turn`), and keeps the screen and the widget it
+wrote once the reader has passed them. Each app keeps its last good result, with the time it was made, in
+`apps_dir/live/<id>.json`. A try that fails keeps that result and records when it failed, so the person sees the
+last screen and when it was made, never an empty page.
+
+Opening an app (GET /apps/{id}) makes a new result when the last one is older than the app's interval; a forced
+refresh makes one now. One run per app at a time, and a second request waits for the first and gets its result.
+"""
+
+import asyncio
+import logging
+import re
+from collections.abc import Callable
+from datetime import datetime
+from typing import Any
+
+from medra.apps.book import AppBook, Instance
+from medra.apps.template import AppError
+from medra.harness.loop import Check
+from medra.harness.manifest import AgentManifest
+from medra.proactive import ProactiveError, quiet_turn, read_only
+from medra.providers.base import ModelProvider
+from medra.settings import Settings
+from medra.tools.registry import ToolEntry
+from medra.tools.weather import Forecast
+
+log = logging.getLogger("medra")
+
+BLOCKS = re.compile(r"```openui-lang\n(.*?)(?:```|\Z)", re.DOTALL)
+
+
+class LiveError(Exception):
+    """A refresh that produced nothing to show. The message is safe to show; `key` names the kind (not_found, failed)."""
+
+    def __init__(self, message: str, key: str = "failed"):
+        super().__init__(message)
+        self.key = key
+
+
+def blocks_of(text: str) -> list[str]:
+    return [b.strip() for b in BLOCKS.findall(text) if b.strip()]
+
+
+def screen_and_widget(check: Check | None) -> Check:
+    """The reader for a live screen's answer: two blocks, the screen and the widget, each read by the library's reader,
+    and a widget with a Stat in it. Its faults go back to the model like a chat screen's."""
+
+    def read(text: str) -> list[str]:
+        blocks = blocks_of(text)
+        faults = []
+        if len(blocks) < 2:
+            faults.append(f"the answer has {len(blocks)} openui-lang blocks and needs two: the screen first, then the widget")
+        if blocks[1:2] and "Stat(" not in blocks[1]:
+            faults.append("widget: it needs one Stat with the figure that matters")
+        if check:
+            for name, block in zip(("screen", "widget"), blocks[:2], strict=False):
+                faults += [f"{name}: {f}" for f in check(f"```openui-lang\n{block}\n```")]
+        return faults
+
+    return read
+
+
+async def make_live_screen(
+    settings: Settings,
+    agent: AgentManifest,
+    provider: ModelProvider,
+    tools: dict[str, ToolEntry],
+    check: Check | None,
+    app: Instance,
+    now: datetime,
+) -> dict[str, Any]:
+    """One run of the agent for a live screen: `{screen, widget, tools_used}`, or LiveError."""
+    instruction = str(app.params.get("instruction") or "").strip() or app.name
+    message = settings.prompts.live_app.format(name=app.name, instruction=instruction, date=now.date().isoformat(), time=now.strftime("%H:%M"), language=app.lang)
+    allowed = read_only(agent, settings, tools, settings.app_live_tools)
+    reader = screen_and_widget(check)
+    try:
+        text, used = await quiet_turn(settings, agent, provider, message, allowed, reader, settings.app_live_max_rounds, settings.app_live_timeout_seconds, "the screen took too long")
+    except ProactiveError as error:
+        raise LiveError(str(error)) from error
+    blocks = blocks_of(text)
+    if not blocks:
+        raise LiveError("the agent wrote no screen")
+    screen, widget = blocks[0], blocks[1] if len(blocks) > 1 else None
+    if check and check(f"```openui-lang\n{screen}\n```"):
+        raise LiveError("the screen still had faults after it was corrected")
+    if widget is not None and (("Stat(" not in widget) or (check and check(f"```openui-lang\n{widget}\n```"))):
+        widget = None  # the template's own widget stands in
+    return {"screen": screen, "widget": widget, "tools_used": used}
+
+
+class LiveApps:
+    """Makes the results of live apps, on demand and on a schedule, and keeps them in the app book."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        book: AppBook,
+        forecast: Forecast,
+        agent: Callable[[], AgentManifest | None],
+        provider_of: Callable[[AgentManifest], ModelProvider],
+        tools: dict[str, ToolEntry],
+        check: Check | None,
+    ):
+        self.settings = settings
+        self.book = book
+        self.forecast = forecast
+        self.agent = agent
+        self.provider_of = provider_of
+        self.tools = tools
+        self.check = check
+        self.locks: dict[str, asyncio.Lock] = {}
+
+    async def get(self, app_id: str) -> dict[str, Any]:
+        """The app as GET /apps/{id} sends it, with a new result first when a live app's is missing or old."""
+        app = self.book.instance(app_id)
+        if self.book.is_live(app) and app.state == "active" and self.book.due(app):
+            await self.refresh(app_id)
+        return self.book.get(app_id)
+
+    async def refresh(self, app_id: str, force: bool = False) -> dict[str, Any]:
+        """A new result for a live app, unless [force] is off and another request made one while this one waited."""
+        app = self.book.instance(app_id)
+        if not self.book.is_live(app):
+            return self.book.get(app_id)
+        lock = self.locks.setdefault(app_id, asyncio.Lock())
+        async with lock:
+            app = self.book.instance(app_id)
+            if force or self.book.due(app):
+                await self._make(app)
+        return self.book.get(app_id)
+
+    async def _make(self, app: Instance) -> None:
+        previous = self.book.snapshot(app.id) or {}
+        now = self.book.now()
+        try:
+            made = await self._weather(app) if self.book.template(app.template).view == "weather" else await self._screen(app, now)
+        except LiveError as error:
+            self._failed(app, previous, now, str(error), error.key)
+            return
+        except Exception as error:  # a source that fails keeps the last result; the cause goes to the log
+            log.exception("refreshing the app %s failed", app.id)
+            self._failed(app, previous, now, type(error).__name__, "failed")
+            return
+        self.book.save_snapshot(app.id, {"made_at": self.book.now().isoformat(timespec="seconds"), **made})
+
+    def _failed(self, app: Instance, previous: dict[str, Any], now: datetime, error: str, key: str) -> None:
+        log.warning("the app %s could not be refreshed: %s", app.id, error)
+        self.book.save_snapshot(app.id, {**previous, "failed_at": now.isoformat(timespec="seconds"), "error": error, "error_key": key})
+
+    async def _weather(self, app: Instance) -> dict[str, Any]:
+        place = str(app.params.get("place") or "")
+        found = await self.forecast(place, str(app.params.get("units") or "celsius"))
+        if found is None:
+            raise LiveError(f"no place called {place}", "not_found")
+        return {"forecast": found}
+
+    async def _screen(self, app: Instance, now: datetime) -> dict[str, Any]:
+        agent = self.agent()
+        if agent is None:
+            raise LiveError(f"there is no agent called {self.settings.app_live_agent}")
+        return await make_live_screen(self.settings, agent, self.provider_of(agent), self.tools, self.check, app, now)
+
+    async def refresh_due(self) -> list[str]:
+        """What the schedule does: makes again the live apps that are due, only the weather unless `app_live_schedule` is on."""
+        done = []
+        for app in self.book.live_apps():
+            cheap = self.book.template(app.template).view == "weather"
+            if app.state != "active" or not (cheap or self.settings.app_live_schedule) or not self.book.due(app):
+                continue
+            try:
+                await self.refresh(app.id)
+                done.append(app.id)
+            except AppError:
+                continue
+        return done
+
+
+async def run_live_schedule(settings: Settings, live: LiveApps, sleep: Callable[[float], Any] = asyncio.sleep) -> None:
+    """Every `app_schedule_minutes`, the live apps that are due are made again. A failure is logged and tried next time."""
+    while True:
+        await sleep(settings.app_schedule_minutes * 60)
+        try:
+            await live.refresh_due()
+        except Exception:
+            log.exception("the live apps schedule failed")
