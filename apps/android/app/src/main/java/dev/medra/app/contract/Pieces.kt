@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonClassDiscriminator
 // The catalogue of pieces, as in packages/contract/src/pieces.ts. A page is a tree of these.
 // Parsing is strict on purpose: a field the contract adds and this file lacks must fail the contract test,
 // not be dropped without a sound. Icons, apps and photos stay names here, and the client maps them to files.
+// An `image` is an https link to a picture on the web. Where both exist, `image` wins and `photo` is what shows while it loads or if it fails.
 
 @Serializable
 enum class Tone {
@@ -53,6 +54,7 @@ data class CarouselItem(
   val meta: String? = null,
   val icon: String? = null,
   val photo: String? = null,
+  val image: String? = null,
   val selected: Boolean? = null,
   val to: Int? = null,
 )
@@ -121,6 +123,7 @@ sealed interface Piece {
     val app: String? = null,
     val icon: String? = null,
     val photo: String? = null,
+    val image: String? = null,
   ) : Piece
 
   @Serializable @SerialName("callout") data class Callout(override val id: String? = null, val title: String, val text: String? = null, val tone: Tone? = null, val app: String? = null) : Piece
@@ -188,7 +191,7 @@ sealed interface Piece {
 
   @Serializable
   @SerialName("photo")
-  data class Photo(override val id: String? = null, val name: String, val alt: String? = null, val ratio: Ratio? = null, val title: String? = null, val sub: String? = null) : Piece
+  data class Photo(override val id: String? = null, val name: String? = null, val image: String? = null, val alt: String? = null, val ratio: Ratio? = null, val title: String? = null, val sub: String? = null) : Piece
 
   @Serializable @SerialName("meter") data class Meter(override val id: String? = null, val rows: List<MeterRow>) : Piece
 

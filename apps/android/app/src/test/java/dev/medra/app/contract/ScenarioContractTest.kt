@@ -34,6 +34,28 @@ class ScenarioContractTest {
   }
 
   @Test
+  fun aPageWithImagesParsesAndKeepsTheLinksNextToThePhotos() {
+    val page = Contract.json.decodeFromString(Page.serializer(), File("../../../packages/contract/fixtures/images.json").readText())
+    val photos = page.blocks.filterIsInstance<Piece.Photo>()
+    assertEquals(null, photos[0].name)
+    assertEquals("https://upload.wikimedia.org/wikipedia/commons/a/a9/Example.jpg", photos[0].image)
+    assertEquals("glove1", photos[1].name)
+    val row = page.blocks.filterIsInstance<Piece.Row>().single()
+    assertEquals("glove1", row.photo)
+    assertEquals("https://example.com/gloves-small.jpg", row.image)
+    val items = page.blocks.filterIsInstance<Piece.Carousel>().single().items
+    assertEquals(listOf("https://example.com/one.jpg", "https://example.com/two.jpg"), items.map { it.image })
+    assertEquals(null, items[0].photo)
+  }
+
+  @Test
+  fun anOldPhotoByNameStillParses() {
+    val piece = Contract.json.decodeFromString(Piece.serializer(), """{"type":"photo","name":"glove1"}""") as Piece.Photo
+    assertEquals("glove1", piece.name)
+    assertEquals(null, piece.image)
+  }
+
+  @Test
   fun everyJumpPointsAtAStep() {
     files.forEach { f ->
       val s = Contract.parse(f.readText())
