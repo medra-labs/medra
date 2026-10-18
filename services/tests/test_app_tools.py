@@ -180,6 +180,18 @@ async def test_a_widget_is_made_only_when_asked(tmp_path):
     assert {r["id"]: r["widget"] for r in book.listing()} == {"leer": False, "correr": True}
 
 
+@pytest.mark.anyio
+async def test_asking_for_a_widget_of_an_app_they_have_turns_its_widget_on_and_makes_nothing_new(tmp_path):
+    _, book, tools = tools_for(tmp_path)
+    book.create("counter", {"what": "Leer"})
+    told = await tools["app_make"].run({"template": "counter", "params": {"what": "leer"}, "widget": True, "language": "es"})
+    assert "widget is on now" in told and "Add widget to home" in told
+    assert [(r["id"], r["widget"]) for r in book.listing()] == [("leer", True)]
+    assert book.get("leer")["widget_program"]  # the phone can draw it now
+    # Made with its widget, the answer tells the model where the person adds it.
+    assert "Add widget to home" in await tools["app_make"].run({"template": "counter", "params": {"what": "Correr"}, "widget": True, "language": "es"})
+
+
 def test_the_offer_event_travels_in_the_stream_in_the_same_shape_as_a_question(tmp_path):
     cfg = settings(tmp_path)
     provider = Scripted(call("app_offer", template="checklist", params={"what": "Compra", "items": "leche, pan"}, why="Apuntas la compra a menudo.", language="es"), "Mira esto.")

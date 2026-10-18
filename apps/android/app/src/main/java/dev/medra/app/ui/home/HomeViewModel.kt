@@ -32,6 +32,8 @@ class HomeViewModel(
   private val ownScope: CoroutineScope? = null,
   /** The Medra apps the backend has, or null when it cannot be reached. Without it the home holds installed apps only. */
   private val minis: (suspend () -> List<MedraApp>?)? = null,
+  /** The widgets the home hosts: which ids the system still knows, and giving one back when it leaves the home. */
+  private val widgets: HostedWidgets = NoHostedWidgets,
 ) : ViewModel() {
   private val scope: CoroutineScope get() = ownScope ?: viewModelScope
 
@@ -66,7 +68,8 @@ class HomeViewModel(
       try {
         val now = withContext(io) { apps.launchable() }
         val saved = layout ?: withContext(io) { store.load() }
-        val next = if (saved == null) firstRun(now, settings) else reconcile(saved, now, capacity, miniList)
+        val alive = withContext(io) { widgets.alive() }
+        val next = if (saved == null) firstRun(now, settings) else reconcile(saved.copy(columns = settings.appColumns), now, capacity, miniList, alive)
         installed = now
         update(next, save = next != saved)
         refreshMinis()
@@ -88,12 +91,14 @@ class HomeViewModel(
       val fetched = withContext(io) { runCatching { source() }.getOrNull() } ?: return@launch
       miniList = fetched
       val l = layout ?: return@launch
-      val next = reconcile(l, installed, capacity, fetched)
+      val next = reconcile(l, installed, capacity, fetched, withContext(io) { widgets.alive() })
       if (next != l) update(next) else publish()
     }
   }
 
   private fun update(next: HomeLayout, save: Boolean = true) {
+    // A widget that left the home gives its id back to the system, which stops drawing it.
+    layout?.widgetsGoneIn(next)?.forEach { runCatching { widgets.release(it.widgetId) } }
     layout = next
     publish()
     if (save) scope.launch { withContext(io) { runCatching { store.save(next) } } }
@@ -155,7 +160,28 @@ class HomeViewModel(
   /** Takes a Medra app off the home. The app stays, in Agents & apps. */
   fun removeMiniApp(app: String) = removeFromHome(miniHomeId(app))
 
+  /** Puts a widget the system has bound on the home, and shows the page it landed on. */
+  fun addWidget(widget: HomeItem.Widget) {
+    change { addWidget(widget, capacity) }
+    layout?.pageOf(widget.id)?.takeIf { it >= 0 }?.let { reveals.trySend(it + 1) }
+  }
+
   fun isMiniOnHome(app: String): Boolean = isOnHome(miniHomeId(app))
+}
+
+/** The widgets the home hosts, as the system knows them. */
+interface HostedWidgets {
+  /** The ids the system still has for the home, or null when it cannot tell (nothing is taken off then). */
+  fun alive(): Set<Int>?
+
+  /** Gives an id back: the widget is no longer drawn anywhere. */
+  fun release(widgetId: Int)
+}
+
+object NoHostedWidgets : HostedWidgets {
+  override fun alive(): Set<Int>? = null
+
+  override fun release(widgetId: Int) = Unit
 }
 
 /** What the home draws for each Medra app on it: its name and icon as kept, and whether the backend says it is paused. */

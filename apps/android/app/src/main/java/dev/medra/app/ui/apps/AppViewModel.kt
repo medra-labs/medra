@@ -11,6 +11,7 @@ import dev.medra.app.data.MedraAppsClient
 import dev.medra.app.data.OpenUiMapper
 import dev.medra.app.data.OpenUiScreen
 import dev.medra.app.data.OpenUiSessions
+import dev.medra.app.widgets.WidgetSync
 import dev.openui.lang.Library
 import dev.openui.lang.Session
 import kotlinx.coroutines.Deferred
@@ -103,6 +104,8 @@ class AppViewModel(
           show(outcome.detail, fresh = true)
           _state.update { it.copy(logging = false, notice = AppNotice(context.getString(R.string.app_logged))) }
           AppChanges.tell(AppChange(outcome.detail, id))
+          // A widget that shows this app draws the new figures now, from this answer, without waiting for its refresh.
+          runCatching { WidgetSync.push(context, outcome.detail) }
         }
         is EntryOutcome.Refused -> _state.update { it.copy(logging = false, notice = AppNotice(context.getString(if (outcome.paused) R.string.app_paused_refuses else R.string.app_not_logged), error = true)) }
         EntryOutcome.Unreachable -> _state.update { it.copy(logging = false, notice = AppNotice(context.getString(R.string.app_unreachable), error = true)) }
@@ -118,6 +121,7 @@ class AppViewModel(
       if (detail != null) {
         show(detail, fresh = false)
         AppChanges.tell(AppChange(detail, id))
+        runCatching { WidgetSync.push(context, detail) }
       }
       _state.update { it.copy(notice = if (ok) AppNotice(context.getString(if (paused) R.string.app_paused_notice else R.string.app_resumed_notice)) else AppNotice(context.getString(R.string.app_unreachable), error = true)) }
     }

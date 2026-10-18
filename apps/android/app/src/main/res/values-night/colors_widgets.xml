@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget previews in the system's widget picker: Medra's tokens, dark. -->
+<resources>
+    <color name="widget_surface">#FF141619</color>
+    <color name="widget_tray">#FF1C1F23</color>
+    <color name="widget_ink">#FFF2F3F5</color>
+    <color name="widget_ink_secondary">#FFA3A9B1</color>
+    <color name="widget_ring">#FFC9B04B</color>
+</resources>

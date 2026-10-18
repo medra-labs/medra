@@ -7,8 +7,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * Something on a page of the home: an installed app, or an app an agent made (a mini-app). A widget is another case here
- * later (with its own `@SerialName`), so a page holds items, not apps, and nothing that places or moves them has to change.
+ * Something on a page of the home: an installed app, an app an agent made (a mini-app), or a widget. A page holds items,
+ * not apps, so nothing that places or moves them has to know which kind it is; only the packing knows a widget is bigger.
  */
 @Serializable
 sealed interface HomeItem {
@@ -29,32 +29,104 @@ sealed interface HomeItem {
   data class MiniApp(val app: String, val name: String = "", val icon: String = "layout-grid") : HomeItem {
     override val id: String get() = miniHomeId(app)
   }
+
+  /**
+   * A widget the home hosts, by the id the system gave it, from [provider] (a flattened component name). It takes
+   * [columns] by [rows] places of the grid. [app] is the Medra app it shows, when it is one of Medra's app widgets.
+   */
+  @Serializable
+  @SerialName("widget")
+  data class Widget(val widgetId: Int, val provider: String, val columns: Int = 4, val rows: Int = 1, val app: String? = null) : HomeItem {
+    override val id: String get() = widgetHomeId(widgetId)
+  }
 }
 
 private const val MINI_PREFIX = "medra:"
+private const val WIDGET_PREFIX = "widget:"
 
 /** The id a Medra app has on the home, apart from any package name (which never has a colon). */
 fun miniHomeId(app: String): String = MINI_PREFIX + app
 
 fun isMiniHomeId(id: String): Boolean = id.startsWith(MINI_PREFIX)
 
+fun widgetHomeId(widgetId: Int): String = WIDGET_PREFIX + widgetId
+
+fun isWidgetHomeId(id: String): Boolean = id.startsWith(WIDGET_PREFIX)
+
 fun HomeLayout.miniApps(): List<HomeItem.MiniApp> = pages.flatten().filterIsInstance<HomeItem.MiniApp>()
+
+fun HomeLayout.widgets(): List<HomeItem.Widget> = pages.flatten().filterIsInstance<HomeItem.Widget>()
 
 /**
  * Where the person put things. The first page of the screen is Medra's Today page and is not here: [pages] are the pages
  * of apps after it, so the number of pages follows what was placed. [known] is every app the home has already seen, so one
- * the person took off the home does not come back by itself, while one installed later is new and does.
+ * the person took off the home does not come back by itself, while one installed later is new and does. [columns] is how
+ * wide the grid of a page is, which a widget needs to know where it fits; the home keeps it in line with its settings.
  */
 @Serializable
 data class HomeLayout(
   val pages: List<List<HomeItem>> = emptyList(),
   val dock: List<String> = emptyList(),
   val known: Set<String> = emptySet(),
+  val columns: Int = 4,
 )
 
 fun HomeLayout.placed(): Set<String> = pages.flatten().mapTo(HashSet()) { it.id } + dock
 
 fun HomeLayout.pageOf(id: String): Int = pages.indexOfFirst { page -> page.any { it.id == id } }
+
+/** Where an item sits on its page: its first place ([row], [col]) and how many places it takes across and down. */
+data class Cell(val row: Int, val col: Int, val width: Int = 1, val height: Int = 1)
+
+/** How many places an item takes, never more than the grid has. */
+fun spanOf(item: HomeItem, columns: Int, rows: Int): Pair<Int, Int> =
+  if (item is HomeItem.Widget) item.columns.coerceIn(1, columns.coerceAtLeast(1)) to item.rows.coerceIn(1, rows.coerceAtLeast(1)) else 1 to 1
+
+/**
+ * Lays a page's items on a grid of [columns] by [rows], in order: each takes the first place from where the one before it
+ * started that has room for it, so a widget never jumps ahead of what came before it and an app after a widget fills the
+ * places beside it. An item that finds no room gets null, and the rest after it too (they go to the next page).
+ */
+fun pack(items: List<HomeItem>, columns: Int, rows: Int): List<Cell?> {
+  val cols = columns.coerceAtLeast(1)
+  val rws = rows.coerceAtLeast(1)
+  val taken = Array(rws) { BooleanArray(cols) }
+  val out = ArrayList<Cell?>(items.size)
+  var cursor = 0
+  var full = false
+  for (item in items) {
+    if (full) { out.add(null); continue }
+    val (w, h) = spanOf(item, cols, rws)
+    var found: Cell? = null
+    var at = cursor
+    while (at < cols * rws) {
+      val r = at / cols
+      val c = at % cols
+      if (c + w <= cols && r + h <= rws && (r until r + h).all { rr -> (c until c + w).none { taken[rr][it] } }) { found = Cell(r, c, w, h); break }
+      at++
+    }
+    if (found == null) { full = true; out.add(null); continue }
+    for (rr in found.row until found.row + h) for (cc in found.col until found.col + w) taken[rr][cc] = true
+    cursor = found.row * cols + found.col + 1
+    out.add(found)
+  }
+  return out
+}
+
+/** How many of a page's first items fit on it. With apps only that is the capacity; widgets take more places. */
+fun fitting(items: List<HomeItem>, capacity: Int, columns: Int): Int {
+  if (items.none { it is HomeItem.Widget }) return minOf(items.size, capacity)
+  val cols = columns.coerceIn(1, capacity.coerceAtLeast(1))
+  val cells = pack(items, cols, (capacity / cols).coerceAtLeast(1))
+  // An item bigger than an empty page still has a page of its own, so nothing spills forever.
+  return cells.indexOfFirst { it == null }.let { if (it < 0) items.size else it.coerceAtLeast(1) }
+}
+
+/**
+ * Which place in a page's order the finger is over: the number of [cells] (the others on the page) that start before the
+ * place at [row], [col]. With apps only it is the place's own number, as before widgets.
+ */
+fun indexAt(cells: List<Cell>, row: Int, col: Int, columns: Int): Int = cells.count { it.row * columns + it.col < row * columns + col }
 
 /**
  * Sets the layout right: an app twice keeps its first place, a page over [capacity] pushes its last items onto the head
@@ -68,8 +140,9 @@ fun HomeLayout.normalized(capacity: Int, dropEmpty: Boolean = true): HomeLayout 
   val pages = pages.map { page -> page.filter { seen.add(it.id) }.toMutableList() }.toMutableList()
   var i = 0
   while (i < pages.size) {
-    if (pages[i].size > cap) {
-      val spill = pages[i].subList(cap, pages[i].size).toList()
+    val fit = fitting(pages[i], cap, columns)
+    if (pages[i].size > fit) {
+      val spill = pages[i].subList(fit, pages[i].size).toList()
       repeat(spill.size) { pages[i].removeAt(pages[i].lastIndex) }
       if (i + 1 == pages.size) pages.add(mutableListOf())
       pages[i + 1].addAll(0, spill)
@@ -86,7 +159,7 @@ fun firstRun(installed: List<AppEntry>, settings: HomeSettings): HomeLayout {
   if (!settings.fillOnFirstRun) return HomeLayout(known = known)
   val dock = sorted.take(settings.dockSize.coerceAtLeast(0)).map { it.packageName }
   val rest = sorted.drop(dock.size).map { HomeItem.App(it.packageName) }
-  return HomeLayout(pages = rest.chunked(settings.pageCapacity), dock = dock, known = known).normalized(settings.pageCapacity)
+  return HomeLayout(pages = rest.chunked(settings.pageCapacity), dock = dock, known = known, columns = settings.appColumns).normalized(settings.pageCapacity)
 }
 
 /**
@@ -95,13 +168,15 @@ fun firstRun(installed: List<AppEntry>, settings: HomeSettings): HomeLayout {
  * apps the backend has: one that was deleted leaves, and the others take its latest name and icon. Null (the backend was
  * not reached) keeps every Medra app as it is.
  */
-fun reconcile(layout: HomeLayout, installed: List<AppEntry>, capacity: Int, minis: List<MedraApp>? = null): HomeLayout {
+fun reconcile(layout: HomeLayout, installed: List<AppEntry>, capacity: Int, minis: List<MedraApp>? = null, widgets: Set<Int>? = null): HomeLayout {
   val present = installed.mapTo(LinkedHashSet()) { it.packageName }
   val byId = minis?.associateBy { it.id }
   fun keep(item: HomeItem): HomeItem? =
     when (item) {
       is HomeItem.App -> item.takeIf { it.id in present }
       is HomeItem.MiniApp -> if (byId == null) item else byId[item.app]?.let { item.copy(name = it.name, icon = it.icon) }
+      // A widget the system no longer knows (its app went, or it was deleted) leaves, and so does one of a Medra app that is gone.
+      is HomeItem.Widget -> item.takeIf { (widgets == null || it.widgetId in widgets) && (it.app == null || byId == null || it.app in byId) }
     }
   var out = layout.copy(
     pages = layout.pages.map { page -> page.mapNotNull(::keep) },
@@ -118,10 +193,19 @@ fun HomeLayout.addToHome(id: String, capacity: Int): HomeLayout = if (id in plac
 /** Puts a Medra app on the home, like an installed one, at the end of the last page that has room. */
 fun HomeLayout.addMiniApp(app: MedraApp, capacity: Int): HomeLayout = addItem(HomeItem.MiniApp(app.id, app.name, app.icon), capacity)
 
+/** Puts a widget on the home, at the end of the last page that has room for it, or on a new page. */
+fun HomeLayout.addWidget(widget: HomeItem.Widget, capacity: Int): HomeLayout = addItem(widget, capacity)
+
+/** The widget items that are no longer on the home after a change, so their ids can be given back to the system. */
+fun HomeLayout.widgetsGoneIn(next: HomeLayout): List<HomeItem.Widget> {
+  val kept = next.widgets().mapTo(HashSet()) { it.widgetId }
+  return widgets().filter { it.widgetId !in kept }
+}
+
 private fun HomeLayout.addItem(item: HomeItem, capacity: Int): HomeLayout {
   if (item.id in placed()) return this
   val last = pages.lastOrNull()
-  val next = if (last != null && last.size < capacity) pages.dropLast(1) + listOf(last + item) else pages + listOf(listOf(item))
+  val next = if (last != null && fitting(last + item, capacity, columns) == last.size + 1) pages.dropLast(1) + listOf(last + item) else pages + listOf(listOf(item))
   return copy(pages = next).normalized(capacity)
 }
 
@@ -160,7 +244,7 @@ fun HomeLayout.shift(id: String, delta: Int, capacity: Int): HomeLayout {
 /** Puts an app in the dock, if it has room. */
 fun HomeLayout.toDock(id: String, dockSize: Int, capacity: Int): HomeLayout {
   // The dock holds installed apps only: it keeps their package names, with nothing to draw a Medra app by.
-  if (id in dock || dock.size >= dockSize || isMiniHomeId(id)) return this
+  if (id in dock || dock.size >= dockSize || isMiniHomeId(id) || isWidgetHomeId(id)) return this
   return copy(pages = pages.map { page -> page.filter { it.id != id } }, dock = dock + id, known = known + id).normalized(capacity)
 }
 

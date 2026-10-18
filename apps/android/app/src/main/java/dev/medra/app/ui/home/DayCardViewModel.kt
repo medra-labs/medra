@@ -11,6 +11,7 @@ import dev.medra.app.data.OpenUiMapper
 import dev.medra.app.data.OpenUiScreen
 import dev.medra.app.data.OpenUiSessions
 import dev.medra.app.settings.DayCardSettings
+import dev.medra.app.widgets.WidgetSync
 import dev.openui.lang.Library
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -79,6 +80,8 @@ class DayCardViewModel(
   private val read: suspend (String, (String) -> Unit) -> CardScreen,
   private val today: () -> LocalDate = LocalDate::now,
   private val now: () -> Long = System::currentTimeMillis,
+  /** A new card was read: the day card widget draws it too. */
+  private val onCard: suspend (DayCard, CardScreen) -> Unit = { _, _ -> },
 ) : ViewModel() {
   private val _state = MutableStateFlow(DayCardState())
   val state: StateFlow<DayCardState> = _state
@@ -147,6 +150,7 @@ class DayCardViewModel(
     val read = read(card.screen) { say(it, card) }
     tap = read.tap
     _state.value = DayCardState(DayCardPhase.Shown, card, read.screen, fresh = fresh)
+    runCatching { onCard(card, read) }
   }
 
   /** A piece of the card said something: that is the person's next message, in a conversation that opens for it. */
@@ -169,7 +173,7 @@ class DayCardViewModel(
         val lib = library ?: withContext(Dispatchers.IO) { Library.parse(context.assets.open("openui/library.json").bufferedReader().use { it.readText() }) }.also { library = it }
         readCard(lib, text, send)
       }
-      return DayCardViewModel(DayCardClient(card = settings), settings, read)
+      return DayCardViewModel(DayCardClient(card = settings), settings, read, onCard = { card, read -> WidgetSync.pushDay(context, card, read.screen.piece) })
     }
 
     /** Reads the card's screen once, to the end: it arrives whole. */

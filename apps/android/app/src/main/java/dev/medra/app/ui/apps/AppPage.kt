@@ -58,7 +58,7 @@ import dev.medra.app.ui.render.rich.EmptyState
 import kotlinx.coroutines.delay
 
 /** What the app's page can do to the home: put the app there, or take it off (the app stays). */
-class AppHomeActions(val add: (MedraApp) -> Unit, val remove: (String) -> Unit)
+class AppHomeActions(val add: (MedraApp) -> Unit, val remove: (String) -> Unit, val addWidget: ((MedraApp) -> Unit)? = null)
 
 /**
  * One app, as a full page that opens in place: its screen, drawn as the chat draws a screen, and what can be done to it.
@@ -114,9 +114,11 @@ fun MedraAppPage(id: String, reveal: () -> Float, onClose: () -> Unit, onHome: B
           )
           PopoverMenu(
             label = stringResource(R.string.more),
-            items = listOf(
+            items = listOfNotNull(
               if (onHome) MenuItem(stringResource(R.string.remove_from_home), "circle-minus") { home.remove(app.id) }
               else MenuItem(stringResource(R.string.add_to_home), "house-plus") { home.add(app) },
+              // Its widget: on Medra's home when Medra is the home screen, or pinned by the launcher otherwise.
+              home.addWidget?.let { add -> MenuItem(stringResource(R.string.add_widget_to_home), "layout-dashboard") { add(app) } },
               if (app.paused) MenuItem(stringResource(R.string.resume), "play") { viewModel.setPaused(false) }
               else MenuItem(stringResource(R.string.pause), "pause") { viewModel.setPaused(true) },
             ),

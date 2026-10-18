@@ -142,6 +142,8 @@ fun HomeScreen(
   dayCardPlace: DayCardPlace = DayCardPlace.UnderGreeting,
   /** The Medra apps the person has, for the edit mode to put on the home the ones that are not there yet. */
   minis: List<MedraApp> = emptyList(),
+  /** The widgets the edit mode's Add menu offers: Medra's own first, then a way to the other apps' widgets. */
+  widgetOffers: List<WidgetOffer> = emptyList(),
 ) {
   val cols = settings.appColumns.coerceAtLeast(1)
   val rows = settings.pageRows.coerceAtLeast(1)
@@ -163,7 +165,7 @@ fun HomeScreen(
       if (d == null || d.page < 0) layout else layout.move(d.app.packageName, d.page, d.index, cap, dropEmpty = false)
     }
   }
-  val appPages = shown.pages.map { page -> page.mapNotNull { model.entries[it.id] } }
+  val appPages = shown.pages.map { page -> page.mapNotNull { item -> if (item is HomeItem.Widget) PageThing.Hosted(item) else model.entries[item.id]?.let { PageThing.Icon(it) } } }
   // While editing there is always one empty page after the last, to drop an icon on to start a new one.
   val pageCount = 1 + appPages.size + if (editing) 1 else 0
   val count by rememberUpdatedState(pageCount)
@@ -176,9 +178,11 @@ fun HomeScreen(
     val b = host.bounds[page] ?: return
     val local = d.pointer + host.rootPos - b.origin
     val ap = page - 1
-    val others = latestLayout.pages.getOrNull(ap)?.count { it.id != d.app.packageName } ?: 0
+    val others = latestLayout.pages.getOrNull(ap)?.filter { it.id != d.app.packageName }.orEmpty()
     d.page = ap
-    d.index = slotAt(local.x, local.y, b.width, b.rowPx, cols, rows, others)
+    // With widgets on the page, a place is counted by the items that start before it, not by its number.
+    val slot = slotAt(local.x, local.y, b.width, b.rowPx, cols, rows, cols * rows)
+    d.index = indexAt(pack(others, cols, rows).filterNotNull(), slot / cols, slot % cols, cols).coerceIn(0, others.size)
   }
 
   fun drop(d: Drag) {
@@ -271,6 +275,11 @@ fun HomeScreen(
             drag = Drag(app).also { it.pointer = host.last }
           },
           onEnterEdit = { actions.onSelect(null); actions.onEditing(true) },
+          onWidgetHeld = { id ->
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            actions.onEditing(true)
+            actions.onSelect(id)
+          },
         )
       }
     }
@@ -281,9 +290,11 @@ fun HomeScreen(
       val sel = selected?.let { model.entries[it] }
       EditBar(
         selected = sel,
+        selectedWidget = selected?.let { id -> layout.widgets().firstOrNull { it.id == id } },
         inDock = sel != null && sel.packageName in layout.dock,
         dockFull = layout.dock.size >= settings.dockSize,
         addable = minis.filter { miniHomeId(it.id) !in layout.placed() },
+        widgetOffers = widgetOffers,
         actions = actions,
         modifier = Modifier.align(Alignment.TopCenter).padding(horizontal = 16.dp, vertical = 8.dp),
       )
@@ -358,7 +369,7 @@ private fun TodayPage(
 @Composable
 private fun AppPage(
   index: Int,
-  apps: List<AppEntry>,
+  apps: List<PageThing>,
   env: PageEnv,
   host: DragHost,
   wipe: ScreenWipe,
@@ -368,6 +379,7 @@ private fun AppPage(
   wobble: State<Float>?,
   onLongPress: (AppEntry) -> Unit,
   onEnterEdit: () -> Unit,
+  onWidgetHeld: (String) -> Unit,
 ) {
   val settings = env.settings
   val cols = settings.appColumns.coerceAtLeast(1)
@@ -383,9 +395,15 @@ private fun AppPage(
     val rowPx = with(density) { rowH.toPx() }
     // Where the places are, for the drag to know which one the finger is over.
     Box(Modifier.fillMaxSize().onGloballyPositioned { host.bounds[index] = GridBounds(it.positionInRoot(), it.size.width.toFloat(), rowPx) })
-    apps.forEachIndexed { slot, app ->
-      key(app.packageName) {
-        AppCell(app, slot, cols, cellW, rowH, env, editing, selected == app.packageName, dragId == app.packageName, wobble, onLongPress)
+    // Apps take one place each and a widget its span, laid in order (see pack).
+    val cells = remember(apps, cols, rows) { pack(apps.map { it.item }, cols, rows) }
+    apps.forEachIndexed { i, thing ->
+      val cell = cells.getOrNull(i) ?: return@forEachIndexed
+      key(thing.id) {
+        when (thing) {
+          is PageThing.Icon -> AppCell(thing.app, cell, cellW, rowH, env, editing, selected == thing.id, dragId == thing.id, wobble, onLongPress)
+          is PageThing.Hosted -> HostedWidgetCell(thing.widget, cell, cellW, rowH, editing, selected == thing.id, env.settings.reflowMillis, onSelect = { env.actions.onSelect(thing.id) }, onHeld = { onWidgetHeld(thing.id) })
+        }
       }
     }
   }
@@ -395,8 +413,7 @@ private fun AppPage(
 @Composable
 private fun AppCell(
   app: AppEntry,
-  slot: Int,
-  cols: Int,
+  cell: Cell,
   cellW: Dp,
   rowH: Dp,
   env: PageEnv,
@@ -409,7 +426,7 @@ private fun AppCell(
   val settings = env.settings
   val motion = LocalMotion.current
   val density = LocalDensity.current
-  val target = with(density) { IntOffset((cellW * (slot % cols)).roundToPx(), (rowH * (slot / cols)).roundToPx()) }
+  val target = with(density) { IntOffset((cellW * cell.col).roundToPx(), (rowH * cell.row).roundToPx()) }
   val offset by animateIntOffsetAsState(target, motion.tweenOrSnap(settings.reflowMillis, easing = MedraEase), label = "slot")
   val seed = remember(app.packageName) { wobbleSeed(app.packageName) }
   val tone = MaterialTheme.colorScheme.onSurface
@@ -477,19 +494,37 @@ private fun tweenSoft() = LocalMotion.current.tweenOrSnap<Float>(LocalMotion.cur
 
 /** What can be done to the chosen app while the home is being edited, and the way out of editing. */
 @Composable
-private fun EditBar(selected: AppEntry?, inDock: Boolean, dockFull: Boolean, addable: List<MedraApp>, actions: HomeActions, modifier: Modifier = Modifier) {
+private fun EditBar(
+  selected: AppEntry?,
+  selectedWidget: HomeItem.Widget?,
+  inDock: Boolean,
+  dockFull: Boolean,
+  addable: List<MedraApp>,
+  widgetOffers: List<WidgetOffer>,
+  actions: HomeActions,
+  modifier: Modifier = Modifier,
+) {
   val colors = MaterialTheme.colorScheme
   Row(
     modifier.fillMaxWidth().semantics { isTraversalGroup = true; traversalIndex = -1f },
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(4.dp),
   ) {
-    if (selected == null) {
+    if (selectedWidget != null) {
+      // A widget is not moved by hand yet: it steps earlier or later in the order, and comes off the home.
+      val id = selectedWidget.id
+      Row(Modifier.weight(1f).background(colors.surfaceVariant, RoundedCornerShape(26.dp)).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        BarIcon("circle-minus", stringResource(R.string.remove_from_home)) { actions.onRemove(id) }
+        BarIcon("arrow-left", stringResource(R.string.move_earlier)) { actions.onShift(id, -1) }
+        BarIcon("arrow-right", stringResource(R.string.move_later)) { actions.onShift(id, 1) }
+      }
+    } else if (selected == null) {
       Text(stringResource(R.string.edit_hint), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-      // The Medra apps that are not on the home yet can be put there from here, like an app from the drawer.
-      if (addable.isNotEmpty()) {
-        val add = stringResource(R.string.add_medra_app)
-        PopoverMenu(label = add, items = addable.map { app -> MenuItem(app.name, app.icon) { actions.onAddMini(app) } }, width = 260.dp) {
+      // The Medra apps that are not on the home yet, and the widgets, can be put there from here, like an app from the drawer.
+      val items = addable.map { app -> MenuItem(app.name, app.icon) { actions.onAddMini(app) } } + widgetOffers.map { offer -> MenuItem(offer.label, offer.icon) { offer.onPick() } }
+      if (items.isNotEmpty()) {
+        val add = stringResource(R.string.add_to_home_menu)
+        PopoverMenu(label = add, items = items, width = 280.dp) {
           Box(Modifier.size(48.dp).background(colors.surfaceVariant, CircleShape).semantics { contentDescription = add }, contentAlignment = Alignment.Center) {
             lucide("plus")?.let { Icon(it, null, Modifier.size(20.dp), tint = colors.onSurface) }
           }

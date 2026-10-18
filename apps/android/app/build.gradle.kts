@@ -132,6 +132,10 @@ dependencies {
   // The shared contract is JSON
   implementation(libs.kotlinx.serialization.json)
 
+  // Home screen widgets, drawn by Glance, and the periodic refresh that keeps their snapshot fresh
+  implementation(libs.androidx.glance.appwidget)
+  implementation(libs.androidx.work.runtime.ktx)
+
   // Navigation
   implementation(libs.androidx.navigation3.ui)
   implementation(libs.androidx.navigation3.runtime)

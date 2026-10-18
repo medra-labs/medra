@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A ring three quarters round, for the app widget's preview. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <path
+        android:pathData="M32,5 A27,27 0 1,1 31.99,5"
+        android:strokeWidth="6"
+        android:strokeAlpha="0.16"
+        android:strokeColor="@color/widget_ring" />
+    <path
+        android:pathData="M32,5 A27,27 0 1,1 5,32"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:strokeColor="@color/widget_ring" />
+</vector>

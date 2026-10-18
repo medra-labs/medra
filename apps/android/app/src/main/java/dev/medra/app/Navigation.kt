@@ -82,7 +82,20 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
+import dev.medra.app.data.MedraApp
 import dev.medra.app.data.MedraAppsClient
+import dev.medra.app.settings.WidgetSettings
+import dev.medra.app.ui.home.OtherWidgetsDialog
+import dev.medra.app.ui.home.WidgetOffer
+import dev.medra.app.widgets.LaunchRequest
+import dev.medra.app.widgets.MedraAppWidgetReceiver
+import dev.medra.app.widgets.MedraWidgetHost
+import dev.medra.app.widgets.MedraWidgets
+import dev.medra.app.widgets.WidgetAsk
+import dev.medra.app.widgets.WidgetLaunch
+import dev.medra.app.widgets.WidgetPin
+import dev.medra.app.widgets.rememberWidgetPlacer
+import dev.medra.app.widgets.spanFor
 import dev.medra.app.data.PackageManagerApps
 import dev.medra.app.ui.apps.AppChanges
 import dev.medra.app.ui.apps.AppHomeActions
@@ -124,6 +137,15 @@ import dev.medra.app.ui.motion.rememberDockFold
 import dev.medra.app.ui.motion.tweenOrSnap
 import kotlin.math.roundToInt
 
+/** The widgets the home's Add menu offers: the Ask bar, today's card, one for each of the person's apps, then the other apps' widgets. */
+private fun widgetOffers(context: android.content.Context, settings: WidgetSettings, minis: List<MedraApp>, place: (WidgetAsk) -> Unit, others: () -> Unit): List<WidgetOffer> =
+  buildList {
+    add(WidgetOffer(context.getString(R.string.add_widget_of, context.getString(R.string.widget_ask_label)), "message-circle") { place(WidgetAsk(MedraWidgets.ask(context), settings.askSpan)) })
+    add(WidgetOffer(context.getString(R.string.add_widget_of, context.getString(R.string.widget_day_label)), "sun") { place(WidgetAsk(MedraWidgets.day(context), settings.daySpan)) })
+    minis.forEach { app -> add(WidgetOffer(context.getString(R.string.add_widget_of, app.name), app.icon) { place(WidgetAsk(MedraWidgets.app(context), settings.appSpan, app.id)) }) }
+    if (settings.offerOtherApps) add(WidgetOffer(context.getString(R.string.other_widgets), "layout-grid", others))
+  }
+
 /** Marks the entries that hand the ask bar to each other, so only the home and a conversation travel together. */
 private const val TravelMetadata = "medra.travel"
 private const val TravelHome = "home"
@@ -164,7 +186,7 @@ private fun NavKey?.place() =
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun MainNavigation(open: NavKey? = null) {
+fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null) {
   val backStack = rememberNavBackStack(Home)
   val context = LocalContext.current
   val motion = LocalMotion.current
@@ -179,7 +201,7 @@ fun MainNavigation(open: NavKey? = null) {
   LaunchedEffect(open) { if (open != null) backStack.add(open) }
 
   val appsClient = remember { MedraAppsClient() }
-  val homeModel: HomeViewModel = viewModel { HomeViewModel(PackageManagerApps(context.applicationContext), store = JsonHomeStore(context.applicationContext), minis = { appsClient.list() }) }
+  val homeModel: HomeViewModel = viewModel { HomeViewModel(PackageManagerApps(context.applicationContext), store = JsonHomeStore(context.applicationContext), minis = { appsClient.list() }, widgets = MedraWidgetHost) }
   val state by homeModel.uiState.collectAsStateWithLifecycle()
   val editing by homeModel.editing.collectAsStateWithLifecycle()
   val selected by homeModel.selected.collectAsStateWithLifecycle()
@@ -209,6 +231,30 @@ fun MainNavigation(open: NavKey? = null) {
   // the line a conversation left when it was made.
   var openApp by rememberSaveable { mutableStateOf<String?>(null) }
   val openAppFrom: (String) -> Unit = remember(origins) { { id -> origins.tap(appOriginKey(id)); openApp = id } }
+  // A widget's tap lands here: a new conversation, the Today page, or an app's page, over whatever was open.
+  LaunchedEffect(launch) {
+    when (val target = launch?.launch) {
+      null -> Unit
+      WidgetLaunch.Chat -> { drawerOpen = false; openApp = null; while (backStack.pop()) Unit; backStack.add(Chat()) }
+      WidgetLaunch.Today -> { drawerOpen = false; openApp = null; homeModel.setEditing(false); while (backStack.pop()) Unit; homeModel.showToday() }
+      is WidgetLaunch.App -> { drawerOpen = false; openApp = target.id }
+    }
+  }
+  // Widgets go on Medra's own home through the system's host: the first time, the system asks the person to allow it.
+  val widgetSettings = homeSettings.widgets
+  val widgetPlacer = rememberWidgetPlacer(
+    onPlaced = { item -> homeModel.addWidget(item); openApp = null; toasts.show(context.getString(R.string.widget_placed)) },
+    onFailed = { toasts.show(context.getString(R.string.widget_not_placed)) },
+  )
+  var otherWidgets by rememberSaveable { mutableStateOf(false) }
+  /** An app's widget: on Medra's home when Medra is the home screen, otherwise the launcher is asked to pin it. */
+  val addAppWidget: (MedraApp) -> Unit = { app ->
+    when {
+      WidgetPin.medraIsHome(context) -> widgetPlacer.place(WidgetAsk(MedraWidgets.app(context), widgetSettings.appSpan, app.id))
+      WidgetPin.request(context, MedraAppWidgetReceiver::class.java, app.id) -> toasts.show(context.getString(R.string.widget_pin_asked))
+      else -> toasts.show(context.getString(R.string.widget_pin_unsupported))
+    }
+  }
   // What an app's page changed reaches the home: a deleted app leaves it, a paused one dims there.
   LaunchedEffect(homeModel) { AppChanges.changes.collect { change -> if (change.deleted) homeModel.removeMiniApp(change.id); homeModel.refreshMinis() } }
 
@@ -317,7 +363,9 @@ fun MainNavigation(open: NavKey? = null) {
                 HomeScreen(
                   model = homeLayout, editing = editing, selected = selected, settings = homeSettings, actions = actions, revealPage = homeModel.revealPage, wobble = wobble,
                   onAsk = { askOrigin.armed = true; backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) }, onAgents = { backStack.add(Agents) }, onScenarios = { backStack.add(Scenarios) },
-                  modifier = Modifier.safeDrawingPadding(), minis = ready?.minis.orEmpty(), dayCardPlace = dayCardSettings.place, dayCard = { each ->
+                  modifier = Modifier.safeDrawingPadding(), minis = ready?.minis.orEmpty(),
+                  widgetOffers = widgetOffers(context, widgetSettings, ready?.minis.orEmpty(), place = widgetPlacer::place, others = { otherWidgets = true }),
+                  dayCardPlace = dayCardSettings.place, dayCard = { each ->
                   val ask = stringResource(R.string.day_card_ask_message)
                   DayCardSection(dayCard, dayCardSettings, onRefresh = dayCardModel::refresh, onAsk = { dayCardModel.say(ask) }, onSay = { dayCardModel.say(it) }, onPress = dayCardModel::press, onArrived = dayCardModel::arrived, modifier = each)
                 })
@@ -396,7 +444,20 @@ fun MainNavigation(open: NavKey? = null) {
         reveal = reveal,
         onClose = { openApp = null },
         onHome = homeLayout.layout.placed().contains(miniHomeId(id)),
-        home = AppHomeActions(add = homeModel::addMiniApp, remove = homeModel::removeMiniApp),
+        home = AppHomeActions(add = homeModel::addMiniApp, remove = homeModel::removeMiniApp, addWidget = addAppWidget),
+      )
+    }
+    if (otherWidgets) {
+      OtherWidgetsDialog(
+        onPick = { info ->
+          otherWidgets = false
+          val dm = context.resources.displayMetrics
+          val cellsW = if (android.os.Build.VERSION.SDK_INT >= 31) info.targetCellWidth else 0
+          val cellsH = if (android.os.Build.VERSION.SDK_INT >= 31) info.targetCellHeight else 0
+          val span = spanFor(cellsW, cellsH, info.minWidth / dm.density, info.minHeight / dm.density, widgetSettings, homeSettings.appColumns, homeSettings.pageRows)
+          widgetPlacer.place(WidgetAsk(info.provider, span))
+        },
+        onDismiss = { otherWidgets = false },
       )
     }
     // The handle sits in the strip under the screens, where the system bar is, so it costs the conversation no room.
