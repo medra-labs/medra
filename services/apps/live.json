@@ -1,0 +1,90 @@
+{
+  "id": "live",
+  "name": "Live screen",
+  "icon": "sparkles",
+  "kind": "live",
+  "description": "A screen about anything else, made by the agent from an instruction in the person's words and made again on a schedule: this week's workouts from the notes, the price of bitcoin, the next exams. Use it when no other template fits",
+  "view": "live",
+  "title": "{what}",
+  "params": [
+    {
+      "name": "what",
+      "label": "Name",
+      "kind": "text",
+      "default": "My screen",
+      "hint": "a short name for the app in the person's language, two to four words: Entrenos de la semana, Precio del bitcoin, Próximos exámenes"
+    },
+    {
+      "name": "instruction",
+      "label": "What it shows",
+      "kind": "text",
+      "default": "",
+      "required": true,
+      "hint": "what the screen shows, in the person's own words and language, with any place, source or period they named: mis entrenos de esta semana según mis notas; el precio del bitcoin en euros"
+    },
+    {
+      "name": "every",
+      "label": "Refresh every (minutes)",
+      "kind": "number",
+      "default": 60,
+      "min": 15,
+      "max": 1440,
+      "hint": "how often it is made again, in minutes, only if the person said how often (cada hora is 60); else leave it out"
+    }
+  ],
+  "reads": [
+    "Your notes",
+    "The web"
+  ],
+  "keeps": [
+    "The latest screen, here"
+  ],
+  "unlocks": [
+    "A screen made for you",
+    "It updates by itself",
+    "A widget with the figure that matters"
+  ],
+  "texts": {
+    "en": {
+      "making": "This screen is made when the app opens.",
+      "failed": "This screen could not be made just now. It tries again in a few minutes."
+    },
+    "es": {
+      "making": "Esta pantalla se prepara al abrir la app.",
+      "failed": "Ahora mismo no se pudo preparar esta pantalla. Lo vuelve a intentar en unos minutos."
+    }
+  },
+  "locales": {
+    "es": {
+      "name": "Pantalla viva",
+      "reads": [
+        "Tus notas",
+        "La web"
+      ],
+      "keeps": [
+        "La última pantalla, aquí"
+      ],
+      "unlocks": [
+        "Una pantalla hecha para ti",
+        "Se actualiza sola",
+        "Un widget con la cifra que importa"
+      ],
+      "params": {
+        "what": "Nombre",
+        "instruction": "Qué muestra",
+        "every": "Cada (minutos)"
+      },
+      "defaults": {
+        "what": "Mi pantalla"
+      }
+    }
+  },
+  "screen": [
+    "root = Reply([hero])",
+    "hero = Hero(\"sparkles\", {{app.name}}, {{data.status_text}})"
+  ],
+  "widget": [
+    "root = Reply([now])",
+    "now = Stat({{app.name}}, \"-\", {{data.status_text}})"
+  ]
+}

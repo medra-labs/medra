@@ -272,6 +272,6 @@ def test_the_list_of_declined_offers_is_bounded_and_a_broken_file_is_empty(tmp_p
 
 
 def test_the_parser_reads_the_entry_format_of_every_template():
-    for template in load_templates().values():
+    for template in (t for t in load_templates().values() if t.entry):
         rows, skipped = parse("# title\n\nwords\n", template.entry, 100)
         assert rows == [] and skipped == 0

@@ -29,9 +29,10 @@ def icons() -> set[str]:
     return set(re.findall(r'"([a-z-]+)"', hero.split("title:")[0]))
 
 
-def test_the_four_templates_ship_and_validate():
+def test_the_templates_ship_and_validate():
     templates = load_templates()
-    assert set(templates) == {"tracker", "checklist", "counter", "countdown"}
+    assert set(templates) == {"tracker", "checklist", "counter", "countdown", "weather", "live"}
+    assert {t.id for t in templates.values() if t.kind == "live"} == {"weather", "live"}
     for t in templates.values():
         assert t.icon in icons(), f"{t.id} uses an icon the contract does not have"
         assert t.reads and t.keeps and t.unlocks and t.description and "\n" not in t.description

@@ -8,7 +8,8 @@ hand is read as it stands. Offers the person turned down are remembered in `decl
 import json
 import re
 import unicodedata
-from datetime import date
+from collections.abc import Callable
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +18,9 @@ from pydantic import BaseModel, ConfigDict
 from medra.apps.note import parse, render
 from medra.apps.template import AppError, AppTemplate, clean_text, fill, load_templates, resolve_params, title_of
 from medra.apps.views import VIEWS, Context
-from medra.apps.words import app_words
+from medra.apps.weather import weather_summary
+from medra.apps.words import app_words, short_date
+from medra.proactive import write_json
 from medra.settings import Settings
 from medra.tools.notes import NAME
 
@@ -34,7 +37,7 @@ class Instance(BaseModel):
     lang: str = "en"
     state: str = "active"
     created: date
-    note: str
+    note: str = ""  # a live app keeps no note
 
 
 def slug(text: str) -> str:
@@ -59,13 +62,17 @@ def same_subject(a: str, b: str) -> bool:
 
 
 class AppBook:
-    def __init__(self, settings: Settings, templates: dict[str, AppTemplate] | None = None, today: date | None = None):
+    def __init__(self, settings: Settings, templates: dict[str, AppTemplate] | None = None, today: date | None = None, clock: Callable[[], datetime] | None = None):
         self.settings = settings
         self.templates = load_templates(settings.app_templates_dir) if templates is None else templates
         self.today = today
+        self.clock = clock
 
     def _today(self) -> date:
-        return self.today or date.today()
+        return self.today or (self.clock().date() if self.clock else date.today())
+
+    def now(self) -> datetime:
+        return self.clock() if self.clock else datetime.now().astimezone()
 
     # --- the instances ---------------------------------------------------------------------------------------
 
@@ -132,6 +139,7 @@ class AppBook:
             "icon": app.icon,
             "template": app.template,
             "template_name": template.name_in(app.lang) if template else app.template,
+            "template_kind": template.kind if template else "note",
             "description": template.description if template else "",
             "state": app.state,
             "widget": app.widget,
@@ -143,7 +151,9 @@ class AppBook:
         """An app of this template about the same subject, if the person already has one."""
         template = self.template(template_id)
         subject = str(params.get(template.params[0].name, ""))
-        return next((a for a in self._all() if a.template == template_id and same_subject(subject, str(a.params.get(template.params[0].name, "")))), None)
+        # A live screen's name is free words ("Precio del bitcoin", "Precio del oro"): only the same name is the same app.
+        same = (lambda a, b: slug(a) == slug(b)) if template.kind == "live" else same_subject
+        return next((a for a in self._all() if a.template == template_id and same(subject, str(a.params.get(template.params[0].name, "")))), None)
 
     # --- the note --------------------------------------------------------------------------------------------
 
@@ -194,13 +204,16 @@ class AppBook:
             raise AppError("there are already as many apps as are allowed", 409)
         language = self.language(lang)
         resolved = self.resolve(template_id, params, language, strict)
-        title = title_of(template, resolved)
+        title = title_of(template, resolved, language)
         base = slug(title)
         taken = {a.id for a in self._all()}
         app_id, n = base, 1
         while app_id in taken:
             n += 1
             app_id = f"{base}-{n}"
+        if template.kind == "live":
+            self._save(Instance(id=app_id, template=template.id, name=title, icon=template.icon, params=resolved, widget=widget, lang=language, created=self._today()))
+            return self.get(app_id)
         app = Instance(id=app_id, template=template.id, name=title, icon=template.icon, params=resolved, widget=widget, lang=language, created=self._today(), note=self._note_name(title))
         ctx = self._context(app, template)
         seed = [render(e, template.entry, ctx.max_text) for e in VIEWS[template.view].seed(resolved, ctx)]
@@ -216,6 +229,8 @@ class AppBook:
         app = self._instance(app_id)
         template = self.template(app.template)
         ctx = self._context(app, template)
+        if template.kind == "live":
+            return self._get_live(app, template, ctx)
         entries, ignored = self._entries(app, template)
         summary = VIEWS[template.view].summary(entries, app.params, ctx)
         parts = {"params": app.params, "data": summary, "words": ctx.words, "app": {"id": app.id, "name": app.name}}
@@ -234,9 +249,11 @@ class AppBook:
     def append(self, app_id: str, values: dict[str, Any]) -> dict[str, Any]:
         """Writes what the person logged as lines in the note, then returns the app as it is now."""
         app = self._instance(app_id)
+        template = self.template(app.template)
+        if template.kind == "live":
+            raise AppError("a live app has no entries: it reads its data by itself. Refresh it instead (POST /apps/{id}/refresh)", 409)
         if app.state == "paused":
             raise AppError("that app is paused", 409)
-        template = self.template(app.template)
         ctx = self._context(app, template)
         entries, _ = self._entries(app, template)
         made = VIEWS[template.view].entries(values, app.params, entries, ctx)
@@ -253,7 +270,9 @@ class AppBook:
         if not params:
             raise AppError("name at least one param to change")
         resolved = self.changed_params(app, params, strict)
-        self._save(app.model_copy(update={"params": resolved, "name": title_of(template, resolved)}))
+        self._save(app.model_copy(update={"params": resolved, "name": title_of(template, resolved, app.lang)}))
+        if template.kind == "live" and resolved != app.params:
+            self._live_file(app.id).unlink(missing_ok=True)  # another place or instruction: the last screen is not about it
         return self.get(app_id)
 
     def changed_params(self, app: Instance, params: dict[str, Any], strict: bool = False) -> dict[str, str | float]:
@@ -294,6 +313,109 @@ class AppBook:
         """Removes the app. Its note stays: it is the person's."""
         self._instance(app_id)
         self._file(app_id).unlink(missing_ok=True)
+        self._live_file(app_id).unlink(missing_ok=True)
+
+    # --- live apps: what their source last gave ---------------------------------------------------------------
+
+    def _live_file(self, app_id: str) -> Path:
+        return self.settings.apps_dir / "live" / f"{Path(app_id).name}.json"
+
+    def instance(self, app_id: str) -> Instance:
+        return self._instance(app_id)
+
+    def is_live(self, app: Instance) -> bool:
+        template = self.templates.get(app.template)
+        return template is not None and template.kind == "live"
+
+    def live_apps(self) -> list[Instance]:
+        return [a for a in self._all() if self.is_live(a)]
+
+    def snapshot(self, app_id: str) -> dict[str, Any] | None:
+        """The last thing a live app's source gave: `{made_at, ...}`, plus `failed_at` and `error` when the latest try failed."""
+        try:
+            found = json.loads(self._live_file(app_id).read_text())
+        except (OSError, ValueError):
+            return None
+        return found if isinstance(found, dict) else None
+
+    def save_snapshot(self, app_id: str, snap: dict[str, Any]) -> None:
+        write_json(self._live_file(app_id), snap)
+
+    def every(self, app: Instance) -> float:
+        """How old a live app's screen may be, in minutes, before it is made again."""
+        template = self.template(app.template)
+        if template.view == "weather":
+            return float(self.settings.app_weather_refresh_minutes)
+        return float(app.params.get("every") or template.param("every").default)
+
+    def due(self, app: Instance, snap: dict[str, Any] | None = None, now: datetime | None = None) -> bool:
+        """Whether opening the app should make its screen again: never made, or older than its interval, and not
+        right after a failed try (that waits `app_live_retry_seconds`)."""
+        snap = self.snapshot(app.id) if snap is None else snap
+        now = now or self.now()
+        failed = moment(snap.get("failed_at")) if snap else None
+        if failed and (now - failed).total_seconds() < self.settings.app_live_retry_seconds:
+            return False
+        made = moment(snap.get("made_at")) if snap else None
+        return made is None or now - made >= timedelta(minutes=self.every(app))
+
+    def updated_text(self, made: datetime, lang: str) -> str:
+        """"Actualizado a las 10:30", "Updated Oct 18 at 22:10": when the screen was made, in the app's language."""
+        words = app_words(self.settings, lang)
+        now = self.now()
+        local = made.astimezone(now.tzinfo) if now.tzinfo else made
+        clock = local.strftime("%H:%M")
+        if local.date() == now.date():
+            return words.updated_today.format(time=clock)
+        return words.updated_on.format(date=short_date(local.date(), now.date(), words), time=clock)
+
+    def _get_live(self, app: Instance, template: AppTemplate, ctx: Context) -> dict[str, Any]:
+        """A live app as GET /apps/{id} sends it: the last screen its source gave, and when it was made. Nothing is made here."""
+        snap = self.snapshot(app.id) or {}
+        now = self.now()
+        made = moment(snap.get("made_at"))
+        failed = moment(snap.get("failed_at"))
+        status = ctx.words["failed"] if failed else ctx.words.get("making", ctx.words["failed"])
+        if failed and snap.get("error_key") == "not_found" and "not_found" in ctx.words:
+            status = ctx.words["not_found"].format(place=app.params.get(template.params[0].name, ""))
+        icon = app.icon
+        waiting = template.program("unavailable")
+        summary: dict[str, Any] = {"status_text": status}
+        parts = {"params": app.params, "data": summary, "words": ctx.words, "app": {"id": app.id, "name": app.name}}
+        screen, widget = fill(waiting.screen, **parts), fill(waiting.widget, **parts)
+        if template.view == "weather" and isinstance(snap.get("forecast"), dict):
+            s = self.settings
+            summary = weather_summary(snap["forecast"], template, ctx, now, s.app_weather_rain_percent, s.app_weather_hour_step)
+            parts = {**parts, "data": summary}
+            screen, widget = fill(template.screen, **parts), fill(template.widget, **parts)
+            icon = summary["icon"]
+        elif template.view == "live" and isinstance(snap.get("screen"), str) and snap["screen"]:
+            screen = snap["screen"]
+            widget = snap.get("widget") or widget
+            summary = {}  # the agent's screen carries its own figures
+        every = self.every(app)
+        return {
+            **self._row(app),
+            "icon": icon,
+            "params": app.params,
+            "lang": app.lang,
+            "inputs": [],
+            "program": screen,
+            "widget_program": widget if app.widget else None,
+            "data": {"entries": [], "ignored_lines": 0, "summary": summary},
+            "live": {
+                "source": "weather" if template.view == "weather" else "agent",
+                "every_minutes": every,
+                "updated_at": made.isoformat(timespec="seconds") if made else None,
+                "updated_text": self.updated_text(made, app.lang) if made else None,
+                "next_at": (made + timedelta(minutes=every)).isoformat(timespec="seconds") if made else None,
+                "stale": made is None or now - made >= timedelta(minutes=every),
+                "failed": failed is not None,
+                "failed_at": failed.isoformat(timespec="seconds") if failed else None,
+                "error": snap.get("error") if failed else None,
+                "tools_used": snap.get("tools_used", []),
+            },
+        }
 
     # --- offers the person turned down -----------------------------------------------------------------------
 
@@ -328,3 +450,11 @@ class AppBook:
         self.settings.apps_dir.mkdir(parents=True, exist_ok=True)
         self._declined_file().write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n")
         return offer
+
+
+def moment(value: Any) -> datetime | None:
+    """A time kept as ISO text, or None."""
+    try:
+        return datetime.fromisoformat(str(value)) if value else None
+    except ValueError:
+        return None

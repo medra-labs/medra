@@ -1,0 +1,157 @@
+{
+  "id": "weather",
+  "name": "Weather",
+  "icon": "sun",
+  "kind": "live",
+  "description": "The weather in a place: now, the day's temperature, today and tomorrow with their rain, and whether it will rain. It reads the forecast by itself and keeps no note.",
+  "view": "weather",
+  "title": "Weather in {place}",
+  "params": [
+    {
+      "name": "place",
+      "label": "Place",
+      "kind": "text",
+      "default": "Madrid",
+      "hint": "the city or town, as the person named it: Vigo, Santiago de Compostela"
+    },
+    {
+      "name": "units",
+      "label": "Units",
+      "kind": "choice",
+      "default": "celsius",
+      "options": [
+        "celsius",
+        "fahrenheit"
+      ],
+      "option_labels": {
+        "celsius": "degrees Celsius",
+        "fahrenheit": "degrees Fahrenheit"
+      },
+      "hint": "leave it out unless the person asked for Fahrenheit",
+      "hide_when": "celsius"
+    }
+  ],
+  "reads": [
+    "The forecast (Open-Meteo)"
+  ],
+  "keeps": [
+    "Nothing of yours"
+  ],
+  "unlocks": [
+    "The weather now",
+    "Today and tomorrow, with the rain",
+    "Whether to take an umbrella"
+  ],
+  "conditions": [
+    {"key": "clear", "codes": [0], "icon": "sun", "night_icon": "moon"},
+    {"key": "partly", "codes": [1, 2], "icon": "sun", "night_icon": "moon"},
+    {"key": "cloudy", "codes": [3], "icon": "eye"},
+    {"key": "fog", "codes": [45, 48], "icon": "eye"},
+    {"key": "drizzle", "codes": [51, 53, 55, 56, 57], "icon": "cloud-rain", "scene": "rain"},
+    {"key": "rain", "codes": [61, 63, 65, 66, 67], "icon": "cloud-rain", "scene": "rain"},
+    {"key": "showers", "codes": [80, 81, 82], "icon": "umbrella", "scene": "rain"},
+    {"key": "snow", "codes": [71, 73, 75, 77, 85, 86], "icon": "sparkles"},
+    {"key": "storm", "codes": [95, 96, 99], "icon": "zap", "scene": "rain"}
+  ],
+  "texts": {
+    "en": {
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "rain": "rain",
+      "rain_label": "Rain",
+      "temp_today": "Temperature today",
+      "rain_today": "Rain is likely today ({chance}): take an umbrella.",
+      "rain_tomorrow": "Rain is likely tomorrow ({chance}).",
+      "dry": "No rain expected today or tomorrow.",
+      "dry_today": "No rain expected today.",
+      "not_found": "There is no place called {place}. Change the place in the app.",
+      "failed": "The forecast could not be read just now. It tries again in a few minutes.",
+      "making": "The forecast is read when the app opens.",
+      "cond_clear": "Clear",
+      "cond_partly": "Partly cloudy",
+      "cond_cloudy": "Cloudy",
+      "cond_fog": "Fog",
+      "cond_drizzle": "Drizzle",
+      "cond_rain": "Rain",
+      "cond_showers": "Showers",
+      "cond_snow": "Snow",
+      "cond_storm": "Thunderstorm"
+    },
+    "es": {
+      "today": "Hoy",
+      "tomorrow": "Mañana",
+      "rain": "lluvia",
+      "rain_label": "Lluvia",
+      "temp_today": "Temperatura de hoy",
+      "rain_today": "Hoy es probable que llueva ({chance}): lleva paraguas.",
+      "rain_tomorrow": "Mañana es probable que llueva ({chance}).",
+      "dry": "No se espera lluvia ni hoy ni mañana.",
+      "dry_today": "No se espera lluvia hoy.",
+      "not_found": "No hay ningún sitio llamado {place}. Cambia el sitio en la app.",
+      "failed": "Ahora mismo no se pudo leer la previsión. Lo vuelve a intentar en unos minutos.",
+      "making": "La previsión se lee al abrir la app.",
+      "cond_clear": "Despejado",
+      "cond_partly": "Algo nuboso",
+      "cond_cloudy": "Nublado",
+      "cond_fog": "Niebla",
+      "cond_drizzle": "Llovizna",
+      "cond_rain": "Lluvia",
+      "cond_showers": "Chubascos",
+      "cond_snow": "Nieve",
+      "cond_storm": "Tormenta"
+    }
+  },
+  "locales": {
+    "es": {
+      "name": "Tiempo",
+      "title": "Tiempo en {place}",
+      "reads": [
+        "La previsión (Open-Meteo)"
+      ],
+      "keeps": [
+        "Nada tuyo"
+      ],
+      "unlocks": [
+        "El tiempo ahora",
+        "Hoy y mañana, con la lluvia",
+        "Si hace falta paraguas"
+      ],
+      "params": {
+        "place": "Sitio",
+        "units": "Unidades"
+      },
+      "options": {
+        "units": {
+          "celsius": "grados Celsius",
+          "fahrenheit": "grados Fahrenheit"
+        }
+      }
+    }
+  },
+  "screen": [
+    "root = Reply([hero, temps, today, tomorrow, verdict])",
+    "hero = Hero({{data.icon}}, {{data.condition_text}}, {{data.hero_text}}, {{data.scene}})",
+    "temps = Line({{data.hours}}, {{text.temp_today}}, {{data.hour_labels}}, {{data.unit}})",
+    "today = Row({{text.today}}, null, {{data.today_text}}, {{data.today_meta}}, {{data.today_tone}}, null, {{data.today_icon}})",
+    "tomorrow = Row({{text.tomorrow}}, null, {{data.tomorrow_text}}, {{data.tomorrow_meta}}, {{data.tomorrow_tone}}, null, {{data.tomorrow_icon}})",
+    "verdict = Text({{data.verdict}})"
+  ],
+  "widget": [
+    "root = Reply([hero, now, rain])",
+    "hero = Hero({{data.icon}}, {{data.now_text}}, {{data.place}})",
+    "now = Stat({{data.place}}, {{data.now_text}}, {{data.range_text}})",
+    "rain = Stat({{text.rain_label}}, {{data.rain_text}})"
+  ],
+  "variants": {
+    "unavailable": {
+      "screen": [
+        "root = Reply([hero])",
+        "hero = Hero(\"cloud-rain\", {{app.name}}, {{data.status_text}})"
+      ],
+      "widget": [
+        "root = Reply([now])",
+        "now = Stat({{app.name}}, \"-\", {{data.status_text}})"
+      ]
+    }
+  }
+}
