@@ -25,9 +25,12 @@ function strip(s: z.ZodType): z.ZodType {
 }
 
 // Photos and maps are named from a collection the app keeps, and the model is not given that list, so it would
-// invent names. They stay out of what the model can write until the collection is part of the prompt.
-const hiddenPieces = new Set(["photo", "map"]);
+// invent names. The maps and the `photo` name stay out of what the model can write until the collection is part of
+// the prompt. What it can use is `image`, a link to a picture on the web: on the photo piece it replaces the name.
+const hiddenPieces = new Set(["map"]);
 const hiddenProps = new Set(["photo"]);
+const hiddenOn: Record<string, Set<string>> = { photo: new Set(["name"]) };
+const requiredOn: Record<string, Set<string>> = { photo: new Set(["image"]) };
 
 const isOptional = (s: z.ZodType) => def(s).type === "optional";
 // A step index is an optional integer. The timeline's `to` is a time and stays.
@@ -44,7 +47,9 @@ const options = (Piece as unknown as { def: { getter: () => { options: z.ZodObje
 for (const o of options) {
   const type = (def(o.shape.type) as unknown as { values: string[] }).values[0]!;
   if (type === "card" || type === "group" || hiddenPieces.has(type)) continue;
-  const entries = Object.entries(o.shape).filter(([k, v]) => k !== "type" && k !== "id" && !hiddenProps.has(k) && !isStepIndex(k, v));
+  const entries = Object.entries(o.shape)
+    .filter(([k, v]) => k !== "type" && k !== "id" && !hiddenProps.has(k) && !hiddenOn[type]?.has(k) && !isStepIndex(k, v))
+    .map(([k, v]): [string, z.ZodType] => [k, requiredOn[type]?.has(k) && isOptional(v) ? def(v).innerType! : v]);
   const shape: Record<string, z.ZodType> = {};
   const required = entries.filter(([, v]) => !isOptional(v));
   const optional = entries.filter(([, v]) => isOptional(v));
