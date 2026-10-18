@@ -24,7 +24,7 @@ def test_an_app_is_made_listed_read_and_deleted_and_its_note_stays(tmp_path):
     assert made["id"] == "agua" and made["name"] == "Agua" and made["kind"] == "app" and made["state"] == "active"
     assert made["template"] == "tracker" and made["widget"] is True and made["widget_program"]
     assert made["program"].startswith("root = Reply(") and "{{" not in made["program"]
-    assert made["params"] == {"what": "Agua", "unit": "L", "goal": 2.5, "mode": "total"}
+    assert made["params"] == {"what": "Agua", "unit": "L", "unit_one": "L", "goal": 2.5, "mode": "total"}
     assert [i["name"] for i in made["inputs"]] == ["value", "date"]
     assert [r["id"] for r in b.listing()] == ["agua"]
     assert b.get("agua")["data"]["summary"]["entries"] == 0
@@ -84,7 +84,7 @@ def test_the_latest_mode_keeps_the_last_value_of_a_day_not_the_sum(tmp_path):
     b.create("tracker", {"what": "Weight", "unit": "kg", "goal": 70, "mode": "latest"})
     b.append("weight", {"value": 72})
     got = b.append("weight", {"value": 71})["data"]["summary"]
-    assert got["current"] == 71 and got["week"][-1] == 71 and got["ring_sub"] == "71 kg / 70 kg" and 0.98 < got["progress"] < 1
+    assert got["current"] == 71 and got["week"][-1] == 71 and got["ring_sub"] == "71 / 70 kg" and 0.98 < got["progress"] < 1
 
 
 def test_a_tracker_without_a_goal_has_no_goal_line(tmp_path):
@@ -117,7 +117,7 @@ def test_a_countdown_counts_days_and_the_date_can_move(tmp_path):
     assert note_of(tmp_path, made).endswith("- Date: 2026-10-28\n")
     s = made["data"]["summary"]
     assert (s["days_left"], s["days_text"], s["state_text"], s["progress"]) == (10, "10", "days left", 0)
-    assert s["weeks_text"] == "1 weeks and 3 days"
+    assert s["weeks_text"] == "1 week and 3 days" and s["target"] == "Oct 28" and s["target_date"] == "2026-10-28"
     moved = b.append("trip", {"date": "2026-10-18"})["data"]["summary"]
     assert moved["state_text"] == "Today is the day" and moved["progress"] == 1
     assert b.append("trip", {"date": "2026-10-10"})["data"]["summary"]["state_text"] == "days ago"
@@ -266,7 +266,7 @@ def test_the_list_of_declined_offers_is_bounded_and_a_broken_file_is_empty(tmp_p
     b = book(tmp_path, app_offers_remembered=2)
     for name in ("a", "b", "c"):
         b.decline("tracker", {"what": name})
-    assert [r["subject"] for r in b.declined()] == ["b", "c"]
+    assert [r["subject"] for r in b.declined()] == ["B", "C"]
     (tmp_path / "apps" / "declined.json").write_text("[1, {\"id\": 2}, not json")
     assert b.declined() == [] and not b.is_declined("tracker", {"what": "b"})
 

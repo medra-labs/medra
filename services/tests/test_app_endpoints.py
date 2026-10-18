@@ -19,8 +19,8 @@ def test_the_templates_are_listed_without_their_programs(tmp_path):
     assert set(rows) == {"tracker", "checklist", "counter", "countdown"}
     tracker = rows["tracker"]
     assert tracker["reads"] == ["Its own note"] and tracker["keeps"] == ["Stays here"] and tracker["unlocks"]
-    assert [p["name"] for p in tracker["params"]] == ["what", "unit", "goal", "mode"]
-    assert tracker["params"][3]["options"] == ["total", "latest"] and tracker["languages"] == ["en", "es"]
+    assert [p["name"] for p in tracker["params"]] == ["what", "unit", "unit_one", "goal", "mode"]
+    assert tracker["params"][4]["options"] == ["total", "latest"] and tracker["languages"] == ["en", "es"]
     assert "screen" not in tracker and "texts" not in tracker
 
 

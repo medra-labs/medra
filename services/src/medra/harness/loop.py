@@ -14,7 +14,7 @@ from medra.harness.approvals import Approval, Approvals
 from medra.harness.manifest import AgentManifest, Permission, decide
 from medra.providers.base import Message, ModelProvider, ToolCall
 from medra.settings import Settings
-from medra.tools.registry import ToolEntry, for_model
+from medra.tools.registry import Invalid, ToolEntry, for_model
 
 log = logging.getLogger("medra")
 
@@ -42,6 +42,40 @@ def describe(arguments: str) -> str:
     except json.JSONDecodeError:
         return arguments
     return "\n".join(f"{key}: {value}" for key, value in values.items()) if isinstance(values, dict) else str(values)
+
+
+def question_for(entry: ToolEntry, label: str, arguments: str, settings: Settings) -> tuple[str, str]:
+    """The title and detail of the card that asks the person. A tool that describes itself says it in their words.
+
+    A call that cannot work is not put to the person: Invalid carries what the model is told instead, so a call the
+    model has to correct does not ask twice."""
+    try:
+        values = json.loads(arguments)
+        jsonschema.validate(values, entry.tool.input_schema)
+    except (json.JSONDecodeError, jsonschema.ValidationError) as error:
+        raise Invalid(settings.prompts.tool_bad_arguments.format(name=entry.tool.name, error=getattr(error, "message", str(error)))) from error
+    if entry.describe:
+        try:
+            told = entry.describe(values)
+        except Invalid:
+            raise
+        except Exception:  # a description that fails falls back to the arguments
+            log.exception("describing %s failed", entry.tool.name)
+            told = None
+        if told:
+            return told
+    return label, describe(arguments)
+
+
+def tell_refused(entry: ToolEntry, arguments: str) -> None:
+    if not entry.refused:
+        return
+    try:
+        values = json.loads(arguments)
+        if isinstance(values, dict):
+            entry.refused(values)
+    except Exception:
+        log.exception("recording that %s was refused failed", entry.tool.name)
 
 
 FENCE = re.compile(r"```[^\n]*\n.*?(```|\Z)", re.DOTALL)
@@ -111,10 +145,17 @@ async def run_turn(
                 label = entry.tool.title or call.name if entry else call.name
                 allowed = False
                 if entry and approvals and decide(agent, entry.tool) is Permission.ASK:
-                    request = Approval(approvals.new_id(), call.name, label, describe(call.arguments))
+                    try:
+                        title, detail = question_for(entry, label, call.arguments, settings)
+                    except Invalid as error:
+                        messages.append({"role": "tool", "tool_call_id": call.id, "content": str(error)})
+                        continue
+                    request = Approval(approvals.new_id(), call.name, title, detail)
+                    label = title  # the status line says it in the same words as the question
                     yield Event("ask", json.dumps({"id": request.id, "title": request.title, "detail": request.detail}))
                     allowed = await approvals.wait(request, settings.approval_seconds)
                     if not allowed:
+                        tell_refused(entry, call.arguments)
                         messages.append({"role": "tool", "tool_call_id": call.id, "content": settings.prompts.tool_refused.format(name=call.name)})
                         continue
                 yield Event("status", label)

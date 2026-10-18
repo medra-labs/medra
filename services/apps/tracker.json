@@ -10,31 +10,51 @@
       "name": "what",
       "label": "What to track",
       "kind": "text",
-      "default": "Water"
+      "default": "Water",
+      "hint": "what is tracked, as a short name in the person's language: Agua, Peso, Ánimo"
     },
     {
       "name": "unit",
       "label": "Unit",
       "kind": "text",
       "default": "L",
-      "allow_empty": true
+      "allow_empty": true,
+      "hint": "the unit as the person says it, in plural: vasos, L, kg, pasos, glasses; empty for a score such as mood"
+    },
+    {
+      "name": "unit_one",
+      "label": "Unit, singular",
+      "kind": "text",
+      "default": "",
+      "allow_empty": true,
+      "singular_of": "unit",
+      "on_card": false,
+      "hint": "the same unit in singular: vaso, glass. Left out, it is worked out from unit"
     },
     {
       "name": "goal",
-      "label": "Goal (0 for none)",
+      "label": "Goal a day",
       "kind": "number",
       "default": 0,
-      "min": 0
+      "min": 0,
+      "hide_when": 0,
+      "hint": "a daily target only if the person said one; never guess one, leave it out (0 is no goal) and the screen shows the day's figure without a ring"
     },
     {
       "name": "mode",
-      "label": "A day's figure is the total or the latest value",
+      "label": "A day's figure",
       "kind": "choice",
       "default": "total",
       "options": [
         "total",
         "latest"
-      ]
+      ],
+      "option_labels": {
+        "total": "the day's entries add up, like water or steps",
+        "latest": "the day's last value counts, like weight or mood"
+      },
+      "hint": "leave it out for amounts that add up",
+      "hide_when": "total"
     }
   ],
   "reads": [
@@ -44,8 +64,8 @@
     "Stays here"
   ],
   "unlocks": [
-    "Today against your goal",
-    "The last seven days as bars",
+    "How much today, and your goal if you set one",
+    "Your last days as bars",
     "Your average"
   ],
   "entry": {
@@ -77,8 +97,8 @@
     "en": {
       "note_intro": "Medra keeps this note for the app. One line per entry, like `- 2026-10-18: 1.5`. Edit it by hand and the app reads it.",
       "average": "Average",
-      "logged_days": "Days you logged",
-      "latest": "Latest",
+      "logged_days": "on {logged} of the last {days} days",
+      "latest": "Last entry",
       "nothing_yet": "Nothing yet",
       "weekdays": "M,T,W,T,F,S,S",
       "value_label": "Value",
@@ -87,28 +107,92 @@
     "es": {
       "note_intro": "Medra guarda esta nota para la app. Una línea por registro, como `- 2026-10-18: 1.5`. Si la editas a mano, la app la lee.",
       "average": "Media",
-      "logged_days": "De los días que anotaste",
-      "latest": "Último",
+      "logged_days": "en {logged} de los últimos {days} días",
+      "latest": "Último registro",
       "nothing_yet": "Aún nada",
       "weekdays": "L,M,X,J,V,S,D",
       "value_label": "Valor",
       "log": "Anotar"
     }
   },
+  "locales": {
+    "en": {
+      "options": {
+        "mode": {
+          "total": "the day's total",
+          "latest": "the day's last value"
+        }
+      }
+    },
+    "es": {
+      "name": "Seguimiento",
+      "reads": [
+        "Su propia nota"
+      ],
+      "keeps": [
+        "Se queda aquí"
+      ],
+      "unlocks": [
+        "Cuánto llevas hoy, y tu meta si la pones",
+        "Tus últimos días en barras",
+        "Tu media"
+      ],
+      "params": {
+        "what": "Qué",
+        "unit": "Unidad",
+        "unit_one": "Unidad en singular",
+        "goal": "Meta al día",
+        "mode": "Cada día cuenta"
+      },
+      "options": {
+        "mode": {
+          "total": "la suma del día",
+          "latest": "el último valor del día"
+        }
+      },
+      "defaults": {
+        "what": "Agua"
+      },
+      "inputs": {
+        "value": "Valor",
+        "date": "Día (hoy si lo dejas vacío)"
+      }
+    }
+  },
   "screen": [
     "root = Reply([top, week, form, log])",
     "$in_value = \"\"",
     "top = Group([ring, stats], \"row\")",
-    "ring = Ring({{data.progress}}, {{param.what}}, {{data.ring_sub}})",
+    "ring = Ring({{data.progress}}, {{app.name}}, {{data.ring_sub}})",
     "stats = Group([avg, last], \"column\")",
-    "avg = Stat({{text.average}}, {{data.avg_text}}, {{text.logged_days}})",
+    "avg = Stat({{text.average}}, {{data.avg_text}}, {{data.logged_text}})",
     "last = Stat({{text.latest}}, {{data.latest_text}}, {{data.latest_note}})",
-    "week = Bars({{data.week}}, {{param.what}}, {{data.week_labels}}, {{data.highlight}}, {{data.goal_line}}, {{data.week_max}}, {{param.unit}})",
+    "week = Bars({{data.week}}, {{app.name}}, {{data.week_labels}}, {{data.highlight}}, {{data.goal_line}}, {{data.week_max}}, {{param.unit}})",
     "form = Form([{\"kind\": \"text\", \"label\": {{text.value_label}}, \"value\": $in_value}])",
     "log = Button({{text.log}}, @ToAssistant({{text.log}} + \" \" + $in_value, {\"app\": {{app.id}}, \"entry\": {\"value\": $in_value}}))"
   ],
   "widget": [
     "root = Reply([ring])",
-    "ring = Ring({{data.progress}}, {{param.what}}, {{data.ring_sub}})"
-  ]
+    "ring = Ring({{data.progress}}, {{app.name}}, {{data.ring_sub}})"
+  ],
+  "variants": {
+    "no_goal": {
+      "screen": [
+        "root = Reply([top, week, form, log])",
+        "$in_value = \"\"",
+        "top = Group([now, stats], \"row\")",
+        "now = Stat({{app.name}}, {{data.current_text}}, {{data.current_note}})",
+        "stats = Group([avg, last], \"column\")",
+        "avg = Stat({{text.average}}, {{data.avg_text}}, {{data.logged_text}})",
+        "last = Stat({{text.latest}}, {{data.latest_text}}, {{data.latest_note}})",
+        "week = Bars({{data.week}}, {{app.name}}, {{data.week_labels}}, {{data.highlight}}, null, {{data.week_max}}, {{param.unit}})",
+        "form = Form([{\"kind\": \"text\", \"label\": {{text.value_label}}, \"value\": $in_value}])",
+        "log = Button({{text.log}}, @ToAssistant({{text.log}} + \" \" + $in_value, {\"app\": {{app.id}}, \"entry\": {\"value\": $in_value}}))"
+      ],
+      "widget": [
+        "root = Reply([now])",
+        "now = Stat({{app.name}}, {{data.current_text}}, {{data.current_note}})"
+      ]
+    }
+  }
 }

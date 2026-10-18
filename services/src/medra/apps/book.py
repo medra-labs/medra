@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict
 from medra.apps.note import parse, render
 from medra.apps.template import AppError, AppTemplate, clean_text, fill, load_templates, resolve_params, title_of
 from medra.apps.views import VIEWS, Context
+from medra.apps.words import app_words
 from medra.settings import Settings
 from medra.tools.notes import NAME
 
@@ -100,9 +101,24 @@ class AppBook:
             raise AppError(f"there is no template called {template_id}; the templates are: {', '.join(self.templates)}")
         return found
 
-    def resolve(self, template_id: str, params: dict[str, Any] | None) -> dict[str, str | float]:
+    def language(self, lang: str | None) -> str:
+        """A language code from what a client or the model sends: "es", "es-ES" and "ES" are all "es"."""
+        code = re.split(r"[-_]", (lang or "").strip().lower(), maxsplit=1)[0]
+        return re.sub(r"[^a-z]", "", code)[:8] or self.settings.app_default_language
+
+    def resolve(self, template_id: str, params: dict[str, Any] | None, lang: str | None = None, strict: bool = False) -> dict[str, str | float]:
         """The params an app of this template would get, checked, with defaults for what was left out."""
-        return resolve_params(self.template(template_id), params, self._today(), self.settings.app_max_param_chars, self.settings.app_max_list_chars)
+        language = self.language(lang)
+        return resolve_params(
+            self.template(template_id),
+            params,
+            self._today(),
+            self.settings.app_max_param_chars,
+            self.settings.app_max_list_chars,
+            language,
+            app_words(self.settings, language).leading_words,
+            strict,
+        )
 
     def listing(self) -> list[dict[str, object]]:
         return [self._row(a) for a in self._all()]
@@ -115,7 +131,7 @@ class AppBook:
             "name": app.name,
             "icon": app.icon,
             "template": app.template,
-            "template_name": template.name if template else app.template,
+            "template_name": template.name_in(app.lang) if template else app.template,
             "description": template.description if template else "",
             "state": app.state,
             "widget": app.widget,
@@ -170,13 +186,14 @@ class AppBook:
 
     def _context(self, app: Instance, template: AppTemplate) -> Context:
         lang = app.lang if app.lang in template.texts else (self.settings.app_default_language if self.settings.app_default_language in template.texts else "en")
-        return Context(self._today(), app.created, self.settings.app_chart_days, template.words(lang), self.settings.app_max_entry_chars)
+        return Context(self._today(), app.created, self.settings.app_chart_days, template.words(lang), self.settings.app_max_entry_chars, app_words(self.settings, app.lang))
 
-    def create(self, template_id: str, params: dict[str, Any] | None = None, widget: bool = False, lang: str | None = None) -> dict[str, Any]:
+    def create(self, template_id: str, params: dict[str, Any] | None = None, widget: bool = False, lang: str | None = None, strict: bool = False) -> dict[str, Any]:
         template = self.template(template_id)
         if self.settings.max_apps and len(self._all()) >= self.settings.max_apps:
             raise AppError("there are already as many apps as are allowed", 409)
-        resolved = resolve_params(template, params, self._today(), self.settings.app_max_param_chars, self.settings.app_max_list_chars)
+        language = self.language(lang)
+        resolved = self.resolve(template_id, params, language, strict)
         title = title_of(template, resolved)
         base = slug(title)
         taken = {a.id for a in self._all()}
@@ -184,7 +201,6 @@ class AppBook:
         while app_id in taken:
             n += 1
             app_id = f"{base}-{n}"
-        language = re.sub(r"[^a-z]", "", (lang or "").lower())[:8] or self.settings.app_default_language
         app = Instance(id=app_id, template=template.id, name=title, icon=template.icon, params=resolved, widget=widget, lang=language, created=self._today(), note=self._note_name(title))
         ctx = self._context(app, template)
         seed = [render(e, template.entry, ctx.max_text) for e in VIEWS[template.view].seed(resolved, ctx)]
@@ -203,13 +219,15 @@ class AppBook:
         entries, ignored = self._entries(app, template)
         summary = VIEWS[template.view].summary(entries, app.params, ctx)
         parts = {"params": app.params, "data": summary, "words": ctx.words, "app": {"id": app.id, "name": app.name}}
+        programs = template.program(summary.get("variant"))
         shown = entries[-self.settings.app_entries_returned :] if self.settings.app_entries_returned else []
         return {
             **self._row(app),
             "params": app.params,
-            "inputs": [i.model_dump(exclude_none=True) for i in template.inputs],
-            "program": fill(template.screen, **parts),
-            "widget_program": fill(template.widget, **parts) if app.widget else None,
+            "lang": app.lang,
+            "inputs": [{**i.model_dump(exclude_none=True), "label": template.input_label(i.name, app.lang)} for i in template.inputs],
+            "program": fill(programs.screen, **parts),
+            "widget_program": fill(programs.widget, **parts) if app.widget else None,
             "data": {"entries": [{k: v.isoformat() if isinstance(v, date) else v for k, v in e.items()} for e in shown], "ignored_lines": ignored, "summary": summary},
         }
 
@@ -225,6 +243,42 @@ class AppBook:
         header = f"# {app.name}\n\n{ctx.words['note_intro']}\n\n"
         self._append(self._note_path(app.note), [render(e, template.entry, ctx.max_text) for e in made], header)
         return self.get(app_id)
+
+    def update(self, app_id: str, params: dict[str, Any] | None, strict: bool = False) -> dict[str, Any]:
+        """Changes some params of an app (a goal, a unit), checked as when it is made. What is not named stays.
+
+        The app keeps its id and its note, so its data stays; a new subject gives it a new name."""
+        app = self._instance(app_id)
+        template = self.template(app.template)
+        if not params:
+            raise AppError("name at least one param to change")
+        resolved = self.changed_params(app, params, strict)
+        self._save(app.model_copy(update={"params": resolved, "name": title_of(template, resolved)}))
+        return self.get(app_id)
+
+    def changed_params(self, app: Instance, params: dict[str, Any], strict: bool = False) -> dict[str, str | float]:
+        """The params an app would have with [params] changed, checked as when it is made."""
+        template = self.template(app.template)
+        merged = {**app.params, **params}
+        for p in template.params:
+            if p.singular_of and p.singular_of in params and p.name not in params:
+                merged.pop(p.name, None)  # a new unit brings its own singular
+        if strict:
+            self.resolve(template.id, params, app.lang, strict=True)  # a name the template does not have is refused, not ignored
+        return self.resolve(template.id, merged, app.lang)
+
+    def match(self, name: str) -> Instance:
+        """The app the person or the model means: by id, then by name, then by what it is about."""
+        apps = self._all()
+        wanted = slug(name)
+        for test in (lambda a: a.id == name, lambda a: slug(a.name) == wanted or a.id == wanted, lambda a: same_subject(name, a.name)):
+            found = [a for a in apps if test(a)]
+            if len(found) == 1:
+                return found[0]
+            if len(found) > 1:
+                raise AppError(f"more than one app could be {name}: {', '.join(a.id for a in found)}. Use its id")
+        listed = ", ".join(f"{a.id} ({a.name})" for a in apps) or "none"
+        raise AppError(f"there is no app called {name}; the person's apps are: {listed}", 404)
 
     def set_state(self, app_id: str, paused: bool | None = None, widget: bool | None = None) -> dict[str, Any]:
         app = self._instance(app_id)
@@ -265,7 +319,7 @@ class AppBook:
     def decline(self, template_id: str, params: dict[str, Any] | None = None) -> str:
         """Remembers that the person said no to this offer, so it is not made again unless they ask for the app."""
         template = self.template(template_id)
-        resolved = resolve_params(template, params, self._today(), self.settings.app_max_param_chars, self.settings.app_max_list_chars)
+        resolved = self.resolve(template_id, params)
         offer = self.offer_id(template_id, resolved)
         rows = [r for r in self.declined() if r["id"] != offer]
         rows.append({"id": offer, "template": template_id, "subject": clean_text(resolved[template.params[0].name], 80), "at": self._today().isoformat()})
