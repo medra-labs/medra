@@ -33,6 +33,8 @@ val LocalSharedVisibilityScope = compositionLocalOf<AnimatedVisibilityScope?> { 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun Modifier.sharedBar(key: Any = AskBarKey): Modifier {
+  // Where the navigation hosts a ChatMorph the conversation grows out of the bar's box, so the bar need not also travel.
+  if (key == AskBarKey && LocalAskBarOrigin.current != null) return this
   val shared = LocalSharedTransitionScope.current ?: return this
   val visibility = LocalSharedVisibilityScope.current ?: return this
   val motion = LocalMotion.current

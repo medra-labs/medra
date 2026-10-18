@@ -50,6 +50,23 @@ Both tools reach out, so a call asks first, like the weather would without its g
 
 `ddgs` is a scraper of public search pages, not an agreement with a service, so it can be slowed down or blocked without notice. Another provider is a class with `text` and `images` and one more value for `web_provider`.
 
+## Finding a picture
+
+A screen does not carry picture links. An item says what it wants to see (`find: "Alfama Lisbon"`) and the app asks `GET /image?q=...&ratio=wide|square|cover`. The answer is `{image_url, thumbnail_url, source_url}`, or 404 when nothing fits. It uses the same `ddgs` image search and filters as `image_search` (https only, no ads), needs the token like `/chat`, and does not ask for approval: it is a read the person asked for by seeing the answer. `ratio` picks the first result whose shape suits the slot.
+
+The query is cleaned and cut to `image_find_max_query_chars`; under 2 characters is a 400. Searches and misses are remembered in memory and in `data/images/image_find.json`. A failing search is a 502 and a slow one a 504, and neither is remembered. Over the rate limit is a 429 with `Retry-After`; cache hits do not count.
+
+| Setting | Default |
+| --- | --- |
+| `image_find_enabled` | `true` |
+| `image_find_max_query_chars` | `120` |
+| `image_find_timeout_seconds` | `12` |
+| `image_find_rate_per_minute` | `60` (0 is no limit) |
+| `image_find_cache_enabled` | `true` |
+| `image_find_cache_ttl_seconds` | one week |
+| `image_find_cache_max_entries` | `2000` |
+| `image_find_cache_dir` | `data/images` |
+
 ## The day card
 
 An agent can prepare something without being asked. The first case is a card for the start of the day: what the notes

@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
@@ -47,6 +48,8 @@ import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import dev.medra.app.data.PackageManagerApps
+import dev.medra.app.settings.ToastPosition
+import dev.medra.app.settings.ToastSettings
 import dev.medra.app.ui.agents.AgentsScreen
 import dev.medra.app.ui.chat.ChatScreen
 import dev.medra.app.ui.chat.ConversationsScreen
@@ -67,16 +70,26 @@ import dev.medra.app.ui.motion.DockHandle
 import dev.medra.app.ui.motion.LocalMotion
 import dev.medra.app.ui.motion.LocalSharedTransitionScope
 import dev.medra.app.ui.motion.LocalSharedVisibilityScope
-import dev.medra.app.ui.motion.LocalTravelMotion
-import dev.medra.app.ui.motion.fractionOf
+import dev.medra.app.ui.motion.AskBarOrigin
+import dev.medra.app.ui.motion.EaseOutCss
+import dev.medra.app.ui.motion.LocalAskBarOrigin
+import dev.medra.app.ui.motion.LocalContainerMotion
+import dev.medra.app.ui.motion.LocalToasts
+import dev.medra.app.ui.motion.ToastHost
+import dev.medra.app.ui.motion.Toaster
 import dev.medra.app.ui.motion.rememberDockFold
 import dev.medra.app.ui.motion.tweenOrSnap
 import kotlin.math.roundToInt
 
-/** Marks the entries that hand the shared bar to each other, so only the home and a conversation travel together. */
+/** Marks the entries that hand the ask bar to each other, so only the home and a conversation travel together. */
 private const val TravelMetadata = "medra.travel"
+private const val TravelHome = "home"
+private const val TravelChat = "chat"
 
-private fun Scene<NavKey>.travels() = entries.lastOrNull()?.metadata?.containsKey(TravelMetadata) == true
+private fun Scene<NavKey>.travel(): Any? = entries.lastOrNull()?.metadata?.get(TravelMetadata)
+
+/** Whether the change is the home and a conversation, in either direction: the conversation grows out of the bar or folds back into it. */
+private fun travels(from: Scene<NavKey>, to: Scene<NavKey>) = setOf(from.travel(), to.travel()) == setOf(TravelHome, TravelChat)
 
 /** The space the dock takes at the bottom, as insets, so the screens above it leave it out of their own padding. */
 private class ReservedBottom(private val px: () -> Int) : WindowInsets {
@@ -105,7 +118,10 @@ fun MainNavigation(open: NavKey? = null) {
   val backStack = rememberNavBackStack(Home)
   val context = LocalContext.current
   val motion = LocalMotion.current
-  val travel = LocalTravelMotion.current
+  val look = LocalContainerMotion.current
+  val askOrigin = remember { AskBarOrigin() }
+  val toastSettings = remember { ToastSettings() }
+  val toasts = remember { ToastHost(toastSettings) }
 
   // A scenario and step, or an OpenUI sample, can be opened from outside, for checking a screen quickly:
   // adb shell am start -n dev.medra.app/.MainActivity --es scenario rain --ei step 1
@@ -127,6 +143,7 @@ fun MainNavigation(open: NavKey? = null) {
   val insetBottom = WindowInsets.safeDrawing.getBottom(density)
   var reserved by remember { mutableIntStateOf(0) }
 
+  CompositionLocalProvider(LocalAskBarOrigin provides askOrigin, LocalToasts provides toasts) {
   Box(Modifier.fillMaxSize()) {
     // The dock sits under the screens. Its height, bottom inset included, is taken out of theirs and out of their inset padding.
     Column(
@@ -148,22 +165,17 @@ fun MainNavigation(open: NavKey? = null) {
       },
     ) {
       CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+        // The conversation grows out of the home's bar (ChatMorph) and folds back into it: the screens themselves do not fade,
+        // their own content and the box do the moving. Every other change is a page change (PageTransition): the old
+        // page fades out, the new one fades in, and only the content changes.
+        val page: ContentTransform =
+          fadeIn(motion.tweenOrSnap(look.pageInMillis, look.pageOutMillis, EaseOutCss)) togetherWith fadeOut(motion.tweenOrSnap(look.pageOutMillis, 0, LinearEasing))
         val forward: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform = {
-          if (initialState.travels() && targetState.travels()) {
-            // The home's content has wiped out by the time the conversation comes in; the bar travels the whole time.
-            val wait = fractionOf(motion.openMillis, travel.arriveDelayFraction)
-            fadeIn(motion.tweenOrSnap(motion.openMillis - wait, wait)) togetherWith ExitTransition.KeepUntilTransitionsFinished
-          } else {
-            fadeIn(motion.tweenOrSnap(motion.openMillis)) togetherWith fadeOut(motion.tweenOrSnap(fractionOf(motion.openMillis, travel.leaveFraction)))
-          }
+          if (travels(initialState, targetState)) EnterTransition.None togetherWith ExitTransition.KeepUntilTransitionsFinished else page
         }
         val back: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform = {
-          if (initialState.travels() && targetState.travels()) {
-            // The conversation's content goes first, then the bar settles and the home's content wipes back in.
-            EnterTransition.None togetherWith fadeOut(motion.tweenOrSnap(fractionOf(motion.closeMillis, travel.chatLeaveFraction)))
-          } else {
-            fadeIn(motion.tweenOrSnap(motion.closeMillis)) togetherWith fadeOut(motion.tweenOrSnap(fractionOf(motion.closeMillis, travel.chatLeaveFraction)))
-          }
+          // The conversation stays above the home while it folds back into the bar.
+          if (travels(initialState, targetState)) (EnterTransition.None togetherWith ExitTransition.KeepUntilTransitionsFinished).apply { targetContentZIndex = -1f } else page
         }
         NavDisplay(
           backStack = backStack,
@@ -174,8 +186,8 @@ fun MainNavigation(open: NavKey? = null) {
           predictivePopTransitionSpec = { back() },
           entryProvider =
             entryProvider {
-              entry<Home>(metadata = mapOf(TravelMetadata to true)) {
-                HomeScreen(apps = gridApps, columns = homeModel.settings.appColumns, onAsk = { backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) }, onAgents = { backStack.add(Agents) }, onScenarios = { backStack.add(Scenarios) }, modifier = Modifier.safeDrawingPadding())
+              entry<Home>(metadata = mapOf(TravelMetadata to TravelHome)) {
+                HomeScreen(apps = gridApps, columns = homeModel.settings.appColumns, onAsk = { askOrigin.armed = true; backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) }, onAgents = { backStack.add(Agents) }, onScenarios = { backStack.add(Scenarios) }, modifier = Modifier.safeDrawingPadding())
               }
               entry<Agents> { AgentsScreen(onTalk = { backStack.add(Chat(agent = it)) }, modifier = Modifier.safeDrawingPadding()) }
               entry<Scenarios> { ScenarioListScreen(onOpen = { backStack.add(Player(it)) }, modifier = Modifier.safeDrawingPadding()) }
@@ -183,7 +195,9 @@ fun MainNavigation(open: NavKey? = null) {
               entry<Conversations> { ConversationsScreen(onOpen = { backStack.add(Chat(it)) }, onNew = { backStack.add(Chat()) }, modifier = Modifier.systemBarsPadding()) }
               // One mechanism for the insets, as the Android edge-to-edge guide asks: safeDrawing already holds the keyboard, so nothing
               // else (imePadding) is added below it, or the composer would sit too high.
-              entry<Chat>(metadata = mapOf(TravelMetadata to true)) { key -> ChatScreen(key.id, key.agent, onExit = { backStack.removeLastOrNull() }, modifier = Modifier.safeDrawingPadding()) }
+              entry<Chat>(metadata = mapOf(TravelMetadata to TravelChat)) { key ->
+                ChatScreen(key.id, key.agent, onExit = { backStack.removeLastOrNull() }, modifier = Modifier.safeDrawingPadding(), onNew = { backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) })
+              }
               entry<Preview> { key -> OpenUiPreview(key.sample, onExit = { backStack.removeLastOrNull() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Player> { key -> ScenarioPlayer(key.id, key.step, key.chrome, onExit = { backStack.removeLastOrNull() }, modifier = Modifier.safeDrawingPadding()) }
             },
@@ -198,5 +212,8 @@ fun MainNavigation(open: NavKey? = null) {
       onClick = { peeking = !peeking },
       modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = handleBottom),
     )
+    // Messages that arrive and go sit over everything, at the edge the settings choose.
+    Toaster(toasts, toastSettings, Modifier.align(if (toastSettings.position == ToastPosition.Top) Alignment.TopCenter else Alignment.BottomCenter))
+  }
   }
 }

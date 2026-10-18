@@ -157,7 +157,7 @@ fun PieceRow(p: Piece.Row) {
     val photo = p.photo?.let { rememberAsset("photos", it) }
     val icon = lucide(p.icon ?: appIcon(p.app))
     when {
-      photo != null || safeImageUrl(p.image) != null -> Picture(p.image, photo, null, Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(colors.surfaceContainer))
+      hasPicture(p.image, photo, p.find) -> Picture(p.image, photo, null, Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(colors.surfaceContainer), find = p.find)
       icon != null -> Icon(icon, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
     }
     Column(Modifier.weight(1f)) {

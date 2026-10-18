@@ -93,7 +93,7 @@ fun PiecePhoto(p: Piece.Photo) {
   val image = p.name?.let { rememberAsset("photos", it) }
   val ratio = when (p.ratio) { Ratio.Square -> 1f; Ratio.Cover -> 4f / 3f; else -> 16f / 9f }
   Box(Modifier.fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainer)) {
-    Picture(p.image, image, p.alt ?: p.name ?: p.title, Modifier.matchParentSize())
+    Picture(p.image, image, p.alt ?: p.name ?: p.title, Modifier.matchParentSize(), find = p.find, ratio = p.ratio?.name?.lowercase())
     if (p.title != null) GlassCaption(p.title, p.sub, Modifier.align(Alignment.BottomStart))
   }
 }
@@ -136,7 +136,7 @@ fun PieceCarousel(p: Piece.Carousel) {
   val from = goFrom(go)
   val base = p.id ?: "carousel"
   var chosen by remember { mutableIntStateOf(p.items.indexOfFirst { it.selected == true }) }
-  val pick: (Int, CarouselItem) -> Unit = { i, item -> if (item.to != null) from("$base:$i", item.to) else if (say != null) { chosen = i; say(item.title) } else if (hasPicture(item.image, item.photo)) chosen = i }
+  val pick: (Int, CarouselItem) -> Unit = { i, item -> if (item.to != null) from("$base:$i", item.to) else if (say != null) { chosen = i; say(item.title) } else if (hasPicture(item.image, item.photo, item.find)) chosen = i }
   when (p.variant) {
     CarouselVariant.Poster -> Cards(base, p.items, chosen, 150.dp, 214.dp, 22.dp, true, pick)
     CarouselVariant.Tiles -> Cards(base, p.items, chosen, 128.dp, 118.dp, 20.dp, true, pick)
@@ -164,7 +164,7 @@ private fun Cards(base: String, items: List<CarouselItem>, chosen: Int, width: D
       itemsIndexed(items) { i, item ->
         val alpha by animateFloatAsState(cardAlpha(i, chosen, look.dimmedAlpha), LocalMotion.current.press(), label = "chosen")
         Box(Modifier.alpha(alpha)) {
-          if (hasPicture(item.image, item.photo)) PhotoCard("$base:$i", item, chosen == i, width, photoHeight, radius, chips) { pick(i, item) } else TextCard("$base:$i", item, width) { pick(i, item) }
+          if (hasPicture(item.image, item.photo, item.find)) PhotoCard("$base:$i", item, chosen == i, width, photoHeight, radius, chips) { pick(i, item) } else TextCard("$base:$i", item, width) { pick(i, item) }
         }
       }
     }
@@ -178,7 +178,7 @@ private fun PhotoCard(key: String, item: CarouselItem, on: Boolean, width: Dp?, 
   val image = item.photo?.let { rememberAsset("photos", it) }
   Column((if (width != null) Modifier.width(width) else Modifier.fillMaxWidth()).opensFrom(key, radius).pressTone(RoundedCornerShape(radius), onClick = onClick), verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Box(Modifier.fillMaxWidth().height(photoHeight).clip(RoundedCornerShape(radius)).background(colors.surfaceContainer)) {
-      Picture(item.image, image, item.title, Modifier.matchParentSize())
+      Picture(item.image, image, item.title, Modifier.matchParentSize(), find = item.find)
       if (on) lucide("check")?.let { Icon(it, null, Modifier.align(Alignment.TopEnd).padding(8.dp).size(26.dp).background(colors.primary, CircleShape).padding(6.dp), tint = colors.onPrimary) }
       if (chip && item.meta != null) Mark(item.meta, Modifier.align(Alignment.BottomStart))
     }
@@ -208,7 +208,7 @@ private fun ListCard(key: String, item: CarouselItem, on: Boolean, onClick: () -
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    if (hasPicture(item.image, item.photo)) Picture(item.image, image, item.title, Modifier.size(68.dp).clip(RoundedCornerShape(16.dp)).background(colors.surfaceContainer))
+    if (hasPicture(item.image, item.photo, item.find)) Picture(item.image, image, item.title, Modifier.size(68.dp).clip(RoundedCornerShape(16.dp)).background(colors.surfaceContainer), find = item.find)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
       Text(item.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
       if (item.text != null) Meta(item.text)

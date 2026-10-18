@@ -28,4 +28,15 @@ describe("pictures from the web", () => {
     expect(Piece.safeParse({ type: "photo", alt: "nothing to show" }).success).toBe(false);
     expect(Piece.safeParse({ type: "photo", name: "" }).success).toBe(false);
   });
+
+  it("takes a find of 1 to 120 characters on a row, a carousel item and a photo", () => {
+    const long = "x".repeat(121);
+    expect(Piece.safeParse({ type: "row", title: "x", find: "Alfama Lisbon" }).success).toBe(true);
+    expect(Piece.safeParse({ type: "carousel", items: [{ title: "a", find: "Alfama" }, { title: "b" }] }).success).toBe(true);
+    expect(Piece.safeParse({ type: "photo", find: "Alfama Lisbon" }).success).toBe(true);
+    expect(Piece.safeParse({ type: "photo", find: "x".repeat(120) }).success).toBe(true);
+    expect(Piece.safeParse({ type: "row", title: "x", find: "" }).success).toBe(false);
+    expect(Piece.safeParse({ type: "row", title: "x", find: long }).success).toBe(false);
+    expect(Piece.safeParse({ type: "photo", find: long }).success).toBe(false);
+  });
 });

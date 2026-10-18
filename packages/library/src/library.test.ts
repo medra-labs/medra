@@ -14,13 +14,19 @@ describe("the library", () => {
     expect(types.filter((t) => !names.includes(t) && t !== "map")).toEqual([]);
   });
 
-  it("lets the model show a picture by link, never by a name it cannot know", () => {
+  it("lets the model show a picture by find or by a link, never by a name it cannot know", () => {
     const json = JSON.stringify(spec);
     expect(spec.components.Photo).toBeDefined();
     expect(json).toContain("image");
     const photo = JSON.stringify(spec.components.Photo);
     expect(photo).not.toContain("name");
     expect(photo).not.toContain("photo");
+  });
+
+  it("lets the model name what to see with find on a row, a carousel item and a photo", () => {
+    expect(JSON.stringify(spec.components.Row)).toContain("find");
+    expect(JSON.stringify(spec.components.Carousel)).toContain("find");
+    expect(JSON.stringify(spec.components.Photo)).toContain("find");
   });
 
   it("names no step index: scenes jump with actions instead", () => {

@@ -4,13 +4,16 @@
   "blocks": [
     { "type": "photo", "image": "https://upload.wikimedia.org/wikipedia/commons/a/a9/Example.jpg", "alt": "An example", "title": "Only a link" },
     { "type": "photo", "name": "glove1", "image": "https://example.com/gloves.jpg" },
+    { "type": "photo", "find": "Belém Tower Lisbon", "name": "glove1", "title": "Only a find" },
     { "type": "row", "title": "Gloves", "photo": "glove1", "image": "https://example.com/gloves-small.jpg" },
+    { "type": "row", "title": "Everlast Elite 2, 12 oz", "photo": "glove1", "find": "Everlast Elite 2 12 oz boxing gloves" },
     {
       "type": "carousel",
       "variant": "poster",
       "items": [
         { "title": "One", "image": "https://example.com/one.jpg" },
-        { "title": "Two", "photo": "glove1", "image": "https://example.com/two.jpg" }
+        { "title": "Two", "photo": "glove1", "image": "https://example.com/two.jpg" },
+        { "title": "Three", "photo": "glove1", "find": "Blade Runner 2049 poster" }
       ]
     }
   ]

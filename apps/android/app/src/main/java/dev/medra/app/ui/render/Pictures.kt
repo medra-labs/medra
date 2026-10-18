@@ -29,14 +29,14 @@ enum class LoadState { Loading, Loaded, Failed }
 data class Layers(val photo: Boolean, val remote: Boolean)
 
 /**
- * `image` wins and `photo` is the fallback: the photo stays under the remote picture while it loads, so the picture
+ * `image` wins over `find`, and `photo` is the fallback: the photo stays under the remote picture while it loads, so the picture
  * comes in over something, and it is all that shows when the picture failed or there is no valid link.
  */
 fun layersFor(url: String?, hasPhoto: Boolean, state: LoadState): Layers =
   Layers(photo = hasPhoto, remote = url != null && state != LoadState.Failed)
 
-/** Whether a piece has anything to draw as a picture: a valid link, or a bundled photo that was found. */
-fun hasPicture(image: String?, photo: Any?): Boolean = safeImageUrl(image) != null || photo != null
+/** Whether a piece has anything to draw as a picture: a valid link, a `find` to look up, or a bundled photo that was found. */
+fun hasPicture(image: String?, photo: Any?, find: String? = null): Boolean = safeImageUrl(image) != null || photo != null || !find.isNullOrBlank()
 
 /** The loader for pictures from the web, with the disk cache the settings ask for. Errors end as a failed state, not a throw. */
 fun pictureLoader(context: Context, settings: ImageSettings = ImageSettings()): ImageLoader =

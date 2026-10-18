@@ -475,6 +475,11 @@
               "type": "string",
               "maxLength": 2048,
               "format": "uri"
+            },
+            "find": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
             }
           },
           "required": [
@@ -1125,6 +1130,11 @@
                     "maxLength": 2048,
                     "format": "uri"
                   },
+                  "find": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
                   "selected": {
                     "type": "boolean"
                   },
@@ -1734,6 +1744,11 @@
               "type": "string",
               "maxLength": 2048,
               "format": "uri"
+            },
+            "find": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
             },
             "alt": {
               "type": "string"

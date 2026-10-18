@@ -15,6 +15,18 @@ import dev.medra.app.settings.MotionSettings
 /** The curve iOS uses for sheets and drawers, and the web demo too: quick to start, a long soft landing, no bounce. */
 val MedraEase = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 
+/**
+ * The three curves of elastic-ui's tokens.css, for the containers that follow it (the chat opening out of the bar, popovers,
+ * toasts, disclosures). Emphasized is for shapes that change size, soft for content coming into focus, glide for a long
+ * gentle landing; none bounces.
+ */
+val EaseEmphasized = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+val EaseSoft = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
+val EaseGlide = CubicBezierEasing(0.38f, 0.49f, 0f, 1f)
+
+/** CSS `ease-out`, which PageTransition brings the new page in with. */
+val EaseOutCss = CubicBezierEasing(0f, 0f, 0.58f, 1f)
+
 val LocalMotion = staticCompositionLocalOf { MotionSettings() }
 
 /** The motion in force: the defaults, or none at all when the system's animation scale is off. */

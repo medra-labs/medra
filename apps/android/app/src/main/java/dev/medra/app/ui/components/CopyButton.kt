@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
+import dev.medra.app.ui.motion.LocalToasts
 import dev.medra.app.ui.render.lucide
 import kotlinx.coroutines.delay
 
@@ -31,6 +32,8 @@ import kotlinx.coroutines.delay
 @Composable
 fun CopyButton(value: String, shownMillis: Int, modifier: Modifier = Modifier) {
   val clipboard = LocalClipboardManager.current
+  val toasts = LocalToasts.current
+  val copiedMessage = stringResource(R.string.copied)
   var copied by remember { mutableStateOf(false) }
   // Long enough to read the check, short enough to copy again soon after.
   LaunchedEffect(copied) {
@@ -44,6 +47,8 @@ fun CopyButton(value: String, shownMillis: Int, modifier: Modifier = Modifier) {
     modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = label) {
       clipboard.setText(AnnotatedString(value))
       copied = true
+      // The message arrives in the app's Toaster, as every message does.
+      toasts?.show(copiedMessage)
     },
     contentAlignment = Alignment.Center,
   ) {
