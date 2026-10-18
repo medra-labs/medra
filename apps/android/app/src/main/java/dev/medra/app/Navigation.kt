@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.res.stringResource
+import dev.medra.app.R
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -37,7 +39,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import dev.medra.app.ui.home.DayCardSection
+import dev.medra.app.ui.home.DayCardViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
@@ -137,6 +144,16 @@ fun MainNavigation(open: NavKey? = null) {
 
   val homeModel: HomeViewModel = viewModel { HomeViewModel(PackageManagerApps(context.applicationContext)) }
   val state by homeModel.uiState.collectAsStateWithLifecycle()
+  // The day card loads on its own, apart from the apps and the dock: nothing on the home waits for it.
+  val dayCardSettings = homeModel.settings.dayCard
+  val dayCardModel: DayCardViewModel = viewModel { DayCardViewModel.create(context.applicationContext, dayCardSettings) }
+  val dayCard by dayCardModel.state.collectAsStateWithLifecycle()
+  // Saying something from the day card opens the conversation with it already said.
+  LaunchedEffect(dayCardModel) {
+    dayCardModel.asks.collect { ask -> if (backStack.lastOrNull() is Home) { askOrigin.armed = true; backStack.add(Chat(say = ask.message, about = ask.about)) } }
+  }
+  val lifecycle = LocalLifecycleOwner.current.lifecycle
+  LaunchedEffect(dayCardModel) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { dayCardModel.onShown() } }
   val (dockApps, gridApps) = splitDock((state as? HomeUiState.Ready)?.apps.orEmpty(), homeModel.settings.dockSize)
 
   // The dock folds away in a conversation; the handle brings it back until the person moves on.
@@ -194,7 +211,10 @@ fun MainNavigation(open: NavKey? = null) {
           entryProvider =
             entryProvider {
               entry<Home>(metadata = mapOf(TravelMetadata to TravelHome)) {
-                HomeScreen(apps = gridApps, columns = homeModel.settings.appColumns, onAsk = { askOrigin.armed = true; backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) }, onAgents = { backStack.add(Agents) }, onScenarios = { backStack.add(Scenarios) }, modifier = Modifier.safeDrawingPadding())
+                HomeScreen(apps = gridApps, columns = homeModel.settings.appColumns, onAsk = { askOrigin.armed = true; backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) }, onAgents = { backStack.add(Agents) }, onScenarios = { backStack.add(Scenarios) }, modifier = Modifier.safeDrawingPadding(), dayCardPlace = dayCardSettings.place, dayCard = { each ->
+                  val ask = stringResource(R.string.day_card_ask_message)
+                  DayCardSection(dayCard, dayCardSettings, onRefresh = dayCardModel::refresh, onAsk = { dayCardModel.say(ask) }, onSay = { dayCardModel.say(it) }, onPress = dayCardModel::press, onArrived = dayCardModel::arrived, modifier = each)
+                })
               }
               entry<Agents> { AgentsScreen(onTalk = { backStack.add(Chat(agent = it)) }, modifier = Modifier.safeDrawingPadding()) }
               entry<Scenarios> { ScenarioListScreen(onOpen = { backStack.add(Player(it)) }, modifier = Modifier.safeDrawingPadding()) }
@@ -203,7 +223,7 @@ fun MainNavigation(open: NavKey? = null) {
               // One mechanism for the insets, as the Android edge-to-edge guide asks: safeDrawing already holds the keyboard, so nothing
               // else (imePadding) is added below it, or the composer would sit too high.
               entry<Chat>(metadata = mapOf(TravelMetadata to TravelChat)) { key ->
-                ChatScreen(key.id, key.agent, onExit = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), onNew = { backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) })
+                ChatScreen(key.id, key.agent, opening = key.say, about = key.about, onExit = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), onNew = { backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) })
               }
               entry<Preview> { key -> OpenUiPreview(key.sample, onExit = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Player> { key -> ScenarioPlayer(key.id, key.step, key.chrome, onExit = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }

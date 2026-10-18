@@ -2,4 +2,11 @@
     <string name="loading">Cargando</string>
     <string name="no_conversations_hint">Empieza una y aparecerá aquí.</string>
     <string name="working">Trabajando</string>
+    <string name="day_card_loading">Preparando tu día</string>
+    <string name="day_card_refreshing">Preparando otra</string>
+    <string name="day_card_refresh_failed">Ahora no he podido preparar otra</string>
+    <string name="day_card_refresh">Preparar otra tarjeta</string>
+    <string name="day_card_ask">Preguntar por ella</string>
+    <string name="day_card_ask_message">Cuéntame más sobre mi día</string>
+    <string name="day_card_prompt">¿Cómo se ve mi día?</string>
 </resources>

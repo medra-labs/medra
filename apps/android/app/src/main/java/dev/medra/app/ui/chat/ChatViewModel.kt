@@ -67,7 +67,14 @@ class ChatViewModel(
   private val store: ConversationStore = ConversationStore(context),
   private val client: AssistantClient = AssistantClient(),
   private val agents: AgentsClient = AgentsClient(),
+  /** A message to send as soon as the conversation opens, and the screen it is about, which the model is shown first. */
+  private val opening: String? = null,
+  private val about: String? = null,
 ) : ViewModel() {
+  /** What came before the first exchange: the screen the assistant made on its own, as if it had been asked for. */
+  private val background: List<Turn> =
+    about?.let { listOf(Turn("user", context.getString(R.string.day_card_prompt)), Turn("assistant", "```openui-lang\n$it\n```")) }.orEmpty()
+
   private var id: String? = conversationId
   private var agentId: String = agent ?: AssistantSettings().agent
   private val _turns = MutableStateFlow<List<ChatTurn>>(emptyList())
@@ -97,6 +104,8 @@ class ChatViewModel(
       // The header shows the agent of THIS conversation. If it was let go, the saved name and icon stay.
       agents.get(agentId)?.let { _agent.value = it }
     }
+    // Opened from a card: the person's words are sent at once, without waiting for the header.
+    if (conversationId == null) opening?.let { send(it) }
   }
 
   /** Keeps what has been said so far. Only turns that finished are kept. */
@@ -116,7 +125,7 @@ class ChatViewModel(
   fun send(message: String): Boolean {
     if (!canSend(message)) return false
     val index = _turns.value.size
-    val history = historyOf(_turns.value)
+    val history = background + historyOf(_turns.value)
     _turns.update { it + ChatTurn(message) }
     running = viewModelScope.launch {
       val lib = library()
@@ -192,7 +201,7 @@ class ChatViewModel(
     if (_turns.value.any { it.working }) return
     val turn = _turns.value.getOrNull(index) ?: return
     val code = ReplySplit.of(turn.text).code ?: return
-    val history = historyOf(_turns.value.take(index + 1))
+    val history = background + historyOf(_turns.value.take(index + 1))
     change(index) { it.copy(working = true, failure = null, steps = emptyList(), answered = null) }
     running = viewModelScope.launch {
       val lib = library()

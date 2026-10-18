@@ -11,8 +11,11 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class Preview(val sample: String) : NavKey
 
-/** A conversation with the assistant: a saved one by its id, or a new one. */
-@Serializable data class Chat(val id: String? = null, val agent: String? = null) : NavKey
+/**
+ * A conversation with the assistant: a saved one by its id, or a new one. A new one can open with a message already sent
+ * ([say]), about a screen the assistant prepared on its own ([about], such as the day card) that the model has not seen.
+ */
+@Serializable data class Chat(val id: String? = null, val agent: String? = null, val say: String? = null, val about: String? = null) : NavKey
 
 @Serializable data object Conversations : NavKey
 

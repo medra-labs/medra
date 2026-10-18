@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import dev.medra.app.R
 import dev.medra.app.data.AppEntry
+import dev.medra.app.settings.DayCardPlace
 import dev.medra.app.ui.components.AskTray
 import dev.medra.app.ui.components.FadingText
 import dev.medra.app.ui.motion.askBarOrigin
@@ -39,21 +40,24 @@ import dev.medra.app.ui.motion.sharedAskBar
 
 /** The home screen. The apps in [apps] fill the grid; the dock at the bottom belongs to the navigation, which folds it. */
 @Composable
-fun HomeScreen(apps: List<AppEntry>, columns: Int, onAsk: () -> Unit, onScenarios: () -> Unit, onConversations: () -> Unit = {}, onAgents: () -> Unit = {}, modifier: Modifier = Modifier) {
+fun HomeScreen(apps: List<AppEntry>, columns: Int, onAsk: () -> Unit, onScenarios: () -> Unit, onConversations: () -> Unit = {}, onAgents: () -> Unit = {}, modifier: Modifier = Modifier, dayCard: (@Composable (Modifier) -> Unit)? = null, dayCardPlace: DayCardPlace = DayCardPlace.UnderGreeting) {
   val context = LocalContext.current
-  HomeScreen(apps = apps, columns = columns, onOpen = { context.open(it) }, onAsk = onAsk, onScenarios = onScenarios, onConversations = onConversations, onAgents = onAgents, modifier = modifier)
+  HomeScreen(apps = apps, columns = columns, onOpen = { context.open(it) }, onAsk = onAsk, onScenarios = onScenarios, onConversations = onConversations, onAgents = onAgents, modifier = modifier, dayCard = dayCard, dayCardPlace = dayCardPlace)
 }
 
 @Composable
-internal fun HomeScreen(apps: List<AppEntry>, columns: Int, onOpen: (AppEntry) -> Unit, onAsk: () -> Unit, onScenarios: () -> Unit, onConversations: () -> Unit = {}, onAgents: () -> Unit = {}, modifier: Modifier = Modifier) {
+internal fun HomeScreen(apps: List<AppEntry>, columns: Int, onOpen: (AppEntry) -> Unit, onAsk: () -> Unit, onScenarios: () -> Unit, onConversations: () -> Unit = {}, onAgents: () -> Unit = {}, modifier: Modifier = Modifier, dayCard: (@Composable (Modifier) -> Unit)? = null, dayCardPlace: DayCardPlace = DayCardPlace.UnderGreeting) {
   // The home stays where it is while the conversation's box grows out of the bar over it: what is around the bar only steps
   // aside quietly (a little less opaque), so the box is seen leaving the bar and landing back on it.
   val wipe = rememberScreenWipe()
   fun Modifier.wiped() = graphicsLayer { alpha = homeAlpha(wipe.fraction.value) }
   Column(modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
     Greeting(Modifier.padding(top = 24.dp).wiped())
+    // The day card is asked for apart from everything else here: the bar, the links and the apps do not wait for it.
+    if (dayCardPlace == DayCardPlace.UnderGreeting) dayCard?.invoke(Modifier.wiped())
     // The conversation grows out of this box and folds back into it.
     AskTray(Modifier.sharedAskBar().askBarOrigin(26.dp), onClick = onAsk)
+    if (dayCardPlace == DayCardPlace.UnderAsk) dayCard?.invoke(Modifier.wiped())
     // The scenarios of the contract can be walked through from here.
     Row(Modifier.wiped(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
       Text(stringResource(R.string.conversations), Modifier.clickable(onClick = onConversations).padding(vertical = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
