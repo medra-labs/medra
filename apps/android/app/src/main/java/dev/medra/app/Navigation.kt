@@ -105,6 +105,13 @@ private val sharedScopeDecorator =
     CompositionLocalProvider(LocalSharedVisibilityScope provides LocalNavAnimatedContentScope.current) { entry.Content() }
   })
 
+/** Takes the top entry off, never the last one: a second back in the same frame must not empty the stack (NavDisplay throws on that). */
+internal fun <T> MutableList<T>.pop(): Boolean {
+  if (size <= 1) return false
+  removeAt(lastIndex)
+  return true
+}
+
 private fun NavKey?.place() =
   when (this) {
     is Home -> Place.Home
@@ -179,7 +186,7 @@ fun MainNavigation(open: NavKey? = null) {
         }
         NavDisplay(
           backStack = backStack,
-          onBack = { backStack.removeLastOrNull() },
+          onBack = { backStack.pop() },
           entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), sharedScopeDecorator),
           transitionSpec = forward,
           popTransitionSpec = back,
@@ -196,10 +203,10 @@ fun MainNavigation(open: NavKey? = null) {
               // One mechanism for the insets, as the Android edge-to-edge guide asks: safeDrawing already holds the keyboard, so nothing
               // else (imePadding) is added below it, or the composer would sit too high.
               entry<Chat>(metadata = mapOf(TravelMetadata to TravelChat)) { key ->
-                ChatScreen(key.id, key.agent, onExit = { backStack.removeLastOrNull() }, modifier = Modifier.safeDrawingPadding(), onNew = { backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) })
+                ChatScreen(key.id, key.agent, onExit = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), onNew = { backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) })
               }
-              entry<Preview> { key -> OpenUiPreview(key.sample, onExit = { backStack.removeLastOrNull() }, modifier = Modifier.safeDrawingPadding()) }
-              entry<Player> { key -> ScenarioPlayer(key.id, key.step, key.chrome, onExit = { backStack.removeLastOrNull() }, modifier = Modifier.safeDrawingPadding()) }
+              entry<Preview> { key -> OpenUiPreview(key.sample, onExit = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
+              entry<Player> { key -> ScenarioPlayer(key.id, key.step, key.chrome, onExit = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
             },
         )
       }
