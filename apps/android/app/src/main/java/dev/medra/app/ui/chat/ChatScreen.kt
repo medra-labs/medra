@@ -82,9 +82,9 @@ import dev.medra.app.ui.motion.WordsIn
 
 /** The person asks and the assistant answers with a screen that fills in as it is written. */
 @Composable
-fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modifier: Modifier = Modifier, onNew: () -> Unit = {}, onConversations: () -> Unit = {}) {
+fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modifier: Modifier = Modifier, onNew: () -> Unit = {}, onConversations: () -> Unit = {}, opening: String? = null, about: String? = null) {
   val context = LocalContext.current
-  val viewModel: ChatViewModel = viewModel(key = conversationId ?: "new-${rememberSaveable { System.nanoTime() }}") { ChatViewModel(context.applicationContext, conversationId, agent) }
+  val viewModel: ChatViewModel = viewModel(key = conversationId ?: "new-${rememberSaveable { System.nanoTime() }}") { ChatViewModel(context.applicationContext, conversationId, agent, opening = opening, about = about) }
   val turns by viewModel.turns.collectAsStateWithLifecycle()
   val face by viewModel.agent.collectAsStateWithLifecycle()
   val list = rememberLazyListState()
