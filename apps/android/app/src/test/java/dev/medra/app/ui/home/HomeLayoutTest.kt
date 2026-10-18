@@ -1,6 +1,8 @@
 package dev.medra.app.ui.home
 
 import dev.medra.app.data.AppEntry
+import dev.medra.app.data.MedraApp
+import dev.medra.app.data.MiniFace
 import dev.medra.app.settings.HomeSettings
 import java.io.File
 import java.nio.file.Files
@@ -185,6 +187,64 @@ class HomeLayoutTest {
     val l = JsonHomeStore(file).load()
     assertEquals(listOf("b"), l?.dock)
     assertEquals(HomeItem.App("a"), l?.pages?.single()?.single())
+    dir.deleteRecursively()
+  }
+
+  private fun mini(id: String, name: String = id, paused: Boolean = false) = MedraApp(id, name, "notebook-text", "tracker", "Tracker", paused = paused)
+
+  @Test
+  fun `a Medra app goes on the home like an installed one, once, and comes off without touching the rest`() {
+    val l = firstRun(apps(5), small).addMiniApp(mini("agua", "Water"), small.pageCapacity)
+    val item = l.pages.last().last()
+    assertEquals(HomeItem.MiniApp("agua", "Water", "notebook-text"), item)
+    assertEquals(miniHomeId("agua"), item.id)
+    assertTrue(isMiniHomeId(item.id))
+    assertEquals(l, l.addMiniApp(mini("agua"), small.pageCapacity))
+    // It is not a package, so it never joins what the home has seen installed.
+    assertFalse(miniHomeId("agua") in l.known)
+    val off = l.removeFromHome(miniHomeId("agua"), small.pageCapacity)
+    assertEquals(firstRun(apps(5), small), off)
+  }
+
+  @Test
+  fun `a Medra app moves between pages like an app and stays out of the dock`() {
+    val cap = small.pageCapacity
+    val l = firstRun(apps(6), small).addMiniApp(mini("agua"), cap)
+    val moved = l.move(miniHomeId("agua"), 0, 0, cap)
+    assertEquals(miniHomeId("agua"), moved.pages[0][0].id)
+    assertEquals(moved, moved.toDock(miniHomeId("agua"), small.dockSize + 1, cap))
+  }
+
+  @Test
+  fun `reconciling keeps Medra apps while the backend is out of reach, and follows it once it answers`() {
+    val cap = small.pageCapacity
+    val l = firstRun(apps(3), small).addMiniApp(mini("agua", "Water"), cap).addMiniApp(mini("gone"), cap)
+    assertEquals(2, reconcile(l, apps(3), cap, minis = null).miniApps().size)
+    val after = reconcile(l, apps(3), cap, minis = listOf(mini("agua", "Agua")))
+    assertEquals(listOf(HomeItem.MiniApp("agua", "Agua", "notebook-text")), after.miniApps())
+    // The installed apps are reconciled as before.
+    assertEquals(l.pages.flatten().filterIsInstance<HomeItem.App>(), after.pages.flatten().filterIsInstance<HomeItem.App>())
+  }
+
+  @Test
+  fun `the home draws a Medra app with its icon and the backend's paused state`() {
+    val l = HomeLayout().addMiniApp(mini("agua", "Water"), 4).addMiniApp(mini("te", "Tea"), 4)
+    val entries = miniEntries(l, listOf(mini("agua", paused = true), mini("te")))
+    assertEquals(AppEntry("Water", miniHomeId("agua"), MiniFace("agua", "notebook-text", paused = true)), entries[miniHomeId("agua")])
+    assertEquals(false, entries[miniHomeId("te")]?.mini?.paused)
+    // Unknown (the backend never answered), it is drawn as kept, not paused.
+    assertEquals(false, miniEntries(l, null)[miniHomeId("agua")]?.mini?.paused)
+    assertEquals(listOf(listOf("Water", "Tea")), HomeModel(l, entries).pages().map { p -> p.map { it.label } })
+  }
+
+  @Test
+  fun `both kinds of item are kept and read back`() {
+    val dir = Files.createTempDirectory("home").toFile()
+    val store = JsonHomeStore(File(dir, "layout.json"))
+    val l = firstRun(apps(2), small).addMiniApp(mini("agua", "Water"), small.pageCapacity)
+    store.save(l)
+    assertEquals(l, store.load())
+    assertTrue(File(dir, "layout.json").readText().contains("\"medra-app\""))
     dir.deleteRecursively()
   }
 }

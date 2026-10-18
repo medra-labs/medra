@@ -1,0 +1,200 @@
+package dev.medra.app.data
+
+import dev.medra.app.settings.AssistantSettings
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/** An app an agent made from a template, as `GET /apps` lists it (services/README.md, Apps and widgets). */
+data class MedraApp(
+  val id: String,
+  val name: String,
+  /** The template's icon, a Lucide name. */
+  val icon: String,
+  val template: String,
+  val templateName: String,
+  val description: String = "",
+  val paused: Boolean = false,
+  val widget: Boolean = false,
+  /** The note the app keeps its data in. It is the person's, and stays when the app is deleted. */
+  val note: String = "",
+  val created: String = "",
+)
+
+/** One app as `GET /apps/{id}` sends it: the row, the screen to draw (OpenUI Lang) and the figures worked out from the note. */
+data class MedraAppDetail(
+  val app: MedraApp,
+  val program: String,
+  val summary: JsonObject = JsonObject(emptyMap()),
+  val entries: Int = 0,
+  val ignoredLines: Int = 0,
+)
+
+/**
+ * What an agent offers at the end of an answer: an app made from [template] with [params] already checked and complete.
+ * Make it is `POST /apps` with them, Not now is `POST /apps/offers/decline`.
+ */
+data class AppOffer(
+  val id: String,
+  val title: String,
+  val name: String,
+  val reads: List<String> = emptyList(),
+  val keeps: List<String> = emptyList(),
+  val unlocks: List<String> = emptyList(),
+  val template: String,
+  val params: JsonObject = JsonObject(emptyMap()),
+  val why: String = "",
+  val language: String? = null,
+)
+
+/** A button of an app's screen that logs an entry: the app it names and the values to post, instead of a message to the model. */
+data class AppEntryCall(val app: String, val values: JsonObject)
+
+/** What came of logging an entry. */
+sealed interface EntryOutcome {
+  data class Logged(val detail: MedraAppDetail) : EntryOutcome
+  /** The app is paused and refuses entries (409), or the value was not one it takes (400). [message] is the backend's, in English. */
+  data class Refused(val paused: Boolean, val message: String? = null) : EntryOutcome
+  data object Unreachable : EntryOutcome
+}
+
+/** Reads and changes the apps the person has. Every call is null or false when the backend cannot be reached. */
+class MedraAppsClient(private val settings: AssistantSettings = AssistantSettings()) {
+  suspend fun list(): List<MedraApp>? = call("GET", "/apps")?.takeIf { it.first == 200 }?.let { runCatching { apps(it.second) }.getOrNull() }
+
+  suspend fun get(id: String): MedraAppDetail? = call("GET", "/apps/$id")?.takeIf { it.first == 200 }?.let { runCatching { detail(it.second) }.getOrNull() }
+
+  /** Makes the app an offer named. */
+  suspend fun make(offer: AppOffer, widget: Boolean = false): MedraAppDetail? =
+    call("POST", "/apps", makeBody(offer, widget))?.takeIf { it.first in 200..299 }?.let { runCatching { detail(it.second) }.getOrNull() }
+
+  /** The person said Not now: the backend remembers it and does not offer it again. */
+  suspend fun decline(offer: AppOffer): Boolean =
+    call("POST", "/apps/offers/decline", JsonObject(mapOf("template" to JsonPrimitive(offer.template), "params" to offer.params)).toString())?.first in 200..299
+
+  suspend fun entry(call: AppEntryCall): EntryOutcome {
+    val response = call("POST", "/apps/${call.app}/entries", JsonObject(mapOf("values" to call.values)).toString()) ?: return EntryOutcome.Unreachable
+    if (response.first in 200..299) return runCatching { EntryOutcome.Logged(detail(response.second)) }.getOrElse { EntryOutcome.Refused(false) }
+    return EntryOutcome.Refused(paused = response.first == 409, message = errorText(response.second))
+  }
+
+  /** Pauses or resumes the app, or turns its widget on or off. Null leaves that part alone. */
+  suspend fun state(id: String, paused: Boolean? = null, widget: Boolean? = null): Boolean =
+    call("POST", "/apps/$id/state", JsonObject(buildMap { paused?.let { put("paused", JsonPrimitive(it)) }; widget?.let { put("widget", JsonPrimitive(it)) } }).toString())?.first in 200..299
+
+  /** Deletes the app. Its note stays. */
+  suspend fun delete(id: String): Boolean = call("DELETE", "/apps/$id")?.first.let { it != null && it in 200..299 }
+
+  private suspend fun call(method: String, path: String, body: String? = null): Pair<Int, String>? =
+    withContext(Dispatchers.IO) {
+      try {
+        val connection = (URL("${settings.baseUrl()}$path").openConnection() as HttpURLConnection).apply {
+          requestMethod = method
+          connectTimeout = 10_000
+          readTimeout = 15_000
+          if (body != null) {
+            doOutput = true
+            setRequestProperty("content-type", "application/json")
+          }
+        }
+        try {
+          if (body != null) connection.outputStream.use { it.write(body.toByteArray()) }
+          val code = connection.responseCode
+          code to (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+        } finally {
+          connection.disconnect()
+        }
+      } catch (e: java.io.IOException) {
+        null
+      }
+    }
+
+  companion object {
+    private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+
+    private fun JsonObject.texts(key: String): List<String> = (this[key] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
+
+    fun apps(text: String): List<MedraApp> = Json.parseToJsonElement(text).jsonArray.mapNotNull { (it as? JsonObject)?.let(::app) }
+
+    fun app(o: JsonObject): MedraApp =
+      MedraApp(
+        id = o.getValue("id").jsonPrimitive.content,
+        name = o.text("name").orEmpty(),
+        icon = o.text("icon") ?: "layout-grid",
+        template = o.text("template").orEmpty(),
+        templateName = o.text("template_name") ?: o.text("template").orEmpty(),
+        description = o.text("description").orEmpty(),
+        paused = o.text("state") == "paused",
+        widget = (o["widget"] as? JsonPrimitive)?.booleanOrNull ?: false,
+        note = o.text("note").orEmpty(),
+        created = o.text("created").orEmpty(),
+      )
+
+    fun detail(text: String): MedraAppDetail {
+      val o = Json.parseToJsonElement(text).jsonObject
+      val data = o["data"] as? JsonObject
+      return MedraAppDetail(
+        app = app(o),
+        program = o.text("program").orEmpty(),
+        summary = data?.get("summary") as? JsonObject ?: JsonObject(emptyMap()),
+        entries = (data?.get("entries") as? JsonArray)?.size ?: 0,
+        ignoredLines = (data?.get("ignored_lines") as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 0,
+      )
+    }
+
+    /** The offer event's JSON (the `text` of `{"type": "offer"}`). Null when it is not an app offer this client can make. */
+    fun offer(text: String): AppOffer? =
+      runCatching {
+        val o = Json.parseToJsonElement(text).jsonObject
+        if ((o.text("kind") ?: "app") != "app") return null
+        val template = o.text("template")?.takeIf { it.isNotBlank() } ?: return null
+        AppOffer(
+          id = o.text("id") ?: "offer-$template",
+          title = o.text("title") ?: o.text("name").orEmpty(),
+          name = o.text("name") ?: o.text("title").orEmpty(),
+          reads = o.texts("reads"),
+          keeps = o.texts("keeps"),
+          unlocks = o.texts("unlocks"),
+          template = template,
+          params = o["params"] as? JsonObject ?: JsonObject(emptyMap()),
+          why = o.text("why").orEmpty(),
+          language = o.text("language"),
+        )
+      }.getOrNull()
+
+    fun makeBody(offer: AppOffer, widget: Boolean): String =
+      JsonObject(
+        buildMap {
+          put("template", JsonPrimitive(offer.template))
+          put("params", offer.params)
+          put("widget", JsonPrimitive(widget))
+          offer.language?.let { put("language", JsonPrimitive(it)) }
+        },
+      ).toString()
+
+    /** FastAPI says what went wrong as `{"detail": "..."}`. */
+    fun errorText(body: String): String? = runCatching { (Json.parseToJsonElement(body).jsonObject["detail"] as? JsonPrimitive)?.contentOrNull }.getOrNull()
+
+    /**
+     * The entry a screen's button carries in its context, `{app: "<id>", entry: {...}}`, or null for a context that names
+     * no app, which goes to the model as before.
+     */
+    fun route(context: JsonElement?): AppEntryCall? {
+      val o = context as? JsonObject ?: return null
+      val app = (o["app"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
+      val entry = o["entry"] as? JsonObject ?: return null
+      return AppEntryCall(app, entry)
+    }
+  }
+}

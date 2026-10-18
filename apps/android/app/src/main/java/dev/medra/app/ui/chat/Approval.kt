@@ -10,7 +10,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import dev.medra.app.ui.apps.MadeAppLine
+import dev.medra.app.ui.render.lucide
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -127,9 +133,10 @@ private fun Answers(yes: String, no: String, confirmTwice: Boolean, onAnswer: (B
 }
 
 /**
- * An offer at the end of an answer (docs/DESIGN.md, Conversation): a skill, a mini-app or a connection, saying what it
- * reads and what it unlocks, with "Make it" and "Not now". Made, it quiets into a line. Turned down, it folds away and is
- * not offered again. A connection reaches out of the phone, so making it is asked again in its own square.
+ * An offer at the end of an answer (docs/DESIGN.md, Conversation): a skill, a mini-app or a connection, saying why, what it
+ * reads and keeps (small facts) and what it unlocks, with "Make it" and "Not now". While it is made the yes shimmers; made,
+ * it quiets into a line, and an app's line opens the app. Turned down, it folds away and is not offered again. A connection
+ * reaches out of the phone, so making it is asked again in its own square.
  */
 @Composable
 fun OfferCard(offer: ChatOffer, onAnswer: (Boolean) -> Unit, modifier: Modifier = Modifier) {
@@ -140,18 +147,51 @@ fun OfferCard(offer: ChatOffer, onAnswer: (Boolean) -> Unit, modifier: Modifier 
   val pad by animateDpAsState(if (offered) 16.dp else 0.dp, tween(look.widthMillis, easing = ElasticEase.Emphasized), label = "offer pad")
   AnimatedVisibility(offer.state != OfferState.Declined, modifier, enter = disclosureIn(), exit = disclosureOut()) {
     Column(Modifier.fillMaxWidth().background(fill, RoundedCornerShape(22.dp)).padding(horizontal = pad, vertical = pad * 0.75f)) {
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(offer.title, style = if (offered) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium, color = if (offered) colors.onSurface else colors.onSurfaceVariant)
-        AnimatedVisibility(!offered, enter = fadeIn(tween(look.arriveMillis, easing = ElasticEase.Soft))) {
-          Text(stringResource(R.string.offer_made), style = MaterialTheme.typography.labelMedium, color = colors.outline)
+      val made = offer.made
+      if (made != null && !offered) {
+        MadeAppLine(made, Modifier.offset(x = (-4).dp))
+      } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+          Text(offer.title, style = if (offered) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium, color = if (offered) colors.onSurface else colors.onSurfaceVariant)
+          AnimatedVisibility(!offered, enter = fadeIn(tween(look.arriveMillis, easing = ElasticEase.Soft))) {
+            Text(stringResource(R.string.offer_made), style = MaterialTheme.typography.labelMedium, color = colors.outline)
+          }
         }
       }
       AnimatedVisibility(offered, enter = disclosureIn(), exit = disclosureOut()) {
-        Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-          if (offer.reads.isNotBlank()) Text(stringResource(R.string.offer_reads, offer.reads), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-          if (offer.unlocks.isNotBlank()) Text(stringResource(R.string.offer_unlocks, offer.unlocks), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-          Answers(stringResource(R.string.make_it), stringResource(R.string.not_now), offer.external, onAnswer, Modifier.padding(top = 6.dp))
+        Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          if (offer.why.isNotBlank()) Text(offer.why, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+          OfferFacts(offer)
+          if (offer.unlocks.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+              Text(stringResource(R.string.offer_unlocks_title), style = MaterialTheme.typography.labelSmall, color = colors.outline)
+              offer.unlocks.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface) }
+            }
+          }
+          if (offer.failed) StatusText(stringResource(R.string.offer_make_failed), error = true, style = MaterialTheme.typography.labelSmall)
+          if (offer.making) {
+            StatusText(stringResource(R.string.offer_making), working = true, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(vertical = 10.dp))
+          } else {
+            Answers(stringResource(R.string.make_it), stringResource(R.string.not_now), offer.external, onAnswer)
+          }
         }
+      }
+    }
+  }
+}
+
+/** What an offer reads and what it keeps, as small facts in a row that wraps: an icon and a few words each. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OfferFacts(offer: ChatOffer) {
+  val facts = offer.reads.map { "file-text" to it } + offer.keeps.map { "lock" to it }
+  if (facts.isEmpty()) return
+  val colors = MaterialTheme.colorScheme
+  FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    facts.forEach { (icon, text) ->
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        lucide(icon)?.let { Icon(it, null, Modifier.size(14.dp), tint = colors.onSurfaceVariant) }
+        Text(text, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
       }
     }
   }

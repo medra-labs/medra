@@ -62,4 +62,21 @@
     <string name="edit_home">Editar el inicio</string>
     <string name="open_app">Abrir %1$s</string>
     <string name="back">Atrás</string>
+    <string name="agents_and_apps">Agentes y apps</string>
+    <string name="apps_yours">Tus apps</string>
+    <string name="app_made">App hecha: %1$s</string>
+    <string name="app_logged">Apuntado</string>
+    <string name="app_logging">Apuntando…</string>
+    <string name="app_not_logged">No se pudo apuntar. Revisa el valor y vuelve a probar.</string>
+    <string name="app_paused_refuses">Esta app está en pausa. Reanúdala para volver a apuntar.</string>
+    <string name="app_unreachable">No se pudo llegar a Medra</string>
+    <string name="app_paused_notice">En pausa. Todo lo que tiene se guarda.</string>
+    <string name="app_resumed_notice">Funcionando otra vez</string>
+    <string name="app_delete">Borrar</string>
+    <string name="app_paused_label">en pausa</string>
+    <string name="app_kept_in">Guardado en tus notas: %1$s</string>
+    <string name="add_medra_app">Añadir una de tus apps</string>
+    <string name="offer_unlocks_title">Lo que tienes con ella</string>
+    <string name="offer_making">Haciéndola…</string>
+    <string name="offer_make_failed">No se pudo hacer. Prueba otra vez en un momento.</string>
 </resources>

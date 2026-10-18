@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.medra.app.data.AppEntry
 import dev.medra.app.data.AppsRepository
+import dev.medra.app.data.MedraApp
+import dev.medra.app.data.MiniFace
 import dev.medra.app.settings.HomeSettings
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +30,8 @@ class HomeViewModel(
   private val io: CoroutineDispatcher = Dispatchers.IO,
   /** Where the work runs; the view model's own scope unless a test gives its own. */
   private val ownScope: CoroutineScope? = null,
+  /** The Medra apps the backend has, or null when it cannot be reached. Without it the home holds installed apps only. */
+  private val minis: (suspend () -> List<MedraApp>?)? = null,
 ) : ViewModel() {
   private val scope: CoroutineScope get() = ownScope ?: viewModelScope
 
@@ -47,6 +51,8 @@ class HomeViewModel(
 
   private var installed: List<AppEntry> = emptyList()
   private var layout: HomeLayout? = null
+  /** The Medra apps as the backend last listed them; null until it has answered once. */
+  private var miniList: List<MedraApp>? = null
   private val capacity get() = settings.pageCapacity
 
   init {
@@ -60,14 +66,30 @@ class HomeViewModel(
       try {
         val now = withContext(io) { apps.launchable() }
         val saved = layout ?: withContext(io) { store.load() }
-        val next = if (saved == null) firstRun(now, settings) else reconcile(saved, now, capacity)
+        val next = if (saved == null) firstRun(now, settings) else reconcile(saved, now, capacity, miniList)
         installed = now
         update(next, save = next != saved)
+        refreshMinis()
       } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
       } catch (e: Throwable) {
         if (state.value is HomeUiState.Loading) state.value = HomeUiState.Error(e)
       }
+    }
+  }
+
+  /**
+   * Reads the Medra apps again, apart from the installed ones so a backend that is slow to answer never holds the home
+   * back: a deleted one leaves the home and the others take their latest name, icon and paused state.
+   */
+  fun refreshMinis() {
+    val source = minis ?: return
+    scope.launch {
+      val fetched = withContext(io) { runCatching { source() }.getOrNull() } ?: return@launch
+      miniList = fetched
+      val l = layout ?: return@launch
+      val next = reconcile(l, installed, capacity, fetched)
+      if (next != l) update(next) else publish()
     }
   }
 
@@ -81,7 +103,7 @@ class HomeViewModel(
     val l = layout ?: return
     state.value =
       if (!settings.showApps) HomeUiState.Ready(emptyList(), HomeModel(HomeLayout(), emptyMap()))
-      else HomeUiState.Ready(installed, HomeModel(l, installed.associateBy { it.packageName }))
+      else HomeUiState.Ready(installed, HomeModel(l, installed.associateBy { it.packageName } + miniEntries(l, miniList)), miniList.orEmpty())
   }
 
   private fun change(f: HomeLayout.() -> HomeLayout) {
@@ -123,6 +145,23 @@ class HomeViewModel(
 
   /** Whether the app is on the home, on a page or in the dock. */
   fun isOnHome(id: String): Boolean = layout?.placed()?.contains(id) == true
+
+  /** Puts a Medra app on the home, like an installed app, and shows the page it landed on. */
+  fun addMiniApp(app: MedraApp) {
+    change { addMiniApp(app, capacity) }
+    layout?.pageOf(miniHomeId(app.id))?.takeIf { it >= 0 }?.let { reveals.trySend(it + 1) }
+  }
+
+  /** Takes a Medra app off the home. The app stays, in Agents & apps. */
+  fun removeMiniApp(app: String) = removeFromHome(miniHomeId(app))
+
+  fun isMiniOnHome(app: String): Boolean = isOnHome(miniHomeId(app))
+}
+
+/** What the home draws for each Medra app on it: its name and icon as kept, and whether the backend says it is paused. */
+internal fun miniEntries(layout: HomeLayout, minis: List<MedraApp>?): Map<String, AppEntry> {
+  val paused = minis.orEmpty().filter { it.paused }.mapTo(HashSet()) { it.id }
+  return layout.miniApps().associate { it.id to AppEntry(it.name, it.id, MiniFace(it.app, it.icon, paused = it.app in paused)) }
 }
 
 /** The layout and the apps it names, so the screen can draw what the ids stand for. */
@@ -137,6 +176,6 @@ sealed interface HomeUiState {
 
   data class Error(val throwable: Throwable) : HomeUiState
 
-  /** [apps] is every app that can be opened, in alphabetical order, for the drawer. */
-  data class Ready(val apps: List<AppEntry>, val home: HomeModel) : HomeUiState
+  /** [apps] is every app that can be opened, in alphabetical order, for the drawer. [minis] are the Medra apps, for the edit mode to add. */
+  data class Ready(val apps: List<AppEntry>, val home: HomeModel, val minis: List<MedraApp> = emptyList()) : HomeUiState
 }

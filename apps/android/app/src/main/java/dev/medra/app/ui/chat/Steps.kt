@@ -1,5 +1,8 @@
 package dev.medra.app.ui.chat
 
+import dev.medra.app.data.AppOffer
+import dev.medra.app.data.MedraApp
+
 enum class StepState { Working, Done, Error }
 
 /** One thing the assistant did on the way to an answer, as the backend's status lines tell it. */
@@ -48,21 +51,49 @@ enum class OfferState { Offered, Made, Declined }
 
 /**
  * What the assistant offers at the end of an answer: a skill, a mini-app or a connection (docs/DESIGN.md, Conversation).
- * It says what it reads and what it unlocks. The backend does not send offers yet, so nothing makes one.
+ * It says what it reads, what it keeps and what it unlocks. Today the backend offers apps ([app]); made, the card keeps
+ * the app it became ([made]) so its line opens it.
  */
 data class ChatOffer(
   val id: String,
   val title: String,
-  val reads: String,
-  val unlocks: String,
+  val reads: List<String> = emptyList(),
+  val unlocks: List<String> = emptyList(),
   val state: OfferState = OfferState.Offered,
   /** A connection reaches out of the phone: making it is confirmed again, in its own square. */
   val external: Boolean = false,
+  val keeps: List<String> = emptyList(),
+  /** Why the agent offers it, in its own words. */
+  val why: String = "",
+  val app: AppOffer? = null,
+  val made: MedraApp? = null,
+  /** Make it was pressed and the app is being made. */
+  val making: Boolean = false,
+  /** Making it did not work, so the card stays and can be tried again. */
+  val failed: Boolean = false,
 )
+
+/** The card for an app the agent offers. */
+fun chatOffer(offer: AppOffer): ChatOffer =
+  ChatOffer(offer.id, offer.title.ifBlank { offer.name }, offer.reads, offer.unlocks, keeps = offer.keeps, why = offer.why, app = offer)
+
+/** The offers of a turn after another arrives: the backend shows an offer once a turn, so one with the same id is not added twice. */
+internal fun offersWith(offers: List<ChatOffer>, offer: ChatOffer): List<ChatOffer> = if (offers.any { it.id == offer.id }) offers else offers + offer
 
 /** The offers after the person answered one. An offer that is turned down is gone, and is not offered again. */
 internal fun offersAfter(offers: List<ChatOffer>, id: String, make: Boolean): List<ChatOffer> =
   offers.map { if (it.id == id && it.state == OfferState.Offered) it.copy(state = if (make) OfferState.Made else OfferState.Declined) else it }
+
+/** The offers once Make it was pressed: the card waits while the app is made, or settles into the app ([made] null: it failed). */
+internal fun offersMaking(offers: List<ChatOffer>, id: String): List<ChatOffer> =
+  offers.map { if (it.id == id && it.state == OfferState.Offered) it.copy(making = true, failed = false) else it }
+
+internal fun offersMade(offers: List<ChatOffer>, id: String, made: MedraApp?): List<ChatOffer> =
+  offers.map {
+    if (it.id != id) it
+    else if (made == null) it.copy(making = false, failed = true)
+    else it.copy(state = OfferState.Made, made = made, making = false, failed = false)
+  }
 
 /** What the aurora is lit by. */
 enum class AuroraActivity { Rest, Thinking, Answering }

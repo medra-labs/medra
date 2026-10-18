@@ -55,6 +55,7 @@ import dev.medra.app.R
 import dev.medra.app.data.AssistantEvent
 import dev.medra.app.contract.Piece
 import dev.medra.app.ui.components.Aurora
+import dev.medra.app.ui.apps.MadeAppLine
 import dev.medra.app.ui.components.CopyButton
 import dev.medra.app.contract.Status
 import dev.medra.app.ui.render.Meta
@@ -134,6 +135,7 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
               if (turn.after.isNotEmpty()) SelectionContainer { WordsIn(turn.after, MaterialTheme.typography.bodyLarge, animate = arriving) }
               if (turn.asking != null || turn.answered != null) Proposal(turn.asking, turn.answered, turn.working, onAnswer = { viewModel.answer(i, it) })
               turn.offers.forEach { offer -> OfferCard(offer, { viewModel.decideOffer(i, offer.id, it) }) }
+              turn.made.forEach { app -> MadeAppLine(app, Modifier.offset(x = (-4).dp)) }
               // Only an answer that is written can be copied, and only its words: a screen is not text.
               val words = listOf(turn.before, turn.after).filter { it.isNotEmpty() }.joinToString("\n\n")
               if (!turn.working && words.isNotEmpty()) CopyButton(words, settings.copiedMillis, Modifier.offset(x = (-12).dp))

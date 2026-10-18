@@ -1,13 +1,14 @@
 package dev.medra.app.ui.home
 
 import dev.medra.app.data.AppEntry
+import dev.medra.app.data.MedraApp
 import dev.medra.app.settings.HomeSettings
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * Something on a page of the home. Today only an app; a widget is another case here later (with its own `@SerialName`),
- * so a page already holds items, not apps, and nothing that places or moves them has to change.
+ * Something on a page of the home: an installed app, or an app an agent made (a mini-app). A widget is another case here
+ * later (with its own `@SerialName`), so a page holds items, not apps, and nothing that places or moves them has to change.
  */
 @Serializable
 sealed interface HomeItem {
@@ -18,7 +19,26 @@ sealed interface HomeItem {
   data class App(val packageName: String) : HomeItem {
     override val id: String get() = packageName
   }
+
+  /**
+   * An app an agent made, by its id on the backend. Its name and icon are kept here too, so the home still draws it when
+   * the backend cannot be reached; they follow the backend's whenever its list is read.
+   */
+  @Serializable
+  @SerialName("medra-app")
+  data class MiniApp(val app: String, val name: String = "", val icon: String = "layout-grid") : HomeItem {
+    override val id: String get() = miniHomeId(app)
+  }
 }
+
+private const val MINI_PREFIX = "medra:"
+
+/** The id a Medra app has on the home, apart from any package name (which never has a colon). */
+fun miniHomeId(app: String): String = MINI_PREFIX + app
+
+fun isMiniHomeId(id: String): Boolean = id.startsWith(MINI_PREFIX)
+
+fun HomeLayout.miniApps(): List<HomeItem.MiniApp> = pages.flatten().filterIsInstance<HomeItem.MiniApp>()
 
 /**
  * Where the person put things. The first page of the screen is Medra's Today page and is not here: [pages] are the pages
@@ -71,12 +91,20 @@ fun firstRun(installed: List<AppEntry>, settings: HomeSettings): HomeLayout {
 
 /**
  * Brings a saved layout up to date with what is installed: what was removed leaves, and what is new (never seen before)
- * goes at the end of the last page that has room. An app the person took off the home stays off.
+ * goes at the end of the last page that has room. An app the person took off the home stays off. [minis] are the Medra
+ * apps the backend has: one that was deleted leaves, and the others take its latest name and icon. Null (the backend was
+ * not reached) keeps every Medra app as it is.
  */
-fun reconcile(layout: HomeLayout, installed: List<AppEntry>, capacity: Int): HomeLayout {
+fun reconcile(layout: HomeLayout, installed: List<AppEntry>, capacity: Int, minis: List<MedraApp>? = null): HomeLayout {
   val present = installed.mapTo(LinkedHashSet()) { it.packageName }
+  val byId = minis?.associateBy { it.id }
+  fun keep(item: HomeItem): HomeItem? =
+    when (item) {
+      is HomeItem.App -> item.takeIf { it.id in present }
+      is HomeItem.MiniApp -> if (byId == null) item else byId[item.app]?.let { item.copy(name = it.name, icon = it.icon) }
+    }
   var out = layout.copy(
-    pages = layout.pages.map { page -> page.filter { it.id in present } },
+    pages = layout.pages.map { page -> page.mapNotNull(::keep) },
     dock = layout.dock.filter { it in present },
     known = layout.known.filterTo(LinkedHashSet()) { it in present },
   )
@@ -85,11 +113,16 @@ fun reconcile(layout: HomeLayout, installed: List<AppEntry>, capacity: Int): Hom
 }
 
 /** Puts an app that is not placed at the end of the last page that has room, or on a new page. */
-fun HomeLayout.addToHome(id: String, capacity: Int): HomeLayout {
-  if (id in placed()) return this
+fun HomeLayout.addToHome(id: String, capacity: Int): HomeLayout = if (id in placed()) this else addItem(HomeItem.App(id), capacity).let { it.copy(known = it.known + id) }
+
+/** Puts a Medra app on the home, like an installed one, at the end of the last page that has room. */
+fun HomeLayout.addMiniApp(app: MedraApp, capacity: Int): HomeLayout = addItem(HomeItem.MiniApp(app.id, app.name, app.icon), capacity)
+
+private fun HomeLayout.addItem(item: HomeItem, capacity: Int): HomeLayout {
+  if (item.id in placed()) return this
   val last = pages.lastOrNull()
-  val next = if (last != null && last.size < capacity) pages.dropLast(1) + listOf(last + HomeItem.App(id)) else pages + listOf(listOf(HomeItem.App(id)))
-  return copy(pages = next, known = known + id).normalized(capacity)
+  val next = if (last != null && last.size < capacity) pages.dropLast(1) + listOf(last + item) else pages + listOf(listOf(item))
+  return copy(pages = next).normalized(capacity)
 }
 
 /** Takes an app off the home (page or dock). It stays installed and stays in the drawer. */
@@ -126,7 +159,8 @@ fun HomeLayout.shift(id: String, delta: Int, capacity: Int): HomeLayout {
 
 /** Puts an app in the dock, if it has room. */
 fun HomeLayout.toDock(id: String, dockSize: Int, capacity: Int): HomeLayout {
-  if (id in dock || dock.size >= dockSize) return this
+  // The dock holds installed apps only: it keeps their package names, with nothing to draw a Medra app by.
+  if (id in dock || dock.size >= dockSize || isMiniHomeId(id)) return this
   return copy(pages = pages.map { page -> page.filter { it.id != id } }, dock = dock + id, known = known + id).normalized(capacity)
 }
 

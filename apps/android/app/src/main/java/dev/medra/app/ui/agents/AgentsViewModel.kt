@@ -7,6 +7,13 @@ import dev.medra.app.data.AgentsClient
 import dev.medra.app.data.Outcome
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import dev.medra.app.data.MedraAppsClient
+import dev.medra.app.settings.AppsSettings
+import dev.medra.app.ui.apps.AppChanges
+import dev.medra.app.ui.apps.AppRow
+import dev.medra.app.ui.apps.appRows
+import dev.medra.app.ui.apps.rowsAfter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -22,22 +29,48 @@ data class AgentsState(
   val failed: Boolean = false,
   /** Offers the person put away with "Not now". They come back the next time the screen is opened. */
   val dismissed: Set<String> = emptySet(),
+  /** The apps agents made, with their line of figures. Empty until the backend answers. */
+  val apps: List<AppRow> = emptyList(),
 ) {
   val yours get() = agents.orEmpty().filter { it.hired }
   val offers get() = offersOf(agents, dismissed)
 }
 
-class AgentsViewModel(private val client: AgentsClient = AgentsClient()) : ViewModel() {
+class AgentsViewModel(
+  private val client: AgentsClient = AgentsClient(),
+  private val apps: MedraAppsClient = MedraAppsClient(),
+  private val appsSettings: AppsSettings = AppsSettings(),
+) : ViewModel() {
   private val _state = MutableStateFlow(AgentsState())
   val state: StateFlow<AgentsState> = _state
 
-  init { load() }
+  init {
+    load()
+    // An app changed in its page (an entry, paused, deleted): its row follows without reading every app again.
+    viewModelScope.launch {
+      AppChanges.changes.collect { change ->
+        val detail = change.app
+        _state.update { s -> s.copy(apps = if (change.deleted) s.apps.filter { it.app.id != change.id } else if (detail != null) rowsAfter(s.apps, detail, appsSettings) else s.apps) }
+      }
+    }
+  }
 
   fun load() {
     viewModelScope.launch {
       _state.update { it.copy(loading = true) }
       val agents = client.list()
       _state.update { it.copy(agents = agents, loading = false, failed = false) }
+    }
+    loadApps()
+  }
+
+  /** The apps and, for each, its page, which holds the figures its line is made of. They are read side by side. */
+  fun loadApps() {
+    viewModelScope.launch {
+      val listed = apps.list() ?: return@launch
+      _state.update { it.copy(apps = appRows(listed, emptyMap(), appsSettings)) }
+      val details = listed.map { app -> async { apps.get(app.id) } }.awaitAll().filterNotNull().associateBy { it.app.id }
+      _state.update { it.copy(apps = appRows(listed, details, appsSettings)) }
     }
   }
 

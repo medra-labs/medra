@@ -11,8 +11,14 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.withContext
 
-/** An app the person can open. The icon is loaded where it is drawn. */
-data class AppEntry(val label: String, val packageName: String)
+/**
+ * An app the person can open. The icon is loaded where it is drawn. A Medra app (one an agent made) has a [mini] face: it is
+ * drawn with its template's icon and opens in place, and its [packageName] is its id on the home, not a package.
+ */
+data class AppEntry(val label: String, val packageName: String, val mini: MiniFace? = null)
+
+/** How a Medra app looks on the home: its id, its template's icon and whether it is paused. */
+data class MiniFace(val app: String, val icon: String, val paused: Boolean = false)
 
 interface AppsRepository {
   suspend fun launchable(): List<AppEntry>

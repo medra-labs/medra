@@ -80,6 +80,12 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import dev.medra.app.R
 import dev.medra.app.data.AppEntry
+import dev.medra.app.data.MedraApp
+import dev.medra.app.ui.apps.MiniAppIcon
+import dev.medra.app.ui.apps.appOriginKey
+import dev.medra.app.ui.motion.MenuItem
+import dev.medra.app.ui.motion.PopoverMenu
+import dev.medra.app.ui.motion.opensFrom
 import dev.medra.app.settings.DayCardPlace
 import dev.medra.app.settings.HomeSettings
 import dev.medra.app.ui.actions.Hint
@@ -113,6 +119,8 @@ class HomeActions(
   val onFromDock: (String) -> Unit,
   val onInfo: (AppEntry) -> Unit,
   val onUninstall: (AppEntry) -> Unit,
+  /** Puts one of the Medra apps on the home, from the edit mode. */
+  val onAddMini: (MedraApp) -> Unit = {},
 )
 
 /** The home screen: Medra's Today page, then the pages of apps the person made, side by side. The dock belongs to the navigation, which folds it. */
@@ -132,6 +140,8 @@ fun HomeScreen(
   modifier: Modifier = Modifier,
   dayCard: (@Composable (Modifier) -> Unit)? = null,
   dayCardPlace: DayCardPlace = DayCardPlace.UnderGreeting,
+  /** The Medra apps the person has, for the edit mode to put on the home the ones that are not there yet. */
+  minis: List<MedraApp> = emptyList(),
 ) {
   val cols = settings.appColumns.coerceAtLeast(1)
   val rows = settings.pageRows.coerceAtLeast(1)
@@ -273,6 +283,7 @@ fun HomeScreen(
         selected = sel,
         inDock = sel != null && sel.packageName in layout.dock,
         dockFull = layout.dock.size >= settings.dockSize,
+        addable = minis.filter { miniHomeId(it.id) !in layout.placed() },
         actions = actions,
         modifier = Modifier.align(Alignment.TopCenter).padding(horizontal = 16.dp, vertical = 8.dp),
       )
@@ -334,7 +345,7 @@ private fun TodayPage(
     // The scenarios of the contract can be walked through from here.
     Row(Modifier.wiped(wipe), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
       Text(stringResource(R.string.conversations), Modifier.clickable(onClick = onConversations).padding(vertical = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-      Text(stringResource(R.string.agents), Modifier.clickable(onClick = onAgents).padding(vertical = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Text(stringResource(R.string.agents_and_apps), Modifier.clickable(onClick = onAgents).padding(vertical = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
       Text(stringResource(R.string.scenarios), Modifier.clickable(onClick = onScenarios).padding(vertical = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
   }
@@ -409,8 +420,10 @@ private fun AppCell(
   val remove = stringResource(R.string.remove_from_home)
   val opens = stringResource(R.string.open_app, app.label)
   val editLabel = stringResource(R.string.edit_home)
+  // A Medra app's page grows out of its icon.
+  val origin = app.mini?.let { Modifier.opensFrom(appOriginKey(it.app), 20.dp) } ?: Modifier
   Box(
-    Modifier.offset { offset }.size(cellW, rowH).padding(horizontal = 2.dp)
+    Modifier.offset { offset }.size(cellW, rowH).padding(horizontal = 2.dp).then(origin)
       .semantics(mergeDescendants = true) {
         if (editing) customActions = listOf(
           CustomAccessibilityAction(earlier) { env.actions.onShift(app.packageName, -1); true },
@@ -464,7 +477,7 @@ private fun tweenSoft() = LocalMotion.current.tweenOrSnap<Float>(LocalMotion.cur
 
 /** What can be done to the chosen app while the home is being edited, and the way out of editing. */
 @Composable
-private fun EditBar(selected: AppEntry?, inDock: Boolean, dockFull: Boolean, actions: HomeActions, modifier: Modifier = Modifier) {
+private fun EditBar(selected: AppEntry?, inDock: Boolean, dockFull: Boolean, addable: List<MedraApp>, actions: HomeActions, modifier: Modifier = Modifier) {
   val colors = MaterialTheme.colorScheme
   Row(
     modifier.fillMaxWidth().semantics { isTraversalGroup = true; traversalIndex = -1f },
@@ -473,14 +486,26 @@ private fun EditBar(selected: AppEntry?, inDock: Boolean, dockFull: Boolean, act
   ) {
     if (selected == null) {
       Text(stringResource(R.string.edit_hint), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+      // The Medra apps that are not on the home yet can be put there from here, like an app from the drawer.
+      if (addable.isNotEmpty()) {
+        val add = stringResource(R.string.add_medra_app)
+        PopoverMenu(label = add, items = addable.map { app -> MenuItem(app.name, app.icon) { actions.onAddMini(app) } }, width = 260.dp) {
+          Box(Modifier.size(48.dp).background(colors.surfaceVariant, CircleShape).semantics { contentDescription = add }, contentAlignment = Alignment.Center) {
+            lucide("plus")?.let { Icon(it, null, Modifier.size(20.dp), tint = colors.onSurface) }
+          }
+        }
+      }
     } else {
       val id = selected.packageName
       Row(Modifier.weight(1f).background(colors.surfaceVariant, RoundedCornerShape(26.dp)).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         BarIcon("circle-minus", stringResource(R.string.remove_from_home)) { actions.onRemove(id) }
-        if (inDock) BarIcon("layout-grid", stringResource(R.string.take_out_of_dock)) { actions.onFromDock(id) }
-        else if (!dockFull) BarIcon("dock", stringResource(R.string.put_in_dock)) { actions.onToDock(id) }
-        BarIcon("info", stringResource(R.string.app_info)) { actions.onInfo(selected) }
-        BarIcon("trash-2", stringResource(R.string.uninstall)) { actions.onUninstall(selected) }
+        // A Medra app is not a package: it has no system info page, nothing to uninstall, and the dock holds packages only.
+        if (selected.mini == null) {
+          if (inDock) BarIcon("layout-grid", stringResource(R.string.take_out_of_dock)) { actions.onFromDock(id) }
+          else if (!dockFull) BarIcon("dock", stringResource(R.string.put_in_dock)) { actions.onToDock(id) }
+          BarIcon("info", stringResource(R.string.app_info)) { actions.onInfo(selected) }
+          BarIcon("trash-2", stringResource(R.string.uninstall)) { actions.onUninstall(selected) }
+        }
       }
     }
     val done = stringResource(R.string.done)
@@ -518,6 +543,11 @@ private fun Context.loadIcon(pkg: String): ImageBitmap? {
 /** The launcher icon of an app. It is read off the main thread the first time and kept after, so scrolling never waits for it. */
 @Composable
 internal fun AppIconImage(app: AppEntry, modifier: Modifier = Modifier, size: Dp = 52.dp) {
+  val mini = app.mini
+  if (mini != null) {
+    MiniAppIcon(mini.icon, size, modifier, paused = mini.paused)
+    return
+  }
   val context = LocalContext.current.applicationContext
   // The icon belongs to the package it was read for: a slot that is given another app (the dock after one leaves) must not keep
   // the old app's picture while the new one is read, so the state is made again for each package.

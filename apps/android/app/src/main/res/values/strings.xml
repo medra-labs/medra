@@ -94,4 +94,21 @@
     <string name="home">Home</string>
     <string name="edit_home">Edit home</string>
     <string name="open_app">Open %1$s</string>
+    <string name="agents_and_apps">Agents &amp; apps</string>
+    <string name="apps_yours">Your apps</string>
+    <string name="app_made">Made %1$s</string>
+    <string name="app_logged">Logged</string>
+    <string name="app_logging">Logging…</string>
+    <string name="app_not_logged">That could not be logged. Check the value and try again.</string>
+    <string name="app_paused_refuses">This app is paused. Resume it to log again.</string>
+    <string name="app_unreachable">Medra could not be reached</string>
+    <string name="app_paused_notice">Paused. Everything it has is kept.</string>
+    <string name="app_resumed_notice">Running again</string>
+    <string name="app_delete">Delete</string>
+    <string name="app_paused_label">paused</string>
+    <string name="app_kept_in">Kept in your notes: %1$s</string>
+    <string name="add_medra_app">Add one of your apps</string>
+    <string name="offer_unlocks_title">What you get</string>
+    <string name="offer_making">Making it…</string>
+    <string name="offer_make_failed">It could not be made. Try again in a moment.</string>
 </resources>
