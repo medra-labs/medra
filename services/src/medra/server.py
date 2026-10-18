@@ -45,6 +45,12 @@ class HireRequest(BaseModel):
     days: int | None = None
 
 
+class TermsRequest(BaseModel):
+    # Present with `days: null` means no end; left out means the term stays as it is.
+    days: int | None = None
+    autonomy: str | None = None
+
+
 # Kept for the evals and scripts that read the shipped agents.
 load_agents = load_templates
 
@@ -57,8 +63,8 @@ def create_app(
     finder: ImageFinder | None = None,
 ) -> FastAPI:
     settings = settings or load_settings()
-    book = AgentBook(settings)
     tools = build_tools(settings) if tools is None else tools
+    book = AgentBook(settings, tools=tools)
     finder = finder or (ImageFinder(settings) if settings.image_find_enabled else None)
     approvals = Approvals(settings.max_pending_approvals)
     token = auth_token(settings)
@@ -128,6 +134,15 @@ def create_app(
             raise refuse(error) from error
         return {"id": hired.id, "ends": hired.ends.isoformat() if hired.ends else None}
 
+    @app.patch("/agents/{agent_id}", dependencies=[Depends(authorize)])
+    async def change_terms(agent_id: str, request: TermsRequest) -> dict[str, object]:
+        """Changes a hire's term and autonomy in place. A term counts again from today."""
+        try:
+            changed = book.terms(agent_id, request.days, request.autonomy, change_term="days" in request.model_fields_set)
+        except AgentError as error:
+            raise refuse(error) from error
+        return {"id": changed.id, "ends": changed.ends.isoformat() if changed.ends else None, "autonomy": book.mode(changed)}
+
     @app.post("/agents/{agent_id}/{action}", dependencies=[Depends(authorize)])
     async def change_agent(agent_id: str, action: str) -> dict[str, bool]:
         """Pause, resume or let go of an agent the person hired."""
@@ -165,17 +180,21 @@ def create_app(
             raise HTTPException(429, "too many conversations at once")
         provider = provider_of(settings, settings.models[agent.model].provider)
         running += 1
+        book.started(agent.id)
 
         async def events():
             nonlocal running
             try:
                 async for event in run_turn(agent, settings, provider, request.history, request.message, check, request.locale, request.edit, tools, approvals):
+                    if event.type == "done":
+                        book.remember(agent.id, event.text)
                     yield event.sse()
             except Exception:  # a stream that fails says so, rather than going quiet; the cause stays in the log
                 log.exception("a turn failed")
                 yield f"data: {json.dumps({'type': 'error', 'text': settings.prompts.server_error})}\n\n"
             finally:
                 running -= 1
+                book.finished(agent.id)
 
         return StreamingResponse(events(), media_type="text/event-stream")
 

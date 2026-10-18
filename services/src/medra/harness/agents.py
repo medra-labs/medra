@@ -5,11 +5,13 @@ so what the person changes about a hire never touches the template. Pausing keep
 """
 
 import json
+import re
 from datetime import date, timedelta
 from pathlib import Path
 
-from medra.harness.manifest import AgentManifest, AgentState
+from medra.harness.manifest import AgentManifest, AgentState, Effect, Runs, tool_meta
 from medra.settings import Settings
+from medra.tools.registry import ToolEntry
 
 TEMPLATES = Path(__file__).parents[3] / "agents"
 
@@ -24,8 +26,10 @@ def load_templates(folder: Path = TEMPLATES) -> dict[str, AgentManifest]:
 
 
 class AgentBook:
-    def __init__(self, settings: Settings, templates: dict[str, AgentManifest] | None = None, today: date | None = None):
+    def __init__(self, settings: Settings, templates: dict[str, AgentManifest] | None = None, today: date | None = None, tools: dict[str, ToolEntry] | None = None):
         self.settings = settings
+        self.tools = tools or {}
+        self._working: dict[str, int] = {}
         self.templates = load_templates() if templates is None else templates
         self.today = today
 
@@ -70,9 +74,68 @@ class AgentBook:
                     "core": self.is_core(shown.id),
                     "state": (mine.state if mine else AgentState.ACTIVE).value,
                     "ends": mine.ends.isoformat() if mine and mine.ends else None,
+                    "autonomy": self.mode(mine) if mine else None,
+                    "working": self.is_working(shown.id) if mine else False,
+                    "said": self.said(shown.id) if mine else None,
+                    "default_days": self.settings.default_hire_days,
+                    **({} if mine else {"offer": self.facts(shown)}),
                 }
             )
         return rows
+
+    def facts(self, agent: AgentManifest) -> dict[str, object]:
+        """What an agent reads, where it runs and what it keeps, as far as its tools say. Nothing is added that they do not back."""
+        reads: list[str] = []
+        writes: list[str] = []
+        runs: set[str] = set()
+        reaches_out = False
+        for name in agent.tools:
+            entry = self.tools.get(name)
+            if entry is None:
+                continue
+            first = name.split("_")[0]
+            source = self.settings.tool_sources.get(first, first)
+            meta = tool_meta(entry.tool)
+            effect = meta.effect if meta else Effect.EXTERNAL
+            runs.add((meta.runs if meta else Runs.BACKEND).value)
+            if effect is Effect.WRITE and source not in writes:
+                writes.append(source)
+            if effect is Effect.EXTERNAL:
+                reaches_out = True
+            if source not in reads:
+                reads.append(source)
+        return {"reads": reads, "writes": writes, "runs": sorted(runs), "keeps": "reaches_out" if reaches_out else "stays"}
+
+    def mode(self, agent: AgentManifest) -> str:
+        """The name of the autonomy the agent has, or `custom` when it matches none of the settings' modes."""
+        return next((name for name, autonomy in self.settings.autonomy_modes.items() if autonomy == agent.autonomy), "custom")
+
+    def is_working(self, agent_id: str) -> bool:
+        return self._working.get(agent_id, 0) > 0
+
+    def started(self, agent_id: str) -> None:
+        self._working[agent_id] = self._working.get(agent_id, 0) + 1
+
+    def finished(self, agent_id: str) -> None:
+        self._working[agent_id] = max(0, self._working.get(agent_id, 0) - 1)
+
+    def _said_file(self, agent_id: str) -> Path:
+        return self.settings.agents_dir / f"{Path(agent_id).name}.said"
+
+    def said(self, agent_id: str) -> str | None:
+        file = self._said_file(agent_id)
+        return (file.read_text().strip() or None) if file.exists() else None
+
+    def remember(self, agent_id: str, reply: str) -> None:
+        """Keeps the first line of what the agent said in words, leaving out the screen it drew. A reply with no words keeps what was there."""
+        words = re.sub(r"```.*?(```|$)", "", reply, flags=re.S)
+        line = next((ln.strip().strip("\"“”") for ln in words.splitlines() if ln.strip()), "")
+        if not line or (not self.is_core(agent_id) and self.get(agent_id) is None):
+            return
+        if len(line) > self.settings.report_max_chars:
+            line = line[: self.settings.report_max_chars - 1].rstrip() + "…"
+        self.settings.agents_dir.mkdir(parents=True, exist_ok=True)
+        self._said_file(agent_id).write_text(line + "\n")
 
     def hire(self, template_id: str, days: int | None = None) -> AgentManifest:
         template = self.templates.get(template_id)
@@ -81,7 +144,8 @@ class AgentBook:
         if self.is_core(template_id) or self.get(template_id):
             raise AgentError("that agent is already yours")
         term = days if days is not None else self.settings.default_hire_days
-        hired = template.model_copy(update={"state": AgentState.ACTIVE, "ends": self._today() + timedelta(days=term) if term else None})
+        autonomy = self.settings.autonomy_modes[self.settings.default_autonomy_mode]
+        hired = template.model_copy(update={"state": AgentState.ACTIVE, "autonomy": autonomy, "ends": self._today() + timedelta(days=term) if term else None})
         self.settings.agents_dir.mkdir(parents=True, exist_ok=True)
         self._file(template_id).write_text(json.dumps(json.loads(hired.model_dump_json()), indent=2, ensure_ascii=False) + "\n")
         return hired
@@ -93,6 +157,26 @@ class AgentBook:
         if agent is None:
             raise AgentError("that agent is not yours")
         changed = agent.model_copy(update={"state": state})
+        self._file(agent_id).write_text(json.dumps(json.loads(changed.model_dump_json()), indent=2, ensure_ascii=False) + "\n")
+        return changed
+
+    def terms(self, agent_id: str, days: int | None = None, autonomy: str | None = None, change_term: bool = True) -> AgentManifest:
+        """Changes a hire in place. Its term counts again from today for [days] (None means no end) unless [change_term] is off, and its autonomy becomes a named mode."""
+        agent = self.get(agent_id)
+        if self.is_core(agent_id):
+            raise AgentError("that agent is always there")
+        if agent is None:
+            raise AgentError("that agent is not yours")
+        change: dict[str, object] = {}
+        if autonomy is not None:
+            if autonomy not in self.settings.autonomy_modes:
+                raise AgentError("there is no such autonomy")
+            change["autonomy"] = self.settings.autonomy_modes[autonomy]
+        if change_term:
+            if days is not None and days < 1:
+                raise AgentError("a term is at least a day")
+            change["ends"] = self._today() + timedelta(days=days) if days else None
+        changed = agent.model_copy(update=change)
         self._file(agent_id).write_text(json.dumps(json.loads(changed.model_dump_json()), indent=2, ensure_ascii=False) + "\n")
         return changed
 
@@ -109,3 +193,4 @@ class AgentBook:
         if self.get(agent_id) is None:
             raise AgentError("that agent is not yours")
         self._file(agent_id).unlink(missing_ok=True)
+        self._said_file(agent_id).unlink(missing_ok=True)
