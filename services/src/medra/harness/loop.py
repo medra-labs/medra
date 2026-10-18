@@ -21,8 +21,9 @@ log = logging.getLogger("medra")
 @dataclass(frozen=True)
 class Event:
     # `delta` is text of the screen being written. `retry` says the screen so far is discarded and a corrected
-    # one follows. `done` closes the turn with the whole text.
-    type: Literal["delta", "retry", "status", "ask", "done"]
+    # one follows. `done` closes the turn with the whole text. `ask` and `offer` carry a JSON object as their text:
+    # `ask` is a question the turn waits on, `offer` is a card the agent puts at the end of its answer (see services/README.md).
+    type: Literal["delta", "retry", "status", "ask", "offer", "done"]
     text: str = ""
 
     def sse(self) -> str:
@@ -88,6 +89,7 @@ async def run_turn(
     messages += trim_screens(history[-settings.history_turns * 2 :], settings)
     messages.append({"role": "user", "content": message})
     repairs = tool_rounds = 0
+    offers: list[dict] = []  # cards a tool wants the person to see: they come at the end of the answer, just before `done`
     while True:
         text = ""
         calls: list[ToolCall] = []
@@ -114,10 +116,14 @@ async def run_turn(
                         messages.append({"role": "tool", "tool_call_id": call.id, "content": settings.prompts.tool_refused.format(name=call.name)})
                         continue
                 yield Event("status", label)
-                messages.append({"role": "tool", "tool_call_id": call.id, "content": await run_tool(agent, entry, call, settings, allowed)})
+                shown: list[dict] = []
+                messages.append({"role": "tool", "tool_call_id": call.id, "content": await run_tool(agent, entry, call, settings, allowed, shown)})
+                offers += [c for c in shown if c.get("id") not in {o.get("id") for o in offers}]  # the same offer twice in a turn is shown once
             continue
         faults = check(text) if check else []
         if not faults or repairs >= settings.repair_attempts:
+            for card in offers:
+                yield Event("offer", json.dumps(card, ensure_ascii=False))
             yield Event("done", text)
             return
         repairs += 1
@@ -128,8 +134,10 @@ async def run_turn(
         ]
 
 
-async def run_tool(agent: AgentManifest, entry: ToolEntry | None, call: ToolCall, settings: Settings, approved: bool = False) -> str:
-    """What the model is told after it asked for a tool. A refusal or a failure is an answer too, never a crash."""
+async def run_tool(agent: AgentManifest, entry: ToolEntry | None, call: ToolCall, settings: Settings, approved: bool = False, events: list[dict] | None = None) -> str:
+    """What the model is told after it asked for a tool. A refusal or a failure is an answer too, never a crash.
+
+    A tool may also want the person to see something (an offer): its result then carries an `event`, which goes into [events]."""
     words = settings.prompts
     if entry is None:
         return words.tool_unknown.format(name=call.name)
@@ -141,7 +149,10 @@ async def run_tool(agent: AgentManifest, entry: ToolEntry | None, call: ToolCall
     try:
         arguments = json.loads(call.arguments)
         jsonschema.validate(arguments, entry.tool.input_schema)
-        return (await entry.run(arguments))[: settings.max_tool_result_chars]
+        result = await entry.run(arguments)
+        if events is not None and getattr(result, "event", None):
+            events.append(result.event)
+        return str(result)[: settings.max_tool_result_chars]
     except (json.JSONDecodeError, jsonschema.ValidationError) as error:
         return words.tool_bad_arguments.format(name=call.name, error=getattr(error, "message", str(error)))
     except Exception as error:  # a tool that fails tells the model, which can say so; the details stay in the log
