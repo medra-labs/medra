@@ -2,6 +2,7 @@ package dev.medra.app.ui.motion
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -97,14 +98,15 @@ fun goFrom(go: (Int) -> Unit): (String, Int) -> Unit {
 }
 
 /** The shape of the page while it grows: a rounded rectangle between the card and the full sheet. */
-private class GrowShape(private val rect: Rect, private val top: Float, private val bottom: Float) : Shape {
+internal class GrowShape(private val rect: Rect, private val top: Float, private val bottom: Float) : Shape {
   override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
     Outline.Rounded(RoundRect(rect.left, rect.top, rect.right, rect.bottom, CornerRadius(top), CornerRadius(top), CornerRadius(bottom), CornerRadius(bottom)))
 }
 
 /**
  * A page that opens where its card sits. When a piece was just tapped the page grows from that piece's bounds and folds
- * back into them; when nothing was, it rises from the bottom like a sheet and sinks again. Either way the shape moves
+ * back into them (elastic-ui's PageCard and Sheet: the shape on the emphasized curve, the content into focus from halfway on
+ * the soft one and out at once, linear); when nothing was, it rises from the bottom like a sheet and sinks again. Either way the shape moves
  * first and [content] arrives after it, and on closing it leaves before the shape folds back. [content] gets how far
  * its reveal is and whether it is leaving, both read while drawing. With less motion all of it is instant.
  */
@@ -131,12 +133,12 @@ fun <T : Any> OpenInPlace(
     if (isOpen) {
       if (shape.value == 0f) from = origins.takeTapped(look.originMaxAgeMillis)
       coroutineScope {
-        launch { shape.animateTo(1f, tween(t.shapeOpen, easing = MedraEase)) }
-        launch { reveal.animateTo(1f, tween(t.contentOpen, t.contentDelay, MedraEase)) }
+        launch { shape.animateTo(1f, tween(t.shapeOpen, easing = EaseEmphasized)) }
+        launch { reveal.animateTo(1f, tween(t.contentOpen, t.contentDelay, EaseSoft)) }
       }
     } else if (shape.value > 0f) {
-      reveal.animateTo(0f, tween(t.contentLeave, easing = MedraEase))
-      shape.animateTo(0f, tween(t.shapeFold, easing = MedraEase))
+      reveal.animateTo(0f, tween(t.contentLeave, easing = LinearEasing))
+      shape.animateTo(0f, tween(t.shapeFold, easing = EaseEmphasized))
       held = null
       from = null
     }
