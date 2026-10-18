@@ -39,6 +39,8 @@ data class MedraAppDetail(
   val summary: JsonObject = JsonObject(emptyMap()),
   val entries: Int = 0,
   val ignoredLines: Int = 0,
+  /** The widget's screen (OpenUI Lang), when the app has its widget on. */
+  val widgetProgram: String? = null,
 )
 
 /**
@@ -147,6 +149,7 @@ class MedraAppsClient(private val settings: AssistantSettings = AssistantSetting
       return MedraAppDetail(
         app = app(o),
         program = o.text("program").orEmpty(),
+        widgetProgram = o.text("widget_program")?.takeIf { it.isNotBlank() },
         summary = data?.get("summary") as? JsonObject ?: JsonObject(emptyMap()),
         entries = (data?.get("entries") as? JsonArray)?.size ?: 0,
         ignoredLines = (data?.get("ignored_lines") as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 0,

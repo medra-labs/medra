@@ -1,0 +1,33 @@
+package dev.medra.app.widgets
+
+import java.net.URI
+import java.net.URLDecoder
+
+/** Where a widget's tap (a `medra://` link) asks Medra to go. */
+sealed interface WidgetLaunch {
+  data object Chat : WidgetLaunch
+
+  data object Today : WidgetLaunch
+
+  data class App(val id: String) : WidgetLaunch
+}
+
+/** One arrival of a link: the same link twice is two arrivals, so a second tap on the widget still opens it. */
+data class LaunchRequest(val launch: WidgetLaunch, val nonce: Long)
+
+const val LINK_SCHEME = "medra"
+
+/** An app id as the backend makes them: short, letters, digits, dashes and underscores. Anything else from an intent is ignored. */
+fun validAppId(id: String): Boolean = id.length in 1..80 && id.all { it.isLetterOrDigit() || it == '-' || it == '_' }
+
+/** Reads a `medra://` link. Anything that is not one of the three, or an app id that is not one, is nothing. */
+fun parseLaunch(link: String?): WidgetLaunch? {
+  val uri = runCatching { URI(link ?: return null) }.getOrNull() ?: return null
+  if (uri.scheme != LINK_SCHEME) return null
+  return when (uri.host) {
+    "chat" -> WidgetLaunch.Chat
+    "today" -> WidgetLaunch.Today
+    "app" -> uri.rawPath?.trim('/')?.let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrNull() }?.takeIf(::validAppId)?.let { WidgetLaunch.App(it) }
+    else -> null
+  }
+}

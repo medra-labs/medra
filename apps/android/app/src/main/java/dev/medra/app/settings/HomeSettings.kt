@@ -34,6 +34,8 @@ data class HomeSettings(
   val drawerDismissDp: Int = 96,
   /** The system's own navigation bar is replaced by Medra's while Medra is in front. */
   val bar: BarSettings = BarSettings(),
+  /** Widgets, on this home and on any other launcher. */
+  val widgets: WidgetSettings = WidgetSettings(),
 ) {
   /** How many apps one page holds. */
   val pageCapacity: Int get() = appColumns.coerceAtLeast(1) * pageRows.coerceAtLeast(1)

@@ -34,7 +34,63 @@
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <!-- Where a widget's tap lands: medra://chat, medra://today, medra://app/<id>. They only open a page. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="medra" />
+            </intent-filter>
         </activity>
+
+        <!-- Picks which of the person's apps a widget shows. Launchers open it when the widget is placed. -->
+        <activity
+            android:name=".widgets.WidgetConfigActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!-- Home screen widgets, in any launcher: the Ask bar, today's card and one of the person's apps. -->
+        <receiver
+            android:name=".widgets.AskWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_ask_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_ask_info" />
+        </receiver>
+        <receiver
+            android:name=".widgets.DayWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_day_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_day_info" />
+        </receiver>
+        <receiver
+            android:name=".widgets.MedraAppWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_app_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_app_info" />
+        </receiver>
+        <!-- Hears that a widget Medra asked the launcher to pin was placed. Only Medra's own pending intent reaches it. -->
+        <receiver
+            android:name=".widgets.PinnedReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

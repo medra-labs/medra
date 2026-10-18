@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_ask_label">Pregunta a Medra</string>
+    <string name="widget_ask_description">Una barra que abre una conversación con Medra</string>
+    <string name="widget_ask_hint">Pregunta a Medra</string>
+    <string name="widget_day_label">La tarjeta de hoy</string>
+    <string name="widget_day_description">La tarjeta que Medra preparó para hoy, en pequeño</string>
+    <string name="widget_day_empty">La tarjeta de hoy sale aquí cuando Medra tenga una</string>
+    <string name="widget_app_label">Una de tus apps</string>
+    <string name="widget_app_description">Una de las apps que Medra hizo para ti, con su cifra principal</string>
+    <string name="widget_choose_app">Toca para elegir qué app tuya sale aquí</string>
+    <string name="widget_app_waiting">Sale aquí cuando se pueda llegar a Medra</string>
+    <string name="widget_updated_at">Actualizado a las %1$s</string>
+    <string name="widget_pick_title">¿Qué app quieres en el widget?</string>
+    <string name="widget_pick_loading">Leyendo tus apps…</string>
+    <string name="widget_pick_saving">Poniéndola en el widget…</string>
+    <string name="widget_pick_none">Aún no tienes apps</string>
+    <string name="widget_pick_none_hint">Pídele una a Medra, como \"hazme una app para el agua\", y podrá ir en un widget.</string>
+    <string name="add_widget_to_home">Añadir widget al inicio</string>
+    <string name="widget_pin_unsupported">Esta pantalla de inicio no acepta widgets de las apps. Añádelo desde su lista de widgets.</string>
+    <string name="widget_pin_asked">Tu pantalla de inicio te preguntará dónde ponerlo</string>
+    <string name="widget_placed">El widget está en tu inicio</string>
+    <string name="widget_not_placed">No se pudo poner el widget</string>
+    <string name="add_to_home_menu">Añadir al inicio</string>
+    <string name="add_widget_of">Widget: %1$s</string>
+    <string name="other_widgets">Widgets de otras apps…</string>
+    <string name="other_widgets_title">Widgets de otras apps</string>
+    <string name="other_widgets_none">Ninguna otra app tiene widgets</string>
+    <string name="widget_label">Widget</string>
+</resources>

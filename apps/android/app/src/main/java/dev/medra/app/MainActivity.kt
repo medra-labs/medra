@@ -19,13 +19,42 @@ import dev.medra.app.ui.render.LocalPictureFinder
 import dev.medra.app.ui.render.pictureLoader
 import dev.medra.app.ui.render.sessionPictureFinder
 import dev.medra.app.ui.motion.ProvideMotion
+import dev.medra.app.widgets.LaunchRequest
+import dev.medra.app.widgets.MedraWidgetHost
+import dev.medra.app.widgets.WidgetRefresh
+import dev.medra.app.widgets.parseLaunch
 
 class MainActivity : ComponentActivity() {
   private var open by mutableStateOf<androidx.navigation3.runtime.NavKey?>(null)
+  private var launch by mutableStateOf<LaunchRequest?>(null)
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     open = playerFrom(intent)
+    launch = launchFrom(intent)
+  }
+
+  /** A widget's tap: medra://chat, medra://today or medra://app/<id>. */
+  private fun launchFrom(intent: Intent?): LaunchRequest? = parseLaunch(intent?.dataString)?.let { LaunchRequest(it, System.nanoTime()) }
+
+  override fun onStart() {
+    super.onStart()
+    // The widgets on Medra's own home are drawn while Medra is in front, and the background refresh follows how many widgets there are.
+    MedraWidgetHost.start(this)
+    WidgetRefresh.reconsider(applicationContext)
+  }
+
+  override fun onStop() {
+    super.onStop()
+    MedraWidgetHost.stop()
+  }
+
+  /** Another app's widget configuration screen answers here, since the host starts it for the activity. */
+  @Deprecated("The widget host starts configuration screens with startActivityForResult")
+  override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+    @Suppress("DEPRECATION")
+    super.onActivityResult(requestCode, resultCode, data)
+    if (requestCode == MedraWidgetHost.CONFIGURE_REQUEST) MedraWidgetHost.onConfigured?.invoke(resultCode == RESULT_OK)
   }
 
   private fun playerFrom(intent: Intent?): androidx.navigation3.runtime.NavKey? =
@@ -34,6 +63,8 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     open = playerFrom(intent)
+    launch = launchFrom(intent)
+    MedraWidgetHost.init(applicationContext)
     // Pictures from the web share one loader, with the disk cache the image settings ask for.
     SingletonImageLoader.setSafe { context -> pictureLoader(context) }
 
@@ -43,7 +74,7 @@ class MainActivity : ComponentActivity() {
     window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
     enableEdgeToEdge()
     setContent {
-      MedraTheme { CompositionLocalProvider(LocalPictureFinder provides sessionPictureFinder) { ProvideMotion { Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { MainNavigation(open) } } } }
+      MedraTheme { CompositionLocalProvider(LocalPictureFinder provides sessionPictureFinder) { ProvideMotion { Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { MainNavigation(open, launch) } } } }
     }
   }
 }
