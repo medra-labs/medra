@@ -7,6 +7,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BarLogicTest {
+  @Test fun `the button lets touches through to the mic and the text unless it can act`() {
+    assertFalse(buttonTakesTouch(active = false, ready = false, working = false))
+    assertFalse(buttonTakesTouch(active = true, ready = false, working = false))
+    assertTrue(buttonTakesTouch(active = true, ready = true, working = false))
+    assertTrue(buttonTakesTouch(active = true, ready = false, working = true))
+  }
+
   @Test fun `the button pulls out while writing, written or answering, and tucks in otherwise`() {
     assertFalse(barActive(focused = false, ready = false, responding = false))
     assertTrue(barActive(focused = true, ready = false, responding = false))
