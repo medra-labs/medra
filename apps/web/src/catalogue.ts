@@ -77,7 +77,7 @@ export const examples: { [K in Piece["type"]]: Extract<Piece, { type: K }> } = {
     facts: [{ icon: "file-text", text: "Your notes" }, { icon: "lock", text: "Stays here" }],
     actions: [{ icon: "user-plus", label: "Hire", primary: true }, { icon: "x", label: "Not now" }],
   },
-  photo: { type: "photo", name: "glove1", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/PNG_transparency_demonstration_1.png/640px-PNG_transparency_demonstration_1.png", alt: "A picture from the web, over a named photo that shows while it loads" },
+  photo: { type: "photo", name: "glove1", find: "Everlast Elite 2 12 oz boxing gloves", alt: "A picture the app finds from the find text; the demo has no backend, so the named photo shows" },
   meter: {
     type: "meter",
     rows: [
