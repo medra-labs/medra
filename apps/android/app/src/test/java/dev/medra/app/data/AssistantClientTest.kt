@@ -24,4 +24,11 @@ class AssistantClientTest {
     assertNull(AssistantClient.event(""))
     assertNull(AssistantClient.event("""data: {"type": "ping", "text": ""}"""))
   }
+
+  @Test
+  fun aQuestionCarriesWhatTheCallDoesWhenTheBackendSaysSo() {
+    val inner = kotlinx.serialization.json.buildJsonObject { put("id", "ask2"); put("title", "Sending a message"); put("detail", "to: ana"); put("effect", "external"); put("undoable", false) }.toString()
+    val line = "data: " + kotlinx.serialization.json.buildJsonObject { put("type", "ask"); put("text", inner) }.toString()
+    assertEquals(AssistantEvent.Ask("ask2", "Sending a message", "to: ana", effect = "external", undoable = false), AssistantClient.event(line))
+  }
 }

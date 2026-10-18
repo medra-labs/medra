@@ -1,0 +1,17 @@
+<resources>
+    <!-- Buttons and the actions behind them: what each says while it works and when it is over. -->
+    <string name="cancel">Cancel</string>
+    <string name="retrying">Retrying</string>
+    <string name="retry_done">Sent</string>
+    <string name="retry_failed">Not sent</string>
+    <string name="pausing">Pausing</string>
+    <string name="pause_done">Paused</string>
+    <string name="pause_failed">Not paused</string>
+    <string name="resuming">Resuming</string>
+    <string name="resume_done">Resumed</string>
+    <string name="resume_failed">Not resumed</string>
+    <string name="hiring">Hiring</string>
+    <string name="hire_done">Hired</string>
+    <string name="hire_failed">Not hired</string>
+    <string name="let_go_failed">Not let go</string>
+</resources>

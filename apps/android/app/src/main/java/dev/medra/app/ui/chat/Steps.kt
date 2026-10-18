@@ -50,7 +50,15 @@ enum class OfferState { Offered, Made, Declined }
  * What the assistant offers at the end of an answer: a skill, a mini-app or a connection (docs/DESIGN.md, Conversation).
  * It says what it reads and what it unlocks. The backend does not send offers yet, so nothing makes one.
  */
-data class ChatOffer(val id: String, val title: String, val reads: String, val unlocks: String, val state: OfferState = OfferState.Offered)
+data class ChatOffer(
+  val id: String,
+  val title: String,
+  val reads: String,
+  val unlocks: String,
+  val state: OfferState = OfferState.Offered,
+  /** A connection reaches out of the phone: making it is confirmed again, in its own square. */
+  val external: Boolean = false,
+)
 
 /** The offers after the person answered one. An offer that is turned down is gone, and is not offered again. */
 internal fun offersAfter(offers: List<ChatOffer>, id: String, make: Boolean): List<ChatOffer> =

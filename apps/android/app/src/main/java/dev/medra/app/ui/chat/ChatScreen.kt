@@ -69,7 +69,8 @@ import dev.medra.app.ui.motion.MenuItem
 import dev.medra.app.ui.motion.PopoverMenu
 import dev.medra.app.ui.motion.StickyHeader
 import dev.medra.app.ui.motion.waveIn
-import dev.medra.app.ui.motion.ShimmerText
+import dev.medra.app.ui.actions.AskHostScope
+import dev.medra.app.ui.actions.StatusText
 import dev.medra.app.ui.motion.Stagger
 import dev.medra.app.ui.motion.WipeIn
 import dev.medra.app.ui.motion.WordsIn
@@ -91,7 +92,7 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
   // The conversation grows out of the home's bar: its box starts on the bar and its content, laid out at the screen's size,
   // comes into focus block by block from halfway (header, thread, bar) and leaves first when it folds back.
   ChatMorph(blocks = 3, modifier) { morph ->
-    Box(Modifier.fillMaxSize()) {
+    AskHostScope(Modifier.fillMaxSize()) {
       // The violet light is only behind an agent at work, and holds still when it is done.
       Aurora(auroraLevel(activity, settings), auroraPace(activity), settings.auroraDriftMillis, settings.auroraFadeMillis)
       Column(Modifier.fillMaxSize()) {
@@ -130,8 +131,8 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
               // Only an answer that is written can be copied, and only its words: a screen is not text.
               val words = listOf(turn.before, turn.after).filter { it.isNotEmpty() }.joinToString("\n\n")
               if (!turn.working && words.isNotEmpty()) CopyButton(words, settings.copiedMillis, Modifier.offset(x = (-12).dp))
-              turn.failure?.let { Failure(it, retry = if (turn.retry && i == turns.lastIndex) viewModel::retry else null) }
-              if (turn.working && turn.asking == null && (turn.status != null || (turn.before.isEmpty() && turn.screen.piece == null))) WipeIn(true, null) { ShimmerText(turn.status ?: stringResource(R.string.making_answer)) }
+              FailureLine(turn.failure, turn.working, canRetry = turn.retry && i == turns.lastIndex, onRetry = viewModel::retry)
+              if (turn.working && turn.asking == null && (turn.status != null || (turn.before.isEmpty() && turn.screen.piece == null))) WipeIn(true, null) { StatusText(turn.status ?: stringResource(R.string.making_answer), working = true, style = MaterialTheme.typography.labelSmall) }
             }
           }
         }
@@ -143,15 +144,6 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
         )
       }
     }
-  }
-}
-
-/** What went wrong, in plain words, with a way to send the message again when that can help. */
-@Composable
-private fun Failure(message: String, retry: (() -> Unit)?) {
-  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Meta(message, color = MaterialTheme.colorScheme.error)
-    if (retry != null) Text(stringResource(R.string.retry), Modifier.heightIn(min = 48.dp).clip(CircleShape).clickable(onClick = retry).padding(horizontal = 4.dp, vertical = 13.dp), style = MaterialTheme.typography.labelLarge)
   }
 }
 
