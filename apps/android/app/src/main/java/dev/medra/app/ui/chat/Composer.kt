@@ -86,6 +86,8 @@ fun Composer(working: Boolean, onSend: (String) -> Boolean, onStop: () -> Unit, 
   var text by rememberSaveable { mutableStateOf("") }
   var focused by remember { mutableStateOf(false) }
   val settings = LocalFieldSettings.current
+  // Read here, not inside the arrow's condition: a composition local read in a branch shifted the groups and recreated the text field the moment it took focus.
+  val idleSend = LocalChatSettings.current.idleSend
   val motion = LocalMotion.current
   val colors = MaterialTheme.colorScheme
   val density = LocalDensity.current
@@ -97,7 +99,7 @@ fun Composer(working: Boolean, onSend: (String) -> Boolean, onStop: () -> Unit, 
   // The arrow waits for the button to be out on its way in, and goes at once on its way out.
   val arrowIn = tween<Float>(settings.millis(settings.arrowInMillis, motion), settings.millis(settings.arrowDelayMillis, motion), SoftEase)
   val arrowOut = tween<Float>(settings.millis(settings.arrowOutMillis, motion), easing = SoftEase)
-  val arrow by animateFloatAsState(if (active) (if (sendEnabled(ready, working)) 1f else LocalChatSettings.current.idleSend) else 0f, if (active) arrowIn else arrowOut, label = "arrow")
+  val arrow by animateFloatAsState(if (active) (if (sendEnabled(ready, working)) 1f else idleSend) else 0f, if (active) arrowIn else arrowOut, label = "arrow")
   val fill by animateColorAsState(if (focused) colors.surfaceContainer else colors.surfaceVariant, tween(settings.millis(settings.liftMillis, motion), easing = SoftEase), label = "tray")
   val focus = remember { FocusRequester() }
   val keyboard = LocalSoftwareKeyboardController.current
