@@ -104,6 +104,14 @@ def apps_tools(book: AppBook) -> list[ToolEntry]:
         except Invalid as error:
             raise Invalid(f"{error} Nothing was made and the person was not asked; call it again corrected.") from error
         existing = book.find(template.id, resolved)
+        if existing and args.get("widget") is True:
+            # "Ponme un widget de X" for an app they have: its widget is turned on, and nothing else is made or asked.
+            if not existing.widget:
+                book.set_state(existing.id, widget=True)
+            raise Invalid(
+                f"The person already has the app {existing.name}, and its widget is on now. Nothing new was made. Tell them they can put "
+                "the widget on their home screen from the app's page (its menu, Add widget to home)."
+            )
         if existing:
             raise Invalid(f"The person already has an app for this: {existing.name}. Nothing was made; tell them it is already in their list.")
         return template, given, resolved, lang
@@ -121,7 +129,8 @@ def apps_tools(book: AppBook) -> list[ToolEntry]:
         except AppError as error:
             return f"{error}. Nothing was made."
         goal = "" if "goal" in given else " No goal was set, because the person named none; do not mention one."
-        return f"Made the app {made['name']} from the {template.name} template. It is in the person's list now, and its data is in the note {made['note']}.{goal}"
+        widget = " It has its widget: the phone offers to put it on the home screen from the app's page (Add widget to home)." if made.get("widget") else ""
+        return f"Made the app {made['name']} from the {template.name} template. It is in the person's list now, and its data is in the note {made['note']}.{goal}{widget}"
 
     def declined(args: dict[str, Any]) -> None:
         """No to the question about making an app is a No to offering it too."""
@@ -191,7 +200,10 @@ def apps_tools(book: AppBook) -> list[ToolEntry]:
             {
                 "template": {"type": "string", "maxLength": 40},
                 "params": params_schema,
-                "widget": {"type": "boolean", "description": "Also make a small widget of the app. Only if the person asked for one."},
+                "widget": {
+                    "type": "boolean",
+                    "description": "Also make its home screen widget, when the person asks for a widget (\"ponme un widget de...\"). If they already have the app, this turns its widget on.",
+                },
                 "language": language_schema,
             },
             Effect.WRITE,
