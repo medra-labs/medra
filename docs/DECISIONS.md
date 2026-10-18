@@ -79,6 +79,7 @@
 - Should the day card respect a paused agent? (2026-10-17, proposed) The card takes its agent from the templates, not from the agents the person hired, so pausing an agent does not stop it. It could follow the pause, since the person said it should not work.
 
 - May the day card use the web search? (2026-10-18, proposed) The card prepares itself with nobody to answer a question, so it can only use tools that run without asking. `web_search` and `image_search` ask by default, so the card does not use them. They could be added to `proactive_tools` and granted to the planner, at the cost of a search on every card. Is that wanted?
+- Asking twice before a risky call (2026-10-18, proposed). The permission card follows elastic-ui's ChatProposal: a plain "Allow" and "Not now", and for a call that reaches out of the phone or writes what cannot be undone, the yes is a ConfirmButton that asks again in its own square. The app already reads `effect` and `undoable` from the ask event when they are there, and which effects ask twice is a setting (`askAgainEffects`), but the backend does not send them yet, so today every question asks once. Open: send both from `services/src/medra/harness/loop.py` (the tool's `_meta` has them), and decide whether a write that can be undone should ask once.
 
 ## Later
 
