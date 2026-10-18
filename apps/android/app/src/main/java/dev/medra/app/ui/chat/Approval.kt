@@ -1,0 +1,217 @@
+package dev.medra.app.ui.chat
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import dev.medra.app.R
+import dev.medra.app.data.AssistantEvent
+import dev.medra.app.ui.actions.ActionButtonFace
+import dev.medra.app.ui.actions.ActionLabels
+import dev.medra.app.ui.actions.ActionPhase
+import dev.medra.app.ui.actions.ActionVariant
+import dev.medra.app.ui.actions.ButtonSize
+import dev.medra.app.ui.actions.ButtonVariant
+import dev.medra.app.ui.actions.ConfirmButton
+import dev.medra.app.ui.actions.ConfirmTone
+import dev.medra.app.ui.actions.ConfirmVariant
+import dev.medra.app.ui.actions.Glyph
+import dev.medra.app.ui.actions.MedraButton
+import dev.medra.app.ui.actions.StatusText
+import dev.medra.app.ui.actions.actionSettings
+import dev.medra.app.ui.actions.asksAgain
+import dev.medra.app.ui.actions.disclosureIn
+import dev.medra.app.ui.actions.disclosureOut
+import dev.medra.app.ui.motion.ElasticEase
+import kotlinx.coroutines.delay
+
+/**
+ * A change the assistant proposes and the person decides on before anything runs (elastic-ui's ChatProposal): what it
+ * would do, the details it would do it with, and the answers. A call that reaches out of the phone, or writes what cannot
+ * be undone, is confirmed again in its own square (a ConfirmButton) instead of with one press. Once answered it quiets
+ * into a line, shimmering while what was allowed still runs, so what was decided stays in the thread. The backend's approval
+ * has no way to edit the details first, so there is no Edit.
+ */
+@Composable
+fun Proposal(ask: AssistantEvent.Ask?, answered: Answered?, working: Boolean, onAnswer: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+  val look = actionSettings()
+  val colors = MaterialTheme.colorScheme
+  // The card keeps its words while it folds away.
+  var last by remember { mutableStateOf(ask) }
+  if (ask != null) last = ask
+  val title = ask?.title ?: answered?.title ?: last?.title ?: return
+  val deciding = ask != null
+  val details = remember(last?.detail) { detailsOf(last?.detail.orEmpty()) }
+  val again = asksAgain(last?.effect, last?.undoable, look)
+  val fill by animateColorAsState(if (deciding) colors.surfaceVariant else colors.surfaceVariant.copy(alpha = 0f), tween(look.widthMillis, easing = ElasticEase.Emphasized), label = "proposal")
+  val pad by animateDpAsState(if (deciding) 16.dp else 0.dp, tween(look.widthMillis, easing = ElasticEase.Emphasized), label = "proposal pad")
+  Column(modifier.fillMaxWidth().background(fill, RoundedCornerShape(22.dp)).padding(horizontal = pad, vertical = pad * 0.75f)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+      // What is being allowed shimmers while it runs; the label turns into the next as it goes.
+      StatusText(
+        title,
+        working = answered?.allowed == true && working,
+        style = if (deciding) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+        color = if (deciding) colors.onSurface else colors.onSurfaceVariant,
+      )
+      AnimatedVisibility(answered != null && !answered.allowed, enter = fadeIn(tween(look.arriveMillis, easing = ElasticEase.Soft)), exit = fadeOut(tween(look.disclosureLeaveMillis))) {
+        Text(stringResource(R.string.not_now), style = MaterialTheme.typography.labelMedium, color = colors.outline)
+      }
+    }
+    AnimatedVisibility(deciding && details.isNotEmpty(), enter = disclosureIn(), exit = disclosureOut()) {
+      Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        details.forEach { detail ->
+          Column {
+            Text(detail.key, style = MaterialTheme.typography.labelSmall, color = colors.outline)
+            Text(detail.value, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 4)
+          }
+        }
+      }
+    }
+    // The decision leaves as soon as it is made, and the line is what stays.
+    AnimatedVisibility(deciding, enter = disclosureIn(), exit = disclosureOut()) {
+      Answers(stringResource(R.string.allow), stringResource(R.string.not_now), again, onAnswer, Modifier.padding(top = 8.dp))
+    }
+  }
+}
+
+/**
+ * The two answers of a question, quiet ones in a row (ChatProposal's actions): the yes with a check, the no with a cross,
+ * both ghost so nothing shouts at rest. When the yes must be confirmed twice it is a ConfirmButton in the danger tone,
+ * which asks again in its own square.
+ */
+@Composable
+private fun Answers(yes: String, no: String, confirmTwice: Boolean, onAnswer: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+  // Their own padding: the first sits flush with the card's text, as the reference's actions do.
+  Row(modifier.offset(x = (-8).dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+    if (confirmTwice) {
+      ConfirmButton(
+        label = yes,
+        confirmLabel = yes,
+        cancelLabel = no,
+        tone = ConfirmTone.Danger,
+        variant = ConfirmVariant.Ghost,
+        size = actionSettings().smallSize,
+        glyph = { _, color, m -> Glyph("check", color, m, size = 18.dp) },
+        onConfirm = { onAnswer(true) },
+      )
+    } else {
+      MedraButton({ onAnswer(true) }, label = yes, icon = "check", variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
+    }
+    MedraButton({ onAnswer(false) }, label = no, icon = "x", variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
+  }
+}
+
+/**
+ * An offer at the end of an answer (docs/DESIGN.md, Conversation): a skill, a mini-app or a connection, saying what it
+ * reads and what it unlocks, with "Make it" and "Not now". Made, it quiets into a line. Turned down, it folds away and is
+ * not offered again. A connection reaches out of the phone, so making it is asked again in its own square.
+ */
+@Composable
+fun OfferCard(offer: ChatOffer, onAnswer: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+  val look = actionSettings()
+  val colors = MaterialTheme.colorScheme
+  val offered = offer.state == OfferState.Offered
+  val fill by animateColorAsState(if (offered) colors.surfaceVariant else colors.surfaceVariant.copy(alpha = 0f), tween(look.widthMillis, easing = ElasticEase.Emphasized), label = "offer")
+  val pad by animateDpAsState(if (offered) 16.dp else 0.dp, tween(look.widthMillis, easing = ElasticEase.Emphasized), label = "offer pad")
+  AnimatedVisibility(offer.state != OfferState.Declined, modifier, enter = disclosureIn(), exit = disclosureOut()) {
+    Column(Modifier.fillMaxWidth().background(fill, RoundedCornerShape(22.dp)).padding(horizontal = pad, vertical = pad * 0.75f)) {
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(offer.title, style = if (offered) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium, color = if (offered) colors.onSurface else colors.onSurfaceVariant)
+        AnimatedVisibility(!offered, enter = fadeIn(tween(look.arriveMillis, easing = ElasticEase.Soft))) {
+          Text(stringResource(R.string.offer_made), style = MaterialTheme.typography.labelMedium, color = colors.outline)
+        }
+      }
+      AnimatedVisibility(offered, enter = disclosureIn(), exit = disclosureOut()) {
+        Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+          if (offer.reads.isNotBlank()) Text(stringResource(R.string.offer_reads, offer.reads), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+          if (offer.unlocks.isNotBlank()) Text(stringResource(R.string.offer_unlocks, offer.unlocks), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+          Answers(stringResource(R.string.make_it), stringResource(R.string.not_now), offer.external, onAnswer, Modifier.padding(top = 6.dp))
+        }
+      }
+    }
+  }
+}
+
+/**
+ * What went wrong, in plain words, and a way to send the message again when that can help. The retry is an action button:
+ * it gathers round while the answer is written again, and widens into what came of it, "Sent" or "Not sent", before the
+ * line goes away or offers itself once more. The turn it retries is replaced by a new one, so this line keeps the message
+ * and the button's phase itself, and follows [working] to know when the second try is over.
+ */
+@Composable
+fun FailureLine(message: String?, working: Boolean, canRetry: Boolean, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+  val look = actionSettings()
+  var phase by remember { mutableStateOf(ActionPhase.Rest) }
+  var seen by remember { mutableStateOf(message) }
+  var retriable by remember { mutableStateOf(canRetry) }
+  var started by remember { mutableStateOf(false) }
+  if (message != null) seen = message
+  if (canRetry) retriable = true
+  // The second try is over when the turn stops working after it started working.
+  LaunchedEffect(working, message, phase) {
+    if (phase != ActionPhase.Working) return@LaunchedEffect
+    if (working) started = true
+    else if (started) {
+      started = false
+      phase = if (message != null) ActionPhase.Failed else ActionPhase.Done
+    }
+  }
+  LaunchedEffect(phase) {
+    if (phase == ActionPhase.Done || phase == ActionPhase.Failed) {
+      delay(look.resultMillis.toLong())
+      phase = ActionPhase.Rest
+    }
+  }
+  val present = message != null || phase != ActionPhase.Rest
+  val visible = remember { MutableTransitionState(false) }
+  visible.targetState = present
+  if (!visible.currentState && !visible.targetState) return
+  AnimatedVisibility(visible, modifier, enter = disclosureIn(), exit = disclosureOut()) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      // Once it was sent the old message has nothing left to say.
+      AnimatedVisibility(phase != ActionPhase.Done, enter = disclosureIn(), exit = disclosureOut()) {
+        StatusText(seen.orEmpty(), error = true, style = MaterialTheme.typography.labelSmall)
+      }
+      if (retriable) {
+        val labels = ActionLabels(stringResource(R.string.retry), stringResource(R.string.retrying), stringResource(R.string.retry_done), stringResource(R.string.retry_failed))
+        ActionButtonFace(
+          phase,
+          labels,
+          icon = "rotate-ccw",
+          onClick = {
+            if (phase == ActionPhase.Rest) {
+              phase = ActionPhase.Working
+              onRetry()
+            }
+          },
+          modifier = Modifier.offset(x = (-4).dp),
+          variant = ActionVariant.Ghost,
+        )
+      }
+    }
+  }
+}

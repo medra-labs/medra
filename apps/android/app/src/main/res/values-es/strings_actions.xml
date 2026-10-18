@@ -1,0 +1,26 @@
+<resources>
+    <string name="allow">Permitir</string>
+    <string name="not_now">Ahora no</string>
+    <string name="retry">Reintentar</string>
+    <string name="talk">Hablar</string>
+    <string name="pause">Pausar</string>
+    <string name="resume">Reanudar</string>
+    <string name="let_go">Soltar</string>
+    <string name="keep">Mantener</string>
+    <string name="hire">Contratar</string>
+    <string name="agent_let_go_confirm">¿Soltar a %1$s? Lo que hizo se queda.</string>
+    <string name="cancel">Cancelar</string>
+    <string name="retrying">Reintentando</string>
+    <string name="retry_done">Enviado</string>
+    <string name="retry_failed">Sin enviar</string>
+    <string name="pausing">Pausando</string>
+    <string name="pause_done">Pausado</string>
+    <string name="pause_failed">Sin pausar</string>
+    <string name="resuming">Reanudando</string>
+    <string name="resume_done">Reanudado</string>
+    <string name="resume_failed">Sin reanudar</string>
+    <string name="hiring">Contratando</string>
+    <string name="hire_done">Contratado</string>
+    <string name="hire_failed">Sin contratar</string>
+    <string name="let_go_failed">Sin soltar</string>
+</resources>
