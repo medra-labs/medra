@@ -55,7 +55,7 @@ class AssistantClient(private val settings: AssistantSettings = AssistantSetting
           "history" to JsonArray(history.map { JsonObject(mapOf("role" to JsonPrimitive(it.role), "content" to JsonPrimitive(it.content))) }),
         ),
       ).toString()
-      val connection = (URL("${settings.baseUrl}/chat").openConnection() as HttpURLConnection).apply {
+      val connection = (URL("${settings.baseUrl()}/chat").openConnection() as HttpURLConnection).apply {
         requestMethod = "POST"
         doOutput = true
         setRequestProperty("content-type", "application/json")
@@ -86,7 +86,7 @@ class AssistantClient(private val settings: AssistantSettings = AssistantSetting
   suspend fun answer(id: String, allow: Boolean) {
     withContext(Dispatchers.IO) {
       try {
-        val connection = (URL("${settings.baseUrl}/approve").openConnection() as HttpURLConnection).apply {
+        val connection = (URL("${settings.baseUrl()}/approve").openConnection() as HttpURLConnection).apply {
           requestMethod = "POST"
           doOutput = true
           setRequestProperty("content-type", "application/json")

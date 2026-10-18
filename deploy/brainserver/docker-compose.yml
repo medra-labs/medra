@@ -1,0 +1,19 @@
+# Medra's backend on brainserver. It listens on the loopback only; Tailscale serve gives it an HTTPS address inside the
+# tailnet (see deploy.sh). The key lives in ./.env, which is not in the repository: the person copies it.
+services:
+  medra:
+    build:
+      context: ../..
+      dockerfile: deploy/brainserver/Dockerfile
+    container_name: medra
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./.env:/app/.env:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/openapi.json', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

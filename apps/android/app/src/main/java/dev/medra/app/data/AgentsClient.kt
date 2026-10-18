@@ -60,7 +60,7 @@ class AgentsClient(private val settings: AssistantSettings = AssistantSettings()
   private suspend fun call(method: String, path: String, body: String? = null): Pair<Int, String>? =
     withContext(Dispatchers.IO) {
       try {
-        val connection = (URL("${settings.baseUrl}$path").openConnection() as HttpURLConnection).apply {
+        val connection = (URL("${settings.baseUrl()}$path").openConnection() as HttpURLConnection).apply {
           requestMethod = method
           connectTimeout = 10_000
           readTimeout = 10_000

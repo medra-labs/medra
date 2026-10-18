@@ -26,7 +26,7 @@ class PictureLookupClient(private val settings: AssistantSettings = AssistantSet
   suspend fun lookup(query: String, ratio: String?): Lookup =
     withContext(Dispatchers.IO) {
       try {
-        val url = "${settings.baseUrl}/image?q=${URLEncoder.encode(query, "UTF-8")}" + (ratio?.let { "&ratio=${URLEncoder.encode(it, "UTF-8")}" } ?: "")
+        val url = "${settings.baseUrl()}/image?q=${URLEncoder.encode(query, "UTF-8")}" + (ratio?.let { "&ratio=${URLEncoder.encode(it, "UTF-8")}" } ?: "")
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
           connectTimeout = 10_000
           readTimeout = 20_000

@@ -31,3 +31,5 @@ medra.toml
 
 # Claude Code working copies
 .claude/worktrees/
+deploy/brainserver/data/
+deploy/brainserver/.env
