@@ -174,7 +174,7 @@ class DayCardViewModel(
 
     /** Reads the card's screen once, to the end: it arrives whole. */
     fun readCard(library: Library, text: String, send: (String) -> Unit): CardScreen {
-      val session = OpenUiSessions.open(library, null, send)
+      val session = OpenUiSessions.open(library, null, send = send)
       session.push(text)
       session.end()
       return CardScreen(OpenUiMapper.screen(session)) { session.click(it) }

@@ -1,6 +1,9 @@
 package dev.medra.app.ui.chat
 
+import dev.medra.app.data.AppOffer
+import dev.medra.app.data.MedraApp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -39,11 +42,37 @@ class StepsTest {
 
   @Test
   fun anOfferTurnedDownStaysDownAndAMadeOneCannotBeDeclined() {
-    val offers = listOf(ChatOffer("a", "Habit", "notes", "reminders"), ChatOffer("b", "App", "", ""))
+    val offers = listOf(ChatOffer("a", "Habit", listOf("notes"), listOf("reminders")), ChatOffer("b", "App"))
     val after = offersAfter(offersAfter(offers, "a", make = false), "a", make = true)
     assertEquals(OfferState.Declined, after[0].state)
     assertEquals(OfferState.Offered, after[1].state)
     assertEquals(OfferState.Made, offersAfter(offers, "b", make = true)[1].state)
+  }
+
+  @Test
+  fun anAppOfferIsShownOnceAndSettlesIntoTheAppItBecame() {
+    val offer = chatOffer(AppOffer("offer-tracker-agua", "Tracker: Agua", "Agua", listOf("Its own note"), listOf("Stays here"), listOf("Your average"), "tracker", why = "You count it."))
+    val twice = offersWith(offersWith(emptyList(), offer), offer)
+    assertEquals(1, twice.size)
+    assertEquals("You count it.", twice[0].why)
+    val making = offersMaking(twice, offer.id)
+    assertTrue(making[0].making)
+    val failed = offersMade(making, offer.id, made = null)
+    assertEquals(OfferState.Offered, failed[0].state)
+    assertTrue(failed[0].failed)
+    val app = MedraApp("agua-1", "Agua", "notebook-text", "tracker", "Tracker")
+    val made = offersMade(offersMaking(failed, offer.id), offer.id, made = app)
+    assertEquals(OfferState.Made, made[0].state)
+    assertEquals(app, made[0].made)
+    assertFalse(made[0].making || made[0].failed)
+  }
+
+  @Test
+  fun theAppsMadeInATurnAreTheOnesThatWereNotThereBefore() {
+    val a = MedraApp("a", "A", "x", "tracker", "Tracker")
+    val b = MedraApp("b", "B", "x", "counter", "Habit")
+    assertEquals(listOf(b), newApps(setOf("a"), listOf(a, b)))
+    assertEquals(emptyList<MedraApp>(), newApps(setOf("a"), null))
   }
 
   @Test

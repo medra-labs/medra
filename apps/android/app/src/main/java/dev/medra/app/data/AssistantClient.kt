@@ -31,6 +31,8 @@ sealed interface AssistantEvent {
    * and [undoable] say what the call does to the world when the backend tells; a question that does not say asks once.
    */
   data class Ask(val id: String, val title: String, val detail: String, val effect: String? = null, val undoable: Boolean? = null) : AssistantEvent
+  /** The agent offers something at the end of its answer, just before [Done]: today an app made from a template. */
+  data class Offer(val offer: AppOffer) : AssistantEvent
   data class Done(val text: String) : AssistantEvent
   /** [message] is the backend's own, or null when the assistant could not be reached or did not answer. */
   data class Failed(val message: String?) : AssistantEvent
@@ -116,6 +118,7 @@ class AssistantClient(private val settings: AssistantSettings = AssistantSetting
         "retry" -> AssistantEvent.Retry
         "status" -> AssistantEvent.Status(text)
         "ask" -> Json.parseToJsonElement(text).jsonObject.let { AssistantEvent.Ask(it.getValue("id").jsonPrimitive.content, it.getValue("title").jsonPrimitive.content, it.getValue("detail").jsonPrimitive.content, it["effect"]?.jsonPrimitive?.contentOrNull, it["undoable"]?.jsonPrimitive?.booleanOrNull) }
+        "offer" -> MedraAppsClient.offer(text)?.let { AssistantEvent.Offer(it) }
         "done" -> AssistantEvent.Done(text)
         "error" -> AssistantEvent.Failed(text)
         else -> null

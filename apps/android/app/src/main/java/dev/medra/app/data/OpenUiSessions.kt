@@ -11,10 +11,18 @@ object OpenUiSessions {
   /**
    * A session for a screen text that was just read again. It keeps the person's values from [previous], the session
    * the same screen had before, so a tick or a pick survives the next chunk of the stream and the model's next patch.
-   * [send] receives what a button asked the assistant, with the context it carries.
+   * [send] receives what a button asked the assistant, with the context it carries. A button whose context names an app
+   * and an entry (`{app, entry}`, services/README.md) logs that entry: it goes to [app] instead of the model when given.
+   * [fresh] starts the values again, as after an entry was logged and the field should be empty.
    */
-  fun open(library: Library, previous: Session?, send: (String) -> Unit): Session =
-    Session(library, previous?.runtime ?: Runtime(), onEvent = { if (it.type == "continue_conversation") send(say(it.humanFriendlyMessage, it.params?.get("context"))) })
+  fun open(library: Library, previous: Session?, fresh: Boolean = false, app: ((AppEntryCall) -> Unit)? = null, send: (String) -> Unit): Session =
+    Session(library, previous?.runtime?.takeUnless { fresh } ?: Runtime(), onEvent = { event ->
+      if (event.type == "continue_conversation") {
+        val context = event.params?.get("context")
+        val call = if (app != null && context != null) MedraAppsClient.route(OpenUiMapper.value(context)) else null
+        if (call != null) app?.invoke(call) else send(say(event.humanFriendlyMessage, context))
+      }
+    })
 
   /** The button's words, then its context as JSON when it has one: `Context: ["Passport","Charger"]`. */
   fun say(message: String, context: Any?): String =

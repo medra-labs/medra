@@ -55,6 +55,12 @@ import dev.medra.app.ui.motion.open
 import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.ui.motion.timeline
 import dev.medra.app.ui.render.Meta
+import dev.medra.app.ui.apps.AppRow
+import dev.medra.app.ui.apps.LocalAppsSettings
+import dev.medra.app.ui.apps.LocalOpenApp
+import dev.medra.app.ui.apps.MiniAppIcon
+import dev.medra.app.ui.apps.appOriginKey
+import dev.medra.app.ui.motion.opensFrom
 import dev.medra.app.ui.render.lucide
 import dev.medra.app.ui.render.rich.EmptyState
 import dev.medra.app.ui.render.rich.MedraAvatar
@@ -80,7 +86,7 @@ fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier) {
   // A question asked inside a card is taken back by a touch anywhere else on the screen.
   AskHostScope(modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Text(stringResource(R.string.agents), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 12.dp, top = 24.dp, bottom = 8.dp))
+      Text(stringResource(R.string.agents_and_apps), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 12.dp, top = 24.dp, bottom = 8.dp))
       if (state.agents == null) {
         // Nothing to show yet: the first load holds the shape of the cards to come, and a failed one says so.
         FirstLoad(loading = state.loading, placeholder = { AgentsSkeleton() }) {
@@ -107,11 +113,44 @@ fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier) {
           )
         }
         if (state.failed) Meta(stringResource(R.string.agent_action_failed), color = MaterialTheme.colorScheme.error)
+        // What agents made for the person: each app opens in place out of its row.
+        if (state.apps.isNotEmpty()) {
+          Meta(stringResource(R.string.apps_yours), Modifier.padding(start = 12.dp, top = 16.dp))
+          AppRows(state.apps)
+        }
         if (state.offers.isNotEmpty()) {
           Meta(stringResource(R.string.agents_offers), Modifier.padding(start = 12.dp, top = 16.dp))
           // An offer that is hired leaves here and comes in above as one of yours.
           AnimatedList(state.offers, key = { it.id }, spacing = 8.dp) { offer -> OfferCard(offer, onHire = { viewModel.hire(offer.id).await() }, onNotNow = { viewModel.dismiss(offer.id) }) }
         }
+      }
+    }
+  }
+}
+
+/**
+ * The person's apps in one card, a row each (the library scenario's "Made for you"): the template's icon, the name, the
+ * template and the line of figures, and "paused" when it is. A row opens its app in place, growing out of the row.
+ */
+@Composable
+private fun AppRows(rows: List<AppRow>) {
+  val colors = MaterialTheme.colorScheme
+  val open = LocalOpenApp.current
+  val look = LocalAppsSettings.current
+  Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(colors.surfaceVariant).padding(6.dp)) {
+    AnimatedList(rows, key = { it.app.id }, spacing = 0.dp) { row ->
+      val app = row.app
+      Row(
+        Modifier.fillMaxWidth().opensFrom(appOriginKey(app.id), 16.dp).clip(RoundedCornerShape(16.dp)).pressTone(RoundedCornerShape(16.dp)) { open(app.id) }.padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        MiniAppIcon(app.icon, 40.dp, paused = app.paused, tone = colors.surface)
+        Column(Modifier.weight(1f).alpha(if (app.paused) look.pausedAlpha else 1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+          FadingText(app.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+          Meta(listOfNotNull(app.templateName, row.line).joinToString(" · "))
+        }
+        if (app.paused) Meta(stringResource(R.string.app_paused_label))
       }
     }
   }

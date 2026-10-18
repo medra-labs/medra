@@ -82,7 +82,15 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
+import dev.medra.app.data.MedraAppsClient
 import dev.medra.app.data.PackageManagerApps
+import dev.medra.app.ui.apps.AppChanges
+import dev.medra.app.ui.apps.AppHomeActions
+import dev.medra.app.ui.apps.LocalOpenApp
+import dev.medra.app.ui.apps.MedraAppPage
+import dev.medra.app.ui.apps.appOriginKey
+import dev.medra.app.ui.home.miniHomeId
+import dev.medra.app.ui.home.placed
 import dev.medra.app.settings.ToastPosition
 import dev.medra.app.settings.ToastSettings
 import dev.medra.app.ui.agents.AgentsScreen
@@ -170,7 +178,8 @@ fun MainNavigation(open: NavKey? = null) {
   // adb shell am start -n dev.medra.app/.MainActivity --es openui morning
   LaunchedEffect(open) { if (open != null) backStack.add(open) }
 
-  val homeModel: HomeViewModel = viewModel { HomeViewModel(PackageManagerApps(context.applicationContext), store = JsonHomeStore(context.applicationContext)) }
+  val appsClient = remember { MedraAppsClient() }
+  val homeModel: HomeViewModel = viewModel { HomeViewModel(PackageManagerApps(context.applicationContext), store = JsonHomeStore(context.applicationContext), minis = { appsClient.list() }) }
   val state by homeModel.uiState.collectAsStateWithLifecycle()
   val editing by homeModel.editing.collectAsStateWithLifecycle()
   val selected by homeModel.selected.collectAsStateWithLifecycle()
@@ -196,6 +205,12 @@ fun MainNavigation(open: NavKey? = null) {
   val origins = remember { OpenOrigins() }
   var drawerOpen by rememberSaveable { mutableStateOf(false) }
   val openDrawer = { origins.tap("drawer"); drawerOpen = true }
+  // A Medra app opens in place over everything, out of whatever was tapped: a row of Agents & apps, its icon on the home,
+  // the line a conversation left when it was made.
+  var openApp by rememberSaveable { mutableStateOf<String?>(null) }
+  val openAppFrom: (String) -> Unit = remember(origins) { { id -> origins.tap(appOriginKey(id)); openApp = id } }
+  // What an app's page changed reaches the home: a deleted app leaves it, a paused one dims there.
+  LaunchedEffect(homeModel) { AppChanges.changes.collect { change -> if (change.deleted) homeModel.removeMiniApp(change.id); homeModel.refreshMinis() } }
 
   // The system's navigation bar is Medra's to replace only while Medra is in front: it goes when the window is up and comes
   // back when it is left. A swipe from the edge still shows the system's for a moment.
@@ -237,7 +252,7 @@ fun MainNavigation(open: NavKey? = null) {
   val dockHasAllApps = !(barOn && BarButton.AllApps in barSettings.buttons)
   val actions = remember(homeModel, context) {
     HomeActions(
-      onOpen = { context.open(it) },
+      onOpen = { entry -> entry.mini?.let { openAppFrom(it.app) } ?: context.open(entry) },
       onEditing = homeModel::setEditing,
       onSelect = homeModel::select,
       onMove = homeModel::move,
@@ -247,12 +262,13 @@ fun MainNavigation(open: NavKey? = null) {
       onFromDock = homeModel::fromDock,
       onInfo = { context.showInfo(it) },
       onUninstall = { context.uninstall(it) },
+      onAddMini = homeModel::addMiniApp,
     )
   }
   val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-  val canGoBack = backStack.size > 1 || drawerOpen || editing
+  val canGoBack = backStack.size > 1 || drawerOpen || editing || openApp != null
 
-  CompositionLocalProvider(LocalAskBarOrigin provides askOrigin, LocalToasts provides toasts) {
+  CompositionLocalProvider(LocalAskBarOrigin provides askOrigin, LocalToasts provides toasts, LocalOpenApp provides openAppFrom) {
   ProvideOrigins(origins) {
   Box(Modifier.fillMaxSize()) {
     // The dock and the screens above it are laid out together, in one measure pass: the screens get what the dock leaves, so a
@@ -301,7 +317,7 @@ fun MainNavigation(open: NavKey? = null) {
                 HomeScreen(
                   model = homeLayout, editing = editing, selected = selected, settings = homeSettings, actions = actions, revealPage = homeModel.revealPage, wobble = wobble,
                   onAsk = { askOrigin.armed = true; backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) }, onAgents = { backStack.add(Agents) }, onScenarios = { backStack.add(Scenarios) },
-                  modifier = Modifier.safeDrawingPadding(), dayCardPlace = dayCardSettings.place, dayCard = { each ->
+                  modifier = Modifier.safeDrawingPadding(), minis = ready?.minis.orEmpty(), dayCardPlace = dayCardSettings.place, dayCard = { each ->
                   val ask = stringResource(R.string.day_card_ask_message)
                   DayCardSection(dayCard, dayCardSettings, onRefresh = dayCardModel::refresh, onAsk = { dayCardModel.say(ask) }, onSay = { dayCardModel.say(it) }, onPress = dayCardModel::press, onArrived = dayCardModel::arrived, modifier = each)
                 })
@@ -326,7 +342,7 @@ fun MainNavigation(open: NavKey? = null) {
           MedraBar(
             barSettings, canGoBack = canGoBack,
             onBack = { dispatcher?.onBackPressed() },
-            onHome = { drawerOpen = false; homeModel.setEditing(false); while (backStack.pop()) Unit; homeModel.showToday() },
+            onHome = { drawerOpen = false; openApp = null; homeModel.setEditing(false); while (backStack.pop()) Unit; homeModel.showToday() },
             onAllApps = openDrawer,
             modifier = Modifier.graphicsLayer { alpha = barFraction },
           )
@@ -367,6 +383,20 @@ fun MainNavigation(open: NavKey? = null) {
         ),
         onDismiss = { drawerOpen = false },
         reveal = reveal,
+      )
+    }
+    OpenInPlace(
+      value = openApp,
+      origins = origins,
+      onDismiss = { openApp = null },
+      modifier = Modifier.padding(bottom = barDp).safeDrawingPadding(),
+    ) { id, reveal, _ ->
+      MedraAppPage(
+        id = id,
+        reveal = reveal,
+        onClose = { openApp = null },
+        onHome = homeLayout.layout.placed().contains(miniHomeId(id)),
+        home = AppHomeActions(add = homeModel::addMiniApp, remove = homeModel::removeMiniApp),
       )
     }
     // The handle sits in the strip under the screens, where the system bar is, so it costs the conversation no room.

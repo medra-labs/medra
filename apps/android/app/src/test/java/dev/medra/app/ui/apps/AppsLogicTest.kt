@@ -1,0 +1,60 @@
+package dev.medra.app.ui.apps
+
+import dev.medra.app.data.MedraApp
+import dev.medra.app.data.MedraAppDetail
+import dev.medra.app.settings.AppsSettings
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class AppsLogicTest {
+  private fun summary(text: String) = Json.parseToJsonElement(text).jsonObject
+
+  private fun app(id: String, template: String = "tracker", paused: Boolean = false) = MedraApp(id, id.replaceFirstChar { it.uppercase() }, "notebook-text", template, template, paused = paused)
+
+  @Test
+  fun `each template's line is made of its own figures`() {
+    assertEquals("1.5 L / 2 L", summaryLine("tracker", summary("""{"ring_sub": "1.5 L / 2 L", "avg_text": "1 L"}""")))
+    assertEquals("2 / 3 · 4 days", summaryLine("counter", summary("""{"today_text": "2 / 3", "streak_text": "4 days"}""")))
+    assertEquals("12 days left", summaryLine("countdown", summary("""{"days_text": "12", "state_text": "days left"}""")))
+    assertEquals("3 left", summaryLine("checklist", summary("""{"left_text": "3 left"}""")))
+  }
+
+  @Test
+  fun `the backend's own line wins, and a figure that is missing or a dash is left out`() {
+    assertEquals("Today 1 L", summaryLine("tracker", summary("""{"line": "Today 1 L", "ring_sub": "1 L"}""")))
+    assertEquals("2 / 3", summaryLine("counter", summary("""{"today_text": "2 / 3", "streak_text": "-"}""")))
+    assertNull(summaryLine("tracker", summary("""{}""")))
+    assertNull(summaryLine("unknown", summary("""{"ring_sub": "1"}""")))
+  }
+
+  @Test
+  fun `the keys of a line are a setting`() {
+    val settings = AppsSettings(summaryKeys = mapOf("tracker" to listOf("avg_text")))
+    assertEquals("1 L", summaryLine("tracker", summary("""{"ring_sub": "1.5 L", "avg_text": "1 L"}"""), settings))
+  }
+
+  @Test
+  fun `rows keep the list's order and take a line only from a detail of the same app`() {
+    val apps = listOf(app("agua"), app("correr", "counter"))
+    val details = mapOf(
+      "correr" to MedraAppDetail(apps[1], "", summary("""{"today_text": "1 / 1", "streak_text": "4 days"}""")),
+      "gone" to MedraAppDetail(app("gone"), "", summary("""{"ring_sub": "x"}""")),
+    )
+    val rows = appRows(apps, details)
+    assertEquals(listOf("agua", "correr"), rows.map { it.app.id })
+    assertNull(rows[0].line)
+    assertEquals("1 / 1 · 4 days", rows[1].line)
+  }
+
+  @Test
+  fun `a change in an app's page reaches only its row`() {
+    val rows = appRows(listOf(app("agua"), app("te")), emptyMap())
+    val after = rowsAfter(rows, MedraAppDetail(app("agua", paused = true), "", summary("""{"ring_sub": "1 L / 2 L"}""")))
+    assertEquals(true, after[0].app.paused)
+    assertEquals("1 L / 2 L", after[0].line)
+    assertEquals(rows[1], after[1])
+  }
+}
