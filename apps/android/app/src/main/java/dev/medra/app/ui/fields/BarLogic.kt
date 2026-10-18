@@ -29,3 +29,6 @@ internal fun searchFoldsOnBlur(query: String): Boolean = query.isEmpty()
 internal enum class EscapeStep { Clear, Release }
 
 internal fun searchEscape(query: String): EscapeStep = if (query.isNotEmpty()) EscapeStep.Clear else EscapeStep.Release
+
+/** Whether the send/stop button takes touches: only out of the bar and able to act. Otherwise it lies over the mic and must let them through. */
+internal fun buttonTakesTouch(active: Boolean, ready: Boolean, working: Boolean): Boolean = active && sendEnabled(ready, working)

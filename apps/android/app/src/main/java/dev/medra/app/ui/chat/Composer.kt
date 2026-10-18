@@ -6,6 +6,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,7 +32,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -56,6 +61,7 @@ import dev.medra.app.ui.fields.LocalFieldSettings
 import dev.medra.app.ui.fields.Liquid
 import dev.medra.app.ui.fields.SoftEase
 import dev.medra.app.ui.fields.barActive
+import dev.medra.app.ui.fields.buttonTakesTouch
 import dev.medra.app.ui.fields.dropInset
 import dev.medra.app.ui.fields.dropShift
 import dev.medra.app.ui.fields.rememberDictation
@@ -93,6 +99,8 @@ fun Composer(working: Boolean, onSend: (String) -> Boolean, onStop: () -> Unit, 
   val arrowOut = tween<Float>(settings.millis(settings.arrowOutMillis, motion), easing = SoftEase)
   val arrow by animateFloatAsState(if (active) (if (sendEnabled(ready, working)) 1f else LocalChatSettings.current.idleSend) else 0f, if (active) arrowIn else arrowOut, label = "arrow")
   val fill by animateColorAsState(if (focused) colors.surfaceContainer else colors.surfaceVariant, tween(settings.millis(settings.liftMillis, motion), easing = SoftEase), label = "tray")
+  val focus = remember { FocusRequester() }
+  val keyboard = LocalSoftwareKeyboardController.current
   val dictation = rememberDictation { text = withDictation(text, it) }
   val bar = with(density) { settings.barHeight.toPx() }
   val radius = with(density) { settings.barRadius.toPx() }
@@ -109,7 +117,10 @@ fun Composer(working: Boolean, onSend: (String) -> Boolean, onStop: () -> Unit, 
     },
   ) {
     Row(
-      Modifier.fillMaxWidth().endRoom { dropInset(pull, bar, gap) }.heightIn(min = settings.barHeight).padding(start = 20.dp),
+      // The whole pill takes the touch, not only the line of text, so a tap anywhere on the bar writes (the mic keeps its own).
+      Modifier.fillMaxWidth().endRoom { dropInset(pull, bar, gap) }
+        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { focus.requestFocus(); keyboard?.show() }
+        .heightIn(min = settings.barHeight).padding(start = 20.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Box(Modifier.weight(1f).heightIn(min = settings.barHeight), contentAlignment = Alignment.CenterStart) {
@@ -118,7 +129,7 @@ fun Composer(working: Boolean, onSend: (String) -> Boolean, onStop: () -> Unit, 
           BasicTextField(
             text,
             { text = it },
-            Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent {
+            Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent {
               val enter = it.key == Key.Enter && it.type == KeyEventType.KeyDown
               if (enter && sendsOnEnter(it.isShiftPressed)) { send(); true } else false
             },
@@ -140,9 +151,12 @@ fun Composer(working: Boolean, onSend: (String) -> Boolean, onStop: () -> Unit, 
     }
     val label = stringResource(if (working) R.string.stop else R.string.send)
     // Under the pill's end at rest, so the two read as one; out beside it once active.
+    // A disabled clickable still takes the touch and hides what is under it, and at rest this button lies over the mic and the
+    // end of the text. It only takes touches while it can act.
+    val canAct = buttonTakesTouch(active, ready, working)
     Box(
       Modifier.align(Alignment.BottomEnd).offset { IntOffset(dropShift(pull, tuck).roundToInt(), 0) }.size(settings.barHeight).clip(CircleShape)
-        .pressTone(CircleShape, enabled = active && sendEnabled(ready, working), onClick = { if (working) onStop() else send() })
+        .then(if (canAct) Modifier.pressTone(CircleShape, onClick = { if (working) onStop() else send() }) else Modifier)
         .semantics { contentDescription = label },
       contentAlignment = Alignment.Center,
     ) {
