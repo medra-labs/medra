@@ -1,0 +1,276 @@
+"""The apps a person has. Each is made from a template, keeps its data in one Markdown note, and can be paused or deleted.
+
+An app is a small file in `apps_dir` (which template, the params, whether it has a widget, paused or not). What it
+knows lives in the note, which is the person's: deleting the app leaves the note where it is, and a note edited by
+hand is read as it stands. Offers the person turned down are remembered in `declined.json` next to the apps.
+"""
+
+import json
+import re
+import unicodedata
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict
+
+from medra.apps.note import parse, render
+from medra.apps.template import AppError, AppTemplate, clean_text, fill, load_templates, resolve_params, title_of
+from medra.apps.views import VIEWS, Context
+from medra.settings import Settings
+from medra.tools.notes import NAME
+
+
+class Instance(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    template: str
+    name: str
+    icon: str
+    params: dict[str, str | int | float]
+    widget: bool = False
+    lang: str = "en"
+    state: str = "active"
+    created: date
+    note: str
+
+
+def slug(text: str) -> str:
+    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", plain.lower()).strip("-")[:40] or "app"
+
+
+def subject_of(template: AppTemplate, params: dict[str, Any]) -> str:
+    """What the app is about, for telling whether two are the same thing: the template's first param, as plain letters."""
+    first = params.get(template.params[0].name, "")
+    return slug(str(first))
+
+
+def words_of(text: str) -> set[str]:
+    """The stems of the words of a subject (their first four letters, words of three letters or more), to tell that
+    "correr" and "salidas a correr" are the same thing."""
+    return {w[:4] for w in slug(text).split("-") if len(w) >= 3}
+
+
+def same_subject(a: str, b: str) -> bool:
+    return slug(a) == slug(b) or bool(words_of(a) & words_of(b))
+
+
+class AppBook:
+    def __init__(self, settings: Settings, templates: dict[str, AppTemplate] | None = None, today: date | None = None):
+        self.settings = settings
+        self.templates = load_templates(settings.app_templates_dir) if templates is None else templates
+        self.today = today
+
+    def _today(self) -> date:
+        return self.today or date.today()
+
+    # --- the instances ---------------------------------------------------------------------------------------
+
+    def _file(self, app_id: str) -> Path:
+        return self.settings.apps_dir / f"{Path(app_id).name}.json"
+
+    def _all(self) -> list[Instance]:
+        folder = self.settings.apps_dir
+        found: list[Instance] = []
+        for f in sorted(folder.glob("*.json")) if folder.exists() else []:
+            if f.name == "declined.json":
+                continue
+            try:
+                found.append(Instance.model_validate_json(f.read_text()))
+            except ValueError:
+                continue  # a file that is not an app, or was edited into one that is not, is left alone
+        return sorted(found, key=lambda a: (a.created, a.id))
+
+    def _instance(self, app_id: str) -> Instance:
+        file = self._file(app_id)
+        try:
+            return Instance.model_validate_json(file.read_text())
+        except (OSError, ValueError):
+            raise AppError("there is no such app", 404) from None
+
+    def _save(self, app: Instance) -> None:
+        self.settings.apps_dir.mkdir(parents=True, exist_ok=True)
+        self._file(app.id).write_text(app.model_dump_json(indent=2) + "\n")
+
+    def template(self, template_id: str) -> AppTemplate:
+        found = self.templates.get(template_id)
+        if found is None:
+            raise AppError(f"there is no template called {template_id}; the templates are: {', '.join(self.templates)}")
+        return found
+
+    def resolve(self, template_id: str, params: dict[str, Any] | None) -> dict[str, str | float]:
+        """The params an app of this template would get, checked, with defaults for what was left out."""
+        return resolve_params(self.template(template_id), params, self._today(), self.settings.app_max_param_chars, self.settings.app_max_list_chars)
+
+    def listing(self) -> list[dict[str, object]]:
+        return [self._row(a) for a in self._all()]
+
+    def _row(self, app: Instance) -> dict[str, object]:
+        template = self.templates.get(app.template)
+        return {
+            "id": app.id,
+            "kind": "app",
+            "name": app.name,
+            "icon": app.icon,
+            "template": app.template,
+            "template_name": template.name if template else app.template,
+            "description": template.description if template else "",
+            "state": app.state,
+            "widget": app.widget,
+            "note": app.note,
+            "created": app.created.isoformat(),
+        }
+
+    def find(self, template_id: str, params: dict[str, Any]) -> Instance | None:
+        """An app of this template about the same subject, if the person already has one."""
+        template = self.template(template_id)
+        subject = str(params.get(template.params[0].name, ""))
+        return next((a for a in self._all() if a.template == template_id and same_subject(subject, str(a.params.get(template.params[0].name, "")))), None)
+
+    # --- the note --------------------------------------------------------------------------------------------
+
+    def _note_path(self, name: str) -> Path:
+        if not NAME.match(name) or ".." in name:
+            raise AppError("that is not a valid note name")
+        folder = self.settings.notes_dir
+        path = folder / f"{name}.md"
+        if path.is_symlink() or (path.exists() and path.resolve().parent != folder.resolve()):
+            raise AppError("that note cannot be used", 409)
+        return path
+
+    def _note_name(self, title: str) -> str:
+        plain = re.sub(r"\.{2,}", ".", re.sub(r"[^\w .-]+", " ", self.settings.app_note_pattern.format(name=title)))
+        base = re.sub(r"\s+", " ", plain).strip(" .-")[:90] or "App"
+        name, n = base, 1
+        taken = {a.note for a in self._all()}
+        while name in taken or self._note_path(name).exists():
+            n += 1
+            name = f"{base} {n}"
+        return name
+
+    def _read(self, path: Path) -> str:
+        if not path.is_file():
+            return ""
+        with path.open("rb") as handle:
+            return handle.read(self.settings.max_note_bytes).decode("utf-8", errors="replace")
+
+    def _append(self, path: Path, lines: list[str], header: str = "") -> None:
+        existing = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+        if not existing:
+            existing = header
+        addition = ("\n" if existing and not existing.endswith("\n") else "") + "".join(line + "\n" for line in lines)
+        if len((existing + addition).encode()) > self.settings.max_note_bytes:
+            raise AppError("the note is full, so nothing was added", 409)
+        self.settings.notes_dir.mkdir(parents=True, exist_ok=True)
+        path.write_text(existing + addition, encoding="utf-8")
+
+    # --- making, reading, changing ---------------------------------------------------------------------------
+
+    def _context(self, app: Instance, template: AppTemplate) -> Context:
+        lang = app.lang if app.lang in template.texts else (self.settings.app_default_language if self.settings.app_default_language in template.texts else "en")
+        return Context(self._today(), app.created, self.settings.app_chart_days, template.words(lang), self.settings.app_max_entry_chars)
+
+    def create(self, template_id: str, params: dict[str, Any] | None = None, widget: bool = False, lang: str | None = None) -> dict[str, Any]:
+        template = self.template(template_id)
+        if self.settings.max_apps and len(self._all()) >= self.settings.max_apps:
+            raise AppError("there are already as many apps as are allowed", 409)
+        resolved = resolve_params(template, params, self._today(), self.settings.app_max_param_chars, self.settings.app_max_list_chars)
+        title = title_of(template, resolved)
+        base = slug(title)
+        taken = {a.id for a in self._all()}
+        app_id, n = base, 1
+        while app_id in taken:
+            n += 1
+            app_id = f"{base}-{n}"
+        language = re.sub(r"[^a-z]", "", (lang or "").lower())[:8] or self.settings.app_default_language
+        app = Instance(id=app_id, template=template.id, name=title, icon=template.icon, params=resolved, widget=widget, lang=language, created=self._today(), note=self._note_name(title))
+        ctx = self._context(app, template)
+        seed = [render(e, template.entry, ctx.max_text) for e in VIEWS[template.view].seed(resolved, ctx)]
+        header = f"# {title}\n\n{ctx.words['note_intro']}\n\n"
+        self._append(self._note_path(app.note), seed, header)
+        self._save(app)
+        return self.get(app.id)
+
+    def _entries(self, app: Instance, template: AppTemplate) -> tuple[list[dict[str, Any]], int]:
+        return parse(self._read(self._note_path(app.note)), template.entry, self.settings.app_max_entries)
+
+    def get(self, app_id: str) -> dict[str, Any]:
+        app = self._instance(app_id)
+        template = self.template(app.template)
+        ctx = self._context(app, template)
+        entries, ignored = self._entries(app, template)
+        summary = VIEWS[template.view].summary(entries, app.params, ctx)
+        parts = {"params": app.params, "data": summary, "words": ctx.words, "app": {"id": app.id, "name": app.name}}
+        shown = entries[-self.settings.app_entries_returned :] if self.settings.app_entries_returned else []
+        return {
+            **self._row(app),
+            "params": app.params,
+            "inputs": [i.model_dump(exclude_none=True) for i in template.inputs],
+            "program": fill(template.screen, **parts),
+            "widget_program": fill(template.widget, **parts) if app.widget else None,
+            "data": {"entries": [{k: v.isoformat() if isinstance(v, date) else v for k, v in e.items()} for e in shown], "ignored_lines": ignored, "summary": summary},
+        }
+
+    def append(self, app_id: str, values: dict[str, Any]) -> dict[str, Any]:
+        """Writes what the person logged as lines in the note, then returns the app as it is now."""
+        app = self._instance(app_id)
+        if app.state == "paused":
+            raise AppError("that app is paused", 409)
+        template = self.template(app.template)
+        ctx = self._context(app, template)
+        entries, _ = self._entries(app, template)
+        made = VIEWS[template.view].entries(values, app.params, entries, ctx)
+        header = f"# {app.name}\n\n{ctx.words['note_intro']}\n\n"
+        self._append(self._note_path(app.note), [render(e, template.entry, ctx.max_text) for e in made], header)
+        return self.get(app_id)
+
+    def set_state(self, app_id: str, paused: bool | None = None, widget: bool | None = None) -> dict[str, Any]:
+        app = self._instance(app_id)
+        change: dict[str, Any] = {}
+        if paused is not None:
+            change["state"] = "paused" if paused else "active"
+        if widget is not None:
+            change["widget"] = widget
+        self._save(app.model_copy(update=change))
+        return self.get(app_id)
+
+    def delete(self, app_id: str) -> None:
+        """Removes the app. Its note stays: it is the person's."""
+        self._instance(app_id)
+        self._file(app_id).unlink(missing_ok=True)
+
+    # --- offers the person turned down -----------------------------------------------------------------------
+
+    def offer_id(self, template_id: str, params: dict[str, Any]) -> str:
+        template = self.template(template_id)
+        return f"offer-{template.id}-{subject_of(template, params)}"
+
+    def _declined_file(self) -> Path:
+        return self.settings.apps_dir / "declined.json"
+
+    def declined(self) -> list[dict[str, str]]:
+        try:
+            raw = json.loads(self._declined_file().read_text())
+        except (OSError, ValueError):
+            return []
+        return [r for r in raw if isinstance(r, dict) and isinstance(r.get("id"), str)] if isinstance(raw, list) else []
+
+    def is_declined(self, template_id: str, params: dict[str, Any]) -> bool:
+        template = self.template(template_id)
+        subject = str(params.get(template.params[0].name, ""))
+        return any(r.get("template") == template_id and same_subject(subject, str(r.get("subject", ""))) for r in self.declined())
+
+    def decline(self, template_id: str, params: dict[str, Any] | None = None) -> str:
+        """Remembers that the person said no to this offer, so it is not made again unless they ask for the app."""
+        template = self.template(template_id)
+        resolved = resolve_params(template, params, self._today(), self.settings.app_max_param_chars, self.settings.app_max_list_chars)
+        offer = self.offer_id(template_id, resolved)
+        rows = [r for r in self.declined() if r["id"] != offer]
+        rows.append({"id": offer, "template": template_id, "subject": clean_text(resolved[template.params[0].name], 80), "at": self._today().isoformat()})
+        if self.settings.app_offers_remembered:
+            rows = rows[-self.settings.app_offers_remembered :]
+        self.settings.apps_dir.mkdir(parents=True, exist_ok=True)
+        self._declined_file().write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n")
+        return offer

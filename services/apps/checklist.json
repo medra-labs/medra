@@ -1,0 +1,86 @@
+{
+  "id": "checklist",
+  "name": "Checklist",
+  "icon": "check",
+  "description": "Items to tick off, kept in a note.",
+  "view": "checklist",
+  "title": "{what}",
+  "params": [
+    {
+      "name": "what",
+      "label": "What the list is for",
+      "kind": "text",
+      "default": "Shopping"
+    },
+    {
+      "name": "items",
+      "label": "First items, separated by commas",
+      "kind": "text",
+      "default": "",
+      "allow_empty": true,
+      "is_list": true
+    }
+  ],
+  "reads": [
+    "Its own note"
+  ],
+  "keeps": [
+    "Stays here"
+  ],
+  "unlocks": [
+    "Items you tick off",
+    "How many are left"
+  ],
+  "entry": {
+    "line": "- [{done}] {item}",
+    "fields": [
+      {
+        "name": "done",
+        "kind": "check"
+      },
+      {
+        "name": "item",
+        "kind": "text"
+      }
+    ]
+  },
+  "inputs": [
+    {
+      "name": "item",
+      "label": "New item",
+      "kind": "text"
+    }
+  ],
+  "texts": {
+    "en": {
+      "note_intro": "Medra keeps this note for the app. One line per item: `- [ ] Milk` is open and `- [x] Milk` is done. The last line about an item counts.",
+      "done": "done",
+      "left": "left",
+      "new_item": "New item",
+      "add": "Add",
+      "save": "Save ticks"
+    },
+    "es": {
+      "note_intro": "Medra guarda esta nota para la app. Una línea por elemento: `- [ ] Leche` está pendiente y `- [x] Leche` hecho. Cuenta la última línea de cada elemento.",
+      "done": "hecho",
+      "left": "pendientes",
+      "new_item": "Elemento nuevo",
+      "add": "Añadir",
+      "save": "Guardar marcas"
+    }
+  },
+  "screen": [
+    "root = Reply([ring, list, form, add, save])",
+    "$ticked = {{data.ticked}}",
+    "$in_item = \"\"",
+    "ring = Ring(@Count($ticked) / {{data.denom}}, @Count($ticked) + \" / \" + {{data.total}}, {{text.done}})",
+    "list = Checklist({{data.items}}, $ticked)",
+    "form = Form([{\"kind\": \"text\", \"label\": {{text.new_item}}, \"value\": $in_item}])",
+    "add = Button({{text.add}}, @ToAssistant({{text.add}} + \" \" + $in_item, {\"app\": {{app.id}}, \"entry\": {\"item\": $in_item}}), \"soft\")",
+    "save = Button({{text.save}}, @ToAssistant({{text.save}}, {\"app\": {{app.id}}, \"entry\": {\"ticked\": $ticked}}))"
+  ],
+  "widget": [
+    "root = Reply([ring])",
+    "ring = Ring({{data.progress}}, {{data.done_count}} + \" / \" + {{data.total}}, {{data.left_text}})"
+  ]
+}

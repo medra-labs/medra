@@ -1,0 +1,90 @@
+{
+  "id": "countdown",
+  "name": "Countdown",
+  "icon": "calendar-clock",
+  "description": "Days left until a date, and how far along you are.",
+  "view": "countdown",
+  "title": "{what}",
+  "params": [
+    {
+      "name": "what",
+      "label": "What you count down to",
+      "kind": "text",
+      "default": "The big day"
+    },
+    {
+      "name": "date",
+      "label": "The date",
+      "kind": "date",
+      "default": "+30"
+    }
+  ],
+  "reads": [
+    "Its own note"
+  ],
+  "keeps": [
+    "Stays here"
+  ],
+  "unlocks": [
+    "The days left",
+    "How far along you are",
+    "Moving the date when it changes"
+  ],
+  "entry": {
+    "line": "- Date: {date}",
+    "fields": [
+      {
+        "name": "date",
+        "kind": "date"
+      }
+    ]
+  },
+  "inputs": [
+    {
+      "name": "date",
+      "label": "New date",
+      "kind": "date"
+    }
+  ],
+  "texts": {
+    "en": {
+      "note_intro": "Medra keeps this note for the app. The last `- Date:` line is the day it counts down to. Add a new one to move it.",
+      "today_is_the_day": "Today is the day",
+      "days_left": "days left",
+      "days_ago": "days ago",
+      "weeks": "weeks and",
+      "days": "days",
+      "date": "Date",
+      "in_weeks": "In weeks",
+      "new_date": "New date (2026-12-24)",
+      "move": "Move the date"
+    },
+    "es": {
+      "note_intro": "Medra guarda esta nota para la app. La última línea `- Date:` es el día al que se cuenta. Añade otra para moverlo.",
+      "today_is_the_day": "Hoy es el día",
+      "days_left": "días que faltan",
+      "days_ago": "días desde entonces",
+      "weeks": "semanas y",
+      "days": "días",
+      "date": "Fecha",
+      "in_weeks": "En semanas",
+      "new_date": "Nueva fecha (2026-12-24)",
+      "move": "Mover la fecha"
+    }
+  },
+  "screen": [
+    "root = Reply([top, form, move])",
+    "$in_date = \"\"",
+    "top = Group([ring, stats], \"row\")",
+    "ring = Ring({{data.progress}}, {{data.days_text}}, {{data.state_text}})",
+    "stats = Group([target, weeks], \"column\")",
+    "target = Stat({{text.date}}, {{data.target}}, {{param.what}})",
+    "weeks = Stat({{text.in_weeks}}, {{data.weeks_text}})",
+    "form = Form([{\"kind\": \"text\", \"label\": {{text.new_date}}, \"value\": $in_date}])",
+    "move = Button({{text.move}}, @ToAssistant({{text.move}} + \" \" + $in_date, {\"app\": {{app.id}}, \"entry\": {\"date\": $in_date}}), \"soft\")"
+  ],
+  "widget": [
+    "root = Reply([ring])",
+    "ring = Ring({{data.progress}}, {{data.days_text}}, {{data.state_text}})"
+  ]
+}

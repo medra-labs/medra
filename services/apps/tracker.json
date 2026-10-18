@@ -1,0 +1,114 @@
+{
+  "id": "tracker",
+  "name": "Tracker",
+  "icon": "notebook-text",
+  "description": "Log a value with its date, such as weight, water or mood, and see the week.",
+  "view": "tracker",
+  "title": "{what}",
+  "params": [
+    {
+      "name": "what",
+      "label": "What to track",
+      "kind": "text",
+      "default": "Water"
+    },
+    {
+      "name": "unit",
+      "label": "Unit",
+      "kind": "text",
+      "default": "L",
+      "allow_empty": true
+    },
+    {
+      "name": "goal",
+      "label": "Goal (0 for none)",
+      "kind": "number",
+      "default": 0,
+      "min": 0
+    },
+    {
+      "name": "mode",
+      "label": "A day's figure is the total or the latest value",
+      "kind": "choice",
+      "default": "total",
+      "options": [
+        "total",
+        "latest"
+      ]
+    }
+  ],
+  "reads": [
+    "Its own note"
+  ],
+  "keeps": [
+    "Stays here"
+  ],
+  "unlocks": [
+    "Today against your goal",
+    "The last seven days as bars",
+    "Your average"
+  ],
+  "entry": {
+    "line": "- {date}: {value}",
+    "fields": [
+      {
+        "name": "date",
+        "kind": "date"
+      },
+      {
+        "name": "value",
+        "kind": "number"
+      }
+    ]
+  },
+  "inputs": [
+    {
+      "name": "value",
+      "label": "Value",
+      "kind": "number"
+    },
+    {
+      "name": "date",
+      "label": "Day (today if left out)",
+      "kind": "date"
+    }
+  ],
+  "texts": {
+    "en": {
+      "note_intro": "Medra keeps this note for the app. One line per entry, like `- 2026-10-18: 1.5`. Edit it by hand and the app reads it.",
+      "average": "Average",
+      "logged_days": "Days you logged",
+      "latest": "Latest",
+      "nothing_yet": "Nothing yet",
+      "weekdays": "M,T,W,T,F,S,S",
+      "value_label": "Value",
+      "log": "Log"
+    },
+    "es": {
+      "note_intro": "Medra guarda esta nota para la app. Una línea por registro, como `- 2026-10-18: 1.5`. Si la editas a mano, la app la lee.",
+      "average": "Media",
+      "logged_days": "De los días que anotaste",
+      "latest": "Último",
+      "nothing_yet": "Aún nada",
+      "weekdays": "L,M,X,J,V,S,D",
+      "value_label": "Valor",
+      "log": "Anotar"
+    }
+  },
+  "screen": [
+    "root = Reply([top, week, form, log])",
+    "$in_value = \"\"",
+    "top = Group([ring, stats], \"row\")",
+    "ring = Ring({{data.progress}}, {{param.what}}, {{data.ring_sub}})",
+    "stats = Group([avg, last], \"column\")",
+    "avg = Stat({{text.average}}, {{data.avg_text}}, {{text.logged_days}})",
+    "last = Stat({{text.latest}}, {{data.latest_text}}, {{data.latest_note}})",
+    "week = Bars({{data.week}}, {{param.what}}, {{data.week_labels}}, {{data.highlight}}, {{data.goal_line}}, {{data.week_max}}, {{param.unit}})",
+    "form = Form([{\"kind\": \"text\", \"label\": {{text.value_label}}, \"value\": $in_value}])",
+    "log = Button({{text.log}}, @ToAssistant({{text.log}} + \" \" + $in_value, {\"app\": {{app.id}}, \"entry\": {\"value\": $in_value}}))"
+  ],
+  "widget": [
+    "root = Reply([ring])",
+    "ring = Ring({{data.progress}}, {{param.what}}, {{data.ring_sub}})"
+  ]
+}

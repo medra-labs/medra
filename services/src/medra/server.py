@@ -6,11 +6,14 @@ import time
 from contextlib import asynccontextmanager
 from datetime import date
 from collections.abc import Callable
+from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+from medra.apps.book import AppBook
+from medra.apps.template import AppError as AppsError
 from medra.check import library_check
 from medra.harness.agents import AgentBook, AgentError, load_templates
 from medra.harness.approvals import Approvals
@@ -46,6 +49,27 @@ class HireRequest(BaseModel):
     days: int | None = None
 
 
+class AppRequest(BaseModel):
+    template: str
+    params: dict[str, Any] = {}
+    widget: bool = False
+    language: str | None = None
+
+
+class EntryRequest(BaseModel):
+    values: dict[str, Any]
+
+
+class AppStateRequest(BaseModel):
+    paused: bool | None = None
+    widget: bool | None = None
+
+
+class DeclineRequest(BaseModel):
+    template: str
+    params: dict[str, Any] = {}
+
+
 class TermsRequest(BaseModel):
     # Present with `days: null` means no end; left out means the term stays as it is.
     days: int | None = None
@@ -65,7 +89,8 @@ def create_app(
 ) -> FastAPI:
     settings = settings or load_settings()
     check = check if check is not None else library_check(settings)
-    tools = build_tools(settings) if tools is None else tools
+    apps = AppBook(settings)
+    tools = build_tools(settings, apps) if tools is None else tools
     book = AgentBook(settings, tools=tools)
     finder = finder or (ImageFinder(settings) if settings.image_find_enabled else None)
     approvals = Approvals(settings.max_pending_approvals)
@@ -163,6 +188,79 @@ def create_app(
         if agent is None:
             raise HTTPException(404, f"no agent named {agent_id}")
         return {"id": agent.id, "name": agent.name, "icon": agent.icon, "role": agent.role, "state": agent.state.value, "ends": agent.ends.isoformat() if agent.ends else None}
+
+    def require_apps() -> None:
+        if not settings.apps_enabled:
+            raise HTTPException(404, "apps are turned off")
+
+    def app_failed(error: AppsError) -> HTTPException:
+        return HTTPException(error.status, str(error))
+
+    @app.get("/app-templates", dependencies=[Depends(authorize)])
+    async def app_templates() -> list[dict[str, object]]:
+        """The templates an app can be made from, with the params each one takes and what it reads, keeps and unlocks."""
+        require_apps()
+        return [t.listing() for t in apps.templates.values()]
+
+    @app.get("/apps", dependencies=[Depends(authorize)])
+    async def list_apps() -> list[dict[str, object]]:
+        """The person's apps, each with `kind: "app"` so a client can put them in one list with agents and skills."""
+        require_apps()
+        return apps.listing()
+
+    @app.post("/apps", dependencies=[Depends(authorize)])
+    async def make_app(request: AppRequest) -> dict[str, Any]:
+        require_apps()
+        try:
+            return apps.create(request.template, request.params, request.widget, request.language)
+        except AppsError as error:
+            raise app_failed(error) from error
+
+    @app.post("/apps/offers/decline", dependencies=[Depends(authorize)])
+    async def decline_offer(request: DeclineRequest) -> dict[str, str]:
+        """The person said Not now to an offer: it is remembered and not made again unless they ask for the app."""
+        require_apps()
+        try:
+            return {"id": apps.decline(request.template, request.params)}
+        except AppsError as error:
+            raise app_failed(error) from error
+
+    @app.get("/apps/{app_id}", dependencies=[Depends(authorize)])
+    async def get_app(app_id: str) -> dict[str, Any]:
+        """The app: its screen as a filled program, its widget's program if it has a widget, and its data as the note says it now."""
+        require_apps()
+        try:
+            return apps.get(app_id)
+        except AppsError as error:
+            raise app_failed(error) from error
+
+    @app.post("/apps/{app_id}/entries", dependencies=[Depends(authorize)])
+    async def add_entry(app_id: str, request: EntryRequest) -> dict[str, Any]:
+        """Writes what the person logged as lines in the app's note, and returns the app as it is now."""
+        require_apps()
+        try:
+            return apps.append(app_id, request.values)
+        except AppsError as error:
+            raise app_failed(error) from error
+
+    @app.post("/apps/{app_id}/state", dependencies=[Depends(authorize)])
+    async def app_state(app_id: str, request: AppStateRequest) -> dict[str, Any]:
+        """Pauses or resumes an app (`paused`), or adds or removes its widget (`widget`). A POST, because the phone's HTTP client has no PATCH."""
+        require_apps()
+        try:
+            return apps.set_state(app_id, request.paused, request.widget)
+        except AppsError as error:
+            raise app_failed(error) from error
+
+    @app.delete("/apps/{app_id}", dependencies=[Depends(authorize)])
+    async def delete_app(app_id: str) -> dict[str, bool]:
+        """Deletes the app. Its note stays: it is the person's."""
+        require_apps()
+        try:
+            apps.delete(app_id)
+        except AppsError as error:
+            raise app_failed(error) from error
+        return {"ok": True}
 
     @app.post("/approve", dependencies=[Depends(authorize)])
     async def approve(request: ApproveRequest) -> dict[str, bool]:

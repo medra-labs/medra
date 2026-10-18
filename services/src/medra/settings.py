@@ -47,6 +47,7 @@ class PromptTexts(Strict):
         "The person's phone is set to {locale}. Use that only when the message could belong to several languages "
         "and there are no earlier messages. A message that is clearly in another language, such as an English greeting, is answered in that language."
     )
+    today: str = "Today is {weekday}, {date}. Use it for dates the person gives without a year, and never put a date in the past unless they mean one."
     fixed_language: str = "Write every text of the screen in {language}."
     tool_unknown: str = "There is no tool called {name}."
     tool_denied: str = "You may not use {name}. Tell the person you cannot do that."
@@ -159,6 +160,19 @@ class Settings(Strict):
     proactive_refresh_seconds: float = Field(default=60.0, ge=0, description="The least time between two forced refreshes (POST /proactive/refresh). 0 means no limit.")
     proactive_schedule: bool = Field(default=False, description="Whether the server prepares the card by itself every day. Off by default because it spends model calls.")
     proactive_time: str = Field(default="07:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="The local time of day the scheduler prepares the card, as HH:MM.")
+    apps_enabled: bool = Field(default=True, description="Whether apps and widgets exist: the endpoints and the tools that offer and make them.")
+    app_templates_dir: Path = Field(default=ROOT / "services" / "apps", description="The templates an app is made from, one JSON file each.")
+    apps_dir: Path = Field(default=ROOT / "data" / "apps", description="Where the person's apps are kept, one JSON file each, plus `declined.json`.")
+    app_note_pattern: str = Field(default="App - {name}", description="The name of the note an app keeps its data in. {name} is the app's name; a note that already exists gets a number.")
+    app_default_language: str = Field(default="en", description="The language of an app's fixed words when none is asked for and the template has it. Falls back to English.")
+    max_apps: int = Field(default=50, ge=0, description="The most apps the person may have at once. 0 means no limit.")
+    app_max_param_chars: int = Field(default=80, ge=1, description="A text the person names for an app (what to track, a unit) is cut to this.")
+    app_max_list_chars: int = Field(default=600, ge=1, description="A list the person names for an app (the first items of a checklist) is cut to this.")
+    app_max_entry_chars: int = Field(default=200, ge=1, description="A text in an entry (a checklist item) is cut to this.")
+    app_max_entries: int = Field(default=5000, ge=1, description="How many of the latest entries of a note an app reads. Older lines stay in the note.")
+    app_entries_returned: int = Field(default=100, ge=0, description="How many of the latest entries GET /apps/{id} sends along with the figures.")
+    app_chart_days: int = Field(default=7, ge=2, le=31, description="How many days the charts of an app show.")
+    app_offers_remembered: int = Field(default=200, ge=0, description="How many turned-down offers are remembered. The oldest go first.")
 
 
 def load_settings(path: Path | None = None) -> Settings:

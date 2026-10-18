@@ -11,6 +11,15 @@ from medra.harness.manifest import META_KEY, Effect, Runs
 Run = Callable[[dict[str, Any]], Awaitable[str]]
 
 
+class Told(str):
+    """What a tool says to the model, with an `event` the person should see too (an offer card). Plain text everywhere else."""
+
+    def __new__(cls, text: str, event: dict[str, Any] | None = None):
+        told = super().__new__(cls, text)
+        told.event = event
+        return told
+
+
 @dataclass(frozen=True)
 class ToolEntry:
     tool: Tool
