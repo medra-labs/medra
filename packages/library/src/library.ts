@@ -1,4 +1,4 @@
-import { action, createLibrary, defineComponent } from "@openuidev/lang-core";
+import { action, createLibrary, defineComponent, markReactive } from "@openuidev/lang-core";
 import { z } from "zod";
 import { Piece } from "@medra/contract";
 import { descriptions } from "./descriptions.ts";
@@ -41,12 +41,23 @@ type Built = ReturnType<typeof defineComponent>;
 const built = new Map<string, Built>();
 const leaves: string[] = [];
 const pressed = new Set(["button", "row"]);
+// Props that take a `$variable` and write the person's change back to it (two-way binding). The prompt prints them as
+// `$binding<type>`, and the Kotlin reader finds them there.
+const bound: Record<string, Set<string>> = {
+  choice: new Set(["selected"]),
+  tabs: new Set(["selected"]),
+  chips: new Set(["selected"]),
+  carousel: new Set(["selected"]),
+  checklist: new Set(["ticked"]),
+  days: new Set(["selected"]),
+  slots: new Set(["selected"]),
+};
 
 const options = (Piece as unknown as { def: { getter: () => { options: z.ZodObject[] } } }).def.getter().options;
 
 for (const o of options) {
   const type = (def(o.shape.type) as unknown as { values: string[] }).values[0]!;
-  if (type === "card" || type === "group" || hiddenPieces.has(type)) continue;
+  if (type === "card" || type === "group" || type === "detail" || hiddenPieces.has(type)) continue;
   const entries = Object.entries(o.shape)
     .filter(([k, v]) => k !== "type" && k !== "id" && !hiddenProps.has(k) && !hiddenOn[type]?.has(k) && !isStepIndex(k, v))
     .map(([k, v]): [string, z.ZodType] => [k, requiredOn[type]?.has(k) && isOptional(v) ? def(v).innerType! : v]);
@@ -56,6 +67,8 @@ for (const o of options) {
   for (const [k, v] of required) shape[k] = strip(v);
   if (pressed.has(type)) shape.action = action().optional();
   for (const [k, v] of optional) shape[k] = strip(v);
+  // An optional prop got a wrapper of its own in strip(), and a required one is the contract's schema: the mark on it is harmless.
+  for (const k of bound[type] ?? []) markReactive(shape[k]!);
   const name = type[0]!.toUpperCase() + type.slice(1);
   built.set(type, defineComponent({ name, props: z.object(shape), description: descriptions[type as keyof typeof descriptions], component: type }));
   leaves.push(type);
@@ -68,11 +81,25 @@ const Group = defineComponent({
   props: z.object({ children: z.array(z.union(leafRefs() as unknown as [z.ZodType, ...z.ZodType[]])), layout: z.enum(["column", "row"]).optional() }),
   component: "group",
 });
+// A block that shows one of its children: the one at the index in `selected`. With a $variable there, a Carousel, Tabs or
+// Chips that writes the same variable decides what shows, and nothing goes back to the assistant.
+const detailSelected = z.number().int().nonnegative().optional();
+markReactive(detailSelected);
+const Detail = defineComponent({
+  name: "Detail",
+  description:
+    "Shows only the child at the index in selected, and none while selected is empty. Give selected the same $variable as the Carousel, Tabs or Chips the person picks from, and tapping an option swaps what shows with no new message. Write the children in the order of the options",
+  props: z.object({
+    children: z.array(z.union([...leafRefs(), Group.ref] as unknown as [z.ZodType, ...z.ZodType[]])).min(1),
+    selected: detailSelected,
+  }),
+  component: "detail",
+});
 const Card = defineComponent({
   name: "Card",
   description: "A titled container; the app it comes from can be shown in its corner",
   props: z.object({
-    children: z.array(z.union([...leafRefs(), Group.ref] as unknown as [z.ZodType, ...z.ZodType[]])),
+    children: z.array(z.union([...leafRefs(), Group.ref, Detail.ref] as unknown as [z.ZodType, ...z.ZodType[]])),
     title: z.string().optional(),
     app: z.enum(["whatsapp", "gmail", "calendar", "maps", "moodle", "telegram"]).optional(),
   }),
@@ -84,11 +111,11 @@ const Card = defineComponent({
 const Reply = defineComponent({
   name: "Reply",
   description: "The whole answer: plain texts and screens one after another, with no frame",
-  props: z.object({ children: z.array(z.union([...leafRefs(), Card.ref, Group.ref] as unknown as [z.ZodType, ...z.ZodType[]])) }),
+  props: z.object({ children: z.array(z.union([...leafRefs(), Card.ref, Group.ref, Detail.ref] as unknown as [z.ZodType, ...z.ZodType[]])) }),
   component: "reply",
 });
 
-export const components = [...leaves.map((t) => built.get(t)!), Card, Group, Reply];
+export const components = [...leaves.map((t) => built.get(t)!), Card, Group, Detail, Reply];
 
 export function medraLibrary(root = "Reply") {
   return createLibrary({ components, root });

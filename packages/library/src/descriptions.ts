@@ -1,8 +1,8 @@
 import type { Piece } from "@medra/contract";
 
 // What the model reads about each piece. Keyed by the contract's piece types, so a new piece fails the type
-// check until it has a line here. Card and group describe themselves in library.ts.
-export const descriptions: { [K in Exclude<Piece["type"], "card" | "group">]: string } = {
+// check until it has a line here. Card, group and detail describe themselves in library.ts.
+export const descriptions: { [K in Exclude<Piece["type"], "card" | "group" | "detail">]: string } = {
   text: "A line or paragraph of plain text",
   heading: "A title; level 1 is the page title, 2 a section",
   stat: "One figure with its label, an optional change and a note. Put the unit inside value (\"6.9 h\")",
@@ -11,7 +11,7 @@ export const descriptions: { [K in Exclude<Piece["type"], "card" | "group">]: st
   progress: "A labelled bar; value from 0 to 1",
   row: "A line with a title, optional detail and time, and the app or icon it comes from. image is an https link to a small picture, only one a tool returned",
   callout: "Something that needs attention, with a tone and the app it comes from",
-  choice: "A setting with two or more options; selected is the index of the current one",
+  choice: "A setting with two or more options; selected is the index of the current one. Give it a $variable to keep the pick on the page",
   chat: "A conversation: messages from the person or from someone else, drafts included",
   hero: "A large opening block with an icon, a title and a scene (rain or night)",
   timeline: "Time lanes between two times, for what happens when",
@@ -19,13 +19,13 @@ export const descriptions: { [K in Exclude<Piece["type"], "card" | "group">]: st
   note: "A titled note whose lines can be marked as changed",
   table: "Rows and columns of text",
   line: "A line chart of values over labels",
-  tabs: "Two or more tabs; one is selected",
-  carousel: "Items to browse sideways, as posters, tiles, a list or a versus. An item's image is an https link, only one a tool returned",
-  checklist: "Items that can be done or not",
+  tabs: "Two or more tabs. selected is the index of the chosen one; give it a $variable and the tap changes the variable",
+  carousel: "Items to browse sideways, as posters, tiles, a list or a versus. An item's image is an https link, only one a tool returned. selected is the index of the picked item; give it a $variable and tapping an item sets the variable",
+  checklist: "Items the person ticks. ticked holds the texts of the ticked items; give it a $variable and every tick changes the variable. Without one the ticks are lost when the screen closes",
   compare: "Two or three options side by side across rows; best is the index of the winner in a row. It takes only its columns and its rows: put any summary in a Text after it",
-  form: "Fields to fill: select, text, slider or switch",
+  form: "Fields to fill: select, text, slider or switch. A field's value (or on, for a switch) can be a $variable: the field shows it and writes the person's change back",
   ask: "The line where the person asks the assistant; typing shows it being written",
-  chips: "Short options to pick from",
+  chips: "Short options to pick from. selected is the index of the chosen one; give it a $variable and the tap changes the variable",
   profile: "An agent or person: name, role, voice, tags, facts and actions",
   route: "Where each step ran, on the phone (local) or hosted (remote)",
   photo: "A picture from the web, from an image link the tools returned. Never invent a link",
@@ -35,7 +35,7 @@ export const descriptions: { [K in Exclude<Piece["type"], "card" | "group">]: st
   threads: "A list of conversations with agents, with unread counts",
   ring: "A ring that shows a share from 0 to 1 with a label",
   scale: "A scale of two to five labels, low to high",
-  days: "Days with how many slots are free",
-  slots: "Time slots, some already taken",
+  days: "Days with how many slots are free; selected can be a $variable",
+  slots: "Time slots, some already taken; selected can be a $variable",
   map: "A named map with pins placed in percent from the top left",
 };

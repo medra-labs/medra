@@ -1024,6 +1024,11 @@
                 ],
                 "additionalProperties": false
               }
+            },
+            "selected": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
             }
           },
           "required": [
@@ -1139,6 +1144,11 @@
                 ],
                 "additionalProperties": false
               }
+            },
+            "selected": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
             }
           },
           "required": [
@@ -1175,6 +1185,12 @@
                   "text"
                 ],
                 "additionalProperties": false
+              }
+            },
+            "ticked": {
+              "type": "array",
+              "items": {
+                "type": "string"
               }
             }
           },
@@ -1418,6 +1434,11 @@
                 ],
                 "additionalProperties": false
               }
+            },
+            "selected": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
             }
           },
           "required": [
@@ -2331,6 +2352,35 @@
               "items": {
                 "$ref": "#/$defs/__schema0"
               }
+            }
+          },
+          "required": [
+            "type",
+            "children"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "detail"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema0"
+              }
+            },
+            "selected": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
             }
           },
           "required": [

@@ -25,6 +25,7 @@ const limits = `<limits>
 </limits>`;
 
 export const promptOptions: PromptOptions = {
+  bindings: true,
   preamble: [role, howToAnswer, limits].join("\n\n"),
   additionalRules: [
     "Screens: the first line of the block is root = Reply([...]). Reply has no frame, so what you put in it sits on the page one after another. A title goes in a Heading, or in a Card only when the screen has several parts and this one should look like a unit. When the screen is one list or one piece, it sits straight in Reply with no Card around it.",
