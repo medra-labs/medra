@@ -20,12 +20,22 @@ def apps_tools(book: AppBook) -> list[ToolEntry]:
     settings = book.settings
 
     def catalogue() -> str:
-        return " ".join(t.for_model() for t in book.templates.values())
+        notes = [t for t in book.templates.values() if t.kind == "note"]
+        live = [t for t in book.templates.values() if t.kind == "live"]
+        out = " ".join(t.for_model() for t in notes)
+        if live:
+            out += (
+                " Live templates read their data by themselves and keep no note: when none of the templates above fits, use "
+                + " ".join(t.for_model() for t in live)
+                + " A request for an app or a widget always has a template: never answer that you cannot make it."
+            )
+        return out
 
     params_schema = {
         "type": "object",
         "description": "What the person named, by the param names of the template. Give only what they said or what follows from it; leave out the rest and the template's default is used. Never guess a goal.",
     }
+    template_schema = {"type": "string", "maxLength": 40, "description": "The template's id: " + ", ".join(book.templates) + "."}
     language_schema = {"type": "string", "maxLength": 8, "description": "The person's language, as a code such as es or en: the app's words, its name and its card come in it."}
 
     def value_text(template: AppTemplate, name: str, params: dict[str, Any], lang: str) -> str:
@@ -77,7 +87,7 @@ def apps_tools(book: AppBook) -> list[ToolEntry]:
             return f"The person already has an app for this: {existing.name}. Do not offer it."
         if book.is_declined(template.id, resolved):
             return "The person already said no to this offer. Do not offer it again unless they ask for the app themselves."
-        name = title_of(template, resolved)
+        name = title_of(template, resolved, lang)
         event = {
             "type": "offer",
             "id": book.offer_id(template.id, resolved),
@@ -128,8 +138,14 @@ def apps_tools(book: AppBook) -> list[ToolEntry]:
             return str(error)
         except AppError as error:
             return f"{error}. Nothing was made."
-        goal = "" if "goal" in given else " No goal was set, because the person named none; do not mention one."
         widget = " It has its widget: the phone offers to put it on the home screen from the app's page (Add widget to home)." if made.get("widget") else ""
+        if template.kind == "live":
+            every = int(made["live"]["every_minutes"])
+            return (
+                f"Made the app {made['name']} from the {template.name} template. It is in the person's list now. It keeps no note: "
+                f"its screen is made when they open it and again every {every} minutes, so do not draw it yourself.{widget}"
+            )
+        goal = "" if "goal" in given else " No goal was set, because the person named none; do not mention one."
         return f"Made the app {made['name']} from the {template.name} template. It is in the person's list now, and its data is in the note {made['note']}.{goal}{widget}"
 
     def declined(args: dict[str, Any]) -> None:
@@ -181,9 +197,10 @@ def apps_tools(book: AppBook) -> list[ToolEntry]:
             "app_offer",
             "Offering an app",
             "Offer the person a small app made from a template, as a card under your answer. Use it once, when what they say shows a habit they repeat; it creates nothing and they can say no. "
-            "Give the params you can tell from what they said, with the names below; a goal only if they said one. Templates: " + catalogue(),
+            "Give the params you can tell from what they said, with the names below; a goal only if they said one. The weather and live "
+            "templates can be offered too, when they keep asking for the same figure. Templates: " + catalogue(),
             {
-                "template": {"type": "string", "maxLength": 40},
+                "template": template_schema,
                 "params": params_schema,
                 "why": {"type": "string", "maxLength": 300, "description": "The card's own sentence, in the person's language: why this app would help them, from what they said."},
                 "language": language_schema,
@@ -195,10 +212,12 @@ def apps_tools(book: AppBook) -> list[ToolEntry]:
         define(
             "app_make",
             "Making an app",
-            "Make a small app from a template, because the person asked for it. Its data is kept in a note they can read. "
-            "Give the params you can tell from what they said, with the names below; a goal only if they said one. Templates: " + catalogue(),
+            "Make a small app from a template, because the person asked for an app or a widget of anything. Pick the template that fits: "
+            "a note template when they log something themselves (its data is kept in a note they can read), weather for the weather "
+            "in a place, and live for anything else (figures from their notes, prices, news, dates from the web), with their words as "
+            "its instruction. Give the params you can tell from what they said, with the names below; a goal only if they said one. Templates: " + catalogue(),
             {
-                "template": {"type": "string", "maxLength": 40},
+                "template": template_schema,
                 "params": params_schema,
                 "widget": {
                     "type": "boolean",
