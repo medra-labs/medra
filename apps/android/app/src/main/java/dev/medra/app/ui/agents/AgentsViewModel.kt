@@ -20,9 +20,11 @@ data class AgentsState(
   val open: String? = null,
   /** The last change did not work. */
   val failed: Boolean = false,
+  /** Offers the person put away with "Not now". They come back the next time the screen is opened. */
+  val dismissed: Set<String> = emptySet(),
 ) {
   val yours get() = agents.orEmpty().filter { it.hired }
-  val offers get() = agents.orEmpty().filter { !it.hired }
+  val offers get() = offersOf(agents, dismissed)
 }
 
 class AgentsViewModel(private val client: AgentsClient = AgentsClient()) : ViewModel() {
@@ -38,6 +40,20 @@ class AgentsViewModel(private val client: AgentsClient = AgentsClient()) : ViewM
       _state.update { it.copy(agents = agents, loading = false, failed = false) }
     }
   }
+
+  /** Puts an offer away for now. Nothing changes on the assistant. */
+  fun dismiss(id: String) = _state.update { it.copy(dismissed = it.dismissed + id) }
+
+  /** Reads the list again without the first-load state, so a ring goes out when its agent is done. */
+  fun refresh() {
+    viewModelScope.launch {
+      val agents = client.list() ?: return@launch
+      _state.update { it.copy(agents = agents) }
+    }
+  }
+
+  /** Changes the term (days from today, null for no end) or the autonomy of a hire where it is, and keeps its card open. */
+  fun terms(id: String, autonomy: String? = null, days: Int? = null, changeTerm: Boolean = false): Deferred<Boolean> = change(id) { client.terms(id, autonomy, days, changeTerm) }
 
   /** Opens the row in place, or closes it when it is the open one. Only one is open at a time. */
   fun toggle(id: String) = _state.update { it.copy(open = if (it.open == id) null else id, failed = false) }

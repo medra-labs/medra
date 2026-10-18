@@ -1,15 +1,10 @@
 package dev.medra.app.ui.agents
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +15,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -31,23 +25,28 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
 import dev.medra.app.data.Agent
-import dev.medra.app.ui.render.Meta
+import dev.medra.app.theme.Violet
 import dev.medra.app.ui.actions.AskHostScope
+import dev.medra.app.ui.components.FadingText
+import dev.medra.app.ui.feedback.AnimatedList
+import dev.medra.app.ui.feedback.FirstLoad
+import dev.medra.app.ui.feedback.Skeleton
+import dev.medra.app.ui.feedback.scrollIndicator
 import dev.medra.app.ui.motion.LocalMotion
 import dev.medra.app.ui.motion.LocalOpenMotion
 import dev.medra.app.ui.motion.MedraEase
@@ -55,61 +54,70 @@ import dev.medra.app.ui.motion.close
 import dev.medra.app.ui.motion.open
 import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.ui.motion.timeline
-import dev.medra.app.ui.components.FadingText
-import dev.medra.app.ui.feedback.AnimatedList
-import dev.medra.app.ui.feedback.FirstLoad
-import dev.medra.app.ui.feedback.Skeleton
-import dev.medra.app.ui.feedback.scrollIndicator
+import dev.medra.app.ui.render.Meta
+import dev.medra.app.ui.render.lucide
 import dev.medra.app.ui.render.rich.EmptyState
 import dev.medra.app.ui.render.rich.MedraAvatar
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.delay
 
-/** Everything running for you, in one list. A row opens in place with what can be done to it. */
+/** What is running for you, then what could be. A card opens in place with its terms and what can be done to it. */
 @Composable
 fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier) {
   val viewModel: AgentsViewModel = viewModel { AgentsViewModel() }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val scroll = rememberScrollState()
-  // A question asked inside a row is taken back by a touch anywhere else on the screen.
+  val settings = remember { AgentsSettings() }
+  // The list is read again while the screen is open, so the ring of an agent that starts or stops working follows.
+  LaunchedEffect(Unit) {
+    while (true) {
+      delay(settings.pollMillis)
+      viewModel.refresh()
+    }
+  }
+  // A question asked inside a card is taken back by a touch anywhere else on the screen.
   AskHostScope(modifier.fillMaxSize()) {
-  Column(Modifier.fillMaxSize().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Text(stringResource(R.string.agents), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 12.dp, top = 24.dp, bottom = 8.dp))
-    if (state.agents == null) {
-      // Nothing to show yet: the first load holds the shape of the rows to come, and a failed one says so.
-      FirstLoad(loading = state.loading, placeholder = { AgentsSkeleton() }) {
-        EmptyState(stringResource(R.string.agents_unreachable), Modifier.clickable { viewModel.load() }, icon = "cloud-off", description = stringResource(R.string.agents_unreachable_hint))
-      }
-    } else {
-      AnimatedList(
-        state.yours,
-        key = { it.id },
-        spacing = 8.dp,
-        empty = if (state.offers.isEmpty()) ({ EmptyState(stringResource(R.string.agents_empty), icon = "bot", description = stringResource(R.string.agents_empty_hint)) }) else null,
-      ) { agent ->
-        AgentRow(
-          agent,
-          open = state.open == agent.id,
-          onToggle = { viewModel.toggle(agent.id) },
-          onTalk = { onTalk(agent.id) },
-          onPause = { viewModel.pause(agent.id).await() },
-          onResume = { viewModel.resume(agent.id).await() },
-          onLetGo = { viewModel.release(agent.id).await() },
-        )
-      }
-      if (state.failed) Meta(stringResource(R.string.agent_action_failed), color = MaterialTheme.colorScheme.error)
-      if (state.offers.isNotEmpty()) {
-        Meta(stringResource(R.string.agents_offers), Modifier.padding(start = 12.dp, top = 16.dp))
-        // An offer that is hired leaves here and comes in above as one of yours.
-        AnimatedList(state.offers, key = { it.id }, spacing = 8.dp) { offer -> OfferRow(offer) { viewModel.hire(offer.id).await() } }
+    Column(Modifier.fillMaxSize().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Text(stringResource(R.string.agents), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 12.dp, top = 24.dp, bottom = 8.dp))
+      if (state.agents == null) {
+        // Nothing to show yet: the first load holds the shape of the cards to come, and a failed one says so.
+        FirstLoad(loading = state.loading, placeholder = { AgentsSkeleton() }) {
+          EmptyState(stringResource(R.string.agents_unreachable), Modifier.clickable { viewModel.load() }, icon = "cloud-off", description = stringResource(R.string.agents_unreachable_hint))
+        }
+      } else {
+        if (state.yours.isNotEmpty()) Meta(stringResource(R.string.agents_yours), Modifier.padding(start = 12.dp))
+        AnimatedList(
+          state.yours,
+          key = { it.id },
+          spacing = 8.dp,
+          empty = if (state.offers.isEmpty()) ({ EmptyState(stringResource(R.string.agents_empty), icon = "bot", description = stringResource(R.string.agents_empty_hint)) }) else null,
+        ) { agent ->
+          AgentCard(
+            agent,
+            settings,
+            open = state.open == agent.id,
+            onToggle = { viewModel.toggle(agent.id) },
+            onTalk = { onTalk(agent.id) },
+            onPause = { viewModel.pause(agent.id).await() },
+            onResume = { viewModel.resume(agent.id).await() },
+            onLetGo = { viewModel.release(agent.id).await() },
+            onTerms = { autonomy, days, changeTerm -> viewModel.terms(agent.id, autonomy, days, changeTerm) },
+          )
+        }
+        if (state.failed) Meta(stringResource(R.string.agent_action_failed), color = MaterialTheme.colorScheme.error)
+        if (state.offers.isNotEmpty()) {
+          Meta(stringResource(R.string.agents_offers), Modifier.padding(start = 12.dp, top = 16.dp))
+          // An offer that is hired leaves here and comes in above as one of yours.
+          AnimatedList(state.offers, key = { it.id }, spacing = 8.dp) { offer -> OfferCard(offer, onHire = { viewModel.hire(offer.id).await() }, onNotNow = { viewModel.dismiss(offer.id) }) }
+        }
       }
     }
   }
-  }
 }
 
-/** The shape of the rows that will come: a round face and two lines, as an agent row has them. */
+/** The shape of the cards that will come: a round face and two lines, as an agent card has them. */
 @Composable
 private fun AgentsSkeleton() {
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -125,63 +133,139 @@ private fun AgentsSkeleton() {
   }
 }
 
+/** The end of the term as plain text, such as "6 Nov". */
+internal fun day(ends: String?): String? =
+  ends?.let { runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())) }.getOrNull() }
+
+/** The words for one fact of a card. A source with no words of ours is said as the backend named it. */
 @Composable
-private fun Face(agent: Agent) {
-  MedraAvatar(agent.icon, agent.name, 48.dp, tone = MaterialTheme.colorScheme.surface)
+internal fun factText(fact: Fact, agent: Agent? = null): String =
+  when (fact.kind) {
+    FactKind.Reads -> stringResource(R.string.offer_reads, sourceName(fact.key))
+    FactKind.Writes -> stringResource(R.string.offer_writes, sourceName(fact.key))
+    FactKind.Runs -> if (fact.key == "phone") stringResource(R.string.offer_runs_phone) else stringResource(R.string.offer_runs_backend)
+    FactKind.Keeps -> if (fact.key == "reaches_out") stringResource(R.string.offer_reaches_out) else stringResource(R.string.offer_stays)
+    FactKind.Term -> day(agent?.ends)?.let { stringResource(R.string.agent_term_until, it) } ?: stringResource(R.string.agent_term_open)
+    FactKind.Autonomy ->
+      when (fact.key) {
+        "ask" -> stringResource(R.string.agent_fact_ask)
+        "act" -> stringResource(R.string.agent_fact_act)
+        else -> stringResource(R.string.agent_fact_custom)
+      }
+  }
+
+@Composable
+private fun sourceName(key: String): String =
+  when (key) {
+    "notes" -> stringResource(R.string.source_notes)
+    "weather" -> stringResource(R.string.source_weather)
+    "web" -> stringResource(R.string.source_web)
+    else -> key
+  }
+
+/** Small facts in a row that wraps: an icon and a few words each. */
+@Composable
+private fun Facts(facts: List<Fact>, agent: Agent? = null) {
+  if (facts.isEmpty()) return
+  val colors = MaterialTheme.colorScheme
+  FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    facts.forEach { f ->
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        lucide(f.icon)?.let { Icon(it, null, Modifier.size(14.dp), tint = colors.onSurfaceVariant) }
+        Meta(factText(f, agent))
+      }
+    }
+  }
 }
 
-/** The end of the term as plain text, such as "until 31 Oct". */
+/** A round icon button on a card, the size and tone of the scenario's profile actions. */
 @Composable
-private fun until(ends: String?): String? =
-  ends?.let { runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())) }.getOrNull() }?.let { stringResource(R.string.agent_until, it) }
+private fun CardIcon(icon: String, description: String, onClick: () -> Unit) {
+  Box(Modifier.size(36.dp).background(MaterialTheme.colorScheme.surfaceContainer, CircleShape).pressTone(CircleShape, onClick = onClick), contentAlignment = Alignment.Center) {
+    lucide(icon)?.let { Icon(it, description, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+  }
+}
+
+/** What an agent is, under its name: that it is working (in violet, the colour of an agent being here), that it is paused, or its role. */
+@Composable
+private fun Subline(agent: Agent) {
+  when {
+    agent.working -> Text(stringResource(R.string.agent_working), style = MaterialTheme.typography.labelSmall, color = Violet)
+    agent.paused -> Meta(listOfNotNull(agent.role.ifBlank { null }, stringResource(R.string.agent_paused_label)).joinToString(" · "))
+    agent.role.isNotBlank() -> Meta(agent.role)
+  }
+}
 
 /**
- * A row that opens inside its own card: the card takes the surface tone and grows, the actions arrive after it, and on
- * closing they leave before it folds back. Pausing and letting go ask in their own square, inside the same card.
+ * One of your agents as a card: its face (ringed in violet while it works), what it is, the last thing it said, and its
+ * terms. It opens inside itself: the card grows, the terms and actions arrive after it, and on closing they leave before it
+ * folds back. Pausing and letting go ask in their own square, in the same card. The general agent has no terms to open.
  */
 @Composable
-private fun AgentRow(
+private fun AgentCard(
   agent: Agent,
+  settings: AgentsSettings,
   open: Boolean,
   onToggle: () -> Unit,
   onTalk: () -> Unit,
   onPause: suspend () -> Boolean,
   onResume: suspend () -> Boolean,
   onLetGo: suspend () -> Boolean,
+  onTerms: (autonomy: String?, days: Int?, changeTerm: Boolean) -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
   val look = LocalOpenMotion.current
   val t = look.timeline(motion)
-  val line = listOfNotNull(agent.role.ifBlank { null }, until(agent.ends), if (agent.paused) stringResource(R.string.agent_paused_label) else null).joinToString(" · ")
-  val surface by animateColorAsState(if (open) colors.surfaceVariant else colors.surfaceVariant.copy(alpha = 0f), if (open) motion.open() else motion.close(), label = "card")
-  val card = RoundedCornerShape(22.dp)
-  Column(Modifier.fillMaxWidth().animateContentSize(if (open) motion.open() else motion.close()).clip(card).drawBehind { drawRect(surface) }.padding(horizontal = 12.dp, vertical = 4.dp)) {
-    // A paused agent is shown dimmed and in words, not with a ring or a badge.
-    Row(Modifier.fillMaxWidth().alpha(if (agent.paused) 0.55f else 1f).pressTone(RoundedCornerShape(16.dp), role = Role.Button, onClick = onToggle).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-      Face(agent)
-      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        FadingText(agent.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
-        if (line.isNotBlank()) FadingText(line, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+  val opens = !agent.core
+  Column(
+    Modifier.fillMaxWidth().animateContentSize(if (open) motion.open() else motion.close()).clip(RoundedCornerShape(22.dp)).background(colors.surfaceVariant).padding(14.dp),
+    verticalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    // A paused agent is shown dimmed and in words, not with a badge.
+    Column(Modifier.alpha(if (agent.paused) 0.55f else 1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+          Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).pressTone(RoundedCornerShape(16.dp), role = Role.Button, onClick = if (opens) onToggle else onTalk),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          MedraAvatar(agent.icon, agent.name, 44.dp, working = agent.working, tone = colors.surface)
+          Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            FadingText(agent.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+            Subline(agent)
+          }
+        }
+        if (!agent.paused) CardIcon("message-circle", stringResource(R.string.talk), onTalk)
+        if (opens) CardIcon("sliders", stringResource(R.string.agent_terms), onToggle)
       }
+      agent.said?.let { Text("“$it”", style = MaterialTheme.typography.bodyMedium) }
+      if (!open) Facts(termFacts(agent), agent)
     }
-    // The size is the card's to animate, so the actions only fade: after the card on opening, before it on closing.
-    AnimatedVisibility(open, enter = fadeIn(tween(t.contentOpen, t.contentDelay, MedraEase)), exit = fadeOut(tween(t.contentLeave, easing = MedraEase))) {
-      AgentControls(agent, onTalk, onPause, onResume, onLetGo, Modifier.padding(bottom = 12.dp))
+    // The size is the card's to animate, so the controls only fade: after the card on opening, before it on closing.
+    AnimatedVisibility(open && opens, enter = fadeIn(tween(t.contentOpen, t.contentDelay, MedraEase)), exit = fadeOut(tween(t.contentLeave, easing = MedraEase))) {
+      AgentControls(agent, settings, onPause, onResume, onLetGo, onTerms)
     }
   }
 }
 
-/** An agent that could be hired: one action, which hires it where it is. */
+/**
+ * An agent that could be hired, with its terms already set: what it reads, where it runs and what it keeps, as its tools say.
+ * Hire hires it where it is; "Not now" puts it away until the screen is opened again.
+ */
 @Composable
-private fun OfferRow(agent: Agent, onHire: suspend () -> Boolean) {
+private fun OfferCard(agent: Agent, onHire: suspend () -> Boolean, onNotNow: () -> Unit) {
   val colors = MaterialTheme.colorScheme
-  Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-    Face(agent)
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-      FadingText(agent.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
-      if (agent.role.isNotBlank()) FadingText(agent.role, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+  Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(colors.surfaceVariant).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      MedraAvatar(agent.icon, agent.name, 44.dp, tone = colors.surface)
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        FadingText(agent.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+        if (agent.role.isNotBlank()) Meta(agent.role)
+      }
+      HireButton(onHire)
+      CardIcon("x", stringResource(R.string.offer_not_now), onNotNow)
     }
-    HireButton(onHire)
+    agent.offer?.let { Facts(offerFacts(it)) }
   }
 }

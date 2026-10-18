@@ -23,7 +23,7 @@
     <string name="making_answer">Making the answer…</string>
     <string name="retry">Retry</string>
     <string name="agents">Agents</string>
-    <string name="agents_offers">You could hire</string>
+    <string name="agents_offers">Offers</string>
     <string name="agents_unreachable">Can’t reach the assistant</string>
     <string name="agents_unreachable_hint">Tap to try again.</string>
     <string name="agents_empty">No agents yet</string>
@@ -55,4 +55,27 @@
     <string name="offer_made">Made</string>
     <string name="more">More</string>
     <string name="dismiss">Dismiss</string>
+    <string name="agents_yours">Yours</string>
+    <string name="agent_term_label">Term</string>
+    <string name="agent_term_until">Until %1$s</string>
+    <string name="agent_term_open">Until I stop it</string>
+    <string name="agent_term_days">For %1$d days</string>
+    <string name="agent_autonomy_label">On its own</string>
+    <string name="agent_autonomy_ask">Ask first</string>
+    <string name="agent_autonomy_act">Act and tell me</string>
+    <string name="agent_fact_ask">Asks first</string>
+    <string name="agent_fact_act">Acts and tells me</string>
+    <string name="agent_fact_custom">Custom limits</string>
+    <string name="agent_working">Working</string>
+    <string name="agent_always_here">Always here</string>
+    <string name="agent_terms">Change terms</string>
+    <string name="offer_not_now">Not now</string>
+    <string name="offer_writes">Writes to %1$s</string>
+    <string name="offer_stays">Stays here</string>
+    <string name="offer_reaches_out">Goes online</string>
+    <string name="offer_runs_backend">Your PC</string>
+    <string name="offer_runs_phone">Your phone</string>
+    <string name="source_notes">your notes</string>
+    <string name="source_weather">the weather</string>
+    <string name="source_web">the web</string>
 </resources>
