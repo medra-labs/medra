@@ -13,6 +13,8 @@ from typing import Literal
 from dotenv import dotenv_values
 from pydantic import BaseModel, ConfigDict, Field
 
+from medra.harness.manifest import Autonomy, Permission
+
 ROOT = Path(__file__).parents[3]
 
 
@@ -92,6 +94,16 @@ class Settings(Strict):
     agents_dir: Path = ROOT / "data" / "agents"
     core_agent: str = Field(default="general", description="The agent that is always there: it cannot be paused or let go.")
     default_hire_days: int | None = Field(default=14, ge=1, description="How long a hired agent works before its term ends. None means it has no end.")
+    autonomy_modes: dict[str, Autonomy] = Field(
+        default_factory=lambda: {"ask": Autonomy(), "act": Autonomy(write=Permission.ALLOW)},
+        description="What a hired agent may do on its own, by name. `ask` and `act` are what the app offers; a call that reaches out of the machine still asks in `act`.",
+    )
+    default_autonomy_mode: str = Field(default="ask", description="The mode a hire starts in. It must be one of `autonomy_modes`.")
+    tool_sources: dict[str, str] = Field(
+        default_factory=lambda: {"notes": "notes", "weather": "weather", "web": "web", "image": "web"},
+        description="What a tool reads, by the first word of its name. The app says it in its own words. A tool not listed here is shown by that first word.",
+    )
+    report_max_chars: int = Field(default=200, ge=1, description="The last thing an agent said is kept as one line, cut to this many characters.")
     notes_dir: Path = ROOT / "data" / "notes"
     approval_seconds: float = Field(default=120.0, gt=0, description="How long a question to the person waits for an answer before it counts as no.")
     max_tool_rounds: int = Field(default=4, ge=0, description="How many times in one turn the model may ask for tools before it has to answer.")
