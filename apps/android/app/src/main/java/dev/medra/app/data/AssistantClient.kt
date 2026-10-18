@@ -14,6 +14,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -25,8 +26,11 @@ sealed interface AssistantEvent {
   data object Retry : AssistantEvent
   /** A line saying what the assistant is doing while it works, such as looking at the weather. */
   data class Status(val text: String) : AssistantEvent
-  /** The assistant wants to use something that needs the person's yes, and waits for it. */
-  data class Ask(val id: String, val title: String, val detail: String) : AssistantEvent
+  /**
+   * The assistant wants to use something that needs the person's yes, and waits for it. [effect] (read, write or external)
+   * and [undoable] say what the call does to the world when the backend tells; a question that does not say asks once.
+   */
+  data class Ask(val id: String, val title: String, val detail: String, val effect: String? = null, val undoable: Boolean? = null) : AssistantEvent
   data class Done(val text: String) : AssistantEvent
   /** [message] is the backend's own, or null when the assistant could not be reached or did not answer. */
   data class Failed(val message: String?) : AssistantEvent
@@ -111,7 +115,7 @@ class AssistantClient(private val settings: AssistantSettings = AssistantSetting
         "delta" -> AssistantEvent.Delta(text)
         "retry" -> AssistantEvent.Retry
         "status" -> AssistantEvent.Status(text)
-        "ask" -> Json.parseToJsonElement(text).jsonObject.let { AssistantEvent.Ask(it.getValue("id").jsonPrimitive.content, it.getValue("title").jsonPrimitive.content, it.getValue("detail").jsonPrimitive.content) }
+        "ask" -> Json.parseToJsonElement(text).jsonObject.let { AssistantEvent.Ask(it.getValue("id").jsonPrimitive.content, it.getValue("title").jsonPrimitive.content, it.getValue("detail").jsonPrimitive.content, it["effect"]?.jsonPrimitive?.contentOrNull, it["undoable"]?.jsonPrimitive?.booleanOrNull) }
         "done" -> AssistantEvent.Done(text)
         "error" -> AssistantEvent.Failed(text)
         else -> null
