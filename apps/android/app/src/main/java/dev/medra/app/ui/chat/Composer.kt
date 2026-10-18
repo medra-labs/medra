@@ -1,16 +1,19 @@
 package dev.medra.app.ui.chat
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,52 +30,133 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
 import dev.medra.app.ui.components.IconSwap
+import dev.medra.app.ui.fields.GlideEase
+import dev.medra.app.ui.fields.LocalFieldSettings
+import dev.medra.app.ui.fields.Liquid
+import dev.medra.app.ui.fields.SoftEase
+import dev.medra.app.ui.fields.barActive
+import dev.medra.app.ui.fields.dropInset
+import dev.medra.app.ui.fields.dropShift
+import dev.medra.app.ui.fields.rememberDictation
+import dev.medra.app.ui.fields.sendEnabled
+import dev.medra.app.ui.fields.sendsOnEnter
+import dev.medra.app.ui.fields.withDictation
 import dev.medra.app.ui.motion.LocalMotion
-import dev.medra.app.ui.motion.press
+import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.ui.render.lucide
+import kotlin.math.roundToInt
 
 /**
- * The bar where the person writes (elastic-ui's ComposeMorph): its one button turns from send into stop while an answer
- * is written, and back, in the same place. With nothing written the send button is quieter, since there is nothing to
- * send. What was typed stays in the bar through the answer.
+ * The bar where the person writes (elastic-ui's ChatComposer). At rest the pill and the send button are one shape. While
+ * the person writes, has written, or an answer is on its way, the pill makes room and the button pulls out of it like a
+ * drop, joined by a liquid neck, its arrow coming into focus after it. The one button turns from send into stop while an
+ * answer is written. The bar grows with the text up to a number of lines, then scrolls inside. Enter sends, Shift+Enter
+ * starts a line. The microphone sits inside the pill while there is nothing written. The tray lifts a tone on focus. What
+ * was typed stays in the bar through the answer.
  */
 @Composable
 fun Composer(working: Boolean, onSend: (String) -> Boolean, onStop: () -> Unit, modifier: Modifier = Modifier) {
   var text by rememberSaveable { mutableStateOf("") }
-  // Where the typed text is, so a message can start its flight from there.
-  // What the person wrote stays in the bar until it is taken.
-  val send = { if (onSend(text.trim())) text = "" }
+  var focused by remember { mutableStateOf(false) }
+  val settings = LocalFieldSettings.current
+  val motion = LocalMotion.current
   val colors = MaterialTheme.colorScheme
-  val strength by animateFloatAsState(if (working || text.isNotBlank()) 1f else LocalChatSettings.current.idleSend, LocalMotion.current.press(), label = "send")
-  Row(modifier.fillMaxWidth().heightIn(min = 52.dp).background(colors.surfaceVariant, RoundedCornerShape(26.dp)).padding(start = 20.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
-      if (text.isEmpty()) Text(stringResource(R.string.ask), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
-      BasicTextField(
-        text,
-        { text = it },
-        Modifier.fillMaxWidth(),
-        textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
-        cursorBrush = SolidColor(colors.onSurface),
-        maxLines = 5,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-        keyboardActions = KeyboardActions(onSend = { send() }),
-      )
+  val density = LocalDensity.current
+  val send = { if (onSend(text.trim())) text = "" }
+  val ready = text.isNotBlank()
+  val active = barActive(focused, ready, working)
+  // One progress for the bar making room and the button pulling out: they move together on the glide curve.
+  val pull by animateFloatAsState(if (active) 1f else 0f, tween(settings.millis(settings.pullMillis, motion), easing = GlideEase), label = "pull")
+  // The arrow waits for the button to be out on its way in, and goes at once on its way out.
+  val arrowIn = tween<Float>(settings.millis(settings.arrowInMillis, motion), settings.millis(settings.arrowDelayMillis, motion), SoftEase)
+  val arrowOut = tween<Float>(settings.millis(settings.arrowOutMillis, motion), easing = SoftEase)
+  val arrow by animateFloatAsState(if (active) (if (sendEnabled(ready, working)) 1f else LocalChatSettings.current.idleSend) else 0f, if (active) arrowIn else arrowOut, label = "arrow")
+  val fill by animateColorAsState(if (focused) colors.surfaceContainer else colors.surfaceVariant, tween(settings.millis(settings.liftMillis, motion), easing = SoftEase), label = "tray")
+  val dictation = rememberDictation { text = withDictation(text, it) }
+  val bar = with(density) { settings.barHeight.toPx() }
+  val radius = with(density) { settings.barRadius.toPx() }
+  val gap = with(density) { settings.dropGap.toPx() }
+  val tuck = with(density) { settings.dropTuck.toPx() }
+  Liquid(
+    fill,
+    modifier.fillMaxWidth(),
+    shapes = {
+      // The pill gives up the button's room as it pulls out, and the button sits at the bottom, whatever the pill's height.
+      val room = dropInset(pull, bar, gap)
+      drawRoundRect(fill, Offset.Zero, Size(size.width - room, size.height), CornerRadius(radius))
+      drawCircle(fill, bar / 2f, Offset(size.width - bar / 2f + dropShift(pull, tuck), size.height - bar / 2f))
+    },
+  ) {
+    Row(
+      Modifier.fillMaxWidth().endRoom { dropInset(pull, bar, gap) }.heightIn(min = settings.barHeight).padding(start = 20.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Box(Modifier.weight(1f).heightIn(min = settings.barHeight), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.padding(vertical = 14.dp)) {
+          if (text.isEmpty()) Text(stringResource(R.string.ask), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+          BasicTextField(
+            text,
+            { text = it },
+            Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent {
+              val enter = it.key == Key.Enter && it.type == KeyEventType.KeyDown
+              if (enter && sendsOnEnter(it.isShiftPressed)) { send(); true } else false
+            },
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
+            cursorBrush = SolidColor(colors.onSurface),
+            maxLines = settings.maxLines,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+            keyboardActions = KeyboardActions(onSend = { send() }),
+          )
+        }
+      }
+      // The microphone is inside the pill while there is nothing written and no answer on its way.
+      AnimatedVisibility(settings.voice && dictation.available && text.isEmpty() && !working, enter = fadeIn(tween(settings.millis(settings.liftMillis, motion))), exit = fadeOut(tween(settings.millis(settings.liftMillis, motion)))) {
+        val label = stringResource(R.string.speak)
+        Box(Modifier.size(settings.barHeight).clip(CircleShape).pressTone(CircleShape, onClick = dictation.start).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+          lucide("mic")?.let { Icon(it, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant) }
+        }
+      }
     }
     val label = stringResource(if (working) R.string.stop else R.string.send)
+    // Under the pill's end at rest, so the two read as one; out beside it once active.
     Box(
-      Modifier.size(48.dp).alpha(strength).clip(CircleShape).background(colors.primary).clickable(role = Role.Button, onClickLabel = label) { if (working) onStop() else send() },
+      Modifier.align(Alignment.BottomEnd).offset { IntOffset(dropShift(pull, tuck).roundToInt(), 0) }.size(settings.barHeight).clip(CircleShape)
+        .pressTone(CircleShape, enabled = active && sendEnabled(ready, working), onClick = { if (working) onStop() else send() })
+        .semantics { contentDescription = label },
       contentAlignment = Alignment.Center,
     ) {
-      IconSwap(working) { stopping ->
-        lucide(if (stopping) "square" else "arrow-up")?.let { Icon(it, label, Modifier.size(if (stopping) 18.dp else 24.dp), tint = colors.onPrimary) }
+      IconSwap(working, Modifier.alpha(arrow)) { stopping ->
+        lucide(if (stopping) "square" else "arrow-up")?.let { Icon(it, null, Modifier.size(if (stopping) 18.dp else 24.dp), tint = colors.onSurface) }
       }
     }
   }
+}
+
+/** Takes [room] from the end of what is measured, without changing the width it reports, so the pill can follow it. */
+private fun Modifier.endRoom(room: () -> Float): Modifier = layout { measurable, constraints ->
+  val taken = room().roundToInt().coerceIn(0, constraints.maxWidth)
+  val width = (constraints.maxWidth - taken).coerceAtLeast(0)
+  val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+  layout(constraints.maxWidth, placeable.height) { placeable.place(0, 0) }
 }

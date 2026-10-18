@@ -13,6 +13,9 @@
     <string name="all">All</string>
     <string name="scenarios">Scenarios</string>
     <string name="send">Send</string>
+    <string name="speak">Speak</string>
+    <string name="search">Search</string>
+    <string name="clear">Clear</string>
     <string name="no_answer">The assistant did not answer</string>
     <string name="back">Back</string>
     <string name="close">Close</string>

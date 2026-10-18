@@ -80,6 +80,7 @@
 - Pictures from the web (2026-10-18, proposed). Row, carousel items and the photo piece take an optional `image`, an https link; the named `photo` stays as the fallback while it loads or if it fails, and the model may write `image` but still not `photo`. On Android, Coil 3 draws it with a 64 MB disk cache (a setting). Coil is held at 3.4.0 because 3.5 and later need compileSdk 37 and Android Gradle plugin 9.1. Open: do we move to those, and do we proxy or check links on the backend before the app fetches them?
 
 - May the day card use the web search? (2026-10-18, proposed) The card prepares itself with nobody to answer a question, so it can only use tools that run without asking. `web_search` and `image_search` ask by default, so the card does not use them. They could be added to `proactive_tools` and granted to the planner, at the cost of a search on every card. Is that wanted?
+- Should the microphone in the bar open the system's speech dialog? (2026-10-18, proposed) The Android bar now has the microphone inside it, as `DESIGN.md` says, and pressing it opens the speech recognizer that comes with the phone. Medra asks for no permission, records nothing and keeps nothing; the words land in the bar after what is already there. The alternative is a recognizer of our own, which needs the microphone permission and a decision about where the audio goes. It is a setting (`FieldSettings.voice`) and off hides the microphone.
 
 ## Later
 
