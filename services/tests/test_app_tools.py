@@ -183,3 +183,10 @@ def test_the_offer_event_travels_in_the_stream_in_the_same_shape_as_a_question(t
     assert set(offer) == {"type", "text"} and json.loads(offer["text"])["template"] == "checklist"
     assert json.loads(offer["text"])["params"] == {"what": "Compra", "items": "leche, pan"}
     assert events[-1] == {"type": "done", "text": "Mira esto."}
+
+
+@pytest.mark.anyio
+async def test_the_model_is_told_what_day_it_is(tmp_path):
+    provider = Scripted("ok")
+    [e async for e in run_turn(general(), settings(tmp_path), provider, [], "hi")]
+    assert f"Today is {date.today().strftime('%A')}, {date.today().isoformat()}." in provider.calls[0][0]["content"]

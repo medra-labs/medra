@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+from datetime import date
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from typing import Literal
@@ -66,7 +67,8 @@ def system_prompt(agent: AgentManifest, settings: Settings, locale: str | None =
         language = words.fixed_language.format(language=settings.language)
     else:
         language = words.follow_language + (" " + words.phone_language.format(locale=locale) if locale else "")
-    parts = (settings.library_prompt.read_text().strip(), agent.instructions.strip(), language, words.edit if edit else "")
+    now = date.today()
+    parts = (settings.library_prompt.read_text().strip(), agent.instructions.strip(), language, words.today.format(weekday=now.strftime("%A"), date=now.isoformat()), words.edit if edit else "")
     return "\n\n".join(p for p in parts if p)
 
 

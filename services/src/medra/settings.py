@@ -47,6 +47,7 @@ class PromptTexts(Strict):
         "The person's phone is set to {locale}. Use that only when the message could belong to several languages "
         "and there are no earlier messages. A message that is clearly in another language, such as an English greeting, is answered in that language."
     )
+    today: str = "Today is {weekday}, {date}. Use it for dates the person gives without a year, and never put a date in the past unless they mean one."
     fixed_language: str = "Write every text of the screen in {language}."
     tool_unknown: str = "There is no tool called {name}."
     tool_denied: str = "You may not use {name}. Tell the person you cannot do that."
