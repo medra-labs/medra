@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Medra mark (assets/logo.svg): two soft companions, a large one holding a small one, inside the adaptive icon's safe circle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.14"
+        android:scaleY="0.14"
+        android:translateX="19.3"
+        android:translateY="19.3">
+        <path
+            android:fillColor="#7C5CF0"
+            android:pathData="M192.5 458.3A212.0 212.0 0 1 1 446.9 163.7A44.0 44.0 0 0 1 390.1 223.4A118.0 118.0 0 0 0 243.2 393.4A44.0 44.0 0 0 1 192.5 458.3Z" />
+        <path
+            android:fillColor="#C4B5FA"
+            android:pathData="M252.7 361.7A96 90 -18 1 1 435.3 302.3A96 90 -18 1 1 252.7 361.7Z" />
+    </group>
+</vector>
