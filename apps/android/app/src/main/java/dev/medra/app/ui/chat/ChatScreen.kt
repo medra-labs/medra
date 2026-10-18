@@ -63,7 +63,12 @@ import dev.medra.app.ui.render.PieceView
 import dev.medra.app.ui.render.ProvideSay
 import dev.medra.app.ui.render.ProvideTap
 import dev.medra.app.ui.render.lucide
+import dev.medra.app.ui.motion.ChatMorph
 import dev.medra.app.ui.motion.LocalMotion
+import dev.medra.app.ui.motion.MenuItem
+import dev.medra.app.ui.motion.PopoverMenu
+import dev.medra.app.ui.motion.StickyHeader
+import dev.medra.app.ui.motion.waveIn
 import dev.medra.app.ui.motion.ShimmerText
 import dev.medra.app.ui.motion.Stagger
 import dev.medra.app.ui.motion.WipeIn
@@ -71,7 +76,7 @@ import dev.medra.app.ui.motion.WordsIn
 
 /** The person asks and the assistant answers with a screen that fills in as it is written. */
 @Composable
-fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modifier: Modifier = Modifier) {
+fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modifier: Modifier = Modifier, onNew: () -> Unit = {}, onConversations: () -> Unit = {}) {
   val context = LocalContext.current
   val viewModel: ChatViewModel = viewModel(key = conversationId ?: "new-${rememberSaveable { System.nanoTime() }}") { ChatViewModel(context.applicationContext, conversationId, agent) }
   val turns by viewModel.turns.collectAsStateWithLifecycle()
@@ -83,46 +88,60 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
   BackHandler { onExit() }
   // A new answer opens at its first line, with the person's message just above it.
   LaunchedEffect(turns.size) { if (turns.isNotEmpty()) list.animateScrollToItem(turns.lastIndex) }
-  // The keyboard pushes the bar up: with edge-to-edge the window no longer resizes for it.
-  Box(modifier.fillMaxSize()) {
-    // The violet light is only behind an agent at work, and holds still when it is done.
-    Aurora(auroraLevel(activity, settings), auroraPace(activity), settings.auroraDriftMillis, settings.auroraFadeMillis)
-    Column(Modifier.fillMaxSize()) {
-      // Who is talking stays in place while the conversation scrolls.
-      Box(Modifier.padding(horizontal = 20.dp)) {
-        ProvideGo({ onExit() }) { PieceView(Piece.Profile(name = face.name, role = "", icon = face.icon, back = 0, small = true, status = if (face.paused) Status.Paused else null)) }
-      }
-      LazyColumn(Modifier.weight(1f).padding(horizontal = 20.dp), list, contentPadding = PaddingValues(top = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        itemsIndexed(turns) { i, turn ->
-          // Only an answer that is written now arrives with motion. One that comes back from storage is just there.
-          val arriving = remember { turn.working }
-          val stagger = remember { Stagger(motion.staggerMillis) }
-          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-              SentBubble(turn.said)
+  // The conversation grows out of the home's bar: its box starts on the bar and its content, laid out at the screen's size,
+  // comes into focus block by block from halfway (header, thread, bar) and leaves first when it folds back.
+  ChatMorph(blocks = 3, modifier) { morph ->
+    Box(Modifier.fillMaxSize()) {
+      // The violet light is only behind an agent at work, and holds still when it is done.
+      Aurora(auroraLevel(activity, settings), auroraPace(activity), settings.auroraDriftMillis, settings.auroraFadeMillis)
+      Column(Modifier.fillMaxSize()) {
+        // Who is talking stays in place while the conversation scrolls; the menu for the conversation sits at the other end.
+        StickyHeader(scrolled = list.canScrollBackward, modifier = Modifier.waveIn(morph, 0)) {
+          Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+              ProvideGo({ onExit() }) { PieceView(Piece.Profile(name = face.name, role = "", icon = face.icon, back = 0, small = true, status = if (face.paused) Status.Paused else null)) }
             }
-            // What the answer did on the way sits in one line above its words.
-            StepsCompartment(turn.steps)
-            // The agent's words are plain text on the page. A screen sits between two stretches of them.
-            if (turn.before.isNotEmpty()) SelectionContainer { WordsIn(turn.before, MaterialTheme.typography.bodyLarge, animate = arriving) }
-            turn.screen.piece?.let { piece -> ProvideSay({ viewModel.interact(i, it) }) { ProvideTap({ viewModel.tap(i, it) }) { ScreenIn(piece, arriving, stagger) } } }
-            if (turn.after.isNotEmpty()) SelectionContainer { WordsIn(turn.after, MaterialTheme.typography.bodyLarge, animate = arriving) }
-            if (turn.asking != null || turn.answered != null) Proposal(turn.asking, turn.answered, turn.working, onAnswer = { viewModel.answer(i, it) })
-            turn.offers.forEach { offer -> OfferCard(offer, { viewModel.decideOffer(i, offer.id, it) }) }
-            // Only an answer that is written can be copied, and only its words: a screen is not text.
-            val words = listOf(turn.before, turn.after).filter { it.isNotEmpty() }.joinToString("\n\n")
-            if (!turn.working && words.isNotEmpty()) CopyButton(words, settings.copiedMillis, Modifier.offset(x = (-12).dp))
-            turn.failure?.let { Failure(it, retry = if (turn.retry && i == turns.lastIndex) viewModel::retry else null) }
-            if (turn.working && turn.asking == null && (turn.status != null || (turn.before.isEmpty() && turn.screen.piece == null))) WipeIn(true, null) { ShimmerText(turn.status ?: stringResource(R.string.making_answer)) }
+            PopoverMenu(
+              label = stringResource(R.string.more),
+              items = listOf(
+                MenuItem(stringResource(R.string.new_conversation), "square-pen") { onNew() },
+                MenuItem(stringResource(R.string.conversations), "messages-square") { onConversations() },
+              ),
+            ) { lucide("ellipsis")?.let { Icon(it, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
           }
         }
+        LazyColumn(Modifier.weight(1f).padding(horizontal = 20.dp).waveIn(morph, 1), list, contentPadding = PaddingValues(top = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+          itemsIndexed(turns) { i, turn ->
+            // Only an answer that is written now arrives with motion. One that comes back from storage is just there.
+            val arriving = remember { turn.working }
+            val stagger = remember { Stagger(motion.staggerMillis) }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+              Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                SentBubble(turn.said)
+              }
+              // What the answer did on the way sits in one line above its words.
+              StepsCompartment(turn.steps)
+              // The agent's words are plain text on the page. A screen sits between two stretches of them.
+              if (turn.before.isNotEmpty()) SelectionContainer { WordsIn(turn.before, MaterialTheme.typography.bodyLarge, animate = arriving) }
+              turn.screen.piece?.let { piece -> ProvideSay({ viewModel.interact(i, it) }) { ProvideTap({ viewModel.tap(i, it) }) { ScreenIn(piece, arriving, stagger) } } }
+              if (turn.after.isNotEmpty()) SelectionContainer { WordsIn(turn.after, MaterialTheme.typography.bodyLarge, animate = arriving) }
+              if (turn.asking != null || turn.answered != null) Proposal(turn.asking, turn.answered, turn.working, onAnswer = { viewModel.answer(i, it) })
+              turn.offers.forEach { offer -> OfferCard(offer, { viewModel.decideOffer(i, offer.id, it) }) }
+              // Only an answer that is written can be copied, and only its words: a screen is not text.
+              val words = listOf(turn.before, turn.after).filter { it.isNotEmpty() }.joinToString("\n\n")
+              if (!turn.working && words.isNotEmpty()) CopyButton(words, settings.copiedMillis, Modifier.offset(x = (-12).dp))
+              turn.failure?.let { Failure(it, retry = if (turn.retry && i == turns.lastIndex) viewModel::retry else null) }
+              if (turn.working && turn.asking == null && (turn.status != null || (turn.before.isEmpty() && turn.screen.piece == null))) WipeIn(true, null) { ShimmerText(turn.status ?: stringResource(R.string.making_answer)) }
+            }
+          }
+        }
+        Composer(
+          working = turns.any { it.working },
+          onSend = viewModel::send,
+          onStop = viewModel::stop,
+          modifier = Modifier.sharedAskBar().waveIn(morph, 2).padding(horizontal = 20.dp, vertical = 12.dp),
+        )
       }
-      Composer(
-        working = turns.any { it.working },
-        onSend = viewModel::send,
-        onStop = viewModel::stop,
-        modifier = Modifier.sharedAskBar().padding(horizontal = 20.dp, vertical = 12.dp),
-      )
     }
   }
 }

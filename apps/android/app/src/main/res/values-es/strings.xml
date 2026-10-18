@@ -19,4 +19,6 @@
     <string name="speak">Hablar</string>
     <string name="search">Buscar</string>
     <string name="clear">Borrar</string>
+    <string name="more">Más</string>
+    <string name="dismiss">Descartar</string>
 </resources>

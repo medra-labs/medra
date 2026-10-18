@@ -36,7 +36,11 @@ import dev.medra.app.R
 import dev.medra.app.data.AssistantEvent
 import dev.medra.app.ui.components.TextMorph
 import dev.medra.app.ui.components.TwoAnswers
+import dev.medra.app.ui.motion.Disclosure
+import dev.medra.app.ui.motion.EaseEmphasized
+import dev.medra.app.ui.motion.LocalContainerMotion
 import dev.medra.app.ui.motion.LocalMotion
+import dev.medra.app.ui.motion.tweenOrSnap
 import dev.medra.app.ui.motion.ShimmerText
 import dev.medra.app.ui.motion.close
 import dev.medra.app.ui.motion.open
@@ -61,7 +65,7 @@ fun StepsCompartment(steps: List<ChatStep>, modifier: Modifier = Modifier) {
       // Only a line that holds more than its own words opens.
       val expandable = done.size > 1 || done.any { it.state == StepState.Error }
       val label = if (done.size == 1) done.first().label else stringResource(R.string.steps_taken, done.size)
-      val turn by animateFloatAsState(if (open && expandable) 90f else 0f, motion.open(), label = "chevron")
+      val turn by animateFloatAsState(if (open && expandable) 90f else 0f, motion.tweenOrSnap(LocalContainerMotion.current.disclosureOpenMillis, 0, EaseEmphasized), label = "chevron")
       Row(
         Modifier.heightIn(min = 40.dp).let { if (expandable) it.pressTone(CircleShape, role = Role.Button) { open = !open } else it },
         verticalAlignment = Alignment.CenterVertically,
@@ -70,7 +74,7 @@ fun StepsCompartment(steps: List<ChatStep>, modifier: Modifier = Modifier) {
         TextMorph(label, MaterialTheme.typography.labelMedium, color = if (done.size == 1 && done.first().state == StepState.Error) colors.error else colors.onSurfaceVariant)
         if (expandable) lucide("chevron-right")?.let { Icon(it, null, Modifier.size(14.dp).rotate(turn), tint = colors.outline) }
       }
-      AnimatedVisibility(open && expandable, enter = expandVertically(motion.open()) + fadeIn(motion.open()), exit = shrinkVertically(motion.close()) + fadeOut(motion.close())) {
+      Disclosure(open && expandable) {
         Column(Modifier.padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
           done.forEach { step ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

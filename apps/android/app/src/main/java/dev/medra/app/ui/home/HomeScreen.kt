@@ -33,6 +33,7 @@ import dev.medra.app.R
 import dev.medra.app.data.AppEntry
 import dev.medra.app.ui.components.AskTray
 import dev.medra.app.ui.motion.LocalDockMotion
+import dev.medra.app.ui.motion.askBarOrigin
 import dev.medra.app.ui.motion.rememberScreenWipe
 import dev.medra.app.ui.motion.sharedAskBar
 import dev.medra.app.ui.motion.softWipe
@@ -57,7 +58,8 @@ internal fun HomeScreen(apps: List<AppEntry>, columns: Int, onOpen: (AppEntry) -
       style = MaterialTheme.typography.headlineMedium,
       modifier = Modifier.padding(top = 24.dp).wiped(),
     )
-    AskTray(Modifier.sharedAskBar(), onClick = onAsk)
+    // The conversation grows out of this box and folds back into it.
+    AskTray(Modifier.sharedAskBar().askBarOrigin(26.dp), onClick = onAsk)
     // The scenarios of the contract can be walked through from here.
     Row(Modifier.wiped(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
       Text(stringResource(R.string.conversations), Modifier.clickable(onClick = onConversations).padding(vertical = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)

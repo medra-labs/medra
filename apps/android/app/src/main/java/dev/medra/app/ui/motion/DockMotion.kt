@@ -1,5 +1,6 @@
 package dev.medra.app.ui.motion
 
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -29,18 +30,15 @@ data class DockMotion(
 )
 
 /**
- * How the home and a conversation hand over to each other: the home's content wipes out first and the bar travels for the
- * whole opening, so the content leaves before the shape folds back. Shares of the opening or closing time.
+ * How the home's own content gives way to a conversation and comes back (the conversation itself is ChatMorph): the home's
+ * content wipes out as the box grows out of the bar, and wipes back in once the box has nearly folded into it. Shares of the
+ * opening or closing time.
  */
 data class TravelMotion(
   /** The share of the time the home's content takes to wipe out. */
   val leaveFraction: Float = 0.45f,
-  /** How long into the opening the conversation waits before it comes in, so the bar is already on its way. */
-  val arriveDelayFraction: Float = 0.3f,
   /** How long into the closing the home's content waits before it wipes back in. */
   val returnDelayFraction: Float = 0.35f,
-  /** How fast the conversation's own content leaves when it closes, as a share of the closing time. */
-  val chatLeaveFraction: Float = 0.5f,
 )
 
 val LocalDockMotion = staticCompositionLocalOf { DockMotion() }
@@ -53,5 +51,5 @@ fun staggerDelays(count: Int, stepMillis: Int): List<Int> = List(count.coerceAtL
 fun fractionOf(millis: Int, share: Float): Int = (millis * share.coerceIn(0f, 1f)).toInt()
 
 /** A tween on the shared curve, or an instant change when the person asks for less motion. */
-fun <T> MotionSettings.tweenOrSnap(millis: Int, delayMillis: Int = 0): FiniteAnimationSpec<T> =
-  if (reduced || millis <= 0) snap(0) else tween(millis, delayMillis, MedraEase)
+fun <T> MotionSettings.tweenOrSnap(millis: Int, delayMillis: Int = 0, easing: Easing = MedraEase): FiniteAnimationSpec<T> =
+  if (reduced || millis <= 0) snap(0) else tween(millis, delayMillis, easing)
