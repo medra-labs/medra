@@ -111,7 +111,7 @@ internal class Interpreter(private val program: Program, private val runtime: Ru
       Kind.MUTATION -> (runtime.mutations[id] ?: MutationState()).toValue()
       else -> withStatement(id) {
         val v = eval(s.expr, emptyMap(), valuePos)
-        if (v is Component && v.statementId == null && s.expr is Expr.Call) Component(v.type, v.props, id, v.rendered) else v
+        if (v is Component && v.statementId == null && s.expr is Expr.Call) Component(v.type, v.props, id, v.rendered, v.refs) else v
       }
     }
   }
@@ -252,6 +252,7 @@ internal class Interpreter(private val program: Program, private val runtime: Ru
     }
     val props = LinkedHashMap<String, Any?>()
     val dynamicProps = HashSet<String>()
+    val refs = LinkedHashMap<String, String>()
     var dropComponent = false
     for ((i, prop) in def.props.withIndex()) {
       val argExpr = e.args.getOrNull(i) ?: break
@@ -268,15 +269,16 @@ internal class Interpreter(private val program: Program, private val runtime: Ru
           if (gone && (itemExpr is Expr.Ref || itemExpr is Expr.Call)) continue
           if (gone) v = null
           val i = index++
-          if (v == null || items == null || isDynamic(itemExpr, scope)) { kept += v; continue }
+          if (v == null || items == null || isDynamic(itemExpr, scope)) { noteRefs(itemExpr, prop.name, kept.size, refs); kept += v; continue }
           val c = check(v, items, "$path/$i", e.name)
-          if (c !== INVALID) kept += c
+          if (c !== INVALID) { noteRefs(itemExpr, prop.name, kept.size, refs); kept += c }
         }
         props[prop.name] = kept
         continue
       }
       var value = eval(argExpr, scope, true)
       if (value === Unresolved || value === Dropped) value = null
+      literalArr(argExpr)?.items?.forEachIndexed { at, item -> noteRefs(item, prop.name, at, refs) }
       props[prop.name] = value
       // A value that needs state or a function counts as given, even when it ends up empty: it is left out then.
       if (isDynamic(argExpr, scope)) { dynamicProps += prop.name; continue }
@@ -302,7 +304,23 @@ internal class Interpreter(private val program: Program, private val runtime: Ru
       }
     }
     if (stillMissing || dropComponent) return Dropped
-    return Component(e.name, props)
+    return Component(e.name, props, refs = refs)
+  }
+
+  /** The array an expression is, written out or named by a statement. */
+  private fun literalArr(start: Expr): Expr.Arr? = follow(start) as? Expr.Arr
+
+  private fun follow(start: Expr): Expr {
+    var x = start
+    val seen = HashSet<String>()
+    while (x is Expr.Ref && seen.add(x.name)) x = program.byId[x.name]?.expr ?: return x
+    return x
+  }
+
+  /** Remembers which `$variable` each entry of an object item is, by `prop/position/key`. */
+  private fun noteRefs(item: Expr, prop: String, position: Int, into: MutableMap<String, String>) {
+    val obj = follow(item) as? Expr.Obj ?: return
+    for ((key, v) in obj.entries) if (v is Expr.State) into["$prop/$position/$key"] = v.name
   }
 
   private fun fillDefault(prop: PropDef, props: MutableMap<String, Any?>): Boolean {

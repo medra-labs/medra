@@ -37,6 +37,15 @@ class Session(
 
   val program: Program get() = parser.program()
 
+  /**
+   * Called after the person's action or typing changed state, so the host can read the page again. It runs once per
+   * tap, not once per action in it. A host that keeps one session per screen sets it once.
+   */
+  var onChange: (() -> Unit)? = null
+
+  /** The state store, `$name` to value, as it is now. */
+  val state: Map<String, Any?> get() = runtime.state
+
   fun push(chunk: String) = parser.push(chunk)
 
   /** The stream ended: the program is complete and its queries run. */
@@ -45,7 +54,10 @@ class Session(
     val p = program
     val r = Interpreter(p, runtime, true)
     r.render()
-    for (s in p.byId.values) if (p.kind(s) == Kind.STATE && s.id !in defaults) defaults[s.id] = runtime.state[s.id]
+    // A default is what the declaration says, not what the store holds: a runtime that was kept from an earlier
+    // version of the page already has the person's values, and a reset must go back past them.
+    val declared = Interpreter(p, Runtime(), true)
+    for (s in p.byId.values) if (p.kind(s) == Kind.STATE && s.id !in defaults) defaults[s.id] = declared.eval(s.expr, emptyMap())
     runQueries(p, force = true)
   }
 
@@ -55,28 +67,60 @@ class Session(
 
   // ── what the person does ───────────────────────────────────────────────
 
-  /** A tap on a component, named by its statement. Its action runs, one after another. */
-  fun click(statementId: String) {
+  /**
+   * A tap on a component. The address is its statement, or a path from [Address] for a component written inline.
+   * Its action runs, one after another.
+   */
+  fun click(address: String) {
     val p = program
     val root = render().root ?: return
-    val path = pathTo(root, statementId) ?: return
+    val path = pathTo(root, address) ?: return
     val action = path.last().props["action"] as? ActionValue ?: return
+    val before = LinkedHashMap(runtime.state)
     run(p, action, formOf(path))
+    changed(before)
   }
 
-  /** Typing into an input, named by its statement: a bound `$variable` takes the text, and the field is kept. */
-  fun type(statementId: String, text: String) {
+  /** Typing into an input, named by its address: a bound `$variable` takes the text, and the field is kept. */
+  fun type(address: String, text: String) {
     val p = program
     val root = render().root ?: return
-    val path = pathTo(root, statementId) ?: return
+    val path = pathTo(root, address) ?: return
     val node = path.last()
     val binding = node.props["value"] as? Binding
+    val before = LinkedHashMap(runtime.state)
     if (binding != null) runtime.state[binding.name] = text
-    val name = node.props["name"] as? String ?: statementId
+    val name = node.props["name"] as? String ?: address
     val form = formOf(path.dropLast(1) + node)
     fields.getOrPut(form) { LinkedHashMap() }[name] = linkedMapOf("value" to text, "componentType" to node.type.lowercase())
     refreshQueries(p)
+    changed(before)
   }
+
+  /**
+   * The person changed a value of a component that shows one: a pick, a tick, a slider. [key] is the prop, or the
+   * `prop/index/key` of a field written in an object. It is written to the `$variable` the program bound there, and
+   * false comes back when none was, so the host can fall back to telling the assistant.
+   */
+  fun write(address: String, key: String, value: Any?): Boolean {
+    val name = variableOf(address, key) ?: return false
+    val before = LinkedHashMap(runtime.state)
+    runtime.state[name] = value
+    refreshQueries(program)
+    changed(before)
+    return true
+  }
+
+  /** Whether [key] of the component at [address] is bound to a `$variable`. */
+  fun binds(address: String, key: String): Boolean = variableOf(address, key) != null
+
+  private fun variableOf(address: String, key: String): String? {
+    val root = render().root ?: return null
+    val node = pathTo(root, address)?.last() ?: return null
+    return (node.props[key] as? Binding)?.name ?: node.refs[key]
+  }
+
+  private fun changed(before: Map<String, Any?>) { if (runtime.state != before) onChange?.invoke() }
 
   // ── running actions ────────────────────────────────────────────────────
 
@@ -223,12 +267,38 @@ class Session(
 
   // ── the rendered tree ──────────────────────────────────────────────────
 
-  private fun find(root: Component?, id: String): Component? = pathTo(root ?: return null, id)?.last()
-
-  private fun pathTo(node: Component, id: String): List<Component>? {
-    if (node.statementId == id) return listOf(node)
+  private fun pathTo(node: Component, address: String): List<Component>? {
+    if (Address.isPath(address)) return Address.walk(node, address)
+    if (node.statementId == address) return listOf(node)
     fun children(v: Any?): List<Component> = when (v) { is Component -> listOf(v); is List<*> -> v.flatMap(::children); else -> emptyList() }
-    for (c in node.props.values.flatMap(::children)) pathTo(c, id)?.let { return listOf(node) + it }
+    for (c in node.props.values.flatMap(::children)) pathTo(c, address)?.let { return listOf(node) + it }
     return null
+  }
+}
+
+/**
+ * Names a component that is not the value of a statement, so a host can still tell the session which one was tapped
+ * or changed: the path from the root through the props that hold components, `~/children/2/children/0`. A component that
+ * is a statement is named by the statement instead, which keeps its name when the page above it changes.
+ */
+object Address {
+  const val ROOT = "~"
+
+  fun isPath(address: String) = address == ROOT || address.startsWith("$ROOT/")
+
+  /** The address of the component in [prop] of the one at [parent], at [index] when the prop is a list. */
+  fun child(parent: String, prop: String, index: Int? = null) = "$parent/$prop" + (if (index != null) "/$index" else "")
+
+  /** The components from [root] down to the one the path names, or null when the page no longer has it. */
+  fun walk(root: Component, address: String): List<Component>? {
+    val tokens = address.removePrefix(ROOT).split('/').filter { it.isNotEmpty() }
+    val out = arrayListOf(root)
+    var i = 0
+    while (i < tokens.size) {
+      var value: Any? = out.last().props[tokens[i++]]
+      while (value is List<*> && i < tokens.size) value = value.getOrNull(tokens[i++].toIntOrNull() ?: return null)
+      out += value as? Component ?: return null
+    }
+    return out
   }
 }

@@ -3,6 +3,7 @@ package dev.openui.lang
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The library generated from Medra's contract reads and validates a screen the way a model would write it. */
@@ -13,8 +14,10 @@ class MedraLibraryTest {
 
   @Test
   fun everyPieceIsAComponent() {
-    assertTrue("Timeline" in library.components && "Card" in library.components && "Map" in library.components)
-    assertEquals(37, library.components.size)
+    assertTrue("Timeline" in library.components && "Card" in library.components && "Detail" in library.components)
+    // Maps are left out of the library on purpose: the model is not given the names.
+    assertFalse("Map" in library.components)
+    assertEquals(38, library.components.size)
   }
 
   @Test

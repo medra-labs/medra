@@ -1,7 +1,18 @@
 package dev.openui.lang
 
 /** A component the model asked for, with its props mapped by name. [statementId] names the statement it was the value of. */
-class Component(val type: String, val props: Map<String, Any?>, val statementId: String? = null, val rendered: Boolean = true)
+class Component(
+  val type: String,
+  val props: Map<String, Any?>,
+  val statementId: String? = null,
+  val rendered: Boolean = true,
+  /**
+   * Where a `$variable` was written straight into an object of an array prop, such as a form field's `value: $size`,
+   * keyed by `prop/index/key`. The value in [props] is the variable's current one; this says which variable it came from,
+   * so a host can write the person's change back (language.md, section 5.2 only names whole bindable props).
+   */
+  val refs: Map<String, String> = emptyMap(),
+)
 
 /** A `$variable` passed to a bindable prop: the component shows the value and writes user changes back. */
 class Binding(val name: String)
