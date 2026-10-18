@@ -10,4 +10,6 @@ data class HomeSettings(
   val dockSize: Int = 4,
   /** Fold the dock away while the person is in a conversation. A handle at the bottom brings it back. */
   val hideDockInConversation: Boolean = true,
+  /** The card the assistant prepares for the day. */
+  val dayCard: DayCardSettings = DayCardSettings(),
 )
