@@ -1,0 +1,17 @@
+{
+  "type": "page",
+  "title": "Pictures from the web",
+  "blocks": [
+    { "type": "photo", "image": "https://upload.wikimedia.org/wikipedia/commons/a/a9/Example.jpg", "alt": "An example", "title": "Only a link" },
+    { "type": "photo", "name": "glove1", "image": "https://example.com/gloves.jpg" },
+    { "type": "row", "title": "Gloves", "photo": "glove1", "image": "https://example.com/gloves-small.jpg" },
+    {
+      "type": "carousel",
+      "variant": "poster",
+      "items": [
+        { "title": "One", "image": "https://example.com/one.jpg" },
+        { "title": "Two", "photo": "glove1", "image": "https://example.com/two.jpg" }
+      ]
+    }
+  ]
+}

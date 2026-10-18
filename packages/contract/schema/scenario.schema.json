@@ -470,6 +470,11 @@
             },
             "photo": {
               "type": "string"
+            },
+            "image": {
+              "type": "string",
+              "maxLength": 2048,
+              "format": "uri"
             }
           },
           "required": [
@@ -1115,6 +1120,11 @@
                   "photo": {
                     "type": "string"
                   },
+                  "image": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "format": "uri"
+                  },
                   "selected": {
                     "type": "boolean"
                   },
@@ -1720,6 +1730,11 @@
               "type": "string",
               "minLength": 1
             },
+            "image": {
+              "type": "string",
+              "maxLength": 2048,
+              "format": "uri"
+            },
             "alt": {
               "type": "string"
             },
@@ -1739,8 +1754,7 @@
             }
           },
           "required": [
-            "type",
-            "name"
+            "type"
           ],
           "additionalProperties": false
         },

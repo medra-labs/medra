@@ -1,0 +1,31 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { ImageUrl, Page, Piece } from "./index.ts";
+
+describe("pictures from the web", () => {
+  it("parses the shared fixture, which the Android tests read too", () => {
+    const raw = JSON.parse(readFileSync(new URL("../fixtures/images.json", import.meta.url), "utf8"));
+    const result = Page.safeParse(raw);
+    expect(result.success ? [] : result.error.issues).toEqual([]);
+  });
+
+  it("accepts https links only", () => {
+    expect(ImageUrl.safeParse("https://example.com/a.jpg").success).toBe(true);
+    for (const bad of ["http://example.com/a.jpg", "file:///etc/hosts", "data:image/png;base64,AAAA", "javascript:alert(1)", "example.com/a.jpg", "", "https://"]) {
+      expect(ImageUrl.safeParse(bad).success, bad).toBe(false);
+    }
+  });
+
+  it("rejects an image that is not https on a row, a carousel item and a photo", () => {
+    expect(Piece.safeParse({ type: "row", title: "x", image: "http://example.com/a.jpg" }).success).toBe(false);
+    expect(Piece.safeParse({ type: "carousel", items: [{ title: "a", image: "ftp://x/y" }, { title: "b" }] }).success).toBe(false);
+    expect(Piece.safeParse({ type: "photo", image: "http://example.com/a.jpg" }).success).toBe(false);
+  });
+
+  it("keeps a photo by name valid and needs a name or an image", () => {
+    expect(Piece.safeParse({ type: "photo", name: "glove1" }).success).toBe(true);
+    expect(Piece.safeParse({ type: "photo", image: "https://example.com/a.jpg" }).success).toBe(true);
+    expect(Piece.safeParse({ type: "photo", alt: "nothing to show" }).success).toBe(false);
+    expect(Piece.safeParse({ type: "photo", name: "" }).success).toBe(false);
+  });
+});
