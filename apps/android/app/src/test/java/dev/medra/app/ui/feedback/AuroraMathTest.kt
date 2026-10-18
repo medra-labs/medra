@@ -59,4 +59,24 @@ class AuroraMathTest {
     assertEquals(1f, rate, 0f)
     assertEquals(0f, easedPace(0.005f, 0f, 1f / 60f, 0.03f), 0f)
   }
+
+  @Test fun aLightsGlowFallsSmoothlyFromFullToNothing() {
+    assertEquals(0f to 1f, auroraFalloff.first())
+    assertEquals(1f to 0f, auroraFalloff.last())
+    // Never rises, and no step is bigger than a third of the strength, so the rim never reads as an edge.
+    for ((a, b) in auroraFalloff.zipWithNext()) {
+      assertTrue(b.second <= a.second)
+      assertTrue(a.second - b.second <= 0.34f)
+    }
+  }
+
+  @Test fun theAuroraIsVioletInBothGroundsAndFainterOverLight() {
+    for (dark in listOf(true, false)) {
+      val colours = auroraPalette(dark, look)
+      assertEquals(4, colours.size)
+      // Violet: blue above green, and red above green.
+      for (c in colours) assertTrue(c.blue > c.green && c.red > c.green)
+    }
+    assertTrue(auroraGroundFactor(false, look) < auroraGroundFactor(true, look))
+  }
 }

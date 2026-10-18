@@ -4,7 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -16,11 +16,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import dev.medra.app.ui.feedback.LocalFeedbackMotion
+import dev.medra.app.ui.feedback.auroraFalloff
+import dev.medra.app.ui.feedback.auroraGroundFactor
 import dev.medra.app.ui.feedback.auroraLights
+import dev.medra.app.ui.feedback.auroraPalette
 import dev.medra.app.ui.feedback.drift
 import dev.medra.app.ui.feedback.easedPace
 import dev.medra.app.ui.feedback.lightPose
@@ -73,24 +75,30 @@ fun Aurora(
       if (rate == 0f && pace == 0f) break
     }
   }
-  val tint = MaterialTheme.colorScheme.secondary
+  val dark = isSystemInDarkTheme()
+  val colors = auroraPalette(dark, look)
+  val ground = auroraGroundFactor(dark, look) * look.auroraStrength
   Box(
     modifier.fillMaxSize().drawBehind {
       if (shown <= 0.01f) return@drawBehind
-      // The wash: the same colour under the lights, slanted as the reference's 160 degrees.
+      // The wash: the four colours in one slanted gradient, so no plain ground shows anywhere between the lights.
+      val wash = look.auroraWash * ground * shown
       drawRect(
         Brush.linearGradient(
-          listOf(tint.copy(alpha = look.auroraWash * shown), tint.copy(alpha = look.auroraWash * shown), tint.copy(alpha = look.auroraWash * 0.9f * shown)),
-          start = Offset(size.width * 0.34f, 0f),
-          end = Offset(size.width * 0.66f, size.height),
+          *colors.mapIndexed { i, c -> i / (colors.size - 1f) to c.copy(alpha = wash) }.toTypedArray(),
+          start = Offset(size.width * 0.2f, 0f),
+          end = Offset(size.width * 0.8f, size.height),
         ),
       )
       translate(top = lowered * size.height) {
         scale(scale, pivot = Offset(size.width / 2f, size.height / 2f)) {
-          for (light in auroraLights) {
+          auroraLights.forEachIndexed { i, light ->
             val pose = lightPose(light, drift(clock, light.period), size.width, size.height)
             val centre = Offset(pose.x, pose.y)
-            drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = shown * light.strength), Color.Transparent), centre, pose.radius), pose.radius, centre)
+            val reach = pose.radius * look.auroraReach
+            val colour = colors[i % colors.size]
+            val stops = auroraFalloff.map { (at, share) -> at to colour.copy(alpha = shown * ground * light.strength * share) }
+            drawCircle(Brush.radialGradient(*stops.toTypedArray(), center = centre, radius = reach), reach, centre)
           }
         }
       }
