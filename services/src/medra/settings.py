@@ -108,6 +108,9 @@ class Settings(Strict):
     approval_seconds: float = Field(default=120.0, gt=0, description="How long a question to the person waits for an answer before it counts as no.")
     max_tool_rounds: int = Field(default=4, ge=0, description="How many times in one turn the model may ask for tools before it has to answer.")
     library_prompt: Path = ROOT / "packages/library/generated/prompt.txt"
+    check_enabled: bool = Field(default=True, description="Read every screen the model writes with the library's reader and ask the model to correct the faults (up to repair_attempts times). Needs Node.")
+    check_script: Path = Field(default=ROOT / "packages/library/generated/check/check.js", description="The bundled reader, built with `pnpm --filter @medra/library bundle`.")
+    check_timeout_seconds: float = Field(default=10.0, gt=0, description="How long the reader may take on one screen before the answer goes out unchecked.")
     repair_attempts: int = Field(default=2, ge=0, description="How many times the model is asked to correct a screen the reader found faults in.")
     keep_screens: int = Field(default=1, ge=0, description="How many of the latest screens in the history are sent in full. Older ones become a marker, so the model does not copy them.")
     history_turns: int = Field(default=20, ge=1, description="How many earlier turns are sent with a new message.")

@@ -11,7 +11,8 @@
     "generate": "node --experimental-strip-types src/generate.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "check": "node --experimental-strip-types src/check.ts"
+    "check": "node --experimental-strip-types src/check.ts",
+    "bundle": "node bundle-check.mjs"
   },
   "dependencies": {
     "@medra/contract": "workspace:*",

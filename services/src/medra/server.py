@@ -11,6 +11,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+from medra.check import library_check
 from medra.harness.agents import AgentBook, AgentError, load_templates
 from medra.harness.approvals import Approvals
 from medra.harness.manifest import AgentState
@@ -63,6 +64,7 @@ def create_app(
     finder: ImageFinder | None = None,
 ) -> FastAPI:
     settings = settings or load_settings()
+    check = check if check is not None else library_check(settings)
     tools = build_tools(settings) if tools is None else tools
     book = AgentBook(settings, tools=tools)
     finder = finder or (ImageFinder(settings) if settings.image_find_enabled else None)
