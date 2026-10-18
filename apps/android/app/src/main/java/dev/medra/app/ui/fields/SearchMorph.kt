@@ -64,6 +64,7 @@ fun SearchMorph(query: String, onQuery: (String) -> Unit, modifier: Modifier = M
   val motion = LocalMotion.current
   val colors = MaterialTheme.colorScheme
   var open by remember { mutableStateOf(query.isNotEmpty()) }
+  var hadFocus by remember { mutableStateOf(false) }
   val focus = remember { FocusRequester() }
   val focusManager = LocalFocusManager.current
   val shape = RoundedCornerShape(settings.barRadius)
@@ -100,7 +101,12 @@ fun SearchMorph(query: String, onQuery: (String) -> Unit, modifier: Modifier = M
           query,
           onQuery,
           Modifier.focusRequester(focus).semantics { contentDescription = label }
-            .onFocusChanged { if (!it.isFocused && searchFoldsOnBlur(query)) open = false }
+            .onFocusChanged {
+              // The field reports "not focused" when it first appears, before the focus it asked for arrives: only a field that
+              // had the focus and lost it folds, or it would close the moment it opened.
+              if (it.isFocused) hadFocus = true
+              else if (hadFocus) { hadFocus = false; if (searchFoldsOnBlur(query)) open = false }
+            }
             .onPreviewKeyEvent {
               if (it.key == Key.Escape && it.type == KeyEventType.KeyDown) {
                 when (searchEscape(query)) { EscapeStep.Clear -> onQuery(""); EscapeStep.Release -> focusManager.clearFocus() }
