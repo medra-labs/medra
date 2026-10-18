@@ -87,7 +87,11 @@
     <string name="put_in_dock">Put in the dock</string>
     <string name="take_out_of_dock">Take out of the dock</string>
     <string name="done">Done</string>
-    <string name="edit_hint">Touch and hold an app to move it</string>
+    <string name="edit_hint">Drag an app to move it</string>
+    <string name="app_menu">Options for %1$s</string>
+    <string name="remove_app_from_home">Remove %1$s from home</string>
+    <string name="app_uninstalled">%1$s was uninstalled</string>
+    <string name="app_not_uninstalled">%1$s could not be uninstalled</string>
     <string name="move_earlier">Move earlier</string>
     <string name="move_later">Move later</string>
     <string name="page_of">Page %1$d of %2$d</string>

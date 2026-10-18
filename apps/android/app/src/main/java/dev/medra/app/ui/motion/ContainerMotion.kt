@@ -44,6 +44,9 @@ data class ContainerMotion(
   val stickyLineMillis: Int = 300,
   /** The room kept from the screen's edge. */
   val popoverMargin: Dp = 16.dp,
+  /** A menu held open at a thing (an app's icon): how wide it is and the room between it and the thing. */
+  val anchoredMenuWidth: Dp = 232.dp,
+  val anchoredMenuGap: Dp = 6.dp,
   /** A toast arrives from past the edge: this share of its own height away. */
   val toastTravel: Float = 1.2f,
   /** The label of the chat's bar fades out over the first part of the opening, as the box leaves it. */
@@ -86,5 +89,20 @@ fun popoverPlacement(anchor: Rect, width: Float, height: Float, window: Rect, ma
   val room = if (up) above else below
   val h = height.coerceAtMost(room.coerceAtLeast(0f))
   val top = if (up) anchor.bottom - h else anchor.top
+  return Rect(left, top, left + width, top + h)
+}
+
+/**
+ * Where a menu of [width] by [height] sits for a thing at [anchor] in [window]: centred under it, [gap] away, kept [margin]
+ * from the sides; above it when there is not room below and there is more above. A menu taller than both is cut to the
+ * larger room, so it never leaves the window.
+ */
+fun anchoredPlacement(anchor: Rect, width: Float, height: Float, window: Rect, margin: Float, gap: Float): Rect {
+  val left = (anchor.center.x - width / 2).coerceIn(window.left + margin, (window.right - margin - width).coerceAtLeast(window.left + margin))
+  val below = window.bottom - margin - (anchor.bottom + gap)
+  val above = (anchor.top - gap) - (window.top + margin)
+  val up = height > below && above > below
+  val h = height.coerceAtMost((if (up) above else below).coerceAtLeast(0f))
+  val top = if (up) anchor.top - gap - h else anchor.bottom + gap
   return Rect(left, top, left + width, top + h)
 }

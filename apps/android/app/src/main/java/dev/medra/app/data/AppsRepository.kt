@@ -2,6 +2,7 @@ package dev.medra.app.data
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
 import kotlinx.coroutines.Dispatchers
@@ -15,7 +16,8 @@ import kotlinx.coroutines.withContext
  * An app the person can open. The icon is loaded where it is drawn. A Medra app (one an agent made) has a [mini] face: it is
  * drawn with its template's icon and opens in place, and its [packageName] is its id on the home, not a package.
  */
-data class AppEntry(val label: String, val packageName: String, val mini: MiniFace? = null)
+/** An app the home can show. [removable] is false for an app the system will not uninstall (one that came with the phone and was never updated). */
+data class AppEntry(val label: String, val packageName: String, val mini: MiniFace? = null, val removable: Boolean = true)
 
 /** How a Medra app looks on the home: its id, its template's icon and whether it is paused. */
 data class MiniFace(val app: String, val icon: String, val paused: Boolean = false)
@@ -36,7 +38,9 @@ class PackageManagerApps(private val context: Context) : AppsRepository {
       val pm = context.packageManager
       val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
       appEntries(pm.queryIntentActivities(intent, 0).filter { it.activityInfo.packageName != context.packageName }) {
-        AppEntry(label = it.loadLabel(pm).toString(), packageName = it.activityInfo.packageName)
+        val flags = it.activityInfo.applicationInfo.flags
+        val system = flags and ApplicationInfo.FLAG_SYSTEM != 0 && flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP == 0
+        AppEntry(label = it.loadLabel(pm).toString(), packageName = it.activityInfo.packageName, removable = !system)
       }
     }
 }

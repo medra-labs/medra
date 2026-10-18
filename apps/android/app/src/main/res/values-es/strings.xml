@@ -54,7 +54,11 @@
     <string name="put_in_dock">Poner en el dock</string>
     <string name="take_out_of_dock">Sacar del dock</string>
     <string name="done">Hecho</string>
-    <string name="edit_hint">Mantén pulsada una app para moverla</string>
+    <string name="edit_hint">Arrastra una app para moverla</string>
+    <string name="app_menu">Opciones de %1$s</string>
+    <string name="remove_app_from_home">Quitar %1$s del inicio</string>
+    <string name="app_uninstalled">%1$s se ha desinstalado</string>
+    <string name="app_not_uninstalled">No se ha podido desinstalar %1$s</string>
     <string name="move_earlier">Mover antes</string>
     <string name="move_later">Mover después</string>
     <string name="page_of">Página %1$d de %2$d</string>

@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lets Medra ask the system to uninstall an app (the system still asks the person). Without it, from Android 9 on,
+         the uninstaller closes at once and nothing happens. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <!-- Lets Medra see which apps can be opened, to show them on the home screen. -->
     <queries>

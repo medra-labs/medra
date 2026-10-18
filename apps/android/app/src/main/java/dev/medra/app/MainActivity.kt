@@ -27,11 +27,14 @@ import dev.medra.app.widgets.parseLaunch
 class MainActivity : ComponentActivity() {
   private var open by mutableStateOf<androidx.navigation3.runtime.NavKey?>(null)
   private var launch by mutableStateOf<LaunchRequest?>(null)
+  /** When the system's home button was last pressed with Medra in front, which takes Medra back to its Today page. */
+  private var homePressed by mutableStateOf(0L)
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     open = playerFrom(intent)
     launch = launchFrom(intent)
+    if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) homePressed = System.nanoTime()
   }
 
   /** A widget's tap: medra://chat, medra://today or medra://app/<id>. */
@@ -74,7 +77,7 @@ class MainActivity : ComponentActivity() {
     window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
     enableEdgeToEdge()
     setContent {
-      MedraTheme { CompositionLocalProvider(LocalPictureFinder provides sessionPictureFinder) { ProvideMotion { Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { MainNavigation(open, launch) } } } }
+      MedraTheme { CompositionLocalProvider(LocalPictureFinder provides sessionPictureFinder) { ProvideMotion { Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { MainNavigation(open, launch, homePressed) } } } }
     }
   }
 }
