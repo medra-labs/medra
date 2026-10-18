@@ -46,6 +46,22 @@ data class FeedbackMotion(
   val fadeEdgeMillis: Int = 350,
   /** What an avatar's picture takes to come in. */
   val avatarFadeMillis: Int = 300,
+  /** The scroll indicator: a short line that slides down the edge, however long the page. */
+  val indicatorLength: Dp = 40.dp,
+  val indicatorWidth: Dp = 5.dp,
+  val indicatorGrabbedWidth: Dp = 7.dp,
+  /** Room kept clear at each end of the edge, and from the edge itself. */
+  val indicatorInset: Dp = 8.dp,
+  val indicatorEdge: Dp = 6.dp,
+  /** How long it stays after the last scroll, and after it first appears (a flash, to say there is more). */
+  val indicatorLingerMillis: Int = 900,
+  val indicatorFlashMillis: Int = 1400,
+  val indicatorFadeMillis: Int = 300,
+  /** A scroll that starts within this long of a touch counts as the person's own. */
+  val indicatorHandsMillis: Int = 600,
+  /** Its strength at rest and while it is held, as a share of the text colour. */
+  val indicatorTone: Float = 0.22f,
+  val indicatorGrabbedTone: Float = 0.40f,
 )
 
 val LocalFeedbackMotion = staticCompositionLocalOf { FeedbackMotion() }
