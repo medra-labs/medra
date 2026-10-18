@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -71,6 +72,7 @@ import dev.medra.app.ui.home.HomeViewModel
 import dev.medra.app.ui.home.Place
 import dev.medra.app.ui.home.dockModeFor
 import dev.medra.app.ui.home.hasHandle
+import dev.medra.app.ui.home.screensHeight
 import dev.medra.app.ui.home.isOpen
 import dev.medra.app.ui.home.splitDock
 import dev.medra.app.ui.motion.DockHandle
@@ -169,25 +171,22 @@ fun MainNavigation(open: NavKey? = null) {
 
   CompositionLocalProvider(LocalAskBarOrigin provides askOrigin, LocalToasts provides toasts) {
   Box(Modifier.fillMaxSize()) {
-    // The dock sits under the screens. Its height, bottom inset included, is taken out of theirs and out of their inset padding.
-    Column(
-      Modifier.align(Alignment.BottomCenter).fillMaxWidth().layout { measurable, constraints ->
-        val placeable = measurable.measure(constraints)
-        val h = (placeable.height * fold.value).roundToInt()
-        reserved = h
-        layout(placeable.width, h) { placeable.place(0, 0) }
-      },
-    ) {
-      Dock(dockApps, open = dockOpen, fold = fold)
-      Box(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing))
-    }
-    SharedTransitionLayout(
-      Modifier.fillMaxSize().consumeWindowInsets(ReservedBottom { reserved }).layout { measurable, constraints ->
-        val h = (constraints.maxHeight - reserved).coerceAtLeast(0)
-        val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
-        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-      },
-    ) {
+    // The dock and the screens above it are laid out together, in one measure pass: the screens get what the dock leaves, so a
+    // dock that is still folding out never leaves them a stale height (a row of the grid under the dock, drawn over its apps).
+    Layout(
+      modifier = Modifier.fillMaxSize(),
+      content = {
+        // The dock sits under the screens. Its height, bottom inset included, is taken out of theirs and out of their inset padding.
+        Column(
+          Modifier.fillMaxWidth().layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints)
+            layout(placeable.width, (placeable.height * fold.value).roundToInt()) { placeable.place(0, 0) }
+          },
+        ) {
+          Dock(dockApps, open = dockOpen, fold = fold)
+          Box(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing))
+        }
+        SharedTransitionLayout(Modifier.fillMaxSize().consumeWindowInsets(ReservedBottom { reserved })) {
       CompositionLocalProvider(LocalSharedTransitionScope provides this) {
         // The conversation grows out of the home's bar (ChatMorph) and folds back into it: the screens themselves do not fade,
         // their own content and the box do the moving. Every other change is a page change (PageTransition): the old
@@ -229,6 +228,18 @@ fun MainNavigation(open: NavKey? = null) {
               entry<Player> { key -> ScenarioPlayer(key.id, key.step, key.chrome, onExit = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
             },
         )
+      }
+    }
+      },
+    ) { measurables, constraints ->
+      val loose = constraints.copy(minWidth = 0, minHeight = 0)
+      val dockPlaceable = measurables[0].measure(loose)
+      reserved = dockPlaceable.height
+      val h = screensHeight(constraints.maxHeight, dockPlaceable.height)
+      val screens = measurables[1].measure(constraints.copy(minHeight = h, maxHeight = h))
+      layout(constraints.maxWidth, constraints.maxHeight) {
+        screens.place(0, 0)
+        dockPlaceable.place(0, constraints.maxHeight - dockPlaceable.height)
       }
     }
     // The handle sits in the strip under the screens, where the system bar is, so it costs the conversation no room.
