@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
 import dev.medra.app.R
 import android.app.Activity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -49,7 +50,25 @@ import dev.medra.app.ui.home.MedraBar
 import dev.medra.app.ui.home.open
 import dev.medra.app.ui.home.rememberWobble
 import dev.medra.app.ui.home.showInfo
-import dev.medra.app.ui.home.uninstall
+import dev.medra.app.ui.home.AppAction
+import dev.medra.app.ui.home.DrawerSheet
+import dev.medra.app.ui.home.MenuPlace
+import dev.medra.app.ui.home.UninstallOutcome
+import dev.medra.app.ui.home.appActions
+import dev.medra.app.ui.home.isInstalled
+import dev.medra.app.ui.home.rememberDrawerSheet
+import dev.medra.app.ui.home.uninstallIntent
+import dev.medra.app.ui.home.uninstallOutcome
+import dev.medra.app.ui.motion.AnchoredMenuLayer
+import dev.medra.app.ui.motion.HeldMenu
+import dev.medra.app.ui.motion.HeldMenus
+import dev.medra.app.ui.motion.LocalHeldMenus
+import dev.medra.app.ui.motion.MenuItem
+import dev.medra.app.data.AppEntry
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Rect
 import dev.medra.app.ui.motion.OpenInPlace
 import dev.medra.app.ui.motion.OpenOrigins
 import dev.medra.app.ui.motion.ProvideOrigins
@@ -186,7 +205,7 @@ private fun NavKey?.place() =
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null) {
+fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePressed: Long = 0L) {
   val backStack = rememberNavBackStack(Home)
   val context = LocalContext.current
   val motion = LocalMotion.current
@@ -223,10 +242,12 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null) {
   val homeLayout = ready?.home ?: HomeModel(HomeLayout(), emptyMap())
   val dockApps = homeLayout.dock()
 
-  // The drawer of all apps grows out of the button that opens it (the dock's or the bar's) and folds back into it.
   val origins = remember { OpenOrigins() }
-  var drawerOpen by rememberSaveable { mutableStateOf(false) }
-  val openDrawer = { origins.tap("drawer"); drawerOpen = true }
+  val menus = remember { HeldMenus() }
+  // The drawer of all apps is a sheet that comes up from the bottom: pulled up from the home with the finger, or opened by
+  // the All apps button the same way.
+  val drawer = rememberDrawerSheet(homeSettings.drawer)
+  val openDrawer = { drawer.open() }
   // A Medra app opens in place over everything, out of whatever was tapped: a row of Agents & apps, its icon on the home,
   // the line a conversation left when it was made.
   var openApp by rememberSaveable { mutableStateOf<String?>(null) }
@@ -235,9 +256,9 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null) {
   LaunchedEffect(launch) {
     when (val target = launch?.launch) {
       null -> Unit
-      WidgetLaunch.Chat -> { drawerOpen = false; openApp = null; while (backStack.pop()) Unit; backStack.add(Chat()) }
-      WidgetLaunch.Today -> { drawerOpen = false; openApp = null; homeModel.setEditing(false); while (backStack.pop()) Unit; homeModel.showToday() }
-      is WidgetLaunch.App -> { drawerOpen = false; openApp = target.id }
+      WidgetLaunch.Chat -> { drawer.close(); openApp = null; while (backStack.pop()) Unit; backStack.add(Chat()) }
+      WidgetLaunch.Today -> { drawer.close(); openApp = null; homeModel.setEditing(false); while (backStack.pop()) Unit; homeModel.showToday() }
+      is WidgetLaunch.App -> { drawer.close(); openApp = target.id }
     }
   }
   // Widgets go on Medra's own home through the system's host: the first time, the system asks the person to allow it.
@@ -296,6 +317,48 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null) {
   val barFraction by animateFloatAsState(if (barShown) 1f else 0f, tween(look.pageOutMillis.coerceAtLeast(1)), label = "bar")
   val barHeightPx = with(density) { barSettings.heightDp.dp.roundToPx() }
   val dockHasAllApps = !(barOn && BarButton.AllApps in barSettings.buttons)
+  // Home, from Medra's bar or the system's button (the system sends Medra its home intent again), closes what is open and
+  // goes back to Today.
+  val goHome = { menus.dismiss(); drawer.close(); openApp = null; homeModel.setEditing(false); while (backStack.pop()) Unit; homeModel.showToday() }
+  LaunchedEffect(homePressed) { if (homePressed != 0L) goHome() }
+  // Uninstalling goes through the system, which asks the person and answers here.
+  var uninstalling by remember { mutableStateOf<AppEntry?>(null) }
+  val uninstaller = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+    val app = uninstalling ?: return@rememberLauncherForActivityResult
+    uninstalling = null
+    when (uninstallOutcome(result.resultCode, context.isInstalled(app.packageName))) {
+      UninstallOutcome.Removed -> { homeModel.refresh(); toasts.show(context.getString(R.string.app_uninstalled, app.label)) }
+      UninstallOutcome.Failed -> toasts.show(context.getString(R.string.app_not_uninstalled, app.label))
+      UninstallOutcome.Cancelled -> Unit
+    }
+  }
+  val uninstall: (AppEntry) -> Unit = { app ->
+    uninstalling = app
+    runCatching { uninstaller.launch(uninstallIntent(app)) }.onFailure { uninstalling = null; toasts.show(context.getString(R.string.app_not_uninstalled, app.label)) }
+  }
+  val latestLayout by rememberUpdatedState(homeLayout.layout)
+  /** Holds the menu open at an app's icon, with what can be done to it from where it was held. */
+  val showMenu: (AppEntry, Rect, MenuPlace) -> Unit = { app, anchor, place ->
+    val id = app.packageName
+    val layout = latestLayout
+    val list = appActions(app, place, onHome = homeModel.isOnHome(id), inDock = id in layout.dock, dockFull = layout.dock.size >= homeSettings.dockSize, editing = homeModel.editing.value)
+    val radius = with(density) { 20.dp.toPx() }
+    menus.show(
+      HeldMenu(anchor, context.getString(R.string.app_menu, app.label), radius = radius, items = list.map { action ->
+        MenuItem(context.getString(action.label), action.icon) {
+          when (action) {
+            AppAction.AddToHome -> { homeModel.addToHome(id); drawer.close() }
+            AppAction.RemoveFromHome -> homeModel.removeFromHome(id)
+            AppAction.PutInDock -> homeModel.toDock(id)
+            AppAction.TakeOutOfDock -> homeModel.fromDock(id)
+            AppAction.AppInfo -> context.showInfo(app)
+            AppAction.Uninstall -> uninstall(app)
+            AppAction.EditHome -> { homeModel.select(null); homeModel.setEditing(true) }
+          }
+        }
+      }),
+    )
+  }
   val actions = remember(homeModel, context) {
     HomeActions(
       onOpen = { entry -> entry.mini?.let { openAppFrom(it.app) } ?: context.open(entry) },
@@ -307,15 +370,19 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null) {
       onToDock = homeModel::toDock,
       onFromDock = homeModel::fromDock,
       onInfo = { context.showInfo(it) },
-      onUninstall = { context.uninstall(it) },
+      onUninstall = { uninstall(it) },
       onAddMini = homeModel::addMiniApp,
+      onMenu = { app, anchor -> showMenu(app, anchor, MenuPlace.Page) },
     )
   }
   val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-  val canGoBack = backStack.size > 1 || drawerOpen || editing || openApp != null
+  val canGoBack = backStack.size > 1 || drawer.isOpen || editing || openApp != null || menus.current != null
 
-  CompositionLocalProvider(LocalAskBarOrigin provides askOrigin, LocalToasts provides toasts, LocalOpenApp provides openAppFrom) {
+  CompositionLocalProvider(LocalAskBarOrigin provides askOrigin, LocalToasts provides toasts, LocalOpenApp provides openAppFrom, LocalHeldMenus provides menus) {
   ProvideOrigins(origins) {
+  // Back on the home with nothing open does nothing, as on any launcher: without this the system would send Medra, the home
+  // screen, to the back and bring it straight back. Registered first, so every other back handler comes before it.
+  BackHandler(enabled = backStack.size == 1) {}
   Box(Modifier.fillMaxSize()) {
     // The dock and the screens above it are laid out together, in one measure pass: the screens get what the dock leaves, so a
     // dock that is still folding out never leaves them a stale height (a row of the grid under the dock, drawn over its apps).
@@ -330,8 +397,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null) {
           },
         ) {
           Dock(
-            dockApps, open = dockOpen, fold = fold, settings = homeSettings, editing = editing, selected = selected, wobble = wobble,
-            onOpen = { context.open(it) }, onSelect = homeModel::select, onEdit = { homeModel.setEditing(true) },
+            dockApps, open = dockOpen, fold = fold, settings = homeSettings, editing = editing, wobble = wobble,
+            onOpen = { context.open(it) }, onMenu = { app, anchor -> showMenu(app, anchor, MenuPlace.Dock) },
             onAllApps = if (dockHasAllApps) openDrawer else null,
           )
           Box(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing))
@@ -363,7 +430,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null) {
                 HomeScreen(
                   model = homeLayout, editing = editing, selected = selected, settings = homeSettings, actions = actions, revealPage = homeModel.revealPage, wobble = wobble,
                   onAsk = { askOrigin.armed = true; backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) }, onAgents = { backStack.add(Agents) }, onScenarios = { backStack.add(Scenarios) },
-                  modifier = Modifier.safeDrawingPadding(), minis = ready?.minis.orEmpty(),
+                  modifier = Modifier.safeDrawingPadding(), minis = ready?.minis.orEmpty(), drawer = drawer,
                   widgetOffers = widgetOffers(context, widgetSettings, ready?.minis.orEmpty(), place = widgetPlacer::place, others = { otherWidgets = true }),
                   dayCardPlace = dayCardSettings.place, dayCard = { each ->
                   val ask = stringResource(R.string.day_card_ask_message)
@@ -390,7 +457,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null) {
           MedraBar(
             barSettings, canGoBack = canGoBack,
             onBack = { dispatcher?.onBackPressed() },
-            onHome = { drawerOpen = false; openApp = null; homeModel.setEditing(false); while (backStack.pop()) Unit; homeModel.showToday() },
+            onHome = goHome,
             onAllApps = openDrawer,
             modifier = Modifier.graphicsLayer { alpha = barFraction },
           )
@@ -412,25 +479,15 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null) {
     }
     // The drawer of all apps covers the screens and the dock, and stops above the bar so Back and Home stay in reach.
     val barDp = with(density) { (barHeightPx * barFraction).toDp() }
-    OpenInPlace(
-      value = if (drawerOpen) true else null,
-      origins = origins,
-      onDismiss = { drawerOpen = false },
-      modifier = Modifier.padding(bottom = barDp).safeDrawingPadding(),
-    ) { _, reveal, _ ->
+    DrawerSheet(drawer, Modifier.padding(bottom = barDp).safeDrawingPadding()) {
       AppDrawer(
         apps = ready?.apps.orEmpty(),
         settings = homeSettings,
         actions = DrawerActions(
-          onOpen = { drawerOpen = false; context.open(it) },
-          onAddToHome = { homeModel.addToHome(it.packageName) },
-          onRemoveFromHome = { homeModel.removeFromHome(it.packageName) },
-          onInfo = { context.showInfo(it) },
-          onUninstall = { context.uninstall(it) },
-          isOnHome = homeModel::isOnHome,
+          onOpen = { drawer.close(); context.open(it) },
+          onMenu = { app, anchor -> showMenu(app, anchor, MenuPlace.Drawer) },
         ),
-        onDismiss = { drawerOpen = false },
-        reveal = reveal,
+        sheet = drawer,
       )
     }
     OpenInPlace(
@@ -468,6 +525,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null) {
       onClick = { peeking = !peeking },
       modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = handleBottom + barDp),
     )
+    // The menu held open at an app's icon sits over the home, the dock and the drawer.
+    AnchoredMenuLayer(menus)
     // Messages that arrive and go sit over everything, at the edge the settings choose.
     Toaster(toasts, toastSettings, Modifier.align(if (toastSettings.position == ToastPosition.Top) Alignment.TopCenter else Alignment.BottomCenter))
   }

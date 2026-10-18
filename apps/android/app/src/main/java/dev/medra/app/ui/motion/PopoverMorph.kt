@@ -188,7 +188,7 @@ fun PopoverMenu(
 }
 
 @Composable
-private fun MenuRow(item: MenuItem, picked: Boolean, modifier: Modifier, onPick: () -> Unit) {
+internal fun MenuRow(item: MenuItem, picked: Boolean, modifier: Modifier, onPick: () -> Unit) {
   val colors = MaterialTheme.colorScheme
   val look = LocalOpenMotion.current
   Row(

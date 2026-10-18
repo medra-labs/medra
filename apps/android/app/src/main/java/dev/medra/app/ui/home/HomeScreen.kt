@@ -11,6 +11,13 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import dev.medra.app.ui.motion.LocalHeldMenus
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -121,6 +128,8 @@ class HomeActions(
   val onUninstall: (AppEntry) -> Unit,
   /** Puts one of the Medra apps on the home, from the edit mode. */
   val onAddMini: (MedraApp) -> Unit = {},
+  /** Holds the menu open at an app's icon, whose box on screen (in the root's coordinates) is given. */
+  val onMenu: (AppEntry, Rect) -> Unit = { _, _ -> },
 )
 
 /** The home screen: Medra's Today page, then the pages of apps the person made, side by side. The dock belongs to the navigation, which folds it. */
@@ -144,6 +153,8 @@ fun HomeScreen(
   minis: List<MedraApp> = emptyList(),
   /** The widgets the edit mode's Add menu offers: Medra's own first, then a way to the other apps' widgets. */
   widgetOffers: List<WidgetOffer> = emptyList(),
+  /** The drawer, which a swipe up on the pages (or on Today, below the Ask tray) pulls up with the finger. */
+  drawer: DrawerSheetState? = null,
 ) {
   val cols = settings.appColumns.coerceAtLeast(1)
   val rows = settings.pageRows.coerceAtLeast(1)
@@ -154,6 +165,9 @@ fun HomeScreen(
   // The home stays where it is while the conversation's box grows out of the bar over it: what is around the bar only steps
   // aside quietly (a little less opaque), so the box is seen leaving the bar and landing back on it.
   val wipe = rememberScreenWipe()
+  val menus = LocalHeldMenus.current
+  val todayScroll = rememberScrollState()
+  val slopPx = with(density) { settings.drawer.pullSlopDp.dp.toPx() }
 
   var drag by remember { mutableStateOf<Drag?>(null) }
   val layout = model.layout
@@ -238,7 +252,18 @@ fun HomeScreen(
             val change = event.changes.firstOrNull { it.id == down.id } ?: break
             host.last = change.position
             val d = drag
-            if (d != null && !d.dropped) {
+            if (d != null && d.armed) {
+              // Held without editing: the menu is open at the icon. Letting go keeps it; moving away starts the edit and the move.
+              if (!change.pressed) drag = null
+              else if ((change.position - d.start).getDistance() > slopPx) {
+                d.armed = false
+                menus?.dismiss()
+                actions.onEditing(true)
+                change.consume()
+                d.pointer = change.position
+                retarget(d)
+              }
+            } else if (d != null && !d.dropped) {
               change.consume()
               d.pointer = change.position
               retarget(d)
@@ -247,7 +272,23 @@ fun HomeScreen(
             if (!change.pressed) break
           }
         }
-      },
+      }
+      .then(
+        if (drawer == null) Modifier
+        else Modifier.drawerPull(
+          drawer,
+          settings.drawer.pullSlopDp.toFloat(),
+          enabled = { !latestEditing && drag == null && menus?.current == null },
+          startsAt = { at ->
+            when {
+              pagerState.isScrollInProgress -> false
+              pagerState.currentPage >= 1 -> true
+              // On Today the swipe starts below the Ask tray, and only once its own content has nothing more to scroll.
+              else -> at.y + host.rootPos.y > host.askBottom && !todayScroll.canScrollForward
+            }
+          },
+        ),
+      ),
   ) {
     HorizontalPager(
       state = pagerState,
@@ -256,7 +297,7 @@ fun HomeScreen(
       key = { if (it == 0) "today" else "page-$it" },
     ) { page ->
       if (page == 0) {
-        TodayPage(wipe, onAsk, onScenarios, onConversations, onAgents, dayCard, dayCardPlace, onLongPress = { actions.onSelect(null); actions.onEditing(true) })
+        TodayPage(wipe, todayScroll, onAsk, onScenarios, onConversations, onAgents, dayCard, dayCardPlace, onAskPlaced = { host.askBottom = it }, onLongPress = { actions.onSelect(null); actions.onEditing(true) })
       } else {
         AppPage(
           index = page,
@@ -266,13 +307,18 @@ fun HomeScreen(
           wipe = wipe,
           editing = editing,
           selected = selected,
-          dragId = drag?.app?.packageName,
+          dragId = drag?.takeIf { !it.armed }?.app?.packageName,
           wobble = wobble,
-          onLongPress = { app ->
+          onLongPress = { app, anchor ->
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            actions.onEditing(true)
-            actions.onSelect(app.packageName)
-            drag = Drag(app).also { it.pointer = host.last }
+            actions.onSelect(null)
+            if (latestEditing) {
+              drag = Drag(app).also { it.pointer = host.last }
+            } else {
+              // Outside editing a held icon opens its menu; the finger moving away from it starts moving the icon instead.
+              actions.onMenu(app, anchor)
+              drag = Drag(app).also { it.armed = true; it.start = host.last; it.pointer = host.last }
+            }
           },
           onEnterEdit = { actions.onSelect(null); actions.onEditing(true) },
           onWidgetHeld = { id ->
@@ -287,12 +333,8 @@ fun HomeScreen(
       PageDots(pagerState, Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp).wiped(wipe))
     }
     if (editing) {
-      val sel = selected?.let { model.entries[it] }
       EditBar(
-        selected = sel,
         selectedWidget = selected?.let { id -> layout.widgets().firstOrNull { it.id == id } },
-        inDock = sel != null && sel.packageName in layout.dock,
-        dockFull = layout.dock.size >= settings.dockSize,
         addable = minis.filter { miniHomeId(it.id) !in layout.placed() },
         widgetOffers = widgetOffers,
         actions = actions,
@@ -300,7 +342,7 @@ fun HomeScreen(
       )
     }
     // The icon being moved follows the finger above everything.
-    drag?.let { d ->
+    drag?.takeIf { !it.armed }?.let { d ->
       val half = with(density) { (settings.iconSizeDp.dp / 2).toPx() }
       Box(Modifier.offset { IntOffset((d.pointer.x - half).roundToInt(), (d.pointer.y - half).roundToInt()) }.graphicsLayer { scaleX = 1.12f; scaleY = 1.12f }) {
         AppIconImage(d.app, Modifier, settings.iconSizeDp.dp)
@@ -311,6 +353,9 @@ fun HomeScreen(
 
 /** An icon being moved: what it is, where the finger is (from the top left of the home) and which place of which page it would take. */
 private class Drag(val app: AppEntry) {
+  /** Held but not moved yet, with the menu open: it becomes a move once the finger leaves the icon. */
+  var armed by mutableStateOf(false)
+  var start = Offset.Zero
   var pointer by mutableStateOf(Offset.Zero)
   var page by mutableIntStateOf(-1)
   var index by mutableIntStateOf(0)
@@ -322,6 +367,8 @@ private class DragHost {
   var rootPos = Offset.Zero
   var rootWidth = 0f
   var last = Offset.Zero
+  /** The bottom of Today's Ask tray, in the root's coordinates: a swipe up below it pulls the drawer. */
+  var askBottom = Float.MAX_VALUE
   val bounds = HashMap<Int, GridBounds>()
 }
 
@@ -335,23 +382,25 @@ internal fun Modifier.wiped(wipe: ScreenWipe): Modifier = graphicsLayer { alpha 
 @Composable
 private fun TodayPage(
   wipe: ScreenWipe,
+  scroll: ScrollState,
   onAsk: () -> Unit,
   onScenarios: () -> Unit,
   onConversations: () -> Unit,
   onAgents: () -> Unit,
   dayCard: (@Composable (Modifier) -> Unit)?,
   dayCardPlace: DayCardPlace,
+  onAskPlaced: (Float) -> Unit,
   onLongPress: () -> Unit,
 ) {
   Column(
-    Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onLongPress = { onLongPress() }) }.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+    Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onLongPress = { onLongPress() }) }.verticalScroll(scroll).padding(horizontal = 24.dp),
     verticalArrangement = Arrangement.spacedBy(20.dp),
   ) {
     Greeting(Modifier.padding(top = 24.dp).wiped(wipe))
     // The day card is asked for apart from everything else here: the bar and the links do not wait for it.
     if (dayCardPlace == DayCardPlace.UnderGreeting) dayCard?.invoke(Modifier.wiped(wipe))
     // The conversation grows out of this box and folds back into it.
-    AskTray(Modifier.sharedAskBar().askBarOrigin(26.dp), onClick = onAsk)
+    AskTray(Modifier.sharedAskBar().askBarOrigin(26.dp).onGloballyPositioned { onAskPlaced(it.boundsInRoot().bottom) }, onClick = onAsk)
     if (dayCardPlace == DayCardPlace.UnderAsk) dayCard?.invoke(Modifier.wiped(wipe))
     // The scenarios of the contract can be walked through from here.
     Row(Modifier.wiped(wipe), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -377,7 +426,7 @@ private fun AppPage(
   selected: String?,
   dragId: String?,
   wobble: State<Float>?,
-  onLongPress: (AppEntry) -> Unit,
+  onLongPress: (AppEntry, Rect) -> Unit,
   onEnterEdit: () -> Unit,
   onWidgetHeld: (String) -> Unit,
 ) {
@@ -401,7 +450,7 @@ private fun AppPage(
       val cell = cells.getOrNull(i) ?: return@forEachIndexed
       key(thing.id) {
         when (thing) {
-          is PageThing.Icon -> AppCell(thing.app, cell, cellW, rowH, env, editing, selected == thing.id, dragId == thing.id, wobble, onLongPress)
+          is PageThing.Icon -> AppCell(thing.app, cell, cellW, rowH, env, editing, dragId == thing.id, wobble, onLongPress)
           is PageThing.Hosted -> HostedWidgetCell(thing.widget, cell, cellW, rowH, editing, selected == thing.id, env.settings.reflowMillis, onSelect = { env.actions.onSelect(thing.id) }, onHeld = { onWidgetHeld(thing.id) })
         }
       }
@@ -418,10 +467,9 @@ private fun AppCell(
   rowH: Dp,
   env: PageEnv,
   editing: Boolean,
-  selected: Boolean,
   dragged: Boolean,
   wobble: State<Float>?,
-  onLongPress: (AppEntry) -> Unit,
+  onLongPress: (AppEntry, Rect) -> Unit,
 ) {
   val settings = env.settings
   val motion = LocalMotion.current
@@ -430,13 +478,16 @@ private fun AppCell(
   val offset by animateIntOffsetAsState(target, motion.tweenOrSnap(settings.reflowMillis, easing = MedraEase), label = "slot")
   val seed = remember(app.packageName) { wobbleSeed(app.packageName) }
   val tone = MaterialTheme.colorScheme.onSurface
-  // Not moving, an icon sits on a tone while editing, a little stronger when it is the chosen one; moving, it is a bare place.
-  val toneAlpha by animateFloatAsState(if (selected) 0.12f else if (editing && wobble == null) 0.05f else 0f, motion.tweenOrSnap(motion.pressMillis, easing = MedraEase), label = "edit tone")
+  // While editing every icon sits on a calm tone, so the home reads as something that can be changed.
+  val toneAlpha by animateFloatAsState(if (editing) settings.editToneAlpha else 0f, motion.tweenOrSnap(motion.pressMillis, easing = MedraEase), label = "edit tone")
   val earlier = stringResource(R.string.move_earlier)
   val later = stringResource(R.string.move_later)
   val remove = stringResource(R.string.remove_from_home)
   val opens = stringResource(R.string.open_app, app.label)
-  val editLabel = stringResource(R.string.edit_home)
+  val menuLabel = stringResource(R.string.app_menu, app.label)
+  val removeLabel = stringResource(R.string.remove_app_from_home, app.label)
+  // Where the icon is, for its menu to open at it. Not state: nothing is drawn from it.
+  val box = remember { RectBox() }
   // A Medra app's page grows out of its icon.
   val origin = app.mini?.let { Modifier.opensFrom(appOriginKey(it.app), 20.dp) } ?: Modifier
   Box(
@@ -459,11 +510,12 @@ private fun AppCell(
           rotationZ = if (phase != null) wobbleAngle(phase, seed, settings.wobbleDegrees) else 0f
         }
           .drawBehind { if (toneAlpha > 0f) drawRoundRect(tone.copy(alpha = toneAlpha), cornerRadius = CornerRadius(20.dp.toPx())) }
+          .onGloballyPositioned { box.rect = it.boundsInRoot() }
           .combinedClickable(
-            onClickLabel = if (editing) null else opens,
-            onClick = { if (editing) env.actions.onSelect(app.packageName) else env.actions.onOpen(app) },
-            onLongClickLabel = editLabel,
-            onLongClick = { onLongPress(app) },
+            onClickLabel = if (editing) menuLabel else opens,
+            onClick = { if (editing) env.actions.onMenu(app, box.rect) else env.actions.onOpen(app) },
+            onLongClickLabel = menuLabel,
+            onLongClick = { onLongPress(app, box.rect) },
           )
           .padding(top = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -472,7 +524,28 @@ private fun AppCell(
         // A long name fades at its end instead of ending in dots.
         FadingText(app.label, Modifier.padding(top = 6.dp), MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
       }
+      if (editing) {
+        // Its centre sits on the icon's top left corner.
+        RemoveBadge(removeLabel, Modifier.offset(x = -(settings.iconSizeDp.dp / 2) + 2.dp, y = (-14).dp)) { env.actions.onRemove(app.packageName) }
+      }
     }
+  }
+}
+
+/** A box on screen kept for later, outside of composition state. */
+internal class RectBox {
+  var rect = Rect.Zero
+}
+
+/** The small "-" on an icon while editing: it takes the app off the home (it stays installed, and in the drawer). */
+@Composable
+private fun RemoveBadge(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  Box(modifier.size(44.dp).clip(CircleShape).pressTone(CircleShape, onClick = onClick).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+    Box(
+      Modifier.size(22.dp).background(colors.surfaceContainerHighest, CircleShape).border(1.dp, colors.outlineVariant, CircleShape),
+      contentAlignment = Alignment.Center,
+    ) { lucide("minus")?.let { Icon(it, null, Modifier.size(14.dp), tint = colors.onSurface) } }
   }
 }
 
@@ -492,13 +565,13 @@ private fun PageDots(state: PagerState, modifier: Modifier = Modifier) {
 @Composable
 private fun tweenSoft() = LocalMotion.current.tweenOrSnap<Float>(LocalMotion.current.pressMillis * 2, easing = MedraEase)
 
-/** What can be done to the chosen app while the home is being edited, and the way out of editing. */
+/**
+ * The top of the home while it is edited: what to do (or, with a widget chosen, what can be done to it), the + that puts a
+ * Medra app or a widget on the home, and Done.
+ */
 @Composable
 private fun EditBar(
-  selected: AppEntry?,
   selectedWidget: HomeItem.Widget?,
-  inDock: Boolean,
-  dockFull: Boolean,
   addable: List<MedraApp>,
   widgetOffers: List<WidgetOffer>,
   actions: HomeActions,
@@ -508,7 +581,7 @@ private fun EditBar(
   Row(
     modifier.fillMaxWidth().semantics { isTraversalGroup = true; traversalIndex = -1f },
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(4.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     if (selectedWidget != null) {
       // A widget is not moved by hand yet: it steps earlier or later in the order, and comes off the home.
@@ -518,7 +591,7 @@ private fun EditBar(
         BarIcon("arrow-left", stringResource(R.string.move_earlier)) { actions.onShift(id, -1) }
         BarIcon("arrow-right", stringResource(R.string.move_later)) { actions.onShift(id, 1) }
       }
-    } else if (selected == null) {
+    } else {
       Text(stringResource(R.string.edit_hint), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
       // The Medra apps that are not on the home yet, and the widgets, can be put there from here, like an app from the drawer.
       val items = addable.map { app -> MenuItem(app.name, app.icon) { actions.onAddMini(app) } } + widgetOffers.map { offer -> MenuItem(offer.label, offer.icon) { offer.onPick() } }
@@ -530,27 +603,16 @@ private fun EditBar(
           }
         }
       }
-    } else {
-      val id = selected.packageName
-      Row(Modifier.weight(1f).background(colors.surfaceVariant, RoundedCornerShape(26.dp)).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        BarIcon("circle-minus", stringResource(R.string.remove_from_home)) { actions.onRemove(id) }
-        // A Medra app is not a package: it has no system info page, nothing to uninstall, and the dock holds packages only.
-        if (selected.mini == null) {
-          if (inDock) BarIcon("layout-grid", stringResource(R.string.take_out_of_dock)) { actions.onFromDock(id) }
-          else if (!dockFull) BarIcon("dock", stringResource(R.string.put_in_dock)) { actions.onToDock(id) }
-          BarIcon("info", stringResource(R.string.app_info)) { actions.onInfo(selected) }
-          BarIcon("trash-2", stringResource(R.string.uninstall)) { actions.onUninstall(selected) }
-        }
-      }
     }
     val done = stringResource(R.string.done)
+    // The fill tone: the strongest tone on the screen, for the one way out.
     Row(
-      Modifier.background(colors.onSurface, RoundedCornerShape(26.dp)).pressTone(RoundedCornerShape(26.dp)) { actions.onEditing(false) }.padding(horizontal = 16.dp, vertical = 12.dp),
+      Modifier.heightIn(min = 48.dp).background(colors.onSurface, RoundedCornerShape(26.dp)).pressTone(RoundedCornerShape(26.dp)) { actions.onEditing(false) }.padding(horizontal = 18.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-      lucide("check")?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.background) }
-      Text(done, style = MaterialTheme.typography.labelLarge, color = colors.background)
+      lucide("check")?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.surface) }
+      Text(done, style = MaterialTheme.typography.labelLarge, color = colors.surface)
     }
   }
 }
@@ -604,10 +666,16 @@ internal fun Context.showInfo(app: AppEntry) {
   runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
-/** Asks the system to uninstall the app, which asks the person once more. */
-internal fun Context.uninstall(app: AppEntry) {
-  runCatching { startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-}
+/**
+ * What asks the system to uninstall the app, which asks the person once more and answers with how it went. It needs
+ * REQUEST_DELETE_PACKAGES in the manifest: without it the system's uninstaller closes at once and does nothing.
+ */
+@Suppress("DEPRECATION") // ACTION_UNINSTALL_PACKAGE is the one that answers; PackageInstaller.uninstall needs a receiver for the same.
+internal fun uninstallIntent(app: AppEntry): Intent =
+  Intent(Intent.ACTION_UNINSTALL_PACKAGE, Uri.parse("package:${app.packageName}")).putExtra(Intent.EXTRA_RETURN_RESULT, true)
+
+/** Whether a package is still on the phone, after the uninstaller has answered. */
+internal fun Context.isInstalled(pkg: String): Boolean = runCatching { packageManager.getPackageInfo(pkg, 0) }.isSuccess
 
 /** How much of the home's own content shows when [shown] of it is (1 whole): it never goes, it only dims to [floor] while a screen covers it. */
 internal fun homeAlpha(shown: Float, floor: Float = 0.55f): Float = floor + (1f - floor) * shown.coerceIn(0f, 1f)

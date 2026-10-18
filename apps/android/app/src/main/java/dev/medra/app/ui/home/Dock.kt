@@ -16,7 +16,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -32,7 +35,7 @@ import dev.medra.app.ui.render.lucide
 /**
  * The apps kept at the bottom of the screen. They step aside, one after another, while the person talks to the assistant.
  * [onAllApps], when there is one, adds the button that opens the drawer as the last of the row (when Medra's own bar holds that
- * button, the dock does not). While the home is edited the icons tilt like the ones on the pages, and one can be chosen.
+ * button, the dock does not). Touching and holding an icon, or tapping it while the home is edited, opens its menu at it.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -43,11 +46,9 @@ fun Dock(
   settings: HomeSettings,
   modifier: Modifier = Modifier,
   editing: Boolean = false,
-  selected: String? = null,
   wobble: State<Float>? = null,
   onOpen: (AppEntry) -> Unit = {},
-  onSelect: (String) -> Unit = {},
-  onEdit: () -> Unit = {},
+  onMenu: (AppEntry, Rect) -> Unit = { _, _ -> },
   onAllApps: (() -> Unit)? = null,
 ) {
   val extra = if (onAllApps != null) 1 else 0
@@ -57,16 +58,19 @@ fun Dock(
     if (i < apps.size) {
       val app = apps[i]
       val seed = remember(app.packageName) { wobbleSeed(app.packageName) }
-      val chosen = selected == app.packageName
+      val box = remember { RectBox() }
+      val menu = stringResource(R.string.app_menu, app.label)
       Box(
         Modifier.padding(vertical = 8.dp).graphicsLayer {
           val phase = wobble?.value
           rotationZ = if (phase != null) wobbleAngle(phase, seed, settings.wobbleDegrees) else 0f
         }
-          .drawBehind { if (chosen) drawRoundRect(tone.copy(alpha = 0.12f), cornerRadius = CornerRadius(20.dp.toPx())) }
+          .drawBehind { if (editing) drawRoundRect(tone.copy(alpha = settings.editToneAlpha), cornerRadius = CornerRadius(20.dp.toPx())) }
+          .onGloballyPositioned { box.rect = it.boundsInRoot() }
           .combinedClickable(
-            onClick = { if (editing) onSelect(app.packageName) else onOpen(app) },
-            onLongClick = onEdit,
+            onClick = { if (editing) onMenu(app, box.rect) else onOpen(app) },
+            onLongClickLabel = menu,
+            onLongClick = { onMenu(app, box.rect) },
           )
           .semantics { contentDescription = app.label }
           .padding(4.dp),

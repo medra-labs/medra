@@ -28,10 +28,12 @@ data class HomeSettings(
   /** How long the other icons take to make room for the one being moved. */
   val reflowMillis: Int = 220,
   /** Edit mode: how far an icon tilts each way, and how long one tilt takes. Off (0) or with less motion, icons take a tone instead. */
-  val wobbleDegrees: Float = 1.6f,
+  val wobbleDegrees: Float = 0f,
   val wobbleMillis: Int = 240,
-  /** The drawer: how far down the person has to pull, in dp, before it closes. */
-  val drawerDismissDp: Int = 96,
+  /** Edit mode: how strong the tone under each icon is (0 to 1 of the ink), so the person sees the home can be changed. */
+  val editToneAlpha: Float = 0.07f,
+  /** The drawer of all apps, a sheet that comes up from the bottom. */
+  val drawer: DrawerSettings = DrawerSettings(),
   /** The system's own navigation bar is replaced by Medra's while Medra is in front. */
   val bar: BarSettings = BarSettings(),
   /** Widgets, on this home and on any other launcher. */
@@ -40,6 +42,26 @@ data class HomeSettings(
   /** How many apps one page holds. */
   val pageCapacity: Int get() = appColumns.coerceAtLeast(1) * pageRows.coerceAtLeast(1)
 }
+
+/**
+ * The drawer of all apps: a sheet that follows the finger up from the home and settles open or closed on Medra's curve.
+ * Let go past [openFraction] of the way (or flicked faster than [flingDpPerSecond]) it goes where the finger was going.
+ */
+data class DrawerSettings(
+  /** How far the sheet has to be pulled, as a share of its height, to stay where the finger took it. */
+  val openFraction: Float = 0.3f,
+  /** A flick faster than this, in dp per second, settles the sheet the way it went whatever the distance. */
+  val flingDpPerSecond: Int = 700,
+  /** How long a whole opening and a whole closing take when nothing is pushing them. */
+  val openMillis: Int = 420,
+  val closeMillis: Int = 300,
+  /** The quickest a settle after a flick may be, so a fast flick still reads as movement. */
+  val minSettleMillis: Int = 140,
+  /** How far, in dp, a finger has to travel up before the home hands the gesture to the drawer. */
+  val pullSlopDp: Int = 12,
+  /** How dark the home goes under a fully open drawer (0 to 1). */
+  val scrim: Float = 0.32f,
+)
 
 /** The buttons Medra's own bottom bar can hold. */
 enum class BarButton { Back, Home, AllApps }
