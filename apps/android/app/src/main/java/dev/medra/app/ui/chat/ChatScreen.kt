@@ -63,7 +63,6 @@ import dev.medra.app.ui.render.PieceView
 import dev.medra.app.ui.render.ProvideSay
 import dev.medra.app.ui.render.ProvideTap
 import dev.medra.app.ui.render.lucide
-import dev.medra.app.ui.motion.Flight
 import dev.medra.app.ui.motion.LocalMotion
 import dev.medra.app.ui.motion.ShimmerText
 import dev.medra.app.ui.motion.Stagger
@@ -81,16 +80,11 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
   val motion = LocalMotion.current
   val settings = LocalChatSettings.current
   val activity = auroraActivity(turns)
-  // The message that is travelling from the bar, and the two places the flight is measured against.
-  var flight by remember { mutableStateOf<Flight?>(null) }
-  var landing by remember { mutableStateOf<LayoutCoordinates?>(null) }
-  var root by remember { mutableStateOf(Offset.Zero) }
-  val origin = bubbleOrigin(Offset.Zero)
   BackHandler { onExit() }
   // A new answer opens at its first line, with the person's message just above it.
   LaunchedEffect(turns.size) { if (turns.isNotEmpty()) list.animateScrollToItem(turns.lastIndex) }
   // The keyboard pushes the bar up: with edge-to-edge the window no longer resizes for it.
-  Box(modifier.fillMaxSize().onGloballyPositioned { root = it.positionInWindow() }) {
+  Box(modifier.fillMaxSize()) {
     // The violet light is only behind an agent at work, and holds still when it is done.
     Aurora(auroraLevel(activity, settings), auroraPace(activity), settings.auroraDriftMillis, settings.auroraFadeMillis)
     Column(Modifier.fillMaxSize()) {
@@ -105,8 +99,7 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
           val stagger = remember { Stagger(motion.staggerMillis) }
           Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-              // While the message travels the bubble holds its place, unseen, and the flying one lands on it.
-              SentBubble(turn.said, Modifier.graphicsLayer { alpha = if (flight?.index == i) 0f else 1f }.onGloballyPositioned { if (flight?.index == i) landing = it })
+              SentBubble(turn.said)
             }
             // What the answer did on the way sits in one line above its words.
             StepsCompartment(turn.steps)
@@ -128,18 +121,11 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
       }
       Composer(
         working = turns.any { it.working },
-        onSend = { message, at ->
-          val index = turns.size
-          val taken = viewModel.send(message)
-          // With less motion asked for there is no flight: the bubble is simply in the thread.
-          if (taken && !motion.reduced) { landing = null; flight = Flight(index, at - origin, message) }
-          taken
-        },
+        onSend = viewModel::send,
         onStop = viewModel::stop,
         modifier = Modifier.sharedAskBar().padding(horizontal = 20.dp, vertical = 12.dp),
       )
     }
-    flight?.let { FlyingBubble(it, { landing }, { root }, { flight = null }) }
   }
 }
 

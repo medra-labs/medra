@@ -27,10 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
@@ -47,16 +44,15 @@ import dev.medra.app.ui.render.lucide
  * send. What was typed stays in the bar through the answer.
  */
 @Composable
-fun Composer(working: Boolean, onSend: (String, Offset) -> Boolean, onStop: () -> Unit, modifier: Modifier = Modifier) {
+fun Composer(working: Boolean, onSend: (String) -> Boolean, onStop: () -> Unit, modifier: Modifier = Modifier) {
   var text by rememberSaveable { mutableStateOf("") }
   // Where the typed text is, so a message can start its flight from there.
-  var textAt by remember { mutableStateOf(Offset.Zero) }
   // What the person wrote stays in the bar until it is taken.
-  val send = { if (onSend(text.trim(), textAt)) text = "" }
+  val send = { if (onSend(text.trim())) text = "" }
   val colors = MaterialTheme.colorScheme
   val strength by animateFloatAsState(if (working || text.isNotBlank()) 1f else LocalChatSettings.current.idleSend, LocalMotion.current.press(), label = "send")
   Row(modifier.fillMaxWidth().heightIn(min = 52.dp).background(colors.surfaceVariant, RoundedCornerShape(26.dp)).padding(start = 20.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.weight(1f).padding(vertical = 12.dp).onGloballyPositioned { textAt = it.positionInWindow() }) {
+    Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
       if (text.isEmpty()) Text(stringResource(R.string.ask), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
       BasicTextField(
         text,

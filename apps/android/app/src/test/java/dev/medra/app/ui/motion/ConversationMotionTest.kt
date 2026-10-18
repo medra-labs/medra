@@ -73,12 +73,4 @@ class ConversationMotionTest {
     assertEquals(-40f to 0f, shimmerBand(0f, 100f, 0.4f))
     assertEquals(100f to 140f, shimmerBand(1f, 100f, 0.4f))
   }
-
-  @Test fun aMessageTravelsFromTheBarToItsBubble() {
-    val from = Offset(20f, 800f)
-    val to = Offset(120f, 100f)
-    assertEquals(from, travelled(from, to, 0f))
-    assertEquals(to, travelled(from, to, 1f))
-    assertEquals(Offset(70f, 450f), travelled(from, to, 0.5f))
-  }
 }
