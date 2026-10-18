@@ -24,6 +24,14 @@
     {
       "tool": "weather_forecast",
       "permission": "allow"
+    },
+    {
+      "tool": "web_search",
+      "permission": "allow"
+    },
+    {
+      "tool": "image_search",
+      "permission": "allow"
     }
   ]
 }

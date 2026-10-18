@@ -168,10 +168,11 @@ async def test_a_tool_that_asks_does_not_run_without_the_person():
     assert provider.asked == [] and "needs the person's approval" in model.calls[1][-1]["content"]
 
 
-def test_the_general_agent_has_the_tools_but_no_grant_and_the_switch_removes_them():
+def test_the_general_agent_has_the_tools_with_a_grant_and_the_switch_removes_them():
     from medra.harness.agents import load_templates
 
     general = load_templates()["general"]
     assert {"web_search", "image_search"} <= set(general.tools)
-    assert not [g for g in general.grants if g.tool in ("web_search", "image_search")]
+    # The person decided (2026-10-18) that looking up pictures and the web does not ask each time.
+    assert {g.tool for g in general.grants if g.permission == "allow"} >= {"web_search", "image_search"}
     assert "web_search" in build_tools(Settings()) and "web_search" not in build_tools(Settings(web_enabled=False))
