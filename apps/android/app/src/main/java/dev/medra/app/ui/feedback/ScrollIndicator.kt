@@ -127,7 +127,7 @@ internal fun Modifier.scrollIndicator(source: IndicatorSource): Modifier = compo
       shown = false
     }
   }
-  LaunchedEffect(source) {
+  LaunchedEffect(source.state) {
     source.interactions.interactions.collect { event: Interaction ->
       when (event) {
         is DragInteraction.Start, is PressInteraction.Press -> { touching = true; lastTouch = SystemClock.uptimeMillis() }
@@ -136,13 +136,13 @@ internal fun Modifier.scrollIndicator(source: IndicatorSource): Modifier = compo
     }
   }
   // A scroll the person makes shows the line; one the page makes on its own moves it unseen.
-  LaunchedEffect(source) {
+  LaunchedEffect(source.state) {
     snapshotFlow { source.progress() }.collect {
       if (scrolledByHand(SystemClock.uptimeMillis(), lastTouch, look.indicatorHandsMillis, touching)) showFor(look.indicatorLingerMillis)
     }
   }
   // It flashes when there first is more to see, so the person knows.
-  LaunchedEffect(source) {
+  LaunchedEffect(source.state) {
     snapshotFlow { source.scrollable() }.collect { if (it) showFor(look.indicatorFlashMillis) }
   }
   val visible by animateFloatAsState(if (source.scrollable() && (shown || dragging)) 1f else 0f, tween(if (reduced) 0 else look.indicatorFadeMillis, easing = EaseSoft), label = "indicator")
@@ -155,7 +155,7 @@ internal fun Modifier.scrollIndicator(source: IndicatorSource): Modifier = compo
   val widest = with(density) { look.indicatorGrabbedWidth.toPx() }
   val reach = with(density) { 28.dp.toPx() }
 
-  pointerInput(source) {
+  pointerInput(source.state) {
     awaitEachGesture {
       val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
       val track = indicatorTrack(size.height.toFloat(), inset)

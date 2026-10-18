@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -37,7 +38,8 @@ import kotlinx.coroutines.launch
 
 /** One item on its way in, in place or out. */
 private class Row<T>(val key: Any, item: T, enterFrom: Float) {
-  var item by mutableStateOf(item)
+  /** The item as it was last seen: what a row that is leaving keeps showing. */
+  var item = item
   var leaving by mutableStateOf(false)
   val enter = Animatable(enterFrom)
   val fade = Animatable(1f)
@@ -101,9 +103,11 @@ fun <T> AnimatedList(
     state.rows.forEachIndexed { i, row -> scope.launch { arrive(row, timing.waveDelay(i), timing) } }
   }
   val keys = items.map(key)
+  // What each row shows is the item as it is now; a row that is leaving keeps the last one it had.
+  val latest = items.associateBy(key)
+  SideEffect { state.rows.forEach { row -> latest[row.key]?.let { row.item = it } } }
   LaunchedEffect(keys) {
     val wanted = items.associateBy(key)
-    state.rows.forEach { row -> wanted[row.key]?.let { row.item = it } }
     val shown = state.rows.map { it.key }
     val live = state.rows.filter { !it.leaving }.map { it.key }
     val removed = state.rows.filter { !it.leaving && it.key !in wanted }
@@ -117,7 +121,10 @@ fun <T> AnimatedList(
     val merged = mergeKeys(shown, keys).map { k -> byKey[k] ?: Row(k, wanted.getValue(k), if (animate) 0f else 1f) }
     // A leaver keeps its room, so the others only move once it is gone, or when something comes in or is reordered.
     val moves = animate && (added.isNotEmpty() || shuffled)
-    if (moves) state.begin()
+    if (moves) {
+      state.begin()
+      state.clock.snapTo(0f)
+    }
     state.rows = if (animate) merged else merged.filter { !it.leaving && it.key in wanted }
     if (!animate) return@LaunchedEffect
 
@@ -131,7 +138,6 @@ fun <T> AnimatedList(
     }
     if (moves) {
       val total = timing.choreographyMillis()
-      state.clock.snapTo(0f)
       state.clock.animateTo(total.toFloat(), tween(total, easing = LinearEasing))
     }
   }
@@ -154,7 +160,7 @@ fun <T> AnimatedList(
     val gap = spacing
     Layout(
       content = {
-        state.rows.forEach { row -> key(row.key) { Box(Modifier.layoutId(row.key)) { content(row.item) } } }
+        state.rows.forEach { row -> key(row.key) { Box(Modifier.layoutId(row.key)) { content(latest[row.key] ?: row.item) } } }
       },
     ) { measurables, constraints ->
       val free = Constraints(constraints.minWidth, constraints.maxWidth, 0, Constraints.Infinity)
@@ -220,11 +226,14 @@ private suspend fun <T> arrive(row: Row<T>, delayMillis: Int, timing: ListTiming
 private suspend fun <T> leave(row: Row<T>, collapse: Boolean, timing: ListTiming, state: ListState<T>) {
   row.fade.animateTo(0f, tween(timing.leaveMillis, easing = LinearEasing))
   if (collapse) row.fold.animateTo(0f, tween(timing.foldMillis, easing = MedraEase))
-  else state.begin()
+  else {
+    // Everything below moves up at once: where it was is taken before the room goes, and the clock restarts with it.
+    state.begin()
+    state.clock.snapTo(0f)
+  }
   state.rows = state.rows.filter { it !== row }
   if (!collapse) {
     val total = timing.choreographyMillis()
-    state.clock.snapTo(0f)
     state.clock.animateTo(total.toFloat(), tween(total, easing = LinearEasing))
   }
 }
