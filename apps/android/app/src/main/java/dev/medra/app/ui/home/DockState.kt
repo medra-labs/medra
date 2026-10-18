@@ -26,3 +26,6 @@ fun splitDock(apps: List<AppEntry>, size: Int): Pair<List<AppEntry>, List<AppEnt
   val n = size.coerceIn(0, apps.size)
   return apps.take(n) to apps.drop(n)
 }
+
+/** The height the screens get: what the window has left once the dock, as tall as it is right now, has taken its part. */
+fun screensHeight(total: Int, dock: Int): Int = (total - dock).coerceAtLeast(0)

@@ -20,12 +20,39 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
 import dev.medra.app.R
+import android.app.Activity
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import dev.medra.app.settings.BarButton
+import dev.medra.app.ui.home.AppDrawer
+import dev.medra.app.ui.home.DrawerActions
+import dev.medra.app.ui.home.HomeActions
+import dev.medra.app.ui.home.HomeLayout
+import dev.medra.app.ui.home.HomeModel
+import dev.medra.app.ui.home.JsonHomeStore
+import dev.medra.app.ui.home.MedraBar
+import dev.medra.app.ui.home.open
+import dev.medra.app.ui.home.rememberWobble
+import dev.medra.app.ui.home.showInfo
+import dev.medra.app.ui.home.uninstall
+import dev.medra.app.ui.motion.OpenInPlace
+import dev.medra.app.ui.motion.OpenOrigins
+import dev.medra.app.ui.motion.ProvideOrigins
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +60,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -71,8 +99,8 @@ import dev.medra.app.ui.home.HomeViewModel
 import dev.medra.app.ui.home.Place
 import dev.medra.app.ui.home.dockModeFor
 import dev.medra.app.ui.home.hasHandle
+import dev.medra.app.ui.home.screensHeight
 import dev.medra.app.ui.home.isOpen
-import dev.medra.app.ui.home.splitDock
 import dev.medra.app.ui.motion.DockHandle
 import dev.medra.app.ui.motion.LocalMotion
 import dev.medra.app.ui.motion.LocalSharedTransitionScope
@@ -142,10 +170,14 @@ fun MainNavigation(open: NavKey? = null) {
   // adb shell am start -n dev.medra.app/.MainActivity --es openui morning
   LaunchedEffect(open) { if (open != null) backStack.add(open) }
 
-  val homeModel: HomeViewModel = viewModel { HomeViewModel(PackageManagerApps(context.applicationContext)) }
+  val homeModel: HomeViewModel = viewModel { HomeViewModel(PackageManagerApps(context.applicationContext), store = JsonHomeStore(context.applicationContext)) }
   val state by homeModel.uiState.collectAsStateWithLifecycle()
+  val editing by homeModel.editing.collectAsStateWithLifecycle()
+  val selected by homeModel.selected.collectAsStateWithLifecycle()
+  val homeSettings = homeModel.settings
+  val barSettings = homeSettings.bar
   // The day card loads on its own, apart from the apps and the dock: nothing on the home waits for it.
-  val dayCardSettings = homeModel.settings.dayCard
+  val dayCardSettings = homeSettings.dayCard
   val dayCardModel: DayCardViewModel = viewModel { DayCardViewModel.create(context.applicationContext, dayCardSettings) }
   val dayCard by dayCardModel.state.collectAsStateWithLifecycle()
   // Saying something from the day card opens the conversation with it already said.
@@ -154,40 +186,95 @@ fun MainNavigation(open: NavKey? = null) {
   }
   val lifecycle = LocalLifecycleOwner.current.lifecycle
   LaunchedEffect(dayCardModel) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { dayCardModel.onShown() } }
-  val (dockApps, gridApps) = splitDock((state as? HomeUiState.Ready)?.apps.orEmpty(), homeModel.settings.dockSize)
+  // What is installed is read again whenever Medra comes to the front, besides when the system says an app came or went.
+  LaunchedEffect(homeModel) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { homeModel.refresh() } }
+  val ready = state as? HomeUiState.Ready
+  val homeLayout = ready?.home ?: HomeModel(HomeLayout(), emptyMap())
+  val dockApps = homeLayout.dock()
+
+  // The drawer of all apps grows out of the button that opens it (the dock's or the bar's) and folds back into it.
+  val origins = remember { OpenOrigins() }
+  var drawerOpen by rememberSaveable { mutableStateOf(false) }
+  val openDrawer = { origins.tap("drawer"); drawerOpen = true }
+
+  // The system's navigation bar is Medra's to replace only while Medra is in front: it goes when the window is up and comes
+  // back when it is left. A swipe from the edge still shows the system's for a moment.
+  val view = LocalView.current
+  val barOn = barSettings.enabled && barSettings.buttons.isNotEmpty()
+  DisposableEffect(barOn, view) {
+    val controller = WindowCompat.getInsetsController((view.context as Activity).window, view)
+    if (barOn) {
+      controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+      controller.hide(WindowInsetsCompat.Type.navigationBars())
+    }
+    onDispose { controller.show(WindowInsetsCompat.Type.navigationBars()) }
+  }
+  // The system shows its bars again after some things (a dialog, coming back to the app): they are sent away again.
+  LaunchedEffect(barOn, view) {
+    if (!barOn) return@LaunchedEffect
+    lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+      WindowCompat.getInsetsController((view.context as Activity).window, view).hide(WindowInsetsCompat.Type.navigationBars())
+    }
+  }
 
   // The dock folds away in a conversation; the handle brings it back until the person moves on.
-  val mode = if (dockApps.isEmpty()) DockMode.Gone else dockModeFor(backStack.lastOrNull().place(), homeModel.settings.hideDockInConversation)
+  val mode = if (dockApps.isEmpty() && barSettings.buttons.contains(BarButton.AllApps).not()) DockMode.Gone else dockModeFor(backStack.lastOrNull().place(), homeSettings.hideDockInConversation)
   var peeking by remember { mutableStateOf(false) }
   LaunchedEffect(backStack.size, mode) { peeking = false }
   val dockOpen = mode.isOpen(peeking)
   val fold = rememberDockFold(dockOpen)
+  val wobble = rememberWobble(homeSettings, editing)
+  // Leaving the home ends the editing: the screens above it are not part of it.
+  LaunchedEffect(backStack.size) { if (backStack.size > 1) homeModel.setEditing(false) }
 
   val density = LocalDensity.current
   val insetBottom = WindowInsets.safeDrawing.getBottom(density)
+  val keyboardUp = WindowInsets.ime.getBottom(density) > 0
   var reserved by remember { mutableIntStateOf(0) }
+  val barShown = barOn && !(keyboardUp && barSettings.hideWithKeyboard)
+  val barFraction by animateFloatAsState(if (barShown) 1f else 0f, tween(look.pageOutMillis.coerceAtLeast(1)), label = "bar")
+  val barHeightPx = with(density) { barSettings.heightDp.dp.roundToPx() }
+  val dockHasAllApps = !(barOn && BarButton.AllApps in barSettings.buttons)
+  val actions = remember(homeModel, context) {
+    HomeActions(
+      onOpen = { context.open(it) },
+      onEditing = homeModel::setEditing,
+      onSelect = homeModel::select,
+      onMove = homeModel::move,
+      onShift = homeModel::shift,
+      onRemove = homeModel::removeFromHome,
+      onToDock = homeModel::toDock,
+      onFromDock = homeModel::fromDock,
+      onInfo = { context.showInfo(it) },
+      onUninstall = { context.uninstall(it) },
+    )
+  }
+  val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+  val canGoBack = backStack.size > 1 || drawerOpen || editing
 
   CompositionLocalProvider(LocalAskBarOrigin provides askOrigin, LocalToasts provides toasts) {
+  ProvideOrigins(origins) {
   Box(Modifier.fillMaxSize()) {
-    // The dock sits under the screens. Its height, bottom inset included, is taken out of theirs and out of their inset padding.
-    Column(
-      Modifier.align(Alignment.BottomCenter).fillMaxWidth().layout { measurable, constraints ->
-        val placeable = measurable.measure(constraints)
-        val h = (placeable.height * fold.value).roundToInt()
-        reserved = h
-        layout(placeable.width, h) { placeable.place(0, 0) }
-      },
-    ) {
-      Dock(dockApps, open = dockOpen, fold = fold)
-      Box(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing))
-    }
-    SharedTransitionLayout(
-      Modifier.fillMaxSize().consumeWindowInsets(ReservedBottom { reserved }).layout { measurable, constraints ->
-        val h = (constraints.maxHeight - reserved).coerceAtLeast(0)
-        val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
-        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-      },
-    ) {
+    // The dock and the screens above it are laid out together, in one measure pass: the screens get what the dock leaves, so a
+    // dock that is still folding out never leaves them a stale height (a row of the grid under the dock, drawn over its apps).
+    Layout(
+      modifier = Modifier.fillMaxSize(),
+      content = {
+        // The dock sits under the screens. Its height, bottom inset included, is taken out of theirs and out of their inset padding.
+        Column(
+          Modifier.fillMaxWidth().layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints)
+            layout(placeable.width, (placeable.height * fold.value).roundToInt()) { placeable.place(0, 0) }
+          },
+        ) {
+          Dock(
+            dockApps, open = dockOpen, fold = fold, settings = homeSettings, editing = editing, selected = selected, wobble = wobble,
+            onOpen = { context.open(it) }, onSelect = homeModel::select, onEdit = { homeModel.setEditing(true) },
+            onAllApps = if (dockHasAllApps) openDrawer else null,
+          )
+          Box(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing))
+        }
+        SharedTransitionLayout(Modifier.fillMaxSize().consumeWindowInsets(ReservedBottom { reserved })) {
       CompositionLocalProvider(LocalSharedTransitionScope provides this) {
         // The conversation grows out of the home's bar (ChatMorph) and folds back into it: the screens themselves do not fade,
         // their own content and the box do the moving. Every other change is a page change (PageTransition): the old
@@ -211,7 +298,10 @@ fun MainNavigation(open: NavKey? = null) {
           entryProvider =
             entryProvider {
               entry<Home>(metadata = mapOf(TravelMetadata to TravelHome)) {
-                HomeScreen(apps = gridApps, columns = homeModel.settings.appColumns, onAsk = { askOrigin.armed = true; backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) }, onAgents = { backStack.add(Agents) }, onScenarios = { backStack.add(Scenarios) }, modifier = Modifier.safeDrawingPadding(), dayCardPlace = dayCardSettings.place, dayCard = { each ->
+                HomeScreen(
+                  model = homeLayout, editing = editing, selected = selected, settings = homeSettings, actions = actions, revealPage = homeModel.revealPage, wobble = wobble,
+                  onAsk = { askOrigin.armed = true; backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) }, onAgents = { backStack.add(Agents) }, onScenarios = { backStack.add(Scenarios) },
+                  modifier = Modifier.safeDrawingPadding(), dayCardPlace = dayCardSettings.place, dayCard = { each ->
                   val ask = stringResource(R.string.day_card_ask_message)
                   DayCardSection(dayCard, dayCardSettings, onRefresh = dayCardModel::refresh, onAsk = { dayCardModel.say(ask) }, onSay = { dayCardModel.say(it) }, onPress = dayCardModel::press, onArrived = dayCardModel::arrived, modifier = each)
                 })
@@ -231,16 +321,65 @@ fun MainNavigation(open: NavKey? = null) {
         )
       }
     }
+        // Medra's own bar sits at the very bottom, under the dock; it hides while the keyboard is up.
+        if (barOn) {
+          MedraBar(
+            barSettings, canGoBack = canGoBack,
+            onBack = { dispatcher?.onBackPressed() },
+            onHome = { drawerOpen = false; homeModel.setEditing(false); while (backStack.pop()) Unit; homeModel.showToday() },
+            onAllApps = openDrawer,
+            modifier = Modifier.graphicsLayer { alpha = barFraction },
+          )
+        }
+      },
+    ) { measurables, constraints ->
+      val loose = constraints.copy(minWidth = 0, minHeight = 0)
+      val barPlaceable = if (barOn) measurables[2].measure(loose) else null
+      val barH = ((barPlaceable?.height ?: 0) * barFraction).roundToInt()
+      val dockPlaceable = measurables[0].measure(loose)
+      reserved = dockPlaceable.height + barH
+      val h = screensHeight(constraints.maxHeight, reserved)
+      val screens = measurables[1].measure(constraints.copy(minHeight = h, maxHeight = h))
+      layout(constraints.maxWidth, constraints.maxHeight) {
+        screens.place(0, 0)
+        dockPlaceable.place(0, constraints.maxHeight - barH - dockPlaceable.height)
+        barPlaceable?.place(0, constraints.maxHeight - barH)
+      }
+    }
+    // The drawer of all apps covers the screens and the dock, and stops above the bar so Back and Home stay in reach.
+    val barDp = with(density) { (barHeightPx * barFraction).toDp() }
+    OpenInPlace(
+      value = if (drawerOpen) true else null,
+      origins = origins,
+      onDismiss = { drawerOpen = false },
+      modifier = Modifier.padding(bottom = barDp).safeDrawingPadding(),
+    ) { _, reveal, _ ->
+      AppDrawer(
+        apps = ready?.apps.orEmpty(),
+        settings = homeSettings,
+        actions = DrawerActions(
+          onOpen = { drawerOpen = false; context.open(it) },
+          onAddToHome = { homeModel.addToHome(it.packageName) },
+          onRemoveFromHome = { homeModel.removeFromHome(it.packageName) },
+          onInfo = { context.showInfo(it) },
+          onUninstall = { context.uninstall(it) },
+          isOnHome = homeModel::isOnHome,
+        ),
+        onDismiss = { drawerOpen = false },
+        reveal = reveal,
+      )
+    }
     // The handle sits in the strip under the screens, where the system bar is, so it costs the conversation no room.
     val handleBottom = with(density) { (insetBottom.toDp() - 18.dp).coerceAtLeast(0.dp) }
     DockHandle(
       open = dockOpen,
       visible = mode.hasHandle(),
       onClick = { peeking = !peeking },
-      modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = handleBottom),
+      modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = handleBottom + barDp),
     )
     // Messages that arrive and go sit over everything, at the edge the settings choose.
     Toaster(toasts, toastSettings, Modifier.align(if (toastSettings.position == ToastPosition.Top) Alignment.TopCenter else Alignment.BottomCenter))
+  }
   }
   }
 }

@@ -2,7 +2,13 @@ package dev.medra.app.data
 
 import android.content.Context
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.withContext
 
 /** An app the person can open. The icon is loaded where it is drawn. */
@@ -10,10 +16,15 @@ data class AppEntry(val label: String, val packageName: String)
 
 interface AppsRepository {
   suspend fun launchable(): List<AppEntry>
+
+  /** Emits when an app is installed, removed or updated, so the home can follow. Nothing by default. */
+  fun changes(): Flow<Unit> = emptyFlow()
 }
 
 /** The apps installed on the phone that have a launcher entry, without Medra itself. */
 class PackageManagerApps(private val context: Context) : AppsRepository {
+  override fun changes(): Flow<Unit> = context.packageChanges()
+
   override suspend fun launchable(): List<AppEntry> =
     withContext(Dispatchers.IO) {
       val pm = context.packageManager
@@ -23,6 +34,22 @@ class PackageManagerApps(private val context: Context) : AppsRepository {
       }
     }
 }
+
+/** The system says when a package comes, goes or changes; this turns it into a flow. */
+private fun Context.packageChanges(): Flow<Unit> =
+  callbackFlow {
+    val receiver = object : BroadcastReceiver() {
+      override fun onReceive(context: Context, intent: Intent) { trySend(Unit) }
+    }
+    val filter = IntentFilter().apply {
+      addAction(Intent.ACTION_PACKAGE_ADDED)
+      addAction(Intent.ACTION_PACKAGE_REMOVED)
+      addAction(Intent.ACTION_PACKAGE_CHANGED)
+      addDataScheme("package")
+    }
+    registerReceiver(receiver, filter)
+    awaitClose { unregisterReceiver(receiver) }
+  }
 
 /**
  * The entries for what the system listed, sorted by name. An app can be removed for the user while the list is being

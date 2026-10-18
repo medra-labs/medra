@@ -68,4 +68,11 @@ class DockStateTest {
     assertTrue(leaving.first().second < leaving.last().second)
     assertTrue(entering.zipWithNext().all { (a, b) -> a.first <= b.first })
   }
+
+  @Test
+  fun `the screens get what the dock leaves, never less than nothing`() {
+    assertEquals(2158, screensHeight(2400, 242))
+    assertEquals(2400, screensHeight(2400, 0))
+    assertEquals(0, screensHeight(100, 242))
+  }
 }

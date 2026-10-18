@@ -84,6 +84,7 @@ The demo is where these rules are tried first, and the Android app follows the s
 - **Adjusting opens in place.** A tap to change something unfolds it inside the card and never takes you to another screen.
 - **Soft edges.** What appears or disappears wipes in with a gradient edge, top to bottom, and not with a uniform fade. Changing scenario takes the screen to black with that wipe and brings the next one in the same way.
 - **The apps step aside.** While you talk to the system the dock folds away, and a handle at the bottom brings it back, one app after another.
+- **Making room.** Moving an icon, the others slide to their new places on the same curve, and a place that is free is a plain tone. Nothing bounces.
 - **Less motion when asked.** With `prefers-reduced-motion` the travelling and the wipes are off.
 
 ## Brand
