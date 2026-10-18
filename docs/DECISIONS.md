@@ -43,10 +43,7 @@
 - DeepSeek is the first model, behind an interface that fits any provider (2026-10-17). The agent talks to a model through one interface, and DeepSeek is the first one plugged in. Nothing in the app or the backend may depend on it, so another provider, a local model or a mix can replace it by changing a setting, as principle 9 in `VISION.md` says.
 - OpenUI Lang is read by a Kotlin core of our own, written against the spec and tested with its conformance fixtures (2026-10-17). It is a plain Kotlin module with no Android code, so its tests run on the JVM. The goal is a complete 1.0 client that can be offered to OpenUI, not a subset. The model writes OpenUI Lang, and the contract's JSON stays as the format of the shared test scenarios. See `OPENUI-KOTLIN.md`.
 - The roadmap order changes (2026-10-17). The first four steps are the "you ask, the agent acts" layer, and it already works. What sets Medra apart is the proactive layer and what the system makes by itself, and both were far down the list with nothing built. The order from here is: polish the client first, so it moves like the web demo; then a small slice of the proactive layer, such as a card an agent prepares each morning on its own; then connections (the calendar first) and a memory each agent keeps; then the router and a local model; and last the system making skills and mini-apps from repeated habits. Reason: the polish is what is most visible in daily use, and the proactive slice tests the main idea at little cost before more is built on it. The person decided this after seeing what exists and what does not.
-
-### The sent message does not fly (2026-10-18)
-
-The message that rises from the bar into the thread is removed. Jose did not like it, and elastic-ui's chat does not do it: the person's bubble just shows, and the answer's status line and words arrive as plain text. The bar that travels between the home and the conversation stays, since that is a different element keeping its identity.
+- The sent message does not fly up from the bar (2026-10-18). Jose did not like it, and elastic-ui's chat does not do it: the person's bubble just shows, and the answer's status line and words arrive as plain text. The bar that travels between the home and the conversation stays, since it is a different element keeping its identity.
 
 ## Open
 
