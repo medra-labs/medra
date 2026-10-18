@@ -69,7 +69,11 @@ import dev.medra.app.ui.motion.MenuItem
 import dev.medra.app.ui.motion.PopoverMenu
 import dev.medra.app.ui.motion.StickyHeader
 import dev.medra.app.ui.motion.waveIn
-import dev.medra.app.ui.motion.ShimmerText
+import dev.medra.app.ui.feedback.LocalFeedbackMotion
+import dev.medra.app.ui.feedback.StatusText
+import dev.medra.app.ui.feedback.auroraSink
+import dev.medra.app.ui.feedback.auroraSpread
+import dev.medra.app.ui.feedback.scrollIndicator
 import dev.medra.app.ui.motion.Stagger
 import dev.medra.app.ui.motion.WipeIn
 import dev.medra.app.ui.motion.WordsIn
@@ -85,6 +89,7 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
   val motion = LocalMotion.current
   val settings = LocalChatSettings.current
   val activity = auroraActivity(turns)
+  val feedback = LocalFeedbackMotion.current
   BackHandler { onExit() }
   // A new answer opens at its first line, with the person's message just above it.
   LaunchedEffect(turns.size) { if (turns.isNotEmpty()) list.animateScrollToItem(turns.lastIndex) }
@@ -93,7 +98,7 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
   ChatMorph(blocks = 3, modifier) { morph ->
     Box(Modifier.fillMaxSize()) {
       // The violet light is only behind an agent at work, and holds still when it is done.
-      Aurora(auroraLevel(activity, settings), auroraPace(activity), settings.auroraDriftMillis, settings.auroraFadeMillis)
+      Aurora(auroraLevel(activity, settings), auroraPace(activity), settings.auroraDriftMillis, settings.auroraFadeMillis, spread = auroraSpread(activity, feedback), sink = auroraSink(activity, feedback))
       Column(Modifier.fillMaxSize()) {
         // Who is talking stays in place while the conversation scrolls; the menu for the conversation sits at the other end.
         StickyHeader(scrolled = list.canScrollBackward, modifier = Modifier.waveIn(morph, 0)) {
@@ -110,7 +115,7 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
             ) { lucide("ellipsis")?.let { Icon(it, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
           }
         }
-        LazyColumn(Modifier.weight(1f).padding(horizontal = 20.dp).waveIn(morph, 1), list, contentPadding = PaddingValues(top = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        LazyColumn(Modifier.weight(1f).waveIn(morph, 1).scrollIndicator(list).padding(horizontal = 20.dp), list, contentPadding = PaddingValues(top = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
           itemsIndexed(turns) { i, turn ->
             // Only an answer that is written now arrives with motion. One that comes back from storage is just there.
             val arriving = remember { turn.working }
@@ -131,7 +136,7 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
               val words = listOf(turn.before, turn.after).filter { it.isNotEmpty() }.joinToString("\n\n")
               if (!turn.working && words.isNotEmpty()) CopyButton(words, settings.copiedMillis, Modifier.offset(x = (-12).dp))
               turn.failure?.let { Failure(it, retry = if (turn.retry && i == turns.lastIndex) viewModel::retry else null) }
-              if (turn.working && turn.asking == null && (turn.status != null || (turn.before.isEmpty() && turn.screen.piece == null))) WipeIn(true, null) { ShimmerText(turn.status ?: stringResource(R.string.making_answer)) }
+              if (turn.working && turn.asking == null && (turn.status != null || (turn.before.isEmpty() && turn.screen.piece == null))) WipeIn(true, null) { StatusText(turn.status ?: stringResource(R.string.making_answer), working = true) }
             }
           }
         }

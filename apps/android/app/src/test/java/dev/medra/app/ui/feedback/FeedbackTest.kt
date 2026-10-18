@@ -1,5 +1,7 @@
 package dev.medra.app.ui.feedback
 
+import dev.medra.app.settings.MotionSettings
+import dev.medra.app.ui.motion.ContainerMotion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -122,6 +124,19 @@ class SkeletonTest {
 }
 
 class ListPlanTest {
+  private val timing = listTiming(FeedbackMotion(), ContainerMotion(), MotionSettings())
+
+  @Test fun theListTakesItsWaveFromTheContainerMotionAndItsFoldFromTheClosingTime() {
+    assertEquals(450, timing.appearMillis)
+    assertEquals(40, timing.waveStepMillis)
+    assertEquals(7, timing.waveMaxIndex)
+    assertEquals(300, timing.foldMillis)
+    val slower = listTiming(FeedbackMotion(), ContainerMotion(waveItemMillis = 600, waveStepMillis = 50, waveCap = 5), MotionSettings(closeMillis = 200))
+    assertEquals(600, slower.appearMillis)
+    assertEquals(50, slower.waveStepMillis)
+    assertEquals(4, slower.waveMaxIndex)
+    assertEquals(200, slower.foldMillis)
+  }
   @Test fun itemsMovingTheSameWaySlide() {
     assertEquals(Travel.Slide, travelOf(listOf(40f, 40f, 0f)))
     assertEquals(Travel.Slide, travelOf(listOf(-40f, -40f)))
@@ -152,7 +167,7 @@ class ListPlanTest {
     assertEquals(1f, waveAlpha(160f + 80f + 450f, 2, 160, 450, 40, 7), 0f)
     // None waits past the eighth.
     assertEquals(waveAlpha(1000f, 7, 160, 450, 40, 7), waveAlpha(1000f, 20, 160, 450, 40, 7), 0f)
-    assertEquals(40f * 7, FeedbackMotion().waveDelay(99).toFloat(), 0f)
+    assertEquals(40f * 7, timing.waveDelay(99).toFloat(), 0f)
   }
 
   @Test fun aWaveItemIsHeldWhereItWasWhileItFades() {
@@ -183,7 +198,7 @@ class ListPlanTest {
   }
 
   @Test fun aWholeNewSetIsAWaveAndALateItemWaitsForRoom() {
-    val look = FeedbackMotion()
+    val look = timing
     assertEquals(80, look.enterDelay(2, wave = true, removed = false, collapse = true))
     assertEquals(300, look.enterDelay(0, wave = false, removed = false, collapse = true))
     assertEquals(160 + 300 + 300, look.enterDelay(0, wave = false, removed = true, collapse = true))
@@ -191,6 +206,6 @@ class ListPlanTest {
   }
 
   @Test fun theChoreographyOutlastsEveryItsParts() {
-    assertEquals(160 + 450 + 7 * 40, FeedbackMotion().choreographyMillis())
+    assertEquals(160 + 450 + 7 * 40, timing.choreographyMillis())
   }
 }

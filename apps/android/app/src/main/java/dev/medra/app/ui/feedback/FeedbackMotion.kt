@@ -1,31 +1,18 @@
 package dev.medra.app.ui.feedback
 
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** elastic-ui's `--ease-soft`: for content fading in, even from start to end so nothing lands with a jolt. */
-val EaseSoft = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
-
-/** elastic-ui's `--ease-glide`: a long, gentle landing, for what drifts and settles slowly (the aurora). */
-val EaseGlide = CubicBezierEasing(0.38f, 0.49f, 0f, 1f)
-
 /**
- * The timings and sizes of the feedback and list pieces, with elastic-ui's values as defaults. Shapes and positions keep
- * Medra's one curve ([dev.medra.app.ui.motion.MedraEase]); only what fades uses [EaseSoft], and the aurora [EaseGlide].
- * Everything here is a setting, so the look can change without touching the screens.
+ * The timings and sizes of the feedback and list pieces, with elastic-ui's values as defaults. What comes into focus takes
+ * its time and its stagger from [dev.medra.app.ui.motion.ContainerMotion] (the one wave of the app), folding from
+ * [dev.medra.app.settings.MotionSettings.closeMillis]; only what is particular to these pieces is here. Everything is a
+ * setting, so the look can change without touching the screens.
  */
 data class FeedbackMotion(
-  /** Something that was not there comes into focus over this long (`blur-in`). On a touch screen it is a plain fade. */
-  val appearMillis: Int = 450,
-  /** The gap between one item of a wave and the next, and the item after which the gap stops growing. */
-  val waveStepMillis: Int = 40,
-  val waveMaxIndex: Int = 7,
   /** An item that goes fades where it stands for this long, keeping its room. */
   val leaveMillis: Int = 160,
-  /** After the fade, its room folds away over this long (a list that collapses). */
-  val foldMillis: Int = 300,
   /** The items that stayed slide to their new place over this long. */
   val slideMillis: Int = 450,
   /** An item that arrives waits this long after the rest started to make room for it. */
@@ -46,6 +33,14 @@ data class FeedbackMotion(
   val fadeEdgeMillis: Int = 350,
   /** What an avatar's picture takes to come in. */
   val avatarFadeMillis: Int = 300,
+  /** The aurora's lights draw in while thinking, spread while answering and sink once a conversation is at rest. */
+  val auroraGather: Float = 0.85f,
+  val auroraSpread: Float = 1.1f,
+  val auroraSink: Float = 0.2f,
+  /** How much of the way to a new pace the lights cover every frame. */
+  val auroraPaceEase: Float = 0.03f,
+  /** How strong the wash under the lights is, as a share of their colour. */
+  val auroraWash: Float = 0.18f,
   /** The scroll indicator: a short line that slides down the edge, however long the page. */
   val indicatorLength: Dp = 40.dp,
   val indicatorWidth: Dp = 5.dp,
@@ -65,6 +60,3 @@ data class FeedbackMotion(
 )
 
 val LocalFeedbackMotion = staticCompositionLocalOf { FeedbackMotion() }
-
-/** How long an item of a wave waits before it starts: its place in the order, up to the cap. */
-internal fun FeedbackMotion.waveDelay(index: Int): Int = minOf(index.coerceAtLeast(0), waveMaxIndex) * waveStepMillis

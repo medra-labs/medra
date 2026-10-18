@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import dev.medra.app.ui.motion.EaseSoft
+import dev.medra.app.ui.motion.LocalContainerMotion
 import dev.medra.app.ui.motion.LocalMotion
 import dev.medra.app.ui.motion.MedraEase
 import kotlin.math.roundToInt
@@ -85,7 +87,7 @@ fun <T> AnimatedList(
   content: @Composable (T) -> Unit,
 ) {
   val motion = LocalMotion.current
-  val look = LocalFeedbackMotion.current
+  val timing = listTiming(LocalFeedbackMotion.current, LocalContainerMotion.current, motion)
   val scope = rememberCoroutineScope()
   val animate = !motion.reduced
   val state = remember {
@@ -96,7 +98,7 @@ fun <T> AnimatedList(
   // The first items come in as a wave, or are just there.
   LaunchedEffect(Unit) {
     if (!appear || !animate) return@LaunchedEffect
-    state.rows.forEachIndexed { i, row -> scope.launch { arrive(row, look.waveDelay(i), look) } }
+    state.rows.forEachIndexed { i, row -> scope.launch { arrive(row, timing.waveDelay(i), timing) } }
   }
   val keys = items.map(key)
   LaunchedEffect(keys) {
@@ -121,14 +123,14 @@ fun <T> AnimatedList(
 
     removed.forEach { row ->
       row.leaving = true
-      scope.launch { leave(row, collapse, look, state) }
+      scope.launch { leave(row, collapse, timing, state) }
     }
     added.forEachIndexed { i, k ->
       val row = state.rows.first { it.key == k }
-      scope.launch { arrive(row, look.enterDelay(keys.indexOf(k), whole, removed.isNotEmpty(), collapse), look) }
+      scope.launch { arrive(row, timing.enterDelay(keys.indexOf(k), whole, removed.isNotEmpty(), collapse), timing) }
     }
     if (moves) {
-      val total = look.choreographyMillis()
+      val total = timing.choreographyMillis()
       state.clock.snapTo(0f)
       state.clock.animateTo(total.toFloat(), tween(total, easing = LinearEasing))
     }
@@ -140,10 +142,10 @@ fun <T> AnimatedList(
   LaunchedEffect(items.isEmpty()) {
     if (items.isEmpty()) {
       if (animate && state.rows.any { it.leaving }) {
-        delay((look.leaveMillis + if (collapse) look.foldMillis else 0).toLong())
+        delay((timing.leaveMillis + if (collapse) timing.foldMillis else 0).toLong())
         emptyAppear.snapTo(0f)
         emptyShown = true
-        emptyAppear.animateTo(1f, tween(look.appearMillis, easing = EaseSoft))
+        emptyAppear.animateTo(1f, tween(timing.appearMillis, easing = EaseSoft))
       } else emptyShown = true
     } else emptyShown = false
   }
@@ -187,10 +189,10 @@ fun <T> AnimatedList(
             if (shift != null) {
               val elapsed = state.clock.value
               when (state.travel) {
-                Travel.Slide -> translationY = slideOffset(shift, elapsed, look.slideMillis)
+                Travel.Slide -> translationY = slideOffset(shift, elapsed, timing.slideMillis)
                 Travel.Wave -> {
-                  a *= waveAlpha(elapsed, state.order[row.key] ?: 0, look.leaveMillis, look.appearMillis, look.waveStepMillis, look.waveMaxIndex)
-                  translationY = waveOffset(shift, elapsed, look.leaveMillis)
+                  a *= waveAlpha(elapsed, state.order[row.key] ?: 0, timing.leaveMillis, timing.appearMillis, timing.waveStepMillis, timing.waveMaxIndex)
+                  translationY = waveOffset(shift, elapsed, timing.leaveMillis)
                 }
                 Travel.None -> {}
               }
@@ -209,19 +211,19 @@ fun <T> AnimatedList(
 }
 
 /** An item comes into focus after [delayMillis]: a plain fade, as on a touch screen. */
-private suspend fun <T> arrive(row: Row<T>, delayMillis: Int, look: FeedbackMotion) {
+private suspend fun <T> arrive(row: Row<T>, delayMillis: Int, timing: ListTiming) {
   delay(delayMillis.toLong())
-  row.enter.animateTo(1f, tween(look.appearMillis, easing = EaseSoft))
+  row.enter.animateTo(1f, tween(timing.appearMillis, easing = EaseSoft))
 }
 
 /** An item goes: it fades where it stands, then its room folds (or goes at once) and the list takes it out. */
-private suspend fun <T> leave(row: Row<T>, collapse: Boolean, look: FeedbackMotion, state: ListState<T>) {
-  row.fade.animateTo(0f, tween(look.leaveMillis, easing = LinearEasing))
-  if (collapse) row.fold.animateTo(0f, tween(look.foldMillis, easing = MedraEase))
+private suspend fun <T> leave(row: Row<T>, collapse: Boolean, timing: ListTiming, state: ListState<T>) {
+  row.fade.animateTo(0f, tween(timing.leaveMillis, easing = LinearEasing))
+  if (collapse) row.fold.animateTo(0f, tween(timing.foldMillis, easing = MedraEase))
   else state.begin()
   state.rows = state.rows.filter { it !== row }
   if (!collapse) {
-    val total = look.choreographyMillis()
+    val total = timing.choreographyMillis()
     state.clock.snapTo(0f)
     state.clock.animateTo(total.toFloat(), tween(total, easing = LinearEasing))
   }

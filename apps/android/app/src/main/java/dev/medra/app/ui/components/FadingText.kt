@@ -25,7 +25,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
-import dev.medra.app.ui.feedback.EaseSoft
+import dev.medra.app.ui.motion.EaseSoft
 import dev.medra.app.ui.feedback.LocalFeedbackMotion
 import dev.medra.app.ui.motion.LocalMotion
 

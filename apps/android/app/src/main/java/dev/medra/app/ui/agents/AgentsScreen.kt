@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -53,6 +54,11 @@ import dev.medra.app.ui.motion.close
 import dev.medra.app.ui.motion.open
 import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.ui.motion.timeline
+import dev.medra.app.ui.components.FadingText
+import dev.medra.app.ui.feedback.AnimatedList
+import dev.medra.app.ui.feedback.FirstLoad
+import dev.medra.app.ui.feedback.Skeleton
+import dev.medra.app.ui.feedback.scrollIndicator
 import dev.medra.app.ui.render.rich.EmptyState
 import dev.medra.app.ui.render.rich.MedraAvatar
 import java.time.LocalDate
@@ -64,13 +70,21 @@ import java.util.Locale
 fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier) {
   val viewModel: AgentsViewModel = viewModel { AgentsViewModel() }
   val state by viewModel.state.collectAsStateWithLifecycle()
-  Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+  val scroll = rememberScrollState()
+  Column(modifier.fillMaxSize().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Text(stringResource(R.string.agents), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 12.dp, top = 24.dp, bottom = 8.dp))
     if (state.agents == null) {
-      if (!state.loading) EmptyState(stringResource(R.string.agents_unreachable), Modifier.clickable { viewModel.load() }, icon = "cloud-off", description = stringResource(R.string.agents_unreachable_hint))
+      // Nothing to show yet: the first load holds the shape of the rows to come, and a failed one says so.
+      FirstLoad(loading = state.loading, placeholder = { AgentsSkeleton() }) {
+        EmptyState(stringResource(R.string.agents_unreachable), Modifier.clickable { viewModel.load() }, icon = "cloud-off", description = stringResource(R.string.agents_unreachable_hint))
+      }
     } else {
-      if (state.yours.isEmpty() && state.offers.isEmpty()) EmptyState(stringResource(R.string.agents_empty), icon = "bot", description = stringResource(R.string.agents_empty_hint))
-      state.yours.forEach { agent ->
+      AnimatedList(
+        state.yours,
+        key = { it.id },
+        spacing = 8.dp,
+        empty = if (state.offers.isEmpty()) ({ EmptyState(stringResource(R.string.agents_empty), icon = "bot", description = stringResource(R.string.agents_empty_hint)) }) else null,
+      ) { agent ->
         AgentRow(
           agent,
           open = state.open == agent.id,
@@ -84,9 +98,24 @@ fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier) {
         )
       }
       if (state.failed) Meta(stringResource(R.string.agent_action_failed), color = MaterialTheme.colorScheme.error)
-      if (state.offers.isNotEmpty()) {
-        Meta(stringResource(R.string.agents_offers), Modifier.padding(start = 12.dp, top = 16.dp))
-        state.offers.forEach { offer -> OfferRow(offer) { viewModel.hire(offer.id) } }
+      if (state.offers.isNotEmpty()) Meta(stringResource(R.string.agents_offers), Modifier.padding(start = 12.dp, top = 16.dp))
+      // An offer that is hired leaves here and comes in above as one of yours.
+      AnimatedList(state.offers, key = { it.id }, spacing = 8.dp) { offer -> OfferRow(offer) { viewModel.hire(offer.id) } }
+    }
+  }
+}
+
+/** The shape of the rows that will come: a round face and two lines, as an agent row has them. */
+@Composable
+private fun AgentsSkeleton() {
+  Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    repeat(3) {
+      Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Skeleton(Modifier.size(48.dp), circle = true)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Skeleton(Modifier.fillMaxWidth(0.4f).height(16.dp))
+          Skeleton(Modifier.fillMaxWidth(0.65f).height(13.dp))
+        }
       }
     }
   }
@@ -130,8 +159,8 @@ private fun AgentRow(
     Row(Modifier.fillMaxWidth().alpha(if (agent.paused) 0.55f else 1f).pressTone(RoundedCornerShape(16.dp), role = Role.Button, onClick = onToggle).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
       Face(agent)
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(agent.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1)
-        if (line.isNotBlank()) Meta(line)
+        FadingText(agent.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+        if (line.isNotBlank()) FadingText(line, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
     }
     // The size is the card's to animate, so the actions only fade: after the card on opening, before it on closing.
@@ -178,8 +207,8 @@ private fun OfferRow(agent: Agent, onHire: () -> Unit) {
   Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
     Face(agent)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-      Text(agent.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1)
-      if (agent.role.isNotBlank()) Meta(agent.role)
+      FadingText(agent.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+      if (agent.role.isNotBlank()) FadingText(agent.role, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Answer(stringResource(R.string.hire), colors.surfaceContainer, colors.onSurface, onHire)
   }

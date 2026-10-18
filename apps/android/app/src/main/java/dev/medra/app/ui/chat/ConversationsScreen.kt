@@ -1,12 +1,5 @@
 package dev.medra.app.ui.chat
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
@@ -40,13 +33,10 @@ import dev.medra.app.data.Conversation
 import dev.medra.app.data.ConversationStore
 import dev.medra.app.ui.components.TwoAnswers
 import dev.medra.app.ui.feedback.AnimatedList
-import dev.medra.app.ui.feedback.EaseSoft
 import dev.medra.app.ui.feedback.FirstLoad
-import dev.medra.app.ui.feedback.LocalFeedbackMotion
 import dev.medra.app.ui.feedback.Skeleton
 import dev.medra.app.ui.feedback.scrollIndicator
-import dev.medra.app.ui.motion.LocalMotion
-import dev.medra.app.ui.motion.MedraEase
+import dev.medra.app.ui.motion.Disclosure
 import dev.medra.app.ui.render.ThreadRow
 import dev.medra.app.ui.render.rich.EmptyState
 import java.time.Instant
@@ -65,8 +55,6 @@ fun ConversationsScreen(onOpen: (String) -> Unit, onNew: () -> Unit, modifier: M
   var conversations by remember { mutableStateOf<List<Conversation>?>(null) }
   var deleting by remember { mutableStateOf<String?>(null) }
   LaunchedEffect(Unit) { conversations = withContext(Dispatchers.IO) { store.all() } }
-  val motion = LocalMotion.current
-  val look = LocalFeedbackMotion.current
   val scroll = rememberScrollState()
   Column(modifier.fillMaxSize().padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
     Text(stringResource(R.string.conversations), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 24.dp))
@@ -94,11 +82,7 @@ fun ConversationsScreen(onOpen: (String) -> Unit, onNew: () -> Unit, modifier: M
           Column {
             ThreadRow(row, onLongClick = { deleting = c.id }, onClick = { if (deleting == c.id) deleting = null else onOpen(c.id) })
             // Asking whether to delete appears in the row's own place: its room opens and the words come into focus.
-            AnimatedVisibility(
-              deleting == c.id,
-              enter = expandVertically(tween(if (motion.reduced) 0 else motion.openMillis, easing = MedraEase)) + fadeIn(tween(if (motion.reduced) 0 else look.appearMillis, easing = EaseSoft)),
-              exit = fadeOut(tween(if (motion.reduced) 0 else look.leaveMillis, easing = LinearEasing)) + shrinkVertically(tween(if (motion.reduced) 0 else motion.closeMillis, easing = MedraEase)),
-            ) {
+            Disclosure(deleting == c.id) {
               Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(22.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.delete_conversation), style = MaterialTheme.typography.titleMedium)
                 TwoAnswers(

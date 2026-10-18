@@ -18,6 +18,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import dev.medra.app.ui.components.TextMorph
+import dev.medra.app.ui.motion.EaseSoft
+import dev.medra.app.ui.motion.LocalContainerMotion
 import dev.medra.app.ui.motion.LocalMotion
 import kotlinx.coroutines.delay
 
@@ -45,6 +47,7 @@ fun StatusText(
 ) {
   val motion = LocalMotion.current
   val look = LocalFeedbackMotion.current
+  val container = LocalContainerMotion.current
   val colors = MaterialTheme.colorScheme
   var shown by remember { mutableStateOf(!statusWaits(delayMillis)) }
   val appear = remember { Animatable(if (statusWaits(delayMillis) && !motion.reduced) 0f else 1f) }
@@ -52,7 +55,7 @@ fun StatusText(
     if (!statusWaits(delayMillis)) return@LaunchedEffect
     delay(delayMillis.toLong())
     shown = true
-    appear.animateTo(1f, tween(if (motion.reduced) 0 else look.appearMillis, easing = EaseSoft))
+    appear.animateTo(1f, tween(if (motion.reduced) 0 else container.waveItemMillis, easing = EaseSoft))
   }
   if (!shown) return
   // Working text is in the strong colour (the shimmer fades it back); at rest it is the caller's; failing is the error's.

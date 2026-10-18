@@ -1,7 +1,38 @@
 package dev.medra.app.ui.feedback
 
+import dev.medra.app.settings.MotionSettings
+import dev.medra.app.ui.motion.ContainerMotion
+import dev.medra.app.ui.motion.EaseSoft
 import dev.medra.app.ui.motion.MedraEase
 import kotlin.math.abs
+
+/**
+ * Every time a list's change takes, gathered from the settings that own them: the wave from the container motion, the
+ * fold from the motion's closing time and the rest from the feedback motion.
+ */
+internal data class ListTiming(
+  val appearMillis: Int,
+  val waveStepMillis: Int,
+  val waveMaxIndex: Int,
+  val leaveMillis: Int,
+  val foldMillis: Int,
+  val slideMillis: Int,
+  val makeRoomMillis: Int,
+) {
+  /** How long an item of a wave waits before it starts: its place in the order, up to the cap. */
+  fun waveDelay(index: Int): Int = minOf(index.coerceAtLeast(0), waveMaxIndex) * waveStepMillis
+}
+
+internal fun listTiming(feedback: FeedbackMotion, container: ContainerMotion, motion: MotionSettings): ListTiming =
+  ListTiming(
+    appearMillis = container.waveItemMillis,
+    waveStepMillis = container.waveStepMillis,
+    waveMaxIndex = (container.waveCap - 1).coerceAtLeast(0),
+    leaveMillis = feedback.leaveMillis,
+    foldMillis = motion.closeMillis,
+    slideMillis = feedback.slideMillis,
+    makeRoomMillis = feedback.makeRoomMillis,
+  )
 
 /** How the items that stayed get to their new place after a change (elastic-ui's `travel`). */
 internal enum class Travel { None, Slide, Wave }
@@ -37,7 +68,7 @@ internal fun waveAlpha(elapsed: Float, order: Int, leave: Int, appear: Int, step
 internal fun waveOffset(shift: Float, elapsed: Float, leave: Int): Float = if (elapsed < leave) shift else 0f
 
 /** How long the whole choreography of a change takes, so a clock knows when to stop. */
-internal fun FeedbackMotion.choreographyMillis(): Int = maxOf(slideMillis, leaveMillis + appearMillis + waveMaxIndex * waveStepMillis)
+internal fun ListTiming.choreographyMillis(): Int = maxOf(slideMillis, leaveMillis + appearMillis + waveMaxIndex * waveStepMillis)
 
 /**
  * The keys after a change: the new ones in their order, with the ones that are leaving kept where they were (right after
@@ -63,5 +94,5 @@ internal fun <K> reordered(shown: List<K>, wanted: List<K>): Boolean {
  * How long an arriving item waits. A whole new set (nothing of it was there) comes as one wave; an item that arrives
  * among others waits until they have mostly made room, after the leavers are gone.
  */
-internal fun FeedbackMotion.enterDelay(index: Int, wave: Boolean, removed: Boolean, collapse: Boolean): Int =
+internal fun ListTiming.enterDelay(index: Int, wave: Boolean, removed: Boolean, collapse: Boolean): Int =
   if (wave) waveDelay(index) else (if (removed) leaveMillis + (if (collapse) foldMillis else 0) else 0) + makeRoomMillis

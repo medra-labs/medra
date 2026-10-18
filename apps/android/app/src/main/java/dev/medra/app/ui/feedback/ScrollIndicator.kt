@@ -32,6 +32,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import dev.medra.app.ui.motion.EaseSoft
 import dev.medra.app.ui.motion.LocalMotion
 import kotlin.math.max
 import kotlinx.coroutines.Job

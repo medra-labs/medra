@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
+import dev.medra.app.ui.motion.EaseSoft
 import dev.medra.app.ui.motion.LocalMotion
 import kotlinx.coroutines.delay
 
