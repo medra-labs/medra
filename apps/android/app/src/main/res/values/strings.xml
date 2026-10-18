@@ -50,4 +50,7 @@
     <string name="offer_reads">Reads %1$s</string>
     <string name="offer_unlocks">Unlocks %1$s</string>
     <string name="offer_made">Made</string>
+    <string name="loading">Loading</string>
+    <string name="no_conversations_hint">Start one and it will show up here.</string>
+    <string name="working">Working</string>
 </resources>

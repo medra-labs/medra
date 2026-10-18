@@ -16,4 +16,7 @@
     <string name="offer_reads">Lee %1$s</string>
     <string name="offer_unlocks">Permite %1$s</string>
     <string name="offer_made">Hecho</string>
+    <string name="loading">Cargando</string>
+    <string name="no_conversations_hint">Empieza una y aparecerá aquí.</string>
+    <string name="working">Trabajando</string>
 </resources>
