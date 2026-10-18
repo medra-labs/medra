@@ -109,7 +109,7 @@ fun AppDrawer(
       ),
       contentAlignment = Alignment.Center,
     ) { Box(Modifier.size(width = 36.dp, height = 4.dp).background(colors.onSurfaceVariant.copy(alpha = 0.45f), RoundedCornerShape(2.dp))) }
-    SearchMorph(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 8.dp))
+    SearchMorph(query, { query = it }, Modifier.padding(bottom = 8.dp))
     if (shown.isEmpty()) {
       Text(stringResource(R.string.no_apps_match), Modifier.padding(top = 24.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
     }

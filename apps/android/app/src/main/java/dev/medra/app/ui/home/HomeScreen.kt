@@ -46,7 +46,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -520,11 +519,14 @@ private fun Context.loadIcon(pkg: String): ImageBitmap? {
 @Composable
 internal fun AppIconImage(app: AppEntry, modifier: Modifier = Modifier, size: Dp = 52.dp) {
   val context = LocalContext.current.applicationContext
-  val icon by produceState(AppIcons.cache.get(app.packageName), app.packageName) {
-    if (value == null) value = withContext(Dispatchers.Default) { context.loadIcon(app.packageName) }
+  // The icon belongs to the package it was read for: a slot that is given another app (the dock after one leaves) must not keep
+  // the old app's picture while the new one is read, so the state is made again for each package.
+  val icon = remember(app.packageName) { mutableStateOf(AppIcons.cache.get(app.packageName)) }
+  LaunchedEffect(app.packageName) {
+    if (icon.value == null) icon.value = withContext(Dispatchers.Default) { context.loadIcon(app.packageName) }
   }
   Box(modifier.size(size)) {
-    icon?.let { Image(bitmap = it, contentDescription = null, modifier = Modifier.size(size)) }
+    icon.value?.let { Image(bitmap = it, contentDescription = null, modifier = Modifier.size(size)) }
   }
 }
 
