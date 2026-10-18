@@ -44,6 +44,7 @@
 - OpenUI Lang is read by a Kotlin core of our own, written against the spec and tested with its conformance fixtures (2026-10-17). It is a plain Kotlin module with no Android code, so its tests run on the JVM. The goal is a complete 1.0 client that can be offered to OpenUI, not a subset. The model writes OpenUI Lang, and the contract's JSON stays as the format of the shared test scenarios. See `OPENUI-KOTLIN.md`.
 - The roadmap order changes (2026-10-17). The first four steps are the "you ask, the agent acts" layer, and it already works. What sets Medra apart is the proactive layer and what the system makes by itself, and both were far down the list with nothing built. The order from here is: polish the client first, so it moves like the web demo; then a small slice of the proactive layer, such as a card an agent prepares each morning on its own; then connections (the calendar first) and a memory each agent keeps; then the router and a local model; and last the system making skills and mini-apps from repeated habits. Reason: the polish is what is most visible in daily use, and the proactive slice tests the main idea at little cost before more is built on it. The person decided this after seeing what exists and what does not.
 - The sent message does not fly up from the bar (2026-10-18). Jose did not like it, and elastic-ui's chat does not do it: the person's bubble just shows, and the answer's status line and words arrive as plain text. The bar that travels between the home and the conversation stays, since it is a different element keeping its identity.
+- The agent can search the web and images (2026-10-18). Jose asked for screens with real photos, like the web demo, and the agent had only notes and weather, so it could show nothing real. It now has `web_search` and `image_search`, backed by `ddgs` (no key). Each call reaches out, so it asks first by default, like any external tool; allowing it for an agent is a grant in that agent's manifest.
 
 ## Open
 
@@ -75,6 +76,8 @@
 - The wording of a permission question (proposed). The tool should give a sentence for the question instead of the app formatting its arguments. Open: a `summary` on the ask event, and a structured error from the chat endpoint to tell an agent that ended from one that was let go.
 - Which tools may the day card use on its own? (2026-10-17, proposed) The first version lets the agent prepare it with the notes tools and the weather, and refuses any write or approval. The weather counts as an external effect, not a read, so it is allowed through a list in `proactive_tools`. Is that list right, or should the card use only local notes?
 - Should the day card respect a paused agent? (2026-10-17, proposed) The card takes its agent from the templates, not from the agents the person hired, so pausing an agent does not stop it. It could follow the pause, since the person said it should not work.
+
+- May the day card use the web search? (2026-10-18, proposed) The card prepares itself with nobody to answer a question, so it can only use tools that run without asking. `web_search` and `image_search` ask by default, so the card does not use them. They could be added to `proactive_tools` and granted to the planner, at the cost of a search on every card. Is that wanted?
 
 ## Later
 
