@@ -46,6 +46,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
 import dev.medra.app.data.Agent
 import dev.medra.app.ui.render.Meta
+import dev.medra.app.ui.actions.AskHostScope
 import dev.medra.app.ui.motion.LocalMotion
 import dev.medra.app.ui.motion.LocalOpenMotion
 import dev.medra.app.ui.motion.MedraEase
@@ -64,7 +65,9 @@ import java.util.Locale
 fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier) {
   val viewModel: AgentsViewModel = viewModel { AgentsViewModel() }
   val state by viewModel.state.collectAsStateWithLifecycle()
-  Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+  // A question asked inside a row is taken back by a touch anywhere else on the screen.
+  AskHostScope(modifier.fillMaxSize()) {
+  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Text(stringResource(R.string.agents), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 12.dp, top = 24.dp, bottom = 8.dp))
     if (state.agents == null) {
       if (!state.loading) EmptyState(stringResource(R.string.agents_unreachable), Modifier.clickable { viewModel.load() }, icon = "cloud-off", description = stringResource(R.string.agents_unreachable_hint))
@@ -74,21 +77,20 @@ fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier) {
         AgentRow(
           agent,
           open = state.open == agent.id,
-          letting = state.letting == agent.id,
           onToggle = { viewModel.toggle(agent.id) },
           onTalk = { onTalk(agent.id) },
-          onPause = { viewModel.pause(agent.id) },
-          onResume = { viewModel.resume(agent.id) },
-          onAskToLetGo = { viewModel.askToLetGo(if (it) agent.id else null) },
-          onLetGo = { viewModel.release(agent.id) },
+          onPause = { viewModel.pause(agent.id).await() },
+          onResume = { viewModel.resume(agent.id).await() },
+          onLetGo = { viewModel.release(agent.id).await() },
         )
       }
       if (state.failed) Meta(stringResource(R.string.agent_action_failed), color = MaterialTheme.colorScheme.error)
       if (state.offers.isNotEmpty()) {
         Meta(stringResource(R.string.agents_offers), Modifier.padding(start = 12.dp, top = 16.dp))
-        state.offers.forEach { offer -> OfferRow(offer) { viewModel.hire(offer.id) } }
+        state.offers.forEach { offer -> OfferRow(offer) { viewModel.hire(offer.id).await() } }
       }
     }
+  }
   }
 }
 
@@ -104,19 +106,17 @@ private fun until(ends: String?): String? =
 
 /**
  * A row that opens inside its own card: the card takes the surface tone and grows, the actions arrive after it, and on
- * closing they leave before it folds back. Asking whether to let go swaps the actions for the question in the same card.
+ * closing they leave before it folds back. Pausing and letting go ask in their own square, inside the same card.
  */
 @Composable
 private fun AgentRow(
   agent: Agent,
   open: Boolean,
-  letting: Boolean,
   onToggle: () -> Unit,
   onTalk: () -> Unit,
-  onPause: () -> Unit,
-  onResume: () -> Unit,
-  onAskToLetGo: (Boolean) -> Unit,
-  onLetGo: () -> Unit,
+  onPause: suspend () -> Boolean,
+  onResume: suspend () -> Boolean,
+  onLetGo: suspend () -> Boolean,
 ) {
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
@@ -136,44 +136,14 @@ private fun AgentRow(
     }
     // The size is the card's to animate, so the actions only fade: after the card on opening, before it on closing.
     AnimatedVisibility(open, enter = fadeIn(tween(t.contentOpen, t.contentDelay, MedraEase)), exit = fadeOut(tween(t.contentLeave, easing = MedraEase))) {
-      AnimatedContent(
-        letting,
-        transitionSpec = { fadeIn(tween(t.contentOpen, t.contentLeave, MedraEase)) togetherWith fadeOut(tween(t.contentLeave, easing = MedraEase)) using SizeTransform(clip = false) { _, _ -> snap() } },
-        label = "adjust",
-      ) { asking ->
-        if (asking) {
-          Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.agent_let_go_confirm, agent.name), style = MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              Answer(stringResource(R.string.let_go), colors.primary, colors.onPrimary, onLetGo)
-              Answer(stringResource(R.string.keep), colors.surfaceContainer, colors.onSurface) { onAskToLetGo(false) }
-            }
-          }
-        } else {
-          FlowRow(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!agent.paused) Answer(stringResource(R.string.talk), colors.primary, colors.onPrimary, onTalk)
-            if (!agent.core) {
-              Answer(stringResource(if (agent.paused) R.string.resume else R.string.pause), colors.surfaceContainer, colors.onSurface, if (agent.paused) onResume else onPause)
-              Answer(stringResource(R.string.let_go), colors.surfaceContainer, colors.onSurface) { onAskToLetGo(true) }
-            }
-          }
-        }
-      }
+      AgentControls(agent, onTalk, onPause, onResume, onLetGo, Modifier.padding(bottom = 12.dp))
     }
-  }
-}
-
-/** An answer button whose press is a tone change on the shared press time, 48 dp tall so a thumb finds it. */
-@Composable
-private fun Answer(label: String, fill: Color, ink: Color, onClick: () -> Unit) {
-  Box(Modifier.heightIn(min = 48.dp).clip(CircleShape).background(fill).pressTone(CircleShape, onClick = onClick).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-    Text(label, style = MaterialTheme.typography.labelLarge, color = ink)
   }
 }
 
 /** An agent that could be hired: one action, which hires it where it is. */
 @Composable
-private fun OfferRow(agent: Agent, onHire: () -> Unit) {
+private fun OfferRow(agent: Agent, onHire: suspend () -> Boolean) {
   val colors = MaterialTheme.colorScheme
   Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
     Face(agent)
@@ -181,6 +151,6 @@ private fun OfferRow(agent: Agent, onHire: () -> Unit) {
       Text(agent.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1)
       if (agent.role.isNotBlank()) Meta(agent.role)
     }
-    Answer(stringResource(R.string.hire), colors.surfaceContainer, colors.onSurface, onHire)
+    HireButton(onHire)
   }
 }

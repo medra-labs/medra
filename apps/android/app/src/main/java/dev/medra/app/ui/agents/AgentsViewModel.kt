@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import dev.medra.app.data.Agent
 import dev.medra.app.data.AgentsClient
 import dev.medra.app.data.Outcome
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -14,9 +16,8 @@ data class AgentsState(
   /** Null until the first answer, and again when the assistant cannot be reached. */
   val agents: List<Agent>? = null,
   val loading: Boolean = true,
-  /** The agent whose row is open, and the one asked whether to let go. */
+  /** The agent whose row is open. */
   val open: String? = null,
-  val letting: String? = null,
   /** The last change did not work. */
   val failed: Boolean = false,
 ) {
@@ -39,24 +40,26 @@ class AgentsViewModel(private val client: AgentsClient = AgentsClient()) : ViewM
   }
 
   /** Opens the row in place, or closes it when it is the open one. Only one is open at a time. */
-  fun toggle(id: String) = _state.update { it.copy(open = if (it.open == id) null else id, letting = null, failed = false) }
+  fun toggle(id: String) = _state.update { it.copy(open = if (it.open == id) null else id, failed = false) }
 
-  fun askToLetGo(id: String?) = _state.update { it.copy(letting = id) }
+  /**
+   * The changes below say whether they worked, for a button that shows how it went. They run on the model's own scope, so
+   * leaving the screen does not cut a change off half way.
+   */
+  fun hire(template: String): Deferred<Boolean> = change(null) { client.hire(template) }
 
-  fun hire(template: String) = change(null) { client.hire(template) }
+  fun pause(id: String): Deferred<Boolean> = change(id) { client.pause(id) }
 
-  fun pause(id: String) = change(id) { client.pause(id) }
+  fun resume(id: String): Deferred<Boolean> = change(id) { client.resume(id) }
 
-  fun resume(id: String) = change(id) { client.resume(id) }
-
-  fun release(id: String) = change(null) { client.release(id) }
+  fun release(id: String): Deferred<Boolean> = change(null) { client.release(id) }
 
   /** Makes the change and reads the list again, so the screen shows what the assistant says is true. */
-  private fun change(open: String?, call: suspend () -> Outcome) {
-    viewModelScope.launch {
+  private fun change(open: String?, call: suspend () -> Outcome): Deferred<Boolean> =
+    viewModelScope.async {
       val outcome = call()
       val agents = client.list()
-      _state.update { it.copy(agents = agents ?: it.agents, letting = null, open = if (outcome == Outcome.Done) open else it.open, failed = outcome != Outcome.Done) }
+      _state.update { it.copy(agents = agents ?: it.agents, open = if (outcome == Outcome.Done) open else it.open, failed = outcome != Outcome.Done) }
+      outcome == Outcome.Done
     }
-  }
 }
