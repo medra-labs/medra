@@ -43,6 +43,7 @@
 - DeepSeek is the first model, behind an interface that fits any provider (2026-10-17). The agent talks to a model through one interface, and DeepSeek is the first one plugged in. Nothing in the app or the backend may depend on it, so another provider, a local model or a mix can replace it by changing a setting, as principle 9 in `VISION.md` says.
 - OpenUI Lang is read by a Kotlin core of our own, written against the spec and tested with its conformance fixtures (2026-10-17). It is a plain Kotlin module with no Android code, so its tests run on the JVM. The goal is a complete 1.0 client that can be offered to OpenUI, not a subset. The model writes OpenUI Lang, and the contract's JSON stays as the format of the shared test scenarios. See `OPENUI-KOTLIN.md`.
 - The launch video and the app's marketing may use a register of their own (2026-10-19). Medra is the exploration, and the app does not have to follow all of Medra's language. `VOICE.md` stays as the voice of the docs and the README, and marketing can differ from it in tone, for example being more assertive or cinematic. The idea the video carries stays the same: how we should relate to technology.
+- The launch video has a fixed shape (2026-10-19). It opens with a recreation of a keynote-style presentation as a homage, then moves to motion graphics of what Medra has, a quick contrast (agents live in the operating system, not inside each application; apps stay), glimpses of everyday use, and ends on the question "how should we relate to technology?", with "the exploration" as the line under it. It uses no footage, voice, likeness or name of Steve Jobs or Apple, and its text is new. The reason is to carry the idea, not to compare, and to stay on safe ground with rights. Details in `LAUNCH-VIDEO.md`.
 
 ## Open
 
@@ -72,8 +73,9 @@
 - Evals (proposed). Rule-based evals replay conversations that went wrong against the real model and run by hand after a change to a prompt, a piece or a tool. Open: an LLM judge for the quality of the prose, and forbidding in code a reply whose only child is a card, rather than asking the model.
 - Photos and maps are hidden from what the model can write until the app's collection of names is part of its prompt, because it invented names. This follows the open question about where images come from.
 - The wording of a permission question (proposed). The tool should give a sentence for the question instead of the app formatting its arguments. Open: a `summary` on the ask event, and a structured error from the chat endpoint to tell an agent that ended from one that was let go.
-- How the launch video closes (proposed, 2026-10-19). It presents Medra as a bet with conviction and ends on the question itself, "how should we relate to technology?", so the viewer thinks it too. "The exploration" is the line under the question, not the headline, as in the README. Open: whether this is the shape the video takes, and what the bet it presents is.
+- The content of the launch video (open, 2026-10-19). Its shape is decided. Open: the spoken text, the language, who appears, how long it runs, which pieces appear in the motion graphics and how the bet is worded. See `LAUNCH-VIDEO.md`.
 
 ## Later
 
+- A second video that follows a day in the author's life and shows things Medra could do. See `LAUNCH-VIDEO.md`.
 - Real app blocking: no Play Store (F-Droid or Aurora), DNS filtering, device owner set over ADB.
