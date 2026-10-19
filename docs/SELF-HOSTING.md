@@ -15,7 +15,8 @@ docker compose up -d --build
 
 `deploy/docker-compose.yml` builds the image from `deploy/Dockerfile` and listens on `127.0.0.1:8000` only
 (`MEDRA_PORT` changes the port). What the server keeps (notes, apps, agents, the paired phones, the app's latest build)
-lives in `deploy/data`. `curl localhost:8000/health` answers `{"ok": true}` when it is up.
+lives in `deploy/data`. `curl localhost:8000/health` answers `{"ok": true}` when it is up. Set `TZ` to your time zone
+(`TZ=Europe/Madrid docker compose up -d`), so the times the server writes, such as "updated at 09:10", are yours.
 
 ## 2. Give it an HTTPS address
 

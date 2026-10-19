@@ -10,6 +10,9 @@ services:
       dockerfile: deploy/Dockerfile
     container_name: medra
     restart: unless-stopped
+    # The server's clock follows the person's zone, so 'updated at 09:10' is their 09:10.
+    environment:
+      TZ: ${TZ:-UTC}
     ports:
       - "127.0.0.1:${MEDRA_PORT:-8000}:8000"
     volumes:
