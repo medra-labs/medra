@@ -64,8 +64,9 @@ fi
 ssh "$HOST" "mkdir -p $DEST/deploy/brainserver/data/app"
 rsync -az --delete \
   --include='/services/' --include='/services/pyproject.toml' --include='/services/uv.lock' --include='/services/README.md' \
-  --include='/services/src/***' --include='/services/agents/***' --include='/services/apps/***' \
+  --include='/services/src/***' --include='/services/agents/***' --include='/services/apps/***' --include='/services/skills/***' \
   --include='/packages/' --include='/packages/library/' --include='/packages/library/generated/***' \
+  --include='/packages/contract/' --include='/packages/contract/sandbox/***' \
   --include='/deploy/' --include='/deploy/Dockerfile' --include='/deploy/brainserver/' --include='/deploy/brainserver/docker-compose.yml' \
   --exclude='*' "$ROOT/" "$HOST:$DEST/"
 
