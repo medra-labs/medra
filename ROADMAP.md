@@ -22,7 +22,7 @@ Provisional. Each step should leave something that works on its own. Decisions a
    - Making an app is two roles, each on its own model: a planner that reads what Medra knows, asks only what is the person's to decide (a question card, as Claude Code's AskUserQuestion) and shows a plan to approve when it asked or guessed something big, and the builder above, which builds the approved plan and never asks. Done.
    - Apps designed first: the plan carries a design idea (feel, interaction, life, structure), the builder works from a guide of principles and layouts instead of a skeleton, templates must fit the kind of app (`canvas` is the blank start), parts get real pictures (`data-find`, `medra.image`), and an empty picture or a generic structure stops delivery. Done; showing the design idea on the plan card is open.
    - A build that fails says what failed and offers to try again; the builder is told before its steps run out.
-   - After that: each app's data in its own store instead of a note, and agents inside apps.
+   - Each app's data in its own store instead of a note (old notes moved in safely and reversibly), a grant per app for what agents may do with it, and an agent inside each app ("Ask this app"). Done.
 6. **Waking agents.** An agent can be woken in several ways.
    - In progress: crons and server events, with a log of every wake and its reason, and a "while you were away" block on the home.
    - Done: agents and routines send notifications (`notify`), held by the grant, a mute per agent, quiet hours and a daily cap, each logged with its reason; the phone fetches them, and with a self-hosted ntfy gets them at once through UnifiedPush.

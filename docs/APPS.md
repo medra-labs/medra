@@ -2,7 +2,7 @@
 
 What the best apps of each kind do well, and what a Medra app made from that kind of template does. An app is designed
 for what it is: an OpenUI screen whose main experience is often a free-form part of its own (`docs/SANDBOX.md`), with
-catalogue pieces for the standard bits; its data is a note the person can read. The starters live in `services/apps/`
+catalogue pieces for the standard bits; its data is in its own store on the server, and it can have an agent of its own. The starters live in `services/apps/`
 (the screens) and `services/apps/parts/` (the parts, each with a design brief); each says which kinds of app it is a
 base for (`fits`), and `canvas` is the blank start for anything else. They are starting points the builder may change or
 ignore. The table below is what the best apps do, not a structure to copy (the app-maker skill's `sectors.md` and
@@ -19,7 +19,7 @@ a row says "unverified", it is from general knowledge of the app and was not che
 | One-tap cups of the person's own sizes | WaterMinder | Preset cups (8, 14, 17 oz) and custom cups with their own size, icon and colour [1][2] | Cups are a param ("250, 750"); the glass part draws each cup to its size and a tap logs it |
 | A vessel that fills | Plant Nanny, Waterllama | A plant or a character grows as the person drinks [3][4] | A glass or a bottle that fills with live water, waves and bubbles, and turns the ok hue at the goal |
 | Reminders through the day | WaterMinder, Waterllama | A schedule of reminders between two times, plus custom ones [2][3] | Every N hours between two times, on by default for water, one switch on the app page, the notification opens the app |
-| The day's log with undo | WaterMinder (unverified) | Each drink is listed and can be removed | Today's entries as rows, and Undo takes the note's latest line out |
+| The day's log with undo | WaterMinder (unverified) | Each drink is listed and can be removed | Today's entries as rows, and Undo takes the latest record out |
 | History and streak | Waterllama, Plant Nanny | Streaks, a calendar of intake, monthly comparisons [3][4] | Streak and best, a week of bars with the goal line and a month grid |
 | A breathing guide | Calm, Breathe, Oak | A circle grows on the in-breath and shrinks on the out-breath; Oak offers pranayama paces [6][7] | `meditation`: a full-screen part with a breathing circle at the person's pace (in, hold, out, rest in seconds) |
 | A plain timer with a bell | Insight Timer | Session length, ambient sound, interval bells [6] | Length chips, start, pause, reset; a bell made with WebAudio at the end as the ringer allows, and the session is logged |
