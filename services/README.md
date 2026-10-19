@@ -18,7 +18,24 @@ The model answers in plain text, and when a screen helps it puts it in a fenced 
 
 `POST /chat` takes `{ "message": "...", "agent": "general", "history": [] }` and answers with server-sent events:
 `delta` for each piece of text, `retry` when the screen is discarded for a corrected one, `done` with the whole text,
-`error` if the stream fails. Agents are the manifests in `agents/`.
+`error` if the stream fails. Agents are the manifests in `agents/`. The phone uses it only for an edit (a person acting
+on a screen); a message is a run.
+
+**Runs.** A turn runs on the server, whether or not anyone is watching (docs/DECISIONS.md). `POST /runs` takes
+`{ "message": "...", "agent": "general", "conversation": "<id>" | null, "locale": "es-ES" }`, stores the message and starts
+the turn, and answers `{conversation, run, after}`. A new conversation gets its id from the server. A conversation the
+server does not have yet may bring `history` once, to seed it. While a run goes on in a conversation another is refused
+with 409. `GET /conversations/{id}/events?after=N` gives the conversation's log after event `N` as server-sent events,
+`{seq, type, text, run}`, and then each new one while the run goes on (`follow=false` stops at what is there). The types
+are those of `/chat` plus `message` (what the person said, which starts a turn), `answered` (`{id, allow}` after an
+`ask`), `stopped`, and `ping` every `run_ping_seconds` while nothing happens. A client keeps the last `seq` it saw and
+reads after it when it comes back, so nothing is missed or shown twice. A question waits for an answer up to
+`run_approval_seconds`. `POST /conversations/{id}/stop` stops the run; closing the connection does not. The logs are in
+`conversations_dir`, one folder per conversation with `events.jsonl`.
+
+The `app` event says an app was made (`app_make`) or changed (`app_update`) in the turn, as soon as it was:
+`{"type": "app", "text": "<JSON>"}` with the app's row of `GET /apps` and `action` (`made` or `changed`). The phone
+shows it as a card that opens the app.
 
 The reader that finds faults in a screen lives in the clients, so the repair loop runs only when a `check` is given
 to the app. Nothing gives it one yet.

@@ -166,6 +166,9 @@ class Settings(Strict):
     report_max_chars: int = Field(default=200, ge=1, description="The last thing an agent said is kept as one line, cut to this many characters.")
     notes_dir: Path = ROOT / "data" / "notes"
     approval_seconds: float = Field(default=120.0, gt=0, description="How long a question to the person waits for an answer before it counts as no.")
+    conversations_dir: Path = Field(default=ROOT / "data" / "conversations", description="Where the conversations whose turns run on the server are kept: one folder each, with its log of events.")
+    run_approval_seconds: float = Field(default=86_400.0, gt=0, description="How long a turn running on the server waits for the person's answer to a question. The phone may be away, so it waits long; no answer in time counts as no.")
+    run_ping_seconds: float = Field(default=15.0, gt=0, description="How often a client following a turn hears a ping while nothing else happens, so the connection stays open.")
     max_tool_rounds: int = Field(default=4, ge=0, description="How many times in one turn the model may ask for tools before it has to answer.")
     library_prompt: Path = ROOT / "packages/library/generated/prompt.txt"
     check_enabled: bool = Field(default=True, description="Read every screen the model writes with the library's reader and ask the model to correct the faults (up to repair_attempts times). Needs Node.")

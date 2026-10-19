@@ -24,8 +24,9 @@ class Event:
     # `delta` is text of the screen being written. `retry` says the screen so far is discarded and a corrected
     # one follows. `done` closes the turn with the whole text. `ask`, `offer` and `app` carry a JSON object as their text:
     # `ask` is a question the turn waits on, `offer` is a card the agent puts at the end of its answer, and `app` says an
-    # app was made or changed in this turn, as soon as it was (see services/README.md).
-    type: Literal["delta", "retry", "status", "ask", "offer", "app", "done"]
+    # app was made or changed in this turn, as soon as it was (see services/README.md). `answered` follows an `ask` with
+    # `{id, allow}` once the person answered it, or the wait ran out (a no).
+    type: Literal["delta", "retry", "status", "ask", "answered", "offer", "app", "done"]
     text: str = ""
 
     def sse(self) -> str:
@@ -155,6 +156,8 @@ async def run_turn(
                     label = title  # the status line says it in the same words as the question
                     yield Event("ask", json.dumps({"id": request.id, "title": request.title, "detail": request.detail}))
                     allowed = await approvals.wait(request, settings.approval_seconds)
+                    # The answer is part of the turn, so a client that reads the turn later knows the question was answered.
+                    yield Event("answered", json.dumps({"id": request.id, "allow": allowed}))
                     if not allowed:
                         tell_refused(entry, call.arguments)
                         messages.append({"role": "tool", "tool_call_id": call.id, "content": settings.prompts.tool_refused.format(name=call.name)})

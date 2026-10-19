@@ -1,0 +1,199 @@
+"""Turns that run on the server, like Claude Code's: the phone starts one and watches it, and the turn does not depend on it.
+
+A conversation is a log of events on disk, one JSON line each with a sequence number: `message` (what the person said),
+then what the turn sends (`status`, `delta`, `ask`, `answered`, `offer`, `app`, `retry`) and how it ended (`done`, `error`,
+`stopped`). A run is one turn: it starts from a message, runs as a task of its own and appends every event to the log.
+A client reads the log from where it left off (`events after N`) and keeps reading while the run goes on, so leaving the
+screen, losing the connection or closing the app only means reading again from the last number it saw. The history the
+model is given is the log's own: each message with the answer that closed it.
+"""
+
+import asyncio
+import json
+import logging
+import re
+import secrets
+import time
+from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from medra.providers.base import Message
+
+log = logging.getLogger("medra")
+
+# A conversation's id names its folder, so it is kept to letters, digits, dashes and underscores.
+ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+# The events that close a run.
+ENDS = {"done", "error", "stopped"}
+
+
+class RunError(Exception):
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
+
+
+@dataclass
+class Run:
+    id: str
+    conversation: str
+    task: asyncio.Task | None = None
+
+
+@dataclass
+class Log:
+    """One conversation's events, in memory as they are on disk, and a way to wait for the next one."""
+
+    path: Path
+    events: list[dict[str, Any]] = field(default_factory=list)
+    changed: asyncio.Condition = field(default_factory=asyncio.Condition)
+
+    @property
+    def last(self) -> int:
+        return self.events[-1]["seq"] if self.events else 0
+
+
+# Starts the agent's turn: given the history and the message, it yields (type, text) pairs.
+Turn = Callable[[list[Message], str], AsyncIterator[tuple[str, str]]]
+
+
+class Runs:
+    """The conversations kept on this server and the runs going on in them, at most one per conversation."""
+
+    def __init__(self, folder: Path, error_text: str = "Something went wrong.", ping_seconds: float = 15.0) -> None:
+        self.folder = folder
+        self.error_text = error_text
+        self.ping_seconds = ping_seconds
+        self._logs: dict[str, Log] = {}
+        self._running: dict[str, Run] = {}
+
+    def new_id(self) -> str:
+        return f"c{int(time.time() * 1000)}{secrets.token_hex(3)}"
+
+    def _log(self, conversation: str) -> Log:
+        if not ID.match(conversation):
+            raise RunError("that is not a conversation id")
+        found = self._logs.get(conversation)
+        if found is None:
+            path = self.folder / conversation / "events.jsonl"
+            events = []
+            if path.exists():
+                for line in path.read_text().splitlines():
+                    try:
+                        events.append(json.loads(line))
+                    except json.JSONDecodeError:
+                        continue
+            found = self._logs[conversation] = Log(path, events)
+        return found
+
+    def exists(self, conversation: str) -> bool:
+        return bool(self._log(conversation).events)
+
+    async def append(self, conversation: str, type_: str, text: str = "", run: str | None = None) -> dict[str, Any]:
+        """Adds one event to the log, on disk first, and wakes whoever reads it."""
+        log_ = self._log(conversation)
+        event = {"seq": log_.last + 1, "type": type_, "text": text, "run": run}
+        log_.path.parent.mkdir(parents=True, exist_ok=True)
+        with log_.path.open("a") as out:
+            out.write(json.dumps(event, ensure_ascii=False) + "\n")
+        async with log_.changed:
+            log_.events.append(event)
+            log_.changed.notify_all()
+        return event
+
+    def history(self, conversation: str) -> list[Message]:
+        """What the model is given: each message the person sent and the answer that closed its run, when there was one."""
+        out: list[Message] = []
+        said: str | None = None
+        for event in self._log(conversation).events:
+            if event["type"] == "message":
+                said = event["text"]
+            elif event["type"] == "done" and said is not None:
+                out += [{"role": "user", "content": said}, {"role": "assistant", "content": event["text"]}]
+                said = None
+        return out
+
+    def running(self, conversation: str) -> Run | None:
+        run = self._running.get(conversation)
+        return run if run and run.task and not run.task.done() else None
+
+    def count(self) -> int:
+        return sum(1 for c in list(self._running) if self.running(c))
+
+    async def start(self, conversation: str, message: str, turn: Turn, seed: list[Message] | None = None, on_end: Callable[[], None] | None = None) -> tuple[Run, int]:
+        """Stores the message and starts its run. Returns the run and the number of the event before the message, so a
+        client that reads after it sees its own message first. A conversation that is new here may be seeded with the
+        history a client kept before turns ran on the server."""
+        if self.running(conversation):
+            raise RunError("a turn is still running in this conversation", 409)
+        history = self.history(conversation) if self.exists(conversation) else list(seed or [])
+        if seed and not self.exists(conversation):
+            # The earlier exchanges are kept as the log's own, so the next turn sees them too.
+            for i in range(0, len(seed) - 1, 2):
+                await self.append(conversation, "message", seed[i].get("content") or "")
+                await self.append(conversation, "done", seed[i + 1].get("content") or "")
+        before = self._log(conversation).last
+        run = Run("r" + secrets.token_hex(6), conversation)
+        await self.append(conversation, "message", message, run.id)
+
+        async def go() -> None:
+            ended = False
+            try:
+                async for type_, text in turn(history, message):
+                    await self.append(conversation, type_, text, run.id)
+                    ended = ended or type_ in ENDS
+            except asyncio.CancelledError:
+                await asyncio.shield(self.append(conversation, "stopped", "", run.id))
+                ended = True
+            except Exception:  # a run that fails says so in the log; the cause stays in the server's log
+                log.exception("a run failed")
+                await self.append(conversation, "error", self.error_text, run.id)
+                ended = True
+            finally:
+                if not ended:
+                    await self.append(conversation, "error", self.error_text, run.id)
+                if on_end:
+                    on_end()
+
+        run.task = asyncio.create_task(go())
+        self._running[conversation] = run
+        return run, before
+
+    async def stop(self, conversation: str) -> bool:
+        """Stops the run going on in the conversation. False when none is."""
+        run = self.running(conversation)
+        if run is None or run.task is None:
+            return False
+        run.task.cancel()
+        try:
+            await run.task
+        except asyncio.CancelledError:
+            pass
+        return True
+
+    async def follow(self, conversation: str, after: int, keep: bool = True) -> AsyncIterator[dict[str, Any]]:
+        """The events after number [after], and then, while a run goes on (and [keep]), each new one as it comes. It
+        ends once nothing runs and every event has been given."""
+        log_ = self._log(conversation)
+        seen = after
+        while True:
+            fresh = [e for e in log_.events if e["seq"] > seen]
+            for event in fresh:
+                seen = event["seq"]
+                yield event
+            if fresh and fresh[-1]["type"] in ENDS and log_.last <= seen:
+                return
+            if not keep or self.running(conversation) is None:
+                # A last look: the run may have written its end just now.
+                if not [e for e in log_.events if e["seq"] > seen]:
+                    return
+                continue
+            async with log_.changed:
+                if log_.last <= seen:
+                    try:
+                        await asyncio.wait_for(log_.changed.wait(), self.ping_seconds)
+                    except TimeoutError:
+                        # Nothing new for a while: a ping keeps the connection open through proxies and tells the client the run lives.
+                        yield {"seq": seen, "type": "ping", "text": "", "run": None}
