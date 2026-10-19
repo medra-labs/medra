@@ -16,7 +16,7 @@ from medra.harness.manifest import AgentManifest, Permission, decide_call
 from medra.harness.skills import listing, load_skills
 from medra.providers.base import Message, ModelProvider, Reasoning, ToolCall
 from medra.settings import Settings
-from medra.tools.registry import Invalid, ToolEntry, for_model, language_code, scope_of
+from medra.tools.registry import CALLING, Calling, Invalid, ToolEntry, for_model, language_code, scope_of
 
 log = logging.getLogger("medra")
 
@@ -248,7 +248,11 @@ async def run_tool(agent: AgentManifest, entry: ToolEntry | None, call: ToolCall
     try:
         arguments = json.loads(call.arguments)
         jsonschema.validate(arguments, entry.tool.input_schema)
-        result = await entry.run(arguments)
+        calling = CALLING.set(Calling(agent, approved))
+        try:
+            result = await entry.run(arguments)
+        finally:
+            CALLING.reset(calling)
         if events is not None:
             if getattr(result, "event", None):
                 events.append(result.event)

@@ -109,7 +109,8 @@ class AgentBook:
                 writes.append(source)
             if effect is Effect.EXTERNAL:
                 reaches_out = True
-            if source not in reads:
+            # A tool that writes reads nothing by itself (sending a notification): what it reads comes from the agent's read tools.
+            if source not in reads and effect is not Effect.WRITE:
                 reads.append(source)
         return {"reads": reads, "writes": writes, "runs": sorted(runs), "keeps": "reaches_out" if reaches_out else "stays"}
 

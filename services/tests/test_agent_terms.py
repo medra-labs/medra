@@ -17,8 +17,8 @@ def book(tmp_path, today=date(2026, 10, 17)) -> AgentBook:
 def test_an_offer_says_what_it_reads_where_it_runs_and_what_it_keeps(tmp_path):
     settings = Settings(agents_dir=tmp_path / "agents")
     rows = {r["id"]: r for r in AgentBook(settings, tools=build_tools(settings)).listing()}
-    assert rows["planner"]["offer"] == {"reads": ["notes", "weather"], "writes": [], "runs": ["backend"], "keeps": "reaches_out"}
-    assert rows["study"]["offer"]["writes"] == ["notes"]
+    assert rows["planner"]["offer"] == {"reads": ["notes", "weather"], "writes": ["notifications"], "runs": ["backend"], "keeps": "reaches_out"}
+    assert rows["study"]["offer"]["writes"] == ["notes", "notifications"]
     assert "offer" not in rows["general"]
 
 

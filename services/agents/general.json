@@ -18,7 +18,8 @@
     "make_app",
     "change_app",
     "app_data",
-    "net_fetch"
+    "net_fetch",
+    "notify"
   ],
   "autonomy": {
     "read": "allow",
@@ -44,6 +45,10 @@
     },
     {
       "tool": "change_app",
+      "permission": "allow"
+    },
+    {
+      "tool": "notify",
       "permission": "allow"
     }
   ],

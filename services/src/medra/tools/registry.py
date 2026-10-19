@@ -1,5 +1,6 @@
 """The tools an agent can use. Each is an MCP tool (a name, a description and a JSON Schema) and a function that runs it."""
 
+import contextvars
 import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -19,6 +20,19 @@ Words = dict[str, str]
 Scope = Callable[[dict[str, Any]], str | None]
 # What happens when the person says no to a call (an app they did not want is remembered as a declined offer).
 Refused = Callable[[dict[str, Any]], None]
+
+
+@dataclass(frozen=True)
+class Calling:
+    """Who calls the tool that runs now, for a tool whose effect depends on its caller (notify): the agent, and whether the
+    person approved this one call when its permission asked."""
+
+    agent: Any
+    approved: bool = False
+
+
+# Set by the turn around each call (harness/loop.run_tool). None outside a turn: an app's call, a test that runs a tool alone.
+CALLING: contextvars.ContextVar[Calling | None] = contextvars.ContextVar("medra_calling", default=None)
 
 
 class Invalid(Exception):

@@ -134,6 +134,19 @@ class PromptTexts(Strict):
         },
         description="Why a routine woke, by event kind, as the model is told. Its {fields} are the event's detail.",
     )
+    notify_sent: str = "Sent to the person's phone: \"{title}\". It shows there within a minute or so; a tap opens {opens}."
+    notify_held: str = "The notification was not sent: {why}. It is in the log with that reason. Do not send it again; say it in your answer instead."
+    notify_why: dict[str, str] = Field(
+        default_factory=lambda: {
+            "off": "notifications are turned off on this server",
+            "not_granted": "you may not send notifications",
+            "muted": "the person muted your notifications",
+            "quiet": "it is the person's quiet hours",
+            "cap": "you have sent as many notifications today as you may",
+            "no_agent": "only an agent can send a notification",
+        },
+        description="Why a notification was held, by reason, as the model is told.",
+    )
     tool_failed: str = "{name} failed ({error}). Tell the person it did not work, and answer without it."
     server_error: str = "Something went wrong on the server. Try again in a moment."
     screen_marker: str = "[a screen was shown here]"
@@ -252,7 +265,7 @@ class Settings(Strict):
     )
     default_autonomy_mode: str = Field(default="ask", description="The mode a hire starts in. It must be one of `autonomy_modes`.")
     tool_sources: dict[str, str] = Field(
-        default_factory=lambda: {"notes": "notes", "weather": "weather", "web": "web", "image": "web"},
+        default_factory=lambda: {"notes": "notes", "weather": "weather", "web": "web", "image": "web", "notify": "notifications"},
         description="What a tool reads, by the first word of its name. The app says it in its own words. A tool not listed here is shown by that first word.",
     )
     report_max_chars: int = Field(default=200, ge=1, description="The last thing an agent said is kept as one line, cut to this many characters.")
@@ -347,6 +360,21 @@ class Settings(Strict):
     wake_log_keep: int = Field(default=2000, ge=10, description="How many wakes the log keeps. The oldest go first.")
     wake_away_hours: float = Field(default=24.0, gt=0, description="How far back the home's 'while you were away' block looks for what routines did.")
     wake_away_max: int = Field(default=6, ge=1, description="How many results the home's block may show.")
+    notify_enabled: bool = Field(default=True, description="Whether agents may send notifications at all (the notify tool). Off, every one is held and logged with the reason `off`.")
+    notify_dir: Path = Field(default=ROOT / "data" / "notifications", description="Where the log of every notification, the agents the person muted and the phones' push addresses are kept.")
+    notify_max_per_day: int = Field(default=10, ge=0, description="How many notifications one agent may send a day; more are held and logged with the reason `cap`. 0 means no limit. Quiet hours are the waking ones, wake_quiet_hours.")
+    notify_max_per_day_by_agent: dict[str, int] = Field(default_factory=dict, description="The same cap for one agent by its id, over notify_max_per_day.")
+    notify_title_max_chars: int = Field(default=60, ge=8, description="The longest title a notification may have; a longer one is cut at a word.")
+    notify_line_max_chars: int = Field(default=200, ge=8, description="The longest line a notification may have; a longer one is cut at a word.")
+    notify_deliver_hours: float = Field(default=24.0, gt=0, description="How long a notification waits for a phone to fetch it. A phone that asks later, or was paired after it was sent, does not get it; it stays in the log.")
+    notify_fetch_max: int = Field(default=20, ge=1, description="How many notifications a phone gets in one fetch, oldest first.")
+    notify_log_keep: int = Field(default=2000, ge=10, description="How many notifications the log keeps. The oldest go first.")
+    notify_push_server: str | None = Field(
+        default=None,
+        pattern=r"^https?://[^/\s]+$",
+        description="The address of the person's own push server (a self-hosted ntfy, such as https://ntfy.example.org). Set, a phone with a UnifiedPush distributor registers its push address here, and each notification sent pushes a small 'check now' to it so the phone fetches at once. Only addresses on this server are accepted. Unset, phones fetch on their own (every minute while Medra is open, about every 15 minutes in the background).",
+    )
+    notify_push_timeout_seconds: float = Field(default=10.0, gt=0, description="How long one push to a phone's address may take.")
     routines_max_per_agent: int = Field(default=20, ge=0, description="How many routines one agent may have. 0 means no limit.")
     routine_prompt_max_chars: int = Field(default=4000, ge=1, description="The longest prompt a routine may have.")
     routine_max_events: int = Field(default=8, ge=1, description="How many events one routine may listen to.")

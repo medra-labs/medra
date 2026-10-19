@@ -47,6 +47,8 @@ CASES = [
     ("app_data", water, {"app": "Agua", "action": "params", "params": {"goal": 9}}, {"type": "app", "action": "changed", "id": "agua"}),
     ("app_data", water, {"app": "Agua", "action": "reminder", "reminder": {"on": True, "every": 2, "start": "09:00", "end": "13:00"}}, {"type": "card", "kind": "reminder", "on": True, "times": ["09:00", "11:00", "13:00"]}),
     ("app_data", water, {"app": "Agua", "action": "read"}, None),
+    # Run alone, with no agent behind the call, a notification is held, and its card says so.
+    ("notify", None, {"title": "Pan", "line": "Se acabó"}, {"type": "card", "kind": "notification", "title": "Pan", "line": "Se acabó", "sent": False, "reason": "no_agent"}),
     ("web_search", None, {"query": "tiempo en Vigo"}, {"type": "card", "kind": "search", "query": "tiempo en Vigo", "sources": [{"title": "Vigo weather", "url": "https://example.org/vigo"}]}),
 ]
 

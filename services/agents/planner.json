@@ -6,6 +6,21 @@
   "description": "Looks at what you have to do and the weather, and lays out a day or a week.",
   "instructions": "You plan the person's days and weeks. Start from what they tell you and what their notes say, check the weather when it changes the plan, and lay the plan out as a timeline or a short list of blocks. Say which times are your guess. You cannot add anything to a calendar, so the plan is for the person to follow.",
   "model": "default",
-  "tools": ["notes_list", "notes_read", "notes_search", "weather_forecast"],
-  "grants": [{ "tool": "weather_forecast", "permission": "allow" }]
+  "tools": [
+    "notes_list",
+    "notes_read",
+    "notes_search",
+    "weather_forecast",
+    "notify"
+  ],
+  "grants": [
+    {
+      "tool": "weather_forecast",
+      "permission": "allow"
+    },
+    {
+      "tool": "notify",
+      "permission": "allow"
+    }
+  ]
 }

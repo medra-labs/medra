@@ -22,6 +22,9 @@ from medra.harness.manifest import NETWORK, AgentState, Permission, decide, deci
 from medra.harness.loop import Check, run_turn
 from medra.harness.runs import RunError, Runs
 from medra.harness.titles import Source, Titles
+from medra.notify.api import add_notify_routes
+from medra.notify.book import NoticeBook
+from medra.notify.push import Pusher
 from medra.images import RATIOS, ImageFinder, ImageFindError, RateLimited
 from medra.proactive import ProactiveError, prepare_day_card, run_schedule
 from medra.devices import PairingRefused
@@ -144,11 +147,22 @@ def create_app(
     # What happens on the server that can wake an agent: the waker listens once it exists (medra/wake).
     signals = Signals()
     apps.signals = signals
-    tools = build_tools(settings, apps, signals, provider_of=provider_of) if tools is None else tools
-    book = AgentBook(settings, tools=tools)
-    finder = finder or (ImageFinder(settings) if settings.image_find_enabled else None)
     approvals = Approvals(settings.max_pending_approvals)
     runs = Runs(settings.conversations_dir, settings.prompts.server_error, settings.run_ping_seconds, approvals)
+    # What agents send to the phone, and the optional push that tells it at once (medra/notify).
+    notices = NoticeBook(settings)
+    pusher = Pusher(settings)
+
+    def conversation_exists(conversation: str) -> bool:
+        try:
+            return runs.exists(conversation)
+        except RunError:
+            return False
+
+    if tools is None:
+        tools = build_tools(settings, apps, signals, provider_of=provider_of, notices=notices, pusher=pusher, conversation_exists=conversation_exists)
+    book = AgentBook(settings, tools=tools)
+    finder = finder or (ImageFinder(settings) if settings.image_find_enabled else None)
     # Every conversation gets a title in the background from its first message (harness/titles.py).
     titles = Titles(settings, runs, lambda model: provider_of(settings, settings.models[model].provider))
     releases = Releases(settings.app_release_apk, settings.app_release_info, settings.app_release_notes_dir, settings.app_release_notes_items)
@@ -242,6 +256,8 @@ def create_app(
     app = FastAPI(title="Medra", lifespan=lifespan)
     app.state.runs = runs
     app.state.titles = titles
+    app.state.notices = notices
+    app.state.pusher = pusher
 
     async def authorize(request: Request) -> None:
         """A paired device's token, or the admin token, lets a request in. Only a development server is open."""
@@ -273,6 +289,7 @@ def create_app(
         return HTTPException(status, str(error))
 
     add_wake_routes(app, waker, routines, book, authorize)
+    add_notify_routes(app, notices, book, routines, waker, authorize)
 
     @app.get("/health")
     async def health() -> dict[str, bool]:
@@ -312,8 +329,9 @@ def create_app(
 
     @app.get("/agents", dependencies=[Depends(authorize)])
     async def list_agents() -> list[dict[str, object]]:
-        """The agents the person has, and the ones they could hire."""
-        return book.listing()
+        """The agents the person has, and the ones they could hire, each with whether the person muted its notifications."""
+        muted = notices.muted_agents()
+        return [{**row, "muted": row["id"] in muted} for row in book.listing()]
 
     @app.post("/agents/hire", dependencies=[Depends(authorize)])
     async def hire(request: HireRequest) -> dict[str, object]:

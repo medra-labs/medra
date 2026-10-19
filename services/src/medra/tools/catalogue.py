@@ -4,12 +4,15 @@ from typing import Any
 from medra.apps.book import AppBook
 from medra.check import library_check, library_reader
 from medra.harness.skills import load_skills
+from medra.notify.book import NoticeBook
+from medra.notify.push import Pusher
 from medra.settings import Settings
 from medra.tools.app_data import app_data_tools
 from medra.tools.ask import ask_tools
 from medra.tools.apps import apps_tools
 from medra.tools.net import net_tools
 from medra.tools.notes import notes_tools
+from medra.tools.notify import notify_tools
 from medra.tools.registry import ToolEntry
 from medra.tools.skills import skill_tools
 from medra.tools.weather import weather_tools
@@ -17,16 +20,26 @@ from medra.tools.web import web_tools
 from medra.wake.signals import Signals
 
 
-def build_tools(settings: Settings, apps: AppBook | None = None, signals: Signals | None = None, provider_of: Callable[[Settings, str], Any] | None = None) -> dict[str, ToolEntry]:
+def build_tools(
+    settings: Settings,
+    apps: AppBook | None = None,
+    signals: Signals | None = None,
+    provider_of: Callable[[Settings, str], Any] | None = None,
+    notices: NoticeBook | None = None,
+    pusher: Pusher | None = None,
+    conversation_exists: Callable[[str], bool] | None = None,
+) -> dict[str, ToolEntry]:
     """Every tool this backend can run, by name: one registry for agents and apps. Each has only the ones it lists, as the person grants them.
     [signals] is told what the tools change that can wake an agent (a note written). With [provider_of], agents can also
-    hand app work to the app maker (make_app, change_app), which runs on a model of its own."""
+    hand app work to the app maker (make_app, change_app), which runs on a model of its own. [notices] keeps what the
+    notify tool sends, and [pusher] tells the phones at once when the person set up a push server."""
     wrote = (lambda name: signals.emit("note_written", note=name)) if signals is not None else None
     entries = [*notes_tools(settings.notes_dir, settings.max_note_bytes, wrote), *weather_tools(settings.tool_timeout_seconds)]
     entries += skill_tools(load_skills(settings.skills_dir))
     entries += net_tools(settings.sandbox_fetch_timeout_seconds, settings.sandbox_fetch_max_bytes, secrets=settings.network_secrets)
     if settings.web_enabled:
         entries += web_tools(settings)
+    book: AppBook | None = None
     if settings.apps_enabled:
         book = apps or AppBook(settings)
         known = {e.tool.name for e in entries} | {"app_data", "net_fetch"}
@@ -35,6 +48,16 @@ def build_tools(settings: Settings, apps: AppBook | None = None, signals: Signal
             from medra.maker.agent import delegate_tools
 
             entries += delegate_tools(settings, book, provider_of, library_reader(settings), known)
-    # Asking the person is for agents, never for an app's parts, so it is not among the tools a part may declare.
+    # Asking the person and notifying them are for agents, never for an app's parts, so they are not among the tools a part may declare.
     entries += ask_tools(settings)
+    shelf = book
+    entries += notify_tools(settings, notices or NoticeBook(settings), pusher, conversation_exists, (lambda app_id: app_known(shelf, app_id)) if shelf else None)
     return {e.tool.name: e for e in entries}
+
+
+def app_known(apps: AppBook, app_id: str) -> bool:
+    try:
+        apps.instance(app_id)
+    except Exception:
+        return False
+    return True

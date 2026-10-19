@@ -11,6 +11,7 @@ app card always had; every other card is `{"type": "card", "kind": ..., ...}`:
 - `reminder`: `app` (the app's row), `on`, `times` (HH:MM), `days` (1 is Monday) and the whole `reminder` as `GET /apps/{id}`
   has it, so the phone can set its alarm at once.
 - `search`: `query` and `sources`, each a `title` and a `url`.
+- `notification`: `title`, `line`, `sent` and, when it was held, `reason` (notify/book.py, `Held`).
 """
 
 from collections.abc import Callable
@@ -55,6 +56,13 @@ def search_card(args: dict[str, Any], facts: Facts) -> Card | None:
     return {"type": "card", "kind": "search", "query": facts.get("query") or args.get("query", ""), "sources": sources} if sources else None
 
 
+def notice_card(_: dict[str, Any], facts: Facts) -> Card | None:
+    if not facts.get("id") or not facts.get("title"):
+        return None
+    sent = bool(facts.get("sent"))
+    return {"type": "card", "kind": "notification", "title": facts["title"], "line": facts.get("line", ""), "sent": sent, **({} if sent else {"reason": facts.get("reason")})}
+
+
 # Every tool that changes something has a card here, and a search shows where its answer came from.
 CARDS: dict[str, Callable[[dict[str, Any], Facts], Card | None]] = {
     "app_make": app_card("made"),
@@ -64,6 +72,7 @@ CARDS: dict[str, Callable[[dict[str, Any], Facts], Card | None]] = {
     "app_data": app_data_card,
     "notes_add": note_card,
     "web_search": search_card,
+    "notify": notice_card,
 }
 
 
