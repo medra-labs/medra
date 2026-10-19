@@ -366,6 +366,11 @@ class Settings(Strict):
     title_model: str = Field(default="default", description="The model the titler uses, by its name in `models`. The shipped `default` is the cheapest model configured; a title needs no stronger one.")
     title_max_words: int = Field(default=5, ge=1, description="The most words a title may have. A longer one from the model is cut.")
     title_max_chars: int = Field(default=60, ge=8, description="The longest title the titler or the first words may give, cut at a word.")
+    title_dangling_words: list[str] = Field(
+        default_factory=lambda: "a al de del el la las lo los en con por para y o u e que un una unos unas mi tu su sobre "
+        "the a an of to in on for and or with my your at by from about".split(),
+        description="Words a title cut at title_max_words does not end with, with bare numbers, in the languages Medra speaks.",
+    )
     title_prompt_chars: int = Field(default=1500, ge=1, description="How much of the first message the titler reads.")
     title_timeout_seconds: float = Field(default=20.0, gt=0, description="How long the titler may take. After it, or when it fails, the title is the first words of the message.")
     title_replace_on: list[Literal["app_made", "plan_approved"]] = Field(

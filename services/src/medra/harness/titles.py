@@ -16,7 +16,7 @@ import logging
 import re
 import time
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
@@ -72,8 +72,10 @@ def _is_emoji(ch: str) -> bool:
     )
 
 
-def _words_within(words: list[str], max_words: int, max_chars: int) -> str:
-    """At most [max_words] words and [max_chars] characters, cut at a word. A single word longer than that is cut inside."""
+def _words_within(words: list[str], max_words: int, max_chars: int, dangling: Collection[str] = ()) -> str:
+    """At most [max_words] words and [max_chars] characters, cut at a word. A single word longer than that is cut inside.
+    When words were cut, the ones left hanging at the end ([dangling], such as "de" or "the", and bare numbers) go too, so
+    "Plan de entrenos de 3 días" becomes "Plan de entrenos" and not "Plan de entrenos de 3"."""
     kept: list[str] = []
     for word in words[:max_words]:
         if len(" ".join([*kept, word])) > max_chars:
@@ -81,10 +83,14 @@ def _words_within(words: list[str], max_words: int, max_chars: int) -> str:
         kept.append(word)
     if not kept and words:
         return words[0][:max_chars]
+    if len(kept) < len(words):
+        hanging = {w.lower() for w in dangling}
+        while len(kept) > 1 and (kept[-1].lower().strip(TRAILING) in hanging or kept[-1].strip(TRAILING).isdigit()):
+            kept.pop()
     return " ".join(kept)
 
 
-def tidy(text: str, max_words: int, max_chars: int) -> str | None:
+def tidy(text: str, max_words: int, max_chars: int, dangling: Collection[str] = ()) -> str | None:
     """A title as it is shown: one line, no quotes, no emoji, no prefix such as "Title:", no punctuation at its ends, at most
     [max_words] words. None when nothing is left."""
     line = next((l for l in text.splitlines() if l.strip()), "")
@@ -93,15 +99,15 @@ def tidy(text: str, max_words: int, max_chars: int) -> str | None:
     line = re.sub(r"\s+", " ", line).strip()
     line = PREFIX.sub("", line).strip()
     words = line.split(" ") if line else []
-    title = _words_within(words, max_words, max_chars).strip(" ").rstrip(TRAILING + " ").lstrip(LEADING + " ")
+    title = _words_within(words, max_words, max_chars, dangling).strip(" ").rstrip(TRAILING + " ").lstrip(LEADING + " ")
     return title or None
 
 
-def first_words(message: str, max_words: int, max_chars: int) -> str | None:
+def first_words(message: str, max_words: int, max_chars: int, dangling: Collection[str] = ()) -> str | None:
     """The fallback title: the first words of the message, trimmed cleanly, with a capital first letter."""
     flat = re.sub(r"```.*?(```|$)", " ", message, flags=re.S)  # a block of code is not a title
     flat = re.sub(r"https?://\S+", " ", flat)
-    title = tidy(re.sub(r"\s+", " ", flat), max_words, max_chars)
+    title = tidy(re.sub(r"\s+", " ", flat), max_words, max_chars, dangling)
     return title[0].upper() + title[1:] if title else None
 
 
@@ -143,7 +149,7 @@ class Titles:
         if by is Source.PERSON:
             title = person_name(title or "", self.settings.title_person_max_chars)
         else:
-            title = tidy(title or "", self.settings.title_max_words, self.settings.title_max_chars)
+            title = tidy(title or "", self.settings.title_max_words, self.settings.title_max_chars, self.settings.title_dangling_words)
         if not title:
             return None
         lock = self._locks.setdefault(conversation, asyncio.Lock())
@@ -208,7 +214,7 @@ class Titles:
         title = await self.generate(message)
         if title is not None:
             return await self.offer(conversation, title, Source.MODEL)
-        return await self.offer(conversation, first_words(message, self.settings.title_max_words, self.settings.title_max_chars), Source.FALLBACK)
+        return await self.offer(conversation, first_words(message, self.settings.title_max_words, self.settings.title_max_chars, self.settings.title_dangling_words), Source.FALLBACK)
 
     def manifest(self) -> AgentManifest:
         if self._manifest is None:
@@ -234,7 +240,7 @@ class Titles:
                 async for item in provider.stream(messages, model=ref.model, temperature=ref.temperature):
                     if isinstance(item, str):
                         text += item
-            return tidy(text, s.title_max_words, s.title_max_chars)
+            return tidy(text, s.title_max_words, s.title_max_chars, s.title_dangling_words)
         except Exception:  # the title is not worth a failed turn: the first words stand in
             log.warning("the titler failed", exc_info=True)
             return None
@@ -263,7 +269,7 @@ class Titles:
                 updated = 0
         if kept is None:
             said = self._first_said(path)
-            title = first_words(said, self.settings.title_max_words, self.settings.title_max_chars) if said else None
+            title = first_words(said, self.settings.title_max_words, self.settings.title_max_chars, self.settings.title_dangling_words) if said else None
             return {"id": conversation, "title": title, "by": Source.FALLBACK.value if title else None, "updated": updated}
         return {"id": conversation, "title": kept["title"], "by": kept["by"], "updated": updated}
 
