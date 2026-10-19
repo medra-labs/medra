@@ -1,11 +1,10 @@
 {
-  "title": "Tus agentes te pueden avisar",
+  "title": "Apps con más vida, preguntas mejores y tu memoria a la vista",
   "items": [
-    {"icon": "bell", "text": "Un agente o una rutina puede mandarte un aviso: tu resumen está listo, algo que te importa ha pasado. Al tocarlo se abre la conversación, la app o el inicio."},
-    {"icon": "bell-off", "text": "Silencia a un agente desde su tarjeta cuando quieras."},
-    {"icon": "moon", "text": "Respetan las horas de silencio y un máximo de avisos al día por agente."},
-    {"icon": "scroll-text", "text": "Cada aviso, enviado o retenido, queda apuntado con su porqué."},
-    {"icon": "zap", "text": "Opcional: con tu propio ntfy, los avisos llegan al instante sin pasar por Google."}
+    {"icon": "sparkles", "text": "Cada app nace de una idea de diseño propia: cómo se siente, la interacción que la distingue y un aspecto que va con su tema. Las bases siguen ahí, pero ya no son el molde."},
+    {"icon": "image", "text": "Las apps usan fotos reales (personajes, portadas) y no se entregan con cajas vacías."},
+    {"icon": "messages-square", "text": "Las preguntas van de una en una, con pestañas arriba y un resumen antes de enviar. El plan sale corto, con «Ver todo» para el resto."},
+    {"icon": "brain", "text": "«Lo que Medra sabe de ti»: lee y corrige tu memoria. Lo que cambias tú manda."}
   ],
-  "images": []
+  "images": ["apps.jpg", "ask.jpg", "memory.jpg"]
 }
