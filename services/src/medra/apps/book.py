@@ -256,15 +256,14 @@ class AppBook:
         summary = VIEWS[template.view].summary(entries, app.params, ctx)
         parts = {"params": app.params, "data": summary, "words": ctx.words, "app": {"id": app.id, "name": app.name}, "parts": template.part_html}
         programs = template.program(summary.get("variant"))
-        if app.screen:
-            programs = programs.model_copy(update={"screen": app.screen})
+        shown_screen = self._shown(app, programs.screen)
         shown = entries[-self.settings.app_entries_returned :] if self.settings.app_entries_returned else []
         return {
             **self._row(app),
             "params": app.params,
             "lang": app.lang,
             "inputs": [{**i.model_dump(exclude_none=True), "label": template.input_label(i.name, app.lang)} for i in template.inputs],
-            "program": fill(programs.screen, **parts),
+            "program": fill(shown_screen, **parts),
             "widget_program": fill(programs.widget, **parts) if app.widget else None,
             "data": {"entries": [{k: v.isoformat() if isinstance(v, date) else v for k, v in e.items()} for e in shown], "ignored_lines": ignored, "summary": summary},
             "reminder": reminder_of(template, app, ctx),
@@ -348,16 +347,29 @@ class AppBook:
             "tools": template.tools,
         }
 
+    @staticmethod
+    def _shown(app: Instance, made: str) -> str:
+        """The one rule for which screen an app shows, for every kind of app: the screen the agent wrote for it, when it
+        has one, wins over what its template or its live source made ([made]). Every way of reading an app goes through
+        here, so a new kind cannot forget it."""
+        return app.screen or made
+
     def set_screen(self, app_id: str, screen: str | None, tools: list[str] | None = None) -> dict[str, Any]:
-        """Gives an app a screen of its own, written for this person, or takes it back to the template's (None)."""
+        """Gives an app a screen of its own, written for this person, or takes it back to the template's (None). It reads
+        the app back and refuses the change unless that screen is what the app now shows, so the agent can only say it
+        is done when the person will see it."""
         app = self._instance(app_id)
         previous = app
         self._save(app.model_copy(update={"screen": screen, "tools": list(dict.fromkeys(tools or []))}))
         try:
-            return self.get(app_id)
+            shown = self.get(app_id)
         except AppError:
             self._save(previous)  # a screen that names a figure the template does not have is not kept
             raise
+        if screen and not shows(shown["program"], screen):
+            self._save(previous)
+            raise AppError("the new screen was saved but the app does not show it; nothing was changed. Say so to the person instead of saying it is done")
+        return shown
 
     def set_reminder(self, app_id: str, given: dict[str, Any]) -> dict[str, Any]:
         """Turns the reminder on or off or moves it, by the template's reminder params."""
@@ -509,10 +521,8 @@ class AppBook:
             screen = snap["screen"]
             widget = snap.get("widget") or widget
             summary = {}  # the agent's screen carries its own figures
-        if app.screen:
-            # A screen the agent wrote for this app is the app: it wins over what the live source last made, or a change
-            # the person asked for would not show until the next refresh replaced it.
-            screen = fill(app.screen, **parts)
+        if app.screen:  # the live source's screen is already filled; the agent's is filled here
+            screen = fill(self._shown(app, screen), **parts)
         every = self.every(app)
         return {
             **self._row(app),
@@ -612,3 +622,10 @@ def moment(value: Any) -> datetime | None:
         return datetime.fromisoformat(str(value)) if value else None
     except ValueError:
         return None
+
+
+def shows(program: str, screen: str) -> bool:
+    """Whether a filled program is [screen]: its first statement (the root line) is the screen's, since filling only
+    changes the values of the slots."""
+    first = lambda text: next((line.strip() for line in text.splitlines() if line.strip()), "")
+    return first(program) == first(screen)
