@@ -1,11 +1,10 @@
 {
-  "title": "Tus agentes se despiertan solos",
+  "title": "Un fabricante de apps que mira y prueba",
   "items": [
-    {"icon": "alarm-clock", "text": "Cada agente puede tener rutinas: a una hora, los días laborables o cada pocas horas, con su propio encargo."},
-    {"icon": "zap", "text": "También se despiertan cuando pasa algo: escribes una nota, apuntas algo en una app o termina una conversación."},
-    {"icon": "inbox", "text": "«Mientras no estabas» en el inicio: lo que hicieron, y lo que espera tu permiso."},
-    {"icon": "scroll-text", "text": "Un registro con cada vez que se despertó un agente y por qué. Hay horas de silencio y un máximo al día."},
-    {"icon": "wrench", "text": "Las llamadas a herramientas que llegan rotas se reparan antes de ejecutarse."}
+    {"icon": "hammer", "text": "Cuando pides una app, tu agente se la encarga a un fabricante que la escribe, la mira en capturas en claro y oscuro y la prueba con datos de prueba."},
+    {"icon": "shield-check", "text": "No te la entrega hasta que pasa las comprobaciones: ni texto apagado, ni modo claro ignorado, ni errores."},
+    {"icon": "list-tree", "text": "Ves sus pasos dentro de la conversación, plegados bajo «Crear una app»."},
+    {"icon": "alarm-clock", "text": "Y siguen las rutinas: tus agentes se despiertan a una hora o cuando pasa algo."}
   ],
-  "images": ["away.jpg"]
+  "images": []
 }
