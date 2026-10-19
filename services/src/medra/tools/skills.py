@@ -24,7 +24,7 @@ def skill_tools(skills: dict[str, Skill]) -> list[ToolEntry]:
     return [
         define(
             "skill_read",
-            "Reading a guide",
+            {"en": "Reading a guide", "es": "Leyendo una guía"},
             "Load one of your skills: know-how for a kind of task, such as making an app or a widget. Read it before the task, "
             "and read one of its references (`file`) when the guide points to it. It changes nothing.",
             {"name": {"type": "string", "maxLength": 64}, "file": {"type": "string", "maxLength": 200, "description": "A reference inside the skill, such as references/sectors.md. Empty for the guide itself."}},
