@@ -13,6 +13,8 @@ services:
     # The server's clock follows the person's zone, so 'updated at 09:10' is their 09:10.
     environment:
       TZ: ${TZ:-UTC}
+      # The settings, such as connectors (docs/SELF-HOSTING.md): deploy/data/medra.toml. Without the file, the defaults.
+      MEDRA_SETTINGS: /app/data/medra.toml
     ports:
       - "127.0.0.1:${MEDRA_PORT:-8000}:8000"
     volumes:
