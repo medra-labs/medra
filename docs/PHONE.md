@@ -5,12 +5,10 @@
 Turn on developer options (tap the build number seven times) and USB debugging, plug the phone in, and accept the
 prompt on its screen. Pick "File transfer" in the USB menu: "Modem" or tethering is not what you want.
 
-`scripts/phone-connect.sh --install` installs the debug build and runs `adb reverse tcp:8000 tcp:8000`, which makes
-`localhost:8000` on the phone reach the backend on this computer without opening anything to the network. The app picks
-`localhost` on a real phone and `10.0.2.2` on the emulator (`AssistantSettings.kt`).
-
-The reverse is lost when the phone reconnects: a cable that wiggles, a lock, a reboot. The app then shows "The
-assistant did not answer" with Retry. Run the script again. Unlock the phone first: a locked phone cannot be driven.
+`scripts/phone-connect.sh` installs the debug build on every real phone connected. The cable is needed once: after
+that the phone pairs with the person's own server ("Connect with your Medra", `docs/SELF-HOSTING.md`) and updates
+itself from it (`docs/ANDROID.md`, "The server: developing, deploying, updating"). The phone never talks to the
+development backend on this computer, so development data and real data stay apart.
 
 The keyboard needs a note of its own: see "The keyboard on a real phone" in `ANDROID.md`.
 

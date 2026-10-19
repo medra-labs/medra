@@ -237,14 +237,33 @@ description or a tool, not on every test.
 
 ## Running safely
 
-The server has no login by default and it spends the owner's model credit, so who can reach it matters.
+Each person runs their own server (`docs/SELF-HOSTING.md`). It spends the owner's model credit, so only paired phones get in.
 
-- Bind to loopback: `uv run uvicorn medra.server:create_app --factory --host 127.0.0.1 --port 8000`. Reach it from the
-  emulator or from a phone on USB with `adb reverse tcp:8000 tcp:8000` and point the app at `http://127.0.0.1:8000`.
-  Binding `0.0.0.0` (what `10.0.2.2` needs) opens it to everyone on the same network.
-- Turn the token on when the server leaves loopback (shared Wi-Fi, a tunnel, a VPS). Put `MEDRA_AUTH_TOKEN=<long random string>`
-  in `.env` (or set `auth_token` in `medra.toml`) and have the client send `Authorization: Bearer <token>`. It covers
-  `/chat`, `/approve`, `/agents` and `/apps`. It is off when unset, so the current app keeps working. Use HTTPS if the token crosses a network you do not own.
+- Pairing: `uv run python -m medra.pair --url https://<address>` prints a one-time code (ten minutes, `pair_code_minutes`)
+  and a QR holding `medra://pair?url=...&code=...`. The app sends it to `POST /pair {code, device_name}` and gets a device
+  token back, which it sends as `Authorization: Bearer <token>` from then on. The server keeps a SHA-256 of each token in
+  `devices_file` and of the waiting code in `pairing_file`; five wrong codes void it (`pair_max_attempts`).
+  `--list` and `--revoke <id>` manage the phones; `GET /devices`, `GET /devices/me` and `DELETE /devices/me|{id}` do the same over HTTP.
+- Every endpoint except `GET /health` and `POST /pair` needs a device token, or the admin token (`MEDRA_AUTH_TOKEN` in `.env`,
+  or `auth_token` in `medra.toml`). `auth_required = false` in `medra.toml` opens the server to whoever reaches it: only
+  for development on your own machine.
+- Bind to loopback: `uv run uvicorn medra.server:create_app --factory --host 127.0.0.1 --port 8000`, and put HTTPS in front
+  of it (Tailscale serve, Cloudflare Tunnel or a reverse proxy).
+- Development: the emulator reaches the computer's loopback at `10.0.2.2`, so a debug build on the emulator starts on
+  `http://10.0.2.2:8000` with no pairing. With `auth_required` on, pair it like a phone:
+  `uv run python -m medra.pair --url http://10.0.2.2:8000`. A real phone never talks to the development server: it pairs
+  with the person's own server, so development data and real data never mix.
+
+## The app's latest build
+
+`GET /app/latest` describes the Android build the server offers, `{version_code, version_name, size, sha256, notes}`, and
+`GET /app/latest.apk` sends it as `application/vnd.android.package-archive`. Both need a token like the rest. The APK is
+`app_release_apk` (`data/app/medra.apk`) and its version file `app_release_info` (`data/app/medra.json`, with
+`version_code`, `version_name` and `notes`); size and SHA-256 are worked out from the APK and remembered until it changes.
+No file means 404, and `app_release_enabled = false` turns both off. `deploy/brainserver/deploy.sh` writes the two files.
+
+## Other limits
+
 - Approval ids are random and live only while the turn waits. A closed connection drops its pending question.
 - Limits are settings with defaults: `max_message_chars`, `max_history_messages`, `max_history_chars`, `max_concurrent_turns`,
   `max_pending_approvals`, `provider_timeout_seconds`, `tool_timeout_seconds`, `max_note_bytes`, `max_tool_result_chars`.

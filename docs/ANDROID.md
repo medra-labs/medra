@@ -29,6 +29,38 @@ android emulator stop medium_phone
 
 The app builds with Gradle (`./gradlew assembleDebug` inside `apps/android`), which makes the APK for `android run`. The Gradle project is not part of pnpm.
 
+## The server: developing, deploying, updating
+
+The app talks to one server, the person's own (`docs/SELF-HOSTING.md`), through one component, `data/Connection.kt`.
+
+- **Where it is.** A real phone has no address built in: the first time, "Connect with your Medra" asks for it, by the QR
+  that `python -m medra.pair` prints on the server or by typing the address and code. The address and the device token are
+  kept encrypted (`ServerStore`, a key in the Android Keystore); "Your Medra" on the home shows them and disconnects. A
+  debug build on the emulator starts on the development backend, `http://10.0.2.2:8000`; `-PmedraBackend=<url>` gives a
+  debug build another starting address. Pairing always wins over the starting address.
+- **Dev and real data never mix.** Develop on the emulator against the backend on this computer
+  (`cd services && uv run uvicorn medra.server:create_app --factory --port 8000`). The phone pairs with the person's own
+  server (Jose's is brainserver) and never sees the development one.
+- **What the person sees.** `Connection` probes `GET /devices/me`, re-probes when the network changes
+  (`registerDefaultNetworkCallback`) and, while the server cannot be reached, after 2, 4, 8 ... up to 60 seconds
+  (`ConnectionSettings`). Its state is one line under the status bar on every screen: "No internet connection · Network
+  settings", "Tailscale is off ... · Open Tailscale" (only for a tailnet address), "Your Medra is not answering · Retry" or
+  "Your Medra no longer lets this phone in · Connect again". When the server is back the home, the day card, Agents & apps
+  and an app page read again by themselves; a chat message that failed says the same reason and is sent again with Retry.
+  Widgets keep their snapshot and say "Offline · updated at ...".
+- **Versions.** `versionCode` is the git commit count and `versionName` the commit's date and short hash
+  (`-PmedraVersionCode` and `-PmedraVersionName` override them). Every debug build is signed with this computer's
+  `~/.android/debug.keystore` (`-PmedraDebugKeystore` names another), so a newer build installs over the last one.
+- **Deploying and updating the phone.** `deploy/brainserver/deploy.sh` builds the debug APK, copies the server, starts it,
+  and puts the APK with its version file in the server's `data/app/`. The app asks `GET /app/latest` when it starts and once
+  a day (`UpdateSettings`), shows "There is a new version · Update", downloads the APK, checks its SHA-256 and opens the
+  system installer (`PackageInstaller` session). The first time, Android asks to allow installs from Medra; the line says
+  so and opens that setting. No cable after the first install.
+- **Checking it on the emulator.** Turn the network off with `adb shell svc wifi disable; adb shell svc data disable` and
+  on again with `enable`: the line comes and goes by itself. To try an update, serve a build with a higher
+  `-PmedraVersionCode` from a backend's `data/app/`. The emulator's Play package verifier blocks installs from apps
+  (`INSTALL_FAILED_VERIFICATION_FAILURE`); turn it off there with `adb shell settings put global package_verifier_enable 0`.
+
 ## Medra as the home screen
 
 The app declares itself as a home screen. On the emulator, set it with:
