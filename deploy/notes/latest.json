@@ -1,10 +1,10 @@
 {
-  "title": "Apps con más vida, preguntas mejores y tu memoria a la vista",
+  "title": "Elige el modelo de cada parte de Medra",
   "items": [
-    {"icon": "sparkles", "text": "Cada app nace de una idea de diseño propia: cómo se siente, la interacción que la distingue y un aspecto que va con su tema. Las bases siguen ahí, pero ya no son el molde."},
-    {"icon": "image", "text": "Las apps usan fotos reales (personajes, portadas) y no se entregan con cajas vacías."},
-    {"icon": "messages-square", "text": "Las preguntas van de una en una, con pestañas arriba y un resumen antes de enviar. El plan sale corto, con «Ver todo» para el resto."},
-    {"icon": "brain", "text": "«Lo que Medra sabe de ti»: lee y corrige tu memoria. Lo que cambias tú manda."}
+    {"icon": "cpu", "text": "En Ajustes de Medra, «Modelos»: elige qué modelo usa cada agente, las rutinas, el planificador y el constructor de apps, o el que pone los títulos."},
+    {"icon": "life-buoy", "text": "Si un modelo tarda o falla, Medra reintenta o responde con el siguiente de la lista, y te lo dice en una línea."},
+    {"icon": "feather", "text": "Las instrucciones de los agentes son más libres: unas guías ligeras en vez de reglas."},
+    {"icon": "wrench", "text": "Si una app no llega a construirse, te dice por qué y puedes volver a intentarlo. Los papeles de los agentes salen en español."}
   ],
-  "images": ["apps.jpg", "ask.jpg", "memory.jpg"]
+  "images": ["models.jpg", "models-chosen.jpg"]
 }
