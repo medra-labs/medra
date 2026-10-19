@@ -79,29 +79,6 @@ class WidgetFacesTest {
   }
 
   @Test
-  fun `the ring's words show inside it only when they say something short the header does not`() {
-    assertNull(ringLabel(Figure.Ring(0.5, "Agua", "1 L"), "Agua"))
-    assertEquals("2 / 5", ringLabel(Figure.Ring(0.4, "2 / 5", null), "Compra"))
-    assertNull(ringLabel(Figure.Ring(0.4, "Un texto muy largo", null), "Compra"))
-  }
-
-  @Test
-  fun `a crowded narrow widget shrinks its ring so the button still fits, and a roomy one keeps its size`() {
-    val crowded = appFace("meditar", "Meditar", "repeat", read(habit), line = null, program = habit)
-    val plain = appFace("agua", "Agua", "notebook-text", read(tracker), line = null)
-    val s = WidgetSettings(ringDp = 72, ringMinDp = 40)
-    assertEquals(54, ringSizeDp(176f, crowded, s))
-    assertEquals(72, ringSizeDp(176f, plain, s))
-    assertEquals(40, ringSizeDp(100f, crowded, s))
-    // The quiet updated line takes its room too.
-    assertEquals(40, ringSizeDp(176f, crowded, s, updatedLine = true))
-    assertEquals(54, ringSizeDp(192f, crowded, s, updatedLine = true))
-    assertEquals(72, ringSizeDp(100f, crowded, s, wide = true))
-    // A paused app shows no button, so its ring takes that room back.
-    assertEquals(72, ringSizeDp(176f, crowded.copy(paused = true), s))
-  }
-
-  @Test
   fun `the day card gives its hero's icon, title and first sentence`() {
     val card = "root = Reply([hoy])\nhoy = Hero(\"sun\", \"Domingo, 18 de octubre\", \"Hoy no hay gimnasio. Mañana toca pierna.\")"
     val face = dayFace("2026-10-18", read(card), now = 5)!!

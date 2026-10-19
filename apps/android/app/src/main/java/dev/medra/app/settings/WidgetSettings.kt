@@ -22,15 +22,66 @@ data class WidgetSettings(
   val cellDp: Int = 80,
   /** Offer other apps' widgets in the home's Add menu, besides Medra's own. */
   val offerOtherApps: Boolean = true,
-  /** The ring of an app's widget: its size and the width of its stroke, in dp. */
-  val ringDp: Int = 72,
-  val ringStrokeDp: Int = 7,
   /** The share of the ring's colour its track takes, so the empty part reads as the same ring, faint. */
   val ringTrackAlpha: Float = 0.16f,
   /** The height of the Ask widget's bar, in dp: the same as the home's own Ask tray. */
   val askBarDp: Int = 52,
-  /** The smallest ring a crowded widget (a ring, a streak and a button) shrinks to, in dp. */
-  val ringMinDp: Int = 40,
-  /** The corner of a widget, in dp; Android 12 and later round it to the launcher's own radius anyway. */
+  /** The corner of a widget, in dp, where the system does not say its own (before Android 12). */
   val cornerDp: Int = 24,
+  /**
+   * Which widget template an app's template takes (`WidgetTemplates.kt`): water, habit, meditation, mood, workout, tracker,
+   * countdown, checklist, weather or plain. A template not listed is plain: its figure and the lines under it.
+   */
+  val sectors: Map<String, String> = mapOf(
+    "hydration" to "water", "counter" to "habit", "meditation" to "meditation", "mood" to "mood", "workout" to "workout",
+    "tracker" to "tracker", "countdown" to "countdown", "checklist" to "checklist", "weather" to "weather", "live" to "plain",
+  ),
+  /** From this width a widget takes its medium (4 by 2) layout, and from this height too its large (4 by 4) one. */
+  val wideFromDp: Int = 240,
+  val tallFromDp: Int = 240,
+  /** The padding is this share of the system's widget corner, between the two limits, so the content sits evenly in the rounded shape. */
+  val paddingPerRadius: Float = 0.6f,
+  val paddingMinDp: Int = 12,
+  val paddingMaxDp: Int = 18,
+  /** The room between the parts of a widget, between its columns, and between a picture and its figure. */
+  val gapDp: Int = 6,
+  val columnGapDp: Int = 16,
+  val figureGapDp: Int = 10,
+  /** The app's icon in the header, and the room after it. */
+  val headerIconDp: Int = 16,
+  val headerGapDp: Int = 6,
+  /** The smallest a ring or a face beside the figure may be. */
+  val visualMinDp: Int = 36,
+  /** The circle before an item still to do, and the height of a bar of progress. */
+  val itemMarkDp: Int = 14,
+  val barDp: Int = 6,
+  /** The room inside the widget's button round its label. */
+  val buttonPadHorizontalDp: Int = 14,
+  val buttonPadVerticalDp: Int = 6,
+  /**
+   * How much the header and the quiet line at the bottom matter when room is short, on the templates' scale: 0 always
+   * shows, a higher number goes sooner. The parts of a template run from 0 (the key figure) to about 4.
+   */
+  val headerPriority: Int = 2,
+  val footerPriority: Int = 2,
+  /**
+   * Room is made first by leaving out what matters this little or less (this priority and up) and by making the figure
+   * smaller; only once it is at [dropAllBelowSp] or less does anything else go, least important first.
+   */
+  val shrinkBeforeDropping: Int = 3,
+  val dropAllBelowSp: Int = 16,
+  /** Pictures are drawn at the screen's density, but never more than this many pixels per dp, so a widget stays light. */
+  val pictureMaxScale: Float = 3f,
+  /** A ring's stroke as a share of its size. */
+  val ringStrokeShare: Float = 0.12f,
+  /** The eyes and mouth of a mood's face, over its colour (ARGB). */
+  val faceInk: Long = 0xD9101214,
+  /** The day labels under a week, in sp: Medra's smallest size. */
+  val chartLabelSp: Float = 12f,
+  /** The widest a bar of the week may be, in dp. */
+  val barMaxDp: Float = 14f,
+  /** Today's bar (and a day done), the past days' bars, and the area under a sparkline, as alpha out of 255 over the ink. */
+  val chartTodayAlpha: Int = 217,
+  val chartPastAlpha: Int = 56,
+  val sparkAreaAlpha: Int = 46,
 )
