@@ -15,6 +15,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
 /** What the backend says while it writes a screen (services/README.md). */
 sealed interface AssistantEvent {
@@ -33,6 +34,16 @@ sealed interface AssistantEvent {
   /** An app was made ([changed] false) or changed by a tool in this turn, as soon as it was: the conversation shows its card. */
   data class App(val app: MedraApp, val changed: Boolean = false) : AssistantEvent
   data class Done(val text: String) : AssistantEvent
+  /** What the person said, as the server's log has it: it starts a turn. */
+  data class Message(val text: String) : AssistantEvent
+  /** The person's answer to the question [id], once the server has it (or the wait ran out: a no). */
+  data class Answered(val id: String, val allow: Boolean) : AssistantEvent
+  /** The turn was stopped on request. */
+  data object Stopped : AssistantEvent
+  /** The person made the offer [id] on the phone; [app] is what it became. Kept in the log so it is drawn again as made. */
+  data class OfferMade(val id: String, val app: MedraApp?) : AssistantEvent
+  /** The person turned the offer [id] down. */
+  data class OfferDeclined(val id: String) : AssistantEvent
   /** [message] is the backend's own, or null when the assistant could not be reached or did not answer. */
   data class Failed(val message: String?) : AssistantEvent
   /** The agent cannot answer: it is paused (409) or it is no longer the person's (404). */
@@ -40,6 +51,19 @@ sealed interface AssistantEvent {
 }
 
 data class Turn(val role: String, val content: String)
+
+/** A turn started on the server: its conversation, and the number of the log's event just before the person's message. */
+data class Started(val conversation: String, val run: String, val after: Long)
+
+/** What starting a turn came to: started, refused because the agent is paused or gone, or not reached. */
+sealed interface Start {
+  data class Ok(val started: Started) : Start
+  data class Unavailable(val paused: Boolean) : Start
+  data object Failed : Start
+}
+
+/** One event of a conversation's log on the server, with its number. */
+data class Logged(val seq: Long, val event: AssistantEvent)
 
 /** Asks the backend and gives back its server-sent events as they arrive. */
 class AssistantClient(private val connection: Connection = Connection.shared(), private val settings: AssistantSettings = AssistantSettings()) {
@@ -84,6 +108,62 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
       }
     }.flowOn(Dispatchers.IO)
 
+  /**
+   * Starts a turn on the server (docs/DECISIONS.md, turns run on the server). [conversation] is null for a new one, which the
+   * server names. [seed] is the history of a conversation the server does not have yet, sent once.
+   */
+  suspend fun start(message: String, conversation: String?, seed: List<Turn>, agent: String = settings.agent): Start {
+    val body = JsonObject(
+      buildMap {
+        put("message", JsonPrimitive(message))
+        put("agent", JsonPrimitive(agent))
+        put("locale", JsonPrimitive(java.util.Locale.getDefault().toLanguageTag()))
+        conversation?.let { put("conversation", JsonPrimitive(it)) }
+        if (seed.isNotEmpty()) put("history", JsonArray(seed.map { JsonObject(mapOf("role" to JsonPrimitive(it.role), "content" to JsonPrimitive(it.content))) }))
+      },
+    ).toString()
+    val reply = connection.request("POST", "/runs", body) ?: return Start.Failed
+    return when (reply.code) {
+      200 -> runCatching { Json.parseToJsonElement(reply.body).jsonObject }.getOrNull()?.let { o ->
+        Start.Ok(Started(o.getValue("conversation").jsonPrimitive.content, o["run"]?.jsonPrimitive?.contentOrNull.orEmpty(), o["after"]?.jsonPrimitive?.longOrNull ?: 0))
+      } ?: Start.Failed
+      404 -> Start.Unavailable(paused = false)
+      409 -> Start.Unavailable(paused = reply.body.contains("paused"))
+      else -> Start.Failed
+    }
+  }
+
+  /**
+   * The conversation's log after event [after], and then each new event while its turn runs. The flow ends when the server
+   * has given everything and nothing runs; it throws [java.io.IOException] when the connection is lost, so the caller can
+   * read on from the last number it saw.
+   */
+  fun follow(conversation: String, after: Long): Flow<Logged> =
+    flow {
+      val call = connection.open("/conversations/$conversation/events?after=$after", "GET", readTimeoutMillis = settings.chatReadTimeoutMillis)
+        ?: throw java.io.IOException("no server")
+      call.setRequestProperty("accept", "text/event-stream")
+      try {
+        currentCoroutineContext()[Job]?.invokeOnCompletion { call.disconnect() }
+        val code = connection.status(call)
+        if (code == 404) return@flow
+        if (code != 200) throw java.io.IOException("status $code")
+        call.inputStream.bufferedReader().useLines { lines -> for (line in lines) logged(line)?.let { emit(it) } }
+      } catch (e: java.io.IOException) {
+        connection.failed()
+        throw e
+      } finally {
+        call.disconnect()
+      }
+    }.flowOn(Dispatchers.IO)
+
+  /** Keeps in the conversation's log what the person decided on the phone about something a turn showed. */
+  suspend fun record(conversation: String, type: String, data: JsonObject): Boolean =
+    connection.request("POST", "/conversations/$conversation/events", JsonObject(mapOf("type" to JsonPrimitive(type), "data" to data)).toString())?.code == 200
+
+  /** Asks the server to stop the conversation's turn. Leaving the screen does not stop it. */
+  suspend fun stop(conversation: String): Boolean = connection.request("POST", "/conversations/$conversation/stop", "{}")?.code == 200
+
   /** The person's answer to an [AssistantEvent.Ask]. */
   suspend fun answer(id: String, allow: Boolean) {
     // When it does not arrive, the turn waiting for the answer times out and counts it as a no.
@@ -91,6 +171,13 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
   }
 
   companion object {
+    /** One line of a conversation's log: an event with its number. A ping, or an event this phone does not know, is null. */
+    fun logged(line: String): Logged? {
+      if (!line.startsWith("data: ")) return null
+      val seq = runCatching { Json.parseToJsonElement(line.removePrefix("data: ")).jsonObject["seq"]?.jsonPrimitive?.longOrNull }.getOrNull() ?: return null
+      return event(line)?.let { Logged(seq, it) }
+    }
+
     /** One line of the stream: a `data:` line holds an event, anything else is a blank separator. */
     fun event(line: String): AssistantEvent? {
       if (!line.startsWith("data: ")) return null
@@ -104,6 +191,13 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
         "offer" -> MedraAppsClient.offer(text)?.let { AssistantEvent.Offer(it) }
         "app" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.takeIf { it["id"] != null }?.let { AssistantEvent.App(MedraAppsClient.app(it), changed = it["action"]?.jsonPrimitive?.contentOrNull == "changed") }
         "done" -> AssistantEvent.Done(text)
+        "message" -> AssistantEvent.Message(text)
+        "stopped" -> AssistantEvent.Stopped
+        "offer_made" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let { o ->
+          AssistantEvent.OfferMade(o["id"]?.jsonPrimitive?.contentOrNull.orEmpty(), (o["app"] as? JsonObject)?.takeIf { it["id"] != null }?.let { MedraAppsClient.app(it) })
+        }
+        "offer_declined" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let { AssistantEvent.OfferDeclined(it["id"]?.jsonPrimitive?.contentOrNull.orEmpty()) }
+        "answered" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let { AssistantEvent.Answered(it["id"]?.jsonPrimitive?.contentOrNull.orEmpty(), it["allow"]?.jsonPrimitive?.booleanOrNull ?: false) }
         "error" -> AssistantEvent.Failed(text)
         else -> null
       }

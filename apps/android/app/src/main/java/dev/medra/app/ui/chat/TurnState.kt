@@ -32,7 +32,36 @@ internal fun turnAfter(turn: ChatTurn, event: AssistantEvent): ChatTurn = when (
   is AssistantEvent.Offer -> turn.copy(offers = offersWith(turn.offers, chatOffer(event.offer)))
   is AssistantEvent.App -> turn.copy(apps = appsWith(turn.apps, ChatApp(event.app, event.changed)))
   is AssistantEvent.Done -> turn.settled().copy(text = event.text, complete = true)
-  is AssistantEvent.Failed, is AssistantEvent.Unavailable -> turn
+  // The words come from the phone: the view model puts them in ([AssistantEvent.Failed.message] is the server's own).
+  is AssistantEvent.Failed -> turn.settled(failed = true).copy(failure = event.message, retry = true)
+  is AssistantEvent.Unavailable -> turn.settled(failed = true)
+  is AssistantEvent.Answered -> if (turn.asking?.id == event.id) turn.answeredWith(event.allow) else turn
+  AssistantEvent.Stopped -> turn.settled()
+  // A message starts the next turn, and a decision on an offer finds its own turn: the log's business (ChatLog).
+  is AssistantEvent.Message, is AssistantEvent.OfferMade, is AssistantEvent.OfferDeclined -> turn
+}
+
+/** The turns of a conversation as the server's log has them, up to its event number [seq]. */
+data class ChatLog(val turns: List<ChatTurn> = emptyList(), val seq: Long = 0)
+
+/**
+ * The conversation after the log's event number [seq]. An event already seen (a number not past [ChatLog.seq]) changes
+ * nothing, so reading the log again from an earlier point never shows a status or a word twice. A message starts a turn,
+ * or takes over the one the phone added when it was sent; anything else belongs to the last turn.
+ */
+internal fun ChatLog.after(seq: Long, event: AssistantEvent): ChatLog {
+  if (seq <= this.seq) return this
+  val last = turns.lastOrNull()
+  val next = when {
+    event is AssistantEvent.Message ->
+      if (last != null && last.pending && last.said == event.text) turns.dropLast(1) + last.copy(pending = false) else turns + ChatTurn(event.text)
+    // What the person decided about an offer belongs to the turn that offered it, which may be an earlier one.
+    event is AssistantEvent.OfferMade -> turns.map { t -> if (t.offers.any { it.id == event.id }) t.copy(offers = if (event.app != null) offersMade(t.offers, event.id, event.app) else offersAfter(t.offers, event.id, make = true)) else t }
+    event is AssistantEvent.OfferDeclined -> turns.map { t -> if (t.offers.any { it.id == event.id }) t.copy(offers = offersAfter(t.offers, event.id, make = false)) else t }
+    last == null -> turns
+    else -> turns.dropLast(1) + turnAfter(last, event)
+  }
+  return ChatLog(next, seq)
 }
 
 /** The turn once the person answered its question. Nothing runs until the backend says so with a status. */

@@ -93,8 +93,7 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
   val activity = auroraActivity(turns)
   val feedback = LocalFeedbackMotion.current
   BackHandler { onExit() }
-  // A new answer opens at its first line, with the person's message just above it.
-  LaunchedEffect(turns.size) { if (turns.isNotEmpty()) list.animateScrollToItem(turns.lastIndex) }
+  val follow = remember { ThreadFollow() }
   // The conversation grows out of the home's bar: its box starts on the bar and its content, laid out at the screen's size,
   // comes into focus block by block from halfway (header, thread, bar) and leaves first when it folds back.
   ChatMorph(blocks = 3, modifier) { morph ->
@@ -118,18 +117,17 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
             ) { lucide("ellipsis")?.let { Icon(it, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
           }
         }
-        LazyColumn(Modifier.weight(1f).waveIn(morph, 1).scrollIndicator(list).padding(horizontal = 20.dp), list, contentPadding = PaddingValues(top = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-          itemsIndexed(turns) { i, turn ->
-            TurnView(
-              turn,
-              canRetry = i == turns.lastIndex,
-              onSay = { viewModel.interact(i, it) },
-              onTap = { viewModel.tap(i, it) },
-              onAnswer = { viewModel.answer(i, it) },
-              onOffer = { id, make -> viewModel.decideOffer(i, id, make) },
-              onRetry = viewModel::retry,
-            )
-          }
+        ChatThread(turns, list, Modifier.weight(1f).waveIn(morph, 1).scrollIndicator(list).padding(horizontal = 20.dp), follow) { i, turn ->
+          TurnView(
+            turn,
+            canRetry = i == turns.lastIndex,
+            // Acting on a screen answers in that turn: the thread follows it, as it does a message.
+            onSay = { if (viewModel.interact(i, it)) follow.on = true },
+            onTap = { viewModel.tap(i, it) },
+            onAnswer = { viewModel.answer(i, it) },
+            onOffer = { id, make -> viewModel.decideOffer(i, id, make) },
+            onRetry = viewModel::retry,
+          )
         }
         Composer(
           working = turns.any { it.working },

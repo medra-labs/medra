@@ -54,6 +54,7 @@
     <string name="offer_unlocks">Unlocks %1$s</string>
     <string name="offer_made">Made</string>
     <string name="more">More</string>
+    <string name="chat_latest">Go to the latest</string>
     <string name="dismiss">Dismiss</string>
     <string name="agents_yours">Yours</string>
     <string name="agent_term_label">Term</string>
