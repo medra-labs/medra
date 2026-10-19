@@ -1,10 +1,10 @@
 {
-  "title": "Cada conversación con su nombre",
+  "title": "Antes de hacer una app, te pregunta lo justo",
   "items": [
-    {"icon": "text-cursor-input", "text": "Las conversaciones se ponen título solas a partir de tu primer mensaje, sin hacerte esperar."},
-    {"icon": "pencil", "text": "Puedes cambiarle el nombre desde el menú «…»; tu nombre no se toca nunca."},
-    {"icon": "layout-grid", "text": "Si en una conversación se crea una app, su nombre puede pasar a ser el título."},
-    {"icon": "list", "text": "Los títulos salen en la cabecera, en la lista de conversaciones y en Recientes."}
+    {"icon": "messages-square", "text": "Si a tu petición le falta algo, un planificador te hace hasta cuatro preguntas con opciones que se tocan, todas juntas."},
+    {"icon": "file-text", "text": "Te enseña el plan: «Hazla», «Hazla y enséñame cada paso» o «Sigue planeando». Puedes editarlo antes."},
+    {"icon": "hammer", "text": "El constructor hace solo lo aprobado; si duda, le pregunta al planificador en vez de adivinar."},
+    {"icon": "sparkles", "text": "«Hazla a tu manera» se salta las preguntas cuando no te apetece decidir."}
   ],
-  "images": ["titles.jpg"]
+  "images": ["plan.jpg"]
 }
