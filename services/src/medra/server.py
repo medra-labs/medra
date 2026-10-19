@@ -247,6 +247,8 @@ def create_app(
             tasks.append(asyncio.create_task(run_live_schedule(settings, live)))
         if settings.wake_enabled:
             tasks.append(asyncio.create_task(waker.run()))
+        # Conversations from before titles existed are named once, in the background, so startup never waits for the titler.
+        tasks.append(asyncio.create_task(titles.backfill()))
         try:
             yield
         finally:

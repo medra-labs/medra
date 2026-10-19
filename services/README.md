@@ -49,7 +49,9 @@ once (`title_replace_on`). The title is written into the log as a `title` event,
 arrives on the same stream. `GET /conversations` lists the conversations, the latest first, as `{id, title, by,
 updated}`; `GET /conversations/{id}` gives one, with `last` (its last `seq`) and `running`. `POST
 /conversations/{id}/title` takes `{title}`: the person's name, which nothing generated replaces. `title_enabled = false`
-turns the titler off, and the lists then show the first words.
+turns the titler off, and the lists then show the first words. Conversations kept from before titles existed (no `title.json`) are named once
+when the server starts, in the background, the same way, and then by the app made or the plan approved in them; their
+place in the list stays (`title_backfill`).
 
 The `app` event says an app was made (`app_make`), changed (`app_update`, or a param through `app_data`) or had an entry
 logged or undone (`app_data`) in the turn, as soon as it was: `{"type": "app", "text": "<JSON>"}` with the app's row of

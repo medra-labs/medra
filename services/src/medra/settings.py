@@ -493,6 +493,11 @@ class Settings(Strict):
         default_factory=lambda: ["app_made", "plan_approved"],
         description="The moments a generated title gives way to a better one: an app made in the conversation (its name) or a plan approved (its subject). A title the person gave is never replaced.",
     )
+    title_backfill: bool = Field(
+        default=True,
+        description="Whether the server names, once at startup, each conversation kept from before titles existed (one with no title.json), "
+        "with the same titler and fallback and the app or plan it already had; a title the person gave is never touched.",
+    )
     title_person_max_chars: int = Field(default=80, ge=1, description="The longest name the person may give a conversation.")
     conversations_list_max: int = Field(default=200, ge=1, description="How many conversations GET /conversations returns at most, the latest first.")
     app_release_notes_dir: Path = Field(default=ROOT / "data" / "app" / "notes", description="The pictures the release notes name (`whats_new.images`), served at GET /app/notes/<name>.")
