@@ -202,3 +202,18 @@ def test_a_reminder_is_set_through_its_tool(tmp_path):
     assert now["reminder"]["on"] is True and now["reminder"]["times"] == ["07:30"]
     water = book.create("hydration", {}, lang="es")
     assert book.set_reminder(water["id"], {"every": 3, "start": "10:00", "end": "16:00"})["reminder"]["times"] == ["10:00", "13:00", "16:00"]
+
+
+def test_an_app_made_before_its_template_grew_still_opens(tmp_path):
+    import json
+
+    book = AppBook(Settings(apps_dir=tmp_path / "apps", notes_dir=tmp_path / "notes"), today=date(2026, 10, 19))
+    made = book.create("hydration", {}, lang="es")
+    file = tmp_path / "apps" / f"{made['id']}.json"
+    kept = json.loads(file.read_text())
+    reminder = book.templates["hydration"].reminder
+    for name in (reminder.switch, reminder.every, reminder.start, reminder.end):
+        kept["params"].pop(name, None)
+    file.write_text(json.dumps(kept))
+    opened = book.get(made["id"])
+    assert opened["reminder"]["times"] == made["reminder"]["times"]

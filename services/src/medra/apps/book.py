@@ -96,7 +96,7 @@ class AppBook:
             if f.name == "declined.json":
                 continue
             try:
-                found.append(Instance.model_validate_json(f.read_text()))
+                found.append(self._load(f))
             except ValueError:
                 continue  # a file that is not an app, or was edited into one that is not, is left alone
         return sorted(found, key=lambda a: (a.created, a.id))
@@ -104,9 +104,19 @@ class AppBook:
     def _instance(self, app_id: str) -> Instance:
         file = self._file(app_id)
         try:
-            return Instance.model_validate_json(file.read_text())
+            return self._load(file)
         except (OSError, ValueError):
             raise AppError("there is no such app", 404) from None
+
+    def _load(self, file: Path) -> Instance:
+        """An app as its file keeps it, with the template's defaults for params its template gained after it was made, so
+        an app made before a template grew (a reminder, a goal) opens as if it had been made with them left out."""
+        app = Instance.model_validate_json(file.read_text())
+        template = self.templates.get(app.template)
+        if template is None or all(p.name in app.params for p in template.params):
+            return app
+        defaults = self.resolve(template.id, {}, app.lang)
+        return app.model_copy(update={"params": {**defaults, **app.params}})
 
     def _save(self, app: Instance) -> None:
         self.settings.apps_dir.mkdir(parents=True, exist_ok=True)
