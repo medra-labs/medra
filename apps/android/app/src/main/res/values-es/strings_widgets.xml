@@ -10,6 +10,7 @@
     <string name="widget_app_description">Una de las apps que Medra hizo para ti, con su cifra principal</string>
     <string name="widget_choose_app">Toca para elegir qué app tuya sale aquí</string>
     <string name="widget_app_waiting">Sale aquí cuando se pueda llegar a Medra</string>
+    <string name="widget_offline_updated_at">Sin conexión · actualizado a las %1$s</string>
     <string name="widget_updated_at">Actualizado a las %1$s</string>
     <string name="widget_pick_title">¿Qué app quieres en el widget?</string>
     <string name="widget_pick_loading">Leyendo tus apps…</string>

@@ -10,6 +10,7 @@
     <string name="widget_app_description">One of the apps Medra made for you, with its main figure</string>
     <string name="widget_choose_app">Tap to choose which of your apps shows here</string>
     <string name="widget_app_waiting">It shows here once Medra can be reached</string>
+    <string name="widget_offline_updated_at">Offline · updated %1$s</string>
     <string name="widget_updated_at">Updated %1$s</string>
     <string name="widget_pick_title">Which app should the widget show?</string>
     <string name="widget_pick_loading">Reading your apps…</string>

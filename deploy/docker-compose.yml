@@ -1,0 +1,22 @@
+# Medra's server, for anyone to run on their own machine: a home server, a VPS or a cloud instance.
+#   cd deploy && docker compose up -d --build
+# It listens on the loopback only. Put HTTPS in front of it (docs/SELF-HOSTING.md) and pair the phone:
+#   docker exec -it medra python -m medra.pair --url https://<your address>
+# The model key goes in deploy/.env (DEEPSEEK_API_KEY=...). Everything the server keeps lives in deploy/data.
+services:
+  medra:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: medra
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MEDRA_PORT:-8000}:8000"
+    volumes:
+      - ./data:/app/data
+      - ./.env:/app/.env:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

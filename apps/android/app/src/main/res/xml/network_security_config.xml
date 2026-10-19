@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Plain HTTP only to the computer that hosts the assistant while developing: 10.0.2.2 on the emulator, localhost over adb reverse. -->
+<!-- A person's server is reached over HTTPS. Plain HTTP only to the computer that runs the development backend, as the
+     emulator sees it (10.0.2.2). -->
 <network-security-config>
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">10.0.2.2</domain>
-        <domain includeSubdomains="false">localhost</domain>
     </domain-config>
 </network-security-config>

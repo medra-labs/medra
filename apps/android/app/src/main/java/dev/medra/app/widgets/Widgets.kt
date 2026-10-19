@@ -119,7 +119,8 @@ internal fun lucideId(context: Context, name: String): Int =
 private fun UpdatedAt(updatedAt: Long, stale: Boolean) {
   val context = LocalContext.current
   if (!showsUpdatedAt(updatedAt, stale, System.currentTimeMillis(), settings)) return
-  Text(context.getString(R.string.widget_updated_at, DateFormat.getTimeFormat(context).format(updatedAt)), style = TextStyle(color = Tones.inkSecondary, fontSize = 12.sp), maxLines = 1)
+  // A try to read it again failed: the snapshot stays, and the line says why it is old.
+  Text(context.getString(if (stale) R.string.widget_offline_updated_at else R.string.widget_updated_at, DateFormat.getTimeFormat(context).format(updatedAt)), style = TextStyle(color = Tones.inkSecondary, fontSize = 12.sp), maxLines = 1)
 }
 
 /** The Ask bar: the same tray as the home's, a tap opens a new conversation. */

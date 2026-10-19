@@ -11,6 +11,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -64,6 +70,10 @@ import dev.medra.app.ui.motion.HeldMenu
 import dev.medra.app.ui.motion.HeldMenus
 import dev.medra.app.ui.motion.LocalHeldMenus
 import dev.medra.app.ui.motion.MenuItem
+import dev.medra.app.data.Connection
+import dev.medra.app.data.Reach
+import dev.medra.app.ui.connection.ConnectionLine
+import dev.medra.app.ui.connection.PairScreen
 import dev.medra.app.data.AppEntry
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -220,7 +230,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   LaunchedEffect(open) { if (open != null) backStack.add(open) }
 
   val appsClient = remember { MedraAppsClient() }
-  val homeModel: HomeViewModel = viewModel { HomeViewModel(PackageManagerApps(context.applicationContext), store = JsonHomeStore(context.applicationContext), minis = { appsClient.list() }, widgets = MedraWidgetHost) }
+  val homeModel: HomeViewModel = viewModel { HomeViewModel(PackageManagerApps(context.applicationContext), store = JsonHomeStore(context.applicationContext), minis = { appsClient.list() }, widgets = MedraWidgetHost, recovered = Connection.shared().recovered) }
   val state by homeModel.uiState.collectAsStateWithLifecycle()
   val editing by homeModel.editing.collectAsStateWithLifecycle()
   val selected by homeModel.selected.collectAsStateWithLifecycle()
@@ -259,6 +269,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       WidgetLaunch.Chat -> { drawer.close(); openApp = null; while (backStack.pop()) Unit; backStack.add(Chat()) }
       WidgetLaunch.Today -> { drawer.close(); openApp = null; homeModel.setEditing(false); while (backStack.pop()) Unit; homeModel.showToday() }
       is WidgetLaunch.App -> { drawer.close(); openApp = target.id }
+      is WidgetLaunch.Pair -> { drawer.close(); openApp = null; backStack.add(Connect(target.invite.url, target.invite.code)) }
     }
   }
   // Widgets go on Medra's own home through the system's host: the first time, the system asks the person to allow it.
@@ -383,7 +394,19 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   // Back on the home with nothing open does nothing, as on any launcher: without this the system would send Medra, the home
   // screen, to the back and bring it straight back. Registered first, so every other back handler comes before it.
   BackHandler(enabled = backStack.size == 1) {}
-  Box(Modifier.fillMaxSize()) {
+  // The one line that says the server cannot be reached (and why), or that a new version is ready. It sits under the
+  // status bar, the same on every screen, and everything below moves down by its height while it shows.
+  val connection = remember { Connection.shared() }
+  val reach by connection.state.collectAsStateWithLifecycle()
+  // Before pairing there is nothing to talk to: the pairing screen opens, once, over the home.
+  LaunchedEffect(reach) { if (reach == Reach.NotPaired && backStack.none { it is Connect }) backStack.add(Connect()) }
+  var lineHeight by remember { mutableIntStateOf(0) }
+  ConnectionLine(
+    onConnectAgain = { if (backStack.lastOrNull() !is Connect) backStack.add(Connect()) },
+    // The surface's box passes its full size down as a minimum: the line takes only its own height.
+    modifier = Modifier.zIndex(1f).wrapContentHeight(Alignment.Top).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).onSizeChanged { lineHeight = it.height },
+  )
+  Box(Modifier.fillMaxSize().padding(top = with(density) { lineHeight.toDp() })) {
     // The dock and the screens above it are laid out together, in one measure pass: the screens get what the dock leaves, so a
     // dock that is still folding out never leaves them a stale height (a row of the grid under the dock, drawn over its apps).
     Layout(
@@ -429,7 +452,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
               entry<Home>(metadata = mapOf(TravelMetadata to TravelHome)) {
                 HomeScreen(
                   model = homeLayout, editing = editing, selected = selected, settings = homeSettings, actions = actions, revealPage = homeModel.revealPage, wobble = wobble,
-                  onAsk = { askOrigin.armed = true; backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) }, onAgents = { backStack.add(Agents) }, onScenarios = { backStack.add(Scenarios) },
+                  onAsk = { askOrigin.armed = true; backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) }, onAgents = { backStack.add(Agents) }, onScenarios = { backStack.add(Scenarios) }, onServer = { backStack.add(Connect()) },
                   modifier = Modifier.safeDrawingPadding(), minis = ready?.minis.orEmpty(), drawer = drawer,
                   widgetOffers = widgetOffers(context, widgetSettings, ready?.minis.orEmpty(), place = widgetPlacer::place, others = { otherWidgets = true }),
                   dayCardPlace = dayCardSettings.place, dayCard = { each ->
@@ -438,6 +461,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                 })
               }
               entry<Agents> { AgentsScreen(onTalk = { backStack.add(Chat(agent = it)) }, modifier = Modifier.safeDrawingPadding()) }
+              entry<Connect> { key -> PairScreen(onDone = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), url = key.url, code = key.code) }
               entry<Scenarios> { ScenarioListScreen(onOpen = { backStack.add(Player(it)) }, modifier = Modifier.safeDrawingPadding()) }
               // The window already resizes for the keyboard, so only the system bars are left out here.
               entry<Conversations> { ConversationsScreen(onOpen = { backStack.add(Chat(it)) }, onNew = { backStack.add(Chat()) }, modifier = Modifier.systemBarsPadding()) }

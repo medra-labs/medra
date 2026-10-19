@@ -14,6 +14,9 @@ import dev.medra.app.settings.DayCardSettings
 import dev.medra.app.widgets.WidgetSync
 import dev.openui.lang.Library
 import kotlinx.coroutines.Dispatchers
+import dev.medra.app.data.Connection
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -82,6 +85,8 @@ class DayCardViewModel(
   private val now: () -> Long = System::currentTimeMillis,
   /** A new card was read: the day card widget draws it too. */
   private val onCard: suspend (DayCard, CardScreen) -> Unit = { _, _ -> },
+  /** Fires when the server can be reached again. */
+  recovered: Flow<Unit> = emptyFlow(),
 ) : ViewModel() {
   private val _state = MutableStateFlow(DayCardState())
   val state: StateFlow<DayCardState> = _state
@@ -92,6 +97,11 @@ class DayCardViewModel(
   private var last: DayCardAttempt? = null
   private var inFlight = false
   private var tap: (String) -> Unit = {}
+
+  init {
+    // A card that could not be read because the server was away is read as soon as it is back, not after the wait.
+    viewModelScope.launch { recovered.collect { if (last?.worked == false) { last = null; onShown() } } }
+  }
 
   /** The home is on screen: loads the card when it is due. */
   fun onShown() {
@@ -173,7 +183,7 @@ class DayCardViewModel(
         val lib = library ?: withContext(Dispatchers.IO) { Library.parse(context.assets.open("openui/library.json").bufferedReader().use { it.readText() }) }.also { library = it }
         readCard(lib, text, send)
       }
-      return DayCardViewModel(DayCardClient(card = settings), settings, read, onCard = { card, read -> WidgetSync.pushDay(context, card, read.screen.piece) })
+      return DayCardViewModel(DayCardClient(card = settings), settings, read, onCard = { card, read -> WidgetSync.pushDay(context, card, read.screen.piece) }, recovered = Connection.shared().recovered)
     }
 
     /** Reads the card's screen once, to the end: it arrives whole. */

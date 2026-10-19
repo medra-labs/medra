@@ -20,3 +20,6 @@ import kotlinx.serialization.Serializable
 @Serializable data object Conversations : NavKey
 
 @Serializable data object Agents : NavKey
+
+/** Connect with the person's own Medra server: pair, connect again, or forget it. [url] and [code] come from a pairing QR. */
+@Serializable data class Connect(val url: String? = null, val code: String? = null) : NavKey

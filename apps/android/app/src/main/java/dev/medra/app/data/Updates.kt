@@ -1,0 +1,173 @@
+package dev.medra.app.data
+
+import dev.medra.app.settings.UpdateSettings
+import java.io.File
+import java.security.MessageDigest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
+
+/** The newest build the server has, as `GET /app/latest` describes it. */
+data class Release(val versionCode: Long, val versionName: String, val size: Long, val sha256: String, val notes: String = "")
+
+/** Why an update did not go through. */
+enum class UpdateFailure { Download, Mismatch, Install }
+
+sealed interface UpdateState {
+  data object Idle : UpdateState
+  data class Available(val release: Release) : UpdateState
+  data class Downloading(val release: Release, val done: Long) : UpdateState
+  /** Android has to allow Medra to install apps first; the person is sent to that setting. */
+  data class NeedsPermission(val release: Release, val file: File) : UpdateState
+  data class Installing(val release: Release) : UpdateState
+  data class Failed(val release: Release, val why: UpdateFailure) : UpdateState
+}
+
+fun parseRelease(text: String): Release? =
+  runCatching {
+    val o = Json.parseToJsonElement(text).jsonObject
+    fun s(key: String) = (o[key] as? JsonPrimitive)?.contentOrNull
+    fun n(key: String) = (o[key] as? JsonPrimitive)?.longOrNull
+    val sha = s("sha256")?.lowercase()?.takeIf { it.length == 64 && it.all { c -> c in "0123456789abcdef" } } ?: return null
+    Release(n("version_code") ?: return null, s("version_name").orEmpty(), n("size") ?: 0, sha, s("notes").orEmpty())
+  }.getOrNull()
+
+fun isNewer(release: Release?, installed: Long): Boolean = release != null && release.versionCode > installed
+
+/** Whether it is time to ask again, [everyHours] after the last time. */
+fun checkDue(lastMillis: Long?, nowMillis: Long, everyHours: Int): Boolean = lastMillis == null || nowMillis - lastMillis >= everyHours * 3_600_000L
+
+fun sha256Of(file: File): String {
+  val digest = MessageDigest.getInstance("SHA-256")
+  file.inputStream().use { input ->
+    val buffer = ByteArray(64 * 1024)
+    while (true) {
+      val n = input.read(buffer)
+      if (n < 0) break
+      digest.update(buffer, 0, n)
+    }
+  }
+  return digest.digest().joinToString("") { "%02x".format(it) }
+}
+
+/** Whether the downloaded [file] is exactly the build the server described. */
+fun matches(file: File, release: Release): Boolean = file.isFile && (release.size <= 0 || file.length() == release.size) && sha256Of(file) == release.sha256
+
+/** The system side of an update: whether Medra may install apps, asking for it, and handing a file to the installer. */
+interface Installer {
+  fun canInstall(): Boolean
+  fun askPermission()
+  fun install(file: File)
+}
+
+/** When the server was last asked, kept between runs. */
+interface CheckClock {
+  fun last(): Long?
+  fun checked(atMillis: Long)
+}
+
+/**
+ * Asks the person's server for a newer build when the app starts and then every [UpdateSettings.checkEveryHours], and
+ * when the person says Update: downloads it into [folder], checks its SHA-256 and hands it to the system installer.
+ */
+class Updater(
+  private val connection: Connection,
+  private val settings: UpdateSettings,
+  private val installed: Long,
+  private val folder: File,
+  private val clock: CheckClock,
+  private val installer: Installer,
+  private val scope: CoroutineScope,
+  private val now: () -> Long = System::currentTimeMillis,
+) {
+  private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
+  val state: StateFlow<UpdateState> = _state.asStateFlow()
+  private var checkedThisRun = false
+  private var checking = false
+
+  /** Asks the server when it is due: the first time in this run of the app, then once every interval. */
+  fun checkIfDue() {
+    if (!settings.enabled || checking || _state.value !is UpdateState.Idle && _state.value !is UpdateState.Available) return
+    if (checkedThisRun && !checkDue(clock.last(), now(), settings.checkEveryHours)) return
+    checking = true
+    scope.launch {
+      try {
+        val reply = connection.request("GET", settings.latestPath) ?: return@launch
+        checkedThisRun = true
+        clock.checked(now())
+        val release = if (reply.code == 200) parseRelease(reply.body) else null
+        _state.value = if (isNewer(release, installed)) UpdateState.Available(release!!) else UpdateState.Idle
+      } finally {
+        checking = false
+      }
+    }
+  }
+
+  /** The person said Update. */
+  fun update() {
+    val release = when (val s = _state.value) {
+      is UpdateState.Available -> s.release
+      is UpdateState.Failed -> s.release
+      is UpdateState.NeedsPermission -> {
+        if (installer.canInstall()) install(s.release, s.file) else installer.askPermission()
+        return
+      }
+      else -> return
+    }
+    scope.launch {
+      _state.value = UpdateState.Downloading(release, 0)
+      withContext(Dispatchers.IO) { folder.listFiles()?.forEach { it.delete() } }
+      val file = File(folder, "medra-${release.versionCode}.apk")
+      val got = connection.download(settings.apkPath, file, settings.downloadReadTimeoutMillis) { done -> _state.value = UpdateState.Downloading(release, done) }
+      if (!got) {
+        _state.value = UpdateState.Failed(release, UpdateFailure.Download)
+        return@launch
+      }
+      if (!withContext(Dispatchers.IO) { matches(file, release) }) {
+        file.delete()
+        _state.value = UpdateState.Failed(release, UpdateFailure.Mismatch)
+        return@launch
+      }
+      install(release, file)
+    }
+  }
+
+  private fun install(release: Release, file: File) {
+    if (!installer.canInstall()) {
+      _state.value = UpdateState.NeedsPermission(release, file)
+      installer.askPermission()
+      return
+    }
+    _state.value = UpdateState.Installing(release)
+    runCatching { installer.install(file) }.onFailure { _state.value = UpdateState.Failed(release, UpdateFailure.Install) }
+  }
+
+  /** The person came back to Medra, maybe from the setting that lets it install apps. */
+  fun permissionMaybeGiven() {
+    val s = _state.value as? UpdateState.NeedsPermission ?: return
+    if (installer.canInstall()) install(s.release, s.file)
+  }
+
+  /** The system installer answered: [cancelled] when the person said no, otherwise it failed. */
+  fun installEnded(cancelled: Boolean) {
+    val release = (_state.value as? UpdateState.Installing)?.release ?: return
+    _state.value = if (cancelled) UpdateState.Available(release) else UpdateState.Failed(release, UpdateFailure.Install)
+  }
+
+  companion object {
+    @Volatile private var shared: Updater? = null
+
+    fun shared(): Updater? = shared
+
+    fun install(updater: Updater) { shared = updater }
+  }
+}

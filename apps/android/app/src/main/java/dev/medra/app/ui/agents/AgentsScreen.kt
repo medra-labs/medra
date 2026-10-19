@@ -40,6 +40,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
 import dev.medra.app.data.Agent
+import dev.medra.app.data.Connection
+import dev.medra.app.data.Reach
 import dev.medra.app.theme.Violet
 import dev.medra.app.ui.actions.AskHostScope
 import dev.medra.app.ui.components.FadingText
@@ -76,6 +78,7 @@ fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier) {
   val state by viewModel.state.collectAsStateWithLifecycle()
   val scroll = rememberScrollState()
   val settings = remember { AgentsSettings() }
+  val reach by remember { Connection.shared().state }.collectAsStateWithLifecycle()
   // The list is read again while the screen is open, so the ring of an agent that starts or stops working follows.
   LaunchedEffect(Unit) {
     while (true) {
@@ -90,7 +93,8 @@ fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier) {
       if (state.agents == null) {
         // Nothing to show yet: the first load holds the shape of the cards to come, and a failed one says so.
         FirstLoad(loading = state.loading, placeholder = { AgentsSkeleton() }) {
-          EmptyState(stringResource(R.string.agents_unreachable), Modifier.clickable { viewModel.load() }, icon = "cloud-off", description = stringResource(R.string.agents_unreachable_hint))
+          // Without a connection the line at the top says so, and the list comes back by itself; this is a server that failed.
+          if (reach !is Reach.Unreachable) EmptyState(stringResource(R.string.agents_unreachable), Modifier.clickable { viewModel.load() }, icon = "cloud-off", description = stringResource(R.string.agents_unreachable_hint))
         }
       } else {
         if (state.yours.isNotEmpty()) Meta(stringResource(R.string.agents_yours), Modifier.padding(start = 12.dp))

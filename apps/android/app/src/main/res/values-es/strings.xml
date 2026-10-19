@@ -3,7 +3,7 @@
     <string name="show_apps">Mostrar apps</string>
     <string name="hide_apps">Ocultar apps</string>
     <string name="making_answer">Preparando la respuesta…</string>
-    <string name="no_answer">No llego a Medra. Si estás fuera de casa, activa Tailscale.</string>
+    <string name="no_answer">Medra no respondió</string>
     <string name="agents_unreachable">No se puede contactar con el asistente</string>
     <string name="agents_unreachable_hint">Toca para probar otra vez.</string>
     <string name="agents_empty">Aún no hay agentes</string>

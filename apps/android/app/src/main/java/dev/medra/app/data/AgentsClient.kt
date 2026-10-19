@@ -1,10 +1,5 @@
 package dev.medra.app.data
 
-import dev.medra.app.settings.AssistantSettings
-import java.net.HttpURLConnection
-import java.net.URL
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -46,7 +41,7 @@ data class Offer(val reads: List<String> = emptyList(), val writes: List<String>
 enum class Outcome { Done, Conflict, Gone, Unreachable }
 
 /** Reads and changes the agents the person has. */
-class AgentsClient(private val settings: AssistantSettings = AssistantSettings()) {
+class AgentsClient(private val connection: Connection = Connection.shared()) {
   /** Every agent, the person's and the ones that could be hired. Null when the assistant cannot be reached. */
   suspend fun list(): List<Agent>? = call("GET", "/agents")?.takeIf { it.first == 200 }?.let { runCatching { agents(it.second) }.getOrNull() }
 
@@ -77,28 +72,7 @@ class AgentsClient(private val settings: AssistantSettings = AssistantSettings()
     }
 
   private suspend fun call(method: String, path: String, body: String? = null): Pair<Int, String>? =
-    withContext(Dispatchers.IO) {
-      try {
-        val connection = (URL("${settings.baseUrl()}$path").openConnection() as HttpURLConnection).apply {
-          requestMethod = method
-          connectTimeout = 10_000
-          readTimeout = 10_000
-          if (body != null) {
-            doOutput = true
-            setRequestProperty("content-type", "application/json")
-          }
-        }
-        try {
-          if (body != null) connection.outputStream.use { it.write(body.toByteArray()) }
-          val code = connection.responseCode
-          code to (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-        } finally {
-          connection.disconnect()
-        }
-      } catch (e: java.io.IOException) {
-        null
-      }
-    }
+    connection.request(method, path, body)?.let { it.code to it.body }
 
   companion object {
     fun termsBody(autonomy: String?, days: Int?, changeTerm: Boolean): String =

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The one line that says why Medra cannot reach the person's server, the same on every screen. -->
+    <string name="reach_no_network">No internet connection</string>
+    <string name="reach_no_vpn">Tailscale is off, and your Medra is on your tailnet</string>
+    <string name="reach_no_answer">Your Medra is not answering</string>
+    <string name="reach_refused">Your Medra no longer lets this phone in</string>
+    <string name="reach_open_tailscale">Open Tailscale</string>
+    <string name="reach_network_settings">Network settings</string>
+    <string name="reach_connect_again">Connect again</string>
+    <string name="reach_checking">Trying…</string>
+
+    <!-- Updates from the person's own server. -->
+    <string name="update_ready">There is a new version</string>
+    <string name="update_action">Update</string>
+    <string name="update_downloading">Downloading the new version…</string>
+    <string name="update_needs_permission">Allow Medra to install apps, then come back</string>
+    <string name="update_allow">Allow</string>
+    <string name="update_installing">Opening the installer…</string>
+    <string name="update_mismatch">The download did not match. Try again</string>
+    <string name="update_failed">The update did not finish</string>
+
+    <!-- Pairing with the person's own server. -->
+    <string name="pair_title">Connect with your Medra</string>
+    <string name="pair_intro">Medra runs on your own server. On it, run python -m medra.pair: scan the code it shows, or type its address and code here.</string>
+    <string name="pair_scan">Scan the code</string>
+    <string name="pair_address">Address</string>
+    <string name="pair_code">Code</string>
+    <string name="pair_connect">Connect</string>
+    <string name="pair_connecting">Connecting…</string>
+    <string name="pair_bad_address">That address is not one Medra can use</string>
+    <string name="pair_wrong_code">The server did not take that code. It works once, for a few minutes</string>
+    <string name="pair_no_answer">Nothing answers at that address</string>
+    <string name="pair_done">Connected</string>
+    <string name="pair_connected_to">Connected to %1$s</string>
+    <string name="pair_dev_address">Using the development server at %1$s</string>
+    <string name="pair_forget">Disconnect</string>
+    <string name="pair_forget_confirm">Disconnect?</string>
+    <string name="pair_scan_failed">The camera scanner is not available. Type the address and code instead</string>
+    <string name="pair_link">Your Medra</string>
+</resources>
