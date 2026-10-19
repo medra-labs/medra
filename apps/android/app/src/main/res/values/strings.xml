@@ -171,6 +171,8 @@
     <string name="app_gone">This app was deleted</string>
     <string name="app_gone_hint">What it kept is still in your notes.</string>
     <string name="app_pin_unsupported">This home screen does not take shortcuts from apps</string>
+    <string name="questions_channel">Questions from your agents</string>
+    <string name="question_notification_title">%1$s is asking you</string>
     <string name="note_card_made">New note</string>
     <string name="note_card_changed">Note changed</string>
     <string name="reminder_card_at">Reminder at %1$s</string>

@@ -16,6 +16,8 @@ import dev.medra.app.data.ConversationStore
 import dev.medra.app.data.ChatCard
 import dev.medra.app.data.Reminder
 import dev.medra.app.reminders.Reminders
+import dev.medra.app.questions.QuestionHooks
+import dev.medra.app.questions.QuestionWatch
 import dev.medra.app.data.MedraApp
 import dev.medra.app.data.MedraAppsClient
 import dev.medra.app.data.StoredTurn
@@ -125,6 +127,8 @@ class ChatViewModel(
   private val tell: (AppChange) -> Unit = AppChanges::tell,
   /** Where an app's reminder is set on the phone (its alarm), when an agent set or moved it. */
   private val remind: (String, Reminder?) -> Unit = { app, reminder -> Reminders.sync(context, app, reminder) },
+  /** Where a working run is watched for questions while the person is elsewhere, and told what is on screen. */
+  private val questions: QuestionHooks = QuestionWatch,
 ) : ViewModel() {
   /** What came before the first exchange: the screen the assistant made on its own, as if it had been asked for. */
   private val background: List<Turn> =
@@ -158,6 +162,29 @@ class ChatViewModel(
    * as an earlier exchange with the first message. A choice names its turn as the log counts them.
    */
   private var logOffset = 0
+
+  /** The log's number just before the last message, where its run starts; and whether that run is watched for questions. */
+  private var runStart = 0L
+  private var runWatched = false
+
+  /** Whether the conversation is on screen now, so a question it waits on needs no notification. */
+  private var onScreen = false
+
+  /** The screen is in front ([visible]) or no longer is. */
+  fun onScreen(visible: Boolean) {
+    onScreen = visible
+    id?.let { questions.showing(it, visible) }
+    // Leaving while a run works (one opened while it ran, too): a question it asks later reaches the person.
+    if (!visible && _turns.value.lastOrNull()?.let { it.working && !it.pending } == true) watchRun()
+  }
+
+  /** A run of this conversation works: it is watched for questions, once per run, until it ends. */
+  private fun watchRun() {
+    val key = id ?: return
+    if (runWatched) return
+    runWatched = true
+    questions.watch(key, _agent.value.name, runStart)
+  }
 
   /** A screen being written is read again at most this often, not at every piece of text (the chat lagged on a phone). */
   private val showEveryMillis = 48L
@@ -252,6 +279,11 @@ class ChatViewModel(
             id = started.started.conversation
             seq = maxOf(seq, started.started.after)
             persist()
+            // The run goes on if the person leaves: a question it asks then reaches them as a notification.
+            runStart = started.started.after
+            runWatched = false
+            watchRun()
+            if (onScreen) questions.showing(started.started.conversation, true)
           }
         }
       }
@@ -317,6 +349,10 @@ class ChatViewModel(
     _turns.value = now.turns
     appChangeOf(event)?.let(tell)
     val index = now.turns.lastIndex
+    if (event is AssistantEvent.Message && n - 1 != runStart) {
+      runStart = n - 1
+      runWatched = false
+    }
     when (event) {
       is AssistantEvent.Message -> persist()
       is AssistantEvent.Delta -> showSoon(index, lib)

@@ -1,0 +1,281 @@
+package dev.medra.app.questions
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import dev.medra.app.MainActivity
+import dev.medra.app.R
+import dev.medra.app.data.AssistantClient
+import dev.medra.app.data.AssistantEvent
+import dev.medra.app.reminders.Reminders
+import dev.medra.app.settings.QuestionSettings
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.transformWhile
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** A question a run waits on: the conversation, the agent that asks, and what it asks to do. */
+data class Waiting(val conversation: String, val agent: String, val id: String, val title: String, val detail: String)
+
+/** A conversation whose run the phone watches: its agent's name, and the log's number just before the run's message. */
+@Serializable
+data class Watched(val conversation: String, val agent: String, val after: Long)
+
+/** The question a run waits on after one more event of its log: a new one, none once it is answered or the run ended. */
+internal fun waitingAfter(current: AssistantEvent.Ask?, event: AssistantEvent): AssistantEvent.Ask? = when (event) {
+  is AssistantEvent.Ask -> event
+  is AssistantEvent.Answered -> current?.takeUnless { it.id == event.id }
+  is AssistantEvent.Done, is AssistantEvent.Failed, AssistantEvent.Stopped, is AssistantEvent.Message -> null
+  else -> current
+}
+
+/** Whether the event closes the run. */
+internal fun endsRun(event: AssistantEvent): Boolean = event is AssistantEvent.Done || event is AssistantEvent.Failed || event == AssistantEvent.Stopped
+
+/**
+ * The questions that become notifications: one waits, and the person is not looking at that conversation (another screen
+ * of Medra, or Medra in the background, which leaves [onScreen] empty).
+ */
+internal fun notified(waiting: Collection<Waiting>, onScreen: String?): List<Waiting> = waiting.filter { it.conversation != onScreen }.sortedBy { it.conversation }
+
+/** A question's detail as one line: the values of its `key: value` lines, as the question card shows them. */
+internal fun detailLine(detail: String): String =
+  detail.lineSequence().map { it.replace(Regex("^[A-Za-z_][\\w.-]*: "), "") }.filter { it.isNotBlank() }.joinToString(" · ")
+
+/** What a background pass left behind: nothing to watch, a run still working, or only questions already shown. */
+enum class Left { Nothing, Working, Waiting }
+
+/** What a conversation's screen tells the watch. The view model takes it, so a test can leave the phone's watch out. */
+interface QuestionHooks {
+  /** A run of [conversation] works, started after the log's event [after]: its questions are watched until it ends. */
+  fun watch(conversation: String, agent: String, after: Long) {}
+
+  /** The person is looking at [conversation] now ([showing]), or no longer is. */
+  fun showing(conversation: String, showing: Boolean) {}
+}
+
+/**
+ * Tells the person that a run waits for their answer while they are not on its conversation: a notification that says
+ * which agent asks for what, opens the conversation at the question, and goes away once the question is answered anywhere
+ * or the run ends (docs/ANDROID.md, "Questions while away").
+ *
+ * There is no push from the server. While Medra runs, the run's log is followed over the connection it already has, as the
+ * conversation's screen does. In the background a WorkManager pass follows it for a while and hands over to the next; once
+ * every run left only waits on a question already shown, a pass comes only now and then to see whether it was answered.
+ */
+class QuestionWatcher(
+  context: Context,
+  private val client: AssistantClient,
+  val settings: QuestionSettings = QuestionSettings(),
+  private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+  /** Puts the next background pass in WorkManager's hands, after so many seconds; [after] the one running now. */
+  private val schedule: (delaySeconds: Long, after: Boolean) -> Unit = { delay, after -> QuestionWatch.schedule(context, delay, after, settings) },
+) : QuestionHooks {
+  private val app = context.applicationContext
+  private val json = Json { ignoreUnknownKeys = true }
+  private val following = HashMap<String, Job>()
+  private val waiting = MutableStateFlow<Map<String, Waiting>>(emptyMap())
+  private val onScreen = MutableStateFlow<String?>(null)
+  private val posted = HashSet<Int>()
+
+  /** The notifications follow what waits and what is on screen, and the runs kept from before are followed again. */
+  fun start() {
+    scope.launch {
+      combine(waiting, onScreen) { all, screen -> notified(all.values, screen) }.distinctUntilChanged().collect { show(it) }
+    }
+    kept().forEach { follow(it) }
+  }
+
+  override fun watch(conversation: String, agent: String, after: Long) {
+    val now = Watched(conversation, agent, after)
+    if (kept().any { it == now }) return follow(now)
+    prefs().edit().putString(conversation, json.encodeToString(Watched.serializer(), now)).apply()
+    follow(now)
+    // A fresh pass takes over from any that waits, so a run started now is followed if Medra goes to the background.
+    schedule(0, false)
+  }
+
+  override fun showing(conversation: String, showing: Boolean) {
+    onScreen.update { now -> if (showing) conversation else if (now == conversation) null else now }
+  }
+
+  /** The questions waiting now, by conversation. */
+  fun waitingNow(): Map<String, Waiting> = waiting.value
+
+  /** The runs watched now. */
+  fun kept(): List<Watched> =
+    prefs().all.values.mapNotNull { v -> (v as? String)?.let { runCatching { json.decodeFromString(Watched.serializer(), it) }.getOrNull() } }
+
+  private fun prefs() = app.getSharedPreferences(QuestionWatch.PREFS, Context.MODE_PRIVATE)
+
+  private fun forget(conversation: String) {
+    prefs().edit().remove(conversation).apply()
+    waiting.update { it - conversation }
+  }
+
+  /** Follows [watched]'s run while Medra runs, unless it is followed already. */
+  @Synchronized
+  private fun follow(watched: Watched) {
+    if (following[watched.conversation]?.isActive == true) return
+    following[watched.conversation] = scope.launch { read(watched, keep = true, stopAtQuestion = false) }
+  }
+
+  /**
+   * Reads the run's log after its start. [keep] follows it while the run goes on; [stopAtQuestion] stops once a question
+   * waits (it is shown, and there is nothing more to follow until it is answered). True when the run has ended.
+   */
+  private suspend fun read(watched: Watched, keep: Boolean, stopAtQuestion: Boolean, from: Long = watched.after): Read {
+    var ask: AssistantEvent.Ask? = null
+    var ended = false
+    var seen = from
+    val ok = runCatching {
+      client.follow(watched.conversation, from, keep).transformWhile { logged ->
+        ask = waitingAfter(ask, logged.event)
+        ended = ended || endsRun(logged.event)
+        seen = logged.seq
+        emit(Unit)
+        !(stopAtQuestion && ask != null)
+      }.collect { publish(watched, ask) }
+    }.isSuccess
+    // A log that could not be read changes nothing: what was shown stays until it is read.
+    if (!ok) return Read(false, seen)
+    publish(watched, ask)
+    if (ended) forget(watched.conversation)
+    return Read(ended, seen)
+  }
+
+  /** What one read found: whether the run ended, and the last number of the log it saw. */
+  private class Read(val ended: Boolean, val seen: Long)
+
+  private fun publish(watched: Watched, ask: AssistantEvent.Ask?) {
+    waiting.update { all ->
+      if (ask == null) all - watched.conversation
+      else all + (watched.conversation to Waiting(watched.conversation, watched.agent, ask.id, ask.title, ask.detail))
+    }
+  }
+
+  /** One background pass over every watched run, for at most [millis] each. */
+  suspend fun pass(millis: Long): Left {
+    for (run in kept()) {
+      // First the log as it is now: the run may have ended, or wait on a question (shown, or answered somewhere else).
+      val now = read(run, keep = false, stopAtQuestion = false)
+      if (now.ended || waiting.value.containsKey(run.conversation)) continue
+      // Still working with nothing asked: followed from there until it asks, ends or the pass is over.
+      withTimeoutOrNull(millis) { read(run, keep = true, stopAtQuestion = true, from = now.seen) }
+    }
+    val left = kept()
+    return when {
+      left.isEmpty() -> Left.Nothing
+      left.any { it.conversation !in waiting.value } -> Left.Working
+      else -> Left.Waiting
+    }
+  }
+
+  /** The notifications now: one per question in [shown], and none for the rest. */
+  private fun show(shown: List<Waiting>) {
+    val manager = NotificationManagerCompat.from(app)
+    val ids = shown.map { it.conversation.hashCode() }.toSet()
+    posted.filterNot { it in ids }.forEach { runCatching { manager.cancel(QuestionWatch.TAG, it) } }
+    posted.retainAll(ids)
+    if (!settings.notify || !Reminders.canNotify(app)) return
+    channel()
+    for (question in shown) {
+      val open = PendingIntent.getActivity(
+        app,
+        question.conversation.hashCode(),
+        Intent(app, MainActivity::class.java).putExtra(QuestionWatch.EXTRA_CONVERSATION, question.conversation).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+      )
+      val note = NotificationCompat.Builder(app, QuestionWatch.CHANNEL)
+        .setSmallIcon(R.drawable.ic_stat_medra)
+        .setContentTitle(app.getString(R.string.question_notification_title, question.agent))
+        .setContentText(question.title)
+        .setStyle(NotificationCompat.BigTextStyle().bigText(listOf(question.title, detailLine(question.detail)).filter { it.isNotBlank() }.joinToString("\n")))
+        .setContentIntent(open)
+        .setAutoCancel(true)
+        .setOnlyAlertOnce(true)
+        .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+        .build()
+      runCatching { manager.notify(QuestionWatch.TAG, question.conversation.hashCode(), note) }
+      posted += question.conversation.hashCode()
+    }
+  }
+
+  private fun channel() {
+    if (Build.VERSION.SDK_INT < 26) return
+    val manager = app.getSystemService(NotificationManager::class.java) ?: return
+    manager.createNotificationChannel(NotificationChannel(QuestionWatch.CHANNEL, app.getString(R.string.questions_channel), NotificationManager.IMPORTANCE_DEFAULT))
+  }
+}
+
+/** The phone's one watch, made when Medra starts. Until then (and in a test that makes none) it does nothing. */
+object QuestionWatch : QuestionHooks {
+  const val CHANNEL = "questions"
+  const val EXTRA_CONVERSATION = "dev.medra.app.conversation"
+  const val TAG = "question"
+  internal const val PREFS = "medra_questions"
+  private const val WORK = "medra-questions"
+
+  @Volatile var current: QuestionWatcher? = null
+    private set
+
+  val settings: QuestionSettings get() = current?.settings ?: QuestionSettings()
+
+  @Synchronized
+  fun start(context: Context, assistant: AssistantClient = AssistantClient()): QuestionWatcher =
+    current ?: QuestionWatcher(context.applicationContext, assistant).also { current = it; it.start() }
+
+  override fun watch(conversation: String, agent: String, after: Long) { current?.watch(conversation, agent, after) }
+
+  override fun showing(conversation: String, showing: Boolean) { current?.showing(conversation, showing) }
+
+  /** Puts the next background pass in WorkManager's hands, [delaySeconds] from now: [after] the pass that runs now, or in place of any that waits. */
+  fun schedule(context: Context, delaySeconds: Long, after: Boolean, settings: QuestionSettings) {
+    val request = OneTimeWorkRequestBuilder<QuestionWorker>()
+      .setInitialDelay(delaySeconds, TimeUnit.SECONDS)
+      .setBackoffCriteria(BackoffPolicy.LINEAR, settings.nextPassSeconds.toLong().coerceAtLeast(10), TimeUnit.SECONDS)
+      .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+      .build()
+    runCatching { WorkManager.getInstance(context).enqueueUniqueWork(WORK, if (after) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE, request) }
+  }
+
+  /** The conversation a notification's tap opens, or null for any other start. */
+  fun conversationOf(intent: Intent?): String? = intent?.getStringExtra(EXTRA_CONVERSATION)?.takeIf { Regex("^[A-Za-z0-9_-]{1,64}$").matches(it) }
+}
+
+/** A background pass: follows the watched runs for a while, then hands over to the next pass or stops. */
+class QuestionWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+  override suspend fun doWork(): Result {
+    val watch = QuestionWatch.start(applicationContext)
+    val settings = watch.settings
+    when (watch.pass(settings.followMinutes * 60_000L)) {
+      Left.Nothing -> Unit
+      Left.Working -> QuestionWatch.schedule(applicationContext, settings.nextPassSeconds.toLong(), after = true, settings)
+      Left.Waiting -> QuestionWatch.schedule(applicationContext, settings.answeredCheckMinutes * 60L, after = true, settings)
+    }
+    return Result.success()
+  }
+}

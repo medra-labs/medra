@@ -227,7 +227,7 @@ private fun NavKey?.place() =
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePressed: Long = 0L) {
+fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePressed: Long = 0L, question: Pair<String, Long>? = null) {
   val backStack = rememberNavBackStack(Home)
   val context = LocalContext.current
   val motion = LocalMotion.current
@@ -299,6 +299,13 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       is WidgetLaunch.App -> AppLaunch.open(context, target.id, reduced = motion.reduced)
       is WidgetLaunch.Pair -> { drawer.close(); backStack.add(Connect(target.invite.url, target.invite.code)) }
     }
+  }
+  // A question's notification opens its conversation, which reads its log and shows the question at its end.
+  LaunchedEffect(question) {
+    val id = question?.first ?: return@LaunchedEffect
+    drawer.close()
+    homeModel.setEditing(false)
+    if ((backStack.lastOrNull() as? Chat)?.id != id) backStack.add(Chat(id))
   }
   // Widgets go on Medra's own home through the system's host: the first time, the system asks the person to allow it.
   val widgetSettings = homeSettings.widgets

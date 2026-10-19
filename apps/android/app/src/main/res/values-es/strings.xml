@@ -160,6 +160,8 @@
     <string name="app_gone">Esta app se borró</string>
     <string name="app_gone_hint">Lo que guardaba sigue en tus notas.</string>
     <string name="app_pin_unsupported">Esta pantalla de inicio no acepta accesos directos de apps</string>
+    <string name="questions_channel">Preguntas de tus agentes</string>
+    <string name="question_notification_title">%1$s te pregunta</string>
     <string name="note_card_made">Nota nueva</string>
     <string name="note_card_changed">Nota cambiada</string>
     <string name="reminder_card_at">Recordatorio a las %1$s</string>

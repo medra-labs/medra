@@ -27,6 +27,7 @@ import dev.medra.app.widgets.WidgetRefresh
 import dev.medra.app.widgets.parseLaunch
 import dev.medra.app.widgets.WidgetLaunch
 import dev.medra.app.ui.apps.AppLaunch
+import dev.medra.app.questions.QuestionWatch
 
 class MainActivity : ComponentActivity() {
   private var open by mutableStateOf<androidx.navigation3.runtime.NavKey?>(null)
@@ -34,10 +35,16 @@ class MainActivity : ComponentActivity() {
   /** When the system's home button was last pressed with Medra in front, which takes Medra back to its Today page. */
   private var homePressed by mutableStateOf(0L)
 
+  /** The conversation a question's notification opens, and when it was tapped, so a second tap opens it again. */
+  private var question by mutableStateOf<Pair<String, Long>?>(null)
+
+  private fun questionFrom(intent: Intent?): Pair<String, Long>? = QuestionWatch.conversationOf(intent)?.let { it to System.nanoTime() }
+
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     open = playerFrom(intent)
     launch = launchFrom(intent)
+    questionFrom(intent)?.let { question = it }
     if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) homePressed = System.nanoTime()
   }
 
@@ -90,6 +97,7 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     open = playerFrom(intent)
     launch = launchFrom(intent)
+    question = questionFrom(intent)
     MedraWidgetHost.init(applicationContext)
     // Pictures from the web share one loader, with the disk cache the image settings ask for.
     SingletonImageLoader.setSafe { context -> pictureLoader(context) }
@@ -100,7 +108,7 @@ class MainActivity : ComponentActivity() {
     window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
     enableEdgeToEdge()
     setContent {
-      MedraTheme { CompositionLocalProvider(LocalPictureFinder provides sessionPictureFinder) { ProvideMotion { Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { MainNavigation(open, launch, homePressed) } } } }
+      MedraTheme { CompositionLocalProvider(LocalPictureFinder provides sessionPictureFinder) { ProvideMotion { Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { MainNavigation(open, launch, homePressed, question) } } } }
     }
   }
 }

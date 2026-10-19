@@ -95,6 +95,23 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
   val activity = auroraActivity(turns)
   val feedback = LocalFeedbackMotion.current
   BackHandler { onExit() }
+  // What is on screen: a question this conversation waits on needs no notification while the person looks at it.
+  val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+  androidx.compose.runtime.DisposableEffect(lifecycle, viewModel) {
+    val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+      when (event) {
+        androidx.lifecycle.Lifecycle.Event.ON_RESUME -> viewModel.onScreen(true)
+        androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> viewModel.onScreen(false)
+        else -> Unit
+      }
+    }
+    lifecycle.addObserver(observer)
+    onDispose {
+      lifecycle.removeObserver(observer)
+      viewModel.onScreen(false)
+    }
+  }
+  QuestionPermission(asking = turns.any { it.asking != null })
   val follow = remember { ThreadFollow() }
   // The conversation grows out of the home's bar: its box starts on the bar and its content, laid out at the screen's size,
   // comes into focus block by block from halfway (header, thread, bar) and leaves first when it folds back.

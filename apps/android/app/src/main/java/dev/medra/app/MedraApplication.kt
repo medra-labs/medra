@@ -32,6 +32,8 @@ class MedraApplication : Application() {
     }
     val updater = Updater(connection, UpdateSettings(), installed, File(cacheDir, "updates"), clock, SystemInstaller(this), scope)
     Updater.install(updater)
+    // Runs that wait for the person while they are elsewhere become notifications (docs/ANDROID.md, "Questions while away").
+    dev.medra.app.questions.QuestionWatch.start(this)
     // Whenever the server can be reached, the update check runs if it is due, and widgets that went stale read again.
     scope.launch { connection.state.filter { it == Reach.Reachable }.collect { updater.checkIfDue() } }
     scope.launch { connection.recovered.collect { WidgetRefresh.once(this@MedraApplication); updater.checkIfDue() } }

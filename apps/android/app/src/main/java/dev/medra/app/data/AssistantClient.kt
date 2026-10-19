@@ -148,9 +148,10 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
    * has given everything and nothing runs; it throws [java.io.IOException] when the connection is lost, so the caller can
    * read on from the last number it saw.
    */
-  fun follow(conversation: String, after: Long): Flow<Logged> =
+  fun follow(conversation: String, after: Long, keep: Boolean = true): Flow<Logged> =
     flow {
-      val call = connection.open("/conversations/$conversation/events?after=$after", "GET", readTimeoutMillis = settings.chatReadTimeoutMillis)
+      // [keep] false reads what the log has now and stops, even while a turn runs.
+      val call = connection.open("/conversations/$conversation/events?after=$after" + if (keep) "" else "&follow=false", "GET", readTimeoutMillis = settings.chatReadTimeoutMillis)
         ?: throw java.io.IOException("no server")
       call.setRequestProperty("accept", "text/event-stream")
       try {

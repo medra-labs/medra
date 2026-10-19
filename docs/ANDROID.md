@@ -61,6 +61,27 @@ The app talks to one server, the person's own (`docs/SELF-HOSTING.md`), through 
   `-PmedraVersionCode` from a backend's `data/app/`. The emulator's Play package verifier blocks installs from apps
   (`INSTALL_FAILED_VERIFICATION_FAILURE`); turn it off there with `adb shell settings put global package_verifier_enable 0`.
 
+## Questions while away
+
+A turn runs on the server, so it may ask the person something while they are on another screen, in another app or with
+the phone locked. `questions/QuestionWatch.kt` turns that into a notification: "Medra is asking you" with what it asks
+("Make an app") and its details, which opens the conversation at the question. It goes away while the person looks at
+that conversation, and for good once the question is answered anywhere (this phone, another one) or the run ends.
+
+- **Which runs.** A run started from this phone, or one that is still working when the person leaves its conversation, is
+  kept in `medra_questions` (its conversation, its agent's name and where the run starts in the log) until its log says
+  it ended.
+- **No push.** While Medra runs, the run's log is followed over the connection it already has, as the conversation does.
+  In the background a WorkManager pass (`QuestionWorker`, network required) reads the log, follows a working run for up to
+  `followMinutes` (9) and hands over to the next pass `nextPassSeconds` (30) later. Once every run left only waits on a
+  question already shown, a pass comes every `answeredCheckMinutes` (15) to see whether it was answered. All of it is in
+  `QuestionSettings`. A server push (UnifiedPush or FCM) would replace the passes; it is not built.
+- **Permission.** On Android 13 and later the phone asks for notifications once, with the system's dialog, the first time
+  an agent asks something in a conversation. Without the permission nothing is posted, and the question stays in the
+  conversation as always.
+- **Checking it on the emulator.** Start a turn that asks (the stand-in model's app script), go to the home before
+  answering, and the notification shows; open it, or answer from another conversation screen, and it goes.
+
 ## Medra as the home screen
 
 The app declares itself as a home screen. On the emulator, set it with:
@@ -136,6 +157,8 @@ On Fedora 44 with Java 25: the emulator boots, the CLI takes a screenshot of it,
 pins SDK 35) gives them an Android with the app's own resources, so they see the real strings in each language and, with
 `@GraphicsMode(NATIVE)`, measure text with real fonts.
 
+- **Questions while away.** `QuestionWatchTest` follows a stand-in run that asks: the notification, gone while the
+  conversation is on screen, gone once answered, and what a background pass leaves.
 - **The chat.** `TurnStateTest` folds whole streams through the turn's reducer and checks that what runs shows in one place
   only (`progressOf`). `ChatTurnUiTest` draws a turn event by event and counts the status on screen; it also taps an app
   card and a `Shortcut`. `ChatThreadUiTest` checks the thread follows a streaming answer, stays put when scrolled up and
