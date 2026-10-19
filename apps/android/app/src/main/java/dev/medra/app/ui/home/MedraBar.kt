@@ -42,8 +42,10 @@ fun MedraBar(
   modifier: Modifier = Modifier,
   onConversations: () -> Unit = {},
   onAgents: () -> Unit = {},
+  /** Over a photo wallpaper the bar sits on glass, as the blocks and the page dots do, so its icons read on the picture. */
+  glass: PhotoGlass = PhotoGlass(),
 ) {
-  Row(modifier.fillMaxWidth().height(settings.heightDp.dp), verticalAlignment = Alignment.CenterVertically) {
+  Row(modifier.fillMaxWidth().height(settings.heightDp.dp).photoGlass(glass, corner = 24.dp, insetX = 16.dp, insetY = 2.dp), verticalAlignment = Alignment.CenterVertically) {
     settings.buttons.forEach { button ->
       when (button) {
         BarButton.Back -> BarButtonView("arrow-left", stringResource(R.string.back), enabled = canGoBack, onClick = onBack)

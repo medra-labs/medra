@@ -154,7 +154,7 @@ fun HomeScreen(
   wobble: State<Float>?,
   modifier: Modifier = Modifier,
   feed: HomeFeed = HomeFeed(),
-  dayCard: (@Composable (Modifier) -> Unit)? = null,
+  dayCard: (@Composable (Modifier, PhotoGlass) -> Unit)? = null,
   /** The Medra apps the person has, for the Add sheet to offer the ones that are not on the home. */
   minis: List<MedraApp> = emptyList(),
   /** Every installed app, for the Add sheet. */
@@ -380,7 +380,8 @@ fun HomeScreen(
       }
       Box(Modifier.fillMaxWidth().height(24.dp), contentAlignment = Alignment.Center) {
         // Over a photo the dots sit on a small glass, or the quiet ones would be lost in it.
-        val dotsGlass = if (look.wallpaper == Wallpaper.Photo) Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = settings.glassAlpha), CircleShape).padding(horizontal = 10.dp, vertical = 5.dp) else Modifier
+        val glass = settings.photoGlass(look)
+        val dotsGlass = if (glass.shows) Modifier.photoGlass(glass, corner = 12.dp).padding(horizontal = 10.dp, vertical = 5.dp) else Modifier
         if (settings.pageDots && pageCount > 1) PageDots(pagerState, Modifier.wiped(wipe).then(dotsGlass))
       }
     }
@@ -483,7 +484,7 @@ private class PageEnv(
   val iconSize: Dp,
   val labels: Boolean,
   val hour: Int,
-  val dayCard: (@Composable (Modifier) -> Unit)?,
+  val dayCard: (@Composable (Modifier, PhotoGlass) -> Unit)?,
 )
 
 internal fun Modifier.wiped(wipe: ScreenWipe): Modifier = graphicsLayer { alpha = homeAlpha(wipe.fraction.value) }
@@ -645,14 +646,15 @@ private fun ItemFrame(
         }
         is HomeItem.Block -> {
           // Text over a photo sits on glass: the blocks without a tray of their own get one while a photo is behind them.
-          val glass = env.look.wallpaper == Wallpaper.Photo && item.kind != BlockKind.Ask && item.kind != BlockKind.DayCard
-          val glassShape = RoundedCornerShape(22.dp)
+          // The day card's own pieces bring their trays; only its small actions take glass (DayCardSection).
+          val glass = settings.photoGlass(env.look)
+          val trayless = item.kind != BlockKind.Ask && item.kind != BlockKind.DayCard
           Box(
             Modifier.fillMaxSize()
-              .then(if (glass) Modifier.background(colors.surface.copy(alpha = settings.glassAlpha), glassShape).border(1.dp, colors.onSurface.copy(alpha = 0.08f), glassShape) else Modifier)
+              .then(if (trayless) Modifier.photoGlass(glass, corner = 22.dp) else Modifier)
               .holdWatch(!editing) { onHeld(p, box.rect) },
           ) {
-            BlockContent(item.kind, editing, env.feed, env.minis.map { AppEntry(it.name, miniHomeId(it.id), dev.medra.app.data.MiniFace(it.id, it.icon, paused = it.paused)) }, env.look, env.iconSize, settings.recentWords, actions.blocks, env.dayCard)
+            BlockContent(item.kind, editing, env.feed, env.minis.map { AppEntry(it.name, miniHomeId(it.id), dev.medra.app.data.MiniFace(it.id, it.icon, paused = it.paused)) }, env.look, env.iconSize, settings.recentWords, actions.blocks, env.dayCard, glass)
           }
           EditCover(editing, name, onClick = { actions.onSelect(p.id) }, onLongClick = { onHeld(p, box.rect) })
         }

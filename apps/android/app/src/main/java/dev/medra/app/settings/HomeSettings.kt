@@ -32,15 +32,18 @@ data class HomeSettings(
   val firstPage: List<BlockPlacement> = listOf(
     BlockPlacement(BlockKind.Greeting, 0, 0, 4, 1),
     BlockPlacement(BlockKind.Ask, 1, 0, 4, 1),
-    BlockPlacement(BlockKind.DayCard, 2, 0, 4, 2),
-    BlockPlacement(BlockKind.Agents, 4, 0, 4, 1),
-    BlockPlacement(BlockKind.Recent, 5, 0, 4, 1),
+    BlockPlacement(BlockKind.DayCard, 2, 0, 4, 1),
+    BlockPlacement(BlockKind.Agents, 3, 0, 4, 1),
+    BlockPlacement(BlockKind.Recent, 4, 0, 4, 2),
   ),
-  /** The size a block takes when it is added from the Add sheet. */
+  /**
+   * The size a block takes when it is added from the Add sheet. The day card takes one row: a day's card is usually a few
+   * lines, and a longer one scrolls in its block until the person makes it taller.
+   */
   val blockSize: Map<BlockKind, WidgetSpan> = mapOf(
     BlockKind.Greeting to WidgetSpan(4, 1),
     BlockKind.Ask to WidgetSpan(4, 1),
-    BlockKind.DayCard to WidgetSpan(4, 2),
+    BlockKind.DayCard to WidgetSpan(4, 1),
     BlockKind.Agents to WidgetSpan(4, 1),
     BlockKind.Recent to WidgetSpan(4, 1),
     BlockKind.MedraApps to WidgetSpan(4, 1),
@@ -68,8 +71,10 @@ data class HomeSettings(
   val mergeHoverMillis: Int = 350,
   /** The strip at the top of the home that holds the edit mode's bar, in dp. It is there at rest too, so the grid never moves. */
   val editBarDp: Int = 52,
-  /** How opaque the glass under Medra's blocks is while a photo is the wallpaper (0 to 1), so their words stay readable. */
+  /** How opaque the glass under Medra's blocks, the page dots, the dock and Medra's bar is while a photo is the wallpaper (0 to 1), so their words stay readable. */
   val glassAlpha: Float = 0.72f,
+  /** How strong the hairline round that glass is (0 to 1 of the ink). */
+  val glassHairlineAlpha: Float = 0.08f,
   /** The touch target of a resize handle, in dp. */
   val handleDp: Int = 40,
   /** Moving an icon: the width of the strip at each edge that turns the page, and how long the icon waits in it. */

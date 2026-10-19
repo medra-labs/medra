@@ -15,11 +15,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import dev.medra.app.settings.HomeSettings
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -53,6 +59,40 @@ fun HomeWallpaper(look: HomeLook, modifier: Modifier = Modifier) {
         Box(Modifier.fillMaxSize().background(colors.background.copy(alpha = look.dim.coerceIn(0f, 1f))))
       }
     }
+  }
+}
+
+/**
+ * How much glass shows under what sits over a photo wallpaper: the veil and the hairline as alphas. Both are 0 on a plain or
+ * aurora wallpaper, where nothing changes.
+ */
+data class PhotoGlass(val veil: Float = 0f, val hairline: Float = 0f) {
+  val shows: Boolean get() = veil > 0f || hairline > 0f
+}
+
+/** The glass for [look]'s wallpaper, at [shown] of its strength (the dock and the bar fade it with the wallpaper). */
+fun HomeSettings.photoGlass(look: HomeLook, shown: Float = 1f): PhotoGlass =
+  if (look.wallpaper == Wallpaper.Photo) PhotoGlass(glassAlpha * shown, glassHairlineAlpha * shown) else PhotoGlass()
+
+/**
+ * Text over a photo sits on glass (DESIGN.md): the surface tone at [glass]'s veil with a hairline, drawn behind the content,
+ * [insetX] and [insetY] in from its edges. It takes no room, so the layout is the same with and without a photo.
+ */
+@Composable
+fun Modifier.photoGlass(glass: PhotoGlass, corner: Dp, insetX: Dp = 0.dp, insetY: Dp = 0.dp): Modifier {
+  if (!glass.shows) return this
+  val colors = MaterialTheme.colorScheme
+  val veil = colors.surface.copy(alpha = glass.veil)
+  val line = colors.onSurface.copy(alpha = glass.hairline)
+  return drawBehind {
+    val ix = insetX.toPx()
+    val iy = insetY.toPx()
+    val box = Size((size.width - 2 * ix).coerceAtLeast(0f), (size.height - 2 * iy).coerceAtLeast(0f))
+    if (box.width <= 0f || box.height <= 0f) return@drawBehind
+    val r = minOf(corner.toPx(), box.width / 2, box.height / 2)
+    drawRoundRect(veil, topLeft = Offset(ix, iy), size = box, cornerRadius = CornerRadius(r))
+    val stroke = 1.dp.toPx()
+    drawRoundRect(line, topLeft = Offset(ix + stroke / 2, iy + stroke / 2), size = Size(box.width - stroke, box.height - stroke), cornerRadius = CornerRadius((r - stroke / 2).coerceAtLeast(0f)), style = Stroke(stroke))
   }
 }
 

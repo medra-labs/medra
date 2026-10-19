@@ -35,7 +35,7 @@ class HomeLayoutTest {
     val l = firstRun(apps(6), HomeSettings(dockSize = 4))
     val first = l.pages.first().items
     assertEquals(listOf(BlockKind.Greeting, BlockKind.Ask, BlockKind.DayCard, BlockKind.Agents, BlockKind.Recent), first.map { (it.item as HomeItem.Block).kind })
-    assertEquals(Placed(HomeItem.Block(BlockKind.DayCard), 2, 0, 4, 2), first[2])
+    assertEquals(Placed(HomeItem.Block(BlockKind.DayCard), 2, 0, 4, 1), first[2])
     // The first page is full, so the apps after the dock start the second one.
     assertEquals(listOf("pkg.5", "pkg.6"), l.pages[1].items.map { it.id })
   }

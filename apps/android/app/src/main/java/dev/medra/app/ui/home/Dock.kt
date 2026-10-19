@@ -52,11 +52,14 @@ fun Dock(
   onAllApps: (() -> Unit)? = null,
   /** The home's look: the dock's icons take the same style as the pages'. */
   look: HomeLook = HomeLook(),
+  /** Over a photo the dock sits on glass, as the blocks and the page dots do, so its icons stand out from the picture. */
+  glass: PhotoGlass = PhotoGlass(),
 ) {
   val extra = if (onAllApps != null) 1 else 0
   val size = settings.iconSizeDp.dp
   val tone = MaterialTheme.colorScheme.onSurface
-  FoldingRow(count = apps.size + extra, open = open, fold = fold, modifier = modifier.padding(horizontal = 30.dp)) { i ->
+  // The glass is drawn behind the row and folds with it; the icons keep their places with or without it.
+  FoldingRow(count = apps.size + extra, open = open, fold = fold, modifier = modifier.photoGlass(glass, corner = 26.dp, insetX = 16.dp, insetY = 4.dp).padding(horizontal = 30.dp)) { i ->
     if (i < apps.size) {
       val app = apps[i]
       val seed = remember(app.packageName) { wobbleSeed(app.packageName) }

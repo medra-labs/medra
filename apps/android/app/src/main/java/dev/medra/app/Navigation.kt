@@ -125,6 +125,7 @@ import dev.medra.app.ui.home.HomeWallpaper
 import dev.medra.app.ui.home.MedraSettingsScreen
 import dev.medra.app.ui.home.Wallpaper
 import dev.medra.app.ui.home.keepWallpaper
+import dev.medra.app.ui.home.photoGlass
 import dev.medra.app.widgets.AskWidgetReceiver
 import dev.medra.app.widgets.DayWidgetReceiver
 import androidx.activity.result.PickVisualMediaRequest
@@ -497,6 +498,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
             onOpen = { context.open(it) }, onMenu = { app, anchor -> showMenu(app, anchor, MenuPlace.Dock) },
             onAllApps = if (dockHasAllApps) openDrawer else null,
             look = homeLayout.layout.look,
+            glass = homeSettings.photoGlass(homeLayout.layout.look, wallpaperShown),
           )
           Box(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing))
         }
@@ -530,9 +532,9 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                   modifier = Modifier.safeDrawingPadding(), feed = feed, minis = ready?.minis.orEmpty(), installed = ready?.apps.orEmpty(), drawer = drawer,
                   widgetOffers = widgetOffers(context, widgetSettings, ready?.minis.orEmpty(), place = widgetPlacer::place, others = { otherWidgets = true }),
                   customizeRequests = homeModel.customizeRequests,
-                  dayCard = { each ->
+                  dayCard = { each, glass ->
                     val ask = stringResource(R.string.day_card_ask_message)
-                    DayCardSection(dayCard, dayCardSettings, onRefresh = dayCardModel::refresh, onAsk = { dayCardModel.say(ask) }, onSay = { dayCardModel.say(it) }, onPress = dayCardModel::press, onArrived = dayCardModel::arrived, modifier = each)
+                    DayCardSection(dayCard, dayCardSettings, onRefresh = dayCardModel::refresh, onAsk = { dayCardModel.say(ask) }, onSay = { dayCardModel.say(it) }, onPress = dayCardModel::press, onArrived = dayCardModel::arrived, modifier = each, glass = glass)
                   },
                 )
               }
@@ -569,6 +571,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
             modifier = Modifier.graphicsLayer { alpha = barFraction },
             onConversations = { menus.dismiss(); drawer.close(); openApp = null; if (backStack.lastOrNull() !is Conversations) backStack.add(Conversations) },
             onAgents = { menus.dismiss(); drawer.close(); openApp = null; if (backStack.lastOrNull() !is Agents) backStack.add(Agents) },
+            glass = homeSettings.photoGlass(homeLayout.layout.look, wallpaperShown),
           )
         }
       },
