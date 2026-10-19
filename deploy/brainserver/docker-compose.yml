@@ -1,10 +1,11 @@
-# Medra's backend on brainserver. It listens on the loopback only; Tailscale serve gives it an HTTPS address inside the
-# tailnet (see deploy.sh). The key lives in ./.env, which is not in the repository: the person copies it.
+# Jose's own Medra, on brainserver: one example of deploy/docker-compose.yml. It listens on the loopback only;
+# Tailscale serve gives it an HTTPS address inside the tailnet (see deploy.sh). The key lives in ./.env, which is not in
+# the repository: the person copies it. ./data holds what the server keeps, the paired phones and the app's latest build.
 services:
   medra:
     build:
       context: ../..
-      dockerfile: deploy/brainserver/Dockerfile
+      dockerfile: deploy/Dockerfile
     container_name: medra
     restart: unless-stopped
     ports:
@@ -13,7 +14,7 @@ services:
       - ./data:/app/data
       - ./.env:/app/.env:ro
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/openapi.json', timeout=3)"]
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 30s
       timeout: 5s
       retries: 3
