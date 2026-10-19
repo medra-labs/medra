@@ -1,11 +1,11 @@
 {
-  "title": "Lo que eliges se queda, y los agentes te avisan",
+  "title": "Tus agentes se despiertan solos",
   "items": [
-    {"icon": "mouse-pointer-click", "text": "Lo que tocas en una respuesta queda marcado como elegido, también al volver a abrir la conversación."},
-    {"icon": "bell", "text": "Si un agente te pregunta algo mientras no estás, te llega un aviso que abre la conversación."},
-    {"icon": "notebook-pen", "text": "Una nota, un recordatorio o una búsqueda que hace un agente salen como tarjeta en el chat."},
-    {"icon": "languages", "text": "Lo que está haciendo un agente se dice en español."},
-    {"icon": "layout-dashboard", "text": "Widgets hechos a mano para cada tipo de app, en tres tamaños, sin textos cortados."}
+    {"icon": "alarm-clock", "text": "Cada agente puede tener rutinas: a una hora, los días laborables o cada pocas horas, con su propio encargo."},
+    {"icon": "zap", "text": "También se despiertan cuando pasa algo: escribes una nota, apuntas algo en una app o termina una conversación."},
+    {"icon": "inbox", "text": "«Mientras no estabas» en el inicio: lo que hicieron, y lo que espera tu permiso."},
+    {"icon": "scroll-text", "text": "Un registro con cada vez que se despertó un agente y por qué. Hay horas de silencio y un máximo al día."},
+    {"icon": "wrench", "text": "Las llamadas a herramientas que llegan rotas se reparan antes de ejecutarse."}
   ],
-  "images": ["widgets.jpg"]
+  "images": ["away.jpg"]
 }
