@@ -103,6 +103,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import dev.medra.app.ui.home.DayCardSection
 import dev.medra.app.ui.home.DayCardViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -443,7 +444,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
         NavDisplay(
           backStack = backStack,
           onBack = { backStack.pop() },
-          entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), sharedScopeDecorator),
+          // Each screen keeps its own view model, cleared when it leaves the stack, so opening it again reads everything fresh.
+          entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator(), sharedScopeDecorator),
           transitionSpec = forward,
           popTransitionSpec = back,
           predictivePopTransitionSpec = { back() },
