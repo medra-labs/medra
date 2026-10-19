@@ -118,7 +118,8 @@ class LiveApps:
     async def get(self, app_id: str) -> dict[str, Any]:
         """The app as GET /apps/{id} sends it, with a new result first when a live app's is missing or old."""
         app = self.book.instance(app_id)
-        if self.book.is_live(app) and app.state == "active" and self.book.due(app):
+        # An app with its own screen draws itself; asking its source for a new screen would only be thrown away.
+        if self.book.is_live(app) and app.state == "active" and not app.screen and self.book.due(app):
             await self.refresh(app_id)
         return self.book.get(app_id)
 

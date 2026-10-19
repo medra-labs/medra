@@ -153,7 +153,7 @@ private fun AgentsBlock(agents: List<Agent>?, editing: Boolean, actions: BlockAc
           hired.take(fit).forEach { agent ->
             val label = stringResource(R.string.talk_to_agent, agent.name)
             Column(
-              Modifier.width(slot).clip(RoundedCornerShape(16.dp)).pressTone(RoundedCornerShape(16.dp), enabled = !editing, role = Role.Button) { actions.onAgent(agent.id) }
+              Modifier.width(slot).pressTone(RoundedCornerShape(16.dp), enabled = !editing, role = Role.Button) { actions.onAgent(agent.id) }
                 .semantics(mergeDescendants = true) { contentDescription = label }.padding(vertical = 2.dp),
               horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -213,12 +213,13 @@ private fun MedraAppsBlock(minis: List<AppEntry>, editing: Boolean, look: HomeLo
         Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
           row.forEach { app ->
             Column(
-              Modifier.width(slotW).clip(RoundedCornerShape(16.dp)).pressTone(RoundedCornerShape(16.dp), enabled = !editing, role = Role.Button) { actions.onOpen(app) }
+              // No clip: a rounded clip cut the first letter of a long name at the slot's corner. The press tone keeps its shape.
+              Modifier.width(slotW).pressTone(RoundedCornerShape(16.dp), enabled = !editing, role = Role.Button) { actions.onOpen(app) }
                 .semantics(mergeDescendants = true) { contentDescription = app.label }.padding(vertical = 2.dp),
               horizontalAlignment = Alignment.CenterHorizontally,
             ) {
               AppIconImage(app, Modifier, iconSize, look.iconStyle, look.tint)
-              if (look.labels) FadingText(app.label, Modifier.padding(top = 4.dp), MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+              if (look.labels) FadingText(app.label, Modifier.padding(top = 4.dp).padding(horizontal = 4.dp), MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
             }
           }
         }

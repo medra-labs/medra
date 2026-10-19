@@ -31,8 +31,8 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 /**
- * The shader of assets/identity/wallpapers.html, in AGSL: one source with three kinds (0 curtains of light with simplex
- * noise, 1 a mesh of moving colour points, 2 domain-warped fbm "silk") and a film grain. [r] is the size in pixels, [t] the
+ * The shader of assets/identity/wallpapers.html, in AGSL: one source with three kinds (0 a plain gradient, 1 a mesh of
+ * moving colour points, 2 domain-warped fbm "silk") and an optional still grain. [r] is the size in pixels, [t] the
  * time in seconds, [c0] the ground and [c1]..[c3] the lights. AGSL's origin is the top left, so y is turned over to match
  * the WebGL original.
  */
@@ -84,15 +84,13 @@ half4 main(float2 fragCoord) {
   float2 uv = float2(fragCoord.x / r.x, 1.0 - fragCoord.y / r.y);
   float3 col;
   if (kind == 0) {
-    float y = 1.0 - uv.y;
-    float n = snoise(float2(uv.x * 1.4 + t * 0.05, t * 0.11)) * 0.5 + 0.5;
-    float h = 0.25 + n * 0.35;
-    float d = y - h;
-    float a = exp(-d * d * 7.0) * 0.85 + exp(-(y - h - 0.3) * (y - h - 0.3) * 3.5) * 0.35;
-    a *= 0.88 + 0.12 * snoise(float2(uv.x * 2.5, t * 0.15));
-    float3 ramp = mix(c1, c2, smoothstep(0.0, 1.0, uv.x + 0.35 * snoise(float2(uv.y * 1.3, t * 0.07))));
-    ramp = mix(ramp, c3, smoothstep(0.55, 1.0, n) * 0.6);
-    col = mix(c0, ramp, clamp(a, 0.0, 1.0));
+    // A plain gradient: two colours across the screen on a slowly turning diagonal, and one soft light low on the right.
+    float a = 0.9 + 0.12 * sin(t * 0.05);
+    float s = dot(uv - 0.5, float2(cos(a), sin(a))) + 0.5;
+    col = mix(c1, c2, smoothstep(0.0, 1.0, s));
+    float2 g = uv - float2(0.78, 0.18);
+    col = mix(col, c3, exp(-dot(g, g) * 3.0) * 0.45);
+    col = mix(c0, col, 0.9);
   } else if (kind == 1) {
     float2 q = uv + 0.07 * float2(snoise(uv * 2.0 + t * 0.06), snoise(uv * 2.0 - t * 0.05));
     float2 p1 = 0.5 + float2(0.35 * sin(t * 0.11), 0.38 * cos(t * 0.09));
@@ -112,7 +110,8 @@ half4 main(float2 fragCoord) {
     col = mix(col, c3, smoothstep(0.2, 0.6, q.y) * 0.6);
     col = mix(c0, col, 0.8);
   }
-  col += (hash(fragCoord + fract(t) * 37.0) - 0.5) * grain;
+  // The grain is fixed to the pixel and never changes with time, so it gives texture and never sparkles.
+  col += (hash(fragCoord) - 0.5) * grain;
   return half4(half3(col), 1.0);
 }
 """
@@ -142,7 +141,7 @@ internal fun ShaderWallpaper(preset: WallpaperPreset, dark: Boolean, settings: W
           delay(gap)
           val now = withFrameMillis { it }
           // Frame time, so a pause (Medra in the background) does not jump the picture forward when it comes back.
-          time.floatValue += ((now - last).coerceAtMost(gap * 3) / 1000f) * settings.speed
+          time.floatValue += ((now - last).coerceAtMost(gap * 3) / 1000f) * settings.speed * preset.speed
           last = now
         }
       }

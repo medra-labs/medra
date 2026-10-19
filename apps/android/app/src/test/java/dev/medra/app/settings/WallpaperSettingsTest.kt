@@ -13,14 +13,14 @@ class WallpaperSettingsTest {
 
   @Test
   fun `the wallpapers Jose chose are offered in his order`() {
-    assertEquals(listOf("boreal", "ocean", "mesh", "silk", "mist"), settings.presets.map { it.id })
-    assertEquals("Aurora boreal", settings.presets.first().name("es"))
-    assertEquals("Northern lights", settings.presets.first().name("fr"))
+    assertEquals(listOf("ocean", "sunset", "forest", "mesh", "mist"), settings.presets.map { it.id })
+    assertEquals("Océano", settings.presets.first().name("es"))
+    assertEquals("Ocean", settings.presets.first().name("fr"))
   }
 
   @Test
   fun `a wallpaper that is no longer offered falls back to the first`() {
-    assertEquals("boreal", settings.preset("fire-sea")?.id)
+    assertEquals("ocean", settings.preset("fire-sea")?.id)
     assertEquals("mist", settings.preset("mist")?.id)
   }
 

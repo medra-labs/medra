@@ -47,7 +47,9 @@ fun FadingText(
     text = text,
     style = style,
     color = color,
-    textAlign = textAlign,
+    // A centred line that runs past its room would be cut at both ends; once it runs past, it starts at the start and
+    // fades at the end, so its first letters always show.
+    textAlign = if (cut) TextAlign.Start else textAlign,
     maxLines = 1,
     softWrap = false,
     overflow = TextOverflow.Clip,
