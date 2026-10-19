@@ -17,8 +17,11 @@ The model answers in plain text, and when a screen helps it puts it in a fenced 
 `GET /agents` lists the person's agents and the ones they could hire. A hire has `ends`, `autonomy` (a name from the `autonomy_modes` setting, or `custom`), `working` (a turn is running now) and `said` (the first line of its last reply). An offer has `offer: {reads, writes, runs, keeps}`, worked out from its tools. `POST /agents/{id}/terms` takes `{ "days": 14 | null, "autonomy": "ask" | "act" }` and changes a hire in place; leaving `days` out keeps the term, and `null` removes its end.
 
 `POST /chat` takes `{ "message": "...", "agent": "general", "history": [] }` and answers with server-sent events:
-`delta` for each piece of text, `retry` when the screen is discarded for a corrected one, `done` with the whole text,
-`error` if the stream fails. Agents are the manifests in `agents/`. The phone uses it only for an edit (a person acting
+`delta` for each piece of text, `retry` when the text so far is discarded (only when there was some; its text is JSON with
+the `cause`: `tool` when a tool call followed it, `faults` with the reader's `faults` when the screen is written again,
+`provider` with the `error` when a stream broke and the step is made again), `done` with the whole text, `error` if the
+stream fails. A screen written again and a call to the model made again after a passing failure (`provider_retries`,
+`provider_retry_seconds`) also send a `status` with a quiet line (`prompts.repair_status`, `prompts.retry_status`). Agents are the manifests in `agents/`. The phone uses it only for an edit (a person acting
 on a screen); a message is a run.
 
 **Runs.** A turn runs on the server, whether or not anyone is watching (docs/DECISIONS.md). `POST /runs` takes
@@ -498,7 +501,9 @@ No file means 404, and `app_release_enabled = false` turns both off. `deploy/bra
 - Limits are settings with defaults: `max_message_chars`, `max_history_messages`, `max_history_chars`, `max_concurrent_turns`,
   `max_pending_approvals`, `provider_timeout_seconds`, `tool_timeout_seconds`, `max_note_bytes`, `max_tool_result_chars`.
   There is no per-client rate limit; put a reverse proxy in front if the server is public.
-- Errors reach the client as one generic line (`prompts.server_error`). The cause goes to the server log, which holds no messages or keys.
+- Errors reach the client as one generic line (`prompts.server_error`). The trace goes to the server log, which holds no messages or keys.
+  A run's `error` event also keeps a short `cause` (`providers/failures.py`): the kind of failure, and for a provider's error
+  its status, code and the start of its message, with keys and anything shaped like a token masked.
 
 What the permission model protects: a tool that writes or reaches out asks the person first, also when the model was told
 to call it by text inside a note or a forecast. What it does not protect: reads are allowed, so text the model reads can be

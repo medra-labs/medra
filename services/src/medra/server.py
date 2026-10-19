@@ -32,7 +32,7 @@ from medra.pair import devices_of
 from medra.release import ReleaseMissing, Releases, notes_image
 from medra.providers.base import Message, ModelProvider
 from medra.providers.openai_compatible import provider_for
-from medra.settings import Settings, auth_token, load_settings
+from medra.settings import Settings, auth_token, load_settings, provider_secrets
 from medra.tools.catalogue import build_tools
 from medra.tools.registry import ToolEntry, scope_of
 from medra.tools.weather import Forecast, forecaster
@@ -148,7 +148,7 @@ def create_app(
     signals = Signals()
     apps.signals = signals
     approvals = Approvals(settings.max_pending_approvals)
-    runs = Runs(settings.conversations_dir, settings.prompts.server_error, settings.run_ping_seconds, approvals)
+    runs = Runs(settings.conversations_dir, settings.prompts.server_error, settings.run_ping_seconds, approvals, provider_secrets(settings))
     # What agents send to the phone, and the optional push that tells it at once (medra/notify).
     notices = NoticeBook(settings)
     pusher = Pusher(settings)

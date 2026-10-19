@@ -149,6 +149,14 @@ class PromptTexts(Strict):
     )
     tool_failed: str = "{name} failed ({error}). Tell the person it did not work, and answer without it."
     server_error: str = "Something went wrong on the server. Try again in a moment."
+    retry_status: dict[str, str] = Field(
+        default_factory=lambda: {"en": "The model did not answer, trying again", "es": "El modelo no respondió, lo intento otra vez"},
+        description="The quiet line the person sees when a call to the model failed in passing and is made again, by language code.",
+    )
+    repair_status: dict[str, str] = Field(
+        default_factory=lambda: {"en": "Fixing the screen", "es": "Corrigiendo la pantalla"},
+        description="The quiet line the person sees when the reader found faults in a screen and the model writes it again, by language code.",
+    )
     screen_marker: str = "[a screen was shown here]"
     edit: str = (
         "The person has acted on the screen above, and their message says what they chose. Do not write the screen again. "
@@ -309,6 +317,13 @@ class Settings(Strict):
     max_history_chars: int = Field(default=400_000, ge=0, description="The most text all earlier messages of a request may hold together.")
     max_concurrent_turns: int = Field(default=8, ge=0, description="How many turns may run at once. 0 means no limit. Over it, a request is refused with 429.")
     provider_timeout_seconds: float = Field(default=60.0, gt=0, description="How long a call to a model provider may wait for a reply before it fails.")
+    provider_retries: int = Field(
+        default=1,
+        ge=0,
+        description="How many more times one step of a turn calls the model after a failure that may pass (a broken stream, a timeout, a busy provider). "
+        "The provider's client already tries a request again before any text arrives; this covers a stream that breaks on the way.",
+    )
+    provider_retry_seconds: float = Field(default=2.0, ge=0, description="How long to wait before calling the model again after such a failure, times the number of the try.")
     tool_timeout_seconds: float = Field(default=10.0, gt=0, description="How long a tool that reaches the web may wait.")
     web_enabled: bool = Field(default=True, description="Whether the web and image search tools exist at all. An agent still needs them in its `tools`, and by default a call asks first.")
     web_provider: Literal["ddgs"] = Field(default="ddgs", description="The service the web and image search use.")
@@ -496,3 +511,8 @@ def auth_token(settings: Settings) -> str | None:
 
 def secret(name: str) -> str | None:
     return os.environ.get(name) or dotenv_values(ROOT / ".env").get(name) or None
+
+
+def provider_secrets(settings: Settings) -> list[str]:
+    """The keys of the configured providers, so a cause kept in a log can mask them by value (providers/failures.py)."""
+    return [key for config in settings.providers.values() if (key := secret(config.api_key_env))]
