@@ -17,7 +17,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -25,32 +24,34 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.medra.app.settings.HomeSettings
+import dev.medra.app.settings.WallpaperSettings
+import dev.medra.app.ui.motion.LocalMotion
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import dev.medra.app.theme.LocalTheme
 
 /**
- * What is behind the home. Plain is the surface tone. Aurora is a soft, still light in greys: it never moves and has no violet,
- * so it is not read as an agent at work (the moving violet aurora means that). A photo fades toward the surface tone by the
- * look's dim, so icons and their names stay readable on it in light and in dark.
+ * What is behind the home. Plain is the surface tone. Drawn is one of [wallpapers]' shader presets in the light or dark
+ * colours, never violet (violet means an agent at work), moving very slowly unless the look or less motion stops it, and
+ * faded by the look's veil. A photo fades toward the surface tone by the look's dim, so icons and their names stay
+ * readable on it in light and in dark.
  */
 @Composable
-fun HomeWallpaper(look: HomeLook, modifier: Modifier = Modifier) {
+fun HomeWallpaper(look: HomeLook, wallpapers: WallpaperSettings, modifier: Modifier = Modifier) {
   val colors = MaterialTheme.colorScheme
   val dark = LocalTheme.current.dark
   when (look.wallpaper) {
     Wallpaper.Plain -> Box(modifier.fillMaxSize().background(colors.background))
-    Wallpaper.Aurora -> {
-      val ink = colors.onSurface
-      val a = if (dark) 0.10f else 0.07f
-      Box(
-        modifier.fillMaxSize().background(colors.background).drawBehind {
-          drawRect(Brush.radialGradient(listOf(ink.copy(alpha = a), ink.copy(alpha = 0f)), center = Offset(size.width * 0.15f, size.height * 0.12f), radius = size.width * 0.95f))
-          drawRect(Brush.radialGradient(listOf(ink.copy(alpha = a * 0.8f), ink.copy(alpha = 0f)), center = Offset(size.width * 0.95f, size.height * 0.55f), radius = size.width * 0.85f))
-          drawRect(Brush.radialGradient(listOf(ink.copy(alpha = a * 0.6f), ink.copy(alpha = 0f)), center = Offset(size.width * 0.35f, size.height * 0.98f), radius = size.width * 0.8f))
-        },
-      )
+    Wallpaper.Drawn -> {
+      val preset = wallpapers.preset(look.preset)
+      Box(modifier.fillMaxSize().background(colors.background)) {
+        if (preset != null) {
+          val moving = look.drift && !LocalMotion.current.reduced
+          ShaderWallpaper(preset, dark, wallpapers, moving = moving, lowRes = true, modifier = Modifier.fillMaxSize())
+        }
+        if (look.veil > 0f) Box(Modifier.fillMaxSize().background(colors.background.copy(alpha = look.veil.coerceIn(0f, 1f))))
+      }
     }
     Wallpaper.Photo -> {
       val picture = rememberWallpaper(look.photo)
@@ -63,16 +64,18 @@ fun HomeWallpaper(look: HomeLook, modifier: Modifier = Modifier) {
 }
 
 /**
- * How much glass shows under what sits over a photo wallpaper: the veil and the hairline as alphas. Both are 0 on a plain or
- * aurora wallpaper, where nothing changes.
+ * How much glass shows under what sits over a photo wallpaper (or a drawn one whose preset asks for it): the veil and the
+ * hairline as alphas. Both are 0 on a plain wallpaper and a calm drawn one, where nothing changes.
  */
 data class PhotoGlass(val veil: Float = 0f, val hairline: Float = 0f) {
   val shows: Boolean get() = veil > 0f || hairline > 0f
 }
 
 /** The glass for [look]'s wallpaper, at [shown] of its strength (the dock and the bar fade it with the wallpaper). */
-fun HomeSettings.photoGlass(look: HomeLook, shown: Float = 1f): PhotoGlass =
-  if (look.wallpaper == Wallpaper.Photo) PhotoGlass(glassAlpha * shown, glassHairlineAlpha * shown) else PhotoGlass()
+fun HomeSettings.photoGlass(look: HomeLook, shown: Float = 1f): PhotoGlass {
+  val glass = look.wallpaper == Wallpaper.Photo || (look.wallpaper == Wallpaper.Drawn && wallpapers.preset(look.preset)?.glass == true)
+  return if (glass) PhotoGlass(glassAlpha * shown, glassHairlineAlpha * shown) else PhotoGlass()
+}
 
 /**
  * Text over a photo sits on glass (DESIGN.md): the surface tone at [glass]'s veil with a hairline, drawn behind the content,
@@ -96,12 +99,13 @@ fun Modifier.photoGlass(glass: PhotoGlass, corner: Dp, insetX: Dp = 0.dp, insetY
   }
 }
 
+/** The photo at [path], read off the main thread, [sample] times smaller on each side (more than 1 for a swatch). */
 @Composable
-private fun rememberWallpaper(path: String?): ImageBitmap? {
-  val state = remember(path) { mutableStateOf<ImageBitmap?>(null) }
-  LaunchedEffect(path) {
+internal fun rememberWallpaper(path: String?, sample: Int = 1): ImageBitmap? {
+  val state = remember(path, sample) { mutableStateOf<ImageBitmap?>(null) }
+  LaunchedEffect(path, sample) {
     if (path == null) return@LaunchedEffect
-    state.value = withContext(Dispatchers.IO) { runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull() }
+    state.value = withContext(Dispatchers.IO) { runCatching { BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap() }.getOrNull() }
   }
   return state.value
 }

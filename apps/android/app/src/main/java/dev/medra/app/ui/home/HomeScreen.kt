@@ -17,6 +17,12 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -131,6 +137,8 @@ class HomeActions(
   /** The Add sheet opened on [page]: a widget picked there goes to that page first. */
   val onAddingOn: (page: Int) -> Unit,
   val onLook: (HomeLook) -> Unit,
+  /** A look that only shows while a slider moves; [onLook] keeps the last one. */
+  val onLookPreview: (HomeLook) -> Unit = onLook,
   val onPickPhoto: () -> Unit,
   val onSettings: () -> Unit,
   /** Holds the app's own menu open at its icon (open, dock, app info, uninstall), whose box on screen is given. */
@@ -184,6 +192,9 @@ fun HomeScreen(
   var drag by remember { mutableStateOf<Drag?>(null) }
   var adding by remember { mutableStateOf(false) }
   var customizing by remember { mutableStateOf(false) }
+  // Customize shows the home at rest, so editing pauses while it is open and comes back when it closes.
+  var resumeEditing by remember { mutableStateOf(false) }
+  var customizeTab by rememberSaveable { mutableStateOf(CustomizeTab.Wallpaper) }
   var openFolder by remember { mutableStateOf<String?>(null) }
   val latestLayout by rememberUpdatedState(layout)
   val latestEditing by rememberUpdatedState(editing)
@@ -261,9 +272,28 @@ fun HomeScreen(
     startDrag(p, rect, armed = true)
   }
 
+  fun openCustomize() {
+    resumeEditing = latestEditing
+    if (latestEditing) actions.onEditing(false)
+    customizing = true
+  }
+
+  fun closeCustomize(resume: Boolean = true) {
+    if (!customizing) return
+    customizing = false
+    if (resume && resumeEditing) actions.onEditing(true)
+    resumeEditing = false
+  }
+
   LaunchedEffect(layout) { drag?.let { if (it.dropped) drag = null } }
-  LaunchedEffect(Unit) { customizeRequests.collect { customizing = true } }
-  LaunchedEffect(Unit) { revealPage.collect { pagerState.animateScrollToPage(it.coerceIn(0, pagerState.pageCount - 1)) } }
+  LaunchedEffect(Unit) { customizeRequests.collect { openCustomize() } }
+  LaunchedEffect(Unit) {
+    revealPage.collect {
+      // Home goes back to the first page and closes whatever is open, Customize too.
+      closeCustomize(resume = false)
+      pagerState.animateScrollToPage(it.coerceIn(0, pagerState.pageCount - 1))
+    }
+  }
   LaunchedEffect(pagerState.settledPage) { drag?.let { if (!it.dropped && !it.armed) retarget(it) } }
   // A drag held at the edge of the screen turns the page once it has waited there; one held over another item merges after a wait.
   val holding = drag != null
@@ -285,6 +315,7 @@ fun HomeScreen(
     }
   }
   BackHandler(enabled = editing && !adding && !customizing && openFolder == null) { actions.onEditing(false) }
+  BackHandler(enabled = customizing) { closeCustomize() }
 
   Box(
     modifier.fillMaxSize()
@@ -348,7 +379,7 @@ fun HomeScreen(
         if (editing) {
           EditBar(
             onAdd = { adding = true; actions.onAddingOn(pagerState.currentPage) },
-            onCustomize = { customizing = true },
+            onCustomize = ::openCustomize,
             onDone = { actions.onEditing(false) },
             modifier = Modifier.align(Alignment.Center).padding(horizontal = 16.dp),
           )
@@ -356,7 +387,8 @@ fun HomeScreen(
       }
       HorizontalPager(
         state = pagerState,
-        modifier = Modifier.weight(1f).fillMaxWidth(),
+        // While Customize is open the home is a picture of the choices, not something to open: TalkBack stays in the panel.
+        modifier = Modifier.weight(1f).fillMaxWidth().then(if (customizing) Modifier.clearAndSetSemantics {} else Modifier),
         userScrollEnabled = drag == null || drag?.armed == true,
         key = { "page-$it" },
       ) { page ->
@@ -376,7 +408,7 @@ fun HomeScreen(
           onOpenFolder = { openFolder = it },
           onEmptyHeld = { at ->
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            menus?.show(emptyMenu(at, editing, onEdit = { actions.onSelect(null); actions.onEditing(true) }, onAdd = { actions.onEditing(true); adding = true; actions.onAddingOn(page) }, onCustomize = { customizing = true }, onSettings = actions.onSettings, labels = emptyLabels))
+            menus?.show(emptyMenu(at, editing, onEdit = { actions.onSelect(null); actions.onEditing(true) }, onAdd = { actions.onEditing(true); adding = true; actions.onAddingOn(page) }, onCustomize = ::openCustomize, onSettings = actions.onSettings, labels = emptyLabels))
           },
         )
       }
@@ -403,14 +435,40 @@ fun HomeScreen(
       onApp = { adding = false; actions.onAddApp(it.packageName, pagerState.currentPage) },
       onDismiss = { adding = false },
     )
-    CustomizeSheet(
+    if (customizing) {
+      // Over the home and under the panel: a tap on the home closes Customize, and a swipe still turns its pages, so each
+      // page can be seen with the new look. Nothing on the home opens from here.
+      val scope = rememberCoroutineScope()
+      Box(
+        Modifier.fillMaxSize().clearAndSetSemantics {}
+          .pointerInput(Unit) { detectTapGestures(onTap = { closeCustomize() }) }
+          .draggable(
+            rememberDraggableState { pagerState.dispatchRawDelta(-it) },
+            Orientation.Horizontal,
+            onDragStopped = { velocity ->
+              val target = when {
+                velocity < -600f -> pagerState.currentPage + 1
+                velocity > 600f -> pagerState.currentPage - 1
+                else -> pagerState.currentPage
+              }.coerceIn(0, pagerState.pageCount - 1)
+              scope.launch { pagerState.animateScrollToPage(target) }
+            },
+          ),
+      )
+    }
+    CustomizePanel(
       visible = customizing,
       look = look,
-      tints = settings.tints,
+      settings = settings,
+      samples = remember(model) { iconSamples(model) },
+      tab = customizeTab,
+      onTab = { customizeTab = it },
       onLook = actions.onLook,
+      onLookPreview = actions.onLookPreview,
       onPickPhoto = actions.onPickPhoto,
-      onSettings = { customizing = false; actions.onSettings() },
-      onDismiss = { customizing = false },
+      onSettings = { closeCustomize(resume = false); actions.onSettings() },
+      onDismiss = { closeCustomize() },
+      modifier = Modifier.align(Alignment.BottomCenter),
     )
     FolderPanel(
       folder = openFolder?.let { id -> layout.find(id)?.item as? HomeItem.Folder },

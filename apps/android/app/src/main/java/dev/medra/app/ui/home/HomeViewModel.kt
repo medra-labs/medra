@@ -137,6 +137,7 @@ class HomeViewModel(
     layout?.widgetsGoneIn(next)?.forEach { runCatching { widgets.release(it.widgetId) } }
     layout = next
     publish()
+    if (save) unsaved = false
     if (save) scope.launch { withContext(io) { runCatching { store.save(next) } } }
   }
 
@@ -147,10 +148,16 @@ class HomeViewModel(
       else HomeUiState.Ready(installed, HomeModel(l, installed.associateBy { it.packageName } + miniEntries(l, miniList)), miniList.orEmpty())
   }
 
-  private fun change(f: HomeLayout.() -> HomeLayout) {
+  /** A layout that was shown and not written yet (a look while a slider moved). */
+  private var unsaved = false
+
+  private fun change(save: Boolean = true, f: HomeLayout.() -> HomeLayout) {
     val l = layout ?: return
     val next = l.f()
-    if (next != l) update(next)
+    if (next != l || (save && unsaved)) {
+      if (!save) unsaved = true
+      update(next, save)
+    }
   }
 
   fun setEditing(on: Boolean) {
@@ -191,7 +198,8 @@ class HomeViewModel(
   fun fromDock(id: String) = change { fromDock(id) }
 
   /** Changes how the home looks: icons, labels, wallpaper. */
-  fun setLook(look: HomeLook) = change { copy(look = look) }
+  /** A new look; with [save] off it only shows (a slider still moving), and the last one is kept when it is let go. */
+  fun setLook(look: HomeLook, save: Boolean = true) = change(save) { copy(look = look) }
 
   /** Puts an app from the drawer on the home, from [page] on, and shows the page it landed on. */
   fun addToHome(id: String, page: Int = 0) {

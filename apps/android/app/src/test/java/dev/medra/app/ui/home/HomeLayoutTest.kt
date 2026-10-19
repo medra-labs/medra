@@ -151,7 +151,7 @@ class HomeLayoutTest {
     val file = File(dir, "home/layout.json")
     val store = JsonHomeStore(file, small)
     assertNull(store.load())
-    val l = firstRun(apps(7), HomeSettings()).merge("pkg.6", "pkg.5", "f").copy(look = HomeLook(IconStyle.Tinted, 0xFF5B7A99, largeIcons = true, wallpaper = Wallpaper.Aurora))
+    val l = firstRun(apps(7), HomeSettings()).merge("pkg.6", "pkg.5", "f").copy(look = HomeLook(IconStyle.Tinted, 0xFF5B7A99, largeIcons = true, wallpaper = Wallpaper.Drawn, preset = "ocean", veil = 0.2f))
     store.save(l)
     assertEquals(l, store.load())
     file.writeText("{ not json")
