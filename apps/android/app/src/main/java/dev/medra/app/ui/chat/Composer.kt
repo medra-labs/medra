@@ -126,7 +126,8 @@ fun Composer(working: Boolean, onSend: (String) -> Boolean, onStop: () -> Unit, 
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Box(Modifier.weight(1f).heightIn(min = settings.barHeight), contentAlignment = Alignment.CenterStart) {
-        Box(Modifier.padding(vertical = 14.dp)) {
+        // The text keeps the same room from the pill's end as from its start, or it runs into the rounded end once the mic goes.
+        Box(Modifier.padding(top = 14.dp, bottom = 14.dp, end = 20.dp)) {
           if (text.isEmpty()) Text(stringResource(R.string.ask), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
           BasicTextField(
             text,
