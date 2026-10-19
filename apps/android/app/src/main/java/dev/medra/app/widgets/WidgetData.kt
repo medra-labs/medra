@@ -131,11 +131,11 @@ object WidgetSync {
     val live = detail.live
     if (live != null) {
       val words = LiveWords(context.getString(R.string.app_live_making), context.getString(R.string.app_live_failed_with), context.getString(R.string.app_live_failed))
-      val face = appFace(app.id, app.name, app.icon, piece, liveSummary(detail), detail.widgetProgram, app.paused, now)
+      val face = appFace(app.id, app.name, app.icon, piece, liveSummary(detail), detail.widgetProgram, app.paused, now, app.template)
       // A live app has no entries, so its widget has no button even when its screen draws one.
       return face.copy(button = null, liveLine = liveLine(live, livePhase(live, making = false), words))
     }
-    return appFace(app.id, app.name, app.icon, piece, summaryLine(app.template, detail.summary, AppsSettings()), detail.widgetProgram, app.paused, now)
+    return appFace(app.id, app.name, app.icon, piece, summaryLine(app.template, detail.summary, AppsSettings()), detail.widgetProgram, app.paused, now, app.template)
   }
 
   /** The app changed in Medra (an entry, a pause): a widget that shows it draws the new figures now, with no network. */

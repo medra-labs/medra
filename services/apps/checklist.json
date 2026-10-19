@@ -113,7 +113,8 @@
     "save = Button({{text.save}}, @ToAssistant({{text.save}}, {\"app\": {{app.id}}, \"entry\": {\"ticked\": $ticked}}))"
   ],
   "widget": [
-    "root = Reply([ring])",
-    "ring = Ring({{data.progress}}, {{app.name}}, {{data.left_text}})"
+    "root = Reply([ring, next])",
+    "ring = Ring({{data.progress}}, {{data.left_text}}, {{data.done_text}})",
+    "next = Checklist({{data.next_items}})"
   ]
 }

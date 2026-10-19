@@ -181,8 +181,10 @@
     "undo = Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\")"
   ],
   "widget": [
-    "root = Reply([ring])",
-    "ring = Ring({{data.progress}}, {{app.name}}, {{data.ring_sub}})"
+    "root = Reply([now, logged, week])",
+    "now = Ring({{data.progress}}, {{data.current_text}}, {{data.ring_sub}})",
+    "logged = Text({{data.logged_text}})",
+    "week = Line({{data.week}}, {{app.name}}, {{data.week_labels}}, {{param.unit}})"
   ],
   "variants": {
     "no_goal": {
@@ -202,8 +204,10 @@
         "undo = Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\")"
       ],
       "widget": [
-        "root = Reply([now])",
-        "now = Stat({{app.name}}, {{data.current_text}}, {{data.current_note}})"
+        "root = Reply([now, logged, week])",
+        "now = Stat({{app.name}}, {{data.current_text}}, {{data.current_note}})",
+        "logged = Text({{data.logged_text}})",
+        "week = Line({{data.week}}, {{app.name}}, {{data.week_labels}}, {{param.unit}})"
       ]
     }
   }

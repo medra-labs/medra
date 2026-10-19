@@ -136,7 +136,10 @@
       "skip": "Skip",
       "rest": "Rest",
       "record": "Record",
-      "sets_title": "Log a set with last time's figures"
+      "sets_title": "Log a set with last time's figures",
+      "volume_week": "Volume this week",
+      "last_session": "Last: {set}, {when}",
+      "no_sets": "No sets yet"
     },
     "es": {
       "note_intro": "Medra guarda esta nota para la app. Una línea por serie, como `- 2026-10-18 18:40: Sentadilla · 60 x 8`. Si la editas a mano, la app la lee.",
@@ -160,7 +163,10 @@
       "skip": "Saltar",
       "rest": "Descanso",
       "record": "Récord",
-      "sets_title": "Anota una serie con las cifras de la última vez"
+      "sets_title": "Anota una serie con las cifras de la última vez",
+      "volume_week": "Volumen de la semana",
+      "last_session": "Última: {set}, {when}",
+      "no_sets": "Aún no hay series"
     }
   },
   "locales": {
@@ -208,9 +214,10 @@
     "undo = Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\")"
   ],
   "widget": [
-    "root = Reply([volume_today, week_days])",
-    "volume_today = Stat({{text.volume}}, {{data.volume_text}}, {{data.sets_text}})",
-    "week_days = Stat({{text.this_week}}, {{data.days_text}})"
+    "root = Reply([volume, last, week])",
+    "volume = Stat({{text.volume_week}}, {{data.week_volume_text}}, {{data.days_text}})",
+    "last = Text({{data.last_text}})",
+    "week = Bars({{data.week}}, {{text.week_volume}}, {{data.week_labels}}, {{data.highlight}}, null, {{data.week_max}}, {{param.unit}})"
   ],
   "parts": {
     "sets": "workout-sets.html"

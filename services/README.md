@@ -45,6 +45,11 @@ A call is allowed, asked or denied by `decide` in `harness/manifest.py`. Asking 
 which is not built, so a tool that would ask does not run and the model is told. The notes are Markdown files in `data/notes`
 (ignored by git). The weather needs no key. The loop streams `status` events with what a tool is doing.
 
+Skills live in `services/skills`: a folder each, with a `SKILL.md` whose front matter gives its `name` and a one-line
+`description`, and more files under `references/`. An agent that lists a skill in its manifest (`skills`) and has the
+`skill_read` tool sees that one line in its system prompt and reads the rest with `skill_read` when the task needs it
+(`harness/skills.py`, `tools/skills.py`). `app-maker` is the guide to making apps and widgets.
+
 ## Searching the web
 
 Two tools look things up for the person, with pictures when a screen needs them:
@@ -126,7 +131,7 @@ An app is a small screen made from a template, with its data in a note the perso
 - `params`, what the person names: each has a `label`, a `kind` (`text`, `number`, `choice` or `date`), a `default` and a `hint` that tells the model what goes in it. The first param is what the app is about, and it becomes the app's name, capitalised and without a leading article ("la lista de la compra" is "Lista de la compra"). A tracker has a plural `unit` and a singular `unit_one`; a param with `singular_of` is worked out from the plural when nobody named it ("vasos" gives "vaso").
 - `reads`, `keeps` and `unlocks`: the chips and lines an offer shows ("Its own note", "Stays here", "Your streak").
 - `entry`, the line an entry has in the note, such as `- {date}: {value}`. The same pattern writes a line and reads it back.
-- `screen` and `widget`, OpenUI Lang programs with placeholders: `{{param.x}}` for what the person named, `{{data.x}}` for the figures worked out from the note, `{{text.x}}` for the fixed words (English and Spanish, chosen by the app's `language`), `{{app.name}}` and `{{app.id}}`. Each placeholder is written as a literal, so a name with quotes in it cannot break the program. A title on screen is `{{app.name}}`, never a bare param.
+- `screen` and `widget`, OpenUI Lang programs with placeholders: `{{param.x}}` for what the person named, `{{data.x}}` for the figures worked out from the note, `{{text.x}}` for the fixed words (English and Spanish, chosen by the app's `language`), `{{app.name}}` and `{{app.id}}`. Each placeholder is written as a literal, so a name with quotes in it cannot break the program. A title on screen is `{{app.name}}`, never a bare param. A widget's program says what it means and the phone lays it out with the widget template of the app's sector: the first Ring or Stat is the key figure, a Text the line under it, a Stat after it a second figure, Bars or Line the week, a Checklist the next items and a Button the quick log (`services/skills/app-maker/references/widgets.md`).
 - `variants`, other programs by name, picked by the view: a tracker with no goal uses `no_goal`, which shows the day's figure instead of an empty ring.
 - `locales`, the template's words outside the screen in another language: its name, the offer's chips, the labels of the question card and the form, and text defaults ("Agua" for "Water").
 - `view`, the name of the code in `src/medra/apps/views.py` that turns entries into figures (sums, streaks, days left). A live template's view is `weather` (`src/medra/apps/weather.py`) or `live`, and it has no `entry` or `inputs`.

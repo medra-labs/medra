@@ -49,6 +49,27 @@ data class AppFace(
    * failed. It takes the place of the phone's own "Updated at" line.
    */
   val liveLine: String? = null,
+  /** The template the app was made from, which picks its sector's widget template ([sectorOf]). */
+  val template: String? = null,
+  /** The one line under the figure, from the program's Text ("Faltan 750 ml"). */
+  val text: String? = null,
+  /** The week, from the program's Bars or Line. */
+  val week: Week? = null,
+  /** The next items still to do, from the program's Checklist. */
+  val items: List<String> = emptyList(),
+  /** The icon of the figure, from the program's Hero (the weather's sky). */
+  val heroIcon: String? = null,
+)
+
+/** A week of values with their day labels, as a widget draws it: bars against [goal], a line, or tiles coloured by [scores]. */
+@Serializable
+data class Week(
+  val values: List<Double>,
+  val labels: List<String> = emptyList(),
+  val goal: Double? = null,
+  val max: Double? = null,
+  val highlight: Int? = null,
+  val scores: List<Double>? = null,
 )
 
 /** Whether a widget shows a small line under its figure: a live app always says when it is from. */
@@ -90,11 +111,16 @@ fun appFace(
   program: String? = null,
   paused: Boolean = false,
   now: Long = 0,
+  template: String? = null,
 ): AppFace {
   val all = leaves(piece)
   var figure: Figure? = null
   var extra: String? = null
   var button: WidgetButton? = null
+  var text: String? = null
+  var week: Week? = null
+  var items: List<String> = emptyList()
+  var hero: String? = null
   for (p in all) {
     when (p) {
       is Piece.Ring -> if (figure == null) figure = Figure.Ring(p.value.coerceIn(0.0, 1.0), p.label, p.sub, p.score)
@@ -102,14 +128,19 @@ fun appFace(
       is Piece.Metric -> if (figure == null) figure = Figure.Stat(p.label, listOfNotNull(p.value, p.unit).joinToString(" "), p.note) else if (extra == null) extra = "${p.label} · ${p.value}${p.unit?.let { " $it" }.orEmpty()}"
       is Piece.Stat -> if (figure == null) figure = Figure.Stat(p.label, p.value, p.note) else if (extra == null) extra = "${p.label} · ${p.value}"
       is Piece.Button -> if (button == null && p.id != null) button = WidgetButton(p.label, p.id)
+      is Piece.Text -> if (text == null) text = p.text
+      is Piece.Bars -> if (week == null) week = Week(p.values, p.labels.orEmpty(), p.goal, p.max, p.highlight, p.scores)
+      is Piece.Line -> if (week == null) week = Week(p.values, p.labels.orEmpty())
+      is Piece.Checklist -> if (items.isEmpty()) items = p.items.filter { it.done != true && it.text !in p.ticked.orEmpty() }.map { it.text }
+      is Piece.Hero -> if (hero == null) hero = p.icon
       else -> Unit
     }
   }
   if (figure == null) {
     val words = all.firstNotNullOfOrNull { (it as? Piece.Text)?.text ?: (it as? Piece.Heading)?.text }
-    if (words != null && line == null) figure = Figure.Words(words)
+    if (words != null && line == null) { figure = Figure.Words(words); text = null }
   }
-  return AppFace(app, name, icon, paused, figure, extra, line, button, program, updatedAt = now)
+  return AppFace(app, name, icon, paused, figure, extra, line, button, program, updatedAt = now, template = template, text = text, week = week, items = items, heroIcon = hero)
 }
 
 /** The day card as one small line: a Hero gives its icon, title and text; otherwise the first heading and text there are. */
@@ -159,21 +190,3 @@ fun refreshPlan(dayWidgets: Int, appWidgets: Int, settings: WidgetSettings = Wid
 
 /** Which apps the widgets show, from the widget-to-app map and the widgets that still exist. An app shown twice is read once. */
 fun appsToRead(mapping: Map<Int, String>, alive: Set<Int>): Set<String> = mapping.filterKeys { it in alive }.values.toSortedSet()
-
-/** The words inside a ring: its label when it says something the header does not ("2 / 5", "12 días") and is short. */
-fun ringLabel(figure: Figure.Ring, name: String, maxChars: Int = 7): String? =
-  figure.label.trim().takeIf { it.isNotEmpty() && !it.equals(name.trim(), ignoreCase = true) && it.length <= maxChars }
-
-/**
- * How big a ring can be on a narrow widget [heightDp] tall, once the header, the ring's words, the extra line and the button
- * have their room: never more than [WidgetSettings.ringDp], never less than [WidgetSettings.ringMinDp].
- */
-fun ringSizeDp(heightDp: Float, face: AppFace, settings: WidgetSettings = WidgetSettings(), wide: Boolean = false, updatedLine: Boolean = false): Int {
-  if (wide) return settings.ringDp
-  var room = heightDp - 24f - 20f // padding and the header
-  if (updatedLine) room -= 16f
-  if ((face.figure as? Figure.Ring)?.sub != null) room -= 22f
-  if (face.extra != null) room -= 16f
-  if (face.button != null && !face.paused) room -= 40f
-  return room.toInt().coerceIn(settings.ringMinDp, settings.ringDp)
-}

@@ -1,0 +1,54 @@
+# The bridge, in full
+
+What a free-form part (a `Sandbox` piece) gets from the host. The phone and the web demo put the same three things
+before it: a Content-Security-Policy, Medra's stylesheet and the bridge (`packages/contract/sandbox/`).
+
+## The look
+
+CSS variables, light and dark (`<html data-theme="light|dark">`):
+
+- Tones: `--ground`, `--surface`, `--raised`, `--line` (a hairline), `--fg` (ink), `--fg2`, `--muted`, `--fill` and
+  `--fill-ink` (the one strong tone and the ink on it).
+- Outcomes: `--ok`, `--warn`, `--danger`.
+- The better-or-worse scale: `--s1` (coral), `--s2` (soft orange), `--s3` (gold), `--s4` (sage-emerald).
+- One data hue: `--data`.
+- The agent's violet: `--agent`, `--agent-tint`. Only where an agent is or changed something.
+- Type: `--font`, `--t28`, `--t20`, `--t16`, `--t14`, `--t12`.
+- Shape and motion: `--radius`, `--radius-s`, `--ease`, `--open` (500 ms), `--close` (300 ms).
+- Ready-made classes: `.m-meta`, `.m-figure`, `.m-tray`, `.m-chip` (with `aria-pressed`), `.m-button` and
+  `.m-button.soft`.
+
+`data-motion="reduced"` on `<html>` stops animations and transitions. A part may override any of it.
+
+## window.medra
+
+- `medra.ready`: a promise (or a call that returns one) with the context `{ app, params, data: { summary, entries },
+  words, vars, reminder, grants, theme, reducedMotion, sound, locale, lang }`.
+- `medra.on("change", cb)`: called with the new context when the data, the screen's variables or the theme change.
+- `medra.add(values)`, `medra.undo()`, `medra.setParams(params)`, `medra.setReminder({ on, at } | { on, every, start,
+  end })`: the app's own data, through the `app_data` tool.
+- `medra.tools.list()`, `medra.tools.call(name, args)`: the backend's tool registry. Each tool beyond the app's own
+  data asks the person once and the answer is kept with the app.
+- `medra.fetch(url)`: a GET through the server's network tool, under the same per-host grant.
+- `medra.get(name)`, `medra.set(name, value)`: the screen's `$variables`.
+- `medra.haptic("tick" | "success" | "heavy")`, `medra.bell()`, `medra.keepAwake(on)`.
+
+## A full-screen part, the skeleton
+
+```html
+<style>
+  html, body { height: 100vh; height: 100dvh; margin: 0; overflow: hidden; }
+  .feed { height: 100vh; height: 100dvh; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; }
+  .card { height: 100vh; height: 100dvh; scroll-snap-align: start; display: flex; flex-direction: column; justify-content: flex-end; padding: 24px 20px 32px; box-sizing: border-box; }
+</style>
+<div class="feed" id="feed"></div>
+<script>
+  (async () => {
+    const ctx = await medra.ready;
+    const feed = document.getElementById("feed");
+    // Build the cards from ctx.data or from medra.fetch(...) of a declared host.
+  })();
+</script>
+```
+
+`height: 100%` does not work here: the page has no height of its own, so the part would collapse.

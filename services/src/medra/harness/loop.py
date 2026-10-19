@@ -12,6 +12,7 @@ import jsonschema
 
 from medra.harness.approvals import Approval, Approvals
 from medra.harness.manifest import AgentManifest, Permission, decide_call
+from medra.harness.skills import listing, load_skills
 from medra.providers.base import Message, ModelProvider, ToolCall
 from medra.settings import Settings
 from medra.tools.registry import Invalid, ToolEntry, for_model, scope_of
@@ -97,6 +98,14 @@ def trim_screens(history: list[Message], settings: Settings) -> list[Message]:
     return out[::-1]
 
 
+def skills_prompt(agent: AgentManifest, settings: Settings) -> str:
+    """The one line per skill the agent has, when it can read them: the rest of each skill is loaded only when asked for."""
+    if "skill_read" not in agent.tools or not agent.skills:
+        return ""
+    lines = listing(load_skills(settings.skills_dir), agent.skills)
+    return settings.prompts.skills.format(skills=lines) if lines else ""
+
+
 def system_prompt(agent: AgentManifest, settings: Settings, locale: str | None = None, edit: bool = False) -> str:
     words = settings.prompts
     if settings.language:
@@ -104,7 +113,7 @@ def system_prompt(agent: AgentManifest, settings: Settings, locale: str | None =
     else:
         language = words.follow_language + (" " + words.phone_language.format(locale=locale) if locale else "")
     now = date.today()
-    parts = (settings.library_prompt.read_text().strip(), agent.instructions.strip(), language, words.today.format(weekday=now.strftime("%A"), date=now.isoformat()), words.edit if edit else "")
+    parts = (settings.library_prompt.read_text().strip(), agent.instructions.strip(), skills_prompt(agent, settings), language, words.today.format(weekday=now.strftime("%A"), date=now.isoformat()), words.edit if edit else "")
     return "\n\n".join(p for p in parts if p)
 
 

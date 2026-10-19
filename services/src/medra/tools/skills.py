@@ -1,0 +1,35 @@
+"""The tool that loads a skill into the conversation: the whole guide, or one of its references."""
+
+from typing import Any
+
+from medra.harness.manifest import Effect
+from medra.harness.skills import Skill
+from medra.tools.registry import ToolEntry, define
+
+
+def skill_tools(skills: dict[str, Skill]) -> list[ToolEntry]:
+    async def read(args: dict[str, Any]) -> str:
+        skill = skills.get(str(args.get("name", "")).strip())
+        if skill is None:
+            return "There is no skill called {}. The skills are: {}.".format(args.get("name"), ", ".join(sorted(skills)) or "none")
+        file = str(args.get("file") or "").strip() or None
+        text = skill.read(file)
+        if text is None:
+            return f"The skill {skill.name} has no file {file}. Its files are: SKILL.md, " + ", ".join(skill.references())
+        refs = skill.references()
+        if file is None and refs:
+            text += "\n\nMore in this skill, read with skill_read and its `file`: " + ", ".join(refs)
+        return text
+
+    return [
+        define(
+            "skill_read",
+            "Reading a guide",
+            "Load one of your skills: know-how for a kind of task, such as making an app or a widget. Read it before the task, "
+            "and read one of its references (`file`) when the guide points to it. It changes nothing.",
+            {"name": {"type": "string", "maxLength": 64}, "file": {"type": "string", "maxLength": 200, "description": "A reference inside the skill, such as references/sectors.md. Empty for the guide itself."}},
+            Effect.READ,
+            read,
+            ["name"],
+        )
+    ]

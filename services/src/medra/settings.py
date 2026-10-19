@@ -96,6 +96,10 @@ class PromptTexts(Strict):
     )
     today: str = "Today is {weekday}, {date}. Use it for dates the person gives without a year, and never put a date in the past unless they mean one."
     fixed_language: str = "Write every text of the screen in {language}."
+    skills: str = (
+        "You have skills: guides for a kind of task. Before such a task, read the one that fits with skill_read; "
+        "it costs nothing until you read it.\n{skills}"
+    )
     tool_unknown: str = "There is no tool called {name}."
     tool_denied: str = "You may not use {name}. Tell the person you cannot do that."
     tool_needs_approval: str = (
@@ -171,6 +175,7 @@ class Settings(Strict):
     run_ping_seconds: float = Field(default=15.0, gt=0, description="How often a client following a turn hears a ping while nothing else happens, so the connection stays open.")
     max_tool_rounds: int = Field(default=4, ge=0, description="How many times in one turn the model may ask for tools before it has to answer.")
     library_prompt: Path = ROOT / "packages/library/generated/prompt.txt"
+    skills_dir: Path = Field(default=ROOT / "services" / "skills", description="The skills agents can load, one folder each with a SKILL.md (see harness/skills.py).")
     check_enabled: bool = Field(default=True, description="Read every screen the model writes with the library's reader and ask the model to correct the faults (up to repair_attempts times). Needs Node.")
     check_script: Path = Field(default=ROOT / "packages/library/generated/check/check.js", description="The bundled reader, built with `pnpm --filter @medra/library bundle`.")
     check_timeout_seconds: float = Field(default=10.0, gt=0, description="How long the reader may take on one screen before the answer goes out unchecked.")

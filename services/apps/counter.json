@@ -194,9 +194,10 @@
     "undo = Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\")"
   ],
   "widget": [
-    "root = Reply([ring, streak, log])",
+    "root = Reply([ring, streak, week, log])",
     "ring = Ring({{data.progress}}, {{data.ring_label}}, {{data.ring_sub}})",
     "streak = Stat({{text.streak}}, {{data.streak_text}})",
+    "week = Bars({{data.week}}, {{app.name}}, {{data.week_labels}}, {{data.highlight}}, {{data.goal_line}}, {{data.week_max}})",
     "log = Button({{text.add}}, @ToAssistant({{app.name}} + \" \" + {{text.add}}, {\"app\": {{app.id}}, \"entry\": {\"value\": 1}}))"
   ],
   "parts": {
