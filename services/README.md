@@ -546,3 +546,21 @@ Which model each job uses is `roles.py`: `GET /models` lists the configured mode
 /models/roles/{role}` with `{"model": "<name>" | null}` keeps or clears the person's choice in `model_choices_file`. A turn
 runs through a route of the role's model and its `model_fallbacks`; retries per kind of failure are `model_retries`
 (`providers/fallback.py`).
+
+## The person's profile
+
+The first layer of the user model (`docs/USER_MODEL.md`), in `profile.py`. The preferences are a setting
+(`profile_preferences`: name, how to address them, language, tone, length, how visual, how direct, and a free "anything
+else"), each a text or a choice with a default. They are kept in `profile_file` in layers: the person's value, and later a
+learned one, which counts only where the person said nothing. `GET /profile` gives each preference (`id`, `kind`, `value`,
+`source`: `person`, `learned` or `default`, `confidence`, `changed`, `default`, `choices`, `max_chars`, `multiline`), the
+open proposals and `prompt`, what the agents read of it. `POST /profile/preferences/{id}` with `{"value": "..." | null}`
+keeps or forgets the person's value and answers with it as read back from disk (400 for a value it does not take, 404 for
+no such preference). Something learned is proposed before it applies (`Profile.propose`, nothing calls it yet), and `POST
+/profile/proposals/{id}/accept` or `/dismiss` answers it; accepted, it becomes the person's value.
+
+`profile_prompt(settings, role)` is the one function that turns the profile into a few sentences of every prompt
+(`prompts.profile`, `prompts.profile_groups`); an empty profile adds nothing. Every turn takes it in `system_prompt`, with
+the role it runs as (`agent:<id>`, `routines`, `day_card`, `app_live`, `app_planner`, `app_builder`), and the titler
+calls it for `titler`. `profile_roles` says which preferences a role takes; the titler takes only the language.
+`tests/test_profile.py` runs every kind of role in `roles.py` on its real path and finds the profile in what the model was told.

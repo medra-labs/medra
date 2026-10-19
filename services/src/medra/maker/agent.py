@@ -171,7 +171,7 @@ async def run_job(
 
     async def turn() -> None:
         nonlocal report, why
-        async for event in run_turn(agent, limited, provider, [], message, None, language, False, tools, None):
+        async for event in run_turn(agent, limited, provider, [], message, None, language, False, tools, None, role="app_builder"):
             if event.type == "status":
                 calls.append(names.get(event.text, event.text))
                 await emit(event.text)

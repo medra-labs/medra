@@ -87,6 +87,7 @@ async def quiet_turn(
     max_rounds: int,
     timeout: float,
     too_long: str,
+    role: str,
 ) -> tuple[str, list[str]]:
     """One turn with nobody there to answer: only [tools] (already read-only), no approvals, at most [max_rounds] tool
     rounds and [timeout] seconds. Returns the final text and the tools it used, or raises ProactiveError([too_long])."""
@@ -106,7 +107,7 @@ async def quiet_turn(
     async def turn() -> None:
         nonlocal text
         # No approvals object: a tool that would ask does not run, and the model is told.
-        async for event in run_turn(agent, limited, provider, [], instruction, check, None, False, allowed, None):
+        async for event in run_turn(agent, limited, provider, [], instruction, check, None, False, allowed, None, role=role):
             if event.type == "done":
                 text = event.text
 
@@ -148,6 +149,7 @@ async def prepare_day_card(
         settings.proactive_max_rounds,
         settings.proactive_timeout_seconds,
         "the day card took too long",
+        "day_card",
     )
     screen = screen_of(text)
     if not screen:

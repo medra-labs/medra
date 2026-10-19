@@ -79,7 +79,7 @@ async def make_live_screen(
     allowed = read_only(agent, settings, tools, settings.app_live_tools)
     reader = screen_and_widget(check)
     try:
-        text, used = await quiet_turn(settings, agent, provider, message, allowed, reader, settings.app_live_max_rounds, settings.app_live_timeout_seconds, "the screen took too long")
+        text, used = await quiet_turn(settings, agent, provider, message, allowed, reader, settings.app_live_max_rounds, settings.app_live_timeout_seconds, "the screen took too long", "app_live")
     except ProactiveError as error:
         raise LiveError(str(error)) from error
     blocks = blocks_of(text)
