@@ -43,6 +43,7 @@ import dev.medra.app.data.Agent
 import dev.medra.app.data.Connection
 import dev.medra.app.data.Reach
 import dev.medra.app.theme.Violet
+import dev.medra.app.settings.AvatarState
 import dev.medra.app.ui.actions.AskHostScope
 import dev.medra.app.ui.components.FadingText
 import dev.medra.app.ui.feedback.AnimatedList
@@ -65,7 +66,7 @@ import dev.medra.app.ui.apps.appOriginKey
 import dev.medra.app.ui.motion.opensFrom
 import dev.medra.app.ui.render.lucide
 import dev.medra.app.ui.render.rich.EmptyState
-import dev.medra.app.ui.render.rich.MedraAvatar
+
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -241,7 +242,7 @@ private fun Subline(agent: Agent) {
 }
 
 /**
- * One of your agents as a card: its face (ringed in violet while it works), what it is, the last thing it said, and its
+ * One of your agents as a card: its avatar, which shows what it is doing, what it is, the last thing it said, and its
  * terms. It opens inside itself: the card grows, the terms and actions arrive after it, and on closing they leave before it
  * folds back. Pausing and letting go ask in their own square, in the same card. The general agent has no terms to open.
  */
@@ -274,7 +275,7 @@ private fun AgentCard(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-          MedraAvatar(agent.icon, agent.name, 44.dp, working = agent.working, tone = colors.surface)
+          AgentAvatar(agent, LocalAvatarSettings.current.cardDp.dp)
           Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             FadingText(agent.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
             Subline(agent)
@@ -302,7 +303,7 @@ private fun OfferCard(agent: Agent, onHire: suspend () -> Boolean, onNotNow: () 
   val colors = MaterialTheme.colorScheme
   Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(colors.surfaceVariant).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      MedraAvatar(agent.icon, agent.name, 44.dp, tone = colors.surface)
+      AgentAvatar(agent, LocalAvatarSettings.current.cardDp.dp, state = AvatarState.Idle)
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
         FadingText(agent.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
         if (agent.role.isNotBlank()) Meta(agent.role)

@@ -36,7 +36,11 @@ import dev.medra.app.ui.motion.askBarOrigin
 import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.ui.motion.sharedAskBar
 import dev.medra.app.ui.render.lucide
-import dev.medra.app.ui.render.rich.MedraAvatar
+import dev.medra.app.ui.actions.Hint
+import dev.medra.app.settings.AvatarState
+import dev.medra.app.ui.agents.AgentAvatar
+import dev.medra.app.ui.agents.LocalAvatarSettings
+import dev.medra.app.ui.agents.avatarLineText
 
 /** What Medra's blocks do when they are tapped. */
 class BlockActions(
@@ -122,12 +126,16 @@ private fun BlockHeader(icon: String, title: String, enabled: Boolean, onClick: 
   }
 }
 
-/** The person's agents as avatars, each with its icon and a violet ring while it is working. A tap opens a conversation with it. */
+/**
+ * The person's agents as avatars that show what each one is doing. A tap opens a conversation with it; holding one says in a
+ * line what it is doing.
+ */
 @Composable
 private fun AgentsBlock(agents: List<Agent>?, editing: Boolean, actions: BlockActions) {
   val colors = MaterialTheme.colorScheme
+  val avatars = LocalAvatarSettings.current
   BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
-    val avatar = minOf(44.dp, maxHeight - 54.dp).coerceAtLeast(28.dp)
+    val avatar = minOf(avatars.homeMaxDp.dp, maxHeight - 54.dp).coerceAtLeast(avatars.homeMinDp.dp)
     val slot = avatar + 22.dp
     val fit = (maxWidth / slot).toInt().coerceAtLeast(1)
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -149,7 +157,7 @@ private fun AgentsBlock(agents: List<Agent>?, editing: Boolean, actions: BlockAc
                 .semantics(mergeDescendants = true) { contentDescription = label }.padding(vertical = 2.dp),
               horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-              MedraAvatar(agent.icon, agent.name, avatar, working = agent.working, tone = colors.surfaceVariant)
+              if (editing) AgentAvatar(agent, avatar) else Hint(avatarLineText(agent)) { AgentAvatar(agent, avatar) }
               FadingText(agent.name, Modifier.padding(top = 2.dp), MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
             }
           }
@@ -159,7 +167,7 @@ private fun AgentsBlock(agents: List<Agent>?, editing: Boolean, actions: BlockAc
   }
 }
 
-/** The latest conversations: the agent's icon and the first words of each. A tap opens it. */
+/** The latest conversations: the agent's avatar and the first words of each. A tap opens it. */
 @Composable
 private fun RecentBlock(recent: List<Conversation>, editing: Boolean, words: Int, actions: BlockActions) {
   val colors = MaterialTheme.colorScheme
@@ -178,7 +186,7 @@ private fun RecentBlock(recent: List<Conversation>, editing: Boolean, words: Int
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        lucide(c.icon)?.let { Icon(it, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }
+        AgentAvatar(c.agentId, c.icon, AvatarState.Idle, LocalAvatarSettings.current.lineDp.dp)
         FadingText(firstWords(c, words), Modifier.weight(1f), MaterialTheme.typography.bodyMedium)
       }
     }

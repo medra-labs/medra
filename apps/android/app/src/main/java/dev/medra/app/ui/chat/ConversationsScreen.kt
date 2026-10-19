@@ -37,7 +37,18 @@ import dev.medra.app.ui.feedback.FirstLoad
 import dev.medra.app.ui.feedback.Skeleton
 import dev.medra.app.ui.feedback.scrollIndicator
 import dev.medra.app.ui.motion.Disclosure
-import dev.medra.app.ui.render.ThreadRow
+import dev.medra.app.ui.render.Meta
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import dev.medra.app.settings.AvatarState
+import dev.medra.app.ui.agents.AgentAvatar
+import dev.medra.app.ui.agents.LocalAvatarSettings
+import dev.medra.app.ui.components.FadingText
 import dev.medra.app.ui.render.rich.EmptyState
 import java.time.Instant
 import java.time.LocalDate
@@ -46,7 +57,7 @@ import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** The saved conversations, newest first, drawn with the same thread rows as the scenarios. A long press offers to delete one, in place. */
+/** The saved conversations, newest first, each with its agent's avatar. A long press offers to delete one, in place. */
 @Composable
 fun ConversationsScreen(onOpen: (String) -> Unit, onNew: () -> Unit, modifier: Modifier = Modifier) {
   val context = LocalContext.current
@@ -80,7 +91,7 @@ fun ConversationsScreen(onOpen: (String) -> Unit, onNew: () -> Unit, modifier: M
         ) { c ->
           val row = Thread(title = c.title, text = c.turns.last().text.preview(), agent = if (several) c.agent else "", icon = c.icon, time = c.updated.label())
           Column {
-            ThreadRow(row, onLongClick = { deleting = c.id }, onClick = { if (deleting == c.id) deleting = null else onOpen(c.id) })
+            ConversationRow(row, c.agentId, onLongClick = { deleting = c.id }, onClick = { if (deleting == c.id) deleting = null else onOpen(c.id) })
             // Asking whether to delete appears in the row's own place: its room opens and the words come into focus.
             Disclosure(deleting == c.id) {
               Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(22.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -126,4 +137,31 @@ private fun String.preview(): String = dev.medra.app.data.ReplySplit.of(this).le
 private fun Long.label(): String {
   val at = Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault())
   return if (at.toLocalDate() == LocalDate.now()) at.format(DateTimeFormatter.ofPattern("HH:mm")) else at.format(DateTimeFormatter.ofPattern("d MMM"))
+}
+
+/**
+ * One saved conversation: its agent's avatar, the title and time, and a line of preview. The agent's name leads the preview
+ * only when [Thread.agent] is not blank. Nothing runs in a saved conversation, so the avatar rests.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ConversationRow(t: Thread, agentId: String, onLongClick: () -> Unit, onClick: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  Row(Modifier.fillMaxWidth().combinedClickable(onLongClick = onLongClick, onClick = onClick).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    AgentAvatar(agentId, t.icon, AvatarState.Idle, LocalAvatarSettings.current.rowDp.dp)
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+      Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        FadingText(AnnotatedString(t.title), MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), Modifier.weight(1f))
+        Meta(t.time)
+      }
+      FadingText(
+        buildAnnotatedString {
+          if (t.agent.isNotBlank()) { withStyle(SpanStyle(color = colors.onSurface)) { append(t.agent) }; append("  ") }
+          withStyle(SpanStyle(color = colors.onSurfaceVariant)) { append(t.text) }
+        },
+        MaterialTheme.typography.bodyMedium,
+        Modifier.fillMaxWidth(),
+      )
+    }
+  }
 }
