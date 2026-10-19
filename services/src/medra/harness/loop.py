@@ -12,11 +12,11 @@ import jsonschema
 
 from medra.harness.approvals import Approval, Approvals
 from medra.harness.cards import card_of
-from medra.harness.manifest import AgentManifest, Permission, decide_call
+from medra.harness.manifest import AgentManifest, Permission
 from medra.harness.skills import listing, load_skills
 from medra.providers.base import Message, ModelProvider, Reasoning, ToolCall
 from medra.settings import Settings
-from medra.tools.registry import CALLING, Calling, Invalid, ToolEntry, for_model, language_code, scope_of
+from medra.tools.registry import CALLING, Calling, Invalid, ToolEntry, decide_entry, for_model, language_code
 
 log = logging.getLogger("medra")
 
@@ -185,7 +185,7 @@ async def run_turn(
                 entry = available.get(call.name)
                 label = entry.title_in(language) if entry else call.name
                 allowed = False
-                if entry and approvals and decide_call(agent, entry.tool, scope_of(entry, call.arguments)) is Permission.ASK:
+                if entry and approvals and decide_entry(agent, entry, call.arguments) is Permission.ASK:
                     try:
                         title, detail = question_for(entry, label, call.arguments, settings, language)
                     except Invalid as error:
@@ -240,7 +240,7 @@ async def run_tool(agent: AgentManifest, entry: ToolEntry | None, call: ToolCall
     words = settings.prompts
     if entry is None:
         return words.tool_unknown.format(name=call.name)
-    permission = decide_call(agent, entry.tool, scope_of(entry, call.arguments))
+    permission = decide_entry(agent, entry, call.arguments)
     if permission is Permission.DENY:
         return words.tool_denied.format(name=call.name)
     if permission is Permission.ASK and not approved:

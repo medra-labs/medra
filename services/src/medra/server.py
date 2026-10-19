@@ -12,7 +12,9 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
+from medra.apps.agent import app_agent, app_agent_tools
 from medra.apps.book import AppBook
+from medra.apps.migrate import migrate_all
 from medra.apps.live import LiveApps, run_live_schedule
 from medra.apps.template import AppError as AppsError
 from medra.check import library_check
@@ -34,7 +36,7 @@ from medra.providers.base import Message, ModelProvider
 from medra.providers.openai_compatible import provider_for
 from medra.settings import Settings, auth_token, load_settings
 from medra.tools.catalogue import build_tools
-from medra.tools.registry import ToolEntry, scope_of
+from medra.tools.registry import ToolEntry, decide_entry, scope_of
 from medra.tools.weather import Forecast, forecaster
 from medra.wake.api import add_wake_routes
 from medra.wake.routines import Routine, RoutineBook
@@ -116,6 +118,19 @@ class GrantRequest(BaseModel):
 class AppStateRequest(BaseModel):
     paused: bool | None = None
     widget: bool | None = None
+    agent: bool | None = None  # the app's own agent on or off
+
+
+class AccessRequest(BaseModel):
+    permission: Literal["allow", "ask", "deny"] | None = None  # None follows app_agent_access
+
+
+class AppAgentRequest(BaseModel):
+    message: str
+    locale: str | None = None
+    # The conversation to continue; none continues the app's latest, and `new` starts another.
+    conversation: str | None = None
+    new: bool = False
 
 
 class DeclineRequest(BaseModel):
@@ -144,6 +159,10 @@ def create_app(
     settings = settings or load_settings()
     check = check if check is not None else library_check(settings)
     apps = AppBook(settings)
+    if settings.apps_enabled and settings.app_migrate_notes:
+        # Apps made before each kept its own store had their data in a note: it is moved now, once (apps/migrate.py).
+        for moved in migrate_all(apps):
+            log.info("app data moved into its store: %s", moved)
     # What happens on the server that can wake an agent: the waker listens once it exists (medra/wake).
     signals = Signals()
     apps.signals = signals
@@ -463,7 +482,7 @@ def create_app(
         if entry.scope is not None and key is None:
             raise HTTPException(400, f"{name} cannot tell what this call reaches; check its arguments")
         asked = network_tool(key[len(NETWORK) :]) if key and key.startswith(NETWORK) else entry.tool
-        return entry, asked, key or name, decide_call(caller, entry.tool, key), args
+        return entry, asked, key or name, decide_entry(caller, entry, args), args
 
     @app.get("/apps/{app_id}/tools", dependencies=[Depends(authorize)])
     async def app_tools(app_id: str) -> list[dict[str, Any]]:
@@ -519,9 +538,58 @@ def create_app(
         """Pauses or resumes an app (`paused`), or adds or removes its widget (`widget`). A POST, because the phone's HTTP client has no PATCH."""
         require_apps()
         try:
-            return apps.set_state(app_id, request.paused, request.widget)
+            return apps.set_state(app_id, request.paused, request.widget, request.agent)
         except AppsError as error:
             raise app_failed(error) from error
+
+    @app.post("/apps/{app_id}/access", dependencies=[Depends(authorize)])
+    async def app_access(app_id: str, request: AccessRequest) -> dict[str, Any]:
+        """Whether agents may read or write this app's data: allow, ask each time, or deny (never); null follows the default."""
+        require_apps()
+        try:
+            return apps.set_agent_access(app_id, request.permission)
+        except AppsError as error:
+            raise app_failed(error) from error
+
+    @app.post("/apps/{app_id}/agent", dependencies=[Depends(authorize)])
+    async def ask_app(app_id: str, request: AppAgentRequest) -> dict[str, object]:
+        """A message to the app's own agent ("Ask this app"). It runs like any turn (POST /runs), in the app's conversation,
+        and says where to follow it."""
+        require_apps()
+        try:
+            instance = apps.instance(app_id)
+            if not apps.has_agent(instance):
+                raise HTTPException(409, "this app has no agent of its own")
+            agent = app_agent(apps, app_id, book.get(settings.app_agent_from), request.locale)
+        except AppsError as error:
+            raise app_failed(error) from error
+        if agent.model not in settings.models:
+            raise HTTPException(503, f"the app's agent uses a model that is not set up: {agent.model}")
+        if not request.message.strip() or len(request.message) > settings.max_message_chars:
+            raise HTTPException(413, "the message is empty or too large")
+        if settings.max_concurrent_turns and running + runs.count() >= settings.max_concurrent_turns:
+            raise HTTPException(429, "too many conversations at once")
+        conversation = None if request.new else (request.conversation or instance.conversation)
+        if conversation and not conversation_exists(conversation):
+            conversation = None
+        conversation = conversation or runs.new_id()
+        provider = provider_of(settings, settings.models[agent.model].provider)
+        own = settings.model_copy(update={"approval_seconds": settings.run_approval_seconds, "max_tool_rounds": settings.app_agent_max_rounds})
+        bound = app_agent_tools(apps, app_id)
+
+        async def turn(history: list[Message], message: str):
+            async for event in run_turn(agent, own, provider, history, message, None, request.locale, False, bound, approvals):
+                yield event.type, event.text
+
+        def ended() -> None:
+            signals.emit("conversation_ended", agent=agent.id, conversation=conversation)
+
+        try:
+            run, before = await runs.start(conversation, request.message, turn, on_end=ended)
+        except RunError as error:
+            raise HTTPException(error.status, str(error)) from error
+        apps.set_conversation(app_id, conversation)
+        return {"conversation": conversation, "run": run.id, "after": before}
 
     @app.delete("/apps/{app_id}", dependencies=[Depends(authorize)])
     async def delete_app(app_id: str) -> dict[str, bool]:

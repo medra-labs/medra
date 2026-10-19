@@ -1,6 +1,6 @@
 """One app as the app maker works on it: a scratch copy of the app and its data, its files, and what has been checked.
 
-The maker never works on the person's app. A change starts from a copy of the app's file, its note and its live
+The maker never works on the person's app. A change starts from a copy of the app's file, its data and its live
 snapshot in the job's own folder, read through an AppBook of its own; a new app is made there first. Everything the
 maker writes, tries or renders happens on that copy. Only `deliver` touches the person's apps, and only the one app
 of the job, through the same verified calls the other tools use (create, update, set_screen, set_widget).
@@ -51,6 +51,8 @@ class Workspace:
         self.tools: list[str] = []
         self.given: dict[str, Any] = {}  # params named in this job
         self.widget_on: bool | None = None
+        self.agent_on: bool | None = None  # the app's own agent, when the plan says
+        self.fields: list[dict[str, Any]] | None = None  # fields its records add to the template's
         self.screen_written = self.widget_written = False
         self.version = 0
         self.checked = -1
@@ -64,18 +66,9 @@ class Workspace:
     # --- starting ---------------------------------------------------------------------------------------------
 
     def _copy(self, app_id: str) -> None:
-        """Copies the person's app, its note and its live snapshot into the job's folder."""
+        """Copies the person's app, its data and its live snapshot into the job's folder."""
         app = self.real.instance(app_id)
-        s, scratch = self.settings, self.book.settings
-        scratch.apps_dir.mkdir(parents=True, exist_ok=True)
-        scratch.notes_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(s.apps_dir / f"{app.id}.json", scratch.apps_dir / f"{app.id}.json")
-        if app.note and (s.notes_dir / f"{app.note}.md").is_file():
-            shutil.copyfile(s.notes_dir / f"{app.note}.md", scratch.notes_dir / f"{app.note}.md")
-        live = s.apps_dir / "live" / f"{app.id}.json"
-        if live.is_file():
-            (scratch.apps_dir / "live").mkdir(exist_ok=True)
-            shutil.copyfile(live, scratch.apps_dir / "live" / f"{app.id}.json")
+        self.real.copy_into(app.id, self.book)
         self.app = app.id
         self._load(self.book.instance(app.id))
 
@@ -170,18 +163,25 @@ class Workspace:
             raise Refused(f"the text to find appears {count} times in the {target}; it must appear exactly once. Give more of the text around it")
         return self.write(target, current.replace(find, replace, 1), name)
 
-    def set_params(self, params: dict[str, Any], widget: bool | None) -> str:
+    def set_params(self, params: dict[str, Any], widget: bool | None, agent: bool | None = None, fields: list[dict[str, Any]] | None = None) -> str:
+        """The app's params, its widget, its own agent ("Ask this app") and the fields its records add to the template's."""
         app_id = self.need()
         try:
             if params:
                 self.book.update(app_id, params, strict=True)
-            if widget is not None:
-                self.book.set_state(app_id, widget=widget)
-        except AppError as error:
+            if widget is not None or agent is not None:
+                self.book.set_state(app_id, widget=widget, agent=agent)
+            if fields is not None:
+                self.book.set_fields(app_id, fields)
+        except (AppError, ValueError) as error:
             raise Refused(f"{error}. Nothing was changed") from error
         self.given.update(params)
         if widget is not None:
             self.widget_on = widget
+        if agent is not None:
+            self.agent_on = agent
+        if fields is not None:
+            self.fields = fields
         self.bump()
         return "Changed. " + self.read("app")
 
@@ -293,6 +293,10 @@ class Workspace:
                     self.real.update(app_id, self.given, strict=True)
                 if self.widget_on is not None:
                     self.real.set_state(app_id, widget=self.widget_on)
+            if self.agent_on is not None:
+                self.real.set_state(app_id, agent=self.agent_on)
+            if self.fields is not None:
+                self.real.set_fields(app_id, self.fields)
             if self.screen_written:
                 self.real.set_screen(app_id, self.program(), self.tools)
             if self.widget_written:
@@ -305,11 +309,8 @@ class Workspace:
         return self.delivered
 
     def _undo_new(self, app_id: str) -> None:
-        """A new app that could not be saved whole leaves nothing behind, not even its empty note."""
-        note = self.real.instance(app_id).note
-        self.real.delete(app_id)
-        if note:
-            (self.settings.notes_dir / f"{note}.md").unlink(missing_ok=True)
+        """A new app that could not be saved whole leaves nothing behind, not even its empty data."""
+        self.real.delete(app_id, keep_data=False)
 
 
 def split_parts(program: str, parts: dict[str, str]) -> tuple[str, dict[str, str]]:

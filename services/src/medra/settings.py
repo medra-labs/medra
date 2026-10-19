@@ -381,7 +381,25 @@ class Settings(Strict):
     apps_enabled: bool = Field(default=True, description="Whether apps and widgets exist: the endpoints and the tools that offer and make them.")
     app_templates_dir: Path = Field(default=ROOT / "services" / "apps", description="The templates an app is made from, one JSON file each.")
     apps_dir: Path = Field(default=ROOT / "data" / "apps", description="Where the person's apps are kept, one JSON file each, plus `declined.json`.")
-    app_note_pattern: str = Field(default="App - {name}", description="The name of the note an app keeps its data in. {name} is the app's name; a note that already exists gets a number.")
+    app_store_max_bytes: int = Field(default=2_000_000, ge=1000, description="The most one app's own data may hold (its store, `apps_dir/data`).")
+    app_migrate_notes: bool = Field(default=True, description="Whether the server moves each app that still keeps its data in a note into its own store when it starts (and an app the first time it is read). A copy of the note and of the app's file is kept in `apps_dir/migrated/<id>`.")
+    app_migrated_notes: Literal["move", "keep"] = Field(default="move", description="What happens to an app's old note once its data is in the store: move takes it out of the notes (the copy in `apps_dir/migrated` stays), keep leaves it where it was.")
+    app_keep_deleted_data: bool = Field(default=True, description="Whether a deleted app's data is kept in `apps_dir/deleted`, so it can be brought back by hand.")
+    app_agent_access: Literal["allow", "ask", "deny"] = Field(default="ask", description="Whether an agent may read or write an app's data when the person has not said for that app: allow, ask each time, or never. Each app can set its own in its menu.")
+    app_agent_enabled: bool = Field(default=True, description="Whether an app has its own agent (\"Ask this app\") when it has not been set for that app. Each app can turn it on or off in its menu.")
+    app_agent_from: str = Field(default="general", description="The agent whose model an app's own agent uses, as the person has it.")
+    app_agent_model: str = Field(default="", description="The model an app's own agent uses, by its name in `models`. Empty uses app_agent_from's model.")
+    app_agent_instructions: str = Field(
+        default=(
+            "You live inside the person's app {name}. {description} You talk about this app and act on it, through app_data, which reaches "
+            "this app only. Look at its data before you say how they are doing, and log what they tell you they did. An entry has: {fields}. "
+            "The app is set up with: {params}. Keep answers short and plain, as a few words in a small sheet over the app."
+        ),
+        description="What an app's own agent is told, made from the app: {name}, {description}, {fields} and {params}.",
+    )
+    app_agent_max_rounds: int = Field(default=4, ge=1, description="How many times an app's own agent may ask for tools in one answer.")
+    app_data_entries_told: int = Field(default=20, ge=0, description="How many of an app's latest entries the app-data tool tells the model with its figures.")
+    app_agent_role: dict[str, str] = Field(default_factory=lambda: {"en": "Agent of {name}", "es": "Agente de {name}"}, description="What an app's own agent is called in its conversation's header, by language.")
     app_default_language: str = Field(default="en", description="The language of an app's fixed words when none is asked for and the template has it. Falls back to English.")
     app_words: dict[str, AppWords] = Field(default_factory=default_app_words, description="The words apps share, by language (figures, dates, the question card). English is the fallback.")
     max_apps: int = Field(default=50, ge=0, description="The most apps the person may have at once. 0 means no limit.")

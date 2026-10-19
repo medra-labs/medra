@@ -24,7 +24,7 @@
     }
   ],
   "reads": [
-    "Its own note"
+    "Its own data"
   ],
   "keeps": [
     "Stays here"
@@ -81,7 +81,7 @@
     "es": {
       "name": "Lista",
       "reads": [
-        "Su propia nota"
+        "Sus propios datos"
       ],
       "keeps": [
         "Se queda aquí"

@@ -169,7 +169,7 @@ async def test_its_tools_cannot_touch_another_app_or_the_persons_data_while_test
     book, agua = existing(cfg, "hydration", {"what": "Agua"})
     book.append(agua, {"value": 500})
     other = book.create("counter", {"what": "Leer"}, False, "es")["id"]
-    files = {p: p.read_bytes() for p in [*cfg.apps_dir.glob("*.json"), *cfg.notes_dir.glob("*.md")]}
+    files = {p: p.read_bytes() for p in [*cfg.apps_dir.glob("*.json"), *cfg.apps_dir.glob("data/*.json")]}
     provider = Scripted(
         call("app_try", calls=[{"action": "add", "values": {"value": 750}}, {"action": "undo"}, {"action": "add", "values": {"value": 250}, "app": other}]),
         call("app_params", params={"goal": 3000}),
@@ -179,12 +179,12 @@ async def test_its_tools_cannot_touch_another_app_or_the_persons_data_while_test
 
     job = await run_job(cfg, book, lambda s, n: provider, library_reader(cfg), set(), "brief", "es", agua, renderer=StubRenderer())
     assert job.app is None  # never delivered
-    assert {p: p.read_bytes() for p in files} == files  # the person's apps and notes are as they were
+    assert {p: p.read_bytes() for p in files} == files  # the person's apps and their data are as they were
     assert book.get(agua)["data"]["summary"] == AppBook(cfg).get(agua)["data"]["summary"]
     # The scratch copy took the sample entries, the part's tap through the bridge, and the new goal.
     told = [m["content"] for m in provider.calls[-1] if m["role"] == "tool"]
     assert "through the bridge: add: done" in told[0]
-    assert (job.folder / "notes").is_dir() and any(job.folder.glob("notes/*.md"))
+    assert any(job.folder.glob("apps/data/*.json"))
     # No tool of the maker takes an app to work on: they reach only the job's own app.
     assert maker_tools  # imported for the schema check below
     for entry in build_maker_tools(cfg, book, tmp_path).values():

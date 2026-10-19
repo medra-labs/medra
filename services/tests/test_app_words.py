@@ -86,7 +86,7 @@ def test_an_app_made_with_lowercase_words_shows_a_name_on_every_screen(tmp_path)
     shown = made["program"].replace('"app": "agua"', "")  # the id is lowercase; nothing the person reads is
     assert '"agua"' not in shown and re.search(r'Ring\([\d.]+, "Agua", "0 / 8 vasos"\)', shown)
     shopping = b.create("checklist", {"what": "la lista de la compra"}, lang="es")
-    assert shopping["name"] == "Lista de la compra" and shopping["note"] == "App - Lista de la compra"
+    assert shopping["name"] == "Lista de la compra" and shopping["store"].startswith("lista-de-la-compra-")
 
 
 def test_a_tracker_says_one_glass_and_two_glasses_and_no_iso_date(tmp_path):
@@ -162,8 +162,8 @@ def test_the_templates_are_listed_in_the_language_asked_for(tmp_path):
     with TestClient(create_app(cfg, provider_of=lambda s, name: Scripted())) as client:
         es = {r["id"]: r for r in client.get("/app-templates", params={"language": "es"}).json()}
         en = {r["id"]: r for r in client.get("/app-templates").json()}
-    assert es["tracker"]["name"] == "Seguimiento" and es["tracker"]["reads"] == ["Su propia nota"] and es["tracker"]["params"][0]["label"] == "Qué"
-    assert en["tracker"]["name"] == "Tracker" and en["tracker"]["reads"] == ["Its own note"]
+    assert es["tracker"]["name"] == "Seguimiento" and es["tracker"]["reads"] == ["Sus propios datos"] and es["tracker"]["params"][0]["label"] == "Qué"
+    assert en["tracker"]["name"] == "Tracker" and en["tracker"]["reads"] == ["Its own data"]
     assert "hint" not in en["tracker"]["params"][0]
 
 
@@ -188,11 +188,11 @@ def test_params_change_through_the_endpoint_and_the_data_stays(tmp_path):
         assert c.get("/apps/agua").json()["data"]["summary"]["current"] == 3
 
 
-def test_a_new_subject_renames_the_app_and_keeps_its_note(tmp_path):
+def test_a_new_subject_renames_the_app_and_keeps_its_data(tmp_path):
     b = book(tmp_path)
     made = b.create("counter", {"what": "leer"}, lang="es")
     renamed = b.update(made["id"], {"what": "leer novelas"})
-    assert renamed["id"] == "leer" and renamed["name"] == "Leer novelas" and renamed["note"] == made["note"]
+    assert renamed["id"] == "leer" and renamed["name"] == "Leer novelas" and renamed["store"] == made["store"]
 
 
 def call(name, **args) -> ToolCall:
@@ -291,4 +291,4 @@ async def test_an_offer_in_english_has_english_chips(tmp_path):
     provider = Scripted(call("app_offer", template="counter", params={"what": "read"}, why="You read most nights.", language="en"), "ok")
     _, events, _ = await answered(tmp_path, provider)
     card = json.loads(next(e for e in events if e.type == "offer").text)
-    assert card["title"] == "Habit: Read" and card["reads"] == ["Its own note"] and card["unlocks"][1] == "Your streak and your best"
+    assert card["title"] == "Habit: Read" and card["reads"] == ["Its own data"] and card["unlocks"][1] == "Your streak and your best"

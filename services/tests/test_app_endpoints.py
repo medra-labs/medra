@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from medra.apps.book import AppBook
 from medra.server import create_app
 from medra.settings import Settings
 
@@ -18,7 +19,7 @@ def test_the_templates_are_listed_without_their_programs(tmp_path):
     rows = {r["id"]: r for r in client(tmp_path).get("/app-templates").json()}
     assert set(rows) == {"tracker", "checklist", "counter", "countdown", "weather", "live", "hydration", "meditation", "mood", "workout"}
     tracker = rows["tracker"]
-    assert tracker["reads"] == ["Its own note"] and tracker["keeps"] == ["Stays here"] and tracker["unlocks"]
+    assert tracker["reads"] == ["Its own data"] and tracker["keeps"] == ["Stays here"] and tracker["unlocks"]
     assert [p["name"] for p in tracker["params"]] == ["what", "unit", "unit_one", "goal", "mode"]
     assert tracker["params"][4]["options"] == ["total", "latest"] and tracker["languages"] == ["en", "es"]
     assert "screen" not in tracker and "texts" not in tracker
@@ -36,7 +37,7 @@ def test_an_app_goes_from_creation_to_deletion_through_the_endpoints(tmp_path):
 
     logged = c.post("/apps/agua/entries", json={"values": {"value": "1,5"}})
     assert logged.status_code == 200 and logged.json()["data"]["entries"][0]["value"] == 1.5
-    assert "- " in (tmp_path / "notes" / "App - Agua.md").read_text()
+    assert [r["value"] for r in AppBook(Settings(apps_dir=tmp_path / "apps", notes_dir=tmp_path / "notes")).records("agua")] == [1.5]
 
     paused = c.post("/apps/agua/state", json={"paused": True})
     assert paused.json()["state"] == "paused"
@@ -46,7 +47,7 @@ def test_an_app_goes_from_creation_to_deletion_through_the_endpoints(tmp_path):
 
     assert c.delete("/apps/agua").json() == {"ok": True}
     assert c.get("/apps/agua").status_code == 404
-    assert (tmp_path / "notes" / "App - Agua.md").exists()
+    assert not (tmp_path / "notes").exists() and len(list((tmp_path / "apps" / "deleted").glob("agua-*.json"))) == 1  # its data is kept aside, and no note was ever written
 
 
 def test_mistakes_are_plain_codes(tmp_path):

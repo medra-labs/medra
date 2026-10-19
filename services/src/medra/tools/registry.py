@@ -8,7 +8,7 @@ from typing import Any
 
 from mcp.types import Tool
 
-from medra.harness.manifest import META_KEY, Effect, Runs
+from medra.harness.manifest import META_KEY, Effect, Permission, Runs, decide_call
 
 Run = Callable[[dict[str, Any]], Awaitable[str]]
 # What a call would do, in the person's words: a title and a detail for the question card, given the call's arguments and
@@ -18,6 +18,9 @@ Describe = Callable[..., tuple[str, str] | None]
 Words = dict[str, str]
 # The grant a call needs beyond the tool's own, from its arguments: "network:api.open-meteo.com" for one host, "app:agua" for one app.
 Scope = Callable[[dict[str, Any]], str | None]
+# The permission the thing a call reaches sets for it, given the caller and the call's arguments: an app's answer for
+# agents and its data. None leaves the call to the caller's grants and autonomy.
+Owner = Callable[[Any, dict[str, Any]], Permission | None]
 # What happens when the person says no to a call (an app they did not want is remembered as a declined offer).
 Refused = Callable[[dict[str, Any]], None]
 
@@ -60,6 +63,7 @@ class ToolEntry:
     scope: Scope | None = None
     # The tool's title by language: what the status line says while it runs ("Looking at your notes", "Mirando tus notas").
     titles: Words | None = None
+    owner: Owner | None = None
 
     def title_in(self, language: str | None) -> str:
         """The title in [language] (a code such as "es" or "es-ES"), or in English when the tool has none in it."""
@@ -89,6 +93,7 @@ def define(
     refused: Refused | None = None,
     origin: str = "builtin",
     scope: Scope | None = None,
+    owner: Owner | None = None,
 ) -> ToolEntry:
     """A tool that runs on the backend. Its effect says what a call does, which is what its permission is decided by.
 
@@ -98,7 +103,7 @@ def define(
         raise ValueError(f"the tool {name} needs an English title")
     meta = {"runs": Runs.BACKEND.value, "effect": effect.value, "connections": connections or [], "undoable": False, "source": origin}
     schema = {"type": "object", "properties": params, "required": required or [], "additionalProperties": False}
-    return ToolEntry(Tool(name=name, title=title["en"], description=description, input_schema=schema, meta={META_KEY: meta}), run, describe, refused, scope, dict(title))
+    return ToolEntry(Tool(name=name, title=title["en"], description=description, input_schema=schema, meta={META_KEY: meta}), run, describe, refused, scope, dict(title), owner)
 
 
 def scope_of(entry: ToolEntry, arguments: str | dict[str, Any]) -> str | None:
@@ -111,6 +116,23 @@ def scope_of(entry: ToolEntry, arguments: str | dict[str, Any]) -> str | None:
         except ValueError:
             return None
     return entry.scope(arguments) if isinstance(arguments, dict) else None
+
+
+def decide_entry(caller: Any, entry: ToolEntry, arguments: str | dict[str, Any]) -> Permission:
+    """The one rule for the permission a call needs, for every caller (an agent, an app, an app's own agent): the caller
+    must have the tool; then what the thing it reaches says for it (an app's answer for agents) comes first; then the
+    caller's grants and autonomy (decide_call)."""
+    key = scope_of(entry, arguments)
+    permission = decide_call(caller, entry.tool, key)
+    if permission is Permission.DENY or entry.owner is None:
+        return permission
+    if isinstance(arguments, str):
+        try:
+            arguments = json.loads(arguments)
+        except ValueError:
+            return permission
+    said = entry.owner(caller, arguments) if isinstance(arguments, dict) else None
+    return said if said is not None else permission
 
 
 def for_model(entries: list[ToolEntry]) -> list[dict[str, Any]]:
