@@ -8,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,15 +19,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,9 +38,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -61,11 +57,9 @@ import dev.medra.app.ui.motion.MedraEase
 import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.ui.motion.tweenOrSnap
 import dev.medra.app.ui.render.lucide
-import dev.medra.app.settings.ThemeMode
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
-import dev.medra.app.theme.LocalTheme
 
 /**
  * A panel that comes up from the bottom over everything, the home's dock and Medra's bar too, on a raised tone with a
@@ -168,132 +162,16 @@ internal fun AddSheet(
   }
 }
 
-/**
- * Customize: light or dark for the whole app (as the phone, or always one), how the icons are drawn (as they come, dark, tinted with one colour, or clear glass), large icons without names,
- * whether names show, and the wallpaper (plain, a soft aurora in greys, or a photo, with how far it fades).
- */
 @Composable
-internal fun CustomizeSheet(
-  visible: Boolean,
-  look: HomeLook,
-  tints: List<Long?>,
-  onLook: (HomeLook) -> Unit,
-  onPickPhoto: () -> Unit,
-  onSettings: () -> Unit,
-  onDismiss: () -> Unit,
-) {
-  val colors = MaterialTheme.colorScheme
-  HomeSheet(visible, stringResource(R.string.customize), onDismiss) {
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-      // Light or dark is the whole app's, not only the home's: it is kept apart from the home's look (ThemeStore).
-      val theme = LocalTheme.current
-      Text(stringResource(R.string.customize_theme), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ThemeMode.entries.forEach { mode ->
-          Choice(themeName(mode), theme.mode == mode, Modifier.weight(1f)) { theme.choose(mode) }
-        }
-      }
-      Text(stringResource(R.string.customize_icons), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        IconStyle.entries.forEach { style ->
-          Choice(styleName(style), look.iconStyle == style, Modifier.weight(1f)) { onLook(look.copy(iconStyle = style)) }
-        }
-      }
-      if (look.iconStyle == IconStyle.Tinted) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-          tints.forEach { t ->
-            val chosen = look.tint == t
-            val name = if (t == null) stringResource(R.string.tint_neutral) else stringResource(R.string.tint_colour, String.format("#%06X", (t and 0xFFFFFF)))
-            // Chosen is a tone round the swatch, not a ring of colour.
-            Box(
-              Modifier.size(48.dp).background(if (chosen) colors.onSurface.copy(alpha = 0.12f) else Color.Transparent, CircleShape)
-                .pressTone(CircleShape) { onLook(look.copy(tint = t)) }.semantics { contentDescription = name; selected = chosen },
-              contentAlignment = Alignment.Center,
-            ) { Box(Modifier.size(28.dp).background(tintColor(t), CircleShape)) }
-          }
-        }
-      }
-      ToggleRow(stringResource(R.string.customize_large_icons), look.largeIcons) { onLook(look.copy(largeIcons = it)) }
-      ToggleRow(stringResource(R.string.customize_labels), look.labels && !look.largeIcons, enabled = !look.largeIcons) { onLook(look.copy(labels = it)) }
-      Text(stringResource(R.string.customize_wallpaper), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Choice(stringResource(R.string.wallpaper_plain), look.wallpaper == Wallpaper.Plain, Modifier.weight(1f)) { onLook(look.copy(wallpaper = Wallpaper.Plain)) }
-        Choice(stringResource(R.string.wallpaper_aurora), look.wallpaper == Wallpaper.Aurora, Modifier.weight(1f)) { onLook(look.copy(wallpaper = Wallpaper.Aurora)) }
-        Choice(stringResource(R.string.wallpaper_photo), look.wallpaper == Wallpaper.Photo, Modifier.weight(1f)) {
-          if (look.photo == null) onPickPhoto() else onLook(look.copy(wallpaper = Wallpaper.Photo))
-        }
-      }
-      if (look.wallpaper == Wallpaper.Photo) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-          Text(stringResource(R.string.wallpaper_dim), style = MaterialTheme.typography.bodyMedium)
-          // A tray with a fill and one plain thumb.
-          var dim by remember(look.photo) { mutableStateOf(look.dim) }
-          Slider(
-            value = dim,
-            onValueChange = { dim = it },
-            onValueChangeFinished = { onLook(look.copy(dim = dim)) },
-            valueRange = 0f..0.8f,
-            modifier = Modifier.weight(1f),
-            colors = SliderDefaults.colors(thumbColor = colors.onSurface, activeTrackColor = colors.onSurface, inactiveTrackColor = colors.surfaceVariant, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
-          )
-        }
-        Text(
-          stringResource(R.string.wallpaper_change_photo),
-          Modifier.clip(RoundedCornerShape(16.dp)).pressTone(RoundedCornerShape(16.dp), onClick = onPickPhoto).padding(horizontal = 8.dp, vertical = 10.dp),
-          style = MaterialTheme.typography.labelLarge,
-        )
-      }
-      Row(
-        Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).pressTone(RoundedCornerShape(16.dp), onClick = onSettings).padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
-        lucide("settings")?.let { Icon(it, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant) }
-        Text(stringResource(R.string.medra_settings), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        lucide("chevron-right")?.let { Icon(it, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }
-      }
-    }
-  }
-}
-
-@Composable
-private fun themeName(mode: ThemeMode): String = stringResource(
-  when (mode) {
-    ThemeMode.System -> R.string.theme_system
-    ThemeMode.Light -> R.string.theme_light
-    ThemeMode.Dark -> R.string.theme_dark
-  },
-)
-
-@Composable
-private fun styleName(style: IconStyle): String = stringResource(
-  when (style) {
-    IconStyle.Default -> R.string.icon_style_default
-    IconStyle.Dark -> R.string.icon_style_dark
-    IconStyle.Tinted -> R.string.icon_style_tinted
-    IconStyle.Clear -> R.string.icon_style_clear
-  },
-)
-
-/** One of a few choices side by side: the chosen one takes the fill tone, the others sit on the surface tone. */
-@Composable
-private fun Choice(label: String, chosen: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-  val colors = MaterialTheme.colorScheme
-  val shape = RoundedCornerShape(16.dp)
-  Box(
-    modifier.heightIn(min = 48.dp).clip(shape).background(if (chosen) colors.onSurface else colors.surfaceVariant, shape)
-      .pressTone(shape, role = Role.RadioButton, onClick = onClick).semantics { selected = chosen }.padding(horizontal = 6.dp),
-    contentAlignment = Alignment.Center,
+internal fun ToggleRow(label: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+  // The whole row is the switch: a tap on its words turns it too, and TalkBack reads one control with its name.
+  Row(
+    Modifier.fillMaxWidth().heightIn(min = 48.dp)
+      .toggleable(checked, enabled = enabled, role = Role.Switch, interactionSource = null, indication = null) { onChange(it) },
+    verticalAlignment = Alignment.CenterVertically,
   ) {
-    Text(label, style = MaterialTheme.typography.labelLarge, color = if (chosen) colors.surface else colors.onSurface, textAlign = TextAlign.Center, maxLines = 1)
-  }
-}
-
-@Composable
-private fun ToggleRow(label: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-  Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
     Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.5f))
-    MedraSwitch(checked, onChange, enabled = enabled, label = null, modifier = Modifier.semantics { contentDescription = label })
+    MedraSwitch(checked, onChange, enabled = enabled, label = null, modifier = Modifier.clearAndSetSemantics {})
   }
 }
 

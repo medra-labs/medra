@@ -91,6 +91,23 @@ class HomeViewModelTest {
   }
 
   @Test
+  fun aLookThatOnlyShowsIsWrittenWhenItIsLetGo() = runTest {
+    val store = Memory()
+    val vm = HomeViewModel(Fake(listOf(AppEntry("App", "p1"))), HomeSettings(firstPage = emptyList()), store, io = kotlinx.coroutines.Dispatchers.Main, ownScope = backgroundScope)
+    vm.uiState.first { it is HomeUiState.Ready }
+    testScheduler.runCurrent()
+    val drawn = HomeLook(wallpaper = Wallpaper.Drawn, preset = "ocean", veil = 0.3f)
+    vm.setLook(drawn, save = false)
+    testScheduler.runCurrent()
+    assertEquals(drawn, (vm.uiState.value as HomeUiState.Ready).home.layout.look)
+    assertEquals(HomeLook(), store.layout?.look)
+    // Let go on the same value the slider showed last: it is written now.
+    vm.setLook(drawn)
+    testScheduler.runCurrent()
+    assertEquals(drawn, store.layout?.look)
+  }
+
+  @Test
   fun theBlocksGetTheAgentsAndTheLatestConversations() = runTest {
     val agent = dev.medra.app.data.Agent("coach", "Coach", "dumbbell", "Trains with you", working = true)
     val talks = (1..5).map { dev.medra.app.data.Conversation("c$it", "Talk $it", it.toLong(), "Coach", "dumbbell", listOf(dev.medra.app.data.StoredTurn("hello number $it how are you", "hi"))) }

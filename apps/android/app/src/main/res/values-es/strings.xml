@@ -156,4 +156,7 @@
     <string name="agent_gone">Este agente ya no es tuyo.</string>
     <string name="delete">Borrar</string>
     <string name="delete_conversation">¿Borrar esta conversación?</string>
+    <string name="app_gone">Esta app se borró</string>
+    <string name="app_gone_hint">Lo que guardaba sigue en tus notas.</string>
+    <string name="app_pin_unsupported">Esta pantalla de inicio no acepta accesos directos de apps</string>
 </resources>

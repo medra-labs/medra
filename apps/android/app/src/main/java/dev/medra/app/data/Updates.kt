@@ -44,7 +44,7 @@ fun parseRelease(text: String): Release? =
 fun isNewer(release: Release?, installed: Long): Boolean = release != null && release.versionCode > installed
 
 /** Whether it is time to ask again, [everyHours] after the last time. */
-fun checkDue(lastMillis: Long?, nowMillis: Long, everyHours: Int): Boolean = lastMillis == null || nowMillis - lastMillis >= everyHours * 3_600_000L
+fun checkDue(lastMillis: Long?, nowMillis: Long, everyMinutes: Int): Boolean = lastMillis == null || nowMillis - lastMillis >= everyMinutes * 60_000L
 
 fun sha256Of(file: File): String {
   val digest = MessageDigest.getInstance("SHA-256")
@@ -76,7 +76,7 @@ interface CheckClock {
 }
 
 /**
- * Asks the person's server for a newer build when the app starts and then every [UpdateSettings.checkEveryHours], and
+ * Asks the person's server for a newer build when the app starts and then when it comes to the front [UpdateSettings.checkEveryMinutes] after the last answer, and
  * when the person says Update: downloads it into [folder], checks its SHA-256 and hands it to the system installer.
  */
 class Updater(
@@ -94,10 +94,10 @@ class Updater(
   private var checkedThisRun = false
   private var checking = false
 
-  /** Asks the server when it is due: the first time in this run of the app, then once every interval. */
+  /** Asks the server when it is due: the first time in this run of the app, then once the interval since the last answer has passed. */
   fun checkIfDue() {
     if (!settings.enabled || checking || _state.value !is UpdateState.Idle && _state.value !is UpdateState.Available) return
-    if (checkedThisRun && !checkDue(clock.last(), now(), settings.checkEveryHours)) return
+    if (checkedThisRun && !checkDue(clock.last(), now(), settings.checkEveryMinutes)) return
     checking = true
     scope.launch {
       try {

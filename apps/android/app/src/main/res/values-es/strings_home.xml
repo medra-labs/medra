@@ -59,8 +59,12 @@
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Oscuro</string>
     <string name="customize_wallpaper">Fondo</string>
+    <string name="customize_theme_tab">Tema</string>
+    <string name="wallpaper_motion">Movimiento lento</string>
+    <string name="wallpaper_choice">Fondo: %1$s</string>
+    <string name="icon_style_choice">Iconos: %1$s</string>
+    <string name="theme_choice">Tema: %1$s</string>
     <string name="wallpaper_plain">Liso</string>
-    <string name="wallpaper_aurora">Aurora</string>
     <string name="wallpaper_photo">Foto</string>
     <string name="wallpaper_dim">Atenuar</string>
     <string name="wallpaper_change_photo">Elegir otra foto</string>

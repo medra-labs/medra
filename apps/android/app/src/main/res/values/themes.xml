@@ -2,4 +2,9 @@
 <resources>
 
     <style name="Theme.Medra" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- An app's own task: its window starts on the ground tone. -->
+    <style name="Theme.Medra.App">
+        <item name="android:windowBackground">@color/medra_ground</item>
+    </style>
 </resources>

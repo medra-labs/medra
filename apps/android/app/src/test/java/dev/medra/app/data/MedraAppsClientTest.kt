@@ -135,4 +135,13 @@ class MedraAppsClientTest {
     assertNotNull(value(fresh))
     assertEquals("", value(fresh))
   }
+
+  @Test
+  fun `a 404 for the app means it was deleted, but apps being off on the server does not`() {
+    assertEquals(AppRead.Gone, MedraAppsClient.readOf(Reply(404, """{"detail": "there is no such app"}""")))
+    assertEquals(AppRead.Unreachable, MedraAppsClient.readOf(Reply(404, """{"detail": "apps are turned off"}""")))
+    assertEquals(AppRead.Unreachable, MedraAppsClient.readOf(Reply(500, "")))
+    val found = MedraAppsClient.readOf(Reply(200, """{"id": "agua", "name": "Agua", "program": "", "created": "2026-10-19", "template": "hydration", "note": "App - Agua 2"}"""))
+    assertEquals("2026-10-19|hydration|App - Agua 2", (found as AppRead.Found).detail.app.incarnation)
+  }
 }

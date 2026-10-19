@@ -54,9 +54,13 @@ private val renamed = mapOf("sliders" to "sliders-horizontal", "circle-help" to 
 fun lucide(name: String?): Painter? {
   if (name == null) return null
   val context = LocalContext.current
-  val id = remember(name) { context.resources.getIdentifier("lucide_ic_" + (renamed[name] ?: name).replace('-', '_'), "drawable", context.packageName) }
+  val id = remember(name) { lucideRes(context, name) }
   return if (id != 0) painterResource(id) else null
 }
+
+/** The drawable of a Lucide icon by name, for what draws outside Compose (a shortcut's icon, the recents card). 0 when there is none. */
+fun lucideRes(context: android.content.Context, name: String): Int =
+  context.resources.getIdentifier("lucide_ic_" + (renamed[name] ?: name).replace('-', '_'), "drawable", context.packageName)
 
 /** The one scale for better or worse: coral, soft orange, gold, sage-emerald. */
 fun scaleColor(t: Double): Color {
