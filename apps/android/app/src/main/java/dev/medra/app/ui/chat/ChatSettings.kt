@@ -25,6 +25,12 @@ data class ChatSettings(
   val idleSend: Float = 0.4f,
   /** How many of the first message's words name a conversation until the server gives it a title, in its header and its list. */
   val titleWords: Int = 6,
+  /** How long a question card shows the option just chosen before it moves on to the next question. */
+  val askAdvanceMillis: Int = 320,
+  /** How many key points of a plan the plan card shows before "Show all". */
+  val planPoints: Int = 5,
+  /** Past this many characters, the plan card's line on what the app is for keeps only its first clauses. */
+  val planSummaryChars: Int = 100,
 )
 
 val LocalChatSettings = staticCompositionLocalOf { ChatSettings() }

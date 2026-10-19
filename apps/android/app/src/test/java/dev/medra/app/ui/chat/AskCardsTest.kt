@@ -101,7 +101,11 @@ class AskCardsTest {
   @Test
   fun thePicksMakeTheAnswer() {
     val card = ask(questions).card as AskCard.Questions
-    val answer = answerOf(card.questions, mapOf("Tipo" to listOf("Quiz"), "Serie" to emptyList()), mapOf("Serie" to "Boruto "), yourWay = false)
+    val flow = QuestionFlow(card.questions)
+    flow.pick(0, "Quiz")
+    flow.toggleOther(1)
+    flow.write(1, "Boruto ")
+    val answer = flow.answer(yourWay = false)
     assertEquals(listOf(QuestionAnswer("Tipo", listOf("Quiz")), QuestionAnswer("Serie", emptyList(), "Boruto")), answer.answers)
     assertEquals("Quiz · Boruto", answerLine(QuestionAnswer("Tipo", listOf("Quiz"), "Boruto")))
   }
