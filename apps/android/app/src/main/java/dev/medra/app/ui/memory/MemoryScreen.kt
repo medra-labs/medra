@@ -281,7 +281,8 @@ private fun NoteLines(
       val marked = index == focus && open != index
       val label = stringResource(R.string.memory_line_edit, index + 1)
       Column(Modifier.fillMaxWidth()) {
-        Box(
+        // The open line becomes its tray in place: its text is not shown twice.
+        if (open != index) Box(
           Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(shape)
             .background(if (marked) colors.secondary.copy(alpha = settings.rememberedAlpha) else Color.Transparent, shape)
             .pressTone(shape, role = Role.Button) { onToggle(index) }
@@ -291,7 +292,7 @@ private fun NoteLines(
           contentAlignment = Alignment.CenterStart,
         ) { LineText(line) }
         AnimatedVisibility(open == index, enter = fadeIn(tween(t.contentOpen, t.contentDelay, MedraEase)), exit = fadeOut(tween(t.contentLeave, easing = MedraEase))) {
-          Box(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 10.dp)) {
+          Box(Modifier.padding(8.dp)) {
             LineEditor(line, onSave = { onEdit(index, it) }, onDelete = { onDelete(index) }, onClose = { onToggle(index) })
           }
         }

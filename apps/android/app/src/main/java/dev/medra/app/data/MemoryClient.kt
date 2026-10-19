@@ -95,10 +95,10 @@ sealed interface NoteResult {
 class MemoryClient(private val connection: Connection = Connection.shared()) {
   suspend fun listing(agent: String? = null, lang: String? = null): MemoryListing? {
     val query = listOfNotNull(agent?.let { "agent=" + encode(it) }, lang?.let { "lang=" + encode(it) }).joinToString("&")
-    return get("/memory" + if (query.isEmpty()) "" else "?$query")?.let { runCatching { listing(it) }.getOrNull() }
+    return get("/memory" + if (query.isEmpty()) "" else "?$query")?.let { runCatching { parseListing(it) }.getOrNull() }
   }
 
-  suspend fun note(name: String): MemoryNote? = get(path(name))?.let { runCatching { note(it) }.getOrNull() }
+  suspend fun note(name: String): MemoryNote? = get(path(name))?.let { runCatching { parseNote(it) }.getOrNull() }
 
   suspend fun change(name: String, change: LineChange): NoteResult = result(connection.request("POST", path(name) + "/lines", change.body()))
 
@@ -111,15 +111,15 @@ class MemoryClient(private val connection: Connection = Connection.shared()) {
 
     fun path(name: String): String = "/memory/notes/" + encode(name)
 
-    fun listing(text: String): MemoryListing = json.decodeFromString(text)
+    fun parseListing(text: String): MemoryListing = json.decodeFromString(text)
 
-    fun note(text: String): MemoryNote = json.decodeFromString(text)
+    fun parseNote(text: String): MemoryNote = json.decodeFromString(text)
 
     /** A change's answer: the note, a 409 with the note as it is now, or the server's words. */
     fun result(reply: Reply?): NoteResult =
       when {
         reply == null -> NoteResult.Unreachable
-        reply.code in 200..299 -> runCatching { NoteResult.Saved(note(reply.body)) }.getOrDefault(NoteResult.Unreachable)
+        reply.code in 200..299 -> runCatching { NoteResult.Saved(parseNote(reply.body)) }.getOrDefault(NoteResult.Unreachable)
         reply.code == 409 -> runCatching {
           val detail = Json.parseToJsonElement(reply.body).jsonObject["detail"]
           val now = (detail as? JsonObject)?.get("note")

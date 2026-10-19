@@ -22,18 +22,18 @@ class MemoryClientTest {
   fun aListingKeepsTheGroupsInTheServersOrderAndWhoChangedEachNote() {
     val text = """{"groups": [{"id": "about", "title": "Sobre ti", "icon": "user", "notes": []},
       {"id": "other", "title": "Otras notas", "icon": "notebook-text", "notes": [$note]}], "agent": null}"""
-    val listing = MemoryClient.listing(text)
+    val listing = MemoryClient.parseListing(text)
     assertEquals(listOf("about", "other"), listing.groups.map { it.id })
     val row = listing.groups[1].notes.single()
     assertEquals("Study", row.firstLine)
     assertEquals("person", row.changed?.by)
     assertEquals(listOf("Planner"), row.usedBy.map { it.name })
-    assertTrue(MemoryClient.listing("""{"groups": [{"id": "about", "title": "About you"}]}""").empty)
+    assertTrue(MemoryClient.parseListing("""{"groups": [{"id": "about", "title": "About you"}]}""").empty)
   }
 
   @Test
   fun aNoteHasItsLinesAndItsLogNewestFirst() {
-    val read = MemoryClient.note(note)
+    val read = MemoryClient.parseNote(note)
     assertEquals("- Studies in the morning, before 10:00", read.lines[1])
     assertEquals(listOf("person", "agent"), read.log.map { it.by })
     assertEquals("Study", read.log[1].agent?.name)
