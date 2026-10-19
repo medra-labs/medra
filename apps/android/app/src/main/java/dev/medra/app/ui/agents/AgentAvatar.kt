@@ -1,5 +1,9 @@
 package dev.medra.app.ui.agents
 
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -13,37 +17,51 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.layer.CompositingStrategy
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.res.stringResource
 import dev.medra.app.R
 import dev.medra.app.data.Agent
-import dev.medra.app.settings.AvatarDetail
+import dev.medra.app.settings.AvatarColors
+import dev.medra.app.settings.AvatarFigure
 import dev.medra.app.settings.AvatarPose
 import dev.medra.app.settings.AvatarSettings
+import dev.medra.app.settings.AvatarSoftening
 import dev.medra.app.settings.AvatarState
+import dev.medra.app.settings.FigureShape
+import dev.medra.app.settings.HEAD_R
+import dev.medra.app.settings.HEAD_X
+import dev.medra.app.settings.HEAD_Y
 import dev.medra.app.ui.motion.LocalMotion
+import dev.medra.app.ui.motion.canBlur
 import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
 val LocalAvatarSettings = staticCompositionLocalOf { AvatarSettings() }
-
-/** Where the two eyes sit, left and right of the middle. */
-private val EYES = floatArrayOf(-10f, 10f)
 
 /** The one line that holding an agent's avatar shows. */
 @Composable
@@ -64,22 +82,31 @@ fun AgentAvatar(agent: Agent, size: Dp, modifier: Modifier = Modifier, state: Av
   AgentAvatar(agent.id, agent.icon, state, size, modifier, contentDescription)
 
 /**
- * An agent as a soft shape of the logo with two dot eyes, flat, in its own tone of violet and with one detail for what it does
- * (`assets/identity/agents.html`). The avatar is the state: it breathes and blinks at rest, looks up and sways when thinking,
- * squints with a dot circling it when working, hops with a soft halo when it waits for the person, tilts and greys with line
- * eyes when blocked, and smiles after a small bounce when done. States ease into each other. With less motion nothing loops,
- * and the state is in the eyes, the colour and the halo alone.
+ * An agent made of the logo (`assets/identity/agents-logo.html`): the head is the logo's large violet circle with two dot
+ * eyes, and the agent's detail is the logo's small light bubble, which the head makes room for (cut out of it with a gap and
+ * softened) unless it is worn on the face. Which detail an agent gets is [avatarDetail]'s to say.
+ *
+ * The avatar is the state: it breathes and blinks at rest, looks up and sways when thinking, squints with a dot circling it
+ * when working, hops with a soft halo when it waits for the person, tilts and greys with line eyes when blocked, and smiles
+ * after a small bounce when done. States ease into each other. With less motion nothing loops, and the state is in the eyes,
+ * the colour and the halo alone.
+ *
+ * The head and the bubble are each drawn once into a layer of their own, blurred and cut back to a hard edge on Android 12
+ * and later (the page's goo), and drawn again only when the size or the grey changes; a frame only moves the layers and
+ * draws the eyes.
  */
 @Composable
 fun AgentAvatar(id: String, icon: String?, state: AvatarState, size: Dp, modifier: Modifier = Modifier, contentDescription: String? = null) {
   val settings = LocalAvatarSettings.current
   val reduced = LocalMotion.current.reduced
   val look = remember(id, icon, settings) { avatarLook(id, icon, settings) }
-  val details = remember(look) { DetailPaths(look) }
+  val paths = remember(look.figure) { FigurePaths(look.figure) }
   val goal by rememberUpdatedState(state)
   val clock = remember(look) { AvatarClock(poseOf(state, settings), state, look.phase) }
   val frame = remember { mutableLongStateOf(0L) }
-  val body = remember { Path() }
+  val head = rememberGraphicsLayer()
+  val bubble = rememberGraphicsLayer()
+  val recorded = remember { Recorded() }
   if (!reduced) {
     LaunchedEffect(settings) {
       while (true) withFrameNanos { now -> clock.step(now, goal, settings); frame.longValue = now }
@@ -88,8 +115,10 @@ fun AgentAvatar(id: String, icon: String?, state: AvatarState, size: Dp, modifie
   val described = if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier
   Canvas(modifier.size(size).then(described)) {
     frame.longValue // read in draw, so each frame redraws without composing again
-    if (reduced) drawAvatar(look, details, body, poseOf(state, settings), Moment(), settings, still = true)
-    else drawAvatar(look, details, body, clock.pose, clock.moment(settings), settings, still = false)
+    val pose = if (reduced) poseOf(state, settings) else clock.pose
+    val at = if (reduced) Moment() else clock.moment(settings)
+    recorded.ensure(this, head, bubble, paths, pose.grey, settings.colors, settings.softening)
+    drawAvatar(look, paths, head, bubble, pose, at, settings, still = reduced)
   }
 }
 
@@ -117,101 +146,140 @@ private class AvatarClock(var pose: AvatarPose, var state: AvatarState, phase: F
 
   fun moment(settings: AvatarSettings): Moment {
     val blinking = state != AvatarState.Blocked && state != AvatarState.Done && t > blinkAt && t < blinkAt + settings.motion.blinkMillis / 1000f
-    return Moment(t, if (blinking) 0.1f else 1f, t - changedAt)
+    return Moment(t, if (blinking) 0.125f else 1f, t - changedAt)
   }
 }
 
-/** The detail's shapes for one look, made once. */
-private class DetailPaths(look: AvatarLook) {
-  val top = bodyTop(look.shape)
-  val cap = Path().apply { moveTo(-19f, top + 1f); lineTo(0f, top - 7f); lineTo(19f, top + 1f); lineTo(0f, top + 8f); close() }
-  val tassel = Path().apply { moveTo(12f, top + 3f); quadraticTo(15f, top + 8f, 14f, top + 13f) }
-  val leafDeep = Path().apply { moveTo(0f, top + 5f); cubicTo(-1f, top - 3f, -6f, top - 9f, -13f, top - 9f); cubicTo(-12f, top - 2f, -6f, top + 3f, 0f, top + 4f); close() }
-  val leafSoft = Path().apply { moveTo(1f, top + 5f); cubicTo(2f, top - 5f, 7f, top - 12f, 14f, top - 12f); cubicTo(14f, top - 3f, 8f, top + 3f, 1f, top + 4f); close() }
-  val arcs = EYES.map { x -> Path().apply { moveTo(x - 4.4f, 1.5f); quadraticTo(x, -4.5f, x + 4.4f, 1.5f) } }
+/** A figure's shapes as paths in the 100-unit box, made once. */
+private class FigurePaths(val figure: AvatarFigure) {
+  val bubble = figure.bubble.map { it to it.toPath() }
+  val holes = figure.holes.map { it.toPath() }
+  val head = Path().apply { addOval(Rect(Offset(HEAD_X, HEAD_Y), HEAD_R)) }
 }
 
-private fun hsl(hue: Float, saturation: Float, light: Float, grey: Float): Color =
-  Color.hsl(((hue % 360f) + 360f) % 360f, (saturation * (1f - grey.coerceIn(0f, 1f)) / 100f).coerceIn(0f, 1f), (light / 100f).coerceIn(0f, 1f))
-
-/** The body's outline smoothed through its points, as the reference page does (Catmull-Rom to cubic curves). */
-private fun Path.outline(points: FloatArray) {
-  rewind()
-  val n = points.size / 2
-  fun x(i: Int) = points[((i % n + n) % n) * 2]
-  fun y(i: Int) = points[((i % n + n) % n) * 2 + 1]
-  moveTo(x(0), y(0))
-  for (j in 0 until n) {
-    cubicTo(x(j) + (x(j + 1) - x(j - 1)) / 6f, y(j) + (y(j + 1) - y(j - 1)) / 6f, x(j + 1) - (x(j + 2) - x(j)) / 6f, y(j + 1) - (y(j + 2) - y(j)) / 6f, x(j + 1), y(j + 1))
+private fun FigureShape.toPath(): Path = when (this) {
+  is FigureShape.Circle -> Path().apply { addOval(Rect(Offset(cx, cy), r)) }
+  is FigureShape.Ellipse -> Path().apply {
+    addOval(Rect(cx - rx, cy - ry, cx + rx, cy + ry))
+    if (rotate != 0f) transform(Matrix().apply { translate(cx, cy); rotateZ(rotate); translate(-cx, -cy) })
   }
-  close()
+  is FigureShape.Rect -> Path().apply { addRoundRect(RoundRect(x, y, x + width, y + height, CornerRadius(radius))) }
+  is FigureShape.Path -> PathParser().parsePathString(d).toPath()
 }
 
-/** Draws in a box of 100 units centred on the canvas, the reference page's viewBox. */
-private fun DrawScope.drawAvatar(look: AvatarLook, d: DetailPaths, body: Path, pose: AvatarPose, at: Moment, settings: AvatarSettings, still: Boolean) {
+/** What the two layers were last drawn for, so they are drawn again only when that changes. */
+private class Recorded {
+  private var key: Any? = null
+
+  fun ensure(scope: DrawScope, head: GraphicsLayer, bubble: GraphicsLayer, paths: FigurePaths, grey: Float, colors: AvatarColors, soft: AvatarSoftening) {
+    // The grey eases in small steps, so a layer is drawn again a few dozen times while an agent greys, not every frame.
+    val steps = (grey.coerceIn(0f, 1f) * 40f).roundToInt()
+    val now = listOf(scope.size, steps, paths, colors, soft)
+    if (now == key) return
+    key = now
+    val unit = scope.size.minDimension / 100f
+    val g = steps / 40f
+    val effect = gooEffect(soft, unit)
+    with(scope) {
+      head.renderEffect = effect
+      head.compositingStrategy = CompositingStrategy.Offscreen
+      head.record { scale(unit, unit, Offset.Zero) { drawHead(paths, toned(colors.head, g), soft) } }
+      bubble.renderEffect = effect
+      bubble.compositingStrategy = CompositingStrategy.Offscreen
+      bubble.record { scale(unit, unit, Offset.Zero) { drawBubble(paths, toned(colors.bubble, g)) } }
+    }
+  }
+}
+
+/** The page's softening: a blur of [AvatarSoftening.blur] units cut back to a hard edge. Below Android 12, none. */
+private fun gooEffect(soft: AvatarSoftening, unit: Float): androidx.compose.ui.graphics.RenderEffect? {
+  if (!canBlur() || soft.blur <= 0f) return null
+  val radius = blurRadius(soft.blur * unit)
+  val blur = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.DECAL)
+  return RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(ColorMatrix(gooMatrix(soft.scale, soft.offset))), blur).asComposeRenderEffect()
+}
+
+/** A colour of the avatar with [grey] (0 to 1) of its colour taken away. */
+private fun toned(argb: Long, grey: Float): Color {
+  val c = Color(argb)
+  if (grey <= 0f) return c
+  val l = 0.299f * c.red + 0.587f * c.green + 0.114f * c.blue
+  return lerp(c, Color(l, l, l, c.alpha), grey)
+}
+
+/** The head, with its bubble cut out of it as the page's mask does: each shape with its own stroke, or the gap's. */
+private fun DrawScope.drawHead(p: FigurePaths, color: Color, soft: AvatarSoftening) {
+  drawPath(p.head, color)
+  if (p.figure.onFace) return
+  p.bubble.forEach { (shape, path) ->
+    if (shape.fill) drawPath(path, Color.Black, blendMode = BlendMode.Clear)
+    drawPath(path, Color.Black, style = Stroke(shape.stroke ?: soft.gap, cap = StrokeCap.Round, join = StrokeJoin.Round), blendMode = BlendMode.Clear)
+  }
+}
+
+/** The bubble in its colour, clipped to the head when it is a band across it, with its holes cut through. */
+private fun DrawScope.drawBubble(p: FigurePaths, color: Color) {
+  val draw: DrawScope.() -> Unit = {
+    p.bubble.forEach { (shape, path) ->
+      if (shape.fill) drawPath(path, color)
+      shape.stroke?.let { drawPath(path, color, style = Stroke(it, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+    }
+    p.holes.forEach { drawPath(it, Color.Black, blendMode = BlendMode.Clear) }
+  }
+  if (p.figure.clipped) clipPath(p.head) { draw() } else draw()
+}
+
+/** Draws in the reference page's 100-unit box, the canvas's size. */
+private fun DrawScope.drawAvatar(look: AvatarLook, p: FigurePaths, head: GraphicsLayer, bubble: GraphicsLayer, pose: AvatarPose, at: Moment, settings: AvatarSettings, still: Boolean) {
   val m = settings.motion
-  val tones = settings.tones
-  val shape = look.shape
   val unit = size.minDimension / 100f
   val t = at.t
   val phase = look.phase
-  val fill = hsl(shape.hue, tones.bodySaturation, shape.light, pose.grey)
-  val soft = hsl(shape.hue, tones.softSaturation, min(tones.softMax, shape.light + tones.softLift), pose.grey)
-  val deep = hsl(shape.hue, tones.deepSaturation, max(tones.deepMin, shape.light - tones.deepDrop), pose.grey)
-  val mark = hsl(shape.hue, tones.markSaturation, shape.light - tones.markDrop, pose.grey)
-  val eye = Color(tones.eye)
-  body.outline(bodyOutline(shape, pose, t, phase, settings.outlinePoints, m.swaySpeed))
+  val mark = toned(settings.colors.head, pose.grey)
+  val eye = Color(settings.colors.eye)
   val (hopY, land) = if (still) 0f to 0f else hopAt(pose.hop, t, phase, m.hopRate, m.hopHeight)
   val settle = if (still) 0f else settleAt(pose.happy, at.since, m.settleMillis / 1000f)
-  val sy = 1f - land * 0.08f - settle * 0.07f
-  val sx = 1f + land * 0.06f + settle * 0.05f
+  val breath = if (still) 0f else breathAt(pose.breath, pose.breathSpeed, t, phase)
+  val sy = 1f - breath * 0.6f - land * 0.08f - settle * 0.07f
+  val sx = 1f + breath + land * 0.06f + settle * 0.05f
   val shake = if (still) 0f else pose.shake * sin(t * m.shakeSpeed + phase) * m.shakeReach
   val rock = if (still) 0f else pose.sway * sin(t * m.swaySpeed + phase) * m.swayRock
+  val foot = Offset(HEAD_X * unit, (HEAD_Y + HEAD_R) * unit)
+  val centre = Offset(HEAD_X * unit, HEAD_Y * unit)
+  // The halo opens round an agent that waits for the person; with less motion it is one still ring.
+  if (pose.halo > 0.01f) {
+    val pulse = if (still) 0.25f else ((t * m.haloRate + phase) % 1f)
+    drawCircle(mark, (HEAD_R + 4f + pulse * 11f) * unit, centre, alpha = (pose.halo * (1f - pulse) * 0.6f).coerceIn(0f, 1f), style = Stroke(2.5f * unit))
+  }
   withTransform({
-    translate(size.width / 2f, size.height / 2f)
-    scale(unit, unit, Offset.Zero)
+    translate(shake * unit, hopY * unit)
+    rotate(pose.tilt + rock, foot)
+    scale(sx, sy, foot)
   }) {
-    // The halo opens round an agent that waits for the person; with less motion it is one still ring.
-    if (pose.halo > 0.01f) {
-      val pulse = if (still) 0.25f else ((t * m.haloRate + phase) % 1f)
-      drawCircle(mark, 37f + pulse * 11f, Offset.Zero, alpha = (pose.halo * (1f - pulse) * 0.6f).coerceIn(0f, 1f), style = Stroke(2.5f))
+    drawLayer(head)
+    drawLayer(bubble)
+    scale(unit, unit, Offset.Zero) { drawEyes(look.figure, pose, at, settings, eye) }
+  }
+  // The dot that circles an agent at work. It is a loop, so with less motion it is not drawn.
+  if (!still && pose.orbit > 0.01f) {
+    val a = t * m.orbitSpeed + phase
+    drawCircle(mark, 4f * unit, centre + Offset(cos(a) * (HEAD_R + 8f) * unit, sin(a) * (HEAD_R + 8f) * unit), alpha = pose.orbit.coerceIn(0f, 1f))
+  }
+}
+
+private fun DrawScope.drawEyes(figure: AvatarFigure, pose: AvatarPose, at: Moment, settings: AvatarSettings, eye: Color) {
+  when (eyeKind(pose, settings)) {
+    EyeKind.Arcs -> figure.eyes.forEach { (x, y) ->
+      drawPath(Path().apply { moveTo(x - 4.4f, y + 1.5f); quadraticTo(x, y - 4.5f, x + 4.4f, y + 1.5f) }, eye, style = Stroke(2.8f, cap = StrokeCap.Round))
     }
-    withTransform({
-      translate(shake, hopY + 40f * (1f - sy))
-      rotate(pose.tilt + rock, Offset(0f, 30f))
-      scale(sx, sy, Offset.Zero)
-    }) {
-      when (look.detail) {
-        AvatarDetail.Tab -> rotate(12f, Offset(20f, d.top)) { drawRoundRect(deep, Offset(13f, d.top - 8f), Size(14f, 18f), CornerRadius(5f)) }
-        AvatarDetail.Sprout -> { drawPath(d.leafDeep, deep); drawPath(d.leafSoft, soft) }
-        else -> Unit
+    EyeKind.Lines -> figure.eyes.forEach { (x, y) -> drawLine(eye, Offset(x - 3.8f, y + 1f), Offset(x + 3.8f, y + 1f), 2.8f, StrokeCap.Round) }
+    EyeKind.Dots -> {
+      val open = max(0.1f, pose.open * at.blink)
+      figure.eyes.forEach { (x, y) ->
+        val cx = x + pose.lookX * 3.2f
+        val cy = y + pose.lookY * 3.2f
+        drawOval(eye, Offset(cx - 3.6f, cy - 4.8f * open), androidx.compose.ui.geometry.Size(7.2f, 9.6f * open))
       }
-      drawPath(body, fill)
-      when (look.detail) {
-        AvatarDetail.Companion -> rotate(-18f, Offset(21f, 19f)) { drawOval(soft, Offset(8f, 7f), Size(26f, 24f)) }
-        AvatarDetail.Cap -> {
-          drawPath(d.cap, deep)
-          drawPath(d.cap, deep, style = Stroke(3f, join = StrokeJoin.Round))
-          drawPath(d.tassel, deep, style = Stroke(2f, cap = StrokeCap.Round))
-          drawCircle(deep, 2.4f, Offset(14f, d.top + 14f))
-        }
-        AvatarDetail.Band -> clipPath(body) { drawRect(soft, Offset(-50f, d.top + 8f), Size(100f, 6.5f)) }
-        AvatarDetail.Coin -> { drawCircle(soft, 10.5f, Offset(26f, 20f)); drawCircle(deep, 5.5f, Offset(26f, 20f), style = Stroke(2f)) }
-        else -> Unit
-      }
-      when (eyeKind(pose, settings)) {
-        EyeKind.Arcs -> d.arcs.forEach { drawPath(it, eye, style = Stroke(2.8f, cap = StrokeCap.Round)) }
-        EyeKind.Lines -> EYES.forEach { x -> drawLine(eye, Offset(x - 3.8f, 1f), Offset(x + 3.8f, 1f), 2.8f, StrokeCap.Round) }
-        EyeKind.Dots -> {
-          val open = max(0.1f, pose.open * at.blink)
-          EYES.forEach { x -> drawOval(eye, Offset(x + pose.lookX * 3.2f - 3.4f, pose.lookY * 3.2f - 4.6f * open), Size(6.8f, 9.2f * open)) }
-        }
-      }
-    }
-    // The dot that circles an agent at work. It is a loop, so with less motion it is not drawn.
-    if (!still && pose.orbit > 0.01f) {
-      val a = t * m.orbitSpeed + phase
-      drawCircle(mark, 4f, Offset(cos(a) * 41f, sin(a) * 41f + 2f), alpha = pose.orbit.coerceIn(0f, 1f))
     }
   }
 }

@@ -9,62 +9,100 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.abs
 
 class AvatarLogicTest {
   private val settings = AvatarSettings()
 
+  /** Every kind of detail, with an agent id and an icon that each say it, as the shipped agents and templates name them. */
+  private val table = listOf(
+    Triple("general", "sparkles", AvatarDetail.General),
+    Triple("planner", "calendar-clock", AvatarDetail.Headset),
+    Triple("study", "graduation-cap", AvatarDetail.Mortarboard),
+    Triple("fitness", "dumbbell", AvatarDetail.Headband),
+    Triple("money", "wallet", AvatarDetail.Monocle),
+    Triple("cooking", "chef-hat", AvatarDetail.ChefHat),
+    Triple("travel", "plane", AvatarDetail.Pin),
+    Triple("reading", "book-open", AvatarDetail.Beret),
+  )
+
   @Test
-  fun knownAgentsKeepTheVariationChosenByHand() {
-    assertEquals(settings.shapes.getValue("planner"), avatarLook("planner", "calendar-clock").shape)
-    assertEquals(settings.shapes.getValue("general"), avatarLook("general", "sparkles").shape)
+  fun theTableCoversEveryKindOfDetail() {
+    assertEquals(AvatarDetail.entries.toSet(), table.map { it.third }.toSet())
+    assertEquals(AvatarDetail.entries.toSet(), settings.figures.keys)
   }
 
   @Test
-  fun eachRoleGetsItsDetailAndMedraGetsTheCompanion() {
-    assertEquals(AvatarDetail.Companion, avatarLook("general", "sparkles").detail)
-    assertEquals(AvatarDetail.Tab, avatarLook("planner", "calendar-clock").detail)
-    assertEquals(AvatarDetail.Cap, avatarLook("study", "graduation-cap").detail)
-    assertEquals(AvatarDetail.Band, avatarLook("fitness", null).detail)
-    assertEquals(AvatarDetail.Coin, avatarLook("money", null).detail)
-    assertEquals(AvatarDetail.Sprout, avatarLook("cooking", null).detail)
+  fun everyAgentGetsItsDetailByIdByIconAndByBoth() {
+    table.forEach { (id, icon, detail) ->
+      assertEquals(id, detail, avatarDetail(id, null))
+      assertEquals(icon, detail, avatarDetail("someone-new", icon))
+      assertEquals(id, detail, avatarDetail(id, icon))
+      // The look carries the figure of that detail, the one place the drawing reads it from.
+      assertEquals(settings.figures.getValue(detail), avatarLook(id, icon).figure)
+    }
   }
 
   @Test
-  fun anUnknownAgentIsKnownByItsIconWhenTheIconSaysWhatItDoes() {
-    assertEquals(AvatarDetail.Band, avatarLook("boxing-coach", "dumbbell").detail)
+  fun theIdWinsOverTheIcon() {
+    assertEquals(AvatarDetail.Headset, avatarDetail("planner", "graduation-cap"))
   }
 
   @Test
-  fun anUnknownAgentGetsTheSameVariationEveryTimeWithinTheRanges() {
-    val a = avatarLook("garden-helper", "flower")
-    assertEquals(a, avatarLook("garden-helper", "flower"))
-    assertTrue(a.shape.hue in settings.hues)
-    assertTrue(a.shape.light in settings.lights)
-    assertTrue(a.shape.roundness in settings.roundness)
-    assertTrue(a.shape.width in settings.widths)
-    assertTrue(a.shape.height in settings.heights)
-    assertTrue(a.shape.lean in settings.leans)
-    assertTrue(a.detail in settings.pickable)
+  fun anUnknownAgentGetsMedrasOwnBubble() {
+    listOf("garden-helper" to "flower", "x" to null, "" to null, "" to "").forEach { (id, icon) ->
+      assertEquals(AvatarDetail.General, avatarDetail(id, icon))
+      assertEquals(settings.figures.getValue(AvatarDetail.General), avatarLook(id, icon).figure)
+    }
   }
 
   @Test
-  fun differentUnknownAgentsLookDifferent() {
-    val looks = listOf("garden", "music", "travel", "reading", "sleep", "pets").map { avatarLook(it, "x").shape }
-    assertEquals(looks.size, looks.distinct().size)
+  fun theDetailsTheFallbackAndTheFiguresComeFromTheSettings() {
+    val mine = settings.copy(details = mapOf("planner" to AvatarDetail.Monocle), fallback = AvatarDetail.Pin)
+    assertEquals(AvatarDetail.Monocle, avatarDetail("planner", null, mine))
+    assertEquals(AvatarDetail.Pin, avatarDetail("someone", "calendar-clock", mine))
+    val noFigures = settings.copy(figures = emptyMap())
+    assertEquals(settings.figures.getValue(AvatarDetail.General), avatarLook("planner", null, noFigures).figure)
   }
 
   @Test
-  fun theCompanionIsNeverPickedForAnAgentThatIsNotMedra() {
-    (1..200).forEach { assertNotEquals(AvatarDetail.Companion, avatarLook("agent-$it", "x").detail) }
+  fun everyFigureMatchesThePage() {
+    settings.figures.forEach { (detail, figure) ->
+      assertEquals("$detail has two eyes", 2, figure.eyes.size)
+      assertTrue("$detail has a bubble", figure.bubble.isNotEmpty())
+      // Every shape and eye stays in the page's 100-unit box.
+      figure.eyes.forEach { (x, y) -> assertTrue(x in 0f..100f && y in 0f..100f) }
+    }
+    // Only the monocle lies on the face and only the headband is clipped to the head, as on the page.
+    assertEquals(setOf(AvatarDetail.Monocle), settings.figures.filterValues { it.onFace }.keys)
+    assertEquals(setOf(AvatarDetail.Headband), settings.figures.filterValues { it.clipped }.keys)
+    assertEquals(setOf(AvatarDetail.Monocle, AvatarDetail.Pin), settings.figures.filterValues { it.holes.isNotEmpty() }.keys)
   }
 
   @Test
-  fun theDetailsAndRangesComeFromTheSettings() {
-    val mine = settings.copy(details = mapOf("planner" to AvatarDetail.Coin), hues = 100f..100f, pickable = listOf(AvatarDetail.Sprout))
-    assertEquals(AvatarDetail.Coin, avatarLook("planner", null, mine).detail)
-    assertEquals(100f, avatarLook("someone", null, mine).shape.hue)
-    assertEquals(AvatarDetail.Sprout, avatarLook("someone", null, mine).detail)
+  fun aProfileIsAnAgentWhenItsIconIsAnAgents() {
+    listOf("sparkles", "calendar-clock", "graduation-cap", "bot", null).forEach { assertTrue("$it", profileIsAgent(it)) }
+    listOf("plug", "watch", "layout-grid", "file-text", "message-circle").forEach { assertTrue("$it", !profileIsAgent(it)) }
+  }
+
+  @Test
+  fun theSofteningIsThePagesBlurAndCut() {
+    // Android's blur radius gives back the page's sigma.
+    listOf(1.32f, 2.2f, 7.4f).forEach { sigma -> assertEquals(sigma, blurRadius(sigma) * 0.57735f + 0.5f, 1e-4f) }
+    assertTrue(blurRadius(0.1f) > 0f)
+    val m = gooMatrix(22f, -10f)
+    assertEquals(22f, m[18], 0f)
+    assertEquals(-2550f, m[19], 0f)
+    assertEquals(1f, m[0], 0f)
+    assertEquals(1f, m[6], 0f)
+    assertEquals(1f, m[12], 0f)
+  }
+
+  @Test
+  fun aBreathSwellsFromNothingToItsDepthAndBack() {
+    assertEquals(0f, breathAt(0.025f, 0.7f, 0f, 0f), 1e-6f)
+    val top = (Math.PI / (0.7 * 2)).toFloat()
+    assertEquals(0.025f, breathAt(0.025f, 0.7f, top, 0f), 1e-5f)
+    assertEquals(0f, breathAt(0f, 0.7f, top, 0f), 0f)
   }
 
   @Test
@@ -108,23 +146,6 @@ class AvatarLogicTest {
     assertTrue(poseOf(AvatarState.Thinking).lookY < 0f)
     assertTrue(poseOf(AvatarState.Blocked).tilt < 0f)
     assertEquals(AvatarPose(), poseOf(AvatarState.Idle, settings.copy(poses = emptyMap())))
-  }
-
-  @Test
-  fun theBodyIsASymmetricSuperellipseInsideItsBox() {
-    val shape = settings.shapes.getValue("planner")
-    val points = bodyOutline(shape, AvatarPose(), 0f, 0f, 36, 1.4f)
-    assertEquals(72, points.size)
-    for (j in 0 until 36) {
-      assertTrue(abs(points[j * 2]) < 50f && abs(points[j * 2 + 1]) < 50f)
-      // The point at angle th mirrors the one at pi - th.
-      val k = (18 - j + 36) % 36
-      assertEquals(-points[j * 2], points[k * 2], 1e-3f)
-      assertEquals(points[j * 2 + 1], points[k * 2 + 1], 1e-3f)
-    }
-    // A squarer superellipse reaches further into the corner than a rounder one.
-    val corner = { n: Float -> bodyOutline(shape.copy(roundness = n), AvatarPose(), 0f, 0f, 8, 1.4f).let { abs(it[2]) } }
-    assertTrue(corner(3.2f) > corner(2.2f))
   }
 
   @Test
