@@ -2,6 +2,8 @@
 screen, which pieces it uses, whether a picture asked for is named (find), whether a table or a comparison shows up where
 nothing asked for rows and columns, and how many words stand outside the screen. The reader of the library checks that every
 screen is valid. It prints a table and a summary; it judges nothing by itself, it shows where the answers drift.
+The prompts guide rather than forbid (a table or a long answer is allowed), so a flag marks drift from the visual-first
+design in docs/DESIGN.md to read and weigh, not a broken rule. Compare runs before and after a prompt change.
 
     uv run python -m evals.visual [--url http://127.0.0.1:8000] [--only name,name] [--jobs 4] [--out report.json]
 """

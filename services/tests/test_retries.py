@@ -38,7 +38,7 @@ class Scripted:
 
 def run(provider, check=None, locale=None, **kw):
     async def go():
-        settings = Settings(provider_retry_seconds=0, **kw)
+        settings = Settings(model_retry_wait_seconds=0, **kw)
         return [e async for e in run_turn(load_agents()["general"], settings, provider, [], "hola", check, locale)]
 
     return asyncio.run(go())
@@ -88,7 +88,7 @@ def test_a_call_that_fails_before_any_text_is_made_again_without_a_retry():
 def test_the_number_of_tries_is_a_setting_and_a_refused_request_is_not_tried_again():
     broken = openai.APIConnectionError(request=REQUEST)
     with pytest.raises(openai.APIConnectionError):
-        run(Scripted([broken], [broken], "never"), provider_retries=1)
+        run(Scripted([broken], [broken], "never"), model_retries={"connection": 1})
     refused = openai.BadRequestError("bad", response=httpx.Response(400, request=REQUEST), body=None)
     provider = Scripted([refused], "never")
     with pytest.raises(openai.BadRequestError):

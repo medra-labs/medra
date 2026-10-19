@@ -20,8 +20,8 @@ The model answers in plain text, and when a screen helps it puts it in a fenced 
 `delta` for each piece of text, `retry` when the text so far is discarded (only when there was some; its text is JSON with
 the `cause`: `tool` when a tool call followed it, `faults` with the reader's `faults` when the screen is written again,
 `provider` with the `error` when a stream broke and the step is made again), `done` with the whole text, `error` if the
-stream fails. A screen written again and a call to the model made again after a passing failure (`provider_retries`,
-`provider_retry_seconds`) also send a `status` with a quiet line (`prompts.repair_status`, `prompts.retry_status`). Agents are the manifests in `agents/`. The phone uses it only for an edit (a person acting
+stream fails. A screen written again and a call to the model made again after a passing failure (`model_retries` per kind of failure,
+`model_retry_wait_seconds`, decided in `providers/fallback.py`) also send a `status` with a quiet line (`prompts.repair_status`, `prompts.retry_status`). Agents are the manifests in `agents/`. The phone uses it only for an edit (a person acting
 on a screen); a message is a run.
 
 **Runs.** A turn runs on the server, whether or not anyone is watching (docs/DECISIONS.md). `POST /runs` takes
@@ -58,7 +58,8 @@ logged or undone (`app_data`) in the turn, as soon as it was: `{"type": "app", "
 `GET /apps` and `action` (`made`, `changed` or `logged`). The phone shows it as a card that opens the app. The `card`
 event is anything else a tool did: a note written (`kind: note`, its `name`, first `line` and whether it was `made`), a
 reminder set (`kind: reminder`, the `app`, `on`, `times` and `days`) and a web search (`kind: search`, the `query` and its
-`sources`). A tool says what it did as `facts` read back from what it changed, and `card_of` in `harness/cards.py` is the
+`sources`). A turn that went on with another model than its role's own shows `kind: model` with `from`, `to`,
+`reason` (a failure kind of `providers/fallback.py`) and `role`; it is the loop's, not a tool's. A tool says what it did as `facts` read back from what it changed, and `card_of` in `harness/cards.py` is the
 one place that turns them into a card; `test_cards.py` runs every tool that changes something through it.
 
 The reader that finds faults in a screen lives in the clients, so the repair loop runs only when a `check` is given
@@ -537,3 +538,11 @@ to call it by text inside a note or a forecast. What it does not protect: reads 
 repeated to the person; the question shows what the model asked for, not why; and anyone who holds the token is the owner.
 Notes are plain `.md` files inside `notes_dir`; symlinks and odd names are ignored.
 Settings come from `medra.toml` or the file `MEDRA_SETTINGS` names: both belong to the operator, never to the client.
+
+## Models and roles
+
+Which model each job uses is `roles.py`: `GET /models` lists the configured models (name, `label`, `provider`, `model`,
+`vision`, `cost`) and each role (`id`, `kind`, `agent`, `name`, `model`, `default`, `chosen`, `fallbacks`); `POST
+/models/roles/{role}` with `{"model": "<name>" | null}` keeps or clears the person's choice in `model_choices_file`. A turn
+runs through a route of the role's model and its `model_fallbacks`; retries per kind of failure are `model_retries`
+(`providers/fallback.py`).

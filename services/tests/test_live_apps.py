@@ -450,9 +450,9 @@ def test_the_question_card_of_a_weather_app_is_in_the_persons_words(tmp_path):
     assert title == "Crear una app" and detail == "Plantilla: Tiempo · Sitio: Vigo"
 
 
-def test_the_general_agent_is_told_to_use_weather_and_live_and_never_say_it_cannot():
+def test_the_general_agent_knows_an_app_can_be_made_of_almost_anything_and_hands_it_to_make_app():
     text = load_agents()["general"].instructions
-    assert "weather template" in text and "live one" in text and "never answer that you cannot make one" in text
+    assert "make_app" in text and "almost anything, including what is read from the web" in text
     assert load_agents()["general"].tools.count("make_app") == 1
 
 

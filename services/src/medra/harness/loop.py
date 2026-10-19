@@ -16,8 +16,8 @@ from medra.harness.cards import card_of
 from medra.harness.manifest import AgentManifest, Permission, decide_call
 from medra.harness.skills import listing, load_skills
 from medra.providers.base import Message, ModelProvider, Reasoning, ToolCall
-from medra.providers.failures import cause_of, passing
-from medra.settings import Settings, provider_secrets
+from medra.providers.fallback import Failure, Restart, Retrying, Route, Switched, next_step, single
+from medra.settings import Settings
 from medra.tools.registry import CALLING, Calling, Invalid, ToolEntry, for_model, language_code, scope_of
 
 log = logging.getLogger("medra")
@@ -155,44 +155,42 @@ async def run_turn(
     tools: dict[str, ToolEntry] | None = None,
     approvals: Approvals | None = None,
 ) -> AsyncIterator[Event]:
-    ref = settings.models[agent.model]
+    # A route tries the role's models in order (providers/fallback.py); a plain provider is a route of one model that only retries.
+    route = provider if isinstance(provider, Route) else single(settings, agent.model, provider)
     available = {name: tools[name] for name in agent.tools if tools and name in tools}
     offered = for_model(list(available.values())) or None
     messages: list[Message] = [{"role": "system", "content": system_prompt(agent, settings, locale, edit)}]
     messages += trim_screens(history[-settings.history_turns * 2 :], settings)
     messages.append({"role": "user", "content": message})
     repairs = tool_rounds = 0
+    invalid_rounds = strikes = 0  # tool rounds in a row in which no call could run: the model is failing, not the tools
     thinks = False  # the model has given reasoning in this turn: from then on every call it made carries its reasoning back, even an empty one
     language = conversation_language(settings, locale)
     offers: list[dict] = []  # cards a tool wants the person to see: they come at the end of the answer, just before `done`
     while True:
-        tries = 0
-        while True:  # one step of the model, made again after a failure that may pass (providers/failures.py)
-            text = ""
-            calls: list[ToolCall] = []
-            thought = ""
-            try:
-                async for item in provider.stream(messages, model=ref.model, temperature=ref.temperature, tools=offered if tool_rounds < settings.max_tool_rounds else None):
-                    if isinstance(item, ToolCall):
-                        calls.append(item)
-                    elif isinstance(item, Reasoning):
-                        thought += item.text
-                    else:
-                        text += item
-                        yield Event("delta", item)
-                break
-            except Exception as error:
-                if tries >= settings.provider_retries or not passing(error):
-                    raise
-                tries += 1
-                cause = cause_of(error, provider_secrets(settings))
-                log.warning("a call to the model failed, trying again (%d of %d): %s", tries, settings.provider_retries, cause)
-                if text:
-                    # What the broken stream had written is dropped: the step is made again from the start.
-                    yield Event("retry", json.dumps({"cause": "provider", "error": cause}, ensure_ascii=False))
+        text = ""
+        calls: list[ToolCall] = []
+        thought = ""
+        # One step of the model through the role's route: tried again after a failure that may pass, or moved to the next
+        # model of the role (providers/fallback.py, the one place that decides).
+        async for item in route.stream(messages, tools=offered if tool_rounds < settings.max_tool_rounds else None):
+            if isinstance(item, Restart):
+                # What the broken stream had written is dropped: the step is made again from the start.
+                text, calls, thought = "", [], ""
+                yield Event("retry", json.dumps({"cause": "provider", "error": item.cause}, ensure_ascii=False))
+            elif isinstance(item, Retrying):
                 # The person waits for this one, so it is said, in a quiet line.
                 yield Event("status", in_language(settings.prompts.retry_status, language))
-                await asyncio.sleep(settings.provider_retry_seconds * tries)
+            elif isinstance(item, Switched):
+                if settings.model_fallback_notice:
+                    yield Event("card", json.dumps(item.card(), ensure_ascii=False))
+            elif isinstance(item, ToolCall):
+                calls.append(item)
+            elif isinstance(item, Reasoning):
+                thought += item.text
+            else:
+                text += item
+                yield Event("delta", item)
         if calls:
             if text:
                 # Whatever was written before the call is dropped: the answer comes after the tool has run. A round that
@@ -210,6 +208,20 @@ async def run_turn(
                 # A thinking model wants its reasoning back with every call, and refuses a call without it (DeepSeek: 400).
                 asked["reasoning_content"] = thought
             messages.append(asked)
+            if all(not runnable(c, available) for c in calls):
+                invalid_rounds += 1
+                if invalid_rounds >= settings.model_invalid_calls_limit:
+                    # The same decision as for a failed call: a retry here means letting the same model go on trying.
+                    invalid_rounds = 0
+                    step = next_step(Failure.INVALID_CALLS, strikes, settings, route.current + 1 < len(route.links))
+                    strikes += 1
+                    if step == "fallback":
+                        strikes = 0
+                        switched = route.fall_back(Failure.INVALID_CALLS)
+                        if switched and settings.model_fallback_notice:
+                            yield Event("card", json.dumps(switched.card(), ensure_ascii=False))
+            else:
+                invalid_rounds = 0
             pictures: list[dict] = []  # pictures a tool wants the model to look at (a render): they follow the tool results
             for call in calls:
                 if call.broken:
@@ -274,6 +286,18 @@ async def run_turn(
             {"role": "assistant", "content": text},
             {"role": "user", "content": "The reader found these faults:\n- " + "\n- ".join(faults) + "\nWrite the whole screen again, corrected."},
         ]
+
+
+def runnable(call: ToolCall, available: dict[str, ToolEntry]) -> bool:
+    """Whether a call could run as the model wrote it: its arguments read, a tool it has, and arguments that fit it."""
+    entry = available.get(call.name)
+    if call.broken or entry is None:
+        return False
+    try:
+        jsonschema.validate(json.loads(call.arguments), entry.tool.input_schema)
+    except (json.JSONDecodeError, jsonschema.ValidationError):
+        return False
+    return True
 
 
 async def run_tool(agent: AgentManifest, entry: ToolEntry | None, call: ToolCall, settings: Settings, approved: bool = False, events: list[dict] | None = None) -> str:
