@@ -42,7 +42,9 @@ log = logging.getLogger("medra")
 
 class ApproveRequest(BaseModel):
     id: str
-    allow: bool
+    allow: bool = True
+    # The answer to a question with answers of its own (an ask_person card, a plan): see harness/asking.py.
+    answer: dict[str, Any] | None = None
 
 
 class RunRequest(BaseModel):
@@ -141,7 +143,7 @@ def create_app(
     book = AgentBook(settings, tools=tools)
     finder = finder or (ImageFinder(settings) if settings.image_find_enabled else None)
     approvals = Approvals(settings.max_pending_approvals)
-    runs = Runs(settings.conversations_dir, settings.prompts.server_error, settings.run_ping_seconds)
+    runs = Runs(settings.conversations_dir, settings.prompts.server_error, settings.run_ping_seconds, approvals)
     releases = Releases(settings.app_release_apk, settings.app_release_info, settings.app_release_notes_dir, settings.app_release_notes_items)
     token = auth_token(settings)
     devices = devices_of(settings)
@@ -506,8 +508,8 @@ def create_app(
 
     @app.post("/approve", dependencies=[Depends(authorize)])
     async def approve(request: ApproveRequest) -> dict[str, bool]:
-        """The person's answer to a question a turn is waiting on."""
-        return {"accepted": approvals.answer(request.id, request.allow)}
+        """The person's answer to a question a turn is waiting on: a yes or no, or the answer to a question card or a plan."""
+        return {"accepted": approvals.answer(request.id, request.answer if request.answer is not None else request.allow)}
 
     @app.post("/chat", dependencies=[Depends(authorize)])
     async def chat(request: ChatRequest) -> StreamingResponse:

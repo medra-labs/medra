@@ -174,6 +174,56 @@ class PromptTexts(Strict):
         "how much of the screen is empty) instead of showing it. Say in your report that you checked the renders from that description."
     )
     app_maker_skill: str = "The guide you work by, loaded for this job:\n\n{skill}\n\nThe guide for each sector:\n\n{sectors}"
+    app_planner_job: str = (
+        "Job: plan {kind} for the person, before anyone builds it.\n{target}\nWhat the person asked, in the words of the agent "
+        "they talk to:\n{request}\n\nWhat was said in this conversation before, newest last:\n{history}\n\n"
+        "The person's language is {language}. {asking}"
+    )
+    app_planner_new: str = "A new app: nothing exists yet."
+    app_planner_change: str = (
+        "A change to the app {name} (id {id}, kind {template}): {description}. Its params now: {params}. "
+        "A small change keeps the app and needs no questions; a change that turns it into something else is planned like a new app."
+    )
+    app_planner_asking: dict[str, str] = Field(
+        default_factory=lambda: {
+            "always": "Ask what is the person's to decide, at most {questions} questions in all; the plan is always shown to them before building.",
+            "when_missing": "Ask only when something that is the person's to decide is missing, at most {questions} questions in all.",
+            "never": "Do not ask anything: decide everything yourself.",
+        },
+        description="What the planner is told about asking, by the value of app_plan. {questions} is app_plan_max_questions.",
+    )
+    app_planner_no_history: str = "(nothing)"
+    app_planner_doubt: str = (
+        "The builder is building the plan the person approved and has a doubt that changes the app:\n{doubt}\n\nThe approved plan:\n{plan}\n\n"
+        "Settle it. Decide it yourself from what Medra knows when it is not the person's to decide; ask them with ask_person only when it is, "
+        "and only if you may still ask. Answer in one or two plain sentences that the builder can act on. Do not call plan_write."
+    )
+    app_builder_plan: str = (
+        "The plan the person approved. Build exactly this; where it says nothing, follow the guide. Never ask the person: a doubt that "
+        "would change the app goes to ask_planner.\n\n{plan}"
+    )
+    ask_nobody: str = (
+        "Nobody can be asked now: this turn is not one the person follows. Decide with the recommended options, and say in your answer what you chose."
+    )
+    ask_no_more: str = (
+        "Do not ask: {why} Decide the rest yourself with the recommended options."
+    )
+    ask_why_your_way: str = "the person said to make it your way."
+    ask_why_spent: str = "you have asked all the questions you may ({questions})."
+    ask_why_building: str = "the builder never asks the person."
+    ask_why_not_planning: str = "this job's plan is set to never ask."
+    ask_unanswered: str = "No answer came. Decide with the recommended options and say what you chose."
+    ask_answered: str = "The person answered:\n{answers}"
+    ask_your_way: str = "The person said to make it your way: decide every remaining question yourself with what you think best, and do not ask again."
+    ask_other: str = "in their own words: {text}"
+    plan_approved: str = "The person approved the plan{edited}. The builder starts now: end your turn with one short line, and call nothing else."
+    plan_approved_edited: str = " after changing it themselves"
+    plan_unshown: str = "The plan goes straight to the builder (it was clear and you decided nothing big on your own). End your turn with one short line, and call nothing else."
+    plan_again: str = (
+        "The person wants to keep planning. What they said: {note}\nThe plan as they left it:\n{plan}\n\n"
+        "Change the plan for it. Ask with ask_person only if what they said leaves something that is theirs to decide open, then call plan_write again."
+    )
+    plan_unanswered: str = "No answer came to the plan, so nothing is built. End your turn with one short line."
 
 
 class Settings(Strict):
@@ -339,6 +389,29 @@ class Settings(Strict):
     app_maker_skill: str = Field(default="app-maker", description="The skill the app maker loads before it starts.")
     app_maker_sector_guide: str = Field(default="references/sectors.md", description="The reference of that skill with one guide per sector, loaded with it.")
     app_maker_dir: Path = Field(default=ROOT / "data" / "maker", description="Where the app maker keeps each job: the scratch copy of the app and its data, and the renders it looked at.")
+    app_plan: Literal["always", "when_missing", "never"] = Field(
+        default="when_missing",
+        description="When an app is planned before it is built. always: the planner may ask and the plan is always shown for approval. "
+        "when_missing: the planner asks only what is missing and is the person's to decide, and the plan is shown when it asked or decided something big on its own. "
+        "never: no planner; the builder gets the request as it came.",
+    )
+    app_plan_max_questions: int = Field(default=4, ge=0, description="How many questions the planner may ask in all for one app, across its ask_person calls.")
+    app_planner_agent: Path = Field(default=ROOT / "services" / "agents" / "sub" / "app-planner.json", description="The planner's manifest: its instructions (including when to ask), its tools and its autonomy.")
+    app_planner_model: str = Field(default="default", description="The model the planner uses, by its name in `models`. Each role has its own, so one can move to a small or adapted model alone.")
+    app_planner_max_steps: int = Field(default=10, ge=1, description="How many times the planner may ask for tools in one planning before it has to answer.")
+    app_plan_max_chars: int = Field(default=1500, ge=200, description="How long a plan may be.")
+    app_planner_history_turns: int = Field(default=6, ge=0, description="How many earlier exchanges of the conversation the planner reads, newest last.")
+    app_builder_max_doubts: int = Field(default=2, ge=0, description="How many doubts the builder may send back to the planner in one job (ask_planner).")
+    ask_max_questions: int = Field(default=4, ge=1, description="How many questions one ask_person call may hold.")
+    ask_min_options: int = Field(default=2, ge=2, description="The fewest options a question of ask_person may give.")
+    ask_max_options: int = Field(default=4, ge=2, description="The most options a question of ask_person may give; the phone adds one for the person's own words.")
+    ask_header_chars: int = Field(default=12, ge=4, description="How long a question's header may be: the short tag above it.")
+    ask_label_chars: int = Field(default=40, ge=8, description="How long an option's label may be.")
+    ask_previews: bool = Field(default=False, description="Whether an option of ask_person may carry a preview: a small sketch of what it would look like.")
+    ask_recommended: dict[str, str] = Field(
+        default_factory=lambda: {"en": "(Recommended)", "es": "(Recomendado)"},
+        description="The mark after the label of the recommended option, by language. The recommended option goes first.",
+    )
     app_maker_keep_jobs: int = Field(default=20, ge=0, description="How many finished jobs are kept in app_maker_dir, newest first. 0 keeps them all.")
     app_maker_browsers: list[str] = Field(
         default_factory=lambda: ["medra-chromium", "chrome-headless-shell", "chromium", "chromium-browser", "google-chrome", "~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell", "~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome"],

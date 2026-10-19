@@ -6,6 +6,7 @@ from medra.check import library_check, library_reader
 from medra.harness.skills import load_skills
 from medra.settings import Settings
 from medra.tools.app_data import app_data_tools
+from medra.tools.ask import ask_tools
 from medra.tools.apps import apps_tools
 from medra.tools.net import net_tools
 from medra.tools.notes import notes_tools
@@ -34,4 +35,6 @@ def build_tools(settings: Settings, apps: AppBook | None = None, signals: Signal
             from medra.maker.agent import delegate_tools
 
             entries += delegate_tools(settings, book, provider_of, library_reader(settings), known)
+    # Asking the person is for agents, never for an app's parts, so it is not among the tools a part may declare.
+    entries += ask_tools(settings)
     return {e.tool.name: e for e in entries}

@@ -10,7 +10,6 @@ import pytest
 from medra.apps.book import AppBook
 from medra.check import library_reader
 from medra.harness.loop import run_turn
-from medra.harness.manifest import Grant, Permission
 from medra.maker.agent import delegate_tools, run_job
 from medra.maker.render import Render
 from medra.providers.base import ToolCall
@@ -205,7 +204,9 @@ async def test_the_calling_agent_gets_the_app_and_the_conversation_shows_its_car
     cfg = settings(tmp_path)
     book = AppBook(cfg, today=date(2026, 10, 19))
     provider = Scripted(
-        call("make_app", brief="una app para el agua, vasos de 250 y 750", language="es"),
+        call("make_app", request="una app para el agua, vasos de 250 y 750", language="es"),
+        call("plan_write", name="Agua", plan="Cuenta los vasos de agua del día con vasos de 250 y 750.", assumed=[], language="es"),
+        "Plan listo.",
         call("app_new", template="hydration", params={"what": "Agua"}, language="es"),
         call("app_check"),
         call("app_look"),
@@ -220,7 +221,6 @@ async def test_the_calling_agent_gets_the_app_and_the_conversation_shows_its_car
     try:
         tools = {e.tool.name: e for e in delegate_tools(cfg, book, lambda s, n: provider, library_reader(cfg), set())}
         general = load_agents()["general"]
-        general = general.model_copy(update={"grants": [*general.grants, Grant(tool="make_app", permission=Permission.ALLOW)]})
         events = [e async for e in run_turn(general, cfg, provider, [], "hazme una app para el agua", tools=tools)]
     finally:
         maker_agent.Renderer = real
@@ -243,14 +243,14 @@ def test_the_general_agent_hands_apps_to_the_maker_and_the_registry_has_it():
 async def test_a_failed_job_is_told_plainly_and_nothing_exists(tmp_path):
     cfg = settings(tmp_path, app_maker_max_steps=1)
     book = AppBook(cfg, today=date(2026, 10, 19))
-    provider = Scripted(call("app_deliver"), "No pude.")
+    provider = Scripted(call("plan_write", name="X", plan="Una app de prueba que no llega a entregarse.", assumed=[], language="es"), "Plan listo.", call("app_deliver"), "No pude.")
     from medra.maker import agent as maker_agent
 
     real = maker_agent.Renderer
     maker_agent.Renderer = lambda s, f: StubRenderer()  # type: ignore[assignment]
     try:
         make = {e.tool.name: e for e in delegate_tools(cfg, book, lambda s, n: provider, library_reader(cfg), set())}["make_app"]
-        told = await make.run({"brief": "x", "language": "es"})
+        told = await make.run({"request": "x", "language": "es"})
     finally:
         maker_agent.Renderer = real
     assert "could not finish" in told and "No pude." in told and getattr(told, "facts", None) is None
@@ -261,8 +261,8 @@ def test_the_question_says_what_will_be_made_in_the_persons_words(tmp_path):
     cfg = settings(tmp_path)
     book, _ = existing(cfg, "hydration", {"what": "Agua"})
     tools = {e.tool.name: e for e in delegate_tools(cfg, book, lambda s, n: None, None, set())}
-    assert tools["make_app"].describe({"brief": "Una app de filosofía", "language": "es"}, "es") == ("Crear una app", "Una app de filosofía")
-    assert tools["change_app"].describe({"app": "agua", "brief": "vasos de 750"}, "es") == ("Cambiar una app", "Agua · vasos de 750")
+    assert tools["make_app"].describe({"request": "Una app de filosofía", "language": "es"}, "es") == ("Crear una app", "Una app de filosofía")
+    assert tools["change_app"].describe({"app": "agua", "request": "vasos de 750"}, "es") == ("Cambiar una app", "Agua · vasos de 750")
 
 
 @pytest.mark.anyio
@@ -296,7 +296,9 @@ def test_on_the_server_the_job_is_a_nested_run_in_the_conversation(tmp_path, mon
 
     monkeypatch.setattr(maker_agent, "Renderer", lambda s, f: StubRenderer())
     provider = Scripted(
-        call("make_app", brief="una app para el agua", language="es"),
+        call("make_app", request="una app para el agua", language="es"),
+        call("plan_write", name="Agua", plan="Cuenta los vasos de agua del día con vasos de 250 y 750.", assumed=[], language="es"),
+        "Plan listo.",
         call("app_new", template="hydration", params={"what": "Agua"}, language="es"),
         call("app_check"),
         call("app_look"),
@@ -308,16 +310,18 @@ def test_on_the_server_the_job_is_a_nested_run_in_the_conversation(tmp_path, mon
     with TestClient(create_app(cfg, provider_of=lambda s, n: provider)) as client:
         started = client.post("/runs", json={"message": "hazme una app para el agua", "locale": "es-ES"}).json()
         conversation, run = started["conversation"], started["run"]
-        ask = json.loads(next(e["text"] for e in until(client, conversation, "ask") if e["type"] == "ask"))
-        assert ask["title"] == "Crear una app" and ask["detail"] == "una app para el agua"
-        client.post("/approve", json={"id": ask["id"], "allow": True})
         events = until(client, conversation, "done")
     nested = [e for e in events if e.get("parent") == run]
-    assert [e["text"] for e in nested if e["type"] == "status"] == ["Empezando la app", "Comprobando la app", "Mirando la app", "Entregando la app"]
-    assert len({e["run"] for e in nested}) == 1 and nested[0]["run"] != run
-    assert json.loads(next(e["text"] for e in nested if e["type"] == "work_end")) == {"ok": True, "app": "agua"}
+    # The planner's run and the builder's, each its own, both under the call; a clear request asks nothing.
+    planner, builder = sorted({e["run"] for e in nested}, key=lambda r: next(e["seq"] for e in nested if e["run"] == r))
+    assert [e["text"] for e in nested if e["type"] == "status" and e["run"] == planner] == ["Escribiendo el plan"]
+    assert [e["text"] for e in nested if e["type"] == "status" and e["run"] == builder] == ["Empezando la app", "Comprobando la app", "Mirando la app", "Entregando la app"]
+    assert run not in (planner, builder) and not any(e["type"] == "ask" for e in events)
+    ends = [json.loads(e["text"]) for e in nested if e["type"] == "work_end"]
+    assert ends[0]["role"] == "planner" and ends[0]["ok"] and not ends[0]["shown"]
+    assert ends[1] == {"ok": True, "role": "builder", "app": "agua", "steps": False}
     own = [e["type"] for e in events if not e.get("parent")]
-    assert own.index("app") > own.index("answered") and own[-1] == "done"
+    assert own[-1] == "done" and "app" in own
     assert events[-1]["text"] == "Ya la tienes."
 
 
