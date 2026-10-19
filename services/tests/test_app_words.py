@@ -1,5 +1,6 @@
 """What the screens of an app say: names, plurals, dates and figures in the person's language."""
 
+from tests.test_app_tools import general as app_general
 import asyncio
 import json
 import re
@@ -219,7 +220,7 @@ async def answered(tmp_path, provider, allow=True, setup=None):
 
     task = asyncio.create_task(person())
     try:
-        async for e in run_turn(load_agents()["general"], cfg, provider, [], "hi", tools=tools, approvals=approvals):
+        async for e in run_turn(app_general(), cfg, provider, [], "hi", tools=tools, approvals=approvals):
             events.append(e)
             if e.type == "ask":
                 asks.append(json.loads(e.text))

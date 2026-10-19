@@ -1,5 +1,8 @@
+from collections.abc import Callable
+from typing import Any
+
 from medra.apps.book import AppBook
-from medra.check import library_check
+from medra.check import library_check, library_reader
 from medra.harness.skills import load_skills
 from medra.settings import Settings
 from medra.tools.app_data import app_data_tools
@@ -13,9 +16,10 @@ from medra.tools.web import web_tools
 from medra.wake.signals import Signals
 
 
-def build_tools(settings: Settings, apps: AppBook | None = None, signals: Signals | None = None) -> dict[str, ToolEntry]:
+def build_tools(settings: Settings, apps: AppBook | None = None, signals: Signals | None = None, provider_of: Callable[[Settings, str], Any] | None = None) -> dict[str, ToolEntry]:
     """Every tool this backend can run, by name: one registry for agents and apps. Each has only the ones it lists, as the person grants them.
-    [signals] is told what the tools change that can wake an agent (a note written)."""
+    [signals] is told what the tools change that can wake an agent (a note written). With [provider_of], agents can also
+    hand app work to the app maker (make_app, change_app), which runs on a model of its own."""
     wrote = (lambda name: signals.emit("note_written", note=name)) if signals is not None else None
     entries = [*notes_tools(settings.notes_dir, settings.max_note_bytes, wrote), *weather_tools(settings.tool_timeout_seconds)]
     entries += skill_tools(load_skills(settings.skills_dir))
@@ -26,4 +30,8 @@ def build_tools(settings: Settings, apps: AppBook | None = None, signals: Signal
         book = apps or AppBook(settings)
         known = {e.tool.name for e in entries} | {"app_data", "net_fetch"}
         entries += apps_tools(book, library_check(settings), known) + app_data_tools(book)
+        if settings.app_maker_enabled and provider_of is not None:
+            from medra.maker.agent import delegate_tools
+
+            entries += delegate_tools(settings, book, provider_of, library_reader(settings), known)
     return {e.tool.name: e for e in entries}

@@ -137,7 +137,7 @@ def create_app(
     # What happens on the server that can wake an agent: the waker listens once it exists (medra/wake).
     signals = Signals()
     apps.signals = signals
-    tools = build_tools(settings, apps, signals) if tools is None else tools
+    tools = build_tools(settings, apps, signals, provider_of=provider_of) if tools is None else tools
     book = AgentBook(settings, tools=tools)
     finder = finder or (ImageFinder(settings) if settings.image_find_enabled else None)
     approvals = Approvals(settings.max_pending_approvals)

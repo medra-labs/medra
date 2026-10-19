@@ -59,6 +59,8 @@ def search_card(args: dict[str, Any], facts: Facts) -> Card | None:
 CARDS: dict[str, Callable[[dict[str, Any], Facts], Card | None]] = {
     "app_make": app_card("made"),
     "app_update": app_card("changed"),
+    "make_app": app_card("made"),
+    "change_app": app_card("changed"),
     "app_data": app_data_card,
     "notes_add": note_card,
     "web_search": search_card,

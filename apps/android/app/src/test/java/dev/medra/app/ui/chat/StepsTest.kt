@@ -29,6 +29,29 @@ class StepsTest {
   }
 
   @Test
+  fun aSubAgentsStepsGoUnderTheStepThatHandedTheWorkOver() {
+    var steps = stepsAfterStatus(emptyList(), "Haciendo una app")
+    steps = stepsAfterNested(steps, "Empezando la app")
+    steps = stepsAfterNested(steps, "Comprobando la app")
+    assertEquals(1, steps.size)
+    assertEquals(StepState.Working, steps[0].state)
+    assertEquals(listOf(ChatStep("Empezando la app", StepState.Done), ChatStep("Comprobando la app", StepState.Working)), steps[0].children)
+    // The calling agent's next step closes the call and everything under it.
+    steps = stepsAfterStatus(steps, "Escribiendo")
+    assertEquals(listOf(StepState.Done, StepState.Done), steps[0].children.map { it.state })
+    // A nested line with nothing running starts its own step.
+    assertEquals(listOf("x"), stepsAfterNested(stepsSettled(steps), "x").drop(2).map { it.label })
+  }
+
+  @Test
+  fun aNestedStatusFromTheLogIsReadAsNested() {
+    val event = dev.medra.app.data.AssistantClient.event("""data: {"seq": 4, "type": "status", "text": "Mirando la app", "run": "r2", "parent": "r1"}""")
+    assertEquals(dev.medra.app.data.AssistantEvent.Status("Mirando la app", nested = true), event)
+    val plain = dev.medra.app.data.AssistantClient.event("""data: {"seq": 3, "type": "status", "text": "Haciendo una app", "run": "r1"}""")
+    assertEquals(dev.medra.app.data.AssistantEvent.Status("Haciendo una app"), plain)
+  }
+
+  @Test
   fun theCompartmentHoldsOnlyFinishedSteps() {
     val steps = stepsAfterStatus(stepsAfterStatus(emptyList(), "a"), "b")
     assertEquals(listOf("a"), finishedSteps(steps).map { it.label })

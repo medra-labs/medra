@@ -4,7 +4,7 @@ from typing import Any
 from openai import AsyncOpenAI
 
 from medra.providers.arguments import tool_call
-from medra.providers.base import Message, StreamItem
+from medra.providers.base import Message, Reasoning, StreamItem
 from medra.providers.leaked_calls import LeakedCalls
 from medra.settings import Provider, Settings, secret
 
@@ -35,6 +35,9 @@ class OpenAICompatible:
             if not chunk.choices:
                 continue
             delta = chunk.choices[0].delta
+            thought = getattr(delta, "reasoning_content", None)
+            if thought:
+                yield Reasoning(thought)
             if delta.content:
                 # A tool call the model wrote as text is kept out of what the person reads (leaked_calls.py).
                 readable = leaked.feed(delta.content)

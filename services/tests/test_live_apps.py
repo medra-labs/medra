@@ -1,5 +1,6 @@
 """Live apps: the weather and a screen the agent makes. No network: the forecast, the model and the tools are fakes."""
 
+from tests.test_app_tools import general as app_general
 import json
 from datetime import date, datetime, timedelta, timezone
 
@@ -109,7 +110,7 @@ def live_apps(tmp_path, provider, weather=None, tools=None, clock=None, check=No
     cfg = settings(tmp_path, **kw)
     clock = clock or Clock()
     book = AppBook(cfg, clock=clock)
-    general = load_agents()["general"]
+    general = app_general()
     live = LiveApps(cfg, book, weather or FakeWeather(), lambda: general, lambda agent: provider, tools or {}, check)
     return cfg, book, live, clock
 
@@ -283,7 +284,7 @@ async def test_a_live_run_uses_only_tools_that_read_and_run_without_asking(tmp_p
 @pytest.mark.anyio
 async def test_a_tool_the_agent_must_ask_for_is_left_out(tmp_path):
     ran: list[str] = []
-    general = load_agents()["general"]
+    general = app_general()
     asking = general.model_copy(update={"grants": [g for g in general.grants if g.tool != "web_search"]})
 
     async def search(args):
@@ -451,8 +452,8 @@ def test_the_question_card_of_a_weather_app_is_in_the_persons_words(tmp_path):
 
 def test_the_general_agent_is_told_to_use_weather_and_live_and_never_say_it_cannot():
     text = load_agents()["general"].instructions
-    assert "use weather" in text and "use live" in text and "never answer that you cannot make one" in text
-    assert json.loads(json.dumps(load_agents()["general"].tools)).count("app_make") == 1
+    assert "weather template" in text and "live one" in text and "never answer that you cannot make one" in text
+    assert load_agents()["general"].tools.count("make_app") == 1
 
 
 @pytest.mark.anyio

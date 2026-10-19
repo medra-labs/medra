@@ -34,6 +34,7 @@ class ModelRef(Strict):
     provider: str
     model: str
     temperature: float | None = None
+    vision: bool = Field(default=False, description="Whether this model can look at pictures. An agent that renders what it made (the app maker) shows it the pictures only when it can; otherwise it reads a description of them.")
 
 
 class AppWords(Strict):
@@ -159,6 +160,20 @@ class PromptTexts(Strict):
         "Use only facts your tools gave you, and say where a figure comes from when it is from the web. If the tools give nothing, "
         "the screen says so in one Text and the widget's Stat value is \"-\". Do not offer to do anything: you can only read."
     )
+    app_maker_job: str = (
+        "Job: {kind}.\n{target}\nWhat the person asked, in the words of the agent that hands you the job:\n{brief}\n\n"
+        "The person's language is {language}. Work only through your tools, on this one app. Read it, write it, check it, "
+        "look at it, try it with sample data, fix what is wrong and deliver it. When it is delivered, or when you cannot finish, "
+        "answer with a short report for the agent that called you: what you made or changed, what you checked, what the "
+        "renders show, and anything you could not verify."
+    )
+    app_maker_new: str = "Make a new app. Start it with app_new from the template that fits; nothing exists yet."
+    app_maker_change: str = "Change the app {name} (id {id}, template {template}). It is already open in your workspace as a scratch copy; its real data is never touched while you work."
+    app_maker_blind: str = (
+        "Your model cannot see pictures, so app_look describes each render in words (what overflows, what is clipped, text that is hard to read, "
+        "how much of the screen is empty) instead of showing it. Say in your report that you checked the renders from that description."
+    )
+    app_maker_skill: str = "The guide you work by, loaded for this job:\n\n{skill}\n\nThe guide for each sector:\n\n{sectors}"
 
 
 class Settings(Strict):
@@ -315,6 +330,31 @@ class Settings(Strict):
     app_release_enabled: bool = Field(default=True, description="Whether the backend offers the Android app's latest build (GET /app/latest and /app/latest.apk), so a phone updates without a cable.")
     app_release_apk: Path = Field(default=ROOT / "data" / "app" / "medra.apk", description="The APK the phone downloads. deploy/brainserver/deploy.sh writes it.")
     app_release_info: Path = Field(default=ROOT / "data" / "app" / "medra.json", description="Its version file: `version_code`, `version_name` and optional `notes`. Size and SHA-256 are worked out from the APK.")
+    app_maker_enabled: bool = Field(default=True, description="Whether agents hand app work to the app maker (make_app, change_app): a sub-agent with its own tools that writes, checks, looks at and tries an app before it delivers it.")
+    app_maker_agent: Path = Field(default=ROOT / "services" / "agents" / "sub" / "app-maker.json", description="The app maker's manifest: its instructions, its tools and its autonomy. Sub-agents live apart from the agents a person can hire.")
+    app_maker_model: str = Field(default="default", description="The model the app maker uses, by its name in `models`.")
+    app_maker_max_steps: int = Field(default=30, ge=1, description="How many times the app maker may ask for tools in one job before it has to answer.")
+    app_maker_timeout_seconds: float = Field(default=900.0, gt=0, description="How long one job of the app maker may take in all.")
+    app_maker_look: bool = Field(default=True, description="Whether the app maker renders the app to pictures (light and dark, the screen at app_maker_width_dp and each widget size) and looks at them. Off, it checks the layout from the program alone.")
+    app_maker_skill: str = Field(default="app-maker", description="The skill the app maker loads before it starts.")
+    app_maker_sector_guide: str = Field(default="references/sectors.md", description="The reference of that skill with one guide per sector, loaded with it.")
+    app_maker_dir: Path = Field(default=ROOT / "data" / "maker", description="Where the app maker keeps each job: the scratch copy of the app and its data, and the renders it looked at.")
+    app_maker_keep_jobs: int = Field(default=20, ge=0, description="How many finished jobs are kept in app_maker_dir, newest first. 0 keeps them all.")
+    app_maker_browsers: list[str] = Field(
+        default_factory=lambda: ["medra-chromium", "chrome-headless-shell", "chromium", "chromium-browser", "google-chrome", "~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell", "~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome"],
+        description="The headless browsers the app maker renders with, tried in order: a name on the PATH or a path (with ~ and * allowed).",
+    )
+    app_maker_browser_args: list[str] = Field(default_factory=list, description="Extra flags for that browser, such as --no-sandbox inside a container that has no user namespaces.")
+    app_maker_width_dp: int = Field(default=360, ge=200, description="The width the app is rendered at, in dp: Medra's narrowest phone.")
+    app_maker_height_dp: int = Field(default=780, ge=300, description="The height of the screen it is rendered in, in dp. A longer screen is rendered whole.")
+    app_maker_scale: float = Field(default=2.0, gt=0, le=4, description="Pixels per dp in the pictures.")
+    app_maker_widget_sizes: dict[str, list[int]] = Field(
+        default_factory=lambda: {"small": [170, 170], "medium": [350, 170], "large": [350, 350]},
+        description="The widget sizes it renders, width and height in dp: 2 by 2, 4 by 2 and 4 by 4 cells on a 360 dp phone.",
+    )
+    app_maker_render_wait_ms: int = Field(default=1500, ge=0, description="How long a render lets the page's scripts and animations run before the picture is taken, in the browser's virtual time.")
+    app_maker_render_timeout_seconds: float = Field(default=30.0, gt=0, description="How long one render may take before it counts as failed.")
+    app_maker_render_network: bool = Field(default=False, description="Whether a render may reach the hosts a part declares. Off, renders are offline, so a part must show something sensible when its source does not answer.")
     app_release_notes_dir: Path = Field(default=ROOT / "data" / "app" / "notes", description="The pictures the release notes name (`whats_new.images`), served at GET /app/notes/<name>.")
     app_release_notes_items: int = Field(default=8, ge=1, description="At most this many items of the release notes are offered.")
 

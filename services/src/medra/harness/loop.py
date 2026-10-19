@@ -14,7 +14,7 @@ from medra.harness.approvals import Approval, Approvals
 from medra.harness.cards import card_of
 from medra.harness.manifest import AgentManifest, Permission, decide_call
 from medra.harness.skills import listing, load_skills
-from medra.providers.base import Message, ModelProvider, ToolCall
+from medra.providers.base import Message, ModelProvider, Reasoning, ToolCall
 from medra.settings import Settings
 from medra.tools.registry import Invalid, ToolEntry, for_model, language_code, scope_of
 
@@ -151,9 +151,12 @@ async def run_turn(
     while True:
         text = ""
         calls: list[ToolCall] = []
+        thought = ""
         async for item in provider.stream(messages, model=ref.model, temperature=ref.temperature, tools=offered if tool_rounds < settings.max_tool_rounds else None):
             if isinstance(item, ToolCall):
                 calls.append(item)
+            elif isinstance(item, Reasoning):
+                thought += item.text
             else:
                 text += item
                 yield Event("delta", item)
@@ -162,7 +165,11 @@ async def run_turn(
             yield Event("retry")
             tool_rounds += 1
             # A call whose arguments could not be read goes back as an empty object: the history stays valid JSON for the provider.
-            messages.append({"role": "assistant", "content": text or None, "tool_calls": [{"id": c.id, "type": "function", "function": {"name": c.name, "arguments": "{}" if c.broken else c.arguments}} for c in calls]})
+            asked: Message = {"role": "assistant", "content": text or None, "tool_calls": [{"id": c.id, "type": "function", "function": {"name": c.name, "arguments": "{}" if c.broken else c.arguments}} for c in calls]}
+            if thought:
+                asked["reasoning_content"] = thought  # a thinking model wants its reasoning back with the tool results
+            messages.append(asked)
+            pictures: list[dict] = []  # pictures a tool wants the model to look at (a render): they follow the tool results
             for call in calls:
                 if call.broken:
                     # The tool does not run with arguments nobody could read: the model is told why and calls again.
@@ -191,11 +198,18 @@ async def run_turn(
                 shown: list[dict] = []
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": await run_tool(agent, entry, call, settings, allowed, shown)})
                 for card in shown:
-                    if card.get("type") in ("app", "card"):
+                    if card.get("type") == "pictures":
+                        pictures.append(card)
+                    elif card.get("type") in ("app", "card"):
                         # What was made or changed is shown at once, so the person can open it while the answer is written.
                         yield Event(card["type"], json.dumps(card, ensure_ascii=False))
                     elif card.get("id") not in {o.get("id") for o in offers}:  # the same offer twice in a turn is shown once
                         offers.append(card)
+            for card in pictures:
+                # A tool result is text only in the chat format, so the pictures come as the next message.
+                parts = [{"type": "text", "text": card.get("text") or "The pictures."}]
+                parts += [{"type": "image_url", "image_url": {"url": url}} for url in card.get("urls", [])]
+                messages.append({"role": "user", "content": parts})
             continue
         faults = check(text) if check else []
         if not faults or repairs >= settings.repair_attempts:
@@ -214,7 +228,8 @@ async def run_turn(
 async def run_tool(agent: AgentManifest, entry: ToolEntry | None, call: ToolCall, settings: Settings, approved: bool = False, events: list[dict] | None = None) -> str:
     """What the model is told after it asked for a tool. A refusal or a failure is an answer too, never a crash.
 
-    A tool may also want the person to see something (an offer): its result then carries an `event`, which goes into [events]."""
+    A tool may also want the person to see something (an offer): its result then carries an `event`, which goes into [events].
+    A tool that wants the model to look at pictures carries `pictures` ({type: pictures, text, urls}), which go there too."""
     words = settings.prompts
     if entry is None:
         return words.tool_unknown.format(name=call.name)
@@ -230,6 +245,8 @@ async def run_tool(agent: AgentManifest, entry: ToolEntry | None, call: ToolCall
         if events is not None:
             if getattr(result, "event", None):
                 events.append(result.event)
+            if getattr(result, "pictures", None):
+                events.append(result.pictures)
             if card := card_of(entry.tool.name, arguments, result):
                 events.append(card)
         return str(result)[: settings.max_tool_result_chars]

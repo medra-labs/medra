@@ -12,6 +12,7 @@ model is given is the log's own: each message with the answer that closed it.
 """
 
 import asyncio
+import contextvars
 import json
 import logging
 import re
@@ -58,6 +59,38 @@ class Log:
         return self.events[-1]["seq"] if self.events else 0
 
 
+@dataclass(frozen=True)
+class Scope:
+    """The run a piece of work belongs to, for work that starts its own run inside it (a sub-agent such as the app
+    maker). Its events go into the same conversation's log with their own run id and `parent` set to this run, so a
+    client shows them nested under the step that started them."""
+
+    runs: "Runs"
+    conversation: str
+    run: str
+
+    def child(self) -> "Child":
+        return Child(self, "r" + secrets.token_hex(6))
+
+
+@dataclass(frozen=True)
+class Child:
+    """A run started inside another one. It writes to its parent's conversation and never closes it: only the parent's
+    own events end a turn."""
+
+    scope: Scope
+    id: str
+
+    async def emit(self, type_: str, text: str = "") -> dict[str, Any]:
+        if type_ in ENDS:
+            raise RunError("a run inside another one cannot end the turn")
+        return await self.scope.runs.append(self.scope.conversation, type_, text, self.id, parent=self.scope.run)
+
+
+# The run the current task works for, set while a run's turn goes on. None outside a run (a request to /chat, a test).
+CURRENT: contextvars.ContextVar[Scope | None] = contextvars.ContextVar("medra_run", default=None)
+
+
 # Starts the agent's turn: given the history and the message, it yields (type, text) pairs.
 Turn = Callable[[list[Message], str], AsyncIterator[tuple[str, str]]]
 
@@ -94,10 +127,13 @@ class Runs:
     def exists(self, conversation: str) -> bool:
         return bool(self._log(conversation).events)
 
-    async def append(self, conversation: str, type_: str, text: str = "", run: str | None = None) -> dict[str, Any]:
-        """Adds one event to the log, on disk first, and wakes whoever reads it."""
+    async def append(self, conversation: str, type_: str, text: str = "", run: str | None = None, parent: str | None = None) -> dict[str, Any]:
+        """Adds one event to the log, on disk first, and wakes whoever reads it. [parent] is set for an event of a run
+        started inside another one (Scope.child)."""
         log_ = self._log(conversation)
         event = {"seq": log_.last + 1, "type": type_, "text": text, "run": run}
+        if parent:
+            event["parent"] = parent
         log_.path.parent.mkdir(parents=True, exist_ok=True)
         with log_.path.open("a") as out:
             out.write(json.dumps(event, ensure_ascii=False) + "\n")
@@ -159,6 +195,7 @@ class Runs:
 
         async def go() -> None:
             ended = False
+            CURRENT.set(Scope(self, conversation, run.id))
             try:
                 async for type_, text in turn(history, message):
                     await self.append(conversation, type_, text, run.id)

@@ -16,8 +16,16 @@ class ToolCall:
     broken: str | None = None
 
 
-# What a provider gives back while it streams: pieces of text, and tool calls once they are complete.
-StreamItem = str | ToolCall
+@dataclass(frozen=True)
+class Reasoning:
+    """What a model thought before it answered, when it says so (DeepSeek's thinking mode). It is never shown, but a
+    provider that needs it back with the next request (DeepSeek refuses a tool round without it) gets it there."""
+
+    text: str
+
+
+# What a provider gives back while it streams: pieces of text, its reasoning, and tool calls once they are complete.
+StreamItem = str | ToolCall | Reasoning
 
 
 class ModelProvider(Protocol):

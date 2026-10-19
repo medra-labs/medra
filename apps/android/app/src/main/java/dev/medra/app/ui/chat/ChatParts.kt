@@ -62,7 +62,7 @@ fun StepsCompartment(steps: List<ChatStep>, modifier: Modifier = Modifier) {
   AnimatedVisibility(done.isNotEmpty(), modifier, enter = expandVertically(motion.open()) + fadeIn(motion.open()), exit = shrinkVertically(motion.close()) + fadeOut(motion.close())) {
     Column {
       // Only a line that holds more than its own words opens.
-      val expandable = done.size > 1 || done.any { it.state == StepState.Error }
+      val expandable = done.size > 1 || done.any { it.state == StepState.Error || it.children.isNotEmpty() }
       val label = if (done.size == 1) done.first().label else stringResource(R.string.steps_taken, done.size)
       val turn by animateFloatAsState(if (open && expandable) 90f else 0f, motion.tweenOrSnap(LocalContainerMotion.current.disclosureOpenMillis, 0, EaseEmphasized), label = "chevron")
       Row(
@@ -81,14 +81,43 @@ fun StepsCompartment(steps: List<ChatStep>, modifier: Modifier = Modifier) {
             val step = done.getOrNull(i)
             if (step != null) {
               TimelineItem(last = i == done.lastIndex) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                  FadingText(step.label, Modifier.weight(1f, fill = false), MaterialTheme.typography.bodyMedium, if (step.state == StepState.Error) colors.error else colors.onSurfaceVariant)
-                  if (step.state == StepState.Error) Text(stringResource(R.string.step_failed), style = MaterialTheme.typography.bodyMedium, color = colors.outline)
-                }
+                if (step.children.isEmpty()) StepLine(step) else NestedSteps(step)
               }
             }
           }
         }
+      }
+    }
+  }
+}
+
+@Composable
+private fun StepLine(step: ChatStep, modifier: Modifier = Modifier) {
+  val colors = MaterialTheme.colorScheme
+  Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FadingText(step.label, Modifier.weight(1f, fill = false), MaterialTheme.typography.bodyMedium, if (step.state == StepState.Error) colors.error else colors.onSurfaceVariant)
+    if (step.state == StepState.Error) Text(stringResource(R.string.step_failed), style = MaterialTheme.typography.bodyMedium, color = colors.outline)
+  }
+}
+
+/**
+ * A step that handed work to a sub-agent (the app maker): its own line opens to the sub-agent's steps, indented under it,
+ * so the line of work stays one line until the person wants to see inside it.
+ */
+@Composable
+private fun NestedSteps(step: ChatStep) {
+  val motion = LocalMotion.current
+  var open by rememberSaveable(step.label) { mutableStateOf(false) }
+  val turn by animateFloatAsState(if (open) 90f else 0f, motion.tweenOrSnap(LocalContainerMotion.current.disclosureOpenMillis, 0, EaseEmphasized), label = "nested chevron")
+  Column {
+    Row(Modifier.pressTone(RoundedCornerShape(8.dp), role = Role.Button) { open = !open }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      StepLine(step, Modifier.weight(1f, fill = false))
+      Text(stringResource(R.string.steps_nested, step.children.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+      lucide("chevron-right")?.let { Icon(it, null, Modifier.size(12.dp).rotate(turn), tint = MaterialTheme.colorScheme.outline) }
+    }
+    Disclosure(open) {
+      Column(Modifier.padding(start = 12.dp, top = 6.dp)) {
+        step.children.forEachIndexed { i, child -> TimelineItem(last = i == step.children.lastIndex) { StepLine(child) } }
       }
     }
   }
