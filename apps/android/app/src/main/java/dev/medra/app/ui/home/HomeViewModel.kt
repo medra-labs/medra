@@ -2,8 +2,10 @@ package dev.medra.app.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.medra.app.data.Agent
 import dev.medra.app.data.AppEntry
 import dev.medra.app.data.AppsRepository
+import dev.medra.app.data.Conversation
 import dev.medra.app.data.MedraApp
 import dev.medra.app.data.MiniFace
 import dev.medra.app.settings.HomeSettings
@@ -20,9 +22,13 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** What Medra's own blocks show: the agents (null until the backend answered once) and the latest conversations. */
+data class HomeFeed(val agents: List<Agent>? = null, val recent: List<Conversation> = emptyList())
+
 /**
- * The home: the apps installed, where the person put them, and the edit mode. The layout is kept in [store] after every
- * change, and brought up to date with what is installed when the home starts and whenever an app comes or goes.
+ * The home: the apps installed, where the person put things, how the home looks, and the edit mode. The layout is kept in
+ * [store] after every change, and brought up to date with what is installed when the home starts and whenever an app comes or
+ * goes.
  */
 class HomeViewModel(
   private val apps: AppsRepository,
@@ -35,8 +41,14 @@ class HomeViewModel(
   private val minis: (suspend () -> List<MedraApp>?)? = null,
   /** The widgets the home hosts: which ids the system still knows, and giving one back when it leaves the home. */
   private val widgets: HostedWidgets = NoHostedWidgets,
-  /** Fires when the server can be reached again: the Medra apps are read again then. */
+  /** Fires when the server can be reached again: the Medra apps and the agents are read again then. */
   private val recovered: Flow<Unit> = emptyFlow(),
+  /** The person's agents, for the Agents block; null when the backend cannot be reached. */
+  private val agents: (suspend () -> List<Agent>?)? = null,
+  /** The conversations kept on the phone, newest first, for the Recent block. */
+  private val conversations: (suspend () -> List<Conversation>)? = null,
+  /** A new key for a folder or a stack. */
+  private val newKey: () -> String = { java.util.UUID.randomUUID().toString().take(8) },
 ) : ViewModel() {
   private val scope: CoroutineScope get() = ownScope ?: viewModelScope
 
@@ -47,23 +59,26 @@ class HomeViewModel(
   val editing: StateFlow<Boolean> = editingState.asStateFlow()
 
   private val selectedState = MutableStateFlow<String?>(null)
+  /** The widget or block whose handles show while editing. */
   val selected: StateFlow<String?> = selectedState.asStateFlow()
+
+  private val feedState = MutableStateFlow(HomeFeed())
+  val feed: StateFlow<HomeFeed> = feedState.asStateFlow()
 
   private val reveals = Channel<Int>(Channel.CONFLATED)
 
-  /** Which page of the pager to show: 0 is Today, 1 the first page of apps. */
+  /** Which page of the home to show. */
   val revealPage: Flow<Int> = reveals.receiveAsFlow()
 
   private var installed: List<AppEntry> = emptyList()
   private var layout: HomeLayout? = null
   /** The Medra apps as the backend last listed them; null until it has answered once. */
   private var miniList: List<MedraApp>? = null
-  private val capacity get() = settings.pageCapacity
 
   init {
     refresh()
     scope.launch { apps.changes().collect { refresh() } }
-    scope.launch { recovered.collect { refreshMinis() } }
+    scope.launch { recovered.collect { refreshMinis(); refreshFeed() } }
   }
 
   /** Reads what is installed again and puts the layout in line with it. */
@@ -73,7 +88,7 @@ class HomeViewModel(
         val now = withContext(io) { apps.launchable() }
         val saved = layout ?: withContext(io) { store.load() }
         val alive = withContext(io) { widgets.alive() }
-        val next = if (saved == null) firstRun(now, settings) else reconcile(saved.copy(columns = settings.appColumns), now, capacity, miniList, alive)
+        val next = if (saved == null) firstRun(now, settings) else reconcile(saved.fitGrid(settings.appColumns, settings.pageRows), now, miniList, alive)
         installed = now
         update(next, save = next != saved)
         refreshMinis()
@@ -83,6 +98,7 @@ class HomeViewModel(
         if (state.value is HomeUiState.Loading) state.value = HomeUiState.Error(e)
       }
     }
+    refreshFeed()
   }
 
   /**
@@ -95,8 +111,24 @@ class HomeViewModel(
       val fetched = withContext(io) { runCatching { source() }.getOrNull() } ?: return@launch
       miniList = fetched
       val l = layout ?: return@launch
-      val next = reconcile(l, installed, capacity, fetched, withContext(io) { widgets.alive() })
+      val next = reconcile(l, installed, fetched, withContext(io) { widgets.alive() })
       if (next != l) update(next) else publish()
+    }
+  }
+
+  /** Reads the agents and the latest conversations again, for the blocks that show them. */
+  fun refreshFeed() {
+    agents?.let { source ->
+      scope.launch {
+        val list = withContext(io) { runCatching { source() }.getOrNull() } ?: return@launch
+        feedState.value = feedState.value.copy(agents = list)
+      }
+    }
+    conversations?.let { source ->
+      scope.launch {
+        val list = withContext(io) { runCatching { source() }.getOrDefault(emptyList()) }
+        feedState.value = feedState.value.copy(recent = list.take(settings.recentCount.coerceAtLeast(0)))
+      }
     }
   }
 
@@ -111,7 +143,7 @@ class HomeViewModel(
   private fun publish() {
     val l = layout ?: return
     state.value =
-      if (!settings.showApps) HomeUiState.Ready(emptyList(), HomeModel(HomeLayout(), emptyMap()))
+      if (!settings.showApps) HomeUiState.Ready(emptyList(), HomeModel(HomeLayout(look = l.look), emptyMap()))
       else HomeUiState.Ready(installed, HomeModel(l, installed.associateBy { it.packageName } + miniEntries(l, miniList)), miniList.orEmpty())
   }
 
@@ -128,46 +160,87 @@ class HomeViewModel(
 
   fun select(id: String?) { selectedState.value = id }
 
-  fun move(id: String, page: Int, index: Int) = change { move(id, page, index, capacity) }
+  /** Moves an item so its top left is at [row], [col] of [page]; what is there steps aside, or nothing moves when there is no room. */
+  fun moveTo(id: String, page: Int, row: Int, col: Int) = change { moveTo(id, page, row, col) }
 
-  fun shift(id: String, delta: Int) = change { shift(id, delta, capacity) }
+  /** One cell up, down, left or right (TalkBack's move actions). */
+  fun nudge(id: String, dRow: Int, dCol: Int) = change { nudge(id, dRow, dCol) }
+
+  fun resize(id: String, columns: Int, rows: Int) = change { resize(id, columns, rows, settings::sizes) }
+
+  /** Drops one item on another: a folder of two icons, an icon into a folder, or a stack of widgets. */
+  fun merge(draggedId: String, ontoId: String) = change { merge(draggedId, ontoId, newKey()) }
 
   fun removeFromHome(id: String) {
-    change { removeFromHome(id, capacity) }
+    change { remove(id) }
     if (selectedState.value == id) selectedState.value = null
   }
 
-  fun toDock(id: String) = change { toDock(id, settings.dockSize, capacity) }
+  fun takeOutOfFolder(folderId: String, appId: String) = change { takeOutOfFolder(folderId, appId) }
 
-  fun fromDock(id: String) = change { fromDock(id, capacity) }
+  fun takeOutOfStack(stackId: String, widgetId: String) = change { takeOutOfStack(stackId, widgetId) }
 
-  /** Puts an app from the drawer on the home, and shows the page it landed on. */
-  fun addToHome(id: String) {
-    change { addToHome(id, capacity) }
-    layout?.pageOf(id)?.takeIf { it >= 0 }?.let { reveals.trySend(it + 1) }
+  fun showInStack(stackId: String, index: Int) = change { showInStack(stackId, index) }
+
+  fun setRotate(stackId: String, on: Boolean) = change { setRotate(stackId, on) }
+
+  fun renameFolder(folderId: String, name: String) = change { renameFolder(folderId, name) }
+
+  fun toDock(id: String) = change { toDock(id, settings.dockSize) }
+
+  fun fromDock(id: String) = change { fromDock(id) }
+
+  /** Changes how the home looks: icons, labels, wallpaper. */
+  fun setLook(look: HomeLook) = change { copy(look = look) }
+
+  /** Puts an app from the drawer on the home, from [page] on, and shows the page it landed on. */
+  fun addToHome(id: String, page: Int = 0) {
+    change { addToHome(id, page) }
+    reveal(id)
   }
 
-  /** Back to the Today page. */
+  /** Back to the first page. */
   fun showToday() {
     reveals.trySend(0)
   }
 
-  /** Whether the app is on the home, on a page or in the dock. */
+  private val customizeAsks = Channel<Unit>(Channel.CONFLATED)
+
+  /** Fires when Customize should open over the home (asked from Medra's settings). */
+  val customizeRequests: Flow<Unit> = customizeAsks.receiveAsFlow()
+
+  fun openCustomize() {
+    setEditing(true)
+    customizeAsks.trySend(Unit)
+  }
+
+  private fun reveal(id: String) {
+    layout?.pageOf(id)?.takeIf { it >= 0 }?.let { reveals.trySend(it) }
+  }
+
+  /** Whether the app is on the home, on a page, in a folder or in the dock. */
   fun isOnHome(id: String): Boolean = layout?.placed()?.contains(id) == true
 
   /** Puts a Medra app on the home, like an installed app, and shows the page it landed on. */
-  fun addMiniApp(app: MedraApp) {
-    change { addMiniApp(app, capacity) }
-    layout?.pageOf(miniHomeId(app.id))?.takeIf { it >= 0 }?.let { reveals.trySend(it + 1) }
+  fun addMiniApp(app: MedraApp, page: Int = 0) {
+    change { addMiniApp(app, page) }
+    reveal(miniHomeId(app.id))
   }
 
   /** Takes a Medra app off the home. The app stays, in Agents & apps. */
   fun removeMiniApp(app: String) = removeFromHome(miniHomeId(app))
 
-  /** Puts a widget the system has bound on the home, and shows the page it landed on. */
-  fun addWidget(widget: HomeItem.Widget) {
-    change { addWidget(widget, capacity) }
-    layout?.pageOf(widget.id)?.takeIf { it >= 0 }?.let { reveals.trySend(it + 1) }
+  /** Puts a widget the system has bound on the home, on the first page with room from [page] on, and shows that page. */
+  fun addWidget(widget: HomeItem.Widget, page: Int = 0) {
+    change { addWidget(widget, page) }
+    reveal(widget.id)
+  }
+
+  /** Puts one of Medra's blocks back on the home, at its usual size. */
+  fun addBlock(kind: BlockKind, page: Int = 0) {
+    val span = settings.blockSize[kind]
+    change { addBlock(kind, (span?.columns ?: columns) to (span?.rows ?: 1), page) }
+    reveal(blockHomeId(kind))
   }
 
   fun isMiniOnHome(app: String): Boolean = isOnHome(miniHomeId(app))
@@ -196,8 +269,6 @@ internal fun miniEntries(layout: HomeLayout, minis: List<MedraApp>?): Map<String
 
 /** The layout and the apps it names, so the screen can draw what the ids stand for. */
 data class HomeModel(val layout: HomeLayout, val entries: Map<String, AppEntry>) {
-  fun pages(): List<List<AppEntry>> = layout.pages.map { page -> page.mapNotNull { entries[it.id] } }
-
   fun dock(): List<AppEntry> = layout.dock.mapNotNull { entries[it] }
 }
 

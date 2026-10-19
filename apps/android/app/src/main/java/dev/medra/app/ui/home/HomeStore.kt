@@ -1,8 +1,13 @@
 package dev.medra.app.ui.home
 
 import android.content.Context
+import dev.medra.app.settings.HomeSettings
 import java.io.File
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonPrimitive
 
 /** Where the home's layout is kept between runs. */
 interface HomeStore {
@@ -19,19 +24,47 @@ object NoHomeStore : HomeStore {
   override fun save(layout: HomeLayout) = Unit
 }
 
-/** The layout as one small JSON file in the app's private storage, written whole and moved into place so a crash never leaves half of it. */
-class JsonHomeStore(private val file: File) : HomeStore {
-  constructor(context: Context) : this(File(context.filesDir, "home/layout.json"))
+private val homeJson = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
 
-  private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
+/**
+ * Reads a layout file of any version: this one as it is, and the first version's (pages as lists of items, with no
+ * "version") brought over by [migrate], so nothing the person placed is lost. Null when it cannot be read at all.
+ */
+fun decodeLayout(text: String, settings: HomeSettings): HomeLayout? = runCatching {
+  val root = homeJson.parseToJsonElement(text) as? JsonObject ?: return null
+  if (isLegacy(root)) migrate(homeJson.decodeFromJsonElement(LegacyHomeLayout.serializer(), root), settings)
+  else homeJson.decodeFromJsonElement(HomeLayout.serializer(), root)
+}.getOrNull()
 
-  override fun load(): HomeLayout? =
-    file.takeIf { it.exists() }?.let { runCatching { json.decodeFromString(HomeLayout.serializer(), it.readText()) }.getOrNull() }
+private fun isLegacy(root: JsonObject): Boolean {
+  val version = root["version"]?.jsonPrimitive?.intOrNull ?: 1
+  return version < LAYOUT_VERSION || (root["pages"] as? JsonArray)?.firstOrNull() is JsonArray
+}
+
+private fun isLegacy(text: String): Boolean = runCatching { (homeJson.parseToJsonElement(text) as? JsonObject)?.let(::isLegacy) == true }.getOrDefault(false)
+
+fun encodeLayout(layout: HomeLayout): String = homeJson.encodeToString(HomeLayout.serializer(), layout)
+
+/**
+ * The layout as one small JSON file in the app's private storage, written whole and moved into place so a crash never leaves
+ * half of it. A file of the first version is read and brought over; it is written in the new shape at the next change.
+ */
+class JsonHomeStore(private val file: File, private val settings: HomeSettings = HomeSettings()) : HomeStore {
+  constructor(context: Context, settings: HomeSettings = HomeSettings()) : this(File(context.filesDir, "home/layout.json"), settings)
+
+  override fun load(): HomeLayout? {
+    if (!file.exists()) return null
+    val text = file.readText()
+    val layout = decodeLayout(text, settings) ?: return null
+    // The first version's file is kept beside the new one, once, in case the person wants it back.
+    if (isLegacy(text)) runCatching { File(file.parentFile, "layout.v1.json").takeIf { !it.exists() }?.writeText(text) }
+    return layout
+  }
 
   override fun save(layout: HomeLayout) {
     file.parentFile?.mkdirs()
     val tmp = File(file.parentFile, file.name + ".tmp")
-    tmp.writeText(json.encodeToString(HomeLayout.serializer(), layout))
+    tmp.writeText(encodeLayout(layout))
     if (!tmp.renameTo(file)) { file.writeText(tmp.readText()); tmp.delete() }
   }
 }

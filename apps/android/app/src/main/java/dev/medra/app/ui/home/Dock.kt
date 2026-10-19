@@ -50,6 +50,8 @@ fun Dock(
   onOpen: (AppEntry) -> Unit = {},
   onMenu: (AppEntry, Rect) -> Unit = { _, _ -> },
   onAllApps: (() -> Unit)? = null,
+  /** The home's look: the dock's icons take the same style as the pages'. */
+  look: HomeLook = HomeLook(),
 ) {
   val extra = if (onAllApps != null) 1 else 0
   val size = settings.iconSizeDp.dp
@@ -74,7 +76,7 @@ fun Dock(
           )
           .semantics { contentDescription = app.label }
           .padding(4.dp),
-      ) { AppIconImage(app, Modifier, size) }
+      ) { AppIconImage(app, Modifier, size, look.iconStyle, look.tint) }
     } else {
       AllAppsButton(Modifier.padding(vertical = 8.dp).padding(4.dp), size, onAllApps!!)
     }

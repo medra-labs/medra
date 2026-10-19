@@ -62,25 +62,54 @@ class HomeViewModelTest {
   fun keepsWhatThePersonDidAndFollowsWhatIsInstalled() = runTest {
     val repo = Fake((1..6).map { AppEntry("App $it", "p$it") })
     val store = Memory()
-    val settings = HomeSettings(appColumns = 2, pageRows = 2, dockSize = 1)
-    val vm = HomeViewModel(repo, settings, store, io = kotlinx.coroutines.Dispatchers.Main, ownScope = backgroundScope)
+    val settings = HomeSettings(appColumns = 2, pageRows = 2, dockSize = 1, firstPage = emptyList())
+    val vm = HomeViewModel(repo, settings, store, io = kotlinx.coroutines.Dispatchers.Main, ownScope = backgroundScope, newKey = { "k" })
     fun ready() = vm.uiState.value as HomeUiState.Ready
     vm.uiState.first { it is HomeUiState.Ready }
     assertEquals(listOf("p1"), ready().home.layout.dock)
-    vm.move("p2", 1, 0)
+    vm.moveTo("p2", 1, 0, 1)
     testScheduler.runCurrent()
     assertEquals(store.layout, ready().home.layout)
-    assertEquals(listOf("p2", "p6"), ready().home.layout.pages[1].map { it.id })
+    assertEquals(listOf("p6", "p2"), ready().home.layout.pages[1].items.map { it.id })
+    // A folder and a new look are kept like any other change.
+    vm.merge("p4", "p3")
+    vm.setLook(HomeLook(iconStyle = IconStyle.Clear, labels = false))
+    testScheduler.runCurrent()
+    assertEquals(listOf("p3", "p4"), (store.layout!!.find("folder:k")!!.item as HomeItem.Folder).apps.map { it.id })
+    assertEquals(IconStyle.Clear, store.layout!!.look.iconStyle)
     vm.removeFromHome("p5")
     repo.list = repo.list.filter { it.packageName != "p3" } + AppEntry("Zed", "p9")
     vm.refresh()
     testScheduler.runCurrent()
-    val ids = ready().home.layout.pages.flatten().map { it.id }
+    val ids = ready().home.layout.allItems().map { it.id }
     assertTrue("p3" !in ids && "p5" !in ids)
     assertTrue("p9" in ids)
     // A new run of the home reads what was kept.
     val again = HomeViewModel(repo, settings, store, io = kotlinx.coroutines.Dispatchers.Main, ownScope = backgroundScope)
     again.uiState.first { it is HomeUiState.Ready }
     assertEquals(store.layout, (again.uiState.value as HomeUiState.Ready).home.layout)
+  }
+
+  @Test
+  fun theBlocksGetTheAgentsAndTheLatestConversations() = runTest {
+    val agent = dev.medra.app.data.Agent("coach", "Coach", "dumbbell", "Trains with you", working = true)
+    val talks = (1..5).map { dev.medra.app.data.Conversation("c$it", "Talk $it", it.toLong(), "Coach", "dumbbell", listOf(dev.medra.app.data.StoredTurn("hello number $it how are you", "hi"))) }
+    val vm = HomeViewModel(apps, io = kotlinx.coroutines.Dispatchers.Main, ownScope = backgroundScope, agents = { listOf(agent) }, conversations = { talks })
+    testScheduler.runCurrent()
+    assertEquals(listOf(agent), vm.feed.value.agents)
+    assertEquals(listOf("c1", "c2", "c3"), vm.feed.value.recent.map { it.id })
+    assertEquals("hello number 1 how are…", firstWords(talks[0], 5))
+  }
+
+  @Test
+  fun aBlockTakenOffComesBackAtItsSize() = runTest {
+    val vm = HomeViewModel(apps, ownScope = backgroundScope, io = kotlinx.coroutines.Dispatchers.Main)
+    vm.uiState.first { it is HomeUiState.Ready }
+    fun layout() = (vm.uiState.value as HomeUiState.Ready).home.layout
+    vm.removeFromHome(blockHomeId(BlockKind.DayCard))
+    assertTrue(BlockKind.DayCard !in layout().blocks())
+    vm.addBlock(BlockKind.DayCard)
+    val back = layout().find(blockHomeId(BlockKind.DayCard))!!
+    assertEquals(4 to 2, back.width to back.height)
   }
 }

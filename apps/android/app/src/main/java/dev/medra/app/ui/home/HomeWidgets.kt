@@ -2,13 +2,9 @@ package dev.medra.app.ui.home
 
 import android.appwidget.AppWidgetProviderInfo
 import android.view.ViewGroup
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,125 +12,117 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import dev.medra.app.R
-import dev.medra.app.data.AppEntry
-import dev.medra.app.ui.motion.LocalMotion
-import dev.medra.app.ui.motion.MedraEase
 import dev.medra.app.ui.motion.pressTone
-import dev.medra.app.ui.motion.tweenOrSnap
 import dev.medra.app.ui.render.lucide
 import dev.medra.app.widgets.MedraWidgetHost
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** What a page of the home draws: an icon (an installed app or a Medra app) or a widget it hosts. */
-sealed interface PageThing {
-  val id: String
-  val item: HomeItem
-
-  data class Icon(val app: AppEntry) : PageThing {
-    override val id: String get() = app.packageName
-    override val item: HomeItem get() = HomeItem.App(app.packageName)
-  }
-
-  data class Hosted(val widget: HomeItem.Widget) : PageThing {
-    override val id: String get() = widget.id
-    override val item: HomeItem get() = widget
-  }
-}
-
-/** One line of the edit mode's Add menu that puts a widget on the home. */
+/** One line of the edit mode's Add sheet that puts a widget on the home. */
 class WidgetOffer(val label: String, val icon: String, val onPick: () -> Unit)
 
 /**
- * A widget on a page of the home, drawn by the system's host view at its places. Outside editing it is the widget's own:
- * taps reach it, and touching and holding it edits the home. While editing, a tap chooses it, and it sits on a tone like
- * a chosen icon.
+ * Watches the touches on a widget before the widget does, and takes none of them, so the widget still gets its taps: a
+ * finger that stays put for the long-press time is a hold. One that moves (a page swipe, the drawer pulled up) or lifts first is not.
+ */
+internal fun Modifier.holdWatch(enabled: Boolean, onHeld: () -> Unit): Modifier = pointerInput(enabled) {
+  if (!enabled) return@pointerInput
+  awaitEachGesture {
+    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+    val slop = viewConfiguration.touchSlop
+    val ended = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+      while (true) {
+        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+        if (!change.pressed || change.isConsumed || (change.position - down.position).getDistance() > slop) break
+      }
+      true
+    }
+    if (ended == null) {
+      onHeld()
+      // Held, the touch is the home's now: the rest of it is taken, so the widget is told it was cancelled and does not
+      // take the lift as a tap (which would open its app under the menu).
+      while (true) {
+        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+        change.consume()
+        if (!change.pressed) break
+      }
+    }
+  }
+}
+
+/** A widget drawn by the system's host view, told the room it has ([width] by [height]) so it lays itself out for it. */
+@Composable
+internal fun HostedWidgetView(widget: HomeItem.Widget, width: Dp, height: Dp, modifier: Modifier = Modifier) {
+  val context = LocalContext.current
+  val view = remember(widget.widgetId) { MedraWidgetHost.createView(context, widget.widgetId) }
+  if (view == null) {
+    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(24.dp)))
+    return
+  }
+  val wDp = width.value
+  val hDp = height.value
+  AndroidView(
+    factory = { (view.parent as? ViewGroup)?.removeView(view); view },
+    modifier = modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)),
+    update = { MedraWidgetHost.size(it, wDp, hDp) },
+  )
+}
+
+/**
+ * Several widgets in one place. A swipe up or down shows the next one, and dots at the side say which; with rotate on, the
+ * one shown follows the hour of the day. [onShown] keeps the one the person swiped to.
  */
 @Composable
-internal fun HostedWidgetCell(
-  widget: HomeItem.Widget,
-  cell: Cell,
-  cellW: Dp,
-  rowH: Dp,
-  editing: Boolean,
-  selected: Boolean,
-  reflowMillis: Int,
-  onSelect: () -> Unit,
-  onHeld: () -> Unit,
-) {
-  val context = LocalContext.current
-  val density = LocalDensity.current
-  val motion = LocalMotion.current
-  val target = with(density) { IntOffset((cellW * cell.col).roundToPx(), (rowH * cell.row).roundToPx()) }
-  val offset by animateIntOffsetAsState(target, motion.tweenOrSnap(reflowMillis, easing = MedraEase), label = "widget slot")
-  val width = cellW * cell.width
-  val height = rowH * cell.height
-  val tone = MaterialTheme.colorScheme.onSurface
-  val toneAlpha by animateFloatAsState(if (selected) 0.12f else if (editing) 0.05f else 0f, motion.tweenOrSnap(motion.pressMillis, easing = MedraEase), label = "widget tone")
-  val view = remember(widget.widgetId) { MedraWidgetHost.createView(context, widget.widgetId) }
-  val label = stringResource(R.string.widget_label)
-  Box(
-    Modifier.offset { offset }.size(width, height).padding(4.dp)
-      .drawBehind { if (toneAlpha > 0f) drawRoundRect(tone.copy(alpha = toneAlpha), cornerRadius = CornerRadius(24.dp.toPx())) }
-      // Looks at the touches before the widget does and takes none of them, so the widget still gets its taps.
-      .pointerInput(editing) {
-        if (editing) return@pointerInput
-        // A hold is a finger that stays: one that moves (a page swipe, the drawer pulled up) or lifts first is not one.
-        awaitEachGesture {
-          val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-          val slop = viewConfiguration.touchSlop
-          val ended = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-            while (true) {
-              val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
-              if (!change.pressed || change.isConsumed || (change.position - down.position).getDistance() > slop) break
-            }
-            true
-          }
-          if (ended == null) onHeld()
-        }
-      },
-  ) {
-    if (view == null) {
-      Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(24.dp)))
-    } else {
-      val wDp = width.value - 8f
-      val hDp = height.value - 8f
-      AndroidView(
-        factory = { (view.parent as? ViewGroup)?.removeView(view); view },
-        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)),
-        update = { MedraWidgetHost.size(it, wDp, hDp) },
-      )
+internal fun StackView(stack: HomeItem.Stack, width: Dp, height: Dp, hour: Int, onShown: (Int) -> Unit) {
+  val count = stack.widgets.size.coerceAtLeast(1)
+  val start = stack.shown(hour)
+  val state = rememberPagerState(initialPage = start) { count }
+  val shown by rememberUpdatedState(onShown)
+  LaunchedEffect(stack.key, stack.rotate, hour) { if (stack.rotate && state.currentPage != start) state.scrollToPage(start) }
+  LaunchedEffect(state) { snapshotFlow { state.settledPage }.distinctUntilChanged().drop(1).collect { shown(it) } }
+  val colors = MaterialTheme.colorScheme
+  Box(Modifier.fillMaxSize()) {
+    VerticalPager(state, Modifier.fillMaxSize(), key = { stack.widgets.getOrNull(it)?.widgetId ?: it }) { i ->
+      stack.widgets.getOrNull(i)?.let { HostedWidgetView(it, width - 14.dp, height) }
     }
-    if (editing) Box(Modifier.fillMaxSize().clickable(onClick = onSelect).semantics { contentDescription = label })
+    Column(Modifier.align(Alignment.CenterEnd).padding(end = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      repeat(count) { i ->
+        Box(Modifier.size(5.dp).graphicsLayer { alpha = if (i == state.currentPage) 0.9f else 0.3f }.background(colors.onSurfaceVariant, CircleShape))
+      }
+    }
   }
 }
 

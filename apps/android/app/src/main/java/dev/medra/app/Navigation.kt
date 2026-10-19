@@ -117,6 +117,19 @@ import dev.medra.app.data.MedraAppsClient
 import dev.medra.app.settings.WidgetSettings
 import dev.medra.app.ui.home.OtherWidgetsDialog
 import dev.medra.app.ui.home.WidgetOffer
+import dev.medra.app.data.AgentsClient
+import dev.medra.app.data.ConversationStore
+import dev.medra.app.ui.home.BlockActions
+import dev.medra.app.ui.home.HomeItem
+import dev.medra.app.ui.home.HomeWallpaper
+import dev.medra.app.ui.home.MedraSettingsScreen
+import dev.medra.app.ui.home.Wallpaper
+import dev.medra.app.ui.home.keepWallpaper
+import dev.medra.app.widgets.AskWidgetReceiver
+import dev.medra.app.widgets.DayWidgetReceiver
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import dev.medra.app.widgets.LaunchRequest
 import dev.medra.app.widgets.MedraAppWidgetReceiver
 import dev.medra.app.widgets.MedraWidgetHost
@@ -231,10 +244,19 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   LaunchedEffect(open) { if (open != null) backStack.add(open) }
 
   val appsClient = remember { MedraAppsClient() }
-  val homeModel: HomeViewModel = viewModel { HomeViewModel(PackageManagerApps(context.applicationContext), store = JsonHomeStore(context.applicationContext), minis = { appsClient.list() }, widgets = MedraWidgetHost, recovered = Connection.shared().recovered) }
+  val homeModel: HomeViewModel = viewModel {
+    val app = context.applicationContext
+    val agentsClient = AgentsClient()
+    val conversations = ConversationStore(app)
+    HomeViewModel(
+      PackageManagerApps(app), store = JsonHomeStore(app), minis = { appsClient.list() }, widgets = MedraWidgetHost, recovered = Connection.shared().recovered,
+      agents = { agentsClient.list() }, conversations = { conversations.all() },
+    )
+  }
   val state by homeModel.uiState.collectAsStateWithLifecycle()
   val editing by homeModel.editing.collectAsStateWithLifecycle()
   val selected by homeModel.selected.collectAsStateWithLifecycle()
+  val feed by homeModel.feed.collectAsStateWithLifecycle()
   val homeSettings = homeModel.settings
   val barSettings = homeSettings.bar
   // The day card loads on its own, apart from the apps and the dock: nothing on the home waits for it.
@@ -275,17 +297,41 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   }
   // Widgets go on Medra's own home through the system's host: the first time, the system asks the person to allow it.
   val widgetSettings = homeSettings.widgets
+  // The page a widget picked in the Add sheet goes to first; one added from elsewhere goes to the first page with room.
+  var widgetPage by remember { mutableIntStateOf(0) }
   val widgetPlacer = rememberWidgetPlacer(
-    onPlaced = { item -> homeModel.addWidget(item); openApp = null; toasts.show(context.getString(R.string.widget_placed)) },
+    onPlaced = { item ->
+      homeModel.addWidget(item, widgetPage)
+      widgetPage = 0
+      openApp = null
+      while (backStack.pop()) Unit
+      toasts.show(context.getString(R.string.widget_placed))
+    },
     onFailed = { toasts.show(context.getString(R.string.widget_not_placed)) },
   )
   var otherWidgets by rememberSaveable { mutableStateOf(false) }
-  /** An app's widget: on Medra's home when Medra is the home screen, otherwise the launcher is asked to pin it. */
-  val addAppWidget: (MedraApp) -> Unit = { app ->
-    when {
-      WidgetPin.medraIsHome(context) -> widgetPlacer.place(WidgetAsk(MedraWidgets.app(context), widgetSettings.appSpan, app.id))
-      WidgetPin.request(context, MedraAppWidgetReceiver::class.java, app.id) -> toasts.show(context.getString(R.string.widget_pin_asked))
-      else -> toasts.show(context.getString(R.string.widget_pin_unsupported))
+  /** An app's widget always goes on Medra's own home, where it can be moved and resized like anything else. */
+  val addAppWidget: (MedraApp) -> Unit = { app -> widgetPage = 0; widgetPlacer.place(WidgetAsk(MedraWidgets.app(context), widgetSettings.appSpan, app.id)) }
+  /** The second way, from a widget's menu: ask the phone's launcher to pin one of Medra's widgets there too. */
+  val pinToLauncher: (HomeItem.Widget) -> Unit = { w ->
+    val cls = when (w.provider.substringAfter('/').substringAfterLast('.')) {
+      AskWidgetReceiver::class.java.simpleName -> AskWidgetReceiver::class.java
+      DayWidgetReceiver::class.java.simpleName -> DayWidgetReceiver::class.java
+      else -> MedraAppWidgetReceiver::class.java
+    }
+    if (WidgetPin.request(context, cls, w.app)) toasts.show(context.getString(R.string.widget_pin_asked))
+    else toasts.show(context.getString(R.string.widget_pin_unsupported))
+  }
+  // The wallpaper's photo is picked with the system's photo picker, which needs no permission, and copied into Medra.
+  val scope = rememberCoroutineScope()
+  val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+    if (uri == null) return@rememberLauncherForActivityResult
+    scope.launch {
+      val look = (homeModel.uiState.value as? HomeUiState.Ready)?.home?.layout?.look ?: return@launch
+      val dm = context.resources.displayMetrics
+      val path = keepWallpaper(context, uri, maxOf(dm.widthPixels, dm.heightPixels), look.photo)
+      if (path != null) homeModel.setLook(look.copy(wallpaper = Wallpaper.Photo, photo = path))
+      else toasts.show(context.getString(R.string.wallpaper_not_read))
     }
   }
   // What an app's page changed reaches the home: a deleted app leaves it, a paused one dims there.
@@ -371,22 +417,44 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       }),
     )
   }
-  val actions = remember(homeModel, context) {
+  val medraIsHome = remember(context) { WidgetPin.medraIsHome(context) }
+  val actions = remember(homeModel, context, medraIsHome) {
     HomeActions(
       onOpen = { entry -> entry.mini?.let { openAppFrom(it.app) } ?: context.open(entry) },
       onEditing = homeModel::setEditing,
       onSelect = homeModel::select,
-      onMove = homeModel::move,
-      onShift = homeModel::shift,
+      onMoveTo = homeModel::moveTo,
+      onNudge = homeModel::nudge,
+      onResize = homeModel::resize,
+      onMerge = homeModel::merge,
       onRemove = homeModel::removeFromHome,
-      onToDock = homeModel::toDock,
-      onFromDock = homeModel::fromDock,
-      onInfo = { context.showInfo(it) },
-      onUninstall = { uninstall(it) },
+      onTakeOutOfFolder = homeModel::takeOutOfFolder,
+      onTakeOutOfStack = homeModel::takeOutOfStack,
+      onShowInStack = homeModel::showInStack,
+      onRotate = homeModel::setRotate,
+      onRenameFolder = homeModel::renameFolder,
+      onAddBlock = homeModel::addBlock,
       onAddMini = homeModel::addMiniApp,
-      onMenu = { app, anchor -> showMenu(app, anchor, MenuPlace.Page) },
+      onAddApp = homeModel::addToHome,
+      onAddingOn = { widgetPage = it },
+      onLook = homeModel::setLook,
+      onPickPhoto = { runCatching { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
+      onSettings = { backStack.add(MedraSettings) },
+      onAppMenu = { app, anchor -> showMenu(app, anchor, MenuPlace.Page) },
+      // When Medra is the phone's launcher, there is no other home screen to pin to.
+      onPinToLauncher = if (medraIsHome) null else pinToLauncher,
+      blocks = BlockActions(
+        onAsk = { askOrigin.armed = true; backStack.add(Chat()) },
+        onAgents = { backStack.add(Agents) },
+        onAgent = { backStack.add(Chat(agent = it)) },
+        onConversations = { backStack.add(Conversations) },
+        onConversation = { backStack.add(Chat(it)) },
+        onOpen = { entry -> entry.mini?.let { openAppFrom(it.app) } },
+      ),
     )
   }
+  // Back on the home from a conversation or Agents & apps, the blocks read their agents and conversations again.
+  LaunchedEffect(backStack.size) { if (backStack.size == 1) homeModel.refreshFeed() }
   val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
   val canGoBack = backStack.size > 1 || drawer.isOpen || editing || openApp != null || menus.current != null
 
@@ -407,6 +475,10 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
     // The surface's box passes its full size down as a minimum: the line takes only its own height.
     modifier = Modifier.zIndex(1f).wrapContentHeight(Alignment.Top).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).onSizeChanged { lineHeight = it.height },
   )
+  // The home's wallpaper is behind everything, the dock and the bar too, while the home is in front; it fades as a screen covers it.
+  val onHome = backStack.lastOrNull() is Home && openApp == null
+  val wallpaperShown by animateFloatAsState(if (onHome) 1f else 0f, motion.tweenOrSnap(if (onHome) look.pageInMillis else look.pageOutMillis), label = "wallpaper")
+  if (wallpaperShown > 0f) HomeWallpaper(homeLayout.layout.look, Modifier.fillMaxSize().graphicsLayer { alpha = wallpaperShown })
   Box(Modifier.fillMaxSize().padding(top = with(density) { lineHeight.toDp() })) {
     // The dock and the screens above it are laid out together, in one measure pass: the screens get what the dock leaves, so a
     // dock that is still folding out never leaves them a stale height (a row of the grid under the dock, drawn over its apps).
@@ -424,6 +496,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
             dockApps, open = dockOpen, fold = fold, settings = homeSettings, editing = editing, wobble = wobble,
             onOpen = { context.open(it) }, onMenu = { app, anchor -> showMenu(app, anchor, MenuPlace.Dock) },
             onAllApps = if (dockHasAllApps) openDrawer else null,
+            look = homeLayout.layout.look,
           )
           Box(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing))
         }
@@ -454,15 +527,23 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
               entry<Home>(metadata = mapOf(TravelMetadata to TravelHome)) {
                 HomeScreen(
                   model = homeLayout, editing = editing, selected = selected, settings = homeSettings, actions = actions, revealPage = homeModel.revealPage, wobble = wobble,
-                  onAsk = { askOrigin.armed = true; backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) }, onAgents = { backStack.add(Agents) }, onScenarios = { backStack.add(Scenarios) }, onServer = { backStack.add(Connect()) },
-                  modifier = Modifier.safeDrawingPadding(), minis = ready?.minis.orEmpty(), drawer = drawer,
+                  modifier = Modifier.safeDrawingPadding(), feed = feed, minis = ready?.minis.orEmpty(), installed = ready?.apps.orEmpty(), drawer = drawer,
                   widgetOffers = widgetOffers(context, widgetSettings, ready?.minis.orEmpty(), place = widgetPlacer::place, others = { otherWidgets = true }),
-                  dayCardPlace = dayCardSettings.place, dayCard = { each ->
-                  val ask = stringResource(R.string.day_card_ask_message)
-                  DayCardSection(dayCard, dayCardSettings, onRefresh = dayCardModel::refresh, onAsk = { dayCardModel.say(ask) }, onSay = { dayCardModel.say(it) }, onPress = dayCardModel::press, onArrived = dayCardModel::arrived, modifier = each)
-                })
+                  customizeRequests = homeModel.customizeRequests,
+                  dayCard = { each ->
+                    val ask = stringResource(R.string.day_card_ask_message)
+                    DayCardSection(dayCard, dayCardSettings, onRefresh = dayCardModel::refresh, onAsk = { dayCardModel.say(ask) }, onSay = { dayCardModel.say(it) }, onPress = dayCardModel::press, onArrived = dayCardModel::arrived, modifier = each)
+                  },
+                )
               }
               entry<Agents> { AgentsScreen(onTalk = { backStack.add(Chat(agent = it)) }, modifier = Modifier.safeDrawingPadding()) }
+              entry<MedraSettings> {
+                MedraSettingsScreen(
+                  onBack = { backStack.pop() }, onServer = { backStack.add(Connect()) }, onScenarios = { backStack.add(Scenarios) },
+                  onCustomize = { while (backStack.pop()) Unit; homeModel.openCustomize() },
+                  modifier = Modifier.safeDrawingPadding(),
+                )
+              }
               entry<Connect> { key -> PairScreen(onDone = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), url = key.url, code = key.code) }
               entry<Scenarios> { ScenarioListScreen(onOpen = { backStack.add(Player(it)) }, modifier = Modifier.safeDrawingPadding()) }
               // The window already resizes for the keyboard, so only the system bars are left out here.
@@ -486,6 +567,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
             onHome = goHome,
             onAllApps = openDrawer,
             modifier = Modifier.graphicsLayer { alpha = barFraction },
+            onConversations = { menus.dismiss(); drawer.close(); openApp = null; if (backStack.lastOrNull() !is Conversations) backStack.add(Conversations) },
+            onAgents = { menus.dismiss(); drawer.close(); openApp = null; if (backStack.lastOrNull() !is Agents) backStack.add(Agents) },
           )
         }
       },
