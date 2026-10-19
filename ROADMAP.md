@@ -9,7 +9,7 @@ Provisional. Each step should leave something that works on its own. Decisions a
 3. **Client.** Compose in the elastic-ui language. Done and growing:
    - A home that is a free grid like an iPhone's: apps, folders, widgets, stacks and Medra's blocks, edited in place, with a live Customize panel (light or dark, icon styles, shader wallpapers).
    - Conversations that keep every screen, app card and question, drawn again when reopened.
-   - Agents with avatars that show their state.
+   - Agents with avatars that show their state, drawn from the logo: a violet head with eyes and one light bubble for what each does, the same in every screen that shows an agent.
 4. **Server and first agent.** A Python harness of our own: an agent loop, tools with scoped permissions, memory as Markdown notes, a model behind an interface (DeepSeek today). Done:
    - Self-hosted by each person, paired with the phone, one connection, updates of the app from the server.
    - Turns run on the server like Claude Code; the phone watches the log, so leaving or losing the network loses nothing.
