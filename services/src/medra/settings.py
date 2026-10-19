@@ -176,6 +176,32 @@ class PromptTexts(Strict):
     )
     tool_failed: str = "{name} failed ({error}). Tell the person it did not work, and answer without it."
     server_error: str = "Something went wrong on the server. Try again in a moment."
+    steps_left: str = (
+        "You have {left} more tool steps in this job, then you must answer without tools. Use them to finish: "
+        "what is not saved or delivered by then is lost."
+    )
+    app_maker_failed: dict[str, str] = Field(
+        default_factory=lambda: {
+            "steps": "the builder used all its {steps} steps before it delivered the app",
+            "timeout": "the builder ran out of time ({seconds} s) before it delivered the app",
+            "error": "the builder failed on the server ({cause})",
+            "not_delivered": "the builder stopped without delivering the app",
+        },
+        description="What failed in a build, by reason, as the calling agent is told. {steps}, {seconds} and {cause} are filled in.",
+    )
+    app_maker_failed_tell: str = (
+        "Nothing was saved{kept}: {why}. The builder's report: {report}\n"
+        "Tell the person plainly in a sentence or two what failed, in everyday words and without the names of tools, and offer to try again. "
+        "Do not call make_app or change_app again unless they say yes, and do not say the app exists."
+    )
+    retry_status: dict[str, str] = Field(
+        default_factory=lambda: {"en": "The model did not answer, trying again", "es": "El modelo no respondió, lo intento otra vez"},
+        description="The quiet line the person sees when a call to the model failed in passing and is made again, by language code.",
+    )
+    repair_status: dict[str, str] = Field(
+        default_factory=lambda: {"en": "Fixing the screen", "es": "Corrigiendo la pantalla"},
+        description="The quiet line the person sees when the reader found faults in a screen and the model writes it again, by language code.",
+    )
     screen_marker: str = "[a screen was shown here]"
     edit: str = (
         "The person has acted on the screen above, and their message says what they chose. Do not write the screen again. "
@@ -316,6 +342,12 @@ class Settings(Strict):
     conversations_dir: Path = Field(default=ROOT / "data" / "conversations", description="Where the conversations whose turns run on the server are kept: one folder each, with its log of events.")
     run_approval_seconds: float = Field(default=86_400.0, gt=0, description="How long a turn running on the server waits for the person's answer to a question. The phone may be away, so it waits long; no answer in time counts as no.")
     run_ping_seconds: float = Field(default=15.0, gt=0, description="How often a client following a turn hears a ping while nothing else happens, so the connection stays open.")
+    steps_left_warning: int = Field(
+        default=0,
+        ge=0,
+        description="When this many tool rounds are left in a turn, the model is told so once (prompts.steps_left). 0 never tells it. "
+        "The app builder has its own (app_maker_steps_warning).",
+    )
     max_tool_rounds: int = Field(default=4, ge=0, description="How many times in one turn the model may ask for tools before it has to answer.")
     library_prompt: Path = ROOT / "packages/library/generated/prompt.txt"
     skills_dir: Path = Field(default=ROOT / "services" / "skills", description="The skills agents can load, one folder each with a SKILL.md (see harness/skills.py).")
@@ -351,6 +383,13 @@ class Settings(Strict):
     max_history_chars: int = Field(default=400_000, ge=0, description="The most text all earlier messages of a request may hold together.")
     max_concurrent_turns: int = Field(default=8, ge=0, description="How many turns may run at once. 0 means no limit. Over it, a request is refused with 429.")
     provider_timeout_seconds: float = Field(default=60.0, gt=0, description="How long a call to a model provider may wait for a reply before it fails.")
+    provider_retries: int = Field(
+        default=1,
+        ge=0,
+        description="How many more times one step of a turn calls the model after a failure that may pass (a broken stream, a timeout, a busy provider). "
+        "The provider's client already tries a request again before any text arrives; this covers a stream that breaks on the way.",
+    )
+    provider_retry_seconds: float = Field(default=2.0, ge=0, description="How long to wait before calling the model again after such a failure, times the number of the try.")
     tool_timeout_seconds: float = Field(default=10.0, gt=0, description="How long a tool that reaches the web may wait.")
     web_enabled: bool = Field(default=True, description="Whether the web and image search tools exist at all. An agent still needs them in its `tools`, and by default a call asks first.")
     web_provider: Literal["ddgs"] = Field(default="ddgs", description="The service the web and image search use.")
@@ -456,6 +495,11 @@ class Settings(Strict):
     app_maker_agent: Path = Field(default=ROOT / "services" / "agents" / "sub" / "app-maker.json", description="The app maker's manifest: its instructions, its tools and its autonomy. Sub-agents live apart from the agents a person can hire.")
     app_maker_model: str = Field(default="default", description="The model the app maker uses, by its name in `models`.")
     app_maker_max_steps: int = Field(default=30, ge=1, description="How many times the app maker may ask for tools in one job before it has to answer.")
+    app_maker_steps_warning: int = Field(
+        default=5,
+        ge=0,
+        description="When this many of its steps are left, the app builder is told so, so it delivers what works before they run out. 0 never tells it.",
+    )
     app_maker_timeout_seconds: float = Field(default=900.0, gt=0, description="How long one job of the app maker may take in all.")
     app_maker_look: bool = Field(default=True, description="Whether the app maker renders the app to pictures (light and dark, the screen at app_maker_width_dp and each widget size) and looks at them. Off, it checks the layout from the program alone.")
     app_maker_skill: str = Field(default="app-maker", description="The skill the app maker loads before it starts.")
@@ -565,6 +609,11 @@ class Settings(Strict):
         default_factory=lambda: ["app_made", "plan_approved"],
         description="The moments a generated title gives way to a better one: an app made in the conversation (its name) or a plan approved (its subject). A title the person gave is never replaced.",
     )
+    title_backfill: bool = Field(
+        default=True,
+        description="Whether the server names, once at startup, each conversation kept from before titles existed (one with no title.json), "
+        "with the same titler and fallback and the app or plan it already had; a title the person gave is never touched.",
+    )
     title_person_max_chars: int = Field(default=80, ge=1, description="The longest name the person may give a conversation.")
     conversations_list_max: int = Field(default=200, ge=1, description="How many conversations GET /conversations returns at most, the latest first.")
     app_release_notes_dir: Path = Field(default=ROOT / "data" / "app" / "notes", description="The pictures the release notes name (`whats_new.images`), served at GET /app/notes/<name>.")
@@ -583,3 +632,8 @@ def auth_token(settings: Settings) -> str | None:
 
 def secret(name: str) -> str | None:
     return os.environ.get(name) or dotenv_values(ROOT / ".env").get(name) or None
+
+
+def provider_secrets(settings: Settings) -> list[str]:
+    """The keys of the configured providers, so a cause kept in a log can mask them by value (providers/failures.py)."""
+    return [key for config in settings.providers.values() if (key := secret(config.api_key_env))]

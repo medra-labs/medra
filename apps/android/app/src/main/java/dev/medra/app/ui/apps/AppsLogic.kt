@@ -23,6 +23,18 @@ fun summaryLine(template: String, summary: JsonObject, settings: AppsSettings = 
   return parts.joinToString(settings.summarySeparators[template] ?: settings.summarySeparator)
 }
 
+/**
+ * What a row of the list says under the app's name: a live app its figure, or its template while it has none; any other
+ * app its template and its figures. A template named like the app (the water app called "Agua") is not said twice.
+ * Null when nothing is left to say.
+ */
+fun rowSubline(row: AppRow): String? {
+  val app = row.app
+  val template = app.templateName.trim().takeUnless { it.isEmpty() || it.equals(app.name.trim(), ignoreCase = true) }
+  val parts = if (app.live) listOf(row.line ?: template) else listOf(template, row.line)
+  return parts.filterNotNull().filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { null }
+}
+
 /** One app in the list of Agents & apps: the row the backend lists and, once its page was read, its line of figures. */
 data class AppRow(val app: MedraApp, val line: String? = null)
 

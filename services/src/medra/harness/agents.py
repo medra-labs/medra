@@ -11,7 +11,7 @@ from pathlib import Path
 
 from medra.harness.manifest import AgentManifest, AgentState, Effect, Runs, tool_meta
 from medra.settings import Settings
-from medra.tools.registry import ToolEntry
+from medra.tools.registry import ToolEntry, language_code
 
 TEMPLATES = Path(__file__).parents[3] / "agents"
 
@@ -64,8 +64,15 @@ class AgentBook:
         hired = self._hired().get(agent_id)
         return hired if hired and not self.ended(hired) else None
 
-    def listing(self) -> list[dict[str, object]]:
-        """Everything the person has, and what they could hire, with its state."""
+    def role(self, agent: AgentManifest, language: str | None = None) -> str:
+        """What the agent is, in [language] when its manifest says it there. A hire keeps a copy of the manifest from the
+        day it was hired, so the template's words stand in for a copy made before roles had languages."""
+        code = language_code(language)
+        template = self.templates.get(agent.id)
+        return agent.roles.get(code) or (template.roles.get(code) if template else None) or agent.role
+
+    def listing(self, language: str | None = None) -> list[dict[str, object]]:
+        """Everything the person has, and what they could hire, with its state, in [language] where it has words."""
         hired = {k: v for k, v in self._hired().items() if not self.ended(v)}
         rows: list[dict[str, object]] = []
         for agent in self.templates.values():
@@ -76,7 +83,7 @@ class AgentBook:
                     "id": shown.id,
                     "name": shown.name,
                     "icon": shown.icon,
-                    "role": shown.role,
+                    "role": self.role(shown, language),
                     "hired": mine is not None,
                     "core": self.is_core(shown.id),
                     "state": (mine.state if mine else AgentState.ACTIVE).value,
