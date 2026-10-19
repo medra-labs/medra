@@ -16,7 +16,7 @@
     <string name="speak">Speak</string>
     <string name="search">Search</string>
     <string name="clear">Clear</string>
-    <string name="no_answer">The assistant did not answer</string>
+    <string name="no_answer">Medra could not be reached. Away from home, turn on Tailscale.</string>
     <string name="back">Back</string>
     <string name="close">Close</string>
     <string name="stop">Stop</string>
