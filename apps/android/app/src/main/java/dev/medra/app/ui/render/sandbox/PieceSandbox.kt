@@ -139,6 +139,17 @@ fun PieceSandbox(p: Piece.Sandbox) {
     }
   }
   DisposableEffect(webView) { onDispose { webView.keepScreenOn = false; webView.destroy() } }
+  // A part that takes the screen owns the gestures that start on it, as a full-screen app does: without this the page
+  // around it took every vertical drag, and a part that scrolls inside itself (a feed of cards) could never move.
+  // Smaller parts leave the page's scroll alone, so a part that does not scroll never traps the page.
+  val ownsGestures = p.layout == SandboxLayout.Full
+  DisposableEffect(webView, ownsGestures) {
+    webView.setOnTouchListener { v, e ->
+      if (ownsGestures && e.actionMasked == android.view.MotionEvent.ACTION_DOWN) v.parent?.requestDisallowInterceptTouchEvent(true)
+      false
+    }
+    onDispose { webView.setOnTouchListener(null) }
+  }
   LaunchedEffect(webView, document) { webView.loadDataWithBaseURL(SandboxDocument.ORIGIN, document, "text/html", "utf-8", null) }
   // The data, the screen's variables or the theme changed: the part hears it as a change.
   LaunchedEffect(webView, ctx.toString(), version) { send(webView, BridgeProtocol.pushContext(ctx)) }
