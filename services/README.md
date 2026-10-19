@@ -400,8 +400,11 @@ prints (`tree` and `state` in its verdict). Renders are offline unless `app_make
 
 When the calling turn is a run, each role's work is a run inside it: its `status` events go into the conversation's log
 with their own `run` and `parent` set to the calling run, and a `work_end` event closes it (`{ok, role: "planner", shown,
-asked}` and `{ok, role: "builder", app, steps}`, where `steps` says the person asked to see each step). A client that does not
-know `parent` shows them as plain steps.
+asked}` and `{ok, role: "builder", app, steps, why}`, where `steps` says the person asked to see each step and `why` is
+`null` for an app delivered, or what stopped it: `steps`, `timeout`, `error` or `not_delivered`). A client that does not
+know `parent` shows them as plain steps. When `app_maker_steps_warning` steps are left the builder is told, so it delivers
+what works before they run out, and a build that delivers nothing tells the calling agent what failed
+(`prompts.app_maker_failed`) and to offer to try again rather than try again on its own.
 
 | Setting | Default |
 | --- | --- |
@@ -409,6 +412,7 @@ know `parent` shows them as plain steps.
 | `app_maker_agent` | `services/agents/sub/app-maker.json` |
 | `app_maker_model` | `default` |
 | `app_maker_max_steps` | `30` |
+| `app_maker_steps_warning` | `5` |
 | `app_maker_timeout_seconds` | `900` |
 | `app_maker_look` | `true` |
 | `app_maker_skill`, `app_maker_sector_guide` | `app-maker`, `references/sectors.md` |

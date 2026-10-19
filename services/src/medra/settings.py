@@ -149,6 +149,24 @@ class PromptTexts(Strict):
     )
     tool_failed: str = "{name} failed ({error}). Tell the person it did not work, and answer without it."
     server_error: str = "Something went wrong on the server. Try again in a moment."
+    steps_left: str = (
+        "You have {left} more tool steps in this job, then you must answer without tools. Use them to finish: "
+        "what is not saved or delivered by then is lost."
+    )
+    app_maker_failed: dict[str, str] = Field(
+        default_factory=lambda: {
+            "steps": "the builder used all its {steps} steps before it delivered the app",
+            "timeout": "the builder ran out of time ({seconds} s) before it delivered the app",
+            "error": "the builder failed on the server ({cause})",
+            "not_delivered": "the builder stopped without delivering the app",
+        },
+        description="What failed in a build, by reason, as the calling agent is told. {steps}, {seconds} and {cause} are filled in.",
+    )
+    app_maker_failed_tell: str = (
+        "Nothing was saved{kept}: {why}. The builder's report: {report}\n"
+        "Tell the person plainly in a sentence or two what failed, in everyday words and without the names of tools, and offer to try again. "
+        "Do not call make_app or change_app again unless they say yes, and do not say the app exists."
+    )
     retry_status: dict[str, str] = Field(
         default_factory=lambda: {"en": "The model did not answer, trying again", "es": "El modelo no respondió, lo intento otra vez"},
         description="The quiet line the person sees when a call to the model failed in passing and is made again, by language code.",
@@ -282,6 +300,12 @@ class Settings(Strict):
     conversations_dir: Path = Field(default=ROOT / "data" / "conversations", description="Where the conversations whose turns run on the server are kept: one folder each, with its log of events.")
     run_approval_seconds: float = Field(default=86_400.0, gt=0, description="How long a turn running on the server waits for the person's answer to a question. The phone may be away, so it waits long; no answer in time counts as no.")
     run_ping_seconds: float = Field(default=15.0, gt=0, description="How often a client following a turn hears a ping while nothing else happens, so the connection stays open.")
+    steps_left_warning: int = Field(
+        default=0,
+        ge=0,
+        description="When this many tool rounds are left in a turn, the model is told so once (prompts.steps_left). 0 never tells it. "
+        "The app builder has its own (app_maker_steps_warning).",
+    )
     max_tool_rounds: int = Field(default=4, ge=0, description="How many times in one turn the model may ask for tools before it has to answer.")
     library_prompt: Path = ROOT / "packages/library/generated/prompt.txt"
     skills_dir: Path = Field(default=ROOT / "services" / "skills", description="The skills agents can load, one folder each with a SKILL.md (see harness/skills.py).")
@@ -429,6 +453,11 @@ class Settings(Strict):
     app_maker_agent: Path = Field(default=ROOT / "services" / "agents" / "sub" / "app-maker.json", description="The app maker's manifest: its instructions, its tools and its autonomy. Sub-agents live apart from the agents a person can hire.")
     app_maker_model: str = Field(default="default", description="The model the app maker uses, by its name in `models`.")
     app_maker_max_steps: int = Field(default=30, ge=1, description="How many times the app maker may ask for tools in one job before it has to answer.")
+    app_maker_steps_warning: int = Field(
+        default=5,
+        ge=0,
+        description="When this many of its steps are left, the app builder is told so, so it delivers what works before they run out. 0 never tells it.",
+    )
     app_maker_timeout_seconds: float = Field(default=900.0, gt=0, description="How long one job of the app maker may take in all.")
     app_maker_look: bool = Field(default=True, description="Whether the app maker renders the app to pictures (light and dark, the screen at app_maker_width_dp and each widget size) and looks at them. Off, it checks the layout from the program alone.")
     app_maker_skill: str = Field(default="app-maker", description="The skill the app maker loads before it starts.")
