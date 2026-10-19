@@ -24,7 +24,11 @@ sealed interface AssistantEvent {
   /** The screen so far is discarded, and a corrected one follows. */
   data object Retry : AssistantEvent
   /** A line saying what the assistant is doing while it works, such as looking at the weather. */
-  data class Status(val text: String) : AssistantEvent
+  /**
+   * [nested] is a step of a sub-agent's run inside this turn (the app maker, which the agent handed a job to): the
+   * backend sets the event's `parent`, and the phone shows it under the step that started it.
+   */
+  data class Status(val text: String, val nested: Boolean = false) : AssistantEvent
   /**
    * The assistant wants to use something that needs the person's yes, and waits for it. [effect] (read, write or external)
    * and [undoable] say what the call does to the world when the backend tells; a question that does not say asks once.
@@ -197,7 +201,7 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
       return when (o["type"]?.jsonPrimitive?.content) {
         "delta" -> AssistantEvent.Delta(text)
         "retry" -> AssistantEvent.Retry
-        "status" -> AssistantEvent.Status(text)
+        "status" -> AssistantEvent.Status(text, nested = o["parent"]?.jsonPrimitive?.contentOrNull != null)
         "ask" -> Json.parseToJsonElement(text).jsonObject.let { AssistantEvent.Ask(it.getValue("id").jsonPrimitive.content, it.getValue("title").jsonPrimitive.content, it.getValue("detail").jsonPrimitive.content, it["effect"]?.jsonPrimitive?.contentOrNull, it["undoable"]?.jsonPrimitive?.booleanOrNull) }
         "offer" -> MedraAppsClient.offer(text)?.let { AssistantEvent.Offer(it) }
         "app" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.takeIf { it["id"] != null }?.let {

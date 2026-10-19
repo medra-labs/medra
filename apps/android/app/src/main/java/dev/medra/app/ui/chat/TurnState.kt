@@ -32,7 +32,7 @@ internal fun StoredApp.app(): MedraApp = MedraApp(id, name, icon, template = "",
 internal fun turnAfter(turn: ChatTurn, event: AssistantEvent): ChatTurn = when (event) {
   is AssistantEvent.Delta -> turn.copy(text = turn.text + event.text)
   AssistantEvent.Retry -> turn.copy(text = "")
-  is AssistantEvent.Status -> turn.copy(status = event.text, asking = null, steps = stepsAfterStatus(turn.steps, event.text))
+  is AssistantEvent.Status -> turn.copy(status = event.text, asking = null, steps = if (event.nested) stepsAfterNested(turn.steps, event.text) else stepsAfterStatus(turn.steps, event.text))
   // The backend asks between two calls, so what ran before the question is over, and nothing runs while it waits.
   is AssistantEvent.Ask -> turn.copy(asking = event, status = null, steps = stepsSettled(turn.steps))
   is AssistantEvent.Offer -> turn.copy(offers = offersWith(turn.offers, chatOffer(event.offer)))

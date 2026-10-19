@@ -5,8 +5,11 @@ import dev.medra.app.data.MedraApp
 
 enum class StepState { Working, Done, Error }
 
-/** One thing the assistant did on the way to an answer, as the backend's status lines tell it. */
-data class ChatStep(val label: String, val state: StepState = StepState.Working)
+/**
+ * One thing the assistant did on the way to an answer, as the backend's status lines tell it. [children] are the steps of
+ * a sub-agent the step handed work to (the app maker making an app), in the order they ran.
+ */
+data class ChatStep(val label: String, val state: StepState = StepState.Working, val children: List<ChatStep> = emptyList())
 
 /**
  * The steps after a status line arrives. The backend only says what it is doing now, so a new line means the one
@@ -15,12 +18,25 @@ data class ChatStep(val label: String, val state: StepState = StepState.Working)
 internal fun stepsAfterStatus(steps: List<ChatStep>, text: String): List<ChatStep> {
   if (text.isBlank()) return steps
   if (steps.lastOrNull()?.let { it.label == text && it.state == StepState.Working } == true) return steps
-  return steps.map { if (it.state == StepState.Working) it.copy(state = StepState.Done) else it } + ChatStep(text)
+  return stepsSettled(steps) + ChatStep(text)
 }
 
-/** The steps once the turn stops working: the one running is done, or failed when the turn did. */
+/**
+ * The steps after a sub-agent's status line arrives: it goes under the step that is running (the call that handed the
+ * work over), which keeps running; with no step running it starts one of its own.
+ */
+internal fun stepsAfterNested(steps: List<ChatStep>, text: String): List<ChatStep> {
+  val last = steps.lastOrNull()
+  if (text.isBlank()) return steps
+  if (last == null || last.state != StepState.Working) return stepsAfterStatus(steps, text)
+  return steps.dropLast(1) + last.copy(children = stepsAfterStatus(last.children, text))
+}
+
+/** The steps once the turn stops working: the one running is done, or failed when the turn did, and so are its own. */
 internal fun stepsSettled(steps: List<ChatStep>, failed: Boolean = false): List<ChatStep> =
-  steps.map { if (it.state == StepState.Working) it.copy(state = if (failed) StepState.Error else StepState.Done) else it }
+  steps.map {
+    if (it.state == StepState.Working) it.copy(state = if (failed) StepState.Error else StepState.Done, children = stepsSettled(it.children, failed)) else it
+  }
 
 /** The steps that are over: they sit in the compartment, and the one still running is the shimmering line. */
 internal fun finishedSteps(steps: List<ChatStep>): List<ChatStep> = steps.filter { it.state != StepState.Working }
