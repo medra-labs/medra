@@ -194,6 +194,7 @@
 - Connector tools in the same registry. Every tool says where it comes from (`source`), so tools from an MCP connector could join the list under the same grants. Whether and how is Jose's call.
 - Templates still to make: reading (pages per session, a book's progress), a simple expense log, a shopping list with tiles. Today a tracker, a checklist or an app's own screen covers them.
 
+
 ## Later
 
 - Real app blocking: no Play Store (F-Droid or Aurora), DNS filtering, device owner set over ADB.

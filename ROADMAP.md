@@ -1,30 +1,48 @@
 # Roadmap
 
-Provisional. Nothing is scheduled. Each step should leave something that works on its own.
+Provisional. Each step should leave something that works on its own. Decisions and their reasons are in `docs/DECISIONS.md`; this file only says where each part stands. Last updated 2026-10-19.
 
-The order changed on 2026-10-17 (see `docs/DECISIONS.md`). From here: client polish and motion, then a small proactive slice, then connections and per-agent memory, then the router and a local model, and last the system making things. The list below keeps the original numbering.
+## Where it stands
 
-1. **Ideas and docs.** Vision, decisions, design language. Done. The launcher follows the web demo, and whether it is the home screen and whether it shows the apps are settings.
-2. **Shell.** A native Android app in Kotlin that can also act as the home screen, with the apps still reachable underneath. It runs in the emulator first, and on a real phone once there is one. A first version exists: it can be the home screen and shows the apps.
-3. **Client.** The interface in Compose, in the elastic-ui design language, with a home, a chat and cards that open in place. The catalogue of pieces is written down with test cases the backend shares. The Android client already draws every piece of the contract and plays all the scenarios, with the same files as the web demo.
-4. **First agent.** A general agent on a harness of our own in Python: a loop, tools for the agent such as web search and notes, and memory kept as Markdown notes. It talks to a model API at first. Conversations have a history, and each message shows the name and icon of the agent that wrote it.
-5. **Specialists.** A router and small specialist models, each for one job. An agent can start others, and agents can talk to each other, all in view of the person.
-6. **Proactive layer.** A small always-on watcher that wakes larger models when needed. Each step is optional.
-7. **The system makes things.** Skills, agents, mini-apps and adapters created from repeated habits, with suggest or act set per kind. It starts with what the person asks for in words, not with habits: an answer's screen can be saved as an app of their own (a name, an icon, its state kept) and sits in the home grid; the same screens then go on the home screen as widgets; only after that does the system suggest them from what the person repeats.
-8. **Deeper system access.** Only if the app with its home screen mode turns out not to be enough.
+1. **Ideas and docs.** Vision, decisions, design language, voice. Done.
+2. **Shell.** The Android app in Kotlin can be the home screen, keeps the installed apps reachable and replaces the system bar while it is in front. Done, used daily on a Samsung S21.
+3. **Client.** Compose in the elastic-ui language. Done and growing:
+   - A home that is a free grid like an iPhone's: apps, folders, widgets, stacks and Medra's blocks, edited in place, with a live Customize panel (light or dark, icon styles, shader wallpapers).
+   - Conversations that keep every screen, app card and question, drawn again when reopened.
+   - Agents with avatars that show their state.
+4. **Server and first agent.** A Python harness of our own: an agent loop, tools with scoped permissions, memory as Markdown notes, a model behind an interface (DeepSeek today). Done:
+   - Self-hosted by each person, paired with the phone, one connection, updates of the app from the server.
+   - Turns run on the server like Claude Code; the phone watches the log, so leaving or losing the network loses nothing.
+   - Tools, connectors and skills are separate, as in Claude Code; one network tool with permission per host.
+5. **Apps and widgets made by agents.** Done in a first form:
+   - Apps from templates or written from scratch, combining catalogue pieces with free-form parts in a locked-down WebView, with their own task in recents.
+   - Widgets on Medra's home and the phone's launcher; reminders as notifications.
+   - In progress: the skill "making apps and widgets" and widget templates per sector done by hand.
+   - Next: an app-maker agent with its own harness, to which other agents delegate. It writes the app, looks at a picture of it, tests it and fixes it before handing it over.
+   - After that: each app's data in its own store instead of a note, and agents inside apps.
+6. **Waking agents.** An agent can be woken in several ways.
+   - In progress: crons and server events, with a log of every wake and its reason, and a "while you were away" block on the home.
+   - Later: small specific models that wake an agent on a signal or keep watching (the watcher in `VISION.md`), first on the server, then on the phone for what should not leave it; signals from the phone (a notification, a place, charging) and from connectors.
+7. **Specialists and teams.** Hired agents with a term and autonomy exist. Later: the general agent as the one front door that hands work to specialists in a conversation everyone can see, and agents talking to each other.
+8. **The system makes things.** It starts with what the person asks for in words (apps, widgets, agents), which works today. Later: skills the agents learn from experience and keep on the person's server, reviewed now and then (unused ones archived, never deleted; the ones the person pins left alone); and offers from what the person repeats by hand.
+9. **Knowing the person.** Later, and on purpose: it is the hardest part. A model of the person that learns what to show and when, how it should look and how much it may do alone, always readable and editable. Until then the system knows only what the notes, the apps' data and the person's answers say.
+10. **Deeper system access.** Only if the home screen mode turns out not to be enough.
 
-## Along the way
+## In progress now
 
-Things that will come alongside the steps, without a fixed place in the order:
+- The skill "making apps and widgets" and widget templates per sector (small, medium, large; left-aligned, nothing cut).
+- Chat: a tapped choice shows it was chosen; a notification when a question waits; cards for notes, reminders and searches; tool titles in the person's language; "what's new" inside the app for each update.
+- Waking agents by crons and server events, and repairing tool calls that arrive broken.
 
-- **A real phone.** One to live with the app day to day, starting with one already at hand. A used Pixel only if a custom ROM gets tested. Each step can then be seen on a real device.
-- **Widgets.** Home screen widgets that show Medra's screens: the Ask bar, the day card, an agent at work, and later any app of the person's. Built with Jetpack Glance, which Android 16 and 17 move onto Remote Compose, so one description can render in the launcher. References: Nothing's Essential Apps and Playground (a prompt becomes a widget, with only location, calendar and contacts as permissions, shared through a small hub), Google's Create My Widget (Gemini builds a widget from a sentence), and Tasker for how far people take their own phones.
-- **Landing page.** Done, in English and Spanish: the question, what Medra is, the demo playing in a phone and where it stands. It reuses the demo and its scenarios, so the landing, the demo and later the app all show the same moments.
-- **Web demo.** A browser version with sample data, so anyone can try Medra without installing anything. The first version exists, with 21 scenarios and no model. Next come more scenarios from real cases and logs, and a place to host it.
-- **OpenUI.** Open an issue, and maybe contribute a Compose renderer, if the project is interested.
-- **Hero image or short clip for the README,** once something runs and there is something to show.
-- **Name and domain check** before any public launch.
-- **License,** decided when the repository opens.
-- **Spanish versions** of the public pages. The landing and the README have them.
+## Later, without a fixed place
 
-Open questions are tracked in `docs/DECISIONS.md`.
+- Connectors (MCP): calendar, mail, Home Assistant, the school portal, each turned on by the person.
+- A fallback model when the main one fails or misbehaves.
+- Backups of the server's data; apps that work without a connection; battery and smoothness measured on a real phone; TalkBack checked.
+- A first run for someone else: install the server, pair the phone, choose the model.
+- Each app as its own APK, then a place to share apps, and agents shared as recipes without the person's data.
+- Models in apps (`medra.model`) and small ML models as tools.
+- The web demo and the landing brought up to date with what the app does now.
+- License, name and domain check before any public launch.
+
+Open questions are in `docs/DECISIONS.md`.
