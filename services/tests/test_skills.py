@@ -2,6 +2,7 @@
 
 import pytest
 
+from medra.maker.agent import load_maker
 from medra.harness.loop import system_prompt
 from medra.harness.skills import front_matter, listing, load_skills
 from medra.server import load_agents
@@ -60,7 +61,7 @@ def test_the_listing_is_one_line_per_skill_the_agent_has(tmp_path):
 def test_an_agent_sees_its_skills_only_when_it_can_read_them(tmp_path):
     write_skill(tmp_path, "app-maker", "app-maker", "Making apps.", body="THE WHOLE GUIDE")
     settings = Settings(skills_dir=tmp_path)
-    general = load_agents()["general"]
+    general = load_maker(Settings())  # the app maker is the agent that has the skill
     prompt = system_prompt(general, settings)
     assert "- app-maker: Making apps." in prompt
     # The guide itself is not in the prompt: it is loaded when asked for.
@@ -85,8 +86,10 @@ async def test_skill_read_loads_the_guide_and_its_references_and_nothing_else(tm
     assert "There is no skill called nope" in await run({"name": "nope"})
 
 
-def test_skill_read_is_a_tool_of_the_registry_and_of_the_general_agent():
+def test_skill_read_is_a_tool_of_the_registry_and_the_app_maker_loads_the_skill():
     tools = build_tools(Settings())
     assert "skill_read" in tools
     general = load_agents()["general"]
-    assert "skill_read" in general.tools and "app-maker" in general.skills
+    assert not general.skills  # it hands app work to the app maker, which has the skill
+    maker = load_maker(Settings())
+    assert "skill_read" in maker.tools and "app-maker" in maker.skills

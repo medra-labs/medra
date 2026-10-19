@@ -18,8 +18,7 @@
     "make_app",
     "change_app",
     "app_data",
-    "net_fetch",
-    "skill_read"
+    "net_fetch"
   ],
   "autonomy": {
     "read": "allow",
@@ -40,7 +39,5 @@
       "permission": "allow"
     }
   ],
-  "skills": [
-    "app-maker"
-  ]
+  "skills": []
 }
