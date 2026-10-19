@@ -265,12 +265,54 @@ The `offer` event is a server-sent event shaped like `ask`: `{"type": "offer", "
 | `app_offers_remembered` | `200` |
 | `prompts.today` | the sentence that tells the model the date |
 
-## The app maker
+## Making an app: the planner and the builder
 
-The general agent does not make apps itself: it hands the job to the app maker, a sub-agent with its own tools
-(`src/medra/maker/`, docs/DECISIONS.md). `make_app` takes `{brief, language}` and `change_app` takes `{app, brief}`; both
-ask the person first, then run one job and return the app (its card, through the `app` event) with the maker's report, or
-a plain failure with nothing saved.
+The general agent does not make apps itself. It calls `make_app` (`{request, language}`) or `change_app` (`{app, request}`)
+with the person's request, and the pipeline in `src/medra/maker/agent.py` runs two roles in order, each its own agent with
+its own manifest, model, steps and limits (docs/DECISIONS.md):
+
+1. **The planner** (`agents/sub/app-planner.json`, `maker/planner.py`) reads what Medra knows (`apps_list`, the notes, the
+   last exchanges of the conversation), asks the person only what is theirs to decide with `ask_person`, and writes a
+   short plan with `plan_write`. It changes nothing. The plan is shown for approval when `app_plan` is `always`, or, with
+   `when_missing`, when the planner asked anything or lists something big it decided alone (`assumed`); otherwise it goes
+   straight to the builder. The plan card's answers are build, build and show each step, and keep planning (with a note),
+   which goes back to the planner; the person may edit the plan's text first.
+2. **The builder** (the app maker below) builds the approved plan, which it gets after the request. It never asks the
+   person: `ask_person` is not among its tools and refuses while it builds. A doubt that would change the app goes back
+   to the planner with `ask_planner` (at most `app_builder_max_doubts`), and the planner may ask.
+
+`app_plan = "never"` leaves the planner out. `make_app` and `change_app` are allowed for the general agent without a
+permission question: the person asked in words, and the planner's cards are where they decide.
+
+`ask_person` is a general tool any agent can be granted, shaped like Claude Code's AskUserQuestion: 1 to
+`ask_max_questions` questions, each with a `header` of at most `ask_header_chars`, the `question`, `ask_min_options` to
+`ask_max_options` options (`label`, `description`, and `preview` only when `ask_previews` is on), and `multiSelect`. The
+recommended option goes first, its label ending in the mark of `ask_recommended`; the card sends the label without it and
+`recommended: true`. A call out of shape goes back to the model before the person sees anything. The phone adds "Other"
+for the person's own words and "Make it your way", after which the planner may not ask again.
+
+A card waits as a permission question does (`harness/asking.py`): an `ask` event with a `kind` (`questions` or `plan`),
+`title` and `detail` (so the notification "Medra is asking you" says what it asks), and the card's own fields; the
+answer comes on `POST /approve` as `{id, answer}` (`{answers: [{header, chosen, other}], your_way}` or
+`{choice: build|build_steps|replan, plan, note}`) and goes into the log as `answered` with `{id, kind, allow, answer}`.
+It waits up to `run_approval_seconds`, across disconnects, and a turn no one follows (`/chat`) cannot ask: the model is told
+to decide with the recommended options. Inside a job the events carry `parent`, like the job's steps.
+
+| Setting | Default |
+| --- | --- |
+| `app_plan` | `when_missing` (`always`, `when_missing`, `never`) |
+| `app_plan_max_questions` | `4` in all, for one app |
+| `app_planner_agent`, `app_planner_model` | `services/agents/sub/app-planner.json`, `default` |
+| `app_planner_max_steps`, `app_planner_history_turns` | `10`, `6` |
+| `app_plan_max_chars` | `1500` |
+| `app_builder_max_doubts` | `2` |
+| `ask_max_questions`, `ask_min_options`, `ask_max_options` | `4`, `2`, `4` |
+| `ask_header_chars`, `ask_label_chars` | `12`, `40` |
+| `ask_previews` | `false` |
+| `ask_recommended` | `(Recommended)`, `(Recomendado)` by language |
+| `prompts.app_planner_*`, `prompts.ask_*`, `prompts.plan_*` | what each role and the tools tell the model |
+
+## The app maker (the builder)
 
 A job works on a scratch copy of its one app in `app_maker_dir/<job>/` (the app's file, its note and its live snapshot),
 read through an `AppBook` of its own, so nothing it tries reaches the person's data or another app. Its tools take no app:
@@ -299,8 +341,9 @@ That adds about 1 GB to the image on disk (279 MB compressed: 574 MB to 1.58 GB)
 error; catalogue pieces are drawn by `maker/pieces.py`, an approximation of the phone's pieces from the tree the reader
 prints (`tree` and `state` in its verdict). Renders are offline unless `app_maker_render_network` is on.
 
-When the calling turn is a run, the job is a run inside it: its `status` events go into the conversation's log with
-their own `run` and `parent` set to the calling run, and a `work_end` event (`{ok, app}`) closes it. A client that does not
+When the calling turn is a run, each role's work is a run inside it: its `status` events go into the conversation's log
+with their own `run` and `parent` set to the calling run, and a `work_end` event closes it (`{ok, role: "planner", shown,
+asked}` and `{ok, role: "builder", app, steps}`, where `steps` says the person asked to see each step). A client that does not
 know `parent` shows them as plain steps.
 
 | Setting | Default |
