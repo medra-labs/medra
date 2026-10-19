@@ -330,10 +330,11 @@ def create_app(
         return {"ok": True}
 
     @app.get("/agents", dependencies=[Depends(authorize)])
-    async def list_agents() -> list[dict[str, object]]:
-        """The agents the person has, and the ones they could hire, each with whether the person muted its notifications."""
+    async def list_agents(lang: str | None = None) -> list[dict[str, object]]:
+        """The agents the person has, and the ones they could hire, each with whether the person muted its notifications.
+        `lang` is the phone's language, for the words of each role."""
         muted = notices.muted_agents()
-        return [{**row, "muted": row["id"] in muted} for row in book.listing()]
+        return [{**row, "muted": row["id"] in muted} for row in book.listing(lang)]
 
     @app.post("/agents/hire", dependencies=[Depends(authorize)])
     async def hire(request: HireRequest) -> dict[str, object]:
@@ -366,12 +367,12 @@ def create_app(
         return {"ok": True}
 
     @app.get("/agents/{agent_id}", dependencies=[Depends(authorize)])
-    async def agent_card(agent_id: str) -> dict[str, str | None]:
+    async def agent_card(agent_id: str, lang: str | None = None) -> dict[str, str | None]:
         """What a client shows of an agent: its name, icon and role. Never its instructions."""
         agent = book.get(agent_id)
         if agent is None:
             raise HTTPException(404, f"no agent named {agent_id}")
-        return {"id": agent.id, "name": agent.name, "icon": agent.icon, "role": agent.role, "state": agent.state.value, "ends": agent.ends.isoformat() if agent.ends else None}
+        return {"id": agent.id, "name": agent.name, "icon": agent.icon, "role": book.role(agent, lang), "state": agent.state.value, "ends": agent.ends.isoformat() if agent.ends else None}
 
     def require_apps() -> None:
         if not settings.apps_enabled:
