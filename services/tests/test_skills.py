@@ -30,11 +30,16 @@ def test_the_app_maker_ships_with_its_references():
     body = maker.body()
     assert not body.startswith("---")
     # The rules the guide must carry, so an agent that reads it knows them.
-    for must in ("100dvh", "network:<host>", "360 dp", "Light and dark", "Spanish", "the best app of its sector"):
+    for must in ("100dvh", "network:<host>", "360 dp", "light and dark", "Spanish", "What the person asks for wins", "data-find", "Life", "not a skeleton"):
         assert must in body, must
     sectors = maker.read("references/sectors.md")
-    for sector in ("Hydration", "Meditation", "Habit", "Mood", "Workout", "Reading or a feed", "Weather", "Tracker", "Checklist", "Countdown"):
+    for sector in ("Hydration", "Meditation", "Habit", "Mood", "Workout", "Reading and collections", "Guides and references", "Learning and quizzes", "Weather", "Tracker", "Checklist", "Countdown"):
         assert f"## {sector}" in sectors, sector
+    # Layouts by kind of app, as inspiration and never as templates.
+    layouts = maker.read("references/layouts.md")
+    for kind in ("Tracker", "Guide and reference", "Learning and quiz", "Media and feed", "Timer and session", "Collection"):
+        assert f"## {kind}" in layouts, kind
+    assert "not templates" in layouts
 
 
 def test_a_folder_is_a_skill_only_with_its_own_name_and_a_description(tmp_path):

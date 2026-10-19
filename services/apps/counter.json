@@ -3,6 +3,7 @@
   "name": "Habit",
   "icon": "repeat",
   "description": "A habit to do on some days of the week: tap the ring to mark it done, the streak and best streak count only the days it is due, a month of done days, and a reminder.",
+  "fits": ["habit"],
   "view": "counter",
   "title": "{what}",
   "params": [

@@ -39,7 +39,7 @@ def water(book):
 # Every tool that changes something, and a search: what a call does and the card it leaves. A tool that writes and is
 # missing here fails the first test, so a new one gets its card.
 CASES = [
-    ("notes_add", None, {"name": "Compra", "text": "Leche"}, {"type": "card", "kind": "note", "name": "Compra", "line": "Leche", "made": True}),
+    ("notes_add", None, {"name": "Compra", "text": "Leche"}, {"type": "card", "kind": "note", "name": "Compra", "line": "Leche", "made": True, "added": "Leche", "at": 0}),
     ("app_make", None, {"template": "tracker", "params": {"what": "Peso", "unit": "kg"}, "language": "es"}, {"type": "app", "action": "made", "id": "peso"}),
     ("app_update", water, {"app": "Agua", "params": {"goal": 10}}, {"type": "app", "action": "changed", "id": "agua"}),
     ("app_data", water, {"app": "Agua", "action": "add", "values": {"value": 250}}, {"type": "app", "action": "logged", "id": "agua"}),
@@ -86,7 +86,7 @@ async def test_a_changed_note_shows_its_first_line_as_it_is_on_disk(tmp_path):
     (cfg.notes_dir / "Compra.md").write_text("# Compra\n\n- Pan\n")
     args = {"name": "Compra", "text": "- Leche"}
     shown = card_of("notes_add", args, await tools["notes_add"].run(args))
-    assert shown == {"type": "card", "kind": "note", "name": "Compra", "line": "Compra", "made": False}
+    assert shown == {"type": "card", "kind": "note", "name": "Compra", "line": "Compra", "made": False, "added": "Leche", "at": 3}
 
 
 @pytest.mark.anyio
