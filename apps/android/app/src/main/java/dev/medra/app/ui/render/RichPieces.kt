@@ -68,7 +68,9 @@ import dev.medra.app.ui.motion.LocalMotion
 import dev.medra.app.ui.motion.press
 import dev.medra.app.ui.render.rich.CarouselDots
 import dev.medra.app.ui.render.rich.LocalRichLook
-import dev.medra.app.ui.render.rich.MedraAvatar
+import dev.medra.app.ui.render.rich.PieceAvatar
+import dev.medra.app.ui.agents.LocalAvatarSettings
+import dev.medra.app.ui.agents.profileIsAgent
 import dev.medra.app.ui.render.rich.Picture
 import dev.medra.app.ui.render.rich.RevealImage
 import dev.medra.app.ui.render.rich.activeDot
@@ -243,7 +245,7 @@ fun PieceProfile(p: Piece.Profile) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
       if (p.back != null) lucide("arrow-left")?.let { Icon(it, stringResource(R.string.back), Modifier.size(48.dp).clip(CircleShape).pressTone(CircleShape) { go(p.back) }.padding(12.dp)) }
       val size = if (p.small == true) 32.dp else 40.dp
-      MedraAvatar(p.icon ?: "bot", p.name, size, working = p.status == Status.Working)
+      PieceAvatar(p.icon ?: "bot", p.name, size, agent = profileIsAgent(p.icon, LocalAvatarSettings.current), working = p.status == Status.Working, paused = p.status == Status.Paused)
       Column(Modifier.weight(1f)) {
         Text(p.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1)
         if (p.role.isNotBlank()) Meta(p.role)
@@ -286,7 +288,7 @@ fun PieceThreads(p: Piece.Threads) {
 fun ThreadRow(t: Thread, enabled: Boolean = true, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
   val colors = MaterialTheme.colorScheme
   Row(Modifier.fillMaxWidth().combinedClickable(enabled = enabled, onLongClick = onLongClick, onClick = onClick).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-    MedraAvatar(t.icon, t.agent, 48.dp, working = t.working == true, tone = colors.surface)
+    PieceAvatar(t.icon, t.agent, LocalAvatarSettings.current.rowDp.dp, agent = true, working = t.working == true)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         FadingText(AnnotatedString(t.title), MaterialTheme.typography.bodyLarge.copy(fontWeight = if (t.unread != null) FontWeight.SemiBold else FontWeight.Medium), Modifier.weight(1f))
@@ -316,7 +318,7 @@ fun PieceChat(p: Piece.Chat) {
       Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (!mine && (m.name != null || m.icon != null)) {
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            MedraAvatar(m.icon, m.name ?: "", 24.dp)
+            PieceAvatar(m.icon, m.name ?: "", LocalAvatarSettings.current.tagDp.dp, agent = m.agent == true)
             if (m.name != null) Meta(m.name, color = colors.onSurface)
           }
         }
