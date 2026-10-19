@@ -123,9 +123,9 @@ class ChatRunTest {
     return store to ViewModelProvider(store, factory)[ChatViewModel::class.java]
   }
 
-  /** The view model works on the main thread and the calls on other threads: let both run until [ok], for real time. */
+  /** The view model works on the main thread and the calls on other threads: let both run until [ok], for real time (up to 30 s: the first test of a run also warms Robolectric up). */
   private fun until(what: String, ok: () -> Boolean) {
-    repeat(500) {
+    repeat(1500) {
       shadowOf(Looper.getMainLooper()).idle()
       if (ok()) return
       Thread.sleep(20)
