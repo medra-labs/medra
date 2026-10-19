@@ -95,6 +95,28 @@ The demo is where these rules are tried first, and the Android app follows the s
 - **Motion.** The brand moves like the rest of the interface: a shape changes in place, with one curve and no bounce. A logo that animates by itself was tried on the landing and dropped, because it read as a gimmick.
 - **Explorations.** Ideas that were tried, kept or dropped live in `assets/identity/`, with the reason for each. Open `index.html` there to see them.
 
+## The home, made your own
+
+How Apple's iPhone home screen can be changed today (Apple Support, iPhone User Guide for iOS 18, 26 and 27: "Move apps and widgets", "Add, edit, and remove widgets", "Customize apps and widgets", "Organize your apps in folders", "Change the wallpaper"):
+
+- **Anywhere on the grid.** Apps and widgets go "anywhere on the Home Screen ... including the top, bottom, or side", so a page can have empty spaces. Each page has its own layout. Dragging to the right edge, and waiting a moment, moves an item to another page.
+- **Edit mode.** Touch and hold the background until the icons jiggle. iOS 18 and 26 put Edit at the top, with Add Widget and Customize under it; tapping the background or Done ends it.
+- **Widgets.** Sizes are small, medium, large and extra large, and not every app offers all of them. A held widget offers its sizes in its menu, and an app icon can turn into a widget the same way. A Smart Stack is several widgets in one place that you swipe through, with dots beside it; Smart Rotate shows the one that fits the time of day. Inside a stack you can reorder, pull a widget out, or remove it.
+- **Folders.** Drag an app onto another app. A folder can be renamed, and it is deleted when its last app leaves.
+- **Customize.** Large icons, which hide the names. Dark (or Auto, dark at night). Clear, translucent, with Light, Dark or Auto. Tinted, with sliders for colour and saturation or an eyedropper on the wallpaper. iOS 26.0.1 lists a bug where tinted icons can show blank.
+- **Wallpaper.** A colour, a photo, or a gallery set, with Blur so the apps stand out.
+
+What Medra takes, and how it fits its own rules:
+
+- **A free grid with empty cells.** Taken whole. It is what lets the person frame a photo or keep a quiet page.
+- **Edit mode by holding, with Add, Customize and Done at the top.** Taken. Items take the calm tone of a chosen thing, not a jiggle (the tilt stays a setting, off), and a "−" at their corner. Done takes the fill tone, the one strong tone of the screen.
+- **Sizes by handle, not by a fixed list.** A widget or a block is resized in place with a handle at its corner, cell by cell, inside its own range (an object changes in place). One curve for the reflow, nothing bounces.
+- **Stacks.** Taken, with a vertical swipe as on iOS, small dots at the side, and rotation by the hour as a plain rule (the day split evenly), not a guess about what fits.
+- **Folders.** Taken. The folder opens in place over the home with its name in a tray that can be typed into.
+- **Icon styles.** Default, Dark, Tinted and Clear. Tinted offers calm tones only; violet is not one of them, because violet means an agent is here. Clear is glass over the wallpaper: a light tone with a hairline, never a shadow. Dark, Tinted and Clear draw each app's own one-colour icon (Android 13 themed icons) and fall back to the icon in grey through the same colour.
+- **Wallpaper.** Plain (the surface tone), a soft aurora in greys that never moves (the moving violet aurora still means an agent is working, so the wallpaper must not look like it), or a photo picked with the system's photo picker, which fades toward the surface tone instead of a dark scrim.
+- **Medra's own blocks.** The greeting, the Ask bar, the day card, your agents (their icons, with the violet ring while one works) and recent conversations are items of the grid like a widget. They can be moved, resized, taken off and put back from Add.
+
 ## Theming
 
 This look is the default for Medra, designed for the product. Anyone can change it through tokens (color, type, radius, motion). Third-party apps keep whatever look they have.
