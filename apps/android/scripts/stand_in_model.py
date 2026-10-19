@@ -5,6 +5,7 @@ a stream and plays a fixed script, slowly enough to see each status line.
 - A message with "abre" or "open" answers with a screen that holds a Shortcut to the app "agua".
 - A turn a routine woke reads the notes, or with "apunta" in its prompt writes to one (which asks), or with "avísame" or
   "notify" sends a notification (services/src/medra/tools/notify.py), then says what it did.
+- A message with "recuerda" or "remember" keeps a line in the note "gimnasio" (notes_add, which asks), then says so in a line.
 - Anything else reads the notes (notes_list, which needs no question) and answers in a few words.
 
 Run: python3 stand_in_model.py <port>. Point a backend at it with a provider whose base_url is http://127.0.0.1:<port>/v1.
@@ -47,6 +48,8 @@ def script(messages: list[dict]) -> list[bytes]:
             return words("Te he avisado: hoy no tienes nada pendiente." if sent else "Hoy no tienes nada pendiente; no te he avisado.")
         if routine:
             return words("Apunté «pan» en tu lista de la compra." if "apunta" in asked else "Hoy no tienes nada pendiente en tus notas.")
+        if "recuerda" in asked or "remember" in asked:
+            return words("Lo apunto en «gimnasio»: prefieres entrenar por la tarde.")
         if "app" in asked:
             return words("Hecha: ya puedes apuntar tus vasos de agua.")
         return words("Tienes pocas notas por ahora. ¿Quieres que apunte algo?")
@@ -58,6 +61,8 @@ def script(messages: list[dict]) -> list[bytes]:
         return tool_call("notes_list", {})
     if "abre" in asked or "open" in asked:
         return words('Aquí la tienes.\n\n```openui-lang\nroot = Reply([s])\ns = Shortcut("agua", "Lleva la cuenta de tus vasos")\n```')
+    if "recuerda" in asked or "remember" in asked:
+        return tool_call("notes_add", {"name": "gimnasio", "text": "- Prefiere entrenar por la tarde", "group": "routines"})
     if "app" in asked:
         return tool_call("app_make", {"template": "tracker", "params": {"what": "Agua", "unit": "vasos"}, "language": "es"})
     return tool_call("notes_list", {})
