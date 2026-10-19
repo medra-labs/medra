@@ -1,12 +1,12 @@
 package dev.medra.app.ui.feedback
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import dev.medra.app.theme.LocalTheme
 
 /**
  * The veil of elastic-ui's `glass` and `glass-strong`: the material for what sits over colour (the aurora, a photo).
@@ -27,6 +27,6 @@ internal fun glassVeil(dark: Boolean, strong: Boolean): Color = when {
  */
 @Composable
 fun Modifier.glass(shape: Shape, strong: Boolean = false): Modifier {
-  val veil = glassVeil(isSystemInDarkTheme(), strong)
+  val veil = glassVeil(LocalTheme.current.dark, strong)
   return clip(shape).drawBehind { drawRect(veil) }
 }

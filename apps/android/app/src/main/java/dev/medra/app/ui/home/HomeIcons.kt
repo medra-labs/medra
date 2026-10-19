@@ -10,7 +10,6 @@ import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +35,7 @@ import dev.medra.app.data.AppEntry
 import dev.medra.app.ui.apps.MiniAppIcon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import dev.medra.app.theme.LocalTheme
 
 /** The icons already drawn, so a quick scroll through the drawer does not read them from the system again. */
 private object AppIcons {
@@ -90,7 +90,7 @@ internal data class IconPaint(val tile: Color, val glyph: Color, val hairline: C
 
 @Composable
 internal fun iconPaint(style: IconStyle, tint: Long?): IconPaint? {
-  val dark = isSystemInDarkTheme()
+  val dark = LocalTheme.current.dark
   val colors = MaterialTheme.colorScheme
   return when (style) {
     IconStyle.Default -> null

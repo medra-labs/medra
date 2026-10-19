@@ -4,7 +4,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,6 +27,7 @@ import dev.medra.app.ui.feedback.easedPace
 import dev.medra.app.ui.feedback.lightPose
 import dev.medra.app.ui.motion.EaseGlide
 import dev.medra.app.ui.motion.LocalMotion
+import dev.medra.app.theme.LocalTheme
 
 /**
  * A soft violet light behind its content, only while an agent works (elastic-ui's Aurora, in the one colour Medra gives
@@ -75,7 +75,7 @@ fun Aurora(
       if (rate == 0f && pace == 0f) break
     }
   }
-  val dark = isSystemInDarkTheme()
+  val dark = LocalTheme.current.dark
   val colors = auroraPalette(dark, look)
   val ground = auroraGroundFactor(dark, look) * look.auroraStrength
   Box(

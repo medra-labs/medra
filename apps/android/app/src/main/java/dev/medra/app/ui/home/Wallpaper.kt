@@ -5,7 +5,6 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +28,7 @@ import dev.medra.app.settings.HomeSettings
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import dev.medra.app.theme.LocalTheme
 
 /**
  * What is behind the home. Plain is the surface tone. Aurora is a soft, still light in greys: it never moves and has no violet,
@@ -38,7 +38,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun HomeWallpaper(look: HomeLook, modifier: Modifier = Modifier) {
   val colors = MaterialTheme.colorScheme
-  val dark = isSystemInDarkTheme()
+  val dark = LocalTheme.current.dark
   when (look.wallpaper) {
     Wallpaper.Plain -> Box(modifier.fillMaxSize().background(colors.background))
     Wallpaper.Aurora -> {

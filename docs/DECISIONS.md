@@ -74,6 +74,7 @@
   - **An app's data is the app's, as in any normal app.** Each app has its own store on the server, in the shape it needs. Whether an agent or Medra may read or write it is a grant the person sets per app. Notes stay for memory and what the person writes. Today apps keep their data in a note, which changes.
   - **AI native** means an app can use connectors (MCP) and tools when it needs them, and can have agents inside it.
   - **Apps that adapt themselves are out of scope for now.** They come later with the user-model work already described.
+- Light or dark is a setting (2026-10-19, built). Jose approved it. Customize has "Light or dark": as the phone (the default, `ThemeSettings.mode`), light or dark. The choice is the whole app's, not the home's, so it is kept apart from the home's layout, in `ThemeStore`. `MedraTheme` reads it and exposes the result once (`LocalTheme`); everything that draws differently in the dark (the colours, the wallpaper, the icon styles, the aurora, glass and the tones of the rendered pieces) reads that instead of asking the system, so a change reaches every screen at once. The status bar's icons follow it too.
 
 ## Open
 

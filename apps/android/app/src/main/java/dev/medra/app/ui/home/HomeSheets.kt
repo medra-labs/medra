@@ -61,6 +61,8 @@ import dev.medra.app.ui.motion.MedraEase
 import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.ui.motion.tweenOrSnap
 import dev.medra.app.ui.render.lucide
+import dev.medra.app.settings.ThemeMode
+import dev.medra.app.theme.LocalTheme
 
 /**
  * A panel that comes up from the bottom over the home, on a raised tone with a hairline, and goes back down on Medra's curve.
@@ -171,7 +173,7 @@ internal fun AddSheet(
 }
 
 /**
- * Customize: how the icons are drawn (as they come, dark, tinted with one colour, or clear glass), large icons without names,
+ * Customize: light or dark for the whole app (as the phone, or always one), how the icons are drawn (as they come, dark, tinted with one colour, or clear glass), large icons without names,
  * whether names show, and the wallpaper (plain, a soft aurora in greys, or a photo, with how far it fades).
  */
 @Composable
@@ -187,7 +189,15 @@ internal fun CustomizeSheet(
   val colors = MaterialTheme.colorScheme
   HomeSheet(visible, stringResource(R.string.customize), onDismiss) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-      Text(stringResource(R.string.customize_icons), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+      // Light or dark is the whole app's, not only the home's: it is kept apart from the home's look (ThemeStore).
+      val theme = LocalTheme.current
+      Text(stringResource(R.string.customize_theme), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ThemeMode.entries.forEach { mode ->
+          Choice(themeName(mode), theme.mode == mode, Modifier.weight(1f)) { theme.choose(mode) }
+        }
+      }
+      Text(stringResource(R.string.customize_icons), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         IconStyle.entries.forEach { style ->
           Choice(styleName(style), look.iconStyle == style, Modifier.weight(1f)) { onLook(look.copy(iconStyle = style)) }
@@ -249,6 +259,15 @@ internal fun CustomizeSheet(
     }
   }
 }
+
+@Composable
+private fun themeName(mode: ThemeMode): String = stringResource(
+  when (mode) {
+    ThemeMode.System -> R.string.theme_system
+    ThemeMode.Light -> R.string.theme_light
+    ThemeMode.Dark -> R.string.theme_dark
+  },
+)
 
 @Composable
 private fun styleName(style: IconStyle): String = stringResource(
