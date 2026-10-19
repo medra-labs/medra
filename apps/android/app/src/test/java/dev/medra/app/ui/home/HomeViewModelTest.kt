@@ -110,6 +110,7 @@ class HomeViewModelTest {
     assertTrue(BlockKind.DayCard !in layout().blocks())
     vm.addBlock(BlockKind.DayCard)
     val back = layout().find(blockHomeId(BlockKind.DayCard))!!
-    assertEquals(4 to 2, back.width to back.height)
+    val span = HomeSettings().blockSize.getValue(BlockKind.DayCard)
+    assertEquals(span.columns to span.rows, back.width to back.height)
   }
 }

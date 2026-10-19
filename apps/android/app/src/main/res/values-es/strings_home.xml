@@ -54,6 +54,10 @@
     <string name="tint_colour">Tinte %1$s</string>
     <string name="customize_large_icons">Iconos grandes, sin nombre</string>
     <string name="customize_labels">Mostrar el nombre de las apps</string>
+    <string name="customize_theme">Claro u oscuro</string>
+    <string name="theme_system">Como el móvil</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Oscuro</string>
     <string name="customize_wallpaper">Fondo</string>
     <string name="wallpaper_plain">Liso</string>
     <string name="wallpaper_aurora">Aurora</string>
