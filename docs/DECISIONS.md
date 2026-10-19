@@ -72,6 +72,7 @@
 - Evals (proposed). Rule-based evals replay conversations that went wrong against the real model and run by hand after a change to a prompt, a piece or a tool. Open: an LLM judge for the quality of the prose, and forbidding in code a reply whose only child is a card, rather than asking the model.
 - Photos and maps are hidden from what the model can write until the app's collection of names is part of its prompt, because it invented names. This follows the open question about where images come from.
 - The wording of a permission question (proposed). The tool should give a sentence for the question instead of the app formatting its arguments. Open: a `summary` on the ask event, and a structured error from the chat endpoint to tell an agent that ended from one that was let go.
+- How the launch video closes (proposed, 2026-10-19). It presents Medra as a bet with conviction and ends on the question itself, "how should we relate to technology?", so the viewer thinks it too. "The exploration" is the line under the question, not the headline, as in the README. Open: whether this is the shape the video takes, and what the bet it presents is.
 
 ## Later
 
