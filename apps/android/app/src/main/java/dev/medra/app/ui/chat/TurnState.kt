@@ -45,7 +45,7 @@ internal fun turnAfter(turn: ChatTurn, event: AssistantEvent): ChatTurn = when (
   is AssistantEvent.Answered -> if (turn.asking?.id == event.id) turn.answeredWith(event.allow) else turn
   AssistantEvent.Stopped -> turn.settled()
   // A message starts the next turn, and a decision on an offer finds its own turn: the log's business (ChatLog).
-  is AssistantEvent.Message, is AssistantEvent.OfferMade, is AssistantEvent.OfferDeclined -> turn
+  is AssistantEvent.Message, is AssistantEvent.OfferMade, is AssistantEvent.OfferDeclined, is AssistantEvent.Chose, is AssistantEvent.Edited -> turn
 }
 
 /** The turns of a conversation as the server's log has them, up to its event number [seq]. */
@@ -65,6 +65,9 @@ internal fun ChatLog.after(seq: Long, event: AssistantEvent): ChatLog {
     // What the person decided about an offer belongs to the turn that offered it, which may be an earlier one.
     event is AssistantEvent.OfferMade -> turns.map { t -> if (t.offers.any { it.id == event.id }) t.copy(offers = if (event.app != null) offersMade(t.offers, event.id, event.app) else offersAfter(t.offers, event.id, make = true)) else t }
     event is AssistantEvent.OfferDeclined -> turns.map { t -> if (t.offers.any { it.id == event.id }) t.copy(offers = offersAfter(t.offers, event.id, make = false)) else t }
+    // What the person chose in a screen, and the screen the model changed for it, belong to the turn of that screen.
+    event is AssistantEvent.Chose -> turns.mapIndexed { i, t -> if (i == event.turn) t.copy(chosen = t.chosen + (event.group to event.label)) else t }
+    event is AssistantEvent.Edited -> turns.mapIndexed { i, t -> if (i == event.turn) t.copy(text = event.text) else t }
     last == null -> turns
     else -> turns.dropLast(1) + turnAfter(last, event)
   }

@@ -16,6 +16,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.intOrNull
 
 /** What the backend says while it writes a screen (services/README.md). */
 sealed interface AssistantEvent {
@@ -49,6 +50,10 @@ sealed interface AssistantEvent {
   data class OfferMade(val id: String, val app: MedraApp?) : AssistantEvent
   /** The person turned the offer [id] down. */
   data class OfferDeclined(val id: String) : AssistantEvent
+  /** The person chose [label] in [group] of the screen of the conversation's turn [turn] (0 is the first), and the model was told. */
+  data class Chose(val turn: Int, val group: String, val label: String) : AssistantEvent
+  /** The screen of turn [turn] as the model changed it after a choice: its whole text. */
+  data class Edited(val turn: Int, val text: String) : AssistantEvent
   /** [message] is the backend's own, or null when the assistant could not be reached or did not answer. */
   data class Failed(val message: String?) : AssistantEvent
   /** The agent cannot answer: it is paused (409) or it is no longer the person's (404). */
@@ -206,7 +211,18 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
           AssistantEvent.OfferMade(o["id"]?.jsonPrimitive?.contentOrNull.orEmpty(), (o["app"] as? JsonObject)?.takeIf { it["id"] != null }?.let { MedraAppsClient.app(it) })
         }
         "offer_declined" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let { AssistantEvent.OfferDeclined(it["id"]?.jsonPrimitive?.contentOrNull.orEmpty()) }
-        "answered" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let { AssistantEvent.Answered(it["id"]?.jsonPrimitive?.contentOrNull.orEmpty(), it["allow"]?.jsonPrimitive?.booleanOrNull ?: false) }
+        "chose" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let { o ->
+          val turn = o["turn"]?.jsonPrimitive?.intOrNull
+          val group = o["group"]?.jsonPrimitive?.contentOrNull
+          val label = o["label"]?.jsonPrimitive?.contentOrNull
+          if (turn == null || group == null || label == null) null else AssistantEvent.Chose(turn, group, label)
+        }
+        "edited" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let { o ->
+          val turn = o["turn"]?.jsonPrimitive?.intOrNull
+          val edited = o["text"]?.jsonPrimitive?.contentOrNull
+          if (turn == null || edited == null) null else AssistantEvent.Edited(turn, edited)
+        }
+        "answered" ->runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let { AssistantEvent.Answered(it["id"]?.jsonPrimitive?.contentOrNull.orEmpty(), it["allow"]?.jsonPrimitive?.booleanOrNull ?: false) }
         "error" -> AssistantEvent.Failed(text)
         else -> null
       }

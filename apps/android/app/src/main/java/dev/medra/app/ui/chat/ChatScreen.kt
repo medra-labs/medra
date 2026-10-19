@@ -62,6 +62,8 @@ import dev.medra.app.ui.render.Meta
 import dev.medra.app.ui.render.ProvideLive
 import dev.medra.app.ui.render.ProvideSay
 import dev.medra.app.ui.render.ProvideTap
+import dev.medra.app.ui.render.ProvideChoices
+import dev.medra.app.ui.render.Choices
 import dev.medra.app.ui.render.lucide
 import dev.medra.app.ui.motion.ChatMorph
 import dev.medra.app.ui.motion.LocalMotion
@@ -127,6 +129,7 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
             onAnswer = { viewModel.answer(i, it) },
             onOffer = { id, make -> viewModel.decideOffer(i, id, make) },
             onRetry = viewModel::retry,
+            onPress = { group, label, act -> viewModel.press(i, group, label, act) },
           )
         }
         Composer(
@@ -155,6 +158,8 @@ internal fun TurnView(
   onAnswer: (Boolean) -> Unit,
   onOffer: (String, Boolean) -> Unit,
   onRetry: () -> Unit,
+  /** A tap that may answer back, run as a choice of its label in its group (ui/render/Choices.kt). */
+  onPress: (group: String, label: String, act: () -> Unit) -> Unit = { _, _, act -> act() },
   modifier: Modifier = Modifier,
 ) {
   val motion = LocalMotion.current
@@ -171,7 +176,8 @@ internal fun TurnView(
     StepsCompartment(progress.steps)
     // The agent's words are plain text on the page. A screen sits between two stretches of them.
     if (turn.before.isNotEmpty()) SelectionContainer { WordsIn(turn.before, MaterialTheme.typography.bodyLarge, animate = arriving) }
-    turn.screen.piece?.let { piece -> ProvideLive(turn.screen.live) { ProvideSay(onSay) { ProvideTap(onTap) { ScreenIn(piece, arriving, stagger) } } } }
+    val choices = remember(turn.chosen, onPress) { Choices(turn.chosen, onPress) }
+    turn.screen.piece?.let { piece -> ProvideLive(turn.screen.live) { ProvideSay(onSay) { ProvideTap(onTap) { ProvideChoices(choices) { ScreenIn(piece, arriving, stagger) } } } } }
     if (turn.after.isNotEmpty()) SelectionContainer { WordsIn(turn.after, MaterialTheme.typography.bodyLarge, animate = arriving) }
     if (turn.asking != null || turn.answered != null) Proposal(turn.asking, turn.answered, progress.proposalRunning, onAnswer = onAnswer)
     turn.offers.forEach { offer -> OfferCard(offer, { onOffer(offer.id, it) }) }

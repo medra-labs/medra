@@ -31,7 +31,10 @@ are those of `/chat` plus `message` (what the person said, which starts a turn),
 `ask`), `stopped`, and `ping` every `run_ping_seconds` while nothing happens. A client keeps the last `seq` it saw and
 reads after it when it comes back, so nothing is missed or shown twice. A question waits for an answer up to
 `run_approval_seconds`. `POST /conversations/{id}/stop` stops the run; closing the connection does not. The logs are in
-`conversations_dir`, one folder per conversation with `events.jsonl`.
+`conversations_dir`, one folder per conversation with `events.jsonl`. `POST /conversations/{id}/events` takes
+`{type, data}` and adds what the person did on the phone: `offer_made` and `offer_declined`, `chose` (`{turn, group,
+label}`: what they tapped in the screen of turn `turn`, counted from 0) and `edited` (`{turn, text}`: that screen as the
+model changed it). From an `edited` on, the model is given the changed screen as that turn's answer.
 
 The `app` event says an app was made (`app_make`), changed (`app_update`, or a param through `app_data`) or had an entry
 logged or undone (`app_data`) in the turn, as soon as it was: `{"type": "app", "text": "<JSON>"}` with the app's row of

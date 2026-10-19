@@ -18,6 +18,8 @@ data class StoredTurn(
   val done: Boolean = true,
   /** What else the agent did in the turn: a note written, a reminder set, a search. */
   val cards: List<ChatCard> = emptyList(),
+  /** What the person chose in the turn's screen, by group. */
+  val chosen: Map<String, String> = emptyMap(),
 )
 
 /** An app card of a turn: enough to draw it and open the app, which is read afresh when it opens. */

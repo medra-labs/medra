@@ -69,6 +69,8 @@ data class ChatTurn(
   val offers: List<ChatOffer> = emptyList(),
   /** Apps the agent made or changed in this turn, each a card that opens the app. */
   val apps: List<ChatApp> = emptyList(),
+  /** What the person chose in the turn's screen, by group (ui/render/Choices.kt): the chosen one shows it, the others step back. */
+  val chosen: Map<String, String> = emptyMap(),
   /** What else the agent did in this turn (a note written, a reminder set, a search), each a card. */
   val cards: List<ChatCard> = emptyList(),
   /** The answer arrived whole in this session. A stopped, failed or stored turn is not complete. */
@@ -151,6 +153,12 @@ class ChatViewModel(
   /** The log is being read from its start, to draw the conversation again: its first event replaces what was kept here. */
   private var rebuilding = false
 
+  /**
+   * The turns at the start of the server's log that this screen does not show: the day card's screen, given to the server
+   * as an earlier exchange with the first message. A choice names its turn as the log counts them.
+   */
+  private var logOffset = 0
+
   /** A screen being written is read again at most this often, not at every piece of text (the chat lagged on a phone). */
   private val showEveryMillis = 48L
   private val showing = HashMap<Int, Job>()
@@ -183,7 +191,7 @@ class ChatViewModel(
           seq = conversation.seq
           val lib = library()
           // A turn kept while it ran waits for its events from the log; its message, if the log has it, takes it over.
-          _turns.value = conversation.turns.map { turn -> ChatTurn(turn.said, text = turn.text, working = !turn.done, pending = !turn.done, apps = turn.apps.map { it.chatApp() }, cards = turn.cards) }
+          _turns.value = conversation.turns.map { turn -> ChatTurn(turn.said, text = turn.text, working = !turn.done, pending = !turn.done, apps = turn.apps.map { it.chatApp() }, cards = turn.cards, chosen = turn.chosen) }
           conversation.turns.forEachIndexed { i, turn -> if (turn.done) show(i, lib, turn.text, final = true) }
           // Kept on the server: the conversation is drawn again from its log, so every screen, card, question and offer comes
           // back as it was, and a turn that went on (or ended) while it was closed is there too. Until the log answers, or
@@ -216,7 +224,7 @@ class ChatViewModel(
     val kept = _turns.value.filterNot { it.pending && !it.working }
     if (kept.isEmpty()) return
     val face = _agent.value
-    val turns = kept.map { turn -> StoredTurn(turn.said, if (turn.working) "" else turn.text, turn.apps.map { it.stored() }, done = !turn.working, cards = turn.cards) }
+    val turns = kept.map { turn -> StoredTurn(turn.said, if (turn.working) "" else turn.text, turn.apps.map { it.stored() }, done = !turn.working, cards = turn.cards, chosen = turn.chosen) }
     val conversation = Conversation(key, kept.first().said.take(48), System.currentTimeMillis(), face.name, face.icon, turns, agentId, seq)
     // Kept even when the screen has just closed: the conversation must be in the list to come back to it.
     writes.launch { store.save(conversation) }
@@ -233,6 +241,7 @@ class ChatViewModel(
     if (!canSend(message)) return false
     // A conversation the server does not have yet brings what was said before, once.
     val seed = if (seq == 0L) background + historyOf(_turns.value) else emptyList()
+    if (seq == 0L) logOffset = background.size / 2
     _turns.update { it + ChatTurn(message, pending = true) }
     following?.cancel()
     following = viewModelScope.launch {
@@ -286,13 +295,20 @@ class ChatViewModel(
   }
 
   /** One event of the log, folded into the turns (ChatLog.after); the screen is read again from the text. */
-  private fun apply(n: Long, event: AssistantEvent, lib: Library) {
+  private fun apply(n: Long, logged: AssistantEvent, lib: Library) {
     if (rebuilding) {
       rebuilding = false
+      logOffset = 0
       showing.values.forEach { it.cancel() }
       showing.clear()
       sessions.clear()
       _turns.value = emptyList()
+    }
+    // A choice names its turn as the log counts them; here they are counted from the first one this screen shows.
+    val event = when (logged) {
+      is AssistantEvent.Chose -> logged.copy(turn = logged.turn - logOffset)
+      is AssistantEvent.Edited -> logged.copy(turn = logged.turn - logOffset)
+      else -> logged
     }
     val before = ChatLog(_turns.value, seq)
     val now = before.after(n, event)
@@ -310,8 +326,26 @@ class ChatViewModel(
       is AssistantEvent.App -> viewModelScope.launch { readApps() }
       is AssistantEvent.Card -> followCard(event.card)
       is AssistantEvent.Failed, AssistantEvent.Stopped -> { showNow(index, lib, final = true); persist() }
-      is AssistantEvent.OfferMade, is AssistantEvent.OfferDeclined -> persist()
+      is AssistantEvent.OfferMade, is AssistantEvent.OfferDeclined, is AssistantEvent.Chose -> persist()
+      // The screen the model changed after a choice is drawn again where it is, in its own turn.
+      is AssistantEvent.Edited -> { show(event.turn, lib, event.text, final = true); persist() }
       else -> Unit
+    }
+  }
+
+  /** A tap that may answer back, while it runs: the turn, the group and the label of what was tapped (ui/render/Choices.kt). */
+  private var pressed: Triple<Int, String, String>? = null
+
+  /**
+   * The person tapped [label] in [group] of the screen of turn [turn]. [act] is what the tap does; when it tells the model
+   * ([interact]), what was tapped is kept as the turn's choice.
+   */
+  fun press(turn: Int, group: String, label: String, act: () -> Unit) {
+    pressed = Triple(turn, group, label)
+    try {
+      act()
+    } finally {
+      pressed = null
     }
   }
 
@@ -395,8 +429,13 @@ class ChatViewModel(
     val turn = _turns.value.getOrNull(index) ?: return false
     val code = ReplySplit.of(turn.text).code ?: return false
     val history = background + historyOf(_turns.value.take(index + 1))
+    // What was tapped shows it was chosen at once, and is kept in the log so the screen looks the same when it opens again.
+    val picked = pressed?.takeIf { it.first == index }
     // At once, before the server answers: the turn works (the light comes on) and its line says what was chosen.
-    change(index) { it.copy(working = true, failure = null, steps = emptyList(), answered = null, complete = false, status = choiceLine(chose)) }
+    change(index) { t ->
+      t.copy(working = true, failure = null, steps = emptyList(), answered = null, complete = false, status = choiceLine(chose), chosen = picked?.let { t.chosen + (it.second to it.third) } ?: t.chosen)
+    }
+    picked?.let { (turnAt, group, label) -> record("chose", JsonObject(mapOf("turn" to JsonPrimitive(turnAt + logOffset), "group" to JsonPrimitive(group), "label" to JsonPrimitive(label)))) }
     running = viewModelScope.launch {
       val lib = library()
       var answer: String? = null
@@ -418,6 +457,8 @@ class ChatViewModel(
         val text = listOf(patch.before.ifEmpty { now.before }, "```openui-lang\n$merged\n```", patch.after.ifEmpty { now.after }).filter { it.isNotEmpty() }.joinToString("\n\n")
         show(index, lib, text, final = true)
         change(index) { it.copy(text = text, complete = true) }
+        // The changed screen is the answer now, for this phone when it opens the conversation again and for the model.
+        record("edited", JsonObject(mapOf("turn" to JsonPrimitive(index + logOffset), "text" to JsonPrimitive(text))))
       }
       change(index) { it.copy(working = false, status = null, steps = stepsSettled(it.steps)) }
       persist()

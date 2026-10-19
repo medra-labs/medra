@@ -52,7 +52,7 @@ class RunRequest(BaseModel):
 
 
 class RecordRequest(BaseModel):
-    type: Literal["offer_made", "offer_declined"]
+    type: Literal["offer_made", "offer_declined", "chose", "edited"]
     data: dict[str, Any] = {}
 
 

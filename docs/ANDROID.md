@@ -140,7 +140,8 @@ pins SDK 35) gives them an Android with the app's own resources, so they see the
   only (`progressOf`). `ChatTurnUiTest` draws a turn event by event and counts the status on screen; it also taps an app
   card and a `Shortcut`. `ChatThreadUiTest` checks the thread follows a streaming answer, stays put when scrolled up and
   offers the latest. `ChatRunTest` runs the view model against a stand-in of the server's runs: leaving mid-turn and
-  coming back, a question asked while away, and a conversation drawn again with its cards and offers.
+  coming back, a question asked while away, a conversation drawn again with its cards and offers, and a choice in a
+  screen kept with the screen the model changed for it. `ChoicesTest` taps every kind of element that answers back.
 - **The home.** `CustomizePanelUiTest` puts the panel over a stand-in home at 360 dp (Jose's phone: 1080 px at 480 dpi),
   in English and Spanish: no label is cut, the last choice of each tab is reached, and a drag on it moves nothing behind.
 - **Texts.** `TranslationsTest` fails when a string in `values/` has no Spanish in `values-es/` (unless it is
