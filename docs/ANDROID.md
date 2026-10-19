@@ -115,6 +115,18 @@ The home is Medra's own home, the same whether Medra is the phone's launcher or 
 - **The drawer.** A sheet that comes up from the bottom, like a phone launcher's. Swipe up anywhere on a page outside a stack or the day card, and the sheet follows the finger. Let go and it settles open or closed on Medra's curve: a flick goes the way it was going, and a slow release stays where it was unless it was pulled past `openFraction` of the way. The settle starts at the speed the finger left it (`DrawerDrag`). The All apps button opens it the same way, from the bottom. It closes by pulling its head down, by pulling the list down once it is at its top, with Back, with a tap on the dimmed strip above it, or with Home (Medra's or the system's). With less motion it appears and goes at once. It holds every app in alphabetical order with a search that grows out of its icon: the installed ones and the ones agents made, together, each with its own icon, and a Medra app opens through `AppLaunch` as everywhere else (`drawerApps`). Dragging from the drawer onto a page is not built; "Add to home" does the same.
 - **Settings.** Columns and rows of the grid, dock size, what the first page holds (`firstPage`), the size a block is added at and the sizes it may take (`blockSize`, `blockRange`, `widgetRange`), how many recent conversations show and how many of their words, the first look (`look`), the tints offered, icon sizes (normal and large), how long a drag waits over an item before it merges, the handle's size, the edit strip's height, the glass over a photo, the drawn wallpapers (`WallpaperSettings`), whether the first run fills the pages, edge strip, dwell time, tilt, the edit tone and the drawer (`DrawerSettings`: how far to pull, how fast a flick is, how long it takes to open and close, the slop and the scrim) are all in `HomeSettings`, with defaults.
 
+## Routines
+
+An agent's card in Agents & apps has an alarm-clock button that opens its routines (`ui/agents/RoutinesScreen.kt`): each
+one is a card that opens in place to change its name, prompt, schedule (every day, weekdays, every few hours, cron) and
+the events that wake it, and to pause, wake now or delete it. The history button there opens the log of every wake
+(`WakeLogScreen.kt`), and a wake that ran opens its conversation, which the phone draws from the server's log even when it
+never had it. The home's "While you were away" block (`BlockKind.Away`) reads `GET /wakes/away` with the other blocks, every
+`feedRefreshSeconds` while Medra is in front, and shows one card per routine; a home made before the block existed is given
+it once, the first time a routine has done something (`offerBlock`). A routine's run that is still going is handed to
+`QuestionWatch`, so its question becomes the same notification as any run's. Tests: `RoutinesLogicTest`,
+`RoutineEditorUiTest`, `RoutinesViewModelTest`, `AwayBlockUiTest` and `AwayBlockPlacementTest`.
+
 ## Widgets
 
 The code is in `widgets/`, with Glance 1.2 and WorkManager from the version catalog.
