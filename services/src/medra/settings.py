@@ -241,7 +241,70 @@ class PromptTexts(Strict):
     plan_unanswered: str = "No answer came to the plan, so nothing is built. End your turn with one short line."
 
 
+class Delegation(Strict):
+    """Agents handing a task to another of the person's agents (harness/delegation.py), as Claude Code hands work to a sub-agent."""
+
+    enabled: bool = Field(default=True, description="Whether an agent with the delegate tool may hand a task to another agent the person has.")
+    max_depth: int = Field(default=2, ge=1, description="How deep one hand-off may go: 1 lets the agent the person talks to ask one other; 2 lets that one ask a third.")
+    max_steps: int = Field(default=6, ge=0, description="How many times an agent working on a handed task may ask for tools before it has to answer.")
+    timeout_seconds: float = Field(default=300.0, gt=0, description="How long an agent may work on a handed task. Time waiting for the person's answer counts too.")
+    task_chars: int = Field(default=2000, ge=50, description="The longest task one agent may hand another.")
+    team: str = Field(
+        default=(
+            "Other agents the person has, whom you can hand a task with delegate: {agents}. "
+            "When one of their jobs fits what is asked better than yours, hand it to them with everything they need, then answer the person with what they return. "
+            "For anything else, answer yourself."
+        ),
+        description="What an agent with the delegate tool is told about the others. {agents} is one `Name (id): role` per agent.",
+    )
+    task: str = Field(
+        default=(
+            "{caller} hands you this task, for the person: {task}\n\n"
+            "Do it with your tools as you would for them. Your answer goes back to {caller}, who answers the person, so make it complete and short."
+        ),
+        description="The message an agent gets with a handed task.",
+    )
+    result: str = Field(
+        default=(
+            "{name} answered:\n{answer}\n\n"
+            "The person sees that {name} worked on it, with its first line. Answer them now with the result in your own reply, keeping {name}'s screen if it drew one."
+        ),
+        description="What the agent that handed the task is told once it comes back.",
+    )
+    no_answer: str = Field(default="{name} could not finish: {why}. Tell the person plainly, and answer what you can yourself.", description="What the agent is told when the other gave no answer.")
+    refused: dict[str, str] = Field(
+        default_factory=lambda: {
+            "off": "Handing tasks to other agents is turned off. Answer yourself.",
+            "unknown": "The person has no agent called {target}. The ones you can ask: {agents}. Answer yourself or ask one of those.",
+            "paused": "{name} is paused: the person stopped it from working. Do not hand it tasks; answer yourself, and tell them they can resume it in Agents if it fits.",
+            "self": "You are {name}: do the task yourself.",
+            "loop": "{name} is already working on this, further up: handing it back would go round in a circle. Do it yourself.",
+            "deep": "Agents have already handed this on as far as they may ({depth} deep). Do it yourself.",
+            "not_hired": "The person has not hired {target}. They can hire it in Agents if they want; for now answer yourself or ask one of these: {agents}.",
+            "sub": "{target} only works for other agents and takes no tasks from you. The ones you can ask: {agents}.",
+        },
+        description="Why a hand-off was refused, by kind, as the calling agent is told. Each is a value, not a code path.",
+    )
+
+
+class Steering(Strict):
+    """The person nudging an agent while it works, without a new message (harness/steering.py), as Claude Code takes input mid-task."""
+
+    enabled: bool = Field(default=True, description="Whether the person can steer a turn while it runs.")
+    max_chars: int = Field(default=300, ge=1, description="The longest steering line.")
+    max_per_run: int = Field(default=6, ge=1, description="How many times one turn may be steered.")
+    note: str = Field(
+        default="(The person, while you work: \"{text}\". Take it into account from now on, keep what still holds, and say in your answer what you changed for it.)",
+        description="How a steering line reaches the model at its next step.",
+    )
+    rewrite_answer: bool = Field(default=True, description="Whether an answer that was being written when a steering line came is written again with it, instead of the line waiting for the next message.")
+    nudges_max: int = Field(default=4, ge=1, description="How many suggested nudges an agent may offer at once.")
+    nudge_chars: int = Field(default=32, ge=4, description="The longest suggested nudge.")
+
+
 class Settings(Strict):
+    delegation: Delegation = Field(default_factory=Delegation)
+    steering: Steering = Field(default_factory=Steering)
     providers: dict[str, Provider] = Field(
         default_factory=lambda: {"deepseek": Provider(base_url="https://api.deepseek.com", api_key_env="DEEPSEEK_API_KEY")}
     )
@@ -265,8 +328,8 @@ class Settings(Strict):
     )
     default_autonomy_mode: str = Field(default="ask", description="The mode a hire starts in. It must be one of `autonomy_modes`.")
     tool_sources: dict[str, str] = Field(
-        default_factory=lambda: {"notes": "notes", "weather": "weather", "web": "web", "image": "web", "notify": "notifications"},
-        description="What a tool reads, by the first word of its name. The app says it in its own words. A tool not listed here is shown by that first word.",
+        default_factory=lambda: {"notes": "notes", "weather": "weather", "web": "web", "image": "web", "notify": "notifications", "offer": "", "delegate": ""},
+        description="What a tool reads, by the first word of its name. The app says it in its own words. A tool not listed here is shown by that first word; an empty one reads nothing of the person's and is left out (offering nudges, asking another agent, who says what it reads itself).",
     )
     report_max_chars: int = Field(default=200, ge=1, description="The last thing an agent said is kept as one line, cut to this many characters.")
     notes_dir: Path = ROOT / "data" / "notes"

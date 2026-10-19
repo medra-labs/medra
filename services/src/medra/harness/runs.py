@@ -111,6 +111,9 @@ class Runs:
         # Work that runs beside a conversation's turn and writes into its log when it ends (its title). A client following
         # the log keeps reading until it is over, so what it writes arrives without the client asking again.
         self._side: dict[str, set[asyncio.Task]] = {}
+        # What the person said to the run going on in each conversation while it worked (`steer`), in order. Every loop
+        # working for the run reads the lines that came since it started, at its next step (harness/steering.py).
+        self._steers: dict[str, list[str]] = {}
 
     def new_id(self) -> str:
         return f"c{int(time.time() * 1000)}{secrets.token_hex(3)}"
@@ -229,6 +232,7 @@ class Runs:
                 await self.append(conversation, "done", seed[i + 1].get("content") or "")
         before = self._log(conversation).last
         run = Run("r" + secrets.token_hex(6), conversation)
+        self._steers[conversation] = []
         await self.append(conversation, "message", message, run.id)
 
         async def go() -> None:
@@ -254,6 +258,20 @@ class Runs:
         run.task = asyncio.create_task(go())
         self._running[conversation] = run
         return run, before
+
+    def steers(self, conversation: str) -> list[str]:
+        """The steering lines the run going on in the conversation was given so far, oldest first."""
+        return self._steers.get(conversation, [])
+
+    async def steer(self, conversation: str, text: str) -> dict[str, Any]:
+        """The person nudges the run going on in the conversation: the line goes into the log (`steer`, under the run) and
+        reaches the loops working for it at their next step. A conversation with nothing running is a 409."""
+        run = self.running(conversation)
+        if run is None:
+            raise RunError("nothing is running in this conversation", 409)
+        event = await self.append(conversation, "steer", json.dumps({"text": text}, ensure_ascii=False), run.id)
+        self._steers.setdefault(conversation, []).append(text)
+        return event
 
     async def stop(self, conversation: str) -> bool:
         """Stops the run going on in the conversation. False when none is."""

@@ -4,6 +4,7 @@ from typing import Any
 from medra.apps.book import AppBook
 from medra.check import library_check, library_reader
 from medra.harness.skills import load_skills
+from medra.harness.steering import nudge_tools
 from medra.notify.book import NoticeBook
 from medra.notify.push import Pusher
 from medra.settings import Settings
@@ -50,6 +51,7 @@ def build_tools(
             entries += delegate_tools(settings, book, provider_of, library_reader(settings), known)
     # Asking the person and notifying them are for agents, never for an app's parts, so they are not among the tools a part may declare.
     entries += ask_tools(settings)
+    entries += nudge_tools(settings)
     shelf = book
     entries += notify_tools(settings, notices or NoticeBook(settings), pusher, conversation_exists, (lambda app_id: app_known(shelf, app_id)) if shelf else None)
     return {e.tool.name: e for e in entries}

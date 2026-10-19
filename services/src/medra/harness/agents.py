@@ -102,6 +102,8 @@ class AgentBook:
                 continue
             first = name.split("_")[0]
             source = self.settings.tool_sources.get(first, first)
+            if not source:  # a tool that reads nothing of the person's, such as asking another agent
+                continue
             meta = tool_meta(entry.tool)
             effect = meta.effect if meta else Effect.EXTERNAL
             runs.add((meta.runs if meta else Runs.BACKEND).value)
