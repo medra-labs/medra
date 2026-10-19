@@ -257,6 +257,9 @@ def checklist_summary(entries: Entries, params: dict[str, Any], ctx: Context) ->
         "left_text": ctx.plural(total - done, "left_one", "left"),
         "done_word": ctx.words["done_one" if is_one(total) else "done"],  # "1 de 1 hecho", "2 de 5 hechos": it agrees with the total
         "progress": round(done / total, 3) if total else 0.0,
+        "done_text": f"{done} {ctx.words['of']} {total} {ctx.words['done_one' if is_one(total) else 'done']}",
+        # What the widget lists: the items still to do, in the list's order. The phone shows as many as fit.
+        "next_items": [{"text": name} for name, ok in state.items() if not ok],
     }
 
 

@@ -115,3 +115,38 @@ def test_params_are_checked_cut_and_given_their_defaults():
     assert resolve_params(countdown, None, TODAY, 80)["date"] == "2026-11-17"
     with pytest.raises(AppError):
         resolve_params(countdown, {"date": "next friday"}, TODAY, 80)
+
+
+# What each sector's widget template on the phone reads from the widget program (services/skills/app-maker/references/widgets.md):
+# the key figure first, then what the larger sizes add. The phone reads pieces by kind, so the order of kinds matters.
+WIDGET_PIECES = {
+    "hydration": ["Ring", "Text", "Stat", "Bars", "Button"],
+    "counter": ["Ring", "Stat", "Bars", "Button"],
+    "meditation": ["Stat", "Stat", "Bars"],
+    "mood": ["Ring", "Stat", "Bars"],
+    "workout": ["Stat", "Text", "Bars"],
+    "tracker": ["Ring", "Text", "Line"],
+    "countdown": ["Ring", "Text"],
+    "checklist": ["Ring", "Checklist"],
+    "weather": ["Hero", "Stat", "Stat"],
+    "live": ["Stat"],
+}
+
+
+def test_every_widget_program_carries_what_its_sector_template_draws():
+    for template in load_templates().values():
+        root, *lines = template.widget.splitlines()
+        names = re.findall(r"\w+", root.split("Reply", 1)[1])
+        kinds = {line.split(" = ", 1)[0]: line.split(" = ", 1)[1].split("(", 1)[0] for line in lines}
+        assert [kinds[n] for n in names] == WIDGET_PIECES[template.id], template.id
+
+
+@needs_reader
+def test_a_mood_widget_colours_only_the_days_with_a_mood(tmp_path):
+    book = AppBook(settings(tmp_path), today=TODAY)
+    made = book.create("mood", {}, widget=True, lang="es")
+    book.append(made["id"], {"mood": "Genial"})
+    program = book.get(made["id"])["widget_program"]
+    assert faults(program) == []
+    assert 'Ring(1, "Genial"' in program
+    assert "[0, 0, 0, 0, 0, 0, 1]" in program

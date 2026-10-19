@@ -204,7 +204,9 @@
       "start": "Start",
       "pause": "Pause",
       "reset": "Reset",
-      "session_title": "A session with a breathing circle"
+      "session_title": "A session with a breathing circle",
+      "this_week": "This week",
+      "today_note": "Today, {today}"
     },
     "es": {
       "note_intro": "Medra guarda esta nota para la app. Una línea por sesión, como `- 2026-10-18 08:10: 10 min`. Si la editas a mano, la app la lee.",
@@ -235,7 +237,9 @@
       "start": "Empezar",
       "pause": "Pausar",
       "reset": "Reiniciar",
-      "session_title": "Una sesión con un círculo que respira"
+      "session_title": "Una sesión con un círculo que respira",
+      "this_week": "Esta semana",
+      "today_note": "Hoy, {today}"
     }
   },
   "locales": {
@@ -299,9 +303,10 @@
     "undo = Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\")"
   ],
   "widget": [
-    "root = Reply([today, streak])",
-    "today = Stat({{text.today}}, {{data.today_text}}, {{data.total_text}})",
-    "streak = Stat({{text.streak}}, {{data.streak_text}})"
+    "root = Reply([minutes, streak, week])",
+    "minutes = Stat({{text.this_week}}, {{data.week_text}}, {{data.today_note}})",
+    "streak = Stat({{text.streak}}, {{data.streak_text}})",
+    "week = Bars({{data.week}}, {{text.week}}, {{data.week_labels}}, {{data.highlight}}, {{data.goal_line}}, {{data.week_max}})"
   ],
   "parts": {
     "session": "meditation-session.html"

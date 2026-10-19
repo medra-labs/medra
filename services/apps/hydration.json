@@ -316,9 +316,11 @@
     "undo = Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\")"
   ],
   "widget": [
-    "root = Reply([ring, streak, add])",
-    "ring = Ring({{data.progress}}, {{data.today_text}}, {{data.goal_sub}})",
+    "root = Reply([glass, left, streak, week, add])",
+    "glass = Ring({{data.progress}}, {{data.today_text}}, {{data.goal_sub}})",
+    "left = Text({{data.left_text}})",
     "streak = Stat({{text.streak}}, {{data.streak_text}})",
+    "week = Bars({{data.week}}, {{data.week_label}}, {{data.week_labels}}, {{data.highlight}}, {{data.goal_line}}, {{data.week_max}}, {{param.unit}})",
     "add = Button({{data.first_cup_label}}, @ToAssistant({{data.first_cup_label}}, {\"app\": {{app.id}}, \"entry\": {\"value\": {{data.first_cup}}}}))"
   ],
   "parts": {
