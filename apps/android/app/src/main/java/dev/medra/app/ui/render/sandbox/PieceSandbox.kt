@@ -18,7 +18,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -112,7 +112,8 @@ fun PieceSandbox(p: Piece.Sandbox) {
   val hoisted = LocalHoistsBackground.current
   val host = LocalSandboxHost.current
   val live = LocalLive.current
-  val dark = isSystemInDarkTheme()
+  // The app's own theme setting decides, not only the system's: the page's background tells which is in force.
+  val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   val reduced = LocalMotion.current.reduced
   val context = LocalContext.current
   val screenHeight = LocalConfiguration.current.screenHeightDp
