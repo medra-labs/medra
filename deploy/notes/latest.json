@@ -1,10 +1,10 @@
 {
-  "title": "Un fabricante de apps que mira y prueba",
+  "title": "Cada conversación con su nombre",
   "items": [
-    {"icon": "hammer", "text": "Cuando pides una app, tu agente se la encarga a un fabricante que la escribe, la mira en capturas en claro y oscuro y la prueba con datos de prueba."},
-    {"icon": "shield-check", "text": "No te la entrega hasta que pasa las comprobaciones: ni texto apagado, ni modo claro ignorado, ni errores."},
-    {"icon": "list-tree", "text": "Ves sus pasos dentro de la conversación, plegados bajo «Crear una app»."},
-    {"icon": "alarm-clock", "text": "Y siguen las rutinas: tus agentes se despiertan a una hora o cuando pasa algo."}
+    {"icon": "text-cursor-input", "text": "Las conversaciones se ponen título solas a partir de tu primer mensaje, sin hacerte esperar."},
+    {"icon": "pencil", "text": "Puedes cambiarle el nombre desde el menú «…»; tu nombre no se toca nunca."},
+    {"icon": "layout-grid", "text": "Si en una conversación se crea una app, su nombre puede pasar a ser el título."},
+    {"icon": "list", "text": "Los títulos salen en la cabecera, en la lista de conversaciones y en Recientes."}
   ],
-  "images": []
+  "images": ["titles.jpg"]
 }
