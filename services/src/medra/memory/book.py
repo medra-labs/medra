@@ -15,7 +15,7 @@ import json
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -49,7 +49,7 @@ class Written:
 
 
 def now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
 def plain(line: str) -> str:
@@ -167,7 +167,7 @@ class MemoryBook:
         known = meta.get("hash")
         if known and known != digest(text):
             path = self.path(name)
-            at = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(timespec="seconds") if path and path.is_file() else now_iso()
+            at = datetime.fromtimestamp(path.stat().st_mtime).astimezone().isoformat(timespec="seconds") if path and path.is_file() else now_iso()
             meta.setdefault("log", []).append({"at": at, "by": OUTSIDE, "op": "edit", "line": None, "text": None, "was": None})
             meta["hash"] = digest(text)
             self._save_meta(name, meta)
@@ -305,7 +305,7 @@ class MemoryBook:
             return {"at": last["at"], "by": last["by"], "agent": last.get("agent")}
         path = self.path(name)
         if path and path.is_file():
-            return {"at": datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(timespec="seconds"), "by": None, "agent": None}
+            return {"at": datetime.fromtimestamp(path.stat().st_mtime).astimezone().isoformat(timespec="seconds"), "by": None, "agent": None}
         return None
 
     def users(self, meta: dict[str, Any]) -> dict[str, str]:
