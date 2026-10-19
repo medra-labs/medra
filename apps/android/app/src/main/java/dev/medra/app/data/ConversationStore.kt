@@ -16,10 +16,12 @@ data class StoredTurn(
   val apps: List<StoredApp> = emptyList(),
   /** False for a turn that was still running on the server when this was kept: its events are read again from the log. */
   val done: Boolean = true,
+  /** What else the agent did in the turn: a note written, a reminder set, a search. */
+  val cards: List<ChatCard> = emptyList(),
 )
 
 /** An app card of a turn: enough to draw it and open the app, which is read afresh when it opens. */
-@Serializable data class StoredApp(val id: String, val name: String, val icon: String, val templateName: String = "", val changed: Boolean = false)
+@Serializable data class StoredApp(val id: String, val name: String, val icon: String, val templateName: String = "", val changed: Boolean = false, val logged: Boolean = false)
 
 @Serializable
 data class Conversation(

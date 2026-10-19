@@ -26,11 +26,14 @@ class Invalid(Exception):
 
 
 class Told(str):
-    """What a tool says to the model, with an `event` the person should see too (an offer card). Plain text everywhere else."""
+    """What a tool says to the model, with an `event` the person should see too (an offer card) and the `facts` of what it
+    did, read back from what it changed, which `harness/cards.py` turns into the card the conversation shows. Plain text
+    everywhere else."""
 
-    def __new__(cls, text: str, event: dict[str, Any] | None = None):
+    def __new__(cls, text: str, event: dict[str, Any] | None = None, facts: dict[str, Any] | None = None):
         told = super().__new__(cls, text)
         told.event = event
+        told.facts = facts
         return told
 
 

@@ -13,7 +13,7 @@ from typing import Any
 from medra.apps.book import AppBook
 from medra.apps.template import AppError
 from medra.harness.manifest import Effect
-from medra.tools.registry import ToolEntry, define, in_language
+from medra.tools.registry import Told, ToolEntry, define, in_language
 
 ACTIONS = ["read", "add", "undo", "params", "reminder"]
 
@@ -39,26 +39,30 @@ def app_data_tools(book: AppBook) -> list[ToolEntry]:
         except AppError:
             return None
 
+    def told(app_id: str, now: dict[str, Any]) -> Told:
+        """The app's figures for the model, and for the conversation's card the app and its reminder as they are now."""
+        return Told(figures(now), facts={"app": book.row(app_id), "reminder": now.get("reminder")})
+
     async def run(args: dict[str, Any]) -> str:
         action = args.get("action", "read")
         try:
             app = book.match(str(args.get("app", ""))[:80]).id
             if action == "read":
-                return figures(book.get(app))
+                return told(app, book.get(app))
             if action == "add":
                 values = args.get("values")
                 if not isinstance(values, dict) or not values:
                     return "values must be an object with the entry's fields, such as {\"value\": 250}. Nothing was logged."
-                return figures(book.append(app, values))
+                return told(app, book.append(app, values))
             if action == "undo":
-                return figures(book.append(app, {"undo": True}))
+                return told(app, book.append(app, {"undo": True}))
             if action == "params":
                 given = args.get("params")
                 if not isinstance(given, dict) or not given:
                     return "params must name at least one param to change. Nothing was changed."
-                return figures(book.update(app, given, strict=True))
+                return told(app, book.update(app, given, strict=True))
             if action == "reminder":
-                return figures(book.set_reminder(app, args.get("reminder") or {}))
+                return told(app, book.set_reminder(app, args.get("reminder") or {}))
         except AppError as error:
             return f"{error}. Nothing was changed."
         return "action is one of " + ", ".join(ACTIONS) + "."
@@ -67,7 +71,7 @@ def app_data_tools(book: AppBook) -> list[ToolEntry]:
         action = args.get("action", "read")
         detail = {"add": args.get("values"), "params": args.get("params"), "reminder": args.get("reminder")}.get(action)
         titles = {lang: words.get(action, words["read"]) for lang, words in ACTION_TITLES.items()}
-        return (in_language(titles, language) or str(action),f"{args.get('app', '')}" + (f": {json.dumps(detail, ensure_ascii=False)}" if detail else ""))
+        return (in_language(titles, language) or str(action), f"{args.get('app', '')}" + (f": {json.dumps(detail, ensure_ascii=False)}" if detail else ""))
 
     return [
         define(

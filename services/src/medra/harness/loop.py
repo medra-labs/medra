@@ -11,6 +11,7 @@ from typing import Literal
 import jsonschema
 
 from medra.harness.approvals import Approval, Approvals
+from medra.harness.cards import card_of
 from medra.harness.manifest import AgentManifest, Permission, decide_call
 from medra.providers.base import Message, ModelProvider, ToolCall
 from medra.settings import Settings
@@ -24,9 +25,10 @@ class Event:
     # `delta` is text of the screen being written. `retry` says the screen so far is discarded and a corrected
     # one follows. `done` closes the turn with the whole text. `ask`, `offer` and `app` carry a JSON object as their text:
     # `ask` is a question the turn waits on, `offer` is a card the agent puts at the end of its answer, and `app` says an
-    # app was made or changed in this turn, as soon as it was (see services/README.md). `answered` follows an `ask` with
+    # app was made or changed in this turn, as soon as it was (see services/README.md); `card` is another thing a tool did
+    # (a note written, a reminder set, a search), from harness/cards.py. `answered` follows an `ask` with
     # `{id, allow}` once the person answered it, or the wait ran out (a no).
-    type: Literal["delta", "retry", "status", "ask", "answered", "offer", "app", "done"]
+    type: Literal["delta", "retry", "status", "ask", "answered", "offer", "app", "card", "done"]
     text: str = ""
 
     def sse(self) -> str:
@@ -175,9 +177,9 @@ async def run_turn(
                 shown: list[dict] = []
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": await run_tool(agent, entry, call, settings, allowed, shown)})
                 for card in shown:
-                    if card.get("type") == "app":
+                    if card.get("type") in ("app", "card"):
                         # What was made or changed is shown at once, so the person can open it while the answer is written.
-                        yield Event("app", json.dumps(card, ensure_ascii=False))
+                        yield Event(card["type"], json.dumps(card, ensure_ascii=False))
                     elif card.get("id") not in {o.get("id") for o in offers}:  # the same offer twice in a turn is shown once
                         offers.append(card)
             continue
@@ -211,8 +213,11 @@ async def run_tool(agent: AgentManifest, entry: ToolEntry | None, call: ToolCall
         arguments = json.loads(call.arguments)
         jsonschema.validate(arguments, entry.tool.input_schema)
         result = await entry.run(arguments)
-        if events is not None and getattr(result, "event", None):
-            events.append(result.event)
+        if events is not None:
+            if getattr(result, "event", None):
+                events.append(result.event)
+            if card := card_of(entry.tool.name, arguments, result):
+                events.append(card)
         return str(result)[: settings.max_tool_result_chars]
     except (json.JSONDecodeError, jsonschema.ValidationError) as error:
         return words.tool_bad_arguments.format(name=call.name, error=getattr(error, "message", str(error)))

@@ -31,8 +31,13 @@ sealed interface AssistantEvent {
   data class Ask(val id: String, val title: String, val detail: String, val effect: String? = null, val undoable: Boolean? = null) : AssistantEvent
   /** The agent offers something at the end of its answer, just before [Done]: today an app made from a template. */
   data class Offer(val offer: AppOffer) : AssistantEvent
-  /** An app was made ([changed] false) or changed by a tool in this turn, as soon as it was: the conversation shows its card. */
-  data class App(val app: MedraApp, val changed: Boolean = false) : AssistantEvent
+  /**
+   * An app was made ([changed] false) or changed by a tool in this turn, as soon as it was: the conversation shows its card.
+   * [logged] is an entry logged in it or taken out.
+   */
+  data class App(val app: MedraApp, val changed: Boolean = false, val logged: Boolean = false) : AssistantEvent
+  /** Something else a tool did in this turn (a note written, a reminder set, a search), as soon as it did. */
+  data class Card(val card: ChatCard) : AssistantEvent
   data class Done(val text: String) : AssistantEvent
   /** What the person said, as the server's log has it: it starts a turn. */
   data class Message(val text: String) : AssistantEvent
@@ -189,7 +194,11 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
         "status" -> AssistantEvent.Status(text)
         "ask" -> Json.parseToJsonElement(text).jsonObject.let { AssistantEvent.Ask(it.getValue("id").jsonPrimitive.content, it.getValue("title").jsonPrimitive.content, it.getValue("detail").jsonPrimitive.content, it["effect"]?.jsonPrimitive?.contentOrNull, it["undoable"]?.jsonPrimitive?.booleanOrNull) }
         "offer" -> MedraAppsClient.offer(text)?.let { AssistantEvent.Offer(it) }
-        "app" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.takeIf { it["id"] != null }?.let { AssistantEvent.App(MedraAppsClient.app(it), changed = it["action"]?.jsonPrimitive?.contentOrNull == "changed") }
+        "app" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.takeIf { it["id"] != null }?.let {
+          val action = it["action"]?.jsonPrimitive?.contentOrNull
+          AssistantEvent.App(MedraAppsClient.app(it), changed = action == "changed" || action == "logged", logged = action == "logged")
+        }
+        "card" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let(ChatCards::of)?.let { AssistantEvent.Card(it) }
         "done" -> AssistantEvent.Done(text)
         "message" -> AssistantEvent.Message(text)
         "stopped" -> AssistantEvent.Stopped

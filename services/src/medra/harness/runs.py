@@ -1,7 +1,7 @@
 """Turns that run on the server, like Claude Code's: the phone starts one and watches it, and the turn does not depend on it.
 
 A conversation is a log of events on disk, one JSON line each with a sequence number: `message` (what the person said),
-then what the turn sends (`status`, `delta`, `ask`, `answered`, `offer`, `app`, `retry`) and how it ended (`done`, `error`,
+then what the turn sends (`status`, `delta`, `ask`, `answered`, `offer`, `app`, `card`, `retry`) and how it ended (`done`, `error`,
 `stopped`). A run is one turn: it starts from a message, runs as a task of its own and appends every event to the log.
 A client reads the log from where it left off (`events after N`) and keeps reading while the run goes on, so leaving the
 screen, losing the connection or closing the app only means reading again from the last number it saw. The history the

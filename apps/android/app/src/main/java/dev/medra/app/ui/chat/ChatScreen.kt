@@ -176,6 +176,7 @@ internal fun TurnView(
     if (turn.asking != null || turn.answered != null) Proposal(turn.asking, turn.answered, progress.proposalRunning, onAnswer = onAnswer)
     turn.offers.forEach { offer -> OfferCard(offer, { onOffer(offer.id, it) }) }
     turn.apps.forEach { made -> AppCard(made.app, appCardLine(made)) }
+    turn.cards.forEach { card -> ChatCardView(card) }
     // Only an answer that is written can be copied, and only its words: a screen is not text.
     val words = listOf(turn.before, turn.after).filter { it.isNotEmpty() }.joinToString("\n\n")
     if (!turn.working && words.isNotEmpty()) CopyButton(words, settings.copiedMillis, Modifier.offset(x = (-12).dp))
@@ -188,7 +189,7 @@ internal fun TurnView(
 /** The line under an app card's name: what happened to it in the turn, and its kind ("New app · Tracker"). */
 @Composable
 internal fun appCardLine(made: ChatApp): String =
-  listOf(stringResource(if (made.changed) R.string.app_card_changed else R.string.app_card_new), made.app.templateName).filter { it.isNotBlank() }.joinToString(" · ")
+  listOf(stringResource(if (made.logged) R.string.app_logged else if (made.changed) R.string.app_card_changed else R.string.app_card_new), made.app.templateName).filter { it.isNotBlank() }.joinToString(" · ")
 
 private val keyPrefix = Regex("^[A-Za-z_][\\w.-]*: ")
 

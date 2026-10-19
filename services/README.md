@@ -33,9 +33,13 @@ reads after it when it comes back, so nothing is missed or shown twice. A questi
 `run_approval_seconds`. `POST /conversations/{id}/stop` stops the run; closing the connection does not. The logs are in
 `conversations_dir`, one folder per conversation with `events.jsonl`.
 
-The `app` event says an app was made (`app_make`) or changed (`app_update`) in the turn, as soon as it was:
-`{"type": "app", "text": "<JSON>"}` with the app's row of `GET /apps` and `action` (`made` or `changed`). The phone
-shows it as a card that opens the app.
+The `app` event says an app was made (`app_make`), changed (`app_update`, or a param through `app_data`) or had an entry
+logged or undone (`app_data`) in the turn, as soon as it was: `{"type": "app", "text": "<JSON>"}` with the app's row of
+`GET /apps` and `action` (`made`, `changed` or `logged`). The phone shows it as a card that opens the app. The `card`
+event is anything else a tool did: a note written (`kind: note`, its `name`, first `line` and whether it was `made`), a
+reminder set (`kind: reminder`, the `app`, `on`, `times` and `days`) and a web search (`kind: search`, the `query` and its
+`sources`). A tool says what it did as `facts` read back from what it changed, and `card_of` in `harness/cards.py` is the
+one place that turns them into a card; `test_cards.py` runs every tool that changes something through it.
 
 The reader that finds faults in a screen lives in the clients, so the repair loop runs only when a `check` is given
 to the app. Nothing gives it one yet.

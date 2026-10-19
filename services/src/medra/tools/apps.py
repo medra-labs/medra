@@ -26,9 +26,9 @@ def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, k
     [known] are the tool names a part may declare."""
     settings = book.settings
 
-    def shown_app(app_id: str, action: str) -> dict[str, Any]:
-        """The card the conversation shows for an app made or changed in it: the app as the list has it, and what happened."""
-        return {"type": "app", "action": action, **book.row(app_id)}
+    def shown_app(app_id: str) -> dict[str, Any]:
+        """What a call made or changed, for the conversation's card (harness/cards.py): the app as the list has it now."""
+        return {"app": book.row(app_id)}
 
     def catalogue() -> str:
         notes = [t for t in book.templates.values() if t.kind == "note"]
@@ -172,18 +172,18 @@ def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, k
             return f"{error}. Nothing was made."
         screen_note = own_screen(made["id"], args.get("screen"), args.get("tools"))
         widget = " It has its widget: the phone offers to put it on the home screen from the app's page (Add widget to home)." if made.get("widget") else ""
-        shown = shown_app(made["id"], "made")
+        shown = shown_app(made["id"])
         if template.kind == "live":
             every = int(made["live"]["every_minutes"])
             return Told(
                 f"Made the app {made['name']} (id {made['id']}) from the {template.name} template. It is in the person's list now. It keeps no note: "
                 f"its screen is made when they open it and again every {every} minutes, so do not draw it yourself.{widget}{CARD_SHOWN}",
-                shown,
+                facts=shown,
             )
         goal = "" if "goal" in given else " No goal was set, because the person named none; do not mention one."
         return Told(
             f"Made the app {made['name']} (id {made['id']}) from the {template.name} template. It is in the person's list now, and its data is in the note {made['note']}.{goal}{widget}{screen_note}{CARD_SHOWN}",
-            shown,
+            facts=shown,
         )
 
     def declined(args: dict[str, Any]) -> None:
@@ -231,7 +231,7 @@ def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, k
             return f"{error}. Nothing was changed."
         note = own_screen(app.id, args.get("screen"), args.get("tools") if "tools" in args else app.tools)
         now = ", ".join(f"{k} is {changed['params'][k]}" for k in given)
-        return Told(f"Changed the app {changed['name']} (id {app.id})" + (f": {now}" if now else "") + f". Its data stays as it was.{note}{CARD_SHOWN}", shown_app(app.id, "changed"))
+        return Told(f"Changed the app {changed['name']} (id {app.id})" + (f": {now}" if now else "") + f". Its data stays as it was.{note}{CARD_SHOWN}", facts=shown_app(app.id))
 
     async def starter(args: dict[str, Any]) -> str:
         import json

@@ -132,6 +132,29 @@ class ChatTurnUiTest {
   }
 
   @Test
+  fun whatTheAgentDidIsACardUnderTheAnswer() {
+    show()
+    send(AssistantEvent.Card(dev.medra.app.data.ChatCard.Note("Compra", "Leche", made = true)))
+    send(AssistantEvent.Card(dev.medra.app.data.ChatCard.ReminderSet(dev.medra.app.data.StoredApp("agua", "Agua", "glass-water", "Hidratación"), on = true, times = listOf("09:00", "11:00", "13:00"), days = listOf(1, 3))))
+    send(AssistantEvent.Card(dev.medra.app.data.ChatCard.Search("tiempo en Vigo", listOf(dev.medra.app.data.Source("Vigo hoy", "https://www.example.org/vigo")))))
+    send(Done("Hecho."))
+    // A note: its name and first line.
+    rule.onNodeWithText("Compra").assertExists()
+    rule.onNodeWithText("New note · Leche").assertExists()
+    // A reminder: when, and a tap opens its app.
+    rule.onNodeWithText("Reminder 3 times a day, 09:00 to 13:00 · Mon, Wed").assertExists()
+    rule.onNodeWithContentDescription("Open Agua", substring = true).performClick()
+    assertEquals(listOf("agua"), opened)
+    // A search: where the answer came from, opening in place to its pages.
+    rule.onNodeWithText("Searched the web · 1 source").assertExists()
+    assertEquals(0, countOf("example.org"))
+    rule.onNodeWithText("tiempo en Vigo").performClick()
+    settle()
+    rule.onNodeWithText("Vigo hoy").assertExists()
+    rule.onNodeWithText("example.org").assertExists()
+  }
+
+  @Test
   fun aShortcutInAScreenIsTheAppsCardAndOpensIt() {
     val agua = MedraApp("agua", "Agua", "glass-water", "tracker", "Tracker")
     rule.mainClock.autoAdvance = false

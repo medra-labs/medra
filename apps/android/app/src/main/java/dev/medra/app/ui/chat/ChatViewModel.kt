@@ -13,6 +13,9 @@ import dev.medra.app.data.Conversation
 import dev.medra.app.data.Reach
 import dev.medra.app.ui.connection.reasonText
 import dev.medra.app.data.ConversationStore
+import dev.medra.app.data.ChatCard
+import dev.medra.app.data.Reminder
+import dev.medra.app.reminders.Reminders
 import dev.medra.app.data.MedraApp
 import dev.medra.app.data.MedraAppsClient
 import dev.medra.app.data.StoredTurn
@@ -66,6 +69,8 @@ data class ChatTurn(
   val offers: List<ChatOffer> = emptyList(),
   /** Apps the agent made or changed in this turn, each a card that opens the app. */
   val apps: List<ChatApp> = emptyList(),
+  /** What else the agent did in this turn (a note written, a reminder set, a search), each a card. */
+  val cards: List<ChatCard> = emptyList(),
   /** The answer arrived whole in this session. A stopped, failed or stored turn is not complete. */
   val complete: Boolean = false,
   /** Sent, and not in the server's log yet: its message event takes it over instead of adding another turn. */
@@ -116,6 +121,8 @@ class ChatViewModel(
   private val connection: Connection = Connection.shared(),
   /** Where an app made or changed in the conversation is told, so the home and its lists follow at once. */
   private val tell: (AppChange) -> Unit = AppChanges::tell,
+  /** Where an app's reminder is set on the phone (its alarm), when an agent set or moved it. */
+  private val remind: (String, Reminder?) -> Unit = { app, reminder -> Reminders.sync(context, app, reminder) },
 ) : ViewModel() {
   /** What came before the first exchange: the screen the assistant made on its own, as if it had been asked for. */
   private val background: List<Turn> =
@@ -176,7 +183,7 @@ class ChatViewModel(
           seq = conversation.seq
           val lib = library()
           // A turn kept while it ran waits for its events from the log; its message, if the log has it, takes it over.
-          _turns.value = conversation.turns.map { turn -> ChatTurn(turn.said, text = turn.text, working = !turn.done, pending = !turn.done, apps = turn.apps.map { it.chatApp() }) }
+          _turns.value = conversation.turns.map { turn -> ChatTurn(turn.said, text = turn.text, working = !turn.done, pending = !turn.done, apps = turn.apps.map { it.chatApp() }, cards = turn.cards) }
           conversation.turns.forEachIndexed { i, turn -> if (turn.done) show(i, lib, turn.text, final = true) }
           // Kept on the server: the conversation is drawn again from its log, so every screen, card, question and offer comes
           // back as it was, and a turn that went on (or ended) while it was closed is there too. Until the log answers, or
@@ -209,7 +216,7 @@ class ChatViewModel(
     val kept = _turns.value.filterNot { it.pending && !it.working }
     if (kept.isEmpty()) return
     val face = _agent.value
-    val turns = kept.map { turn -> StoredTurn(turn.said, if (turn.working) "" else turn.text, turn.apps.map { it.stored() }, done = !turn.working) }
+    val turns = kept.map { turn -> StoredTurn(turn.said, if (turn.working) "" else turn.text, turn.apps.map { it.stored() }, done = !turn.working, cards = turn.cards) }
     val conversation = Conversation(key, kept.first().said.take(48), System.currentTimeMillis(), face.name, face.icon, turns, agentId, seq)
     // Kept even when the screen has just closed: the conversation must be in the list to come back to it.
     writes.launch { store.save(conversation) }
@@ -301,9 +308,22 @@ class ChatViewModel(
       is AssistantEvent.Done -> { showNow(index, lib, final = true); persist() }
       // A new app is one a shortcut may name later in the conversation.
       is AssistantEvent.App -> viewModelScope.launch { readApps() }
+      is AssistantEvent.Card -> followCard(event.card)
       is AssistantEvent.Failed, AssistantEvent.Stopped -> { showNow(index, lib, final = true); persist() }
       is AssistantEvent.OfferMade, is AssistantEvent.OfferDeclined -> persist()
       else -> Unit
+    }
+  }
+
+  /**
+   * What the phone does about a card besides showing it. A reminder an agent set rings on this phone, so its alarm is set
+   * from the app as the server has it now: reading the log again, or an older card, never brings back an old time.
+   */
+  private fun followCard(card: ChatCard) {
+    val reminder = card as? ChatCard.ReminderSet ?: return
+    viewModelScope.launch {
+      val detail = apps.get(reminder.app.id) ?: return@launch
+      runCatching { remind(reminder.app.id, detail.reminder.takeUnless { detail.app.paused }) }
     }
   }
 
@@ -384,6 +404,7 @@ class ChatViewModel(
         when (event) {
           is AssistantEvent.Done -> answer = event.text
           is AssistantEvent.Status, is AssistantEvent.Ask -> change(index) { turnAfter(it, event) }
+          is AssistantEvent.Card -> { change(index) { turnAfter(it, event) }; followCard(event.card); appChangeOf(event)?.let(tell) }
           is AssistantEvent.App -> { change(index) { turnAfter(it, event) }; appChangeOf(event)?.let(tell) }
           is AssistantEvent.Failed -> { val why = event.message ?: failureWords(); change(index) { it.copy(failure = why) } }
           is AssistantEvent.Unavailable -> change(index) { it.copy(failure = unavailable(event)) }
@@ -457,6 +478,7 @@ class ChatViewModel(
  */
 internal fun appChangeOf(event: AssistantEvent): AppChange? = when (event) {
   is AssistantEvent.App -> if (event.changed) AppChange.changed(event.app.id) else AppChange.made(event.app)
+  is AssistantEvent.Card -> (event.card as? ChatCard.ReminderSet)?.let { AppChange.changed(it.app.id) }
   is AssistantEvent.OfferMade -> event.app?.let { AppChange.made(it) }
   else -> null
 }
