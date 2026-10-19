@@ -571,12 +571,14 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                   },
                 )
               }
-              entry<Agents> { AgentsScreen(onTalk = { backStack.add(Chat(agent = it)) }, onRoutines = { backStack.add(Routines(it)) }, modifier = Modifier.safeDrawingPadding()) }
+              entry<Agents> { AgentsScreen(onTalk = { backStack.add(Chat(agent = it)) }, onRoutines = { backStack.add(Routines(it)) }, onConnections = { backStack.add(Connections(it)) }, modifier = Modifier.safeDrawingPadding()) }
+              entry<Connections> { key -> dev.medra.app.ui.agents.ConnectionsScreen(key.agent, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Routines> { key -> RoutinesScreen(key.agent, onBack = { backStack.pop() }, onLog = { backStack.add(WakeLog(key.agent)) }, modifier = Modifier.safeDrawingPadding()) }
               entry<WakeLog> { key -> WakeLogScreen(key.agent, onBack = { backStack.pop() }, onOpen = { backStack.add(Chat(it.conversation, agent = it.agent)) }, modifier = Modifier.safeDrawingPadding()) }
               entry<MedraSettings> {
                 MedraSettingsScreen(
                   onBack = { backStack.pop() }, onServer = { backStack.add(Connect()) }, onScenarios = { backStack.add(Scenarios) },
+                  onConnections = { backStack.add(Connections()) },
                   onCustomize = { while (backStack.pop()) Unit; homeModel.openCustomize() },
                   modifier = Modifier.safeDrawingPadding(),
                 )

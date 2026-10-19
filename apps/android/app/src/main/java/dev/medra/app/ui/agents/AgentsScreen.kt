@@ -74,7 +74,7 @@ import kotlinx.coroutines.delay
 
 /** What is running for you, then what could be. A card opens in place with its terms and what can be done to it. */
 @Composable
-fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier, onRoutines: (String) -> Unit = {}) {
+fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier, onRoutines: (String) -> Unit = {}, onConnections: (String) -> Unit = {}) {
   val viewModel: AgentsViewModel = viewModel { AgentsViewModel() }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val scroll = rememberScrollState()
@@ -112,6 +112,7 @@ fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier, onRout
             onToggle = { viewModel.toggle(agent.id) },
             onTalk = { onTalk(agent.id) },
             onRoutines = { onRoutines(agent.id) },
+            onConnections = { onConnections(agent.id) },
             onMute = { viewModel.mute(agent.id, !agent.muted) },
             onPause = { viewModel.pause(agent.id).await() },
             onResume = { viewModel.resume(agent.id).await() },
@@ -258,6 +259,7 @@ private fun AgentCard(
   onToggle: () -> Unit,
   onTalk: () -> Unit,
   onRoutines: () -> Unit,
+  onConnections: () -> Unit,
   onMute: () -> Unit,
   onPause: suspend () -> Boolean,
   onResume: suspend () -> Boolean,
@@ -290,6 +292,8 @@ private fun AgentCard(
         if (!agent.paused) CardIcon("message-circle", stringResource(R.string.talk), onTalk)
         // What wakes it with nobody talking to it: its routines and the log of its wakes.
         CardIcon("alarm-clock", stringResource(R.string.routines_open), onRoutines)
+        // The outside services whose tools it may use (connectors).
+        CardIcon("plug", stringResource(R.string.connections), onConnections)
         // Whether what it sends reaches the phone: the bell is struck through while it is muted.
         CardIcon(if (agent.muted) "bell-off" else "bell", stringResource(if (agent.muted) R.string.notices_unmute else R.string.notices_mute), onMute)
         if (opens) CardIcon("sliders", stringResource(R.string.agent_terms), onToggle)

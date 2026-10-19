@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connections">Conexiones</string>
+    <string name="connections_hint">Servicios a los que se conecta tu servidor, como un calendario o tu casa. Sus herramientas se suman a las de tus agentes, y la que cambia algo pregunta antes.</string>
+    <string name="connections_hint_agent">Activa una conexión para %1$s y podrá usar sus herramientas. La que cambia algo sigue preguntando antes.</string>
+    <string name="connections_empty">Aún no hay conexiones</string>
+    <string name="connections_empty_hint">Las conexiones se configuran en tu servidor, en medra.toml. La guía está en docs/SELF-HOSTING.md, en Connectors.</string>
+    <string name="connections_unreachable">Tu servidor no ha enviado sus conexiones.</string>
+    <string name="connector_state_connected">Conectada</string>
+    <string name="connector_state_connecting">Conectando…</string>
+    <string name="connector_state_failed">No conecta</string>
+    <string name="connector_state_off">Apagada</string>
+    <string name="connector_on">Activada</string>
+    <string name="connector_tools">Lo que trae</string>
+    <plurals name="connector_tool_count">
+        <item quantity="one">%1$d herramienta</item>
+        <item quantity="other">%1$d herramientas</item>
+    </plurals>
+    <string name="connector_tool_reads">Lee</string>
+    <string name="connector_tool_asks">Pregunta antes</string>
+    <string name="connector_no_tools">Sus herramientas aparecen cuando conecta.</string>
+    <string name="connector_agents">Quién puede usarla</string>
+    <string name="connector_agents_none">Ninguno de tus agentes puede usarla aún.</string>
+    <string name="connector_missing">Falta en el servidor: %1$s</string>
+    <string name="connector_retry">Reintentar</string>
+    <string name="connector_retrying">Probando…</string>
+    <string name="connector_retried">Reintentando</string>
+    <string name="connector_retry_failed">No se pudo reintentar</string>
+    <string name="connector_how">Cómo conectarla</string>
+    <string name="connector_how_google_calendar">En tu servidor: crea un cliente OAuth (app de escritorio) en Google Cloud con la API de Calendar activada, inicia sesión una vez con el comando auth del servidor del calendario y deja sus tokens en el servidor. Los pasos están en docs/SELF-HOSTING.md, en Connectors.</string>
+    <string name="connector_how_home_assistant">En Home Assistant, añade la integración Model Context Protocol Server y crea un token de acceso de larga duración en tu perfil. El token va en el .env del servidor, nunca en el móvil. Los pasos están en docs/SELF-HOSTING.md, en Connectors.</string>
+    <string name="connector_how_other">Cualquier servidor MCP se añade en el medra.toml del servidor, por stdio o HTTP. Sus secretos van en su .env. Los pasos están en docs/SELF-HOSTING.md, en Connectors.</string>
+    <string name="connector_change_failed">El servidor no ha aceptado el cambio.</string>
+</resources>

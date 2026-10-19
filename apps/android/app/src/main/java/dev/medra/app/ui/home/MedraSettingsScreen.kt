@@ -27,11 +27,11 @@ import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.ui.render.lucide
 
 /**
- * Medra's own settings and about page: the server the phone talks to, the home's look, the walk-through of the shared
+ * Medra's own settings and about page: the server the phone talks to, its connections, the home's look, the walk-through of the shared
  * scenarios (a demo, so it lives here and not on the home), and the version.
  */
 @Composable
-fun MedraSettingsScreen(onBack: () -> Unit, onServer: () -> Unit, onCustomize: () -> Unit, onScenarios: () -> Unit, modifier: Modifier = Modifier) {
+fun MedraSettingsScreen(onBack: () -> Unit, onServer: () -> Unit, onCustomize: () -> Unit, onScenarios: () -> Unit, modifier: Modifier = Modifier, onConnections: () -> Unit = {}) {
   val colors = MaterialTheme.colorScheme
   Column(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
     val back = stringResource(R.string.back)
@@ -41,6 +41,7 @@ fun MedraSettingsScreen(onBack: () -> Unit, onServer: () -> Unit, onCustomize: (
     Text(stringResource(R.string.medra_settings), Modifier.padding(start = 8.dp, top = 8.dp, bottom = 12.dp), style = MaterialTheme.typography.headlineMedium)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(colors.surfaceVariant).padding(6.dp)) {
       SettingsRow("server", stringResource(R.string.pair_link), onServer)
+      SettingsRow("plug", stringResource(R.string.connections), onConnections)
       SettingsRow("palette", stringResource(R.string.customize_home), onCustomize)
     }
     Text(stringResource(R.string.settings_about), Modifier.padding(start = 8.dp, top = 20.dp, bottom = 6.dp), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)

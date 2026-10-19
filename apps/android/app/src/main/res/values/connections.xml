@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The connections screen: outside services (MCP) whose tools the person's agents can use. -->
+<resources>
+    <string name="connections">Connections</string>
+    <string name="connections_hint">Services your server connects to, such as a calendar or your home. Their tools join your agents\' tools, and a tool that changes something asks first.</string>
+    <string name="connections_hint_agent">Turn a connection on for %1$s and it can use its tools. A tool that changes something still asks first.</string>
+    <string name="connections_empty">No connections yet</string>
+    <string name="connections_empty_hint">Connections are set up on your server, in medra.toml. The guide is in docs/SELF-HOSTING.md, under Connectors.</string>
+    <string name="connections_unreachable">Your server did not send its connections.</string>
+    <string name="connector_state_connected">Connected</string>
+    <string name="connector_state_connecting">Connecting…</string>
+    <string name="connector_state_failed">Not connecting</string>
+    <string name="connector_state_off">Off</string>
+    <string name="connector_on">On</string>
+    <string name="connector_tools">What it brings</string>
+    <plurals name="connector_tool_count">
+        <item quantity="one">%1$d tool</item>
+        <item quantity="other">%1$d tools</item>
+    </plurals>
+    <string name="connector_tool_reads">Reads</string>
+    <string name="connector_tool_asks">Asks first</string>
+    <string name="connector_no_tools">Its tools show once it connects.</string>
+    <string name="connector_agents">Who can use it</string>
+    <string name="connector_agents_none">None of your agents can use it yet.</string>
+    <string name="connector_missing">Missing on the server: %1$s</string>
+    <string name="connector_retry">Try again</string>
+    <string name="connector_retrying">Trying…</string>
+    <string name="connector_retried">Trying again</string>
+    <string name="connector_retry_failed">Could not try again</string>
+    <string name="connector_how">How to connect it</string>
+    <string name="connector_how_google_calendar">On your server: make an OAuth client (Desktop app) in Google Cloud with the Calendar API on, sign in once with the calendar server\'s auth command, and put its tokens on the server. Steps in docs/SELF-HOSTING.md, under Connectors.</string>
+    <string name="connector_how_home_assistant">In Home Assistant, add the Model Context Protocol Server integration and make a long-lived access token in your profile. The token goes in the server\'s .env, never on the phone. Steps in docs/SELF-HOSTING.md, under Connectors.</string>
+    <string name="connector_how_other">Any MCP server can be added in the server\'s medra.toml, over stdio or HTTP. Its secrets go in the server\'s .env. Steps in docs/SELF-HOSTING.md, under Connectors.</string>
+    <string name="connector_change_failed">The server did not take the change.</string>
+</resources>
