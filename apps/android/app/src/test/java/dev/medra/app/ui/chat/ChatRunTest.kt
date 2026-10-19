@@ -283,4 +283,55 @@ class ChatRunTest {
     // The allowed step shows in its answered line only.
     assertTrue(progressOf(turn).steps.isEmpty())
   }
+
+  @Test
+  fun theTitleComesInTheLogAndTheNameThePersonGivesIsKept() {
+    var asked: String? = null
+    http.createContext("/conversations/c1/title") { exchange ->
+      val name = Json.parseToJsonElement(exchange.requestBody.readBytes().decodeToString()).jsonObject.getValue("title").jsonPrimitive.content
+      asked = name
+      event("title", buildJsonObject { put("title", name); put("by", "person") }.toString())
+      val reply = buildJsonObject { put("id", "c1"); put("title", name); put("by", "person") }.toString().toByteArray()
+      exchange.responseHeaders.add("connection", "close")
+      exchange.sendResponseHeaders(200, reply.size.toLong())
+      exchange.responseBody.use { it.write(reply) }
+    }
+    val (_, chat) = open(null)
+    assertFalse(chat.canRename())
+    chat.send("¿me ayudas a planear los entrenos de la semana?")
+    until("the message in the log") { synchronized(log) { log.isNotEmpty() } }
+    event("delta", "Claro.")
+    // The titler answers while the answer is written; the title is the header's, never a turn.
+    event("title", buildJsonObject { put("title", "Plan de entrenos"); put("by", "model") }.toString())
+    event("done", "Claro.")
+    until("the title") { chat.title.value == "Plan de entrenos" }
+    until("the answer") { chat.turns.value.singleOrNull()?.complete == true }
+    val stored = ConversationStore(dir)
+    until("the title kept on the phone") { stored.load("c1")?.titleBy == "model" }
+    assertEquals("Plan de entrenos", stored.load("c1")!!.title)
+    assertTrue(chat.canRename())
+    chat.rename("  Mis   entrenos ")
+    until("the name kept") { stored.load("c1")?.let { it.title == "Mis entrenos" && it.titleBy == "person" } == true }
+    assertEquals("Mis entrenos", asked)
+    assertEquals("Mis entrenos", chat.title.value)
+    // Opened again, the conversation has the person's name before and after its log is read.
+    val (_, back) = open("c1")
+    until("the log read again") { back.turns.value.singleOrNull()?.complete == true }
+    assertEquals("Mis entrenos", back.title.value)
+  }
+
+  @Test
+  fun aNameTheServerDidNotTakeGoesBackAndSaysSo() {
+    val (_, chat) = open(null)
+    chat.send("hola")
+    until("the message in the log") { synchronized(log) { log.isNotEmpty() } }
+    event("title", buildJsonObject { put("title", "Saludo"); put("by", "model") }.toString())
+    event("done", "Hola.")
+    until("the title") { chat.title.value == "Saludo" }
+    var failed = false
+    // The stand-in has no /title: the server does not take the name.
+    chat.rename("Mi saludo") { failed = true }
+    until("the failure") { failed }
+    assertEquals("Saludo", chat.title.value)
+  }
 }

@@ -151,6 +151,17 @@ class ChatViewModel(
   private val _agent = MutableStateFlow(Agent(agentId, context.getString(R.string.app_name), "sparkles", ""))
   val agent: StateFlow<Agent> = _agent
 
+  /**
+   * The conversation's title from the server (docs/DECISIONS.md, titles), or null until it has one: the header then names
+   * it by the first words of its first message ([dev.medra.app.data.titleFor]). It arrives in the log, usually while the
+   * answer is still being written, and a better one may replace it later.
+   */
+  private val _title = MutableStateFlow<String?>(null)
+  val title: StateFlow<String?> = _title
+
+  /** Who set [title]: model, fallback, app, plan or person. Empty while the server has not named the conversation. */
+  private var titleBy = ""
+
   /** The number of the last event of the server's log the turns hold (docs/DECISIONS.md, turns run on the server). */
   private var seq: Long = 0
 
@@ -216,6 +227,10 @@ class ChatViewModel(
           agentId = conversation.agentId
           _agent.value = Agent(conversation.agentId, conversation.agent, conversation.icon, "")
           seq = conversation.seq
+          if (conversation.titleBy.isNotEmpty()) {
+            _title.value = conversation.title
+            titleBy = conversation.titleBy
+          }
           val lib = library()
           // A turn kept while it ran waits for its events from the log; its message, if the log has it, takes it over.
           _turns.value = conversation.turns.map { turn -> ChatTurn(turn.said, text = turn.text, working = !turn.done, pending = !turn.done, apps = turn.apps.map { it.chatApp() }, cards = turn.cards, chosen = turn.chosen) }
@@ -256,9 +271,38 @@ class ChatViewModel(
     if (kept.isEmpty()) return
     val face = _agent.value
     val turns = kept.map { turn -> StoredTurn(turn.said, if (turn.working) "" else turn.text, turn.apps.map { it.stored() }, done = !turn.working, cards = turn.cards, chosen = turn.chosen) }
-    val conversation = Conversation(key, kept.first().said.take(48), System.currentTimeMillis(), face.name, face.icon, turns, agentId, seq)
+    val named = _title.value
+    val conversation = Conversation(key, named ?: kept.first().said.take(48), System.currentTimeMillis(), face.name, face.icon, turns, agentId, seq, if (named != null) titleBy else "")
     // Kept even when the screen has just closed: the conversation must be in the list to come back to it.
     writes.launch { store.save(conversation) }
+  }
+
+  /** Whether the conversation can be named: the server must have it, so a new one can once its first message went. */
+  fun canRename(): Boolean = id != null
+
+  /**
+   * The person names the conversation. The header shows the name at once; the server keeps it as theirs, so no title it
+   * makes replaces it. When the server does not take it, the header goes back to the title it had and [failed] runs.
+   */
+  fun rename(name: String, failed: () -> Unit = {}) {
+    val key = id ?: return
+    val wanted = name.trim().replace(Regex("\\s+"), " ")
+    if (wanted.isEmpty() || wanted == _title.value) return
+    val before = _title.value to titleBy
+    _title.value = wanted
+    titleBy = "person"
+    viewModelScope.launch {
+      val kept = client.rename(key, wanted)
+      if (kept != null) {
+        _title.value = kept.title
+        titleBy = kept.by
+        persist()
+      } else {
+        _title.value = before.first
+        titleBy = before.second
+        failed()
+      }
+    }
   }
 
   /** Whether a message can be sent now: not blank, and no answer is still being written. */
@@ -369,6 +413,7 @@ class ChatViewModel(
       is AssistantEvent.OfferMade, is AssistantEvent.OfferDeclined, is AssistantEvent.Chose -> persist()
       // The screen the model changed after a choice is drawn again where it is, in its own turn.
       is AssistantEvent.Edited -> { show(event.turn, lib, event.text, final = true); persist() }
+      is AssistantEvent.Title -> { _title.value = event.title; titleBy = event.by; persist() }
       else -> Unit
     }
   }

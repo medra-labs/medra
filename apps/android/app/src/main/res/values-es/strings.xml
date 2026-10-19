@@ -145,6 +145,9 @@
     <string name="new_conversation">Nueva conversación</string>
     <string name="no_conversations">Aún no hay conversaciones</string>
     <string name="conversations">Conversaciones</string>
+    <string name="rename_conversation">Cambiar nombre</string>
+    <string name="conversation_name">Nombre de la conversación</string>
+    <string name="rename_failed">No se guardó el nombre. Tu Medra no respondió.</string>
     <string name="search_conversations">Buscar conversaciones</string>
     <string name="all">Todas</string>
     <string name="scenarios">Escenarios</string>

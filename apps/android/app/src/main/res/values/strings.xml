@@ -9,6 +9,9 @@
     <string name="no_conversations">No conversations yet</string>
     <string name="not_now">Not now</string>
     <string name="conversations">Conversations</string>
+    <string name="rename_conversation">Rename</string>
+    <string name="conversation_name">Conversation name</string>
+    <string name="rename_failed">The name was not saved. Your Medra did not answer.</string>
     <string name="search_conversations">Search conversations</string>
     <string name="all">All</string>
     <string name="scenarios">Scenarios</string>

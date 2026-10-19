@@ -31,6 +31,9 @@ import dev.medra.app.R
 import dev.medra.app.contract.Thread
 import dev.medra.app.data.Conversation
 import dev.medra.app.data.ConversationStore
+import dev.medra.app.data.AssistantClient
+import dev.medra.app.data.shownTitle
+import dev.medra.app.ui.motion.SoftText
 import dev.medra.app.ui.components.TwoAnswers
 import dev.medra.app.ui.feedback.AnimatedList
 import dev.medra.app.ui.feedback.FirstLoad
@@ -65,7 +68,14 @@ fun ConversationsScreen(onOpen: (String) -> Unit, onNew: () -> Unit, modifier: M
   // Null until the first read ends: that is the only moment with nothing to show, so the only one with a skeleton.
   var conversations by remember { mutableStateOf<List<Conversation>?>(null) }
   var deleting by remember { mutableStateOf<String?>(null) }
-  LaunchedEffect(Unit) { conversations = withContext(Dispatchers.IO) { store.all() } }
+  val words = LocalChatSettings.current.titleWords
+  LaunchedEffect(Unit) {
+    conversations = withContext(Dispatchers.IO) { store.all() }
+    // The server names conversations in the background, and the person may have renamed one on another phone: the list
+    // takes the server's titles, and a title that changed comes in softly where the old one was.
+    val titles = AssistantClient().titles() ?: return@LaunchedEffect
+    if (withContext(Dispatchers.IO) { store.retitle(titles) }) conversations = withContext(Dispatchers.IO) { store.all() }
+  }
   val scroll = rememberScrollState()
   Column(modifier.fillMaxSize().padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
     Text(stringResource(R.string.conversations), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 24.dp))
@@ -89,7 +99,7 @@ fun ConversationsScreen(onOpen: (String) -> Unit, onNew: () -> Unit, modifier: M
             )
           },
         ) { c ->
-          val row = Thread(title = c.title, text = c.turns.last().text.preview(), agent = if (several) c.agent else "", icon = c.icon, time = c.updated.label())
+          val row = Thread(title = c.shownTitle(words), text = c.turns.last().text.preview(), agent = if (several) c.agent else "", icon = c.icon, time = c.updated.label())
           Column {
             ConversationRow(row, c.agentId, onLongClick = { deleting = c.id }, onClick = { if (deleting == c.id) deleting = null else onOpen(c.id) })
             // Asking whether to delete appears in the row's own place: its room opens and the words come into focus.
@@ -151,7 +161,7 @@ private fun ConversationRow(t: Thread, agentId: String, onLongClick: () -> Unit,
     AgentAvatar(agentId, t.icon, AvatarState.Idle, LocalAvatarSettings.current.rowDp.dp)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        FadingText(AnnotatedString(t.title), MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), Modifier.weight(1f))
+        SoftText(t.title, MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), Modifier.weight(1f))
         Meta(t.time)
       }
       FadingText(

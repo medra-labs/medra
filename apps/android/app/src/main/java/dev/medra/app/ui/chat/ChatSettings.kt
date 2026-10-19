@@ -23,6 +23,8 @@ data class ChatSettings(
   val copiedMillis: Int = 2000,
   /** The share of full strength a send button has when there is nothing to send. */
   val idleSend: Float = 0.4f,
+  /** How many of the first message's words name a conversation until the server gives it a title, in its header and its list. */
+  val titleWords: Int = 6,
 )
 
 val LocalChatSettings = staticCompositionLocalOf { ChatSettings() }
