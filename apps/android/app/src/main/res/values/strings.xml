@@ -171,4 +171,20 @@
     <string name="app_gone">This app was deleted</string>
     <string name="app_gone_hint">What it kept is still in your notes.</string>
     <string name="app_pin_unsupported">This home screen does not take shortcuts from apps</string>
+    <string name="questions_channel">Questions from your agents</string>
+    <string name="question_notification_title">%1$s is asking you</string>
+    <string name="note_card_made">New note</string>
+    <string name="note_card_changed">Note changed</string>
+    <string name="reminder_card_at">Reminder at %1$s</string>
+    <string name="reminder_card_off">Reminder off</string>
+    <plurals name="reminder_card_times">
+        <item quantity="one">Reminder %1$d time a day, %2$s to %3$s</item>
+        <item quantity="other">Reminder %1$d times a day, %2$s to %3$s</item>
+    </plurals>
+    <string name="search_card_title">Web search</string>
+    <string name="search_card_line">Searched the web · %1$s</string>
+    <plurals name="search_card_sources">
+        <item quantity="one">%1$d source</item>
+        <item quantity="other">%1$d sources</item>
+    </plurals>
 </resources>

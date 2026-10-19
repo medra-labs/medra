@@ -19,6 +19,9 @@
     <string name="update_installing">Opening the installer…</string>
     <string name="update_mismatch">The download did not match. Try again</string>
     <string name="update_failed">The update did not finish</string>
+    <string name="update_whats_new">See what\'s new</string>
+    <string name="whats_new_version">Version %1$s</string>
+    <string name="whats_new_installed">Installed. This is what it brings</string>
 
     <!-- Pairing with the person's own server. -->
     <string name="pair_title">Connect with your Medra</string>

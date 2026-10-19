@@ -10,14 +10,62 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 
 /** The newest build the server has, as `GET /app/latest` describes it. */
-data class Release(val versionCode: Long, val versionName: String, val size: Long, val sha256: String, val notes: String = "")
+data class Release(val versionCode: Long, val versionName: String, val size: Long, val sha256: String, val notes: String = "", val whatsNew: WhatsNew? = null)
+
+/** What a release brings, as its notes say: a title, a few items with an icon each, and pictures the server serves. */
+@Serializable
+data class WhatsNew(val title: String, val items: List<WhatsNewItem> = emptyList(), val images: List<String> = emptyList())
+
+@Serializable
+data class WhatsNewItem(val icon: String, val text: String)
+
+/** The release notes of `GET /app/latest`, or null when it has none worth a page. A picture must be one the server serves. */
+fun parseWhatsNew(o: JsonObject?): WhatsNew? {
+  o ?: return null
+  fun s(e: kotlinx.serialization.json.JsonElement?) = (e as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+  val items = (o["items"] as? JsonArray)?.mapNotNull { item ->
+    val x = item as? JsonObject ?: return@mapNotNull null
+    s(x["text"]).takeIf { it.isNotEmpty() }?.let { WhatsNewItem(s(x["icon"]).ifEmpty { "sparkles" }, it) }
+  }.orEmpty()
+  val images = (o["images"] as? JsonArray)?.map { s(it) }?.filter { it.startsWith("/app/notes/") && !it.contains("..") }.orEmpty()
+  val title = s(o["title"])
+  return if (title.isEmpty() && items.isEmpty()) null else WhatsNew(title, items, images)
+}
+
+/**
+ * The notes of a release the person chose to install, kept until Medra opens on that version (or a newer one) and shows
+ * them once. [keep] when the update starts; [due] on the first open after it, which also forgets them.
+ */
+interface NotesKeeper {
+  fun keep(versionCode: Long, notes: WhatsNew)
+  fun due(installed: Long): WhatsNew?
+}
+
+/** Kept in shared preferences, as one JSON value. */
+class PrefsNotesKeeper(private val prefs: android.content.SharedPreferences) : NotesKeeper {
+  @Serializable private data class Kept(val versionCode: Long, val notes: WhatsNew)
+
+  override fun keep(versionCode: Long, notes: WhatsNew) {
+    prefs.edit().putString("notes", Json.encodeToString(Kept.serializer(), Kept(versionCode, notes))).apply()
+  }
+
+  override fun due(installed: Long): WhatsNew? {
+    val kept = prefs.getString("notes", null)?.let { runCatching { Json.decodeFromString(Kept.serializer(), it) }.getOrNull() } ?: return null
+    if (installed < kept.versionCode) return null
+    prefs.edit().remove("notes").apply()
+    return kept.notes
+  }
+}
 
 /** Why an update did not go through. */
 enum class UpdateFailure { Download, Mismatch, Install }
@@ -38,7 +86,7 @@ fun parseRelease(text: String): Release? =
     fun s(key: String) = (o[key] as? JsonPrimitive)?.contentOrNull
     fun n(key: String) = (o[key] as? JsonPrimitive)?.longOrNull
     val sha = s("sha256")?.lowercase()?.takeIf { it.length == 64 && it.all { c -> c in "0123456789abcdef" } } ?: return null
-    Release(n("version_code") ?: return null, s("version_name").orEmpty(), n("size") ?: 0, sha, s("notes").orEmpty())
+    Release(n("version_code") ?: return null, s("version_name").orEmpty(), n("size") ?: 0, sha, s("notes").orEmpty(), parseWhatsNew(o["whats_new"] as? JsonObject))
   }.getOrNull()
 
 fun isNewer(release: Release?, installed: Long): Boolean = release != null && release.versionCode > installed
@@ -88,7 +136,14 @@ class Updater(
   private val installer: Installer,
   private val scope: CoroutineScope,
   private val now: () -> Long = System::currentTimeMillis,
+  /** Where the notes of the release being installed wait for the first open after it. */
+  private val notes: NotesKeeper? = null,
 ) {
+  /** The notes of the update just installed, once: null when there are none, or they were shown. */
+  fun notesAfterUpdate(): WhatsNew? = notes?.due(installed)
+
+  /** The connection the notes' pictures come through. */
+  val server: Connection get() = connection
   private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
   val state: StateFlow<UpdateState> = _state.asStateFlow()
   private var checkedThisRun = false
@@ -123,6 +178,8 @@ class Updater(
       }
       else -> return
     }
+    // What it brings is shown once more on the first open after it is installed.
+    release.whatsNew?.let { notes?.keep(release.versionCode, it) }
     scope.launch {
       _state.value = UpdateState.Downloading(release, 0)
       withContext(Dispatchers.IO) { folder.listFiles()?.forEach { it.delete() } }

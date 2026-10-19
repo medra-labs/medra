@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 from medra.harness.manifest import Effect
 from medra.settings import Settings
-from medra.tools.registry import ToolEntry, define
+from medra.tools.registry import Told, ToolEntry, define
 
 SPACES = re.compile(r"\s+")
 PRICE = re.compile(r"(?:[$€£]\s?\d[\d.,]*|\d[\d.,]*\s?(?:€|£|\$|USD|EUR|GBP))")
@@ -132,7 +132,8 @@ def web_tools(settings: Settings, provider: SearchProvider | None = None) -> lis
         n = count(args)
         # Ask for a few more than needed: filtered results (sponsored, no link) should not leave the answer short.
         rows = shape_text(await service.text(query(args), n + 3), settings, n)
-        return render(rows, f"The web search for {query(args)} found nothing.")
+        # The conversation shows where the answer came from: the results' titles and links, as the model read them.
+        return Told(render(rows, f"The web search for {query(args)} found nothing."), facts={"query": query(args), "sources": [{"title": r["title"], "url": r["url"]} for r in rows]})
 
     async def image_search(args: dict[str, Any]) -> str:
         n = count(args)
@@ -147,7 +148,7 @@ def web_tools(settings: Settings, provider: SearchProvider | None = None) -> lis
     return [
         define(
             "web_search",
-            "Searching the web",
+            {"en": "Searching the web", "es": "Buscando en la web"},
             f"Search the web. Each result has a title, a url and a snippet. {data_only}",
             params,
             Effect.EXTERNAL,
@@ -157,7 +158,7 @@ def web_tools(settings: Settings, provider: SearchProvider | None = None) -> lis
         ),
         define(
             "image_search",
-            "Looking for pictures",
+            {"en": "Looking for pictures", "es": "Buscando imágenes"},
             "Search the web for pictures of things, for example products to choose between. Each result has a title, an image_url (https), "
             "a thumbnail_url, the source_url of the page it comes from and, only when the service states one, a price as written. "
             f"Never give a price that is not in a result. {data_only}",

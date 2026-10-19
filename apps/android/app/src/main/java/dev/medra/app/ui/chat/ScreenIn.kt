@@ -11,6 +11,7 @@ import dev.medra.app.contract.Layout
 import dev.medra.app.contract.Piece
 import dev.medra.app.ui.motion.Stagger
 import dev.medra.app.ui.motion.WipeIn
+import dev.medra.app.ui.render.ChoiceGroup
 import dev.medra.app.ui.render.PieceView
 
 /**
@@ -21,7 +22,10 @@ import dev.medra.app.ui.render.PieceView
 fun ScreenIn(piece: Piece, animate: Boolean, stagger: Stagger) {
   // The reply is a group in a column: its pieces come in one by one, laid out as the group would.
   val pieces = if (piece is Piece.Group && piece.layout != Layout.Row) piece.children else listOf(piece)
-  Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    pieces.forEachIndexed { i, each -> key(i) { WipeIn(animate, stagger) { PieceView(each) } } }
+  // The buttons and rows right in the reply are one group, as they would be inside the group.
+  ChoiceGroup(piece.id, pieces) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      pieces.forEachIndexed { i, each -> key(i) { WipeIn(animate, stagger) { PieceView(each) } } }
+    }
   }
 }

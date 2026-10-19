@@ -1,0 +1,196 @@
+package dev.medra.app.ui.chat
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.core.os.ConfigurationCompat
+import dev.medra.app.R
+import dev.medra.app.data.ChatCard
+import dev.medra.app.data.Source
+import dev.medra.app.ui.apps.LocalOpenApp
+import dev.medra.app.ui.apps.MiniAppIcon
+import dev.medra.app.ui.apps.appOriginKey
+import dev.medra.app.ui.components.FadingText
+import dev.medra.app.ui.motion.Disclosure
+import dev.medra.app.ui.motion.EaseEmphasized
+import dev.medra.app.ui.motion.LocalContainerMotion
+import dev.medra.app.ui.motion.LocalMotion
+import dev.medra.app.ui.motion.opensFrom
+import dev.medra.app.ui.motion.pressTone
+import dev.medra.app.ui.motion.tweenOrSnap
+import dev.medra.app.ui.render.lucide
+import java.time.DayOfWeek
+import java.time.format.TextStyle
+import java.util.Locale
+
+/**
+ * What an agent did in a turn besides an app, as a card under the answer, in the same calm surface as the app card: a note
+ * (its name and first line), a reminder (its app and when, and a tap opens the app) and a search (where the answer came
+ * from, opening to its pages). Each kind is drawn by one branch here, so a new kind fails to compile until it has a face.
+ */
+@Composable
+fun ChatCardView(card: ChatCard, modifier: Modifier = Modifier) {
+  when (card) {
+    is ChatCard.Note -> NoteCard(card, modifier)
+    is ChatCard.ReminderSet -> ReminderCard(card, modifier)
+    is ChatCard.Search -> SearchCard(card, modifier)
+  }
+}
+
+private val cardShape = RoundedCornerShape(22.dp)
+
+/** The card's frame, as the app card's: a surface tone, a press tone when it does something, and room for a 40 dp face. */
+@Composable
+private fun CardRow(modifier: Modifier, onClick: (() -> Unit)?, label: String? = null, content: @Composable RowScope.() -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  Row(
+    modifier
+      .fillMaxWidth()
+      .heightIn(min = 64.dp)
+      .clip(cardShape)
+      .background(colors.surfaceVariant.copy(alpha = 0.6f), cardShape)
+      .let { if (onClick != null) it.pressTone(cardShape) { onClick() } else it }
+      .semantics(mergeDescendants = true) { if (label != null) contentDescription = label }
+      .padding(horizontal = 12.dp, vertical = 10.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+  ) { content() }
+}
+
+/** A Lucide icon on a tile of the surface tone, the size of an app's icon, for a card whose subject has no face of its own. */
+@Composable
+private fun IconTile(icon: String, size: Dp = 40.dp) {
+  val colors = MaterialTheme.colorScheme
+  Box(Modifier.size(size).background(colors.surface, RoundedCornerShape(size * 0.28f)), contentAlignment = Alignment.Center) {
+    lucide(icon)?.let { Icon(it, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant) }
+  }
+}
+
+@Composable
+private fun TwoLines(title: String, line: String, modifier: Modifier = Modifier) {
+  val colors = MaterialTheme.colorScheme
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    FadingText(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = colors.onSurface)
+    // The line wraps rather than being cut: a reminder in Spanish is longer than a phone is wide.
+    if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+  }
+}
+
+@Composable
+private fun NoteCard(card: ChatCard.Note, modifier: Modifier) {
+  val what = stringResource(if (card.made) R.string.note_card_made else R.string.note_card_changed)
+  CardRow(modifier, onClick = null) {
+    IconTile("notebook-pen")
+    TwoLines(card.name, listOf(what, card.line).filter { it.isNotBlank() }.joinToString(" · "), Modifier.weight(1f))
+  }
+}
+
+@Composable
+private fun ReminderCard(card: ChatCard.ReminderSet, modifier: Modifier) {
+  val open = LocalOpenApp.current
+  val colors = MaterialTheme.colorScheme
+  val locale = ConfigurationCompat.getLocales(LocalConfiguration.current)[0] ?: Locale.getDefault()
+  val days = daysText(card.days, locale)
+  val time = when {
+    !card.on || card.times.isEmpty() -> stringResource(R.string.reminder_card_off)
+    card.times.size == 1 -> stringResource(R.string.reminder_card_at, card.times.first())
+    else -> pluralStringResource(R.plurals.reminder_card_times, card.times.size, card.times.size, card.times.first(), card.times.last())
+  }
+  val line = listOfNotNull(time, days.takeIf { card.on }).joinToString(" · ")
+  CardRow(modifier.opensFrom(appOriginKey(card.app.id), 22.dp), onClick = { open(card.app.id) }, label = stringResource(R.string.app_card_open, card.app.name) + ". " + line) {
+    MiniAppIcon(card.app.icon, 40.dp, tone = colors.surface)
+    TwoLines(card.app.name, line, Modifier.weight(1f))
+    lucide("bell")?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.outline) }
+  }
+}
+
+/**
+ * The days a reminder rings on, as short names in the person's language ("lun, mié, vie"), or null when it rings every day.
+ * 1 is Monday, as the server counts.
+ */
+internal fun daysText(days: List<Int>, locale: Locale): String? {
+  val due = days.filter { it in 1..7 }.distinct().sorted()
+  if (due.isEmpty() || due.size == 7) return null
+  return due.joinToString(", ") { DayOfWeek.of(it).getDisplayName(TextStyle.SHORT, locale).trimEnd('.') }
+}
+
+@Composable
+private fun SearchCard(card: ChatCard.Search, modifier: Modifier) {
+  val colors = MaterialTheme.colorScheme
+  val motion = LocalMotion.current
+  var open by rememberSaveable(card.query) { mutableStateOf(false) }
+  val turn by animateFloatAsState(if (open) 90f else 0f, motion.tweenOrSnap(LocalContainerMotion.current.disclosureOpenMillis, 0, EaseEmphasized), label = "chevron")
+  val count = pluralStringResource(R.plurals.search_card_sources, card.sources.size, card.sources.size)
+  Column(modifier.fillMaxWidth().clip(cardShape).background(colors.surfaceVariant.copy(alpha = 0.6f), cardShape)) {
+    Row(
+      Modifier.fillMaxWidth().heightIn(min = 64.dp).pressTone(cardShape, role = Role.Button) { open = !open }.padding(horizontal = 12.dp, vertical = 10.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      IconTile("search")
+      TwoLines(card.query.ifBlank { stringResource(R.string.search_card_title) }, stringResource(R.string.search_card_line, count), Modifier.weight(1f))
+      lucide("chevron-right")?.let { Icon(it, null, Modifier.size(18.dp).rotate(turn), tint = colors.outline) }
+    }
+    // Where the answer came from opens in place, inside the card, and each page opens in the browser.
+    Disclosure(open) {
+      Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp)) { card.sources.forEach { SourceRow(it) } }
+    }
+  }
+}
+
+@Composable
+private fun SourceRow(source: Source) {
+  val context = LocalContext.current
+  val colors = MaterialTheme.colorScheme
+  Row(
+    Modifier.fillMaxWidth().heightIn(min = 48.dp).pressTone(RoundedCornerShape(12.dp), role = Role.Button) {
+      try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(source.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      } catch (_: ActivityNotFoundException) {
+      }
+    }.padding(horizontal = 4.dp, vertical = 6.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { lucide("globe")?.let { Icon(it, null, Modifier.size(16.dp), tint = colors.outline) } }
+    Column(Modifier.weight(1f)) {
+      FadingText(source.title, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
+      Text(source.site, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+    }
+    lucide("external-link")?.let { Icon(it, null, Modifier.size(14.dp), tint = colors.outline) }
+  }
+}

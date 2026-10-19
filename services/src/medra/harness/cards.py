@@ -1,0 +1,74 @@
+"""The card a conversation shows for what a tool did: an app made or changed, a note written, a reminder set, a search.
+
+A tool says what it did as `facts` on its answer (`Told`), read back from what it changed, so a card shows what the person
+will find and not what the tool meant to do. This module is the one place that turns those facts into a card, by tool:
+`card_of` is called for every call a turn makes, and a tool that is not in `CARDS`, or that did nothing, shows none.
+
+A card is a JSON object. `{"type": "app", "action": "made" | "changed" | "logged", ...the app's row}` keeps the shape the
+app card always had; every other card is `{"type": "card", "kind": ..., ...}`:
+
+- `note`: `name`, `line` (its first line of text) and `made` (the note is new).
+- `reminder`: `app` (the app's row), `on`, `times` (HH:MM), `days` (1 is Monday) and the whole `reminder` as `GET /apps/{id}`
+  has it, so the phone can set its alarm at once.
+- `search`: `query` and `sources`, each a `title` and a `url`.
+"""
+
+from collections.abc import Callable
+from typing import Any
+
+Card = dict[str, Any]
+Facts = dict[str, Any]
+
+
+def app_card(action: str) -> Callable[[dict[str, Any], Facts], Card | None]:
+    def card(_: dict[str, Any], facts: Facts) -> Card | None:
+        app = facts.get("app")
+        return {"type": "app", "action": action, **app} if isinstance(app, dict) and app.get("id") else None
+
+    return card
+
+
+def note_card(_: dict[str, Any], facts: Facts) -> Card | None:
+    if not facts.get("name"):
+        return None
+    return {"type": "card", "kind": "note", "name": facts["name"], "line": facts.get("line", ""), "made": bool(facts.get("made"))}
+
+
+def app_data_card(args: dict[str, Any], facts: Facts) -> Card | None:
+    """A reminder set or moved is its own card; an entry logged or a param changed is the app's card; a read is nothing."""
+    action = args.get("action", "read")
+    app = facts.get("app")
+    if not isinstance(app, dict) or not app.get("id"):
+        return None
+    if action == "reminder":
+        reminder = facts.get("reminder") or {}
+        return {"type": "card", "kind": "reminder", "app": app, "on": bool(reminder.get("on")), "times": list(reminder.get("times") or []), "days": list(reminder.get("days") or []), "reminder": reminder}
+    if action in ("add", "undo"):
+        return {"type": "app", "action": "logged", **app}
+    if action == "params":
+        return {"type": "app", "action": "changed", **app}
+    return None
+
+
+def search_card(args: dict[str, Any], facts: Facts) -> Card | None:
+    sources = [{"title": s["title"], "url": s["url"]} for s in facts.get("sources") or [] if s.get("title") and s.get("url")]
+    return {"type": "card", "kind": "search", "query": facts.get("query") or args.get("query", ""), "sources": sources} if sources else None
+
+
+# Every tool that changes something has a card here, and a search shows where its answer came from.
+CARDS: dict[str, Callable[[dict[str, Any], Facts], Card | None]] = {
+    "app_make": app_card("made"),
+    "app_update": app_card("changed"),
+    "app_data": app_data_card,
+    "notes_add": note_card,
+    "web_search": search_card,
+}
+
+
+def card_of(tool: str, args: dict[str, Any], result: Any) -> Card | None:
+    """The card for one call: what [tool] did with [args], from the facts its [result] carries. None when there is nothing to show."""
+    facts = getattr(result, "facts", None)
+    make = CARDS.get(tool)
+    if not isinstance(facts, dict) or make is None:
+        return None
+    return make(args, facts)

@@ -55,7 +55,7 @@ def net_tools(timeout: float, max_bytes: int, transport: httpx.AsyncBaseTranspor
     return [
         define(
             "net_fetch",
-            "Reading an address",
+            {"en": "Reading an address", "es": "Leyendo una dirección web"},
             "GET any https address (an API, a feed) and return its body as text. The person grants it per host the first time.",
             {"url": {"type": "string", "maxLength": 2048}},
             Effect.EXTERNAL,

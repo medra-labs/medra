@@ -11,11 +11,12 @@ from typing import Literal
 import jsonschema
 
 from medra.harness.approvals import Approval, Approvals
+from medra.harness.cards import card_of
 from medra.harness.manifest import AgentManifest, Permission, decide_call
 from medra.harness.skills import listing, load_skills
 from medra.providers.base import Message, ModelProvider, ToolCall
 from medra.settings import Settings
-from medra.tools.registry import Invalid, ToolEntry, for_model, scope_of
+from medra.tools.registry import Invalid, ToolEntry, for_model, language_code, scope_of
 
 log = logging.getLogger("medra")
 
@@ -25,9 +26,10 @@ class Event:
     # `delta` is text of the screen being written. `retry` says the screen so far is discarded and a corrected
     # one follows. `done` closes the turn with the whole text. `ask`, `offer` and `app` carry a JSON object as their text:
     # `ask` is a question the turn waits on, `offer` is a card the agent puts at the end of its answer, and `app` says an
-    # app was made or changed in this turn, as soon as it was (see services/README.md). `answered` follows an `ask` with
+    # app was made or changed in this turn, as soon as it was (see services/README.md); `card` is another thing a tool did
+    # (a note written, a reminder set, a search), from harness/cards.py. `answered` follows an `ask` with
     # `{id, allow}` once the person answered it, or the wait ran out (a no).
-    type: Literal["delta", "retry", "status", "ask", "answered", "offer", "app", "done"]
+    type: Literal["delta", "retry", "status", "ask", "answered", "offer", "app", "card", "done"]
     text: str = ""
 
     def sse(self) -> str:
@@ -47,7 +49,15 @@ def describe(arguments: str) -> str:
     return "\n".join(f"{key}: {value}" for key, value in values.items()) if isinstance(values, dict) else str(values)
 
 
-def question_for(entry: ToolEntry, label: str, arguments: str, settings: Settings) -> tuple[str, str]:
+def conversation_language(settings: Settings, locale: str | None) -> str:
+    """The language the person's side of the turn is in, as a code: the fixed one when it is set, or else the phone's.
+    It picks the words the turn shows besides the model's own (a tool's title on the status line)."""
+    fixed = language_code(settings.language)
+    # A fixed language may be written as a name ("Spanish") for the model; only a code picks words here.
+    return fixed if 2 <= len(fixed) <= 3 else language_code(locale) or "en"
+
+
+def question_for(entry: ToolEntry, label: str, arguments: str, settings: Settings, language: str | None = None) -> tuple[str, str]:
     """The title and detail of the card that asks the person. A tool that describes itself says it in their words.
 
     A call that cannot work is not put to the person: Invalid carries what the model is told instead, so a call the
@@ -59,7 +69,7 @@ def question_for(entry: ToolEntry, label: str, arguments: str, settings: Setting
         raise Invalid(settings.prompts.tool_bad_arguments.format(name=entry.tool.name, error=getattr(error, "message", str(error)))) from error
     if entry.describe:
         try:
-            told = entry.describe(values)
+            told = entry.describe(values, language)
         except Invalid:
             raise
         except Exception:  # a description that fails falls back to the arguments
@@ -136,6 +146,7 @@ async def run_turn(
     messages += trim_screens(history[-settings.history_turns * 2 :], settings)
     messages.append({"role": "user", "content": message})
     repairs = tool_rounds = 0
+    language = conversation_language(settings, locale)
     offers: list[dict] = []  # cards a tool wants the person to see: they come at the end of the answer, just before `done`
     while True:
         text = ""
@@ -154,11 +165,11 @@ async def run_turn(
             pictures: list[dict] = []  # pictures a tool wants the model to look at (a render): they follow the tool results
             for call in calls:
                 entry = available.get(call.name)
-                label = entry.tool.title or call.name if entry else call.name
+                label = entry.title_in(language) if entry else call.name
                 allowed = False
                 if entry and approvals and decide_call(agent, entry.tool, scope_of(entry, call.arguments)) is Permission.ASK:
                     try:
-                        title, detail = question_for(entry, label, call.arguments, settings)
+                        title, detail = question_for(entry, label, call.arguments, settings, language)
                     except Invalid as error:
                         messages.append({"role": "tool", "tool_call_id": call.id, "content": str(error)})
                         continue
@@ -178,9 +189,9 @@ async def run_turn(
                 for card in shown:
                     if card.get("type") == "pictures":
                         pictures.append(card)
-                    elif card.get("type") == "app":
+                    elif card.get("type") in ("app", "card"):
                         # What was made or changed is shown at once, so the person can open it while the answer is written.
-                        yield Event("app", json.dumps(card, ensure_ascii=False))
+                        yield Event(card["type"], json.dumps(card, ensure_ascii=False))
                     elif card.get("id") not in {o.get("id") for o in offers}:  # the same offer twice in a turn is shown once
                         offers.append(card)
             for card in pictures:
@@ -220,10 +231,13 @@ async def run_tool(agent: AgentManifest, entry: ToolEntry | None, call: ToolCall
         arguments = json.loads(call.arguments)
         jsonschema.validate(arguments, entry.tool.input_schema)
         result = await entry.run(arguments)
-        if events is not None and getattr(result, "event", None):
-            events.append(result.event)
-        if events is not None and getattr(result, "pictures", None):
-            events.append(result.pictures)
+        if events is not None:
+            if getattr(result, "event", None):
+                events.append(result.event)
+            if getattr(result, "pictures", None):
+                events.append(result.pictures)
+            if card := card_of(entry.tool.name, arguments, result):
+                events.append(card)
         return str(result)[: settings.max_tool_result_chars]
     except (json.JSONDecodeError, jsonschema.ValidationError) as error:
         return words.tool_bad_arguments.format(name=call.name, error=getattr(error, "message", str(error)))

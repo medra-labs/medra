@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from medra.apps.book import AppBook
 from medra.harness.approvals import Approvals
+from medra.harness.cards import card_of
 from medra.harness.loop import run_turn
 from medra.harness.manifest import AgentManifest, Permission, decide
 from medra.providers.base import ToolCall
@@ -177,8 +178,10 @@ async def test_a_refused_app_or_an_offer_is_no_app_event(tmp_path):
 async def test_changing_an_app_says_which_one_with_an_app_event(tmp_path):
     _, book, tools = tools_for(tmp_path)
     book.create("tracker", {"what": "Agua"}, lang="es")
-    told = await tools["app_update"].run({"app": "Agua", "params": {"goal": 10}})
-    assert "(id agua)" in told and told.event["action"] == "changed" and told.event["id"] == "agua"
+    args = {"app": "Agua", "params": {"goal": 10}}
+    told = await tools["app_update"].run(args)
+    card = card_of("app_update", args, told)
+    assert "(id agua)" in told and card["type"] == "app" and card["action"] == "changed" and card["id"] == "agua"
 
 
 @pytest.mark.anyio

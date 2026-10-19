@@ -1,0 +1,67 @@
+package dev.medra.app.data
+
+import java.net.URI
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+
+/**
+ * Something an agent did in a turn besides making or changing an app, as the conversation shows it: a note written, a
+ * reminder set, a search done (the server's `card` event, services/README.md). Kept with the turn, so it comes back with
+ * the conversation.
+ */
+@Serializable
+sealed interface ChatCard {
+  /** A note written ([made]) or added to, with its first line as it is now. */
+  @Serializable @SerialName("note") data class Note(val name: String, val line: String, val made: Boolean) : ChatCard
+
+  /** An app's reminder turned on, moved or turned off. A tap opens the app. */
+  @Serializable @SerialName("reminder") data class ReminderSet(val app: StoredApp, val on: Boolean, val times: List<String>, val days: List<Int>) : ChatCard
+
+  /** A web search, with the pages its answer came from. */
+  @Serializable @SerialName("search") data class Search(val query: String, val sources: List<Source>) : ChatCard
+}
+
+/** A page a search found: its title and its link. */
+@Serializable
+data class Source(val title: String, val url: String) {
+  /** The site, as a person names it: "example.org" for https://www.example.org/a. */
+  val site: String get() = runCatching { URI(url).host }.getOrNull()?.removePrefix("www.").orEmpty().ifEmpty { url }
+}
+
+object ChatCards {
+  /** The card of a `card` event, or null for a kind this phone does not know or one it cannot read. */
+  fun of(o: JsonObject): ChatCard? = runCatching {
+    fun text(key: String) = (o[key] as? JsonPrimitive)?.contentOrNull
+    when (text("kind")) {
+      "note" -> text("name")?.takeIf { it.isNotBlank() }?.let { ChatCard.Note(it, text("line").orEmpty(), (o["made"] as? JsonPrimitive)?.booleanOrNull ?: false) }
+      "reminder" -> (o["app"] as? JsonObject)?.takeIf { it["id"] != null }?.let { a ->
+        val app = MedraAppsClient.app(a)
+        ChatCard.ReminderSet(
+          StoredApp(app.id, app.name, app.icon, app.templateName),
+          on = (o["on"] as? JsonPrimitive)?.booleanOrNull ?: false,
+          times = (o["times"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty(),
+          days = (o["days"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.intOrNull }.orEmpty(),
+        )
+      }
+      "search" -> {
+        val sources = (o["sources"] as? JsonArray)?.mapNotNull { s ->
+          val item = s as? JsonObject ?: return@mapNotNull null
+          val title = (item["title"] as? JsonPrimitive)?.contentOrNull
+          val url = (item["url"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+          if (title.isNullOrBlank() || url == null) null else Source(title, url)
+        }.orEmpty()
+        if (sources.isEmpty()) null else ChatCard.Search(text("query").orEmpty(), sources)
+      }
+      else -> null
+    }
+  }.getOrNull()
+
+  /** The cards of a turn after another arrives: the same card twice (the log read again) shows once. */
+  fun with(cards: List<ChatCard>, next: ChatCard): List<ChatCard> = if (next in cards) cards else cards + next
+}
