@@ -18,23 +18,24 @@ data class WallpaperSettings(
   val resolution: Float = 0.5f,
   /** How fast the wallpaper's time runs, against the seconds of the clock (1 is as designed). */
   val speed: Float = 1f,
-  /** How strong the film grain over it is (0 for none). */
-  val grain: Float = 0.06f,
+  /** How strong the still grain over it is (0 for none). Jose wanted the wallpapers clean, so there is none by default. */
+  val grain: Float = 0f,
 ) {
   /** The preset called [id], or the first one when there is no such preset any more. */
   fun preset(id: String?): WallpaperPreset? = presets.firstOrNull { it.id == id } ?: presets.firstOrNull()
 }
 
 /**
- * How a shader wallpaper moves: curtains of light like an aurora, a mesh of coloured points that melt into each other, or
- * a slow silk of folded noise.
+ * How a shader wallpaper looks: a plain gradient that turns very slowly, a mesh of coloured points that melt into each
+ * other, or a slow silk of folded noise.
  */
-enum class WallpaperKind(val code: Int) { Curtains(0), Mesh(1), Silk(2) }
+enum class WallpaperKind(val code: Int) { Gradient(0), Mesh(1), Silk(2) }
 
 /**
  * One wallpaper: its [id] (kept in the home's look), its name in each language ([names], by language code, with "en" as the
  * fallback), how it moves ([kind]) and its colours as ARGB, the ground first and then three lights, for [dark] and [light].
- * [seed] is where its time starts, so two wallpapers of one kind do not look alike when still. [glass] puts the home's
+ * [seed] is where its time starts, so two wallpapers of one kind do not look alike when still, and [speed] how fast its
+ * time runs against [WallpaperSettings.speed]. [glass] puts the home's
  * blocks, dots, dock and bar on glass, as over a photo, for a wallpaper bright enough to need it.
  */
 data class WallpaperPreset(
@@ -44,6 +45,7 @@ data class WallpaperPreset(
   val dark: List<Long>,
   val light: List<Long>,
   val seed: Float = 0f,
+  val speed: Float = 1f,
   val glass: Boolean = false,
 ) {
   fun name(language: String): String = names[language] ?: names["en"] ?: id
@@ -55,26 +57,29 @@ data class WallpaperPreset(
   }
 }
 
-/** The ones Jose chose from assets/identity/wallpapers.html's "Shaders" section (2026-10-19), in his order. Plain comes before them. */
+/**
+ * The ones Jose chose (2026-10-19): simple gradients, the mesh, and the mist from assets/identity/wallpapers.html, all
+ * calm and slow. He found the auroras and the green silk too busy. Plain comes before them.
+ */
 val defaultWallpapers: List<WallpaperPreset> = listOf(
   WallpaperPreset(
-    "boreal", mapOf("en" to "Northern lights", "es" to "Aurora boreal"), WallpaperKind.Curtains,
-    dark = listOf(0xFF04080D, 0xFF19D3A2, 0xFF1F7AE0, 0xFF7BE0C3), light = listOf(0xFFEEF6F4, 0xFF5FD6B4, 0xFF7FB2EF, 0xFFB7ECDC), seed = 12f, glass = true,
+    "ocean", mapOf("en" to "Ocean", "es" to "Océano"), WallpaperKind.Gradient,
+    dark = listOf(0xFF070D14, 0xFF0D3B5C, 0xFF0F5E63, 0xFF2A7FB0), light = listOf(0xFFF3F7FA, 0xFFCFE3F2, 0xFFCDEEE9, 0xFFA9D0EE), seed = 4f,
   ),
   WallpaperPreset(
-    "ocean", mapOf("en" to "Ocean aurora", "es" to "Aurora océano"), WallpaperKind.Curtains,
-    dark = listOf(0xFF03070F, 0xFF2B8FD6, 0xFF1BB3B0, 0xFF7FC8F0), light = listOf(0xFFEEF4F9, 0xFF86C1EC, 0xFF7FD6D2, 0xFFB9DCF5), seed = 47f, glass = true,
+    "sunset", mapOf("en" to "Sunset", "es" to "Atardecer"), WallpaperKind.Gradient,
+    dark = listOf(0xFF120C0C, 0xFF5A2A2A, 0xFF6E4220, 0xFF8A4F3A), light = listOf(0xFFFBF3EE, 0xFFF6D3C6, 0xFFF8E2C4, 0xFFF2BFAE), seed = 19f,
+  ),
+  WallpaperPreset(
+    "forest", mapOf("en" to "Forest", "es" to "Bosque"), WallpaperKind.Gradient,
+    dark = listOf(0xFF0B120E, 0xFF1D3B2B, 0xFF24402E, 0xFF3A5C45), light = listOf(0xFFF1F6F2, 0xFFD3E8D9, 0xFFE2ECD2, 0xFFBCDCC6), seed = 33f,
   ),
   WallpaperPreset(
     "mesh", mapOf("en" to "Mesh", "es" to "Malla"), WallpaperKind.Mesh,
-    dark = listOf(0xFF121018, 0xFFD9563B, 0xFFE09A2E, 0xFF3A66D6), light = listOf(0xFFFBF6F1, 0xFFF2A48F, 0xFFF5CF8C, 0xFF9FB6F2), seed = 30f, glass = true,
-  ),
-  WallpaperPreset(
-    "silk", mapOf("en" to "Green silk", "es" to "Seda verde"), WallpaperKind.Silk,
-    dark = listOf(0xFF03140A, 0xFF14FF28, 0xFF0042DB, 0xFF09E199), light = listOf(0xFFEEFAF2, 0xFF7DFC87, 0xFF7F9DF0, 0xFF7FF0CC), seed = 8f, glass = true,
+    dark = listOf(0xFF121018, 0xFFD9563B, 0xFFE09A2E, 0xFF3A66D6), light = listOf(0xFFFBF6F1, 0xFFF2A48F, 0xFFF5CF8C, 0xFF9FB6F2), seed = 30f, speed = 0.6f, glass = true,
   ),
   WallpaperPreset(
     "mist", mapOf("en" to "Living mist", "es" to "Niebla viva"), WallpaperKind.Silk,
-    dark = listOf(0xFF0D0D12, 0xFF3C3C48, 0xFF25252F, 0xFF55555F), light = listOf(0xFFF1F1F5, 0xFFCFCFD8, 0xFFE2E2E8, 0xFFBDBDC8), seed = 21f,
+    dark = listOf(0xFF0D0D12, 0xFF3C3C48, 0xFF25252F, 0xFF55555F), light = listOf(0xFFF1F1F5, 0xFFCFCFD8, 0xFFE2E2E8, 0xFFBDBDC8), seed = 21f, speed = 0.4f,
   ),
 )
