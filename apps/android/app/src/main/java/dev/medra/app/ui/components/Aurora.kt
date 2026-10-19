@@ -4,7 +4,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,18 +20,19 @@ import androidx.compose.ui.graphics.drawscope.translate
 import dev.medra.app.ui.feedback.LocalFeedbackMotion
 import dev.medra.app.ui.feedback.auroraFalloff
 import dev.medra.app.ui.feedback.auroraGroundFactor
-import dev.medra.app.ui.feedback.auroraLights
+import dev.medra.app.ui.feedback.AuroraLook
 import dev.medra.app.ui.feedback.auroraPalette
 import dev.medra.app.ui.feedback.drift
 import dev.medra.app.ui.feedback.easedPace
 import dev.medra.app.ui.feedback.lightPose
 import dev.medra.app.ui.motion.EaseGlide
 import dev.medra.app.ui.motion.LocalMotion
+import dev.medra.app.theme.LocalTheme
 
 /**
  * A soft violet light behind its content, only while an agent works (elastic-ui's Aurora, in the one colour Medra gives
- * to agents). Four lights rest where the reference puts them and drift out and back, each on a period of its own, under
- * a wash of the same colour so no plain ground shows between them. [level] is how bright it is and [pace] how fast the
+ * to agents). Its lights rest where [layout] puts them and drift out and back, each on a period of its own. [level] is
+ * how bright it is and [pace] how fast the
  * lights drift: zero holds them still, so at rest it costs no frame, and a change of pace is eased, never a jump.
  * [spread] draws the lights in (below 1, while thinking) or lets them out (above 1, while answering), and [sink] lets a
  * light that stays after the work lower itself; both settle on the same long gentle curve as the light coming and going.
@@ -48,6 +48,7 @@ fun Aurora(
   modifier: Modifier = Modifier,
   spread: Float = 1f,
   sink: Float = 0f,
+  layout: AuroraLook = LocalFeedbackMotion.current.chatAurora,
   content: @Composable () -> Unit = {},
 ) {
   val motion = LocalMotion.current
@@ -69,21 +70,21 @@ fun Aurora(
       val seconds = (now - last) / 1_000_000_000f
       rate = easedPace(rate, pace, seconds, look.auroraPaceEase)
       // The clock runs so that the first light goes out and back in [driftMillis] at full pace.
-      clock += seconds * rate * (2f * auroraLights[0].period * 1000f / driftMillis)
+      clock += seconds * rate * (2f * layout.lights[0].period * 1000f / driftMillis)
       last = now
       // Held still, there is nothing to draw: stop asking for frames until the pace comes back.
       if (rate == 0f && pace == 0f) break
     }
   }
-  val dark = isSystemInDarkTheme()
+  val dark = LocalTheme.current.dark
   val colors = auroraPalette(dark, look)
   val ground = auroraGroundFactor(dark, look) * look.auroraStrength
   Box(
     modifier.fillMaxSize().drawBehind {
       if (shown <= 0.01f) return@drawBehind
       // The wash: the four colours in one slanted gradient, so no plain ground shows anywhere between the lights.
-      val wash = look.auroraWash * ground * shown
-      drawRect(
+      val wash = layout.wash * ground * shown
+      if (wash > 0f) drawRect(
         Brush.linearGradient(
           *colors.mapIndexed { i, c -> i / (colors.size - 1f) to c.copy(alpha = wash) }.toTypedArray(),
           start = Offset(size.width * 0.2f, 0f),
@@ -91,8 +92,8 @@ fun Aurora(
         ),
       )
       translate(top = lowered * size.height) {
-        scale(scale, pivot = Offset(size.width / 2f, size.height / 2f)) {
-          auroraLights.forEachIndexed { i, light ->
+        scale(scale, pivot = Offset(size.width / 2f, size.height * layout.pivotY)) {
+          layout.lights.forEachIndexed { i, light ->
             val pose = lightPose(light, drift(clock, light.period), size.width, size.height)
             val centre = Offset(pose.x, pose.y)
             val reach = pose.radius * look.auroraReach

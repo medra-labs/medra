@@ -36,9 +36,11 @@ import dev.medra.app.ui.render.ProvideTap
 import dev.medra.app.ui.render.lucide
 
 /**
- * The card the assistant prepared for the day, under the greeting. It takes no room until there is something to show:
+ * The card the assistant prepared for the day, as a block of the home. It takes no room until there is something to show:
  * a quiet status line while the first card of the day is asked for (no grey shapes), the card coming into focus when it
- * arrives, and nothing at all when the backend has none or cannot be reached.
+ * arrives, and nothing at all when the backend has none or cannot be reached. Given a size (its block), the card scrolls in
+ * the room it has and its two actions stand beside it, so the card and its actions take the block's height together and a
+ * short card leaves no empty strip under a separate row of actions. Over a photo the actions sit on [glass].
  */
 @Composable
 fun DayCardSection(
@@ -50,40 +52,45 @@ fun DayCardSection(
   onPress: (String) -> Unit,
   onArrived: () -> Unit,
   modifier: Modifier = Modifier,
+  glass: PhotoGlass = PhotoGlass(),
 ) {
   if (state.phase == DayCardPhase.Hidden) return
   val motion = LocalMotion.current
-  // The room the card takes changes smoothly when it arrives, so what is below it does not jump.
-  Column(modifier.fillMaxWidth().then(if (motion.reduced) Modifier else Modifier.animateContentSize()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    when {
-      state.phase == DayCardPhase.Loading -> StatusText(stringResource(R.string.day_card_loading), working = true, delayMillis = settings.statusDelayMillis)
-      state.screen?.piece != null -> {
-        val piece = state.screen.piece!!
-        // A new card of the same day plays its entrance again; one that was already there does not.
-        key(state.card?.createdAt) {
-          val animate = remember { state.fresh }
-          val stagger = remember { Stagger(motion.staggerMillis) }
-          LaunchedEffect(Unit) { onArrived() }
-          Box(Modifier.heightIn(max = settings.maxHeightDp.dp).verticalScroll(rememberScrollState())) {
-            ProvideLive(state.screen.live) { ProvideSay(onSay) { ProvideTap(onPress) { ScreenIn(piece, animate, stagger) } } }
+  val piece = state.screen?.piece
+  Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    // The room the card takes changes smoothly when it arrives, so nothing jumps.
+    Column(
+      Modifier.weight(1f).heightIn(max = settings.maxHeightDp.dp).then(if (motion.reduced) Modifier else Modifier.animateContentSize()),
+      verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+      when {
+        state.phase == DayCardPhase.Loading -> StatusText(stringResource(R.string.day_card_loading), working = true, delayMillis = settings.statusDelayMillis)
+        piece != null -> {
+          // A new card of the same day plays its entrance again (and starts at its top); one that was already there does not.
+          key(state.card?.createdAt) {
+            val animate = remember { state.fresh }
+            val stagger = remember { Stagger(motion.staggerMillis) }
+            LaunchedEffect(Unit) { onArrived() }
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              // What is going on with the card is said above it, where it shows however far the card was scrolled.
+              when {
+                state.refreshing -> StatusText(stringResource(R.string.day_card_refreshing), working = true)
+                state.refreshFailed -> StatusText(stringResource(R.string.day_card_refresh_failed))
+              }
+              ProvideLive(state.screen.live) { ProvideSay(onSay) { ProvideTap(onPress) { ScreenIn(piece, animate, stagger) } } }
+            }
           }
         }
-        if (settings.showActions) DayCardActions(state, onRefresh, onAsk)
       }
     }
+    if (piece != null && settings.showActions) DayCardActions(onRefresh, onAsk, glass)
   }
 }
 
-/** One quiet line under the card: what is going on at the left, and two small icons at the right. */
+/** The card's two small actions, one above the other at its side: ask about it, and prepare a new one. */
 @Composable
-private fun DayCardActions(state: DayCardState, onRefresh: () -> Unit, onAsk: () -> Unit) {
-  Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.weight(1f)) {
-      when {
-        state.refreshing -> StatusText(stringResource(R.string.day_card_refreshing), working = true)
-        state.refreshFailed -> StatusText(stringResource(R.string.day_card_refresh_failed))
-      }
-    }
+private fun DayCardActions(onRefresh: () -> Unit, onAsk: () -> Unit, glass: PhotoGlass) {
+  Column(Modifier.photoGlass(glass, corner = 20.dp)) {
     ActionIcon("message-circle", stringResource(R.string.day_card_ask), onAsk)
     ActionIcon("refresh-cw", stringResource(R.string.day_card_refresh), onRefresh)
   }

@@ -57,6 +57,8 @@ data class ChatTurn(
   val offers: List<ChatOffer> = emptyList(),
   /** Apps the agent made in this turn after the person allowed it, each a line that opens the app. */
   val made: List<MedraApp> = emptyList(),
+  /** The answer arrived whole in this session. A stopped, failed or stored turn is not complete. */
+  val complete: Boolean = false,
 )
 
 /** The turn once it stops working: the step still running is over, or failed when the turn did. */
@@ -94,7 +96,7 @@ class ChatViewModel(
   private var running: Job? = null
 
   /** The header shows at once with the app's own face, and takes the agent's when the backend answers. Without a backend it still has its back arrow. */
-  private val _agent = MutableStateFlow(Agent("", context.getString(R.string.app_name), "sparkles", ""))
+  private val _agent = MutableStateFlow(Agent(agentId, context.getString(R.string.app_name), "sparkles", ""))
   val agent: StateFlow<Agent> = _agent
 
   init {
@@ -153,7 +155,7 @@ class ChatViewModel(
           is AssistantEvent.Offer -> change(index) { it.copy(offers = offersWith(it.offers, chatOffer(event.offer))) }
           is AssistantEvent.Done -> {
             show(index, lib, event.text, final = true)
-            change(index) { it.settled().copy(text = event.text) }
+            change(index) { it.settled().copy(text = event.text, complete = true) }
             persist()
             // An app the person allowed the agent to make gets a line that opens it.
             val known = before
@@ -236,7 +238,7 @@ class ChatViewModel(
     val turn = _turns.value.getOrNull(index) ?: return
     val code = ReplySplit.of(turn.text).code ?: return
     val history = background + historyOf(_turns.value.take(index + 1))
-    change(index) { it.copy(working = true, failure = null, steps = emptyList(), answered = null) }
+    change(index) { it.copy(working = true, failure = null, steps = emptyList(), answered = null, complete = false) }
     running = viewModelScope.launch {
       val lib = library()
       var answer: String? = null
@@ -256,7 +258,7 @@ class ChatViewModel(
         val merged = patch.code?.let { Editing.merge(code, it, lib) } ?: code
         val text = listOf(patch.before.ifEmpty { now.before }, "```openui-lang\n$merged\n```", patch.after.ifEmpty { now.after }).filter { it.isNotEmpty() }.joinToString("\n\n")
         show(index, lib, text, final = true)
-        change(index) { it.copy(text = text) }
+        change(index) { it.copy(text = text, complete = true) }
       }
       change(index) { it.copy(working = false, steps = stepsSettled(it.steps)) }
       persist()

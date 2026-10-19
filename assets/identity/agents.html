@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avatares de agentes</title>
+<style>
+  :root { --bg:#f3f3f7; --card:#ffffff; --tray:#ececf2; --text:#1d1b26; --sub:#5d5a6d; --mute:#9895a8; --eye:#1c1830; --ease:cubic-bezier(0.32,0.72,0,1); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#0f0f16; --card:#1a1a24; --tray:#262633; --text:#ecebf4; --sub:#a9a6bb; --mute:#6f6c82; } }
+  :root[data-theme="dark"] { --bg:#0f0f16; --card:#1a1a24; --tray:#262633; --text:#ecebf4; --sub:#a9a6bb; --mute:#6f6c82; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:var(--bg); color:var(--text); font:15px/1.5 Inter, system-ui, sans-serif; padding:28px 16px 80px; transition:background .4s var(--ease); }
+  main { max-width:1040px; margin:0 auto; }
+  h1 { font-size:28px; font-weight:600; letter-spacing:-.02em; }
+  .lead { color:var(--sub); max-width:66ch; margin:6px 0 16px; }
+  .bar { position:sticky; top:0; z-index:5; background:var(--bg); padding:10px 0; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .chip { border:0; background:var(--tray); color:var(--text); padding:7px 14px; border-radius:999px; font:inherit; font-size:13.5px; cursor:pointer; transition:background .3s var(--ease), color .3s var(--ease); }
+  .chip.on { background:var(--text); color:var(--bg); }
+  .sep { width:1px; height:22px; background:var(--tray); margin:0 4px; }
+  h2 { font-size:17px; font-weight:600; margin:30px 0 4px; }
+  .why { color:var(--sub); font-size:14px; max-width:68ch; margin-bottom:12px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(156px, 1fr)); gap:10px; }
+  .card { background:var(--card); border-radius:24px; padding:16px 12px 14px; text-align:center; }
+  .card svg { width:112px; height:112px; display:block; margin:0 auto 8px; overflow:visible; }
+  .card b { display:block; font-weight:600; font-size:15px; }
+  .card span { display:block; color:var(--sub); font-size:12.5px; min-height:2.6em; }
+  .states .card svg { width:96px; height:96px; }
+  .states .card b { font-size:13.5px; }
+  .sizes { display:flex; gap:28px; align-items:flex-end; background:var(--card); border-radius:24px; padding:18px 20px; flex-wrap:wrap; }
+  .sizes div { text-align:center; color:var(--mute); font-size:12px; }
+  .sizes svg { display:block; margin:0 auto 6px; overflow:visible; }
+  /* a mock of the home's agents block */
+  .phone { max-width:380px; background:#0b0b12; border-radius:34px; padding:18px 14px; }
+  .block { background:rgba(255,255,255,.07); border-radius:22px; padding:12px 14px 14px; color:#ecebf4; }
+  .block .h { color:#a9a6bb; font-size:13px; margin-bottom:10px; }
+  .row { display:flex; gap:14px; }
+  .row div { text-align:center; font-size:12px; color:#d9d6e8; width:52px; }
+  .row svg { width:46px; height:46px; display:block; margin:0 auto 4px; overflow:visible; }
+  .two { display:grid; grid-template-columns:380px 1fr; gap:18px; align-items:start; }
+  @media (max-width:760px){ .two{ grid-template-columns:1fr; } }
+  .notes { color:var(--sub); font-size:14px; }
+  .notes li { margin:0 0 8px 18px; }
+  .foot { color:var(--mute); font-size:12.5px; margin-top:34px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Avatares de agentes</h1>
+  <p class="lead">Dirección B: la forma blanda del logo con dos ojos mínimos, en color plano y sin sombra. Cada agente es una variación de la misma base, con su silueta, su tono y un detalle propio, y el movimiento cuenta qué está haciendo.</p>
+
+  <div class="bar" id="bar">
+    <button class="chip on" data-s="mix">Todos distintos</button>
+    <button class="chip" data-s="idle">En reposo</button>
+    <button class="chip" data-s="thinking">Pensando</button>
+    <button class="chip" data-s="working">Trabajando</button>
+    <button class="chip" data-s="waiting">Te espera</button>
+    <button class="chip" data-s="blocked">Atascado</button>
+    <button class="chip" data-s="done">Hecho</button>
+    <span class="sep"></span>
+    <button class="chip" id="theme">Claro / oscuro</button>
+  </div>
+
+  <h2>La familia</h2>
+  <p class="why">Un agente nuevo recibe su variación con código, sin dibujarla a mano: silueta, tono dentro del violeta y un detalle según lo que hace.</p>
+  <div class="grid" id="family"></div>
+
+  <h2>Los seis estados</h2>
+  <p class="why">El avatar es el indicador: no hay anillo ni tres puntos aparte. Mantener pulsado dice en una línea qué está haciendo.</p>
+  <div class="grid states" id="states"></div>
+
+  <h2>En el inicio</h2>
+  <div class="two">
+    <div class="phone"><div class="block"><div class="h">Tus agentes ›</div><div class="row" id="home"></div></div></div>
+    <ul class="notes">
+      <li><b>Reposo:</b> respira despacio y parpadea de vez en cuando.</li>
+      <li><b>Pensando:</b> mira hacia arriba a un lado y la forma se mece.</li>
+      <li><b>Trabajando:</b> ojos concentrados, un punto le da vueltas y la forma late más deprisa.</li>
+      <li><b>Te espera:</b> te mira, da saltitos y un halo suave se abre a su alrededor.</li>
+      <li><b>Atascado:</b> se inclina, pierde color y los ojos se vuelven dos rayas.</li>
+      <li><b>Hecho:</b> se asienta con un pequeño rebote y sonríe con los ojos.</li>
+    </ul>
+  </div>
+
+  <h2>Tamaños</h2>
+  <div class="sizes" id="sizes"></div>
+
+  <p class="foot">Prueba de identidad, octubre de 2026. Elegida la B entre tres (sin ojos, ojos mínimos, ojos expresivos). Todo en violeta: en Medra el violeta significa "agente".</p>
+</main>
+<script>
+const AGENTS = [
+  { name:'Medra',   role:'general',            hue:258, light:70, n:2.4, sx:1,    sy:1,    lean:0,    acc:'companion' },
+  { name:'Planner', role:'tu semana',          hue:246, light:64, n:3.2, sx:1.03, sy:.95,  lean:0,    acc:'tab' },
+  { name:'Study',   role:'examen de BD',       hue:268, light:60, n:2.2, sx:.94,  sy:1.05, lean:.06,  acc:'cap' },
+  { name:'Entreno', role:'fuerza, 3 días',     hue:240, light:68, n:2.8, sx:1.06, sy:.96,  lean:0,    acc:'band' },
+  { name:'Cuentas', role:'gastos del mes',     hue:274, light:56, n:2.5, sx:1,    sy:1,    lean:-.07, acc:'coin' },
+  { name:'Cocina',  role:'cenas de la semana', hue:252, light:76, n:2.3, sx:1.08, sy:.94,  lean:0,    acc:'sprout' },
+];
+const ORDER = ['idle','thinking','working','waiting','blocked','done'];
+const NAMES = { idle:'En reposo', thinking:'Pensando', working:'Trabajando', waiting:'Te espera', blocked:'Atascado', done:'Hecho' };
+const MIX = ['working','idle','thinking','waiting','done','blocked'];
+const LINES = { idle:'Esperando algo que hacer', thinking:'Pensando cómo hacerlo', working:'Trabajando en ello', waiting:'Necesita tu respuesta', blocked:'No puede seguir', done:'Terminado' };
+// Targets per state; every value eases towards them, so a change of state never jumps.
+const STATE = {
+  idle:     { breath:.022, bs:.9,  sway:0,  hop:0, tilt:0,  shake:0, look:[0,0],      open:1,   squint:0,  orbit:0, halo:0, grey:0,  happy:0 },
+  thinking: { breath:.018, bs:.7,  sway:1,  hop:0, tilt:3,  shake:0, look:[-.7,-.8],  open:.85, squint:0,  orbit:0, halo:0, grey:0,  happy:0 },
+  working:  { breath:.035, bs:3,   sway:0,  hop:0, tilt:0,  shake:0, look:[.35,.3],   open:.62, squint:1,  orbit:1, halo:0, grey:0,  happy:0 },
+  waiting:  { breath:.02,  bs:1.2, sway:0,  hop:1, tilt:0,  shake:0, look:[0,.15],    open:1.12,squint:0,  orbit:0, halo:1, grey:0,  happy:0 },
+  blocked:  { breath:.008, bs:.5,  sway:0,  hop:0, tilt:-8, shake:1, look:[0,.5],     open:.15, squint:0,  orbit:0, halo:0, grey:.65,happy:0 },
+  done:     { breath:.012, bs:.6,  sway:0,  hop:0, tilt:0,  shake:0, look:[0,0],      open:1,   squint:0,  orbit:0, halo:0, grey:0,  happy:1 },
+};
+const NS = 'http://www.w3.org/2000/svg';
+const el = (n, a = {}) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+const hsl = (h, s, l, grey = 0) => `hsl(${h} ${(s * (1 - grey)).toFixed(1)}% ${l}%)`;
+let chosen = 'mix', uid = 0;
+const views = [];
+
+function avatar(ag, fixed) {
+  const id = 'a' + uid++;
+  const svg = el('svg', { viewBox:'-50 -50 100 100' });
+  const defs = el('defs');
+  const grad = el('radialGradient', { id:id + 'g', cx:'.36', cy:'.3', r:'.85' });
+  const s0 = el('stop', { offset:'0' }), s1 = el('stop', { offset:'1' }); grad.append(s0, s1);
+  const clip = el('clipPath', { id:id + 'c' }); const clipPath = el('path'); clip.append(clipPath);
+  defs.append(grad, clip); svg.append(defs);
+  const halo = el('circle', { fill:'none', 'stroke-width':2.5 });
+  const shadow = el('ellipse', { cx:0, cy:41, rx:22, ry:3.2, opacity:.12, fill:'var(--text)' });
+  const g = el('g'), back = el('g'), body = el('path'), front = el('g', { 'clip-path': ag.acc === 'band' ? `url(#${id}c)` : null }), eyes = el('g'), orbit = el('circle');
+  if (ag.acc !== 'band') front.removeAttribute('clip-path');
+  g.append(back, body, front, eyes);
+  svg.append(halo, g, orbit);
+  const v = { svg, ag, fixed, s0, s1, clipPath, halo, shadow, g, back, front, eyes, orbit, s:structuredClone(STATE[fixed || 'idle']), seed:Math.random() * 6, blinkAt:1 + Math.random() * 3, accKey:'' };
+  views.push(v);
+  return v;
+}
+
+// A superellipse, gently leaned, so every agent is a soft rounded square or pebble rather than a lumpy blob.
+function shape(ag, s, t, seed) {
+  const N = 36, pts = [], br = 1 + s.breath * Math.sin(t * s.bs * 2 + seed);
+  const sway = s.sway * Math.sin(t * 1.4 + seed) * .05;
+  for (let j = 0; j < N; j++) {
+    const th = j / N * Math.PI * 2, c = Math.cos(th), sn = Math.sin(th);
+    const r = 31 * br / Math.pow(Math.pow(Math.abs(c), ag.n) + Math.pow(Math.abs(sn), ag.n), 1 / ag.n);
+    let x = c * r * ag.sx * (1 + sway * sn), y = sn * r * ag.sy / br * (1 + (br - 1) * .4);
+    x += y * ag.lean;
+    pts.push([x, y + 2]);
+  }
+  let d = `M${pts[0][0].toFixed(2)} ${pts[0][1].toFixed(2)}`;
+  for (let j = 0; j < N; j++) {
+    const p0 = pts[(j - 1 + N) % N], p1 = pts[j], p2 = pts[(j + 1) % N], p3 = pts[(j + 2) % N];
+    d += `C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(2)} ${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(2)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(2)} ${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(2)} ${p2[0].toFixed(2)} ${p2[1].toFixed(2)}`;
+  }
+  return d + 'Z';
+}
+
+function accessory(v, soft, deep) {
+  const { ag, back, front } = v; back.innerHTML = ''; front.innerHTML = '';
+  const top = -31 * ag.sy + 2;
+  if (ag.acc === 'companion') front.append(el('ellipse', { cx:21, cy:19, rx:13, ry:12, fill:soft, transform:'rotate(-18 21 19)' }));
+  if (ag.acc === 'tab') back.append(el('rect', { x:13, y:top - 8, width:14, height:18, rx:5, fill:deep, transform:`rotate(12 20 ${top})` }));
+  if (ag.acc === 'cap') {
+    front.append(el('path', { d:`M-19 ${top + 1} L0 ${top - 7} L19 ${top + 1} L0 ${top + 8}Z`, fill:deep, 'stroke-linejoin':'round', stroke:deep, 'stroke-width':3 }));
+    front.append(el('path', { d:`M12 ${top + 3} Q15 ${top + 8} 14 ${top + 13}`, fill:'none', stroke:deep, 'stroke-width':2, 'stroke-linecap':'round' }));
+    front.append(el('circle', { cx:14, cy:top + 14, r:2.4, fill:deep }));
+  }
+  if (ag.acc === 'band') front.append(el('rect', { x:-50, y:top + 8, width:100, height:6.5, fill:soft }));
+  if (ag.acc === 'coin') { front.append(el('circle', { cx:26, cy:20, r:10.5, fill:soft })); front.append(el('circle', { cx:26, cy:20, r:5.5, fill:'none', stroke:deep, 'stroke-width':2 })); }
+  if (ag.acc === 'sprout') {
+    back.append(el('path', { d:`M0 ${top + 5} C-1 ${top - 3} -6 ${top - 9} -13 ${top - 9} C-12 ${top - 2} -6 ${top + 3} 0 ${top + 4}Z`, fill:deep }));
+    back.append(el('path', { d:`M1 ${top + 5} C2 ${top - 5} 7 ${top - 12} 14 ${top - 12} C14 ${top - 3} 8 ${top + 3} 1 ${top + 4}Z`, fill:soft }));
+  }
+}
+
+function eyes(v, blink) {
+  const { s, eyes } = v; eyes.innerHTML = '';
+  const lx = s.look[0], ly = s.look[1], y = 0;
+  if (s.happy > .5) {
+    for (const x of [-10, 10]) eyes.append(el('path', { d:`M${x - 4.4} ${y + 1.5} Q${x} ${y - 4.5} ${x + 4.4} ${y + 1.5}`, fill:'none', stroke:'var(--eye)', 'stroke-width':2.8, 'stroke-linecap':'round' }));
+    return;
+  }
+  if (s.open < .25) {
+    for (const x of [-10, 10]) eyes.append(el('path', { d:`M${x - 3.8} ${y + 1} L${x + 3.8} ${y + 1}`, stroke:'var(--eye)', 'stroke-width':2.8, 'stroke-linecap':'round' }));
+    return;
+  }
+  const open = Math.max(.1, s.open * blink);
+  for (const x of [-10, 10]) {
+    eyes.append(el('ellipse', { cx:x + lx * 3.2, cy:y + ly * 3.2, rx:3.4, ry:4.6 * open, fill:'var(--eye)' }));
+  }
+}
+
+function frame(ms) {
+  const t = ms / 1000;
+  for (const v of views) {
+    const name = v.fixed || (chosen === 'mix' ? MIX[AGENTS.indexOf(v.ag) % MIX.length] : chosen);
+    const goal = STATE[name], s = v.s, k = .07;
+    for (const key in goal) {
+      if (key === 'look') { s.look[0] += (goal.look[0] - s.look[0]) * k; s.look[1] += (goal.look[1] - s.look[1]) * k; }
+      else s[key] += (goal[key] - s[key]) * k;
+    }
+    if (name !== v.last) { v.changedAt = t; v.last = name; }
+    const ag = v.ag;
+    const top = hsl(ag.hue, 85, Math.min(90, ag.light + 12), s.grey), bottom = hsl(ag.hue, 62, ag.light - 8, s.grey);
+    const soft = hsl(ag.hue, 82, Math.min(92, ag.light + 17), s.grey), deep = hsl(ag.hue, 45, Math.max(26, ag.light - 30), s.grey);
+    v.g.children[1].setAttribute('fill', hsl(ag.hue, 70, ag.light, s.grey));
+    const d = shape(ag, s, t, v.seed);
+    v.g.children[1].setAttribute('d', d); v.clipPath.setAttribute('d', d);
+    const key = Math.round(s.grey * 20);
+    if (v.accKey !== key) { accessory(v, soft, deep); v.accKey = key; }
+    // waiting: little hops with squash and stretch; done: one settle bounce after arriving.
+    const phase = (t * 1.3 + v.seed) % 1;
+    const hopY = s.hop * (phase < .45 ? -Math.sin(phase / .45 * Math.PI) * 6 : 0);
+    const land = s.hop * (phase >= .45 && phase < .6 ? Math.sin((phase - .45) / .15 * Math.PI) : 0);
+    const since = t - (v.changedAt || 0);
+    const settle = s.happy * (since < 1.2 ? Math.sin(since * 9) * Math.exp(-since * 3.5) : 0);
+    const sy = 1 - land * .08 - settle * .07, sxs = 1 + land * .06 + settle * .05;
+    const shake = s.shake * Math.sin(t * 2.2 + v.seed) * 1.2;
+    v.g.setAttribute('transform', `translate(${shake.toFixed(2)} ${(hopY + 40 * (1 - sy)).toFixed(2)}) rotate(${(s.tilt + s.sway * Math.sin(t * 1.4 + v.seed) * 4).toFixed(2)} 0 30) scale(${sxs.toFixed(3)} ${sy.toFixed(3)})`);
+    const pulse = (t * .8 + v.seed) % 1;
+    v.halo.setAttribute('r', (37 + pulse * 11).toFixed(1)); v.halo.setAttribute('stroke', bottom); v.halo.setAttribute('opacity', (s.halo * (1 - pulse) * .6).toFixed(2));
+    const oa = t * 3 + v.seed;
+    v.orbit.setAttribute('cx', (Math.cos(oa) * 41).toFixed(1)); v.orbit.setAttribute('cy', (Math.sin(oa) * 41 + 2).toFixed(1));
+    v.orbit.setAttribute('r', 4); v.orbit.setAttribute('fill', bottom); v.orbit.setAttribute('opacity', s.orbit.toFixed(2));
+    if (t > v.blinkAt + .14) v.blinkAt = t + 2.2 + Math.random() * 3.5;
+    const blinking = name !== 'blocked' && name !== 'done' && t > v.blinkAt && t < v.blinkAt + .14;
+    eyes(v, blinking ? .1 : 1);
+    if (v.line) v.line.textContent = `${ag.role} · ${LINES[name]}`;
+  }
+  requestAnimationFrame(frame);
+}
+
+function card(parent, ag, fixed, title) {
+  const c = document.createElement('div'); c.className = 'card';
+  const v = avatar(ag, fixed); c.append(v.svg);
+  c.insertAdjacentHTML('beforeend', `<b>${title}</b>`);
+  const line = document.createElement('span'); c.append(line);
+  if (!fixed) v.line = line; else line.textContent = LINES[fixed];
+  parent.append(c);
+}
+AGENTS.forEach(ag => card(document.getElementById('family'), ag, null, ag.name));
+ORDER.forEach((st, i) => card(document.getElementById('states'), AGENTS[[1, 2, 0, 3, 4, 5][i]], st, NAMES[st]));
+AGENTS.slice(0, 5).forEach(ag => { const d = document.createElement('div'); d.append(avatar(ag, null).svg); d.append(ag.name); document.getElementById('home').append(d); });
+[16, 24, 32, 48, 72, 120].forEach(px => { const d = document.createElement('div'); const v = avatar(AGENTS[1], null); v.svg.setAttribute('width', px); v.svg.setAttribute('height', px); d.append(v.svg, `${px} px`); document.getElementById('sizes').append(d); });
+
+document.getElementById('bar').addEventListener('click', e => {
+  const b = e.target.closest('[data-s]'); if (!b) return;
+  chosen = b.dataset.s;
+  document.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('on', x === b));
+});
+document.getElementById('theme').addEventListener('click', () => {
+  const root = document.documentElement, cur = root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  root.dataset.theme = cur === 'dark' ? 'light' : 'dark';
+});
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

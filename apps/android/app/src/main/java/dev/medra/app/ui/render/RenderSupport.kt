@@ -1,7 +1,6 @@
 package dev.medra.app.ui.render
 
 import android.graphics.BitmapFactory
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -15,6 +14,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import dev.medra.app.contract.Tone
+import dev.medra.app.theme.LocalTheme
 
 /** What a tap on a piece does: jump to a step of the scenario. Pieces call it with the step number. */
 val LocalGo = compositionLocalOf<(Int) -> Unit> { {} }
@@ -69,7 +69,7 @@ fun scaleColor(t: Double): Color {
 /** Colour appears only where it means something: ok, warn, danger, local or remote. */
 @Composable
 fun toneColor(tone: Tone?): Color {
-  val dark = isSystemInDarkTheme()
+  val dark = LocalTheme.current.dark
   return when (tone) {
     Tone.Ok, Tone.Local -> Color(0xFF2F9E66)
     Tone.Warn -> if (dark) Color(0xFFE0A640) else Color(0xFFC98A1B)

@@ -1,13 +1,17 @@
 package dev.medra.app.settings
 
+import dev.medra.app.ui.home.BlockKind
+import dev.medra.app.ui.home.HomeItem
+import dev.medra.app.ui.home.HomeLook
+
 /** What a person may want to change about the home screen. The defaults are plain values, not code paths. */
 data class HomeSettings(
   /** Show the apps on the home screen, or leave them to the system. */
   val showApps: Boolean = true,
-  /** How many app icons fit in a row, on a page of the home and in the drawer. */
+  /** How many cells a row of the home's grid has (and how many icons a row of the drawer). */
   val appColumns: Int = 4,
-  /** How many rows of icons a page of the home holds. A page holds [appColumns] times this many apps. */
-  val pageRows: Int = 5,
+  /** How many rows of cells a page of the home has. The rows share the page's height evenly, up to [rowHeightDp] each. */
+  val pageRows: Int = 6,
   /** How many of the apps live in the dock at the bottom instead of the pages. */
   val dockSize: Int = 4,
   /** The first time, fill the dock and the pages with the installed apps in order. Off leaves the home empty to be built by hand. */
@@ -20,8 +24,59 @@ data class HomeSettings(
   val pageDots: Boolean = true,
   /** The size of an app's icon, in dp. */
   val iconSizeDp: Int = 52,
-  /** The tallest a row of icons gets, in dp; a short screen makes it shorter, never taller. */
-  val rowHeightDp: Int = 104,
+  /** The size of an icon with Customize's "Large icons" on, in dp. The names go then, as on iOS. */
+  val largeIconSizeDp: Int = 64,
+  /** The tallest a row of cells gets, in dp; a short screen makes it shorter, never taller. */
+  val rowHeightDp: Int = 128,
+  /** What the first page holds the first time (and after the first version's layout is brought over), cell by cell. */
+  val firstPage: List<BlockPlacement> = listOf(
+    BlockPlacement(BlockKind.Greeting, 0, 0, 4, 1),
+    BlockPlacement(BlockKind.Ask, 1, 0, 4, 1),
+    BlockPlacement(BlockKind.DayCard, 2, 0, 4, 1),
+    BlockPlacement(BlockKind.Agents, 3, 0, 4, 1),
+    BlockPlacement(BlockKind.Recent, 4, 0, 4, 2),
+  ),
+  /**
+   * The size a block takes when it is added from the Add sheet. The day card takes one row: a day's card is usually a few
+   * lines, and a longer one scrolls in its block until the person makes it taller.
+   */
+  val blockSize: Map<BlockKind, WidgetSpan> = mapOf(
+    BlockKind.Greeting to WidgetSpan(4, 1),
+    BlockKind.Ask to WidgetSpan(4, 1),
+    BlockKind.DayCard to WidgetSpan(4, 1),
+    BlockKind.Agents to WidgetSpan(4, 1),
+    BlockKind.Recent to WidgetSpan(4, 1),
+    BlockKind.MedraApps to WidgetSpan(4, 1),
+  ),
+  /** How small and how big each kind of block may be made with the handles. */
+  val blockRange: Map<BlockKind, ItemSize> = mapOf(
+    BlockKind.Greeting to ItemSize(2, 1, 4, 2),
+    BlockKind.Ask to ItemSize(2, 1, 4, 1),
+    BlockKind.DayCard to ItemSize(2, 1, 4, 4),
+    BlockKind.Agents to ItemSize(2, 1, 4, 2),
+    BlockKind.Recent to ItemSize(2, 1, 4, 3),
+    BlockKind.MedraApps to ItemSize(1, 1, 4, 4),
+  ),
+  /** How small and how big a widget or a stack may be made: from one cell (small) up to the whole page. */
+  val widgetRange: ItemSize = ItemSize(1, 1, 4, 6),
+  /** How many recent conversations the Recent block lists. */
+  val recentCount: Int = 3,
+  /** How many words of a conversation's first message the Recent block shows. */
+  val recentWords: Int = 6,
+  /** How the home looks the first time: icon style, tint, labels, wallpaper. Customize changes it, and the layout keeps it. */
+  val look: HomeLook = HomeLook(),
+  /** The tints Customize offers for the tinted icon style, as ARGB. The first, null, is the neutral one. Violet is left out: it stays for agents. */
+  val tints: List<Long?> = listOf(null, 0xFF5B7A99, 0xFF4F8A7B, 0xFFB0703F, 0xFFA65A6A, 0xFF6F7F52),
+  /** How long a drag holds over another icon before dropping on it makes a folder (or over a widget, a stack). */
+  val mergeHoverMillis: Int = 350,
+  /** The strip at the top of the home that holds the edit mode's bar, in dp. It is there at rest too, so the grid never moves. */
+  val editBarDp: Int = 52,
+  /** How opaque the glass under Medra's blocks, the page dots, the dock and Medra's bar is while a photo is the wallpaper (0 to 1), so their words stay readable. */
+  val glassAlpha: Float = 0.72f,
+  /** How strong the hairline round that glass is (0 to 1 of the ink). */
+  val glassHairlineAlpha: Float = 0.08f,
+  /** The touch target of a resize handle, in dp. */
+  val handleDp: Int = 40,
   /** Moving an icon: the width of the strip at each edge that turns the page, and how long the icon waits in it. */
   val edgeZoneDp: Int = 36,
   val edgeDwellMillis: Int = 600,
@@ -39,9 +94,22 @@ data class HomeSettings(
   /** Widgets, on this home and on any other launcher. */
   val widgets: WidgetSettings = WidgetSettings(),
 ) {
-  /** How many apps one page holds. */
+  /** How many cells one page has. */
   val pageCapacity: Int get() = appColumns.coerceAtLeast(1) * pageRows.coerceAtLeast(1)
+
+  /** The sizes [item] may take, for the resize handles. Icons and folders keep one cell. */
+  fun sizes(item: HomeItem): ItemSize = when (item) {
+    is HomeItem.Block -> blockRange[item.kind] ?: ItemSize()
+    is HomeItem.Widget, is HomeItem.Stack -> widgetRange
+    else -> ItemSize(1, 1, 1, 1)
+  }
 }
+
+/** Where a block sits on the first page the first time, in cells. */
+data class BlockPlacement(val kind: BlockKind, val row: Int, val col: Int, val width: Int, val height: Int)
+
+/** The smallest and biggest an item may be made, in cells. */
+data class ItemSize(val minColumns: Int = 1, val minRows: Int = 1, val maxColumns: Int = Int.MAX_VALUE, val maxRows: Int = Int.MAX_VALUE)
 
 /**
  * The drawer of all apps: a sheet that follows the finger up from the home and settles open or closed on Medra's curve.
@@ -63,8 +131,8 @@ data class DrawerSettings(
   val scrim: Float = 0.32f,
 )
 
-/** The buttons Medra's own bottom bar can hold. */
-enum class BarButton { Back, Home, AllApps }
+/** The buttons Medra's own bottom bar can hold. Conversations and Agents are the first level of Medra's own places. */
+enum class BarButton { Back, Home, AllApps, Conversations, Agents }
 
 /**
  * Medra's bottom bar, which takes the place of the system navigation bar while Medra is in front (the system's comes back
@@ -73,8 +141,11 @@ enum class BarButton { Back, Home, AllApps }
  */
 data class BarSettings(
   val enabled: Boolean = true,
-  /** In order, left to right, as Samsung's own bar: back on the right. The All apps button lives in the dock when it is not here. */
-  val buttons: List<BarButton> = listOf(BarButton.AllApps, BarButton.Home, BarButton.Back),
+  /**
+   * In order, left to right, as Samsung's own bar: back on the right. The All apps button lives in the dock when it is not
+   * here. Conversations and Agents sit beside Home, so they can be reached from anywhere even when their blocks are off the home.
+   */
+  val buttons: List<BarButton> = listOf(BarButton.AllApps, BarButton.Conversations, BarButton.Home, BarButton.Agents, BarButton.Back),
   val heightDp: Int = 48,
   /** Hide the bar while the keyboard is up. */
   val hideWithKeyboard: Boolean = true,

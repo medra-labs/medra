@@ -53,14 +53,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
 import dev.medra.app.data.AssistantEvent
-import dev.medra.app.contract.Piece
 import dev.medra.app.ui.components.Aurora
 import dev.medra.app.ui.apps.MadeAppLine
 import dev.medra.app.ui.components.CopyButton
-import dev.medra.app.contract.Status
 import dev.medra.app.ui.render.Meta
-import dev.medra.app.ui.render.ProvideGo
-import dev.medra.app.ui.render.PieceView
 import dev.medra.app.ui.render.ProvideLive
 import dev.medra.app.ui.render.ProvideSay
 import dev.medra.app.ui.render.ProvideTap
@@ -107,7 +103,7 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
         StickyHeader(scrolled = list.canScrollBackward, modifier = Modifier.waveIn(morph, 0)) {
           Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
-              ProvideGo({ onExit() }) { PieceView(Piece.Profile(name = face.name, role = "", icon = face.icon, back = 0, small = true, status = if (face.paused) Status.Paused else null)) }
+              ChatHeaderFace(face, turns, onBack = onExit)
             }
             PopoverMenu(
               label = stringResource(R.string.more),

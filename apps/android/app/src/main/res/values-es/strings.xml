@@ -35,6 +35,8 @@
     <string name="agent_fact_act">Actúa y te avisa</string>
     <string name="agent_fact_custom">Límites propios</string>
     <string name="agent_working">Trabajando</string>
+    <string name="avatar_line_working">Trabajando en ello</string>
+    <string name="avatar_line_idle">Esperando algo que hacer</string>
     <string name="agent_always_here">Siempre aquí</string>
     <string name="agent_terms">Cambiar condiciones</string>
     <string name="offer_not_now">Ahora no</string>

@@ -67,6 +67,8 @@
     <string name="agent_fact_act">Acts and tells me</string>
     <string name="agent_fact_custom">Custom limits</string>
     <string name="agent_working">Working</string>
+    <string name="avatar_line_working">Working on it</string>
+    <string name="avatar_line_idle">Waiting for something to do</string>
     <string name="agent_always_here">Always here</string>
     <string name="agent_terms">Change terms</string>
     <string name="offer_not_now">Not now</string>

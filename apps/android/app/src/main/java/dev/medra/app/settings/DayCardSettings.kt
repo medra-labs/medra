@@ -1,13 +1,12 @@
 package dev.medra.app.settings
 
-/** Where the day card sits on the home screen. */
-enum class DayCardPlace { UnderGreeting, UnderAsk }
-
-/** What a person may want to change about the day card the assistant prepares each morning. Defaults are plain values. */
+/**
+ * What a person may want to change about the day card the assistant prepares each morning. Defaults are plain values.
+ * Where it sits on the home is the home's layout now (a block on the grid, `HomeSettings.firstPage`), not a setting here.
+ */
 data class DayCardSettings(
   /** Show the card at all. Off, the app never asks the backend for it. */
   val enabled: Boolean = true,
-  val place: DayCardPlace = DayCardPlace.UnderGreeting,
   /** How long a card that was fetched counts as current before the home asks the backend again. The backend keeps one card per day, so asking is cheap. Zero asks once per day. */
   val askAgainAfterMinutes: Int = 180,
   /** How long to wait before trying again after the backend could not be reached or had no card. */
