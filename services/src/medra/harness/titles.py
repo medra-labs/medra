@@ -24,6 +24,7 @@ from typing import Any
 from medra.harness.manifest import AgentManifest
 from medra.harness.runs import Runs
 from medra.providers.base import ModelProvider
+from medra.providers.fallback import Restart
 from medra.settings import Settings
 
 log = logging.getLogger("medra")
@@ -240,6 +241,8 @@ class Titles:
                 async for item in provider.stream(messages, model=ref.model, temperature=ref.temperature):
                     if isinstance(item, str):
                         text += item
+                    elif isinstance(item, Restart):  # the call was made again: only the new answer counts
+                        text = ""
             return tidy(text, s.title_max_words, s.title_max_chars, s.title_dangling_words)
         except Exception:  # the title is not worth a failed turn: the first words stand in
             log.warning("the titler failed", exc_info=True)

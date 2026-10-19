@@ -40,6 +40,7 @@ from medra.maker.render import Renderer
 from medra.maker.tools import maker_tools
 from medra.maker.workspace import Workspace
 from medra.providers.base import ModelProvider
+from medra.providers.fallback import route_for
 from medra.settings import Settings
 from medra.tools.registry import Invalid, Told, ToolEntry, define
 
@@ -120,7 +121,7 @@ async def run_job(
     a doubt with the planner; without it the builder has no one to ask. Never raises for a job that fails."""
     agent = load_maker(settings)
     ref = settings.models[agent.model]
-    provider = provider_of(settings, ref.provider)
+    provider = route_for(settings, provider_of, "app_builder", agent.model)
     folder = settings.app_maker_dir / f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}"
     folder.mkdir(parents=True, exist_ok=True)
     ws = Workspace(settings, book, folder, reader, known, app_id)
@@ -194,7 +195,7 @@ async def make_with_roles(
     said = ""
     if planning.mode != "never":
         planner = load_planner(settings)
-        provider = provider_of(settings, settings.models[planner.model].provider)
+        provider = route_for(settings, provider_of, "app_planner", planner.model)
         child = scope.child() if scope else None
         planned = await run_planner(settings, book, provider, planner, planning, planner_message(settings, book, request, language, app_id, planning), language, child)
         said = planned.report

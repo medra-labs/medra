@@ -30,11 +30,21 @@ class Provider(Strict):
     api_key_env: str
 
 
+class ModelCost(Strict):
+    """What a model costs, roughly, as its provider lists it. Shown to the person beside the model; nothing is computed from it."""
+
+    input: float = Field(ge=0, description="Per million tokens read.")
+    output: float = Field(ge=0, description="Per million tokens written.")
+    currency: str = "USD"
+
+
 class ModelRef(Strict):
     provider: str
     model: str
     temperature: float | None = None
     vision: bool = Field(default=False, description="Whether this model can look at pictures. An agent that renders what it made (the app maker) shows it the pictures only when it can; otherwise it reads a description of them.")
+    label: str | None = Field(default=None, description="The name the phone shows for it. Unset, the name it has in `models`.")
+    cost: ModelCost | None = Field(default=None, description="Its rough price, when known, shown beside it on the phone's Models screen.")
 
 
 class AppWords(Strict):
@@ -309,6 +319,18 @@ class Settings(Strict):
     max_history_chars: int = Field(default=400_000, ge=0, description="The most text all earlier messages of a request may hold together.")
     max_concurrent_turns: int = Field(default=8, ge=0, description="How many turns may run at once. 0 means no limit. Over it, a request is refused with 429.")
     provider_timeout_seconds: float = Field(default=60.0, gt=0, description="How long a call to a model provider may wait for a reply before it fails.")
+    model_choices_file: Path = Field(default=ROOT / "data" / "models.json", description="The model the person chose for each role on the phone's Models screen. A choice wins over the role's setting and the agent's manifest.")
+    model_fallbacks: dict[str, list[str]] = Field(
+        default_factory=lambda: {"*": ["default"]},
+        description="The models a role moves to, in order, when its own keeps failing, by role id (`agent:general`, `titler`, `app_builder`...) or `*` for every role without its own list. A name not in `models`, or the role's own model, is skipped, so a server with one model never falls back.",
+    )
+    model_retries: dict[str, int] = Field(
+        default_factory=lambda: {"timeout": 1, "connection": 2, "rate_limit": 2, "server": 1, "auth": 0, "missing": 0, "refused": 0, "leaked_markup": 1, "invalid_calls": 0},
+        description="How many times a failed call is made again on the same model before the role moves to its next one, by kind of failure (providers/fallback.py). A kind not listed is not retried.",
+    )
+    model_retry_wait_seconds: float = Field(default=1.0, ge=0, description="How long to wait before calling a model again, times the number of the try.")
+    model_invalid_calls_limit: int = Field(default=2, ge=1, description="How many tool rounds in a row in which every call could not run (broken arguments, a tool that does not exist) count as a failure of the model.")
+    model_fallback_notice: bool = Field(default=True, description="Whether a conversation shows one quiet line when its answer goes on with another model than the one chosen. Retries on the same model are never shown.")
     tool_timeout_seconds: float = Field(default=10.0, gt=0, description="How long a tool that reaches the web may wait.")
     web_enabled: bool = Field(default=True, description="Whether the web and image search tools exist at all. An agent still needs them in its `tools`, and by default a call asks first.")
     web_provider: Literal["ddgs"] = Field(default="ddgs", description="The service the web and image search use.")

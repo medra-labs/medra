@@ -32,6 +32,7 @@ from medra.pair import devices_of
 from medra.release import ReleaseMissing, Releases, notes_image
 from medra.providers.base import Message, ModelProvider
 from medra.providers.openai_compatible import provider_for
+from medra.roles import ModelRoles
 from medra.settings import Settings, auth_token, load_settings
 from medra.tools.catalogue import build_tools
 from medra.tools.registry import ToolEntry, scope_of
@@ -129,6 +130,11 @@ class TermsRequest(BaseModel):
     autonomy: str | None = None
 
 
+class ModelChoice(BaseModel):
+    # null goes back to the role's default.
+    model: str | None = None
+
+
 # Kept for the evals and scripts that read the shipped agents.
 load_agents = load_templates
 
@@ -162,9 +168,11 @@ def create_app(
     if tools is None:
         tools = build_tools(settings, apps, signals, provider_of=provider_of, notices=notices, pusher=pusher, conversation_exists=conversation_exists)
     book = AgentBook(settings, tools=tools)
+    # Which model each role uses: the person's choice, or the role's default (roles.py). A turn gets a route of models.
+    roles = ModelRoles(settings, book.get, lambda: [a for a in book.templates if book.get(a) is not None])
     finder = finder or (ImageFinder(settings) if settings.image_find_enabled else None)
     # Every conversation gets a title in the background from its first message (harness/titles.py).
-    titles = Titles(settings, runs, lambda model: provider_of(settings, settings.models[model].provider))
+    titles = Titles(settings, runs, lambda model: roles.route(provider_of, "titler"))
     releases = Releases(settings.app_release_apk, settings.app_release_info, settings.app_release_notes_dir, settings.app_release_notes_items)
     token = auth_token(settings)
     devices = devices_of(settings)
@@ -178,7 +186,7 @@ def create_app(
         apps,
         forecast or forecaster(settings.tool_timeout_seconds),
         lambda: book.get(settings.app_live_agent),
-        lambda agent: provider_of(settings, settings.models[agent.model].provider),
+        lambda agent: roles.route(provider_of, "app_live", agent),
         tools,
         check,
         signals,
@@ -198,7 +206,7 @@ def create_app(
             raise RunError("that agent is not the person's", 404)
         if settings.max_concurrent_turns and running + runs.count() >= settings.max_concurrent_turns:
             raise RunError("too many conversations at once", 429)
-        provider = provider_of(settings, settings.models[agent.model].provider)
+        provider = roles.route(provider_of, "routines", agent)
         patient = settings.model_copy(update={"approval_seconds": settings.run_approval_seconds})
 
         async def turn(history: list[Message], _: str):
@@ -229,7 +237,7 @@ def create_app(
         if agent is None:
             raise HTTPException(404, f"no agent named {settings.proactive_agent}")
         async with proactive_lock:
-            provider = provider_of(settings, settings.models[agent.model].provider)
+            provider = roles.route(provider_of, "day_card", agent)
             try:
                 return await prepare_day_card(settings, agent, provider, day, tools, check, force=fresh)
             except ProactiveError as error:
@@ -326,6 +334,21 @@ def create_app(
         if not devices.revoke(device_id):
             raise HTTPException(404, "no such device")
         return {"ok": True}
+
+    @app.get("/models", dependencies=[Depends(authorize)])
+    async def list_models() -> dict[str, object]:
+        """The models configured here (never a key) and each role with the model it uses, its default and its fallbacks."""
+        return {"models": roles.models(), "roles": roles.rows()}
+
+    @app.post("/models/roles/{role}", dependencies=[Depends(authorize)])
+    async def choose_model(role: str, request: ModelChoice) -> dict[str, object]:
+        """The person's model for one role, or null to go back to its default. Answers with the role as the server now reads it."""
+        try:
+            return roles.choose(role, request.model)
+        except KeyError:
+            raise HTTPException(404, "no such role") from None
+        except ValueError:
+            raise HTTPException(400, "no such model") from None
 
     @app.get("/agents", dependencies=[Depends(authorize)])
     async def list_agents() -> list[dict[str, object]]:
@@ -549,7 +572,7 @@ def create_app(
         nonlocal running
         if settings.max_concurrent_turns and running >= settings.max_concurrent_turns:
             raise HTTPException(429, "too many conversations at once")
-        provider = provider_of(settings, settings.models[agent.model].provider)
+        provider = roles.route(provider_of, f"agent:{agent.id}", agent)
         running += 1
         book.started(agent.id)
 
@@ -587,7 +610,7 @@ def create_app(
         if settings.max_concurrent_turns and running + runs.count() >= settings.max_concurrent_turns:
             raise HTTPException(429, "too many conversations at once")
         conversation = request.conversation or runs.new_id()
-        provider = provider_of(settings, settings.models[agent.model].provider)
+        provider = roles.route(provider_of, f"agent:{agent.id}", agent)
         # The person may be away when the turn asks: it waits for them far longer than a turn tied to a request.
         patient = settings.model_copy(update={"approval_seconds": settings.run_approval_seconds})
 
