@@ -17,8 +17,11 @@ The model answers in plain text, and when a screen helps it puts it in a fenced 
 `GET /agents` lists the person's agents and the ones they could hire. A hire has `ends`, `autonomy` (a name from the `autonomy_modes` setting, or `custom`), `working` (a turn is running now) and `said` (the first line of its last reply). An offer has `offer: {reads, writes, runs, keeps}`, worked out from its tools. `POST /agents/{id}/terms` takes `{ "days": 14 | null, "autonomy": "ask" | "act" }` and changes a hire in place; leaving `days` out keeps the term, and `null` removes its end.
 
 `POST /chat` takes `{ "message": "...", "agent": "general", "history": [] }` and answers with server-sent events:
-`delta` for each piece of text, `retry` when the screen is discarded for a corrected one, `done` with the whole text,
-`error` if the stream fails. Agents are the manifests in `agents/`. The phone uses it only for an edit (a person acting
+`delta` for each piece of text, `retry` when the text so far is discarded (only when there was some; its text is JSON with
+the `cause`: `tool` when a tool call followed it, `faults` with the reader's `faults` when the screen is written again,
+`provider` with the `error` when a stream broke and the step is made again), `done` with the whole text, `error` if the
+stream fails. A screen written again and a call to the model made again after a passing failure (`model_retries` per kind of failure,
+`model_retry_wait_seconds`, decided in `providers/fallback.py`) also send a `status` with a quiet line (`prompts.repair_status`, `prompts.retry_status`). Agents are the manifests in `agents/`. The phone uses it only for an edit (a person acting
 on a screen); a message is a run.
 
 **Runs.** A turn runs on the server, whether or not anyone is watching (docs/DECISIONS.md). `POST /runs` takes
@@ -46,14 +49,17 @@ once (`title_replace_on`). The title is written into the log as a `title` event,
 arrives on the same stream. `GET /conversations` lists the conversations, the latest first, as `{id, title, by,
 updated}`; `GET /conversations/{id}` gives one, with `last` (its last `seq`) and `running`. `POST
 /conversations/{id}/title` takes `{title}`: the person's name, which nothing generated replaces. `title_enabled = false`
-turns the titler off, and the lists then show the first words.
+turns the titler off, and the lists then show the first words. Conversations kept from before titles existed (no `title.json`) are named once
+when the server starts, in the background, the same way, and then by the app made or the plan approved in them; their
+place in the list stays (`title_backfill`).
 
 The `app` event says an app was made (`app_make`), changed (`app_update`, or a param through `app_data`) or had an entry
 logged or undone (`app_data`) in the turn, as soon as it was: `{"type": "app", "text": "<JSON>"}` with the app's row of
 `GET /apps` and `action` (`made`, `changed` or `logged`). The phone shows it as a card that opens the app. The `card`
 event is anything else a tool did: a note written (`kind: note`, its `name`, first `line` and whether it was `made`), a
 reminder set (`kind: reminder`, the `app`, `on`, `times` and `days`) and a web search (`kind: search`, the `query` and its
-`sources`). A tool says what it did as `facts` read back from what it changed, and `card_of` in `harness/cards.py` is the
+`sources`). A turn that went on with another model than its role's own shows `kind: model` with `from`, `to`,
+`reason` (a failure kind of `providers/fallback.py`) and `role`; it is the loop's, not a tool's. A tool says what it did as `facts` read back from what it changed, and `card_of` in `harness/cards.py` is the
 one place that turns them into a card; `test_cards.py` runs every tool that changes something through it.
 
 The reader that finds faults in a screen lives in the clients, so the repair loop runs only when a `check` is given
@@ -78,6 +84,27 @@ quotes, Python's `True` and `None`, bare keys and JSON cut off at the end become
 that reads a call written as text (`providers/leaked_calls.py`) build their calls with `tool_call`, so the same repair
 applies to all. Arguments that cannot be read without guessing mark the call `broken`: the tool does not run and the
 model is told why (`prompts.tool_broken_arguments`), so it can call again.
+
+## Memory
+
+What Medra knows about the person is the notes (`notes_dir`), as plain Markdown, and the notes are the source.
+`medra/memory/book.py` keeps beside each one, in `memory_dir` (unset: `<notes_dir>/.memory`), its group, the agents that
+read or wrote it with the time, and a log of each change to a line. Every notes tool goes through it, and so do these
+endpoints:
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /memory?agent=&lang=` | The notes by group, in the order of `memory_groups`, newest change first; `agent` narrows to the notes it used |
+| `GET /memory/notes/{name}` | The note's lines, group, last change (`person`, `agent`, `outside`), who used it, and its log newest first |
+| `GET /memory/notes/{name}/log` | Only the log |
+| `POST /memory/notes/{name}/lines` | `{"op": "edit"\|"delete"\|"add", "at", "text", "was"}`; a stale `was` is a 409 with the note as it is |
+| `POST /memory/notes` | A note the person starts: `{"name", "group", "text"}` |
+| `POST /memory/notes/{name}/group` | Moves it to another group |
+
+The person's edit wins: a line they changed or deleted is not written back by an agent (`notes_add` leaves it out and tells
+the model, `prompts.note_kept_out`). An app's own note is left out of the listing unless `memory_show_app_notes`.
+`notes_add` takes an optional `group` and its card carries `added` and `at`, so the phone opens the note at that line.
+Settings: `memory_dir`, `memory_groups`, `memory_default_group`, `memory_log_max`, `memory_show_app_notes`, `prompts.memory`.
 
 ## Searching the web
 
@@ -395,8 +422,11 @@ prints (`tree` and `state` in its verdict). Renders are offline unless `app_make
 
 When the calling turn is a run, each role's work is a run inside it: its `status` events go into the conversation's log
 with their own `run` and `parent` set to the calling run, and a `work_end` event closes it (`{ok, role: "planner", shown,
-asked}` and `{ok, role: "builder", app, steps}`, where `steps` says the person asked to see each step). A client that does not
-know `parent` shows them as plain steps.
+asked}` and `{ok, role: "builder", app, steps, why}`, where `steps` says the person asked to see each step and `why` is
+`null` for an app delivered, or what stopped it: `steps`, `timeout`, `error` or `not_delivered`). A client that does not
+know `parent` shows them as plain steps. When `app_maker_steps_warning` steps are left the builder is told, so it delivers
+what works before they run out, and a build that delivers nothing tells the calling agent what failed
+(`prompts.app_maker_failed`) and to offer to try again rather than try again on its own.
 
 | Setting | Default |
 | --- | --- |
@@ -404,6 +434,7 @@ know `parent` shows them as plain steps.
 | `app_maker_agent` | `services/agents/sub/app-maker.json` |
 | `app_maker_model` | `default` |
 | `app_maker_max_steps` | `30` |
+| `app_maker_steps_warning` | `5` |
 | `app_maker_timeout_seconds` | `900` |
 | `app_maker_look` | `true` |
 | `app_maker_skill`, `app_maker_sector_guide` | `app-maker`, `references/sectors.md` |
@@ -498,10 +529,38 @@ No file means 404, and `app_release_enabled = false` turns both off. `deploy/bra
 - Limits are settings with defaults: `max_message_chars`, `max_history_messages`, `max_history_chars`, `max_concurrent_turns`,
   `max_pending_approvals`, `provider_timeout_seconds`, `tool_timeout_seconds`, `max_note_bytes`, `max_tool_result_chars`.
   There is no per-client rate limit; put a reverse proxy in front if the server is public.
-- Errors reach the client as one generic line (`prompts.server_error`). The cause goes to the server log, which holds no messages or keys.
+- Errors reach the client as one generic line (`prompts.server_error`). The trace goes to the server log, which holds no messages or keys.
+  A run's `error` event also keeps a short `cause` (`providers/failures.py`): the kind of failure, and for a provider's error
+  its status, code and the start of its message, with keys and anything shaped like a token masked.
 
 What the permission model protects: a tool that writes or reaches out asks the person first, also when the model was told
 to call it by text inside a note or a forecast. What it does not protect: reads are allowed, so text the model reads can be
 repeated to the person; the question shows what the model asked for, not why; and anyone who holds the token is the owner.
 Notes are plain `.md` files inside `notes_dir`; symlinks and odd names are ignored.
 Settings come from `medra.toml` or the file `MEDRA_SETTINGS` names: both belong to the operator, never to the client.
+
+## Models and roles
+
+Which model each job uses is `roles.py`: `GET /models` lists the configured models (name, `label`, `provider`, `model`,
+`vision`, `cost`) and each role (`id`, `kind`, `agent`, `name`, `model`, `default`, `chosen`, `fallbacks`); `POST
+/models/roles/{role}` with `{"model": "<name>" | null}` keeps or clears the person's choice in `model_choices_file`. A turn
+runs through a route of the role's model and its `model_fallbacks`; retries per kind of failure are `model_retries`
+(`providers/fallback.py`).
+
+## The person's profile
+
+The first layer of the user model (`docs/USER_MODEL.md`), in `profile.py`. The preferences are a setting
+(`profile_preferences`: name, how to address them, language, tone, length, how visual, how direct, and a free "anything
+else"), each a text or a choice with a default. They are kept in `profile_file` in layers: the person's value, and later a
+learned one, which counts only where the person said nothing. `GET /profile` gives each preference (`id`, `kind`, `value`,
+`source`: `person`, `learned` or `default`, `confidence`, `changed`, `default`, `choices`, `max_chars`, `multiline`), the
+open proposals and `prompt`, what the agents read of it. `POST /profile/preferences/{id}` with `{"value": "..." | null}`
+keeps or forgets the person's value and answers with it as read back from disk (400 for a value it does not take, 404 for
+no such preference). Something learned is proposed before it applies (`Profile.propose`, nothing calls it yet), and `POST
+/profile/proposals/{id}/accept` or `/dismiss` answers it; accepted, it becomes the person's value.
+
+`profile_prompt(settings, role)` is the one function that turns the profile into a few sentences of every prompt
+(`prompts.profile`, `prompts.profile_groups`); an empty profile adds nothing. Every turn takes it in `system_prompt`, with
+the role it runs as (`agent:<id>`, `routines`, `day_card`, `app_live`, `app_planner`, `app_builder`), and the titler
+calls it for `titler`. `profile_roles` says which preferences a role takes; the titler takes only the language.
+`tests/test_profile.py` runs every kind of role in `roles.py` on its real path and finds the profile in what the model was told.

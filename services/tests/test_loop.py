@@ -56,7 +56,7 @@ async def test_the_prompt_has_the_pieces_and_the_agents_own_words():
 async def test_a_screen_with_faults_goes_back_to_the_model_once_corrected_it_stops():
     provider = Scripted("root = Stat(1)", 'root = Text("ok")')
     events = await collect(provider, check=lambda t: ["Stat needs a label"] if "Stat" in t else [])
-    assert [e.type for e in events if e.type != "delta"] == ["retry", "done"]
+    assert [e.type for e in events if e.type != "delta"] == ["retry", "status", "done"]
     assert events[-1].text == 'root = Text("ok")'
     assert "Stat needs a label" in provider.calls[1][-1]["content"]
 

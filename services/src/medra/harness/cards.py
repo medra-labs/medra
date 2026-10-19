@@ -7,7 +7,8 @@ will find and not what the tool meant to do. This module is the one place that t
 A card is a JSON object. `{"type": "app", "action": "made" | "changed" | "logged", ...the app's row}` keeps the shape the
 app card always had; every other card is `{"type": "card", "kind": ..., ...}`:
 
-- `note`: `name`, `line` (its first line of text) and `made` (the note is new).
+- `note`: `name`, `line` (its first line of text), `made` (the note is new), and what the agent remembered: `added` (the
+  first line it wrote) and `at` (where that line is in the note, from 0), so the phone opens the note at it.
 - `reminder`: `app` (the app's row), `on`, `times` (HH:MM), `days` (1 is Monday) and the whole `reminder` as `GET /apps/{id}`
   has it, so the phone can set its alarm at once.
 - `search`: `query` and `sources`, each a `title` and a `url`.
@@ -32,7 +33,10 @@ def app_card(action: str) -> Callable[[dict[str, Any], Facts], Card | None]:
 def note_card(_: dict[str, Any], facts: Facts) -> Card | None:
     if not facts.get("name"):
         return None
-    return {"type": "card", "kind": "note", "name": facts["name"], "line": facts.get("line", ""), "made": bool(facts.get("made"))}
+    card = {"type": "card", "kind": "note", "name": facts["name"], "line": facts.get("line", ""), "made": bool(facts.get("made"))}
+    if facts.get("added"):
+        card |= {"added": facts["added"], "at": facts.get("at")}
+    return card
 
 
 def app_data_card(args: dict[str, Any], facts: Facts) -> Card | None:

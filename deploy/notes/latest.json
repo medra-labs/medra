@@ -1,11 +1,9 @@
 {
-  "title": "Tus agentes te pueden avisar",
+  "title": "Tu perfil y agentes con cara nueva",
   "items": [
-    {"icon": "bell", "text": "Un agente o una rutina puede mandarte un aviso: tu resumen está listo, algo que te importa ha pasado. Al tocarlo se abre la conversación, la app o el inicio."},
-    {"icon": "bell-off", "text": "Silencia a un agente desde su tarjeta cuando quieras."},
-    {"icon": "moon", "text": "Respetan las horas de silencio y un máximo de avisos al día por agente."},
-    {"icon": "scroll-text", "text": "Cada aviso, enviado o retenido, queda apuntado con su porqué."},
-    {"icon": "zap", "text": "Opcional: con tu propio ntfy, los avisos llegan al instante sin pasar por Google."}
+    {"icon": "user", "text": "«Tu perfil», en Ajustes de Medra: cómo te llamas, cómo quieres que te hablen y cómo te gustan las respuestas. Todos tus agentes lo tienen en cuenta."},
+    {"icon": "eye", "text": "Al final del perfil ves el texto exacto que leen tus agentes."},
+    {"icon": "smile", "text": "Los agentes están hechos del logo de Medra: una cabeza morada y lo que lleva puesto cada uno."}
   ],
-  "images": []
+  "images": ["profile.jpg", "avatars.jpg"]
 }

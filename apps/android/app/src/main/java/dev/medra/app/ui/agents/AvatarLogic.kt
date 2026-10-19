@@ -4,17 +4,23 @@ import dev.medra.app.data.Agent
 import dev.medra.app.settings.AvatarDetail
 import dev.medra.app.settings.AvatarPose
 import dev.medra.app.settings.AvatarSettings
-import dev.medra.app.settings.AvatarShape
+import dev.medra.app.settings.AvatarFigure
+import dev.medra.app.settings.AvatarFigures
 import dev.medra.app.settings.AvatarState
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.pow
 import kotlin.math.sin
 
-/** What makes one agent's avatar its own: its silhouette and tone, its detail, and where its loops start. */
-data class AvatarLook(val shape: AvatarShape, val detail: AvatarDetail, val phase: Float)
+/** What makes one agent's avatar its own: its detail, how that detail is drawn, and where its loops start. */
+data class AvatarLook(val detail: AvatarDetail, val figure: AvatarFigure, val phase: Float)
+
+/**
+ * How much a breath swells the avatar at time [t] seconds, from 0 to [breath] and back, eased in and out like the page's
+ * breathing (a scale of 1.025 by 0.985 at the top).
+ */
+fun breathAt(breath: Float, speed: Float, t: Float, phase: Float): Float = breath * (0.5f - 0.5f * cos(t * speed * 2f + phase))
 
 /** FNV-1a over the id, so the same agent gets the same avatar on every phone and every run. */
 internal fun stableHash(text: String): Long {
@@ -29,27 +35,43 @@ internal fun stableHash(text: String): Long {
 /** A number from 0 to 1 that depends only on [id] and [salt]. */
 internal fun stableUnit(id: String, salt: String): Float = (stableHash("$id#$salt").toDouble() / 0xFFFFFFFFL.toDouble()).toFloat()
 
-private fun ClosedFloatingPointRange<Float>.at(u: Float): Float = start + (endInclusive - start) * u
+/**
+ * The detail of the agent [id] with [icon]: the one place that says what each agent wears or carries. Its id wins, then its
+ * icon; an agent with neither known gets the settings' fallback, Medra's own bubble.
+ */
+fun avatarDetail(id: String, icon: String?, settings: AvatarSettings = AvatarSettings()): AvatarDetail =
+  settings.details[id] ?: icon?.let { settings.details[it] } ?: settings.fallback
+
+/** The avatar of the agent [id] with [icon]: its detail, drawn as the settings say, and a phase of its own for its loops. */
+fun avatarLook(id: String, icon: String?, settings: AvatarSettings = AvatarSettings()): AvatarLook {
+  val detail = avatarDetail(id, icon, settings)
+  val figure = settings.figures[detail] ?: settings.figures[settings.fallback] ?: AvatarFigures.defaults.getValue(AvatarDetail.General)
+  return AvatarLook(detail, figure, stableUnit(id.ifBlank { icon.orEmpty() }, "phase") * 6f)
+}
 
 /**
- * The avatar of the agent [id] with [icon]. A hand-made variation and a known detail win; anything else comes from the id,
- * within the ranges of [settings], so an agent nobody drew still looks like one of the family and never changes.
+ * The radius to give Android's blur for a Gaussian of [sigma] pixels, the page's `stdDeviation`: Android turns a radius r
+ * into a sigma of 0.57735 r + 0.5. Never zero, which the blur refuses.
  */
-fun avatarLook(id: String, icon: String?, settings: AvatarSettings = AvatarSettings()): AvatarLook {
-  val key = id.ifBlank { icon.orEmpty() }
-  val shape = settings.shapes[id] ?: AvatarShape(
-    hue = settings.hues.at(stableUnit(key, "hue")),
-    light = settings.lights.at(stableUnit(key, "light")),
-    roundness = settings.roundness.at(stableUnit(key, "n")),
-    width = settings.widths.at(stableUnit(key, "w")),
-    height = settings.heights.at(stableUnit(key, "h")),
-    lean = settings.leans.at(stableUnit(key, "lean")),
-  )
-  val detail = settings.details[id] ?: icon?.let { settings.details[it] }
-    ?: settings.pickable.takeIf { it.isNotEmpty() }?.let { it[(stableHash("$key#detail") % it.size).toInt()] }
-    ?: AvatarDetail.Companion
-  return AvatarLook(shape, detail, stableUnit(key, "phase") * 6f)
-}
+fun blurRadius(sigma: Float): Float = ((sigma - 0.5f) / 0.57735f).coerceAtLeast(0.01f)
+
+/**
+ * The page's `feColorMatrix` in the 0..255 units Android uses: the colour stays and the alpha becomes `scale * a + offset`,
+ * which turns a blurred edge back into a hard one.
+ */
+fun gooMatrix(scale: Float, offset: Float): FloatArray = floatArrayOf(
+  1f, 0f, 0f, 0f, 0f,
+  0f, 1f, 0f, 0f, 0f,
+  0f, 0f, 1f, 0f, 0f,
+  0f, 0f, 0f, scale, offset * 255f,
+)
+
+/**
+ * Whether a generated screen's profile with [icon] is an agent, so it gets an agent's avatar. A profile names agents,
+ * skills, connections and apps alike and says nothing more, so an icon the details know (or none, which the screen has
+ * always drawn as a bot) is an agent, and anything else keeps its icon in a circle.
+ */
+fun profileIsAgent(icon: String?, settings: AvatarSettings = AvatarSettings()): Boolean = icon == null || icon in settings.details
 
 /**
  * The state of an agent as the list of agents says it. The backend says whether an agent is paused and whether one of its
@@ -94,33 +116,6 @@ fun eyeKind(pose: AvatarPose, settings: AvatarSettings = AvatarSettings()): EyeK
   pose.happy > settings.arcsAbove -> EyeKind.Arcs
   pose.open < settings.linesBelow -> EyeKind.Lines
   else -> EyeKind.Dots
-}
-
-/** The body's radius in the avatar's 100-unit box, and where its top is for a shape. */
-const val BODY_RADIUS = 31f
-fun bodyTop(shape: AvatarShape): Float = -BODY_RADIUS * shape.height + 2f
-
-/**
- * The outline of the body as [count] points (x, y pairs) in a box from -50 to 50: a superellipse that breathes with [pose]
- * at time [t] seconds. At rest ([t] 0 and no breath) it is symmetric left to right when the shape does not lean.
- */
-fun bodyOutline(shape: AvatarShape, pose: AvatarPose, t: Float, phase: Float, count: Int, swaySpeed: Float): FloatArray {
-  val n = count.coerceAtLeast(8)
-  val out = FloatArray(n * 2)
-  val br = 1f + pose.breath * sin(t * pose.breathSpeed * 2f + phase)
-  val sway = pose.sway * sin(t * swaySpeed + phase) * 0.05f
-  for (j in 0 until n) {
-    val th = j.toFloat() / n * 2f * PI.toFloat()
-    val c = cos(th)
-    val s = sin(th)
-    val r = BODY_RADIUS * br / (abs(c).pow(shape.roundness) + abs(s).pow(shape.roundness)).pow(1f / shape.roundness)
-    var x = c * r * shape.width * (1f + sway * s)
-    val y = s * r * shape.height / br * (1f + (br - 1f) * 0.4f)
-    x += y * shape.lean
-    out[j * 2] = x
-    out[j * 2 + 1] = y + 2f
-  }
-  return out
 }
 
 /** The vertical hop of a waiting avatar and the squash of its landing, at time [t], both zero when [hop] is zero. */

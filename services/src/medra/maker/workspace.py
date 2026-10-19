@@ -21,6 +21,7 @@ from medra.apps.book import AppBook, Instance, shows
 from medra.apps.sandbox import sandbox_faults
 from medra.apps.template import AppError, literal
 from medra.check import Reader, faults_in
+from medra.maker.design import fingerprint, fitting, generic_faults, picture_faults, template_fits
 from medra.maker.pieces import widget_body
 from medra.settings import Settings
 
@@ -35,8 +36,9 @@ class Refused(Exception):
 
 
 class Workspace:
-    def __init__(self, settings: Settings, real: AppBook, folder: Path, reader: Reader | None, known_tools: set[str], app_id: str | None = None):
+    def __init__(self, settings: Settings, real: AppBook, folder: Path, reader: Reader | None, known_tools: set[str], app_id: str | None = None, kind: str | None = None):
         self.settings = settings
+        self.kind = kind  # the kind of app the plan's design names (app_kinds), or None without a planner
         self.real = real
         self.folder = folder
         self.reader = reader
@@ -58,6 +60,8 @@ class Workspace:
         self.delivered: dict[str, Any] | None = None
         self.renders: list[Path] = []  # every picture the maker looked at, in order
         self.look_faults: list[str] = []  # what the last look found that stops delivery (tools.blocking)
+        self.notes: list[str] = []  # what the last check points out without stopping delivery (a setting set to warn)
+        self._others: dict[str, list[str]] | None = None
         if app_id is not None:
             self._copy(app_id)
 
@@ -90,6 +94,13 @@ class Workspace:
         """Starts the new app in the scratch copy from a template. Starting again throws the earlier start away."""
         if self.target is not None:
             raise Refused("this job changes an app that exists; it cannot start a new one")
+        found = self.real.templates.get(template)
+        if found is not None and not template_fits(found, self.kind):
+            bases = ", ".join(fitting(self.real.templates, self.kind))
+            raise Refused(
+                f"the {template} template is a base for {', '.join(found.fits) or 'its own kind'} apps, and this app is a {self.kind} app. "
+                f"Start it from one made for it ({bases}): canvas is a blank start for a design of its own. Nothing was started"
+            )
         if self.app is not None:
             shutil.rmtree(self.folder / "apps", ignore_errors=True)
             shutil.rmtree(self.folder / "notes", ignore_errors=True)
@@ -241,9 +252,49 @@ class Workspace:
             else:
                 faults += [f"widget: {f}" for f in faults_in(widget, s.sandbox_max_chars, s.sandbox_max_domains)]
                 faults += widget_faults(widget.get("tree"), widget.get("state") or {}, s.app_maker_widget_sizes)
+        faults += self.design_faults(screen.get("tree"))
         if not faults:
             self.checked = self.version
         return faults
+
+    def others(self) -> dict[str, list[str]]:
+        """The structure of each of the person's other apps' screens, by name, read once per job."""
+        if self._others is None:
+            self._others = {}
+            for row in self.real.listing():
+                if row["id"] == self.target or self.reader is None:
+                    continue
+                try:
+                    verdict = self.reader(self.real.get(row["id"])["program"]) or {}
+                except AppError:
+                    continue
+                self._others[row["name"]] = fingerprint(verdict.get("tree"))
+        return self._others
+
+    def design_faults(self, tree: Any) -> list[str]:
+        """What the screen this job wrote owes its design: a screen of its own on the blank template, no image slot left
+        empty, and a structure that is not the generic skeleton or another app's. A setting at warn puts a fault in
+        [notes] instead; off leaves it out. A screen the job did not write (a change of params) is not judged."""
+        s = self.settings
+        out: list[str] = []
+        self.notes = []
+        app = self.book.instance(self.need())
+        if self.target is None and self.book.template(app.template).view == "canvas" and not self.screen_written:
+            out.append("design: the canvas template has no screen of its own; write the app's screen from the plan's design idea")
+        if not self.screen_written:
+            return out
+
+        def put(rule: str, found: list[str]) -> None:
+            if rule == "block":
+                out.extend(found)
+            elif rule == "warn":
+                self.notes.extend(found)
+
+        put(s.app_pictures_check, picture_faults(self.parts, s.app_picture_placeholders))
+        if s.app_generic_check != "off":
+            others = self.others() if s.app_generic_compare_apps else {}
+            put(s.app_generic_check, generic_faults(fingerprint(tree), others, s.app_generic_skeletons, s.app_generic_threshold))
+        return out
 
     def context(self, shown: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
         """What window.medra.ready gives a part of this app, from the scratch data."""

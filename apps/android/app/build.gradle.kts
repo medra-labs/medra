@@ -59,6 +59,15 @@ android {
       unitTests.isIncludeAndroidResources = true
     }
 
+    // -PmedraAvatarGallery adds a screen with every agent avatar at the sizes of assets/identity/agents-logo.html, to
+    // compare them on a device. It is never in a build without the flag.
+    if (providers.gradleProperty("medraAvatarGallery").isPresent) {
+      sourceSets.getByName("debug") {
+        kotlin.directories.add("src/gallery/java")
+        manifest.srcFile("src/gallery/AndroidManifest.xml")
+      }
+    }
+
     packaging {
       resources {
         excludes += "/META-INF/{AL2.0,LGPL2.1}"

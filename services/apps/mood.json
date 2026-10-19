@@ -3,6 +3,7 @@
   "name": "Mood",
   "icon": "smile",
   "description": "How the day was: five faces, what the person did as chips, a short note, a month coloured by mood, a count by mood and an evening reminder.",
+  "fits": ["mood"],
   "view": "mood",
   "title": "{what}",
   "params": [

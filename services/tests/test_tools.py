@@ -32,7 +32,7 @@ def entries(tmp_path):
 async def test_a_read_tool_runs_and_its_result_goes_back_to_the_model(tmp_path):
     provider = Scripted(ToolCall("1", "notes_read", json.dumps({"name": "gym"})), "You box on Tuesday.")
     events = await turn(provider, entries(tmp_path))
-    assert [e.type for e in events if e.type != "delta"] == ["retry", "status", "done"]
+    assert [e.type for e in events if e.type != "delta"] == ["status", "done"]
     assert [e.text for e in events if e.type == "status"] == ["Reading a note"]
     tool_message = provider.calls[1][-1]
     assert tool_message["role"] == "tool" and "Tuesday 18:00 boxing" in tool_message["content"]

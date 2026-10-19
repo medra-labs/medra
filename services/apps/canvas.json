@@ -1,0 +1,104 @@
+{
+  "id": "canvas",
+  "name": "Canvas",
+  "icon": "layout-grid",
+  "description": "A blank start for an app of its own, designed for what it is: a guide or reference to browse, something to learn or practise, a collection, a feed, a log of things. It keeps entries of any kind (a kind, an item and a note) and implies no layout; the builder writes its screen.",
+  "fits": ["*"],
+  "view": "canvas",
+  "title": "{what}",
+  "params": [
+    {
+      "name": "what",
+      "label": "Name",
+      "kind": "text",
+      "default": "My app",
+      "hint": "the app's name in the person's language, without an article: Personajes de Naruto, Libros, Estilos de boxeo"
+    }
+  ],
+  "reads": [
+    "Its own note"
+  ],
+  "keeps": [
+    "Stays here"
+  ],
+  "unlocks": [
+    "An app made for this"
+  ],
+  "entry": {
+    "line": "- {date} {kind}: {item} | {note}",
+    "fields": [
+      {
+        "name": "date",
+        "kind": "date"
+      },
+      {
+        "name": "kind",
+        "kind": "text"
+      },
+      {
+        "name": "item",
+        "kind": "text"
+      },
+      {
+        "name": "note",
+        "kind": "text",
+        "optional": true
+      }
+    ]
+  },
+  "inputs": [
+    {
+      "name": "item",
+      "label": "Item",
+      "kind": "text"
+    }
+  ],
+  "texts": {
+    "en": {
+      "note_intro": "Medra keeps this note for the app. One line per thing it keeps, like `- 2026-10-19 book: Dune | reading`. Edit it by hand and the app reads it.",
+      "entry_kind": "item",
+      "entry_one": "entry",
+      "entries": "entries",
+      "nothing_yet": "Nothing yet"
+    },
+    "es": {
+      "note_intro": "Medra guarda esta nota para la app. Una línea por cada cosa que guarda, como `- 2026-10-19 libro: Dune | leyendo`. Si la editas a mano, la app la lee.",
+      "entry_kind": "elemento",
+      "entry_one": "registro",
+      "entries": "registros",
+      "nothing_yet": "Aún nada"
+    }
+  },
+  "locales": {
+    "es": {
+      "name": "Lienzo",
+      "reads": [
+        "Su propia nota"
+      ],
+      "keeps": [
+        "Se queda aquí"
+      ],
+      "unlocks": [
+        "Una app hecha para esto"
+      ],
+      "params": {
+        "what": "Nombre"
+      },
+      "defaults": {
+        "what": "Mi app"
+      },
+      "inputs": {
+        "item": "Elemento"
+      }
+    }
+  },
+  "screen": [
+    "root = Reply([count])",
+    "count = Text({{data.count_text}})"
+  ],
+  "widget": [
+    "root = Reply([count, latest])",
+    "count = Stat({{app.name}}, {{data.count_text}}, {{data.latest_note}})",
+    "latest = Text({{data.latest}})"
+  ]
+}

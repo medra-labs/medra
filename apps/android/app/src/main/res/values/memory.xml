@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memory_title">What Medra knows about you</string>
+    <string name="memory_of">What %1$s knows</string>
+    <string name="memory_hint">These are the notes your agents read. Change a line and they follow your version from the next message.</string>
+    <string name="memory_hint_agent">The notes %1$s has read or written. Change a line and it follows your version from the next message.</string>
+    <string name="memory_empty">Nothing yet</string>
+    <string name="memory_empty_hint">When an agent remembers something about you, it shows here.</string>
+    <string name="memory_empty_agent">%1$s has not used any note yet.</string>
+    <string name="memory_unreachable">Your Medra is not answering, so the notes cannot be read now.</string>
+    <string name="memory_open_agent">What it knows</string>
+    <string name="memory_you">you</string>
+    <string name="memory_outside">outside Medra</string>
+    <string name="memory_by">by %1$s</string>
+    <string name="memory_changed">Changed %1$s · %2$s</string>
+    <string name="memory_used_by">Used by %1$s</string>
+    <string name="memory_line_edit">Change line %1$d</string>
+    <string name="memory_line_save">Save</string>
+    <string name="memory_line_saving">Saving</string>
+    <string name="memory_line_saved">Saved</string>
+    <string name="memory_line_failed">Not saved</string>
+    <string name="memory_line_delete_confirm">Delete this line?</string>
+    <string name="memory_line_add">Add a line</string>
+    <string name="memory_line_field">Line</string>
+    <string name="memory_problem_changed">The note changed while you were writing. This is how it is now; nothing was overwritten.</string>
+    <string name="memory_problem_refused">Not saved: %1$s</string>
+    <string name="memory_problem_unreachable">Your Medra is not answering. Try again in a moment.</string>
+    <string name="memory_log">Changes</string>
+    <string name="memory_log_add">Line %1$d added</string>
+    <string name="memory_log_edit">Line %1$d changed</string>
+    <string name="memory_log_delete">Line %1$d deleted</string>
+    <string name="memory_log_made">Note started</string>
+    <string name="memory_log_outside">Changed outside Medra</string>
+    <string name="memory_note_missing">This note is not there any more.</string>
+    <string name="note_card_remembered">Remembered</string>
+    <string name="note_card_open">Open %1$s at the line it remembered</string>
+</resources>

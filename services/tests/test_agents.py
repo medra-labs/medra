@@ -82,3 +82,32 @@ def test_the_endpoints_hire_pause_and_talk_to_the_agent(tmp_path):
     assert client.post("/agents/planner/explode").status_code == 404
     ids = [a["id"] for a in client.get("/agents").json()]
     assert ids == ["general", "planner", "study"]
+
+
+def test_an_agents_role_is_said_in_the_persons_language_even_for_a_hire_made_before(tmp_path):
+    """On Jose's phone in Spanish the cards read "Plans your days" and "General agent": the role was one English text."""
+    import json
+
+    b = book(tmp_path)
+    b.hire("planner")
+    # A hire made before roles had languages keeps an old copy of the manifest, with no `roles`.
+    copy = tmp_path / "agents" / "planner.json"
+    data = json.loads(copy.read_text())
+    data.pop("roles", None)
+    copy.write_text(json.dumps(data))
+    spanish = {r["id"]: r["role"] for r in AgentBook(Settings(agents_dir=tmp_path / "agents"), today=date(2026, 10, 17)).listing("es-ES")}
+    english = {r["id"]: r["role"] for r in book(tmp_path).listing()}
+    assert spanish["general"] != english["general"] and spanish["planner"] != english["planner"] and spanish["study"] != english["study"]
+    assert english["planner"] == "Plans your days"
+    # A language with no words of its own falls back to English.
+    assert {r["id"]: r["role"] for r in book(tmp_path).listing("fr")} == english
+    # Every shipped agent has its role in Spanish.
+    assert all(t.roles.get("es") for t in load_templates().values())
+
+
+def test_the_agents_endpoints_take_the_language(tmp_path):
+    client = TestClient(create_app(Settings(agents_dir=tmp_path / "agents", apps_dir=tmp_path / "apps", notes_dir=tmp_path / "notes"), provider_of=lambda s, n: Scripted()))
+    general = load_templates()["general"]
+    assert {r["id"]: r["role"] for r in client.get("/agents", params={"lang": "es"}).json()}["general"] == general.roles["es"]
+    assert client.get("/agents/general", params={"lang": "es"}).json()["role"] == general.roles["es"]
+    assert client.get("/agents/general").json()["role"] == general.role

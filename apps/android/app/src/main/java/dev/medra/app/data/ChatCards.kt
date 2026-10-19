@@ -17,8 +17,11 @@ import kotlinx.serialization.json.intOrNull
  */
 @Serializable
 sealed interface ChatCard {
-  /** A note written ([made]) or added to, with its first line as it is now. */
-  @Serializable @SerialName("note") data class Note(val name: String, val line: String, val made: Boolean) : ChatCard
+  /**
+   * A note written ([made]) or added to, with its first line as it is now and what the agent remembered: [added], the line it
+   * wrote, at [at] in the note (from 0), where a tap opens it.
+   */
+  @Serializable @SerialName("note") data class Note(val name: String, val line: String, val made: Boolean, val added: String? = null, val at: Int? = null) : ChatCard
 
   /** An app's reminder turned on, moved or turned off. A tap opens the app. */
   @Serializable @SerialName("reminder") data class ReminderSet(val app: StoredApp, val on: Boolean, val times: List<String>, val days: List<Int>) : ChatCard
@@ -28,6 +31,9 @@ sealed interface ChatCard {
 
   /** A notification the agent sent to the phone ([sent]), or one held, with why ([reason]: muted, quiet, cap...). */
   @Serializable @SerialName("notification") data class Notice(val title: String, val line: String, val sent: Boolean, val reason: String? = null) : ChatCard
+
+  /** The answer went on with another model ([to]) because the chosen one ([from]) kept failing, and why ([reason]). */
+  @Serializable @SerialName("model") data class ModelSwitch(val from: String, val to: String, val reason: String) : ChatCard
 }
 
 /** A page a search found: its title and its link. */
@@ -42,7 +48,7 @@ object ChatCards {
   fun of(o: JsonObject): ChatCard? = runCatching {
     fun text(key: String) = (o[key] as? JsonPrimitive)?.contentOrNull
     when (text("kind")) {
-      "note" -> text("name")?.takeIf { it.isNotBlank() }?.let { ChatCard.Note(it, text("line").orEmpty(), (o["made"] as? JsonPrimitive)?.booleanOrNull ?: false) }
+      "note" -> text("name")?.takeIf { it.isNotBlank() }?.let { ChatCard.Note(it, text("line").orEmpty(), (o["made"] as? JsonPrimitive)?.booleanOrNull ?: false, text("added")?.takeIf { a -> a.isNotBlank() }, (o["at"] as? JsonPrimitive)?.intOrNull) }
       "reminder" -> (o["app"] as? JsonObject)?.takeIf { it["id"] != null }?.let { a ->
         val app = MedraAppsClient.app(a)
         ChatCard.ReminderSet(
@@ -64,6 +70,11 @@ object ChatCards {
       "notification" -> text("title")?.takeIf { it.isNotBlank() }?.let {
         val sent = (o["sent"] as? JsonPrimitive)?.booleanOrNull ?: false
         ChatCard.Notice(it, text("line").orEmpty(), sent, if (sent) null else text("reason"))
+      }
+      "model" -> {
+        val from = text("from")
+        val to = text("to")
+        if (from.isNullOrBlank() || to.isNullOrBlank()) null else ChatCard.ModelSwitch(from, to, text("reason").orEmpty())
       }
       else -> null
     }

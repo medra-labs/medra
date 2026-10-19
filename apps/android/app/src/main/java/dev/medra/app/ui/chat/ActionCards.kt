@@ -45,6 +45,7 @@ import dev.medra.app.ui.apps.LocalOpenApp
 import dev.medra.app.ui.apps.MiniAppIcon
 import dev.medra.app.ui.apps.appOriginKey
 import dev.medra.app.ui.components.FadingText
+import dev.medra.app.ui.memory.LocalOpenNote
 import dev.medra.app.ui.motion.Disclosure
 import dev.medra.app.ui.motion.EaseEmphasized
 import dev.medra.app.ui.motion.LocalContainerMotion
@@ -69,7 +70,28 @@ fun ChatCardView(card: ChatCard, modifier: Modifier = Modifier) {
     is ChatCard.ReminderSet -> ReminderCard(card, modifier)
     is ChatCard.Search -> SearchCard(card, modifier)
     is ChatCard.Notice -> NoticeCard(card, modifier)
+    is ChatCard.ModelSwitch -> ModelLine(card, modifier)
   }
+}
+
+/** One quiet line, not a card: the answer came from another model than the chosen one, and why. */
+@Composable
+private fun ModelLine(card: ChatCard.ModelSwitch, modifier: Modifier) {
+  val why = when (card.reason) {
+    "timeout" -> stringResource(R.string.model_why_timeout)
+    "connection" -> stringResource(R.string.model_why_connection)
+    "rate_limit" -> stringResource(R.string.model_why_rate_limit)
+    "server", "missing", "refused" -> stringResource(R.string.model_why_failed)
+    "auth" -> stringResource(R.string.model_why_auth)
+    "leaked_markup", "invalid_calls" -> stringResource(R.string.model_why_misbehaved)
+    else -> stringResource(R.string.model_why_failed)
+  }
+  androidx.compose.material3.Text(
+    stringResource(R.string.model_switched, card.to, card.from, why),
+    modifier.padding(horizontal = 4.dp),
+    style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+  )
 }
 
 /** A notification the agent sent: its title and line, and whether it went to the phone or why it was held. */
@@ -134,12 +156,20 @@ private fun TwoLines(title: String, line: String, modifier: Modifier = Modifier)
   }
 }
 
+/**
+ * A note an agent wrote to. When it says what it remembered, the card is "Remembered · the line" and a tap opens the note at
+ * that line, in what Medra knows about the person; an older card without it keeps the note's first line.
+ */
 @Composable
 private fun NoteCard(card: ChatCard.Note, modifier: Modifier) {
-  val what = stringResource(if (card.made) R.string.note_card_made else R.string.note_card_changed)
-  CardRow(modifier, onClick = null) {
+  val open = LocalOpenNote.current
+  val colors = MaterialTheme.colorScheme
+  val line = if (card.added != null) listOf(stringResource(R.string.note_card_remembered), card.added).joinToString(" · ")
+    else listOf(stringResource(if (card.made) R.string.note_card_made else R.string.note_card_changed), card.line).filter { it.isNotBlank() }.joinToString(" · ")
+  CardRow(modifier, onClick = { open(card.name, card.at) }, label = stringResource(R.string.note_card_open, card.name) + ". " + line) {
     IconTile("notebook-pen")
-    TwoLines(card.name, listOf(what, card.line).filter { it.isNotBlank() }.joinToString(" · "), Modifier.weight(1f))
+    TwoLines(card.name, line, Modifier.weight(1f))
+    lucide("chevron-right")?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.outline) }
   }
 }
 
