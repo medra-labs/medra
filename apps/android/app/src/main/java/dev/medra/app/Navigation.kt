@@ -69,6 +69,8 @@ import dev.medra.app.data.Connection
 import dev.medra.app.data.Reach
 import dev.medra.app.ui.connection.ConnectionLine
 import dev.medra.app.ui.connection.PairScreen
+import dev.medra.app.ui.connection.WhatsNewScreen
+import dev.medra.app.data.Updater
 import dev.medra.app.data.AppEntry
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -478,8 +480,11 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   // Before pairing there is nothing to talk to: the pairing screen opens, once, over the home.
   LaunchedEffect(reach) { if (reach == Reach.NotPaired && backStack.none { it is Connect }) backStack.add(Connect()) }
   var lineHeight by remember { mutableIntStateOf(0) }
+  // The first open after an update shows, once, what it brought.
+  LaunchedEffect(Unit) { Updater.shared()?.notesAfterUpdate()?.let { backStack.add(WhatsNewPage(it)) } }
   ConnectionLine(
     onConnectAgain = { if (backStack.lastOrNull() !is Connect) backStack.add(Connect()) },
+    onWhatsNew = { if (backStack.lastOrNull() !is WhatsNewPage) backStack.add(WhatsNewPage()) },
     // The surface's box passes its full size down as a minimum: the line takes only its own height.
     modifier = Modifier.zIndex(1f).wrapContentHeight(Alignment.Top).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).onSizeChanged { lineHeight = it.height },
   )
@@ -553,6 +558,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                   modifier = Modifier.safeDrawingPadding(),
                 )
               }
+              entry<WhatsNewPage> { key -> WhatsNewScreen(key.installed, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Connect> { key -> PairScreen(onDone = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), url = key.url, code = key.code) }
               entry<Scenarios> { ScenarioListScreen(onOpen = { backStack.add(Player(it)) }, modifier = Modifier.safeDrawingPadding()) }
               // The window already resizes for the keyboard, so only the system bars are left out here.

@@ -5,6 +5,7 @@
 #   deploy/brainserver/deploy.sh pair     a pairing code and QR for a phone (run it in a terminal)
 # MEDRA_APK_BUILD=0 takes the APK already in apps/android/app/build/outputs/apk/debug/ instead of building it; it must
 # be a plain build (no -PmedraBackend). MEDRA_APK_BUILD=skip leaves the build the server has as it is.
+# MEDRA_NOTES=path/to/notes.json picks the release notes; otherwise deploy/notes/<version code>.json or latest.json.
 # It never copies the key: the person puts it in /home/jose/medra/deploy/brainserver/.env.
 set -euo pipefail
 HOST="${MEDRA_HOST:-brainserver}"
@@ -35,11 +36,28 @@ if [ "$APK_BUILD" != "skip" ]; then
   STAGE="$(mktemp -d)"
   trap 'rm -rf "$STAGE"' EXIT
   cp "$OUT/app-debug.apk" "$STAGE/medra.apk"
-  # The version comes from the build's own metadata, so the file and the APK always agree.
-  python3 - "$OUT/output-metadata.json" "$(git -C "$ROOT" log -1 --format=%s)" > "$STAGE/medra.json" <<'EOF'
-import json, sys
+  mkdir -p "$STAGE/notes"
+  # The version comes from the build's own metadata, so the file and the APK always agree. The release notes are the
+  # first of MEDRA_NOTES, deploy/notes/<version code>.json and deploy/notes/latest.json that exists
+  # (docs/SELF-HOSTING.md), and the pictures they name are taken from deploy/notes/images/.
+  python3 - "$OUT/output-metadata.json" "$(git -C "$ROOT" log -1 --format=%s)" "$ROOT/deploy/notes" "${MEDRA_NOTES:-}" "$STAGE/notes" > "$STAGE/medra.json" <<'EOF'
+import json, pathlib, re, shutil, sys
 element = json.load(open(sys.argv[1]))["elements"][0]
-print(json.dumps({"version_code": element["versionCode"], "version_name": element["versionName"], "notes": sys.argv[2]}))
+folder, chosen, stage = pathlib.Path(sys.argv[3]), sys.argv[4], pathlib.Path(sys.argv[5])
+info = {"version_code": element["versionCode"], "version_name": element["versionName"], "notes": sys.argv[2]}
+tries = [pathlib.Path(chosen)] if chosen else [folder / f"{element['versionCode']}.json", folder / "latest.json"]
+found = next((p for p in tries if p.is_file()), None)
+if found:
+    notes = json.loads(found.read_text())
+    for name in notes.get("images") or []:
+        source = folder / "images" / name
+        if not re.match(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.(png|jpg|jpeg|webp)$", name) or not source.is_file():
+            sys.exit(f"{found}: the picture {name} is not in {folder / 'images'}")
+        shutil.copy(source, stage / name)
+    info["whats_new"] = notes
+    info["notes"] = notes.get("title") or info["notes"]
+    print(f"Release notes: {found}", file=sys.stderr)
+print(json.dumps(info, ensure_ascii=False))
 EOF
 fi
 
@@ -62,6 +80,8 @@ ssh "$HOST" "tailscale serve status"
 
 # The APK goes in last, with its version file after it, so the server never describes a file that is not there yet.
 if [ "$APK_BUILD" != "skip" ]; then
+  # The notes' pictures go before the version file that names them.
+  rsync -az --delete "$STAGE/notes/" "$HOST:$DEST/deploy/brainserver/data/app/notes/"
   rsync -az "$STAGE/medra.apk" "$HOST:$DEST/deploy/brainserver/data/app/medra.apk"
   rsync -az "$STAGE/medra.json" "$HOST:$DEST/deploy/brainserver/data/app/medra.json"
   echo "The server offers version $(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["version_code"], d["version_name"])' "$STAGE/medra.json")."

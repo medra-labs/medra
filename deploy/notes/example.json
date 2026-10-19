@@ -1,0 +1,10 @@
+{
+  "title": "Cards for what agents do",
+  "items": [
+    {"icon": "mouse-pointer-click", "text": "What you choose in an answer stays chosen, also when you open the conversation again."},
+    {"icon": "bell", "text": "A question while you are away is a notification that opens the conversation."},
+    {"icon": "notebook-pen", "text": "A note, a reminder or a web search an agent does shows as a card in the chat."},
+    {"icon": "languages", "text": "What runs is said in your language."}
+  ],
+  "images": []
+}

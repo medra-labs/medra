@@ -17,6 +17,9 @@
     <string name="update_installing">Abriendo el instalador…</string>
     <string name="update_mismatch">La descarga no coincide. Prueba otra vez</string>
     <string name="update_failed">La actualización no terminó</string>
+    <string name="update_whats_new">Ver qué trae</string>
+    <string name="whats_new_version">Versión %1$s</string>
+    <string name="whats_new_installed">Instalada. Esto es lo que trae</string>
 
     <string name="pair_title">Conecta con tu Medra</string>
     <string name="pair_intro">Medra funciona con tu propio servidor. En él, ejecuta python -m medra.pair: escanea el código que muestra, o escribe aquí su dirección y su código.</string>

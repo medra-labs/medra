@@ -30,7 +30,8 @@ class MedraApplication : Application() {
       override fun last(): Long? = prefs.getLong("checked", 0L).takeIf { it > 0 }
       override fun checked(atMillis: Long) { prefs.edit().putLong("checked", atMillis).apply() }
     }
-    val updater = Updater(connection, UpdateSettings(), installed, File(cacheDir, "updates"), clock, SystemInstaller(this), scope)
+    val notes = dev.medra.app.data.PrefsNotesKeeper(getSharedPreferences("medra-whats-new", Context.MODE_PRIVATE))
+    val updater = Updater(connection, UpdateSettings(), installed, File(cacheDir, "updates"), clock, SystemInstaller(this), scope, notes = notes)
     Updater.install(updater)
     // Runs that wait for the person while they are elsewhere become notifications (docs/ANDROID.md, "Questions while away").
     dev.medra.app.questions.QuestionWatch.start(this)

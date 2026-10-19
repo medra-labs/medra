@@ -46,7 +46,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** What the one action of the line does. */
-enum class LineAction { OpenTailscale, NetworkSettings, Retry, ConnectAgain, Update, Allow }
+enum class LineAction { OpenTailscale, NetworkSettings, Retry, ConnectAgain, Update, Allow, WhatsNew }
 
 /** The line at the top of the screens: what it says, its icon, its action, and whether it shimmers while something runs. */
 data class TopLine(@StringRes val text: Int, val icon: String, val action: LineAction?, @StringRes val actionLabel: Int? = null, val working: Boolean = false)
@@ -78,7 +78,10 @@ fun topLine(reach: Reach, update: UpdateState, retrying: Boolean = false): TopLi
   if (reach != Reach.Reachable) return null
   return when (update) {
     UpdateState.Idle -> null
-    is UpdateState.Available -> TopLine(R.string.update_ready, "circle-arrow-down", LineAction.Update, R.string.update_action)
+    // A release with notes opens them first, and the page has the update itself.
+    is UpdateState.Available ->
+      if (update.release.whatsNew != null) TopLine(R.string.update_ready, "circle-arrow-down", LineAction.WhatsNew, R.string.update_whats_new)
+      else TopLine(R.string.update_ready, "circle-arrow-down", LineAction.Update, R.string.update_action)
     is UpdateState.Downloading -> TopLine(R.string.update_downloading, "circle-arrow-down", null, working = true)
     is UpdateState.NeedsPermission -> TopLine(R.string.update_needs_permission, "shield-check", LineAction.Allow, R.string.update_allow)
     is UpdateState.Installing -> TopLine(R.string.update_installing, "circle-arrow-down", null, working = true)
@@ -93,7 +96,7 @@ private val noUpdates = MutableStateFlow<UpdateState>(UpdateState.Idle)
  * on every screen. A status line in the Medra look: grey words and one text action, no box and no red.
  */
 @Composable
-fun ConnectionLine(onConnectAgain: () -> Unit, modifier: Modifier = Modifier) {
+fun ConnectionLine(onConnectAgain: () -> Unit, modifier: Modifier = Modifier, onWhatsNew: () -> Unit = {}) {
   val connection = remember { Connection.shared() }
   val updater = remember { Updater.shared() }
   val reach by connection.state.collectAsStateWithLifecycle()
@@ -128,6 +131,7 @@ fun ConnectionLine(onConnectAgain: () -> Unit, modifier: Modifier = Modifier) {
               LineAction.Retry -> { retrying = true; connection.networkChanged() }
               LineAction.ConnectAgain -> onConnectAgain()
               LineAction.Update, LineAction.Allow -> updater?.update()
+              LineAction.WhatsNew -> onWhatsNew()
             }
           },
           label = stringResource(l.actionLabel),

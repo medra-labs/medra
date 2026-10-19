@@ -25,7 +25,7 @@ from medra.images import RATIOS, ImageFinder, ImageFindError, RateLimited
 from medra.proactive import ProactiveError, prepare_day_card, run_schedule
 from medra.devices import PairingRefused
 from medra.pair import devices_of
-from medra.release import ReleaseMissing, Releases
+from medra.release import ReleaseMissing, Releases, notes_image
 from medra.providers.base import Message, ModelProvider
 from medra.providers.openai_compatible import provider_for
 from medra.settings import Settings, auth_token, load_settings
@@ -135,7 +135,7 @@ def create_app(
     finder = finder or (ImageFinder(settings) if settings.image_find_enabled else None)
     approvals = Approvals(settings.max_pending_approvals)
     runs = Runs(settings.conversations_dir, settings.prompts.server_error, settings.run_ping_seconds)
-    releases = Releases(settings.app_release_apk, settings.app_release_info)
+    releases = Releases(settings.app_release_apk, settings.app_release_info, settings.app_release_notes_dir, settings.app_release_notes_items)
     token = auth_token(settings)
     devices = devices_of(settings)
     open_server = not settings.auth_required and token is None
@@ -599,6 +599,16 @@ def create_app(
             media_type="application/vnd.android.package-archive",
             filename=f"medra-{release.version_code}.apk",
         )
+
+    @app.get("/app/notes/{name}", dependencies=[Depends(authorize)])
+    async def app_notes_image(name: str) -> FileResponse:
+        """A picture of the latest build's release notes, by the name `whats_new.images` gives it."""
+        if not settings.app_release_enabled:
+            raise HTTPException(404, "app updates are turned off")
+        path = notes_image(settings.app_release_notes_dir, name)
+        if path is None:
+            raise HTTPException(404, "no such picture")
+        return FileResponse(path)
 
     def require_proactive() -> None:
         if not settings.proactive_enabled:
