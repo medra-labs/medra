@@ -180,15 +180,21 @@ class PromptTexts(Strict):
         "answer with a short report for the agent that called you: what you made or changed, what you checked, what the "
         "renders show, and anything you could not verify."
     )
-    app_maker_new: str = "Make a new app. Start it with app_new from the template that fits; nothing exists yet."
+    app_maker_new: str = (
+        "Make a new app; nothing exists yet. Start it with app_new from a template made for this kind of app, or from canvas, the blank start, "
+        "when none is or when its shape would get in the way of the design. A template is only a starting point: change or replace its screen freely."
+    )
     app_maker_change: str = "Change the app {name} (id {id}, template {template}). It is already open in your workspace as a scratch copy; its real data is never touched while you work."
     app_maker_blind: str = (
         "Your model cannot see pictures, so app_look describes each render in words (what overflows, what is clipped, text that is hard to read, "
-        "how much of the screen is empty) instead of showing it. Say in your report that you checked the renders from that description."
+        "how much of the screen is empty, its structure, the pictures found) instead of showing it. Say in your report that you checked the renders from that description."
     )
     title_follow_language: str = "Write the title in the language of the message."
     title_fixed_language: str = "Write the title in {language}."
-    app_maker_skill: str = "The guide you work by, loaded for this job:\n\n{skill}\n\nThe guide for each sector:\n\n{sectors}"
+    app_maker_skill: str = (
+        "The guide you work by, loaded for this job:\n\n{skill}\n\nWhat the best apps of each sector do:\n\n{sectors}\n\n"
+        "Layouts that work, for inspiration only:\n\n{layouts}"
+    )
     app_planner_job: str = (
         "Job: plan {kind} for the person, before anyone builds it.\n{target}\nWhat the person asked, in the words of the agent "
         "they talk to:\n{request}\n\nWhat was said in this conversation before, newest last:\n{history}\n\n"
@@ -216,6 +222,10 @@ class PromptTexts(Strict):
     app_builder_plan: str = (
         "The plan the person approved. Build exactly this; where it says nothing, follow the guide. Never ask the person: a doubt that "
         "would change the app goes to ask_planner.\n\n{plan}"
+    )
+    app_builder_design: str = (
+        "The planner's design idea for this app. Make it real: the interaction it names is the heart of the screen, the app has the life it "
+        "describes, and its look fits its subject. Where you see a better way to get the same feeling, take it.\n\n{design}"
     )
     ask_nobody: str = (
         "Nobody can be asked now: this turn is not one the person follows. Decide with the recommended options, and say in your answer what you chose."
@@ -462,6 +472,51 @@ class Settings(Strict):
     app_maker_render_wait_ms: int = Field(default=1500, ge=0, description="How long a render lets the page's scripts and animations run before the picture is taken, in the browser's virtual time.")
     app_maker_render_timeout_seconds: float = Field(default=30.0, gt=0, description="How long one render may take before it counts as failed.")
     app_maker_render_network: bool = Field(default=False, description="Whether a render may reach the hosts a part declares. Off, renders are offline, so a part must show something sensible when its source does not answer.")
+    app_maker_layout_guide: str = Field(default="references/layouts.md", description="The reference of the app-maker skill with strong layouts by kind of app, loaded with it as inspiration (never as templates).")
+    app_kinds: dict[str, str] = Field(
+        default_factory=lambda: {
+            "tracker": "a figure logged over time: pages, weight, money, steps",
+            "habit": "something done on certain days, kept as a streak",
+            "hydration": "water or another drink through the day",
+            "mood": "how the person feels, day by day",
+            "workout": "training: exercises, sets, a routine",
+            "session": "a timed session: meditation, breathing, focus, a timer",
+            "list": "items to tick off: shopping, packing, to-dos",
+            "countdown": "the days until a date",
+            "weather": "the weather of a place",
+            "live": "a figure or a feed read from a source on a schedule: a price, the news",
+            "guide": "a reference to browse: characters, styles, places, recipes, an encyclopedia of something",
+            "learning": "learning or practising a topic: lessons, cards, a quiz",
+            "media": "things to watch, read or listen to, as a feed or a shelf",
+            "collection": "things the person keeps: books read, films seen, a wishlist",
+            "other": "none of these",
+        },
+        description="The kinds of app the planner names in a plan's design. A template says which kinds it is a base for (`fits`), and the builder may not start an app of another kind from it.",
+    )
+    app_generic_check: Literal["block", "warn", "off"] = Field(
+        default="block",
+        description="What a screen too close to the default skeleton, or to one of the person's other apps, does: stops delivery until the builder makes it its own, is pointed out, or is not checked (maker/design.py).",
+    )
+    app_generic_threshold: float = Field(default=0.75, gt=0, le=1, description="How similar two screens' structures (their sequence of piece kinds and part layouts) may be before one counts as a copy: 1 is the same structure.")
+    app_generic_skeletons: list[list[str]] = Field(
+        default_factory=lambda: [
+            ["Heading", "Row", "Carousel", "Stat", "Bars", "Calendar"],
+            ["Text", "Row", "Carousel", "Stat", "Bars", "Calendar"],
+            ["Heading", "Row", "Stat", "Bars", "Calendar"],
+            ["Heading", "Stat", "Bars", "Calendar", "Row"],
+        ],
+        description="Structures that read as generic, as sequences of piece kinds: the skeleton every app fell into (2026-10-19). A screen too close to one is a fault.",
+    )
+    app_generic_compare_apps: bool = Field(default=True, description="Whether a new screen is compared with the person's other apps too, not only with the skeletons.")
+    app_pictures_check: Literal["block", "warn", "off"] = Field(
+        default="block",
+        description="What an image slot with no picture does (an <img> with no source, a find that found nothing, a grey box where a photo should be): stops delivery, is pointed out, or is not checked.",
+    )
+    app_picture_max_bytes: int = Field(default=600_000, ge=10_000, description="The largest picture a part is given through medra.image or data-find, in bytes. A larger one counts as not found.")
+    app_picture_placeholders: list[str] = Field(
+        default_factory=lambda: ["placeholder.com", "via.placeholder.com", "placehold.co", "placehold.it", "dummyimage.com", "picsum.photos", "fakeimg.pl", "placekitten.com", "loremflickr.com", "placeimg.com"],
+        description="Hosts of stand-in pictures. A part that uses one ships a placeholder, so it is a fault.",
+    )
     title_enabled: bool = Field(default=True, description="Whether a conversation gets a title by itself: a small model sums up the first message in the background, and the answer never waits for it.")
     title_agent: Path = Field(default=ROOT / "services" / "agents" / "sub" / "titler.json", description="The titler's manifest: its instructions. It has no tools.")
     title_model: str = Field(default="default", description="The model the titler uses, by its name in `models`. The shipped `default` is the cheapest model configured; a title needs no stronger one.")
