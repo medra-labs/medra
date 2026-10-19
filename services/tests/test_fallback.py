@@ -6,7 +6,7 @@ import pytest
 
 from medra.harness.loop import run_turn
 from medra.providers.base import ToolCall
-from medra.providers.fallback import Failure, ModelFailed, ModelFailure, Restart, Switched, chain, classify, next_step, route_for
+from medra.providers.fallback import Failure, ModelFailure, Restart, Retrying, Switched, chain, classify, next_step, route_for
 from medra.providers.leaked_calls import LeakedCalls
 from medra.server import load_agents
 from medra.settings import ModelRef, Provider, Settings
@@ -125,7 +125,7 @@ async def drain(route, messages=None):
 async def test_a_timeout_is_tried_again_on_the_same_model_and_then_answers():
     a = Flaky(openai.APITimeoutError(request=REQUEST), "hola")
     route = route_for(settings(), providers(a=a, b=Flaky()), "agent:general", "main")
-    assert await drain(route) == ["hola"]
+    assert [type(i) for i in await drain(route)] == [Retrying, str]
     assert a.models == ["big", "big"]
 
 
@@ -135,7 +135,7 @@ async def test_a_model_that_keeps_failing_gives_way_to_the_next_and_says_why():
     b = Flaky("hola")
     route = route_for(settings(), providers(a=a, b=b), "agent:general", "main")
     items = await drain(route)
-    assert items == [Switched("agent:general", "main", "spare", Failure.SERVER), "hola"]
+    assert [i for i in items if not isinstance(i, Retrying)] == [Switched("agent:general", "main", "spare", Failure.SERVER), "hola"]
     assert route.name == "spare" and b.models == ["small"]
 
 
@@ -151,16 +151,16 @@ async def test_a_wrong_key_moves_on_at_once():
 async def test_text_given_out_before_a_failure_is_thrown_away():
     a = Flaky(("Hol", openai.APIConnectionError(request=REQUEST)), "Hola")
     items = await drain(route_for(settings(), providers(a=a, b=Flaky()), "agent:general", "main"))
-    assert items == ["Hol", Restart(), "Hola"]
+    assert items[0] == "Hol" and isinstance(items[1], Restart) and items[1].cause.startswith("APIConnectionError")
+    assert isinstance(items[2], Retrying) and items[3] == "Hola"
 
 
 @pytest.mark.anyio
 async def test_with_one_model_a_failure_is_only_retried_and_then_raised():
     one = Settings(models={"default": ModelRef(provider="a", model="x")}, providers={"a": Provider(base_url="https://a.example", api_key_env="A_KEY")}, model_retry_wait_seconds=0)
     a = Flaky(status(openai.InternalServerError, 500), status(openai.InternalServerError, 500))
-    with pytest.raises(ModelFailed) as caught:
+    with pytest.raises(openai.InternalServerError):
         await drain(route_for(one, providers(a=a), "agent:general", "default"))
-    assert caught.value.kind is Failure.SERVER and caught.value.tried == ["default"]
     assert len(a.models) == 2  # the shipped one retry for a server error, then nothing to move to
 
 

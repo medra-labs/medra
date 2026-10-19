@@ -22,7 +22,8 @@ import httpx
 import openai
 
 from medra.providers.base import Message, ModelProvider, StreamItem
-from medra.settings import ModelRef, Settings
+from medra.providers.failures import cause_of
+from medra.settings import ModelRef, Settings, provider_secrets
 
 log = logging.getLogger("medra")
 
@@ -52,18 +53,19 @@ class ModelFailure(Exception):
         self.kind = kind
 
 
-class ModelFailed(Exception):
-    """Every model of the route failed. The message is safe to log; the person sees the server's usual error."""
+@dataclass(frozen=True)
+class Restart:
+    """What the route gave out so far is thrown away: the call is made again from the start. [cause] says what failed,
+    with nothing secret in it (providers/failures.py), for the `retry` event's text."""
 
-    def __init__(self, kind: Failure, tried: list[str]):
-        super().__init__(f"{kind.value} on {', '.join(tried)}")
-        self.kind = kind
-        self.tried = tried
+    cause: str = ""
 
 
 @dataclass(frozen=True)
-class Restart:
-    """What the route gave out so far is thrown away: the call is made again from the start."""
+class Retrying:
+    """The same model is called again after a failure that may pass; the person waiting is told in a quiet line."""
+
+    cause: str = ""
 
 
 @dataclass(frozen=True)
@@ -80,7 +82,7 @@ class Switched:
         return {"type": "card", "kind": "model", "from": self.previous, "to": self.to, "reason": self.kind.value, "role": self.role}
 
 
-RouteItem = StreamItem | Restart | Switched
+RouteItem = StreamItem | Restart | Retrying | Switched
 
 
 def classify(error: BaseException) -> Failure | None:
@@ -195,19 +197,21 @@ class Route:
                 if kind is None:
                     raise
                 step = next_step(kind, tries, self.settings, self.current + 1 < len(self.links))
-                log.warning("model %s failed for %s (%s, try %d): %s", link.name, self.role, kind.value, tries + 1, step, exc_info=step == "give_up")
+                cause = cause_of(error, provider_secrets(self.settings))
+                log.warning("model %s failed for %s (%s, try %d): %s; %s", link.name, self.role, kind.value, tries + 1, step, cause)
+                if step == "give_up":
+                    raise  # the error as it came, so the run keeps its cause (harness/runs.py)
                 if given:
-                    yield Restart()
+                    yield Restart(cause)
                 if step == "retry":
                     tries += 1
+                    yield Retrying(cause)
                     await asyncio.sleep(self.settings.model_retry_wait_seconds * tries)
                 elif step == "fallback":
                     tries = 0
                     switched = self.fall_back(kind)
                     if switched:
                         yield switched
-                else:
-                    raise ModelFailed(kind, [x.name for x in self.links[: self.current + 1]]) from error
 
 
 def chain(settings: Settings, role: str, primary: str) -> list[str]:

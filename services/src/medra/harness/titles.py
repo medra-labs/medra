@@ -4,7 +4,8 @@ When the first message of a conversation is stored, a small, fast model (the tit
 `title_model`) sums it up in a few words, in the background: the answer never waits for it. When the model fails or takes
 too long, the title is the first words of the message, trimmed cleanly. Later, a better title can take the place of a
 generated one at a moment that says what the conversation became: an app made in it (its name) or a plan approved (its
-subject). A name the person gives is never replaced.
+subject). A name the person gives is never replaced. Conversations kept from before titles existed are named once when
+the server starts (Titles.backfill), the same way.
 
 Who may replace whom is one rule, [may_replace], over the table of sources. A title is kept beside the conversation's log
 (`title.json`) and also written into the log as a `title` event, so a phone that follows the conversation sees it arrive.
@@ -13,6 +14,7 @@ Who may replace whom is one rule, [may_replace], over the table of sources. A ti
 import asyncio
 import json
 import logging
+import os
 import re
 import time
 import unicodedata
@@ -22,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from medra.harness.manifest import AgentManifest
-from medra.harness.runs import Runs
+from medra.harness.runs import ID, Runs
 from medra.providers.base import ModelProvider
 from medra.providers.fallback import Restart
 from medra.settings import Settings
@@ -216,6 +218,37 @@ class Titles:
         if title is not None:
             return await self.offer(conversation, title, Source.MODEL)
         return await self.offer(conversation, first_words(message, self.settings.title_max_words, self.settings.title_max_chars, self.settings.title_dangling_words), Source.FALLBACK)
+
+    async def backfill(self) -> int:
+        """Names, once, each conversation kept here that has no title: those from before titles existed. It goes as when
+        its first message was stored (the titler, or the first words when it fails), then the app made or the plan approved
+        in it offer theirs, by the same rule. A conversation with a title, the person's or any other, is left alone. The
+        log's time is kept, so naming an old conversation does not bring it to the top of the list. Returns how many."""
+        if not self.settings.title_enabled or not self.settings.title_backfill or not self.runs.folder.is_dir():
+            return 0
+        named = 0
+        for path in sorted(self.runs.folder.glob("*/events.jsonl")):
+            conversation = path.parent.name
+            if not ID.match(conversation) or self.get(conversation) is not None or self.runs.running(conversation):
+                continue
+            said = self._first_said(path)
+            if not said:
+                continue
+            try:
+                stamp = path.stat()
+                await self.first(conversation, said)
+                for event in list(self.runs.events(conversation)):
+                    moment = self._moment(event.get("type"), event)
+                    if moment is not None and moment[1]:
+                        await self.offer(conversation, moment[1], moment[0])
+                os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+            except Exception:  # one conversation that cannot be named does not stop the others
+                log.warning("naming the old conversation %s failed", conversation, exc_info=True)
+                continue
+            named += 1
+        if named:
+            log.info("named %d conversations kept from before titles", named)
+        return named
 
     def manifest(self) -> AgentManifest:
         if self._manifest is None:

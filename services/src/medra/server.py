@@ -35,7 +35,7 @@ from medra.release import ReleaseMissing, Releases, notes_image
 from medra.providers.base import Message, ModelProvider
 from medra.providers.openai_compatible import provider_for
 from medra.roles import ModelRoles
-from medra.settings import Settings, auth_token, load_settings
+from medra.settings import Settings, auth_token, load_settings, provider_secrets
 from medra.tools.catalogue import build_tools
 from medra.tools.registry import ToolEntry, scope_of
 from medra.tools.weather import Forecast, forecaster
@@ -156,7 +156,7 @@ def create_app(
     signals = Signals()
     apps.signals = signals
     approvals = Approvals(settings.max_pending_approvals)
-    runs = Runs(settings.conversations_dir, settings.prompts.server_error, settings.run_ping_seconds, approvals)
+    runs = Runs(settings.conversations_dir, settings.prompts.server_error, settings.run_ping_seconds, approvals, provider_secrets(settings))
     # What agents send to the phone, and the optional push that tells it at once (medra/notify).
     notices = NoticeBook(settings)
     pusher = Pusher(settings)
@@ -262,6 +262,8 @@ def create_app(
             tasks.append(asyncio.create_task(run_live_schedule(settings, live)))
         if settings.wake_enabled:
             tasks.append(asyncio.create_task(waker.run()))
+        # Conversations from before titles existed are named once, in the background, so startup never waits for the titler.
+        tasks.append(asyncio.create_task(titles.backfill()))
         try:
             yield
         finally:
@@ -359,10 +361,11 @@ def create_app(
             raise HTTPException(400, "no such model") from None
 
     @app.get("/agents", dependencies=[Depends(authorize)])
-    async def list_agents() -> list[dict[str, object]]:
-        """The agents the person has, and the ones they could hire, each with whether the person muted its notifications."""
+    async def list_agents(lang: str | None = None) -> list[dict[str, object]]:
+        """The agents the person has, and the ones they could hire, each with whether the person muted its notifications.
+        `lang` is the phone's language, for the words of each role."""
         muted = notices.muted_agents()
-        return [{**row, "muted": row["id"] in muted} for row in book.listing()]
+        return [{**row, "muted": row["id"] in muted} for row in book.listing(lang)]
 
     @app.post("/agents/hire", dependencies=[Depends(authorize)])
     async def hire(request: HireRequest) -> dict[str, object]:
@@ -395,12 +398,12 @@ def create_app(
         return {"ok": True}
 
     @app.get("/agents/{agent_id}", dependencies=[Depends(authorize)])
-    async def agent_card(agent_id: str) -> dict[str, str | None]:
+    async def agent_card(agent_id: str, lang: str | None = None) -> dict[str, str | None]:
         """What a client shows of an agent: its name, icon and role. Never its instructions."""
         agent = book.get(agent_id)
         if agent is None:
             raise HTTPException(404, f"no agent named {agent_id}")
-        return {"id": agent.id, "name": agent.name, "icon": agent.icon, "role": agent.role, "state": agent.state.value, "ends": agent.ends.isoformat() if agent.ends else None}
+        return {"id": agent.id, "name": agent.name, "icon": agent.icon, "role": book.role(agent, lang), "state": agent.state.value, "ends": agent.ends.isoformat() if agent.ends else None}
 
     def require_apps() -> None:
         if not settings.apps_enabled:

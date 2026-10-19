@@ -41,8 +41,9 @@ from medra.maker.render import Renderer
 from medra.maker.tools import maker_tools
 from medra.maker.workspace import Workspace
 from medra.providers.base import ModelProvider
+from medra.providers.failures import cause_of
 from medra.providers.fallback import route_for
-from medra.settings import Settings
+from medra.settings import Settings, provider_secrets
 from medra.tools.registry import Invalid, Told, ToolEntry, define
 
 log = logging.getLogger("medra")
@@ -61,6 +62,9 @@ class Job:
     calls: list[str] = field(default_factory=list)
     renders: list[Path] = field(default_factory=list)
     folder: Path | None = None
+    # Why nothing was delivered (prompts.app_maker_failed): "steps", "timeout", "error" or "not_delivered". None when it was.
+    why: str | None = None
+    cause: str = ""
 
 
 def load_maker(settings: Settings) -> AgentManifest:
@@ -154,9 +158,11 @@ async def run_job(
     looks = settings.app_maker_look and renderer.available
     if looks and not ref.vision:
         message += "\n\n" + words.app_maker_blind
-    limited = settings.model_copy(update={"max_tool_rounds": settings.app_maker_max_steps, "language": None})
+    limited = settings.model_copy(update={"max_tool_rounds": settings.app_maker_max_steps, "steps_left_warning": settings.app_maker_steps_warning, "language": None})
     calls: list[str] = []
     report = ""
+    why: str | None = None
+    cause = ""
     names = {e.title_in(language): name for name, e in tools.items()}
 
     async def emit(text: str) -> None:
@@ -164,24 +170,31 @@ async def run_job(
             await child.emit("status", text)
 
     async def turn() -> None:
-        nonlocal report
+        nonlocal report, why
         async for event in run_turn(agent, limited, provider, [], message, None, language, False, tools, None):
             if event.type == "status":
                 calls.append(names.get(event.text, event.text))
                 await emit(event.text)
             elif event.type == "done":
                 report = event.text.strip()
+                why = "steps" if event.cause == "steps" else None
 
     try:
         async with asyncio.timeout(settings.app_maker_timeout_seconds):
             await turn()
     except TimeoutError:
-        report = (report + "\n" if report else "") + f"The app maker ran out of time ({settings.app_maker_timeout_seconds:.0f} s)."
-    except Exception:  # a job that fails says so to the calling agent; the cause stays in the log
+        why = "timeout"
+    except Exception as error:  # a job that fails says so to the calling agent, with its cause; the trace stays in the log
         log.exception("an app maker job failed")
-        report = (report + "\n" if report else "") + "The app maker failed on the server."
+        why, cause = "error", cause_of(error, provider_secrets(settings))
+    if ws.delivered is not None:
+        why = None
+    elif why is None:
+        why = "not_delivered"
+    if why:
+        log.warning("an app maker job delivered nothing: %s%s (%d tool calls)", why, f", {cause}" if cause else "", len(calls))
     prune(settings)
-    return Job(ws.delivered, report or "The app maker wrote no report.", calls, list(ws.renders), folder)
+    return Job(ws.delivered, report or "The app maker wrote no report.", calls, list(ws.renders), folder, why, cause)
 
 
 async def make_with_roles(
@@ -234,7 +247,7 @@ async def make_with_roles(
         PLANNING.reset(current)
         SPEAKER.reset(speaker)
     if child is not None:
-        await child.emit("work_end", json.dumps({"ok": job.app is not None, "role": "builder", "app": job.app.get("id") if job.app else None, "steps": planning.steps}, ensure_ascii=False))
+        await child.emit("work_end", json.dumps({"ok": job.app is not None, "role": "builder", "app": job.app.get("id") if job.app else None, "steps": planning.steps, "why": job.why}, ensure_ascii=False))
     return planning, job, said
 
 
@@ -269,11 +282,11 @@ def delegate_tools(settings: Settings, book: AppBook, provider_of: ProviderOf, r
                 "Tell the person plainly in a sentence, and do not say the app exists."
             )
         if job.app is None:
-            return (
-                "The app maker could not finish, and nothing was saved"
-                + (" (the app stays as it was)" if app_id else "")
-                + f". Its report: {job.report}\nTell the person plainly, in a sentence or two, and do not say the app exists."
+            words = settings.prompts
+            why = words.app_maker_failed.get(job.why or "not_delivered", "").format(
+                steps=settings.app_maker_max_steps, seconds=f"{settings.app_maker_timeout_seconds:.0f}", cause=job.cause or "-"
             )
+            return words.app_maker_failed_tell.format(kept=" and the app stays as it was" if app_id else "", why=why, report=job.report)
         verb = "Made" if app_id is None else "Changed"
         approved = f"\nThe plan it built: {planning.plan}" if planning.plan else ""
         return Told(

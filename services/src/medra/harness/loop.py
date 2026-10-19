@@ -1,5 +1,6 @@
 """One turn of an agent: the model writes a screen as a stream, and a screen the reader finds faults in is sent back."""
 
+import asyncio
 import json
 import logging
 import re
@@ -15,7 +16,7 @@ from medra.harness.cards import card_of
 from medra.harness.manifest import AgentManifest, Permission, decide_call
 from medra.harness.skills import listing, load_skills
 from medra.providers.base import Message, ModelProvider, Reasoning, ToolCall
-from medra.providers.fallback import Failure, Restart, Route, Switched, next_step, single
+from medra.providers.fallback import Failure, Restart, Retrying, Route, Switched, next_step, single
 from medra.settings import Settings
 from medra.tools.registry import CALLING, Calling, Invalid, ToolEntry, for_model, language_code, scope_of
 
@@ -24,14 +25,18 @@ log = logging.getLogger("medra")
 
 @dataclass(frozen=True)
 class Event:
-    # `delta` is text of the screen being written. `retry` says the screen so far is discarded and a corrected
-    # one follows. `done` closes the turn with the whole text. `ask`, `offer` and `app` carry a JSON object as their text:
-    # `ask` is a question the turn waits on, `offer` is a card the agent puts at the end of its answer, and `app` says an
+    # `delta` is text of the screen being written. `retry` says the text so far is discarded and other text follows; its
+    # text says why, as JSON: `{"cause": "tool"}` (a tool call came after it), `{"cause": "faults", "faults": [...]}` (the
+    # reader found faults and the model writes it again) or `{"cause": "provider", "error": ...}` (the stream broke and the
+    # step is made again). It is only sent when there was text to discard. `done` closes the turn with the whole text.
+    # `ask`, `offer` and `app` carry a JSON object as their text: `ask` is a question the turn waits on, `offer` is a card the agent puts at the end of its answer, and `app` says an
     # app was made or changed in this turn, as soon as it was (see services/README.md); `card` is another thing a tool did
     # (a note written, a reminder set, a search), from harness/cards.py. `answered` follows an `ask` with
     # `{id, allow}` once the person answered it, or the wait ran out (a no).
     type: Literal["delta", "retry", "status", "ask", "answered", "offer", "app", "card", "done"]
     text: str = ""
+    # Why a `done` came: "steps" when the turn used all its tool rounds and had to answer without tools. Not sent to a client.
+    cause: str = ""
 
     def sse(self) -> str:
         return f"data: {json.dumps({'type': self.type, 'text': self.text})}\n\n"
@@ -39,6 +44,11 @@ class Event:
 
 # Reads a finished screen and returns what is wrong with it, in words the model can act on. None means nobody checks.
 Check = Callable[[str], list[str]]
+
+
+def in_language(words: dict[str, str], language: str) -> str:
+    """A text kept by language code, in [language], or English, or the first there is."""
+    return words.get(language) or words.get("en") or next(iter(words.values()), "")
 
 
 def describe(arguments: str) -> str:
@@ -161,11 +171,16 @@ async def run_turn(
         text = ""
         calls: list[ToolCall] = []
         thought = ""
+        # One step of the model through the role's route: tried again after a failure that may pass, or moved to the next
+        # model of the role (providers/fallback.py, the one place that decides).
         async for item in route.stream(messages, tools=offered if tool_rounds < settings.max_tool_rounds else None):
             if isinstance(item, Restart):
-                # The call is made again: what it wrote so far is thrown away, on the phone too.
+                # What the broken stream had written is dropped: the step is made again from the start.
                 text, calls, thought = "", [], ""
-                yield Event("retry")
+                yield Event("retry", json.dumps({"cause": "provider", "error": item.cause}, ensure_ascii=False))
+            elif isinstance(item, Retrying):
+                # The person waits for this one, so it is said, in a quiet line.
+                yield Event("status", in_language(settings.prompts.retry_status, language))
             elif isinstance(item, Switched):
                 if settings.model_fallback_notice:
                     yield Event("card", json.dumps(item.card(), ensure_ascii=False))
@@ -177,8 +192,10 @@ async def run_turn(
                 text += item
                 yield Event("delta", item)
         if calls:
-            # Whatever was written before the call is dropped: the answer comes after the tool has run.
-            yield Event("retry")
+            if text:
+                # Whatever was written before the call is dropped: the answer comes after the tool has run. A round that
+                # wrote nothing has nothing to drop, so it sends no retry.
+                yield Event("retry", json.dumps({"cause": "tool"}))
             tool_rounds += 1
             # A call whose arguments could not be read goes back as an empty object: the history stays valid JSON for the provider.
             asked: Message = {"role": "assistant", "content": text or None, "tool_calls": [{"id": c.id, "type": "function", "function": {"name": c.name, "arguments": "{}" if c.broken else c.arguments}} for c in calls]}
@@ -241,6 +258,14 @@ async def run_turn(
                         yield Event(card["type"], json.dumps(card, ensure_ascii=False))
                     elif card.get("id") not in {o.get("id") for o in offers}:  # the same offer twice in a turn is shown once
                         offers.append(card)
+            left = settings.max_tool_rounds - tool_rounds
+            if settings.steps_left_warning and left == settings.steps_left_warning:
+                # Told once, with the results of the round: past its steps a turn has to answer without tools, and what it
+                # has not finished by then (an app not delivered) is lost.
+                last = next((m for m in reversed(messages) if m["role"] == "tool"), None)
+                if last is not None:
+                    last["content"] += "\n\n" + settings.prompts.steps_left.format(left=left)
+                    log.info("told %s that %d tool rounds are left", agent.id, left)
             for card in pictures:
                 # A tool result is text only in the chat format, so the pictures come as the next message.
                 parts = [{"type": "text", "text": card.get("text") or "The pictures."}]
@@ -251,10 +276,12 @@ async def run_turn(
         if not faults or repairs >= settings.repair_attempts:
             for card in offers:
                 yield Event("offer", json.dumps(card, ensure_ascii=False))
-            yield Event("done", text)
+            yield Event("done", text, "steps" if tool_rounds and tool_rounds >= settings.max_tool_rounds else "")
             return
         repairs += 1
-        yield Event("retry")
+        # A real retry: the screen the person saw being written is replaced, so the line says why.
+        yield Event("retry", json.dumps({"cause": "faults", "faults": faults[:10]}, ensure_ascii=False))
+        yield Event("status", in_language(settings.prompts.repair_status, language))
         messages += [
             {"role": "assistant", "content": text},
             {"role": "user", "content": "The reader found these faults:\n- " + "\n- ".join(faults) + "\nWrite the whole screen again, corrected."},

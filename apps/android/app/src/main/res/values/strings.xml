@@ -80,8 +80,8 @@
     <string name="offer_writes">Writes to %1$s</string>
     <string name="offer_stays">Stays here</string>
     <string name="offer_reaches_out">Goes online</string>
-    <string name="offer_runs_backend">Your PC</string>
-    <string name="offer_runs_phone">Your phone</string>
+    <string name="offer_runs_backend">On your Medra</string>
+    <string name="offer_runs_phone">On your phone</string>
     <string name="source_notes">your notes</string>
     <string name="source_weather">the weather</string>
     <string name="source_web">the web</string>

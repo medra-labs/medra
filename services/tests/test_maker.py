@@ -255,7 +255,7 @@ async def test_a_failed_job_is_told_plainly_and_nothing_exists(tmp_path):
         told = await make.run({"request": "x", "language": "es"})
     finally:
         maker_agent.Renderer = real
-    assert "could not finish" in told and "No pude." in told and getattr(told, "facts", None) is None
+    assert "Nothing was saved" in told and "No pude." in told and getattr(told, "facts", None) is None
     assert book.listing() == []
 
 
@@ -321,7 +321,7 @@ def test_on_the_server_the_job_is_a_nested_run_in_the_conversation(tmp_path, mon
     assert run not in (planner, builder) and not any(e["type"] == "ask" for e in events)
     ends = [json.loads(e["text"]) for e in nested if e["type"] == "work_end"]
     assert ends[0]["role"] == "planner" and ends[0]["ok"] and not ends[0]["shown"]
-    assert ends[1] == {"ok": True, "role": "builder", "app": "agua", "steps": False}
+    assert ends[1] == {"ok": True, "role": "builder", "app": "agua", "steps": False, "why": None}
     own = [e["type"] for e in events if not e.get("parent")]
     assert own[-1] == "done" and "app" in own
     assert events[-1]["text"] == "Ya la tienes."

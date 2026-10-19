@@ -45,10 +45,10 @@ enum class Outcome { Done, Conflict, Gone, Unreachable }
 /** Reads and changes the agents the person has. */
 class AgentsClient(private val connection: Connection = Connection.shared()) {
   /** Every agent, the person's and the ones that could be hired. Null when the assistant cannot be reached. */
-  suspend fun list(): List<Agent>? = call("GET", "/agents")?.takeIf { it.first == 200 }?.let { runCatching { agents(it.second) }.getOrNull() }
+  suspend fun list(): List<Agent>? = call("GET", "/agents?lang=${language()}")?.takeIf { it.first == 200 }?.let { runCatching { agents(it.second) }.getOrNull() }
 
   /** One agent, for the header of its conversation. Null when it is not the person's any more or the assistant cannot be reached. */
-  suspend fun get(id: String): Agent? = call("GET", "/agents/$id")?.takeIf { it.first == 200 }?.let { runCatching { agent(it.second) }.getOrNull() }
+  suspend fun get(id: String): Agent? = call("GET", "/agents/$id?lang=${language()}")?.takeIf { it.first == 200 }?.let { runCatching { agent(it.second) }.getOrNull() }
 
   /** Hires [template] with the server's default term, or for [days] when given. */
   suspend fun hire(template: String, days: Int? = null): Outcome =
@@ -77,6 +77,9 @@ class AgentsClient(private val connection: Connection = Connection.shared()) {
     connection.request(method, path, body)?.let { it.code to it.body }
 
   companion object {
+    /** The phone's language, so the server says each agent's role in it (the app's own language when one is set). */
+    fun language(): String = java.util.Locale.getDefault().language
+
     fun termsBody(autonomy: String?, days: Int?, changeTerm: Boolean): String =
       JsonObject(
         buildMap {
