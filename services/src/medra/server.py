@@ -392,10 +392,12 @@ def create_app(
         except AppsError as error:
             raise app_failed(error) from error
         out = []
+        language = apps.instance(app_id).lang
         for name in caller.tools:
             tool = network_tool(name[len(NETWORK) :]) if name.startswith(NETWORK) else (tools[name].tool if name in tools else None)
             if tool is not None:
-                out.append({"name": name, "title": tool.title or name, "effect": effect_of(tool).value, "permission": decide_call(caller, tool, f"app:{app_id}" if name == "app_data" else None).value})
+                title = tools[name].title_in(language) if name in tools else tool.title or name
+                out.append({"name": name, "title": title, "effect": effect_of(tool).value, "permission": decide_call(caller, tool, f"app:{app_id}" if name == "app_data" else None).value})
         return out
 
     @app.post("/apps/{app_id}/tools/{name}", dependencies=[Depends(authorize)])
@@ -408,8 +410,10 @@ def create_app(
         except AppsError as error:
             raise app_failed(error) from error
         if permission is not Permission.ALLOW:
-            detail = entry.describe(args) if entry.describe and permission is Permission.ASK else None
-            raise HTTPException(403, {"permission": permission.value, "tool": wanted, "title": asked.title or asked.name, "effect": effect_of(asked).value, "detail": detail[1] if detail else None})
+            language = apps.instance(app_id).lang
+            detail = entry.describe(args, language) if entry.describe and permission is Permission.ASK else None
+            title = entry.title_in(language) if asked is entry.tool else asked.title or asked.name
+            raise HTTPException(403, {"permission": permission.value, "tool": wanted, "title": title, "effect": effect_of(asked).value, "detail": detail[1] if detail else None})
         result = await entry.run(args)
         try:
             now = apps.get(app_id)

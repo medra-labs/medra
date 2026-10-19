@@ -10,8 +10,11 @@ from mcp.types import Tool
 from medra.harness.manifest import META_KEY, Effect, Runs
 
 Run = Callable[[dict[str, Any]], Awaitable[str]]
-# What a call would do, in the person's words: a title and a detail for the question card. None falls back to the arguments.
-Describe = Callable[[dict[str, Any]], tuple[str, str] | None]
+# What a call would do, in the person's words: a title and a detail for the question card, given the call's arguments and
+# the conversation's language (a code such as "es"). None falls back to the arguments.
+Describe = Callable[..., tuple[str, str] | None]
+# A text in several languages, by code. English is always there and is the fallback.
+Words = dict[str, str]
 # The grant a call needs beyond the tool's own, from its arguments: "network:api.open-meteo.com" for one host, "app:agua" for one app.
 Scope = Callable[[dict[str, Any]], str | None]
 # What happens when the person says no to a call (an app they did not want is remembered as a declined offer).
@@ -38,11 +41,27 @@ class ToolEntry:
     describe: Describe | None = None
     refused: Refused | None = None
     scope: Scope | None = None
+    # The tool's title by language: what the status line says while it runs ("Looking at your notes", "Mirando tus notas").
+    titles: Words | None = None
+
+    def title_in(self, language: str | None) -> str:
+        """The title in [language] (a code such as "es" or "es-ES"), or in English when the tool has none in it."""
+        return in_language(self.titles or {}, language) or self.tool.title or self.tool.name
+
+
+def language_code(language: str | None) -> str:
+    """The base code of a language tag: "es-ES" and "es_ES" are "es". Empty for nothing."""
+    return (language or "").strip().replace("_", "-").split("-")[0].lower()
+
+
+def in_language(words: Words, language: str | None) -> str | None:
+    """The text in [language], or the English one."""
+    return words.get(language_code(language)) or words.get("en")
 
 
 def define(
     name: str,
-    title: str,
+    title: Words | str,
     description: str,
     params: dict[str, Any],
     effect: Effect,
@@ -54,10 +73,15 @@ def define(
     origin: str = "builtin",
     scope: Scope | None = None,
 ) -> ToolEntry:
-    """A tool that runs on the backend. Its effect says what a call does, which is what its permission is decided by."""
+    """A tool that runs on the backend. Its effect says what a call does, which is what its permission is decided by.
+
+    [title] is what the status line says while it runs, by language, in English at least (a plain text is English)."""
+    title = {"en": title} if isinstance(title, str) else title
+    if "en" not in title:
+        raise ValueError(f"the tool {name} needs an English title")
     meta = {"runs": Runs.BACKEND.value, "effect": effect.value, "connections": connections or [], "undoable": False, "source": origin}
     schema = {"type": "object", "properties": params, "required": required or [], "additionalProperties": False}
-    return ToolEntry(Tool(name=name, title=title, description=description, input_schema=schema, meta={META_KEY: meta}), run, describe, refused, scope)
+    return ToolEntry(Tool(name=name, title=title["en"], description=description, input_schema=schema, meta={META_KEY: meta}), run, describe, refused, scope, dict(title))
 
 
 def scope_of(entry: ToolEntry, arguments: str | dict[str, Any]) -> str | None:

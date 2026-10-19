@@ -13,9 +13,15 @@ from typing import Any
 from medra.apps.book import AppBook
 from medra.apps.template import AppError
 from medra.harness.manifest import Effect
-from medra.tools.registry import ToolEntry, define
+from medra.tools.registry import ToolEntry, define, in_language
 
 ACTIONS = ["read", "add", "undo", "params", "reminder"]
+
+# The question card's title for each action, by language: what the person is asked to allow.
+ACTION_TITLES = {
+    "en": {"read": "Read an app's data", "add": "Log in an app", "undo": "Undo an app's last entry", "params": "Change an app", "reminder": "Set an app's reminder"},
+    "es": {"read": "Leer los datos de una app", "add": "Apuntar en una app", "undo": "Deshacer lo último de una app", "params": "Cambiar una app", "reminder": "Poner el recordatorio de una app"},
+}
 
 
 def figures(app: dict[str, Any]) -> str:
@@ -57,15 +63,16 @@ def app_data_tools(book: AppBook) -> list[ToolEntry]:
             return f"{error}. Nothing was changed."
         return "action is one of " + ", ".join(ACTIONS) + "."
 
-    def describe(args: dict[str, Any]) -> tuple[str, str]:
+    def describe(args: dict[str, Any], language: str | None = None) -> tuple[str, str]:
         action = args.get("action", "read")
         detail = {"add": args.get("values"), "params": args.get("params"), "reminder": args.get("reminder")}.get(action)
-        return (f"{action.capitalize()} in an app", f"{args.get('app', '')}" + (f": {json.dumps(detail, ensure_ascii=False)}" if detail else ""))
+        titles = {lang: words.get(action, words["read"]) for lang, words in ACTION_TITLES.items()}
+        return (in_language(titles, language) or str(action),f"{args.get('app', '')}" + (f": {json.dumps(detail, ensure_ascii=False)}" if detail else ""))
 
     return [
         define(
             "app_data",
-            "Using an app's data",
+            {"en": "Using an app's data", "es": "Usando los datos de una app"},
             "Read or change the data of one of the person's apps. action read gives its figures, params and latest entries; add logs an entry with "
             "the fields its line takes (water {\"value\": 250}, a mood {\"mood\": \"Bien\", \"activities\": [\"Deporte\"]}, a set {\"exercise\": \"Sentadilla\", \"weight\": 60, \"reps\": 8}); "
             "undo takes the latest out; params changes some params; reminder turns its reminder on or off or moves it ({\"on\": true, \"at\": \"08:00\"} or every, start, end).",

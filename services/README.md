@@ -43,7 +43,11 @@ to the app. Nothing gives it one yet.
 Tools live in `src/medra/tools`. Each is an MCP tool plus a function, and an agent can use only the ones its manifest lists.
 A call is allowed, asked or denied by `decide` in `harness/manifest.py`. Asking needs the app to show the person a question,
 which is not built, so a tool that would ask does not run and the model is told. The notes are Markdown files in `data/notes`
-(ignored by git). The weather needs no key. The loop streams `status` events with what a tool is doing.
+(ignored by git). The weather needs no key. The loop streams `status` events with what a tool is doing: the tool's title,
+which `define` takes by language (`{"en": "Looking at your notes", "es": "Mirando tus notas"}`, English always there). The
+title is chosen by the conversation's language, which is `language` when it is a code and otherwise the phone's locale, and a
+language a tool has no title in gets the English one. A question card's title (`describe`) is chosen the same way.
+`test_tool_titles.py` fails when a tool has no Spanish title.
 
 ## Searching the web
 

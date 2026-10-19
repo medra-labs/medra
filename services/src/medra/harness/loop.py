@@ -14,7 +14,7 @@ from medra.harness.approvals import Approval, Approvals
 from medra.harness.manifest import AgentManifest, Permission, decide_call
 from medra.providers.base import Message, ModelProvider, ToolCall
 from medra.settings import Settings
-from medra.tools.registry import Invalid, ToolEntry, for_model, scope_of
+from medra.tools.registry import Invalid, ToolEntry, for_model, language_code, scope_of
 
 log = logging.getLogger("medra")
 
@@ -46,7 +46,15 @@ def describe(arguments: str) -> str:
     return "\n".join(f"{key}: {value}" for key, value in values.items()) if isinstance(values, dict) else str(values)
 
 
-def question_for(entry: ToolEntry, label: str, arguments: str, settings: Settings) -> tuple[str, str]:
+def conversation_language(settings: Settings, locale: str | None) -> str:
+    """The language the person's side of the turn is in, as a code: the fixed one when it is set, or else the phone's.
+    It picks the words the turn shows besides the model's own (a tool's title on the status line)."""
+    fixed = language_code(settings.language)
+    # A fixed language may be written as a name ("Spanish") for the model; only a code picks words here.
+    return fixed if 2 <= len(fixed) <= 3 else language_code(locale) or "en"
+
+
+def question_for(entry: ToolEntry, label: str, arguments: str, settings: Settings, language: str | None = None) -> tuple[str, str]:
     """The title and detail of the card that asks the person. A tool that describes itself says it in their words.
 
     A call that cannot work is not put to the person: Invalid carries what the model is told instead, so a call the
@@ -58,7 +66,7 @@ def question_for(entry: ToolEntry, label: str, arguments: str, settings: Setting
         raise Invalid(settings.prompts.tool_bad_arguments.format(name=entry.tool.name, error=getattr(error, "message", str(error)))) from error
     if entry.describe:
         try:
-            told = entry.describe(values)
+            told = entry.describe(values, language)
         except Invalid:
             raise
         except Exception:  # a description that fails falls back to the arguments
@@ -127,6 +135,7 @@ async def run_turn(
     messages += trim_screens(history[-settings.history_turns * 2 :], settings)
     messages.append({"role": "user", "content": message})
     repairs = tool_rounds = 0
+    language = conversation_language(settings, locale)
     offers: list[dict] = []  # cards a tool wants the person to see: they come at the end of the answer, just before `done`
     while True:
         text = ""
@@ -144,11 +153,11 @@ async def run_turn(
             messages.append({"role": "assistant", "content": text or None, "tool_calls": [{"id": c.id, "type": "function", "function": {"name": c.name, "arguments": c.arguments}} for c in calls]})
             for call in calls:
                 entry = available.get(call.name)
-                label = entry.tool.title or call.name if entry else call.name
+                label = entry.title_in(language) if entry else call.name
                 allowed = False
                 if entry and approvals and decide_call(agent, entry.tool, scope_of(entry, call.arguments)) is Permission.ASK:
                     try:
-                        title, detail = question_for(entry, label, call.arguments, settings)
+                        title, detail = question_for(entry, label, call.arguments, settings, language)
                     except Invalid as error:
                         messages.append({"role": "tool", "tool_call_id": call.id, "content": str(error)})
                         continue

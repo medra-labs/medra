@@ -137,7 +137,7 @@ def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, k
             raise Invalid(f"The person already has an app for this: {existing.name}. Nothing was made; tell them it is already in their list.")
         return template, given, resolved, lang
 
-    def describe_make(args: dict[str, Any]) -> tuple[str, str]:
+    def describe_make(args: dict[str, Any], language: str | None = None) -> tuple[str, str]:
         template, given, resolved, lang = to_make(args)
         words = app_words(settings, lang)
         return words.make_title, card(template, resolved, given, lang, [words.own_screen] if args.get("screen") else None)
@@ -206,7 +206,7 @@ def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, k
             raise Invalid("Name at least one param to change, or give a screen. Nothing was changed.")
         return app, template, given, resolved
 
-    def describe_update(args: dict[str, Any]) -> tuple[str, str]:
+    def describe_update(args: dict[str, Any], language: str | None = None) -> tuple[str, str]:
         app, template, given, resolved = target(args)
         words = app_words(settings, app.lang)
         changes = []
@@ -244,7 +244,7 @@ def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, k
     return [
         define(
             "app_offer",
-            "Offering an app",
+            {"en": "Offering an app", "es": "Proponiendo una app"},
             "Offer the person a small app made from a template, as a card under your answer. Use it once, when what they say shows a habit they repeat; it creates nothing and they can say no. "
             "Give the params you can tell from what they said, with the names below; a goal only if they said one. The weather and live "
             "templates can be offered too, when they keep asking for the same figure. Templates: " + catalogue(),
@@ -260,7 +260,7 @@ def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, k
         ),
         define(
             "app_make",
-            "Making an app",
+            {"en": "Making an app", "es": "Creando una app"},
             "Make an app, because the person asked for an app or a widget of anything. Make it theirs, never a generic one: work out what makes "
             "this person's app special from what they said (their cups and their bottle, the phrases they want during a session, the days "
             "they run, the lifts they do) and put it in the params. Pick the template that fits: hydration for water, meditation for "
@@ -294,7 +294,7 @@ def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, k
         ),
         define(
             "app_starter",
-            "Reading a template",
+            {"en": "Reading a template", "es": "Leyendo una plantilla"},
             "The screen a template is made of, as written (an OpenUI program with {{param.x}}, {{data.x}}, {{text.x}} and {{part.x}} placeholders), "
             "the HTML of its free-form parts with their design briefs, and the names of the figures its data gives. Read it before writing "
             "an app's own screen, and keep its bar: crafted, specific, alive.",
@@ -305,7 +305,7 @@ def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, k
         ),
         define(
             "app_update",
-            "Changing an app",
+            {"en": "Changing an app", "es": "Cambiando una app"},
             "Change an app the person already has, because they asked (\"cambia la meta a 10\", \"ponlo en kg\", \"que me ponga frases\"): only the params they name "
             "change, and its data stays. The params are the template's, listed in app_make. screen gives the app a screen of its own, as in app_make; an empty one takes it back to the template's.",
             {

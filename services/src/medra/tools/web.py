@@ -147,7 +147,7 @@ def web_tools(settings: Settings, provider: SearchProvider | None = None) -> lis
     return [
         define(
             "web_search",
-            "Searching the web",
+            {"en": "Searching the web", "es": "Buscando en la web"},
             f"Search the web. Each result has a title, a url and a snippet. {data_only}",
             params,
             Effect.EXTERNAL,
@@ -157,7 +157,7 @@ def web_tools(settings: Settings, provider: SearchProvider | None = None) -> lis
         ),
         define(
             "image_search",
-            "Looking for pictures",
+            {"en": "Looking for pictures", "es": "Buscando imágenes"},
             "Search the web for pictures of things, for example products to choose between. Each result has a title, an image_url (https), "
             "a thumbnail_url, the source_url of the page it comes from and, only when the service states one, a price as written. "
             f"Never give a price that is not in a result. {data_only}",
