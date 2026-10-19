@@ -17,7 +17,7 @@ class MedraLibraryTest {
     assertTrue("Timeline" in library.components && "Card" in library.components && "Detail" in library.components)
     // Maps are left out of the library on purpose: the model is not given the names.
     assertFalse("Map" in library.components)
-    assertEquals(38, library.components.size)
+    assertEquals(41, library.components.size)
   }
 
   @Test

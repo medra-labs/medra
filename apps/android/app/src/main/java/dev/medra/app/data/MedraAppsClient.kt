@@ -62,7 +62,44 @@ data class MedraAppDetail(
   val widgetProgram: String? = null,
   /** Only for a live app. */
   val live: LiveInfo? = null,
-)
+  /** The app as the backend sent it, for what a free-form part reads (its params, data, words, reminder and grants). */
+  val raw: JsonObject = JsonObject(emptyMap()),
+) {
+  /** The reminder the phone schedules, when the app has one. */
+  val reminder: Reminder? get() = Reminder.of(raw["reminder"] as? JsonObject, app.id)
+
+  /** What a free-form part of the app's screen reads as its context (docs/SANDBOX.md). */
+  fun sandboxContext(): JsonObject = JsonObject(buildMap {
+    put("app", JsonObject(mapOf("id" to JsonPrimitive(app.id), "name" to JsonPrimitive(app.name))))
+    raw["params"]?.let { put("params", it) }
+    (raw["data"] as? JsonObject)?.let { d -> put("data", JsonObject(listOfNotNull(d["summary"]?.let { "summary" to it }, d["entries"]?.let { "entries" to it }).toMap())) }
+    raw["words"]?.let { put("words", it) }
+    raw["reminder"]?.let { put("reminder", it) }
+    put("grants", raw["grants"] ?: JsonArray(emptyList()))
+  })
+}
+
+/** When an app reminds the person, as `GET /apps/{id}` sends it in `reminder`: times of the day (HH:MM) on weekdays 1 to 7. */
+data class Reminder(val app: String, val on: Boolean, val times: List<String>, val days: List<Int>, val title: String, val text: String, val every: Double? = null, val start: String? = null, val end: String? = null, val at: String? = null) {
+  companion object {
+    fun of(o: JsonObject?, app: String): Reminder? {
+      o ?: return null
+      fun t(k: String) = (o[k] as? JsonPrimitive)?.contentOrNull
+      return Reminder(
+        app = app,
+        on = (o["on"] as? JsonPrimitive)?.booleanOrNull ?: false,
+        times = (o["times"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty(),
+        days = (o["days"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.toIntOrNull() }.orEmpty().ifEmpty { (1..7).toList() },
+        title = t("title").orEmpty(),
+        text = t("text").orEmpty(),
+        every = t("every")?.toDoubleOrNull(),
+        start = t("start"),
+        end = t("end"),
+        at = t("at"),
+      )
+    }
+  }
+}
 
 /** What came of asking a live app for a new screen now. */
 sealed interface RefreshOutcome {
@@ -138,6 +175,18 @@ class MedraAppsClient(
     return EntryOutcome.Refused(paused = response.first == 409, message = errorText(response.second))
   }
 
+  /** Runs a tool for the app's free-form part (POST /apps/{id}/tools/{name}), under the person's grants. */
+  suspend fun tool(id: String, name: String, args: JsonObject): Pair<dev.medra.app.ui.render.sandbox.ToolAnswer, MedraAppDetail?> {
+    val reply = request("POST", "/apps/$id/tools/$name", JsonObject(mapOf("args" to args)).toString(), options.readTimeoutMillis)
+      ?: return dev.medra.app.ui.render.sandbox.ToolAnswer.Failed("no connection") to null
+    return toolAnswer(reply)
+  }
+
+  /** Keeps the person's answer for one tool of an app: allow, deny, or null to forget it. */
+  suspend fun grant(id: String, tool: String, permission: String?): MedraAppDetail? =
+    call("POST", "/apps/$id/grants", JsonObject(mapOf("tool" to JsonPrimitive(tool), "permission" to (permission?.let { JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull))).toString())
+      ?.takeIf { it.first in 200..299 }?.let { runCatching { detail(it.second) }.getOrNull() }
+
   /** Pauses or resumes the app, or turns its widget on or off. Null leaves that part alone. */
   suspend fun state(id: String, paused: Boolean? = null, widget: Boolean? = null): Boolean =
     call("POST", "/apps/$id/state", JsonObject(buildMap { paused?.let { put("paused", JsonPrimitive(it)) }; widget?.let { put("widget", JsonPrimitive(it)) } }).toString())?.first in 200..299
@@ -210,7 +259,26 @@ class MedraAppsClient(
         entries = (data?.get("entries") as? JsonArray)?.size ?: 0,
         ignoredLines = (data?.get("ignored_lines") as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 0,
         live = liveInfo(o["live"] as? JsonObject),
+        raw = o,
       )
+    }
+
+    /** What a tool call of an app's part came to, from the backend's answer. */
+    fun toolAnswer(reply: Reply): Pair<dev.medra.app.ui.render.sandbox.ToolAnswer, MedraAppDetail?> {
+      val body = runCatching { Json.parseToJsonElement(reply.body).jsonObject }.getOrNull()
+      if (reply.code in 200..299 && body != null) {
+        val app = (body["app"] as? JsonObject)?.let { runCatching { detail(it.toString()) }.getOrNull() }
+        val result = (body["result"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        return dev.medra.app.ui.render.sandbox.ToolAnswer.Done(result, app?.sandboxContext()) to app
+      }
+      val detail = body?.get("detail") as? JsonObject
+      val permission = (detail?.get("permission") as? JsonPrimitive)?.contentOrNull
+      fun t(k: String) = (detail?.get(k) as? JsonPrimitive)?.contentOrNull
+      return when {
+        reply.code == 403 && permission == "ask" -> dev.medra.app.ui.render.sandbox.ToolAnswer.Ask(t("tool").orEmpty(), t("title") ?: t("tool").orEmpty(), t("effect") ?: "external", t("detail")) to null
+        reply.code == 403 -> dev.medra.app.ui.render.sandbox.ToolAnswer.Denied to null
+        else -> dev.medra.app.ui.render.sandbox.ToolAnswer.Failed(errorText(reply.body) ?: "the tool failed") to null
+      }
     }
 
     /** The offer event's JSON (the `text` of `{"type": "offer"}`). Null when it is not an app offer this client can make. */

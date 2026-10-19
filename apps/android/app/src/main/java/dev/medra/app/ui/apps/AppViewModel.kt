@@ -16,6 +16,11 @@ import dev.medra.app.data.OpenUiMapper
 import dev.medra.app.data.OpenUiScreen
 import dev.medra.app.data.OpenUiSessions
 import dev.medra.app.widgets.WidgetSync
+import dev.medra.app.reminders.Reminders
+import dev.medra.app.ui.render.sandbox.ToolAnswer
+import dev.medra.app.ui.render.sandbox.grantsOf
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import dev.openui.lang.Library
 import dev.openui.lang.Session
 import kotlinx.coroutines.Deferred
@@ -137,6 +142,47 @@ class AppViewModel(
     next.end()
     session = next
     _state.update { it.copy(detail = detail, screen = OpenUiMapper.screen(next)) }
+    // The reminder follows what the backend says, so changing it anywhere (the page, a part, an agent) reschedules it.
+    runCatching { Reminders.sync(context, detail.app.id, detail.reminder.takeUnless { detail.app.paused }) }
+  }
+
+  /** The app changed through a tool: its figures change in place, and the screen keeps its variables. */
+  private suspend fun changed(detail: MedraAppDetail) {
+    show(detail, fresh = false)
+    AppChanges.tell(AppChange(detail, id))
+    runCatching { WidgetSync.push(context, detail) }
+  }
+
+  /** A tool a free-form part of the screen calls, under the person's grants (POST /apps/{id}/tools/{name}). */
+  suspend fun callTool(name: String, args: JsonObject): ToolAnswer {
+    val (answer, detail) = client.tool(id, name, args)
+    if (detail != null) changed(detail)
+    return answer
+  }
+
+  /** The person answered a question about one tool of the app's parts; the answer is kept with the app. */
+  suspend fun grant(tool: String, allow: Boolean) {
+    client.grant(id, tool, if (allow) "allow" else "deny")?.let { show(it, fresh = false) }
+  }
+
+  /** Forgets every answer the person gave this app, so each tool and host asks again. */
+  fun forgetAnswers() {
+    viewModelScope.launch {
+      val tools = grantsOf(_state.value.detail?.raw ?: return@launch).keys
+      var last: MedraAppDetail? = null
+      for (t in tools) last = client.grant(id, t, null) ?: last
+      last?.let { show(it, fresh = false) }
+      _state.update { it.copy(notice = AppNotice(context.getString(R.string.app_forgot_answers))) }
+    }
+  }
+
+  /** Turns the reminder on or off, or moves it, through the app's own data tool. */
+  fun setReminder(change: Map<String, Any>) {
+    viewModelScope.launch {
+      val reminder = JsonObject(change.mapValues { (_, v) -> when (v) { is Boolean -> JsonPrimitive(v); is Number -> JsonPrimitive(v); else -> JsonPrimitive(v.toString()) } })
+      val answer = callTool("app_data", JsonObject(mapOf("action" to JsonPrimitive("reminder"), "reminder" to reminder)))
+      if (answer !is ToolAnswer.Done) _state.update { it.copy(notice = AppNotice(context.getString(R.string.app_unreachable), error = true)) }
+    }
   }
 
   /** The person pressed a piece of the screen. */

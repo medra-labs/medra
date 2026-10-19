@@ -1,0 +1,295 @@
+package dev.medra.app.ui.render.sandbox
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Color as AndroidColor
+import android.media.AudioManager
+import android.view.HapticFeedbackConstants
+import android.view.View
+import android.webkit.GeolocationPermissions
+import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import dev.medra.app.R
+import dev.medra.app.contract.Piece
+import dev.medra.app.contract.SandboxLayout
+import dev.medra.app.ui.actions.disclosureIn
+import dev.medra.app.ui.actions.disclosureOut
+import dev.medra.app.ui.motion.LocalMotion
+import dev.medra.app.ui.motion.pressTone
+import dev.medra.app.ui.render.LocalLive
+import dev.medra.app.ui.render.apps.Bell
+import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+
+/** Who a free-form part talks to: the app page gives its app; a chat answer gives none. */
+val LocalSandboxHost = compositionLocalOf<SandboxHost> { NoAppHost }
+
+/** True where a part with the background layout is drawn by the page behind everything, not in its place. */
+val LocalHoistsBackground = staticCompositionLocalOf { false }
+
+/** How a part looks and what it may take. Every one is a setting with a default. */
+data class SandboxLook(
+  val boxHeightDp: Int = 240,
+  /** A full part leaves this much of the screen under it, so the page can still be scrolled to what follows. */
+  val fullLeavesDp: Int = 140,
+  val radiusDp: Int = 24,
+  val maxMessageChars: Int = 200_000,
+)
+
+val LocalSandboxLook = staticCompositionLocalOf { SandboxLook() }
+
+/** The shared shell, stylesheet and bridge, read once from the app's assets (packages/contract/sandbox). */
+private object SandboxAssets {
+  @Volatile private var cached: Triple<String, String, String>? = null
+
+  fun get(context: Context): Triple<String, String, String> =
+    cached ?: Triple(read(context, "shell.html"), read(context, "medra.css"), read(context, "bridge.js")).also { cached = it }
+
+  private fun read(context: Context, name: String) = context.assets.open("sandbox/$name").bufferedReader().use { it.readText() }
+}
+
+/** A question for the person about one tool of a part: answered by a tap, then the waiting call goes on or is refused. */
+private class Question(val tool: String, val title: String, val network: Boolean, val answer: (Boolean) -> Unit)
+
+/**
+ * A free-form part of a screen: its HTML, CSS and JS in a WebView that is locked down (docs/SANDBOX.md). It loads no
+ * file and no content, opens no window, navigates nowhere, keeps no storage, and every request is refused unless it is
+ * https to a host the part declared and the person allowed; the page's own Content-Security-Policy lists the same hosts.
+ * `window.medra` is the only bridge: the screen's variables, the app's tools (through the backend, under the person's
+ * grants), haptics, the bell and keeping the screen awake. The first time a part wants a host or a tool, the person is
+ * asked here, under the part, and the answer is kept with the app.
+ */
+@Composable
+fun PieceSandbox(p: Piece.Sandbox) {
+  val look = LocalSandboxLook.current
+  val hoisted = LocalHoistsBackground.current
+  val host = LocalSandboxHost.current
+  val live = LocalLive.current
+  val dark = isSystemInDarkTheme()
+  val reduced = LocalMotion.current.reduced
+  val context = LocalContext.current
+  val screenHeight = LocalConfiguration.current.screenHeightDp
+  if (p.layout == SandboxLayout.Background && hoisted) return
+  val questions = remember { mutableStateListOf<Question>() }
+  val scope = rememberCoroutineScope()
+  val declared = SandboxDocument.hostsOf(p.tools)
+  val grants = grantsOf(host.context())
+  val granted = declared.filter { grants["${SandboxDocument.NETWORK}$it"] == "allow" }
+  val undecided = if (host.app != null) declared.filter { "${SandboxDocument.NETWORK}$it" !in grants } else emptyList()
+  val version = live?.version ?: 0
+  val ctx = BridgeProtocol.context(host.context(), live?.variables().orEmpty(), dark, reduced, soundAllowed(context), Locale.getDefault().toLanguageTag())
+  val current = rememberUpdatedState(ctx)
+  val hostNow = rememberUpdatedState(host)
+  val liveNow = rememberUpdatedState(live)
+  val allowedNow = rememberUpdatedState(granted)
+  val (shell, css, bridge) = remember { SandboxAssets.get(context) }
+  val document = remember(p.html, granted) { SandboxDocument.wrap(shell, css, bridge, p.html, dark, reduced, Locale.getDefault().toLanguageTag(), granted) }
+  val webView = remember(p.html) {
+    sandboxWebView(context, allowed = { allowedNow.value }) { raw, view ->
+      val call = BridgeProtocol.read(raw, look.maxMessageChars) ?: return@sandboxWebView
+      scope.launch { answer(call, view, current.value, hostNow.value, liveNow.value, questions) }
+    }
+  }
+  DisposableEffect(webView) { onDispose { webView.keepScreenOn = false; webView.destroy() } }
+  LaunchedEffect(webView, document) { webView.loadDataWithBaseURL(null, document, "text/html", "utf-8", null) }
+  // The data, the screen's variables or the theme changed: the part hears it as a change.
+  LaunchedEffect(webView, ctx.toString(), version) { send(webView, BridgeProtocol.pushContext(ctx)) }
+  // A host the part declared and the person has not answered for yet is asked once, under the part.
+  LaunchedEffect(undecided) {
+    undecided.forEach { h ->
+      val tool = "${SandboxDocument.NETWORK}$h"
+      if (questions.none { it.tool == tool }) questions += Question(tool, h, network = true) { allow -> scope.launch { host.grant(tool, allow) } }
+    }
+  }
+  val height = when (p.layout) {
+    SandboxLayout.Full -> (screenHeight - look.fullLeavesDp).coerceAtLeast(look.boxHeightDp).dp
+    SandboxLayout.Background -> look.boxHeightDp.dp
+    else -> (p.height?.toInt() ?: look.boxHeightDp).dp
+  }
+  Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    AndroidView(
+      factory = { webView },
+      modifier = Modifier.fillMaxWidth().height(height).semantics { p.title?.let { contentDescription = it } },
+    )
+    questions.firstOrNull()?.let { q -> PermissionCard(q, host.app != null) { allow -> questions.remove(q); q.answer(allow) } }
+  }
+}
+
+/** A part with the background layout, drawn by the app page behind the whole screen. */
+@Composable
+fun SandboxBackdrop(p: Piece.Sandbox, modifier: Modifier = Modifier) {
+  androidx.compose.runtime.CompositionLocalProvider(LocalHoistsBackground provides false) {
+    Box(modifier.fillMaxSize()) { PieceSandbox(p.copy(layout = SandboxLayout.Box, height = LocalConfiguration.current.screenHeightDp.toDouble())) }
+  }
+}
+
+/** The first part with the background layout in a screen, for the page to draw behind it. */
+fun backgroundOf(piece: Piece?): Piece.Sandbox? = when (piece) {
+  is Piece.Sandbox -> piece.takeIf { it.layout == SandboxLayout.Background }
+  is Piece.Group -> piece.children.firstNotNullOfOrNull(::backgroundOf)
+  is Piece.Card -> piece.children.firstNotNullOfOrNull(::backgroundOf)
+  else -> null
+}
+
+@Composable
+private fun PermissionCard(q: Question, inApp: Boolean, answer: (Boolean) -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  run {
+    Column(Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(20.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      Text(stringResource(if (q.network) R.string.sandbox_wants_network else R.string.sandbox_wants_tool, q.title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+      if (inApp) Text(stringResource(R.string.sandbox_reads_own), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+      Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.sandbox_allow), color = colors.onPrimary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.background(colors.primary, CircleShape).pressTone(CircleShape) { answer(true) }.padding(horizontal = 18.dp, vertical = 11.dp))
+        Text(stringResource(R.string.sandbox_no), color = colors.onSurface, style = MaterialTheme.typography.labelLarge, modifier = Modifier.background(colors.surfaceContainer, CircleShape).pressTone(CircleShape) { answer(false) }.padding(horizontal = 18.dp, vertical = 11.dp))
+      }
+    }
+  }
+}
+
+/** The person's answers kept with the app, tool to allow or deny. */
+fun grantsOf(context: JsonObject): Map<String, String> =
+  (context["grants"] as? JsonArray).orEmpty().mapNotNull { g ->
+    val o = g as? JsonObject ?: return@mapNotNull null
+    val tool = (o["tool"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+    tool to ((o["permission"] as? JsonPrimitive)?.contentOrNull ?: "ask")
+  }.toMap()
+
+/** A part may make a sound only with the ringer on, as the bell does. */
+private fun soundAllowed(context: Context): Boolean = (context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager)?.ringerMode == AudioManager.RINGER_MODE_NORMAL
+
+private fun send(view: WebView, message: String) {
+  view.post { view.evaluateJavascript("window.__medraReceive && window.__medraReceive(${JsonPrimitive(message)})", null) }
+}
+
+private suspend fun answer(call: BridgeCall, view: WebView, ctx: JsonObject, host: SandboxHost, live: dev.medra.app.data.LiveHandle?, questions: MutableList<Question>) {
+  when (call.op) {
+    "hello" -> send(view, BridgeProtocol.ok(call.id, context = ctx))
+    "set" -> {
+      val o = call.args as? JsonObject
+      val name = (o?.get("name") as? JsonPrimitive)?.contentOrNull
+      if (name != null && live?.set(name, BridgeProtocol.fromJson(o["value"])) == true) send(view, BridgeProtocol.ok(call.id))
+      else send(view, BridgeProtocol.refused(call.id, "the screen has no variable called $name"))
+    }
+    "tools" -> send(view, BridgeProtocol.ok(call.id, value = host.tools()))
+    "tool" -> {
+      val o = call.args as? JsonObject
+      val name = (o?.get("name") as? JsonPrimitive)?.contentOrNull ?: return send(view, BridgeProtocol.refused(call.id, "name the tool"))
+      val args = o["args"] as? JsonObject ?: JsonObject(emptyMap())
+      runTool(call.id, name, args, view, host, questions, ctx)
+    }
+    "haptic" -> view.post {
+      val kind = (call.args as? JsonPrimitive)?.contentOrNull
+      view.performHapticFeedback(when (kind) { "success" -> HapticFeedbackConstants.CONFIRM; "heavy" -> HapticFeedbackConstants.LONG_PRESS; else -> HapticFeedbackConstants.CLOCK_TICK })
+      send(view, BridgeProtocol.ok(call.id))
+    }
+    "bell" -> { Bell.ring(view.context); send(view, BridgeProtocol.ok(call.id)) }
+    "awake" -> view.post { view.keepScreenOn = (call.args as? JsonPrimitive)?.contentOrNull == "true"; send(view, BridgeProtocol.ok(call.id)) }
+    else -> send(view, BridgeProtocol.refused(call.id, "the bridge has no ${call.op}"))
+  }
+}
+
+private suspend fun runTool(id: Long, name: String, args: JsonObject, view: WebView, host: SandboxHost, questions: MutableList<Question>, ctx: JsonObject) {
+  when (val answer = withContext(Dispatchers.IO) { host.call(name, args) }) {
+    is ToolAnswer.Done -> send(view, BridgeProtocol.ok(id, value = JsonPrimitive(answer.result), context = answer.context?.let { JsonObject(ctx + it) }))
+    ToolAnswer.Denied -> send(view, BridgeProtocol.refused(id, "the person did not allow it"))
+    is ToolAnswer.Failed -> send(view, BridgeProtocol.refused(id, answer.message))
+    is ToolAnswer.Ask -> questions += Question(answer.tool, answer.title, answer.tool.startsWith(SandboxDocument.NETWORK)) { allow ->
+      CoroutineScope(Dispatchers.Main).launch {
+        host.grant(answer.tool, allow)
+        if (allow) runTool(id, name, args, view, host, questions, ctx) else send(view, BridgeProtocol.refused(id, "the person did not allow it"))
+      }
+    }
+  }
+}
+
+/** The WebView a part runs in, with everything a part does not need turned off. */
+@SuppressLint("SetJavaScriptEnabled")
+private fun sandboxWebView(context: Context, allowed: () -> List<String>, onMessage: (String, WebView) -> Unit): WebView {
+  val view = WebView(context)
+  with(view.settings) {
+    javaScriptEnabled = true
+    allowFileAccess = false
+    allowContentAccess = false
+    @Suppress("DEPRECATION") allowFileAccessFromFileURLs = false
+    @Suppress("DEPRECATION") allowUniversalAccessFromFileURLs = false
+    domStorageEnabled = false
+    @Suppress("DEPRECATION") databaseEnabled = false
+    setGeolocationEnabled(false)
+    javaScriptCanOpenWindowsAutomatically = false
+    setSupportMultipleWindows(false)
+    setSupportZoom(false)
+    mediaPlaybackRequiresUserGesture = true
+    cacheMode = WebSettings.LOAD_NO_CACHE
+    if (android.os.Build.VERSION.SDK_INT >= 26) safeBrowsingEnabled = true
+  }
+  view.setBackgroundColor(AndroidColor.TRANSPARENT)
+  view.overScrollMode = View.OVER_SCROLL_NEVER
+  view.isVerticalScrollBarEnabled = false
+  view.isHorizontalScrollBarEnabled = false
+  android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(view, false)
+  view.webViewClient = object : WebViewClient() {
+    override fun shouldInterceptRequest(v: WebView, request: WebResourceRequest): WebResourceResponse? =
+      if (SandboxDocument.allows(request.url.toString(), allowed())) null else WebResourceResponse("text/plain", "utf-8", 403, "Blocked", emptyMap(), "".byteInputStream())
+
+    override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean = !SandboxDocument.allowsNavigation(request.url.toString())
+
+    // A part whose renderer dies takes only itself down, never the app.
+    override fun onRenderProcessGone(v: WebView, detail: RenderProcessGoneDetail): Boolean = true
+  }
+  view.webChromeClient = object : WebChromeClient() {
+    override fun onPermissionRequest(request: PermissionRequest) = request.deny()
+    override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: GeolocationPermissions.Callback?) { callback?.invoke(origin, false, false) }
+    override fun onShowFileChooser(w: WebView?, c: android.webkit.ValueCallback<Array<android.net.Uri>>?, p: FileChooserParams?): Boolean = false
+  }
+  view.addJavascriptInterface(object {
+    @JavascriptInterface fun post(message: String) { onMessage(message, view) }
+  }, "MedraHost")
+  return view
+}

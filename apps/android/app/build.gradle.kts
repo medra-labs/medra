@@ -74,6 +74,7 @@ abstract class SyncContractAssets : DefaultTask() {
     @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val maps: DirectoryProperty
     @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val library: DirectoryProperty
     @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val samples: DirectoryProperty
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val sandbox: DirectoryProperty
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
 
     @TaskAction
@@ -85,6 +86,8 @@ abstract class SyncContractAssets : DefaultTask() {
             from(maps) { include("*.jpg"); into("maps") }
             from(library) { include("library.json"); into("openui") }
             from(samples) { include("*.openui"); into("openui/samples") }
+            // The shell, stylesheet and bridge a free-form part runs in (docs/SANDBOX.md).
+            from(sandbox) { include("*.html", "*.css", "*.js"); into("sandbox") }
         }
     }
 }
@@ -95,6 +98,7 @@ val syncContractAssets = tasks.register<SyncContractAssets>("syncContractAssets"
     maps.set(rootProject.file("../web/public/maps"))
     library.set(rootProject.file("../../packages/library/generated"))
     samples.set(rootProject.file("../../packages/library/samples"))
+    sandbox.set(rootProject.file("../../packages/contract/sandbox"))
     outputDir.set(layout.buildDirectory.dir("generated/contract-assets"))
 }
 androidComponents {

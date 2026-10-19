@@ -145,4 +145,21 @@
     <string name="sets_log">Log set</string>
     <string name="step_less">Less %1$s</string>
     <string name="step_more">More %1$s</string>
+    <string name="sandbox_wants_network">This app wants to connect to %1$s</string>
+    <string name="sandbox_wants_tool">This app wants to use %1$s</string>
+    <string name="sandbox_reads_own">It also reads your entries in this app</string>
+    <string name="sandbox_no">No</string>
+    <string name="sandbox_allow">Allow</string>
+    <string name="reminders_channel">App reminders</string>
+    <string name="reminder_label">Reminder</string>
+    <string name="reminder_every">Every %1$s h, from %2$s to %3$s</string>
+    <string name="reminder_at">Every day at %1$s</string>
+    <string name="reminder_off">Off</string>
+    <string name="reminder_earlier">Earlier</string>
+    <string name="reminder_later">Later</string>
+    <string name="reminder_more_often">More often</string>
+    <string name="reminder_less_often">Less often</string>
+    <string name="reminder_no_permission">Notifications are off for Medra, so the reminder cannot show</string>
+    <string name="app_forget_answers">Forget what I allowed</string>
+    <string name="app_forgot_answers">It will ask again</string>
 </resources>

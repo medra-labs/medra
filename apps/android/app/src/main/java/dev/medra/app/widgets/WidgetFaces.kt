@@ -98,10 +98,6 @@ fun appFace(
   for (p in all) {
     when (p) {
       is Piece.Ring -> if (figure == null) figure = Figure.Ring(p.value.coerceIn(0.0, 1.0), p.label, p.sub, p.score)
-      // A glass or a habit's ring is the share it is filled to; on a widget it is drawn as the ring, coloured by how full.
-      is Piece.Fill -> if (figure == null) figure = Figure.Ring(p.value.coerceIn(0.0, 1.0), p.label, p.sub)
-      // A session or a set has no figure of its own: the screen's stats say how it went, and the widget opens the app.
-      is Piece.Timer, is Piece.Sets -> Unit
       is Piece.Progress -> if (figure == null) figure = Figure.Progress(p.label, p.value.coerceIn(0.0, 1.0))
       is Piece.Metric -> if (figure == null) figure = Figure.Stat(p.label, listOfNotNull(p.value, p.unit).joinToString(" "), p.note) else if (extra == null) extra = "${p.label} · ${p.value}${p.unit?.let { " $it" }.orEmpty()}"
       is Piece.Stat -> if (figure == null) figure = Figure.Stat(p.label, p.value, p.note) else if (extra == null) extra = "${p.label} · ${p.value}"

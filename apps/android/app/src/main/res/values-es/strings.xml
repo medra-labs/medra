@@ -114,4 +114,21 @@
     <string name="sets_log">Anotar serie</string>
     <string name="step_less">Menos %1$s</string>
     <string name="step_more">Más %1$s</string>
+    <string name="sandbox_wants_network">Esta app quiere conectarse a %1$s</string>
+    <string name="sandbox_wants_tool">Esta app quiere usar %1$s</string>
+    <string name="sandbox_reads_own">También lee tus registros de esta app</string>
+    <string name="sandbox_no">No</string>
+    <string name="sandbox_allow">Permitir</string>
+    <string name="reminders_channel">Avisos de las apps</string>
+    <string name="reminder_label">Aviso</string>
+    <string name="reminder_every">Cada %1$s h, de %2$s a %3$s</string>
+    <string name="reminder_at">Cada día a las %1$s</string>
+    <string name="reminder_off">Apagado</string>
+    <string name="reminder_earlier">Antes</string>
+    <string name="reminder_later">Después</string>
+    <string name="reminder_more_often">Más a menudo</string>
+    <string name="reminder_less_often">Menos a menudo</string>
+    <string name="reminder_no_permission">Las notificaciones de Medra están apagadas, así que el aviso no se verá</string>
+    <string name="app_forget_answers">Olvidar lo que permití</string>
+    <string name="app_forgot_answers">Volverá a preguntar</string>
 </resources>

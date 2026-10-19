@@ -1,0 +1,52 @@
+package dev.medra.app.ui.render.sandbox
+
+import java.net.URI
+
+/**
+ * How a free-form part becomes a page the WebView loads, and which requests it may make (docs/SANDBOX.md). Pure, so the
+ * rules are tested on the JVM: the WebView only asks these functions.
+ */
+object SandboxDocument {
+  const val NETWORK = "network:"
+
+  /** The https hosts a part declares among its tools: "network:api.open-meteo.com" is api.open-meteo.com. */
+  fun hostsOf(tools: List<String>?): List<String> = tools.orEmpty().filter { it.startsWith(NETWORK) }.map { it.removePrefix(NETWORK).lowercase() }.distinct()
+
+  /**
+   * The page: the shared shell (packages/contract/sandbox/shell.html) with Medra's stylesheet, the bridge and the part.
+   * The Content-Security-Policy lists exactly the [granted] hosts for connections and images, so a host the person did not
+   * allow is blocked by the page itself as well as by [allows].
+   */
+  fun wrap(shell: String, css: String, bridge: String, fragment: String, dark: Boolean, reduced: Boolean, lang: String, granted: List<String>): String {
+    val hosts = granted.filter(::isHost).joinToString("") { " https://$it" }
+    val connect = if (hosts.isEmpty()) "'none'" else hosts.trim()
+    return shell
+      .replace("{{theme}}", if (dark) "dark" else "light")
+      .replace("{{motion}}", if (reduced) "reduced" else "full")
+      .replace("{{lang}}", lang.filter { it.isLetterOrDigit() || it == '-' }.take(16))
+      .replace("{{hosts}}", hosts)
+      .replace("{{connect}}", connect)
+      .replace("{{css}}", css)
+      .replace("{{bridge}}", bridge)
+      .replace("{{fragment}}", fragment)
+  }
+
+  private val HOST = Regex("^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$")
+
+  fun isHost(host: String): Boolean = HOST.matches(host)
+
+  /**
+   * Whether the WebView may make a request: only https, on the default port, to a host the person granted. Everything
+   * else (the page's own origin, http, file, content, data the page did not inline, another host) is refused.
+   */
+  fun allows(url: String, granted: Collection<String>): Boolean {
+    val uri = runCatching { URI(url) }.getOrNull() ?: return false
+    if (uri.scheme != "https" || uri.rawUserInfo != null) return false
+    if (uri.port != -1 && uri.port != 443) return false
+    val host = uri.host?.lowercase() ?: return false
+    return host in granted.map { it.lowercase() }
+  }
+
+  /** Navigation is never allowed: a part stays the page it is. */
+  fun allowsNavigation(@Suppress("UNUSED_PARAMETER") url: String): Boolean = false
+}

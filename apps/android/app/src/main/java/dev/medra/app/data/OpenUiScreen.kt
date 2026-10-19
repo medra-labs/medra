@@ -35,6 +35,15 @@ interface LiveHandle {
    * so the piece can do what it did before variables: tell the assistant.
    */
   fun write(id: String, key: String, value: Any?): Boolean
+
+  /** The screen's `$variables` by name (without the `$`), for a free-form part that reads them. */
+  fun variables(): Map<String, Any?> = emptyMap()
+
+  /** Moves on every change of the screen's state, so what reads [variables] is drawn again. */
+  val version: Int get() = 0
+
+  /** Sets a `$variable` by name, as a free-form part does. False when the screen declares none by that name. */
+  fun set(name: String, value: Any?): Boolean = false
 }
 
 /** The piece a session shows now, kept up to date as the session's state changes. */
@@ -44,11 +53,22 @@ class LiveScreen internal constructor(private val session: Session) : LiveHandle
   val piece: Piece? get() = shown.piece
   val errors: List<OpenUiError> get() = shown.errors
 
+  private var changes by androidx.compose.runtime.mutableIntStateOf(0)
+
+  override val version: Int get() = changes
+
   init {
-    session.onChange = { shown = OpenUiMapper.read(session) }
+    session.onChange = {
+      shown = OpenUiMapper.read(session)
+      changes++
+    }
   }
 
   override fun write(id: String, key: String, value: Any?) = session.write(id, key, value)
+
+  override fun variables(): Map<String, Any?> = session.state.mapKeys { it.key.removePrefix("$") }
+
+  override fun set(name: String, value: Any?): Boolean = session.set(name, value)
 }
 
 /**
@@ -130,8 +150,6 @@ object OpenUiMapper {
       "Carousel" -> of(c.props["items"], "title")
       "Choice" -> of(c.props["options"], "")
       "Days", "Slots" -> of(c.props["items"], "label")
-      "Faces", "Presets" -> of(c.props["options"], "label")
-      "Sets" -> of(c.props["exercises"], "name")
       else -> emptyList()
     }
   }

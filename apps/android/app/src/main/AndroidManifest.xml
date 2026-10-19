@@ -104,6 +104,19 @@
         <receiver
             android:name=".widgets.PinnedReceiver"
             android:exported="false" />
+        <!-- An app's reminder is due: only Medra's own alarm reaches it. -->
+        <receiver
+            android:name=".reminders.ReminderReceiver"
+            android:exported="false" />
+        <!-- After a restart or an update the reminders' alarms are set again. -->
+        <receiver
+            android:name=".reminders.RemindersBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <!-- Hears how the system installer did with an update. Only the session's own pending intent reaches it. -->
         <receiver
             android:name=".data.InstallResultReceiver"

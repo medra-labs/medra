@@ -48,7 +48,7 @@ class WidgetFacesTest {
 
   @Test
   fun `a glass of water leads as the ring with its streak and its quick add`() {
-    val water = "root = Reply([glass, streak, add])\nglass = Fill(0.5, \"1000 ml\", null, \"de 2000 ml\", \"glass\")\nstreak = Stat(\"Racha\", \"4 días\")\n" +
+    val water = "root = Reply([glass, streak, add])\nglass = Ring(0.5, \"1000 ml\", \"de 2000 ml\")\nstreak = Stat(\"Racha\", \"4 días\")\n" +
       "add = Button(\"+250 ml\", @ToAssistant(\"Agua\", {\"app\": \"agua\", \"entry\": {\"value\": 250}}))"
     val face = appFace("agua", "Agua", "droplet", read(water), line = null, program = water)
     assertEquals(Figure.Ring(0.5, "1000 ml", "de 2000 ml"), face.figure)

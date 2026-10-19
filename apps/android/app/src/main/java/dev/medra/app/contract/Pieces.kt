@@ -94,15 +94,7 @@ data class Thread(val title: String, val text: String, val agent: String, val ic
 
 @Serializable data class Slot(val label: String, val taken: Boolean? = null, val to: Int? = null)
 
-@Serializable enum class Vessel { @SerialName("glass") Glass, @SerialName("bottle") Bottle, @SerialName("ring") Ring }
-
-@Serializable data class PresetOption(val label: String, val value: Double)
-
-@Serializable data class FaceOption(val label: String, val score: Double)
-
-@Serializable data class ListItem(val title: String, val text: String? = null, val meta: String? = null, val icon: String? = null)
-
-@Serializable data class Exercise(val name: String, val weight: Double, val reps: Int, val last: String? = null)
+@Serializable enum class SandboxLayout { @SerialName("box") Box, @SerialName("full") Full, @SerialName("background") Background }
 
 @Serializable data class Pin(val x: Double, val y: Double, val label: String, val to: Int? = null)
 
@@ -248,27 +240,6 @@ sealed interface Piece {
     val sub: String? = null,
   ) : Piece
 
-  /** A session timer that runs on the phone; with a breathing pace a circle breathes; its action runs when a session ends. */
-  @Serializable
-  @SerialName("timer")
-  data class Timer(
-    override val id: String? = null,
-    val lengths: List<Int>,
-    val label: String? = null,
-    val selected: Int? = null,
-    val inhale: Double? = null,
-    val hold: Double? = null,
-    val exhale: Double? = null,
-    val rest: Double? = null,
-    val bell: Boolean? = null,
-  ) : Piece
-
-  /** A glass, a bottle or a ring that fills to [value]; a tap runs its action. */
-  @Serializable @SerialName("fill") data class Fill(override val id: String? = null, val value: Double, val label: String, val sub: String? = null, val vessel: Vessel? = null) : Piece
-
-  /** Buttons that each add a preset amount: a tap writes the option's index and runs the action. */
-  @Serializable @SerialName("presets") data class Presets(override val id: String? = null, val options: List<PresetOption>, val selected: Int? = null) : Piece
-
   /** A month as a grid of days, each filled by its share and coloured by its score. */
   @Serializable
   @SerialName("calendar")
@@ -283,23 +254,12 @@ sealed interface Piece {
     val off: List<Int>? = null,
   ) : Piece
 
-  @Serializable @SerialName("faces") data class Faces(override val id: String? = null, val options: List<FaceOption>, val selected: Int? = null) : Piece
-
   @Serializable @SerialName("tags") data class Tags(override val id: String? = null, val options: List<String>, val picked: List<String>? = null) : Piece
 
-  @Serializable @SerialName("list") data class Lines(override val id: String? = null, val items: List<ListItem>, val empty: String? = null, val undo: String? = null) : Piece
-
+  /** A free-form part: an HTML fragment that runs in a locked-down WebView with the bridge and Medra's tokens (docs/SANDBOX.md). */
   @Serializable
-  @SerialName("sets")
-  data class Sets(
-    override val id: String? = null,
-    val exercises: List<Exercise>,
-    val unit: String? = null,
-    val selected: Int? = null,
-    val weight: Double? = null,
-    val reps: Int? = null,
-    val log: String? = null,
-  ) : Piece
+  @SerialName("sandbox")
+  data class Sandbox(override val id: String? = null, val html: String, val title: String? = null, val height: Double? = null, val layout: SandboxLayout? = null, val tools: List<String>? = null) : Piece
 
   @Serializable @SerialName("card") data class Card(override val id: String? = null, val title: String? = null, val app: String? = null, val children: List<Piece>) : Piece
 

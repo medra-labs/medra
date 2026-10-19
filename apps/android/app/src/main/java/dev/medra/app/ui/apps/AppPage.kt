@@ -72,6 +72,15 @@ import dev.medra.app.ui.render.ProvideLive
 import dev.medra.app.ui.render.ProvideTap
 import dev.medra.app.ui.render.lucide
 import dev.medra.app.ui.render.rich.EmptyState
+import dev.medra.app.ui.render.sandbox.LocalHoistsBackground
+import dev.medra.app.ui.render.sandbox.LocalSandboxHost
+import dev.medra.app.ui.render.sandbox.NoAppHost
+import dev.medra.app.ui.render.sandbox.SandboxBackdrop
+import dev.medra.app.ui.render.sandbox.SandboxHost
+import dev.medra.app.ui.render.sandbox.backgroundOf
+import dev.medra.app.ui.render.sandbox.grantsOf
+import dev.medra.app.data.MedraAppDetail
+import androidx.compose.runtime.CompositionLocalProvider
 import kotlinx.coroutines.delay
 
 /** What the app's page can do to the home: put the app there, or take it off (the app stays). */
@@ -102,7 +111,16 @@ fun MedraAppPage(id: String, reveal: () -> Float, onClose: () -> Unit, onHome: B
       viewModel.clearNotice()
     }
   }
-  Column(modifier.fillMaxSize().graphicsLayer { alpha = reveal() }) {
+  // A free-form part of the screen talks to this app: its data, its tools under the person's grants, its reminder.
+  val sandboxHost = remember(detail) { detail?.let { appSandboxHost(it, viewModel) } ?: NoAppHost }
+  val backdrop = backgroundOf(state.screen?.piece)
+  Box(modifier.fillMaxSize().graphicsLayer { alpha = reveal() }) {
+  if (backdrop != null) {
+    CompositionLocalProvider(LocalSandboxHost provides sandboxHost) {
+      ProvideLive(state.screen?.live) { SandboxBackdrop(backdrop) }
+    }
+  }
+  Column(Modifier.fillMaxSize()) {
     StickyHeader(scrolled = scroll.value > 0) {
       Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val back = stringResource(R.string.back)
@@ -140,6 +158,8 @@ fun MedraAppPage(id: String, reveal: () -> Float, onClose: () -> Unit, onHome: B
               home.addWidget?.let { add -> MenuItem(stringResource(R.string.add_widget_to_home), "layout-dashboard") { add(app) } },
               if (app.paused) MenuItem(stringResource(R.string.resume), "play") { viewModel.setPaused(false) }
               else MenuItem(stringResource(R.string.pause), "pause") { viewModel.setPaused(true) },
+              // What the person allowed this app's parts (a host, a tool) can be taken back in one tap; each asks again.
+              if (grantsOf(detail?.raw ?: kotlinx.serialization.json.JsonObject(emptyMap())).isNotEmpty()) MenuItem(stringResource(R.string.app_forget_answers), "lock") { viewModel.forgetAnswers() } else null,
             ),
           ) { lucide("ellipsis")?.let { Icon(it, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
         }
@@ -162,7 +182,9 @@ fun MedraAppPage(id: String, reveal: () -> Float, onClose: () -> Unit, onHome: B
           val dim = if (app.paused) look.pausedAlpha else if (making) look.makingAlpha else 1f
           val alpha by animateFloatAsState(dim, if (motion.reduced) snap() else tween(look.dimMillis), label = "app dim")
           Box(Modifier.graphicsLayer { this.alpha = alpha }) {
-            ProvideLive(state.screen?.live) { ProvideTap(viewModel::tap) { ScreenIn(piece, animate = true, stagger = stagger) } }
+            CompositionLocalProvider(LocalSandboxHost provides sandboxHost, LocalHoistsBackground provides true) {
+              ProvideLive(state.screen?.live) { ProvideTap(viewModel::tap) { ScreenIn(piece, animate = true, stagger = stagger) } }
+            }
           }
         }
         // Without a connection the line at the top says so and the page is read again by itself; this is a server that failed.
@@ -177,6 +199,7 @@ fun MedraAppPage(id: String, reveal: () -> Float, onClose: () -> Unit, onHome: B
       AnimatedVisibility(notice != null || state.logging, enter = disclosureIn(), exit = disclosureOut()) {
         StatusText(notice?.text ?: stringResource(R.string.app_logging), working = state.logging, error = notice?.error == true, style = MaterialTheme.typography.labelMedium)
       }
+      detail?.reminder?.let { r -> if (detail.live == null) ReminderRow(r, viewModel::setReminder) }
       val live = detail?.live
       if (live != null && !making) {
         // Where a note app says where its data is kept, a live app says when its screen is from, quietly, failed or not.
@@ -194,6 +217,17 @@ fun MedraAppPage(id: String, reveal: () -> Float, onClose: () -> Unit, onHome: B
       }
     }
   }
+  }
+}
+
+/** What the app's free-form parts reach: this app's context and its tools, through the page's view model. */
+private fun appSandboxHost(detail: MedraAppDetail, viewModel: AppViewModel): SandboxHost = object : SandboxHost {
+  private val context = detail.sandboxContext()
+  override fun context() = context
+  override val app: String = detail.app.id
+  override suspend fun tools(): kotlinx.serialization.json.JsonElement = context["grants"] ?: kotlinx.serialization.json.JsonArray(emptyList())
+  override suspend fun call(tool: String, args: kotlinx.serialization.json.JsonObject) = viewModel.callTool(tool, args)
+  override suspend fun grant(tool: String, allow: Boolean) = viewModel.grant(tool, allow)
 }
 
 /** The words of a live app's line, from the app's strings. */
