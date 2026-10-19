@@ -218,6 +218,54 @@ The `offer` event is a server-sent event shaped like `ask`: `{"type": "offer", "
 | `app_offers_remembered` | `200` |
 | `prompts.today` | the sentence that tells the model the date |
 
+## The app maker
+
+The general agent does not make apps itself: it hands the job to the app maker, a sub-agent with its own tools
+(`src/medra/maker/`, docs/DECISIONS.md). `make_app` takes `{brief, language}` and `change_app` takes `{app, brief}`; both
+ask the person first, then run one job and return the app (its card, through the `app` event) with the maker's report, or
+a plain failure with nothing saved.
+
+A job works on a scratch copy of its one app in `app_maker_dir/<job>/` (the app's file, its note and its live snapshot),
+read through an `AppBook` of its own, so nothing it tries reaches the person's data or another app. Its tools take no app:
+
+| Tool | What it does |
+| --- | --- |
+| `app_new` | Starts a new app from a template, in the copy |
+| `app_read` | The app (template, params, the placeholders it may use, its screen and widget), a part, the screen, the widget or its data |
+| `app_write`, `app_patch` | Writes a whole file or replaces one exact piece of it: the screen (with `{{part.<name>}}` for each free-form part), a part's HTML, the widget |
+| `app_params`, `app_tools` | Its params and widget switch; the `network:<host>` its parts reach |
+| `app_check` | The library's reader on the screen and the widget, the walls on each part, the declared tools, and an estimate of whether the widget's figures fit |
+| `app_look` | Renders the screen at `app_maker_width_dp` and each of `app_maker_widget_sizes`, light and dark, and reports what was measured; a model with `vision` also gets the pictures |
+| `app_try` | `app_data` calls on the copy (add, undo, params, reminder), then runs each part with the given taps and replays what it sent through the bridge |
+| `app_deliver` | Saves into the person's apps through `create`, `update`, `set_screen` and `set_widget`; refused unless the current version passed `app_check` and was looked at |
+
+Renders use a headless Chromium found by `app_maker_browsers` (the system's or Playwright's), run as a command; with none,
+`app_look` says so and the maker judges from the checks. Free-form parts run in the real shell
+(`packages/contract/sandbox/`) behind a stand-in host that answers from the copy's data and records every call and
+error; catalogue pieces are drawn by `maker/pieces.py`, an approximation of the phone's pieces from the tree the reader
+prints (`tree` and `state` in its verdict). Renders are offline unless `app_maker_render_network` is on.
+
+When the calling turn is a run, the job is a run inside it: its `status` events go into the conversation's log with
+their own `run` and `parent` set to the calling run, and a `work_end` event (`{ok, app}`) closes it. A client that does not
+know `parent` shows them as plain steps.
+
+| Setting | Default |
+| --- | --- |
+| `app_maker_enabled` | `true` |
+| `app_maker_agent` | `services/agents/sub/app-maker.json` |
+| `app_maker_model` | `default` |
+| `app_maker_max_steps` | `30` |
+| `app_maker_timeout_seconds` | `900` |
+| `app_maker_look` | `true` |
+| `app_maker_skill`, `app_maker_sector_guide` | `app-maker`, `references/sectors.md` |
+| `app_maker_dir`, `app_maker_keep_jobs` | `data/maker`, `20` |
+| `app_maker_browsers`, `app_maker_browser_args` | Chromium names and Playwright's paths; none |
+| `app_maker_width_dp`, `app_maker_height_dp`, `app_maker_scale` | `360`, `780`, `2` |
+| `app_maker_widget_sizes` | small 170×170, medium 350×170, large 350×350 |
+| `app_maker_render_wait_ms`, `app_maker_render_timeout_seconds` | `1500`, `30` |
+| `app_maker_render_network` | `false` |
+| `models.<name>.vision` | `false` |
+
 ## Live apps
 
 A live app has no note and no entries: its data comes from a source that is read again when it gets old. A template says so with `"kind": "live"`. Two ship:
