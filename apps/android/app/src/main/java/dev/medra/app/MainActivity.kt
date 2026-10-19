@@ -69,6 +69,8 @@ class MainActivity : ComponentActivity() {
     // Coming to the front asks the server for a newer build once it is due, and probes the server again.
     Updater.shared()?.checkIfDue()
     Connection.shared().recheck()
+    // Runs watched for questions are read again, in case the reads stopped while Medra was in the background.
+    QuestionWatch.resume()
   }
 
   override fun onResume() {

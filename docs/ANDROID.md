@@ -75,7 +75,9 @@ that conversation, and for good once the question is answered anywhere (this pho
   In the background a WorkManager pass (`QuestionWorker`, network required) reads the log, follows a working run for up to
   `followMinutes` (9) and hands over to the next pass `nextPassSeconds` (30) later. Once every run left only waits on a
   question already shown, a pass comes every `answeredCheckMinutes` (15) to see whether it was answered. All of it is in
-  `QuestionSettings`. A server push (UnifiedPush or FCM) would replace the passes; it is not built.
+  `QuestionSettings`. Android freezes Medra soon after it goes to the background, so a question answered on another
+  device while Medra is away goes from this phone at the next pass (up to 15 minutes), or at once when Medra comes to the
+  front, which reads every watched run again. A server push (UnifiedPush or FCM) would replace the passes; it is not built.
 - **Permission.** On Android 13 and later the phone asks for notifications once, with the system's dialog, the first time
   an agent asks something in a conversation. Without the permission nothing is posted, and the question stays in the
   conversation as always.

@@ -105,7 +105,8 @@ private fun TwoLines(title: String, line: String, modifier: Modifier = Modifier)
   val colors = MaterialTheme.colorScheme
   Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
     FadingText(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = colors.onSurface)
-    if (line.isNotBlank()) FadingText(line, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    // The line wraps rather than being cut: a reminder in Spanish is longer than a phone is wide.
+    if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
   }
 }
 

@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
@@ -140,7 +141,24 @@ class QuestionWatcher(
   @Synchronized
   private fun follow(watched: Watched) {
     if (following[watched.conversation]?.isActive == true) return
-    following[watched.conversation] = scope.launch { read(watched, keep = true, stopAtQuestion = false) }
+    following[watched.conversation] = scope.launch {
+      // A read that breaks (the connection went, or Android froze Medra in the background) reads again from the start
+      // of the run, after a growing wait, until the run ends or is no longer watched.
+      var tries = 0
+      while (kept().any { it.conversation == watched.conversation }) {
+        if (read(watched, keep = true, stopAtQuestion = false).ended) break
+        delay(minOf(1_000L shl minOf(tries++, 5), 30_000L))
+      }
+    }
+  }
+
+  /** Medra came to the front: every watched run is followed again, and what changed while it was away shows. */
+  @Synchronized
+  fun resume() {
+    // A read that hung while Medra was frozen is let go, and read again.
+    following.values.forEach { it.cancel() }
+    following.clear()
+    kept().forEach { follow(it) }
   }
 
   /**
@@ -251,6 +269,9 @@ object QuestionWatch : QuestionHooks {
   override fun watch(conversation: String, agent: String, after: Long) { current?.watch(conversation, agent, after) }
 
   override fun showing(conversation: String, showing: Boolean) { current?.showing(conversation, showing) }
+
+  /** Medra came to the front. */
+  fun resume() { current?.resume() }
 
   /** Puts the next background pass in WorkManager's hands, [delaySeconds] from now: [after] the pass that runs now, or in place of any that waits. */
   fun schedule(context: Context, delaySeconds: Long, after: Boolean, settings: QuestionSettings) {
