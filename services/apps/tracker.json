@@ -66,7 +66,8 @@
   "unlocks": [
     "How much today, and your goal if you set one",
     "Your last days as bars",
-    "Your average"
+    "Your average",
+    "Your entries, with undo"
   ],
   "entry": {
     "line": "- {date}: {value}",
@@ -102,7 +103,9 @@
       "nothing_yet": "Nothing yet",
       "weekdays": "M,T,W,T,F,S,S",
       "value_label": "Value",
-      "log": "Log"
+      "log": "Log",
+      "recent": "Recent",
+      "undo": "Undo"
     },
     "es": {
       "note_intro": "Medra guarda esta nota para la app. Una línea por registro, como `- 2026-10-18: 1.5`. Si la editas a mano, la app la lee.",
@@ -112,7 +115,9 @@
       "nothing_yet": "Aún nada",
       "weekdays": "L,M,X,J,V,S,D",
       "value_label": "Valor",
-      "log": "Anotar"
+      "log": "Anotar",
+      "recent": "Últimos",
+      "undo": "Deshacer"
     }
   },
   "locales": {
@@ -135,7 +140,8 @@
       "unlocks": [
         "Cuánto llevas hoy, y tu meta si la pones",
         "Tus últimos días en barras",
-        "Tu media"
+        "Tu media",
+        "Tus registros, con deshacer"
       ],
       "params": {
         "what": "Qué",
@@ -160,7 +166,7 @@
     }
   },
   "screen": [
-    "root = Reply([top, week, form, log])",
+    "root = Reply([top, week, form, log, recent, history, undo])",
     "$in_value = \"\"",
     "top = Group([ring, stats], \"row\")",
     "ring = Ring({{data.progress}}, {{app.name}}, {{data.ring_sub}})",
@@ -169,7 +175,10 @@
     "last = Stat({{text.latest}}, {{data.latest_text}}, {{data.latest_note}})",
     "week = Bars({{data.week}}, {{app.name}}, {{data.week_labels}}, {{data.highlight}}, {{data.goal_line}}, {{data.week_max}}, {{param.unit}})",
     "form = Form([{\"kind\": \"text\", \"label\": {{text.value_label}}, \"value\": $in_value}])",
-    "log = Button({{text.log}}, @ToAssistant({{text.log}} + \" \" + $in_value, {\"app\": {{app.id}}, \"entry\": {\"value\": $in_value}}))"
+    "log = Button({{text.log}}, @ToAssistant({{text.log}} + \" \" + $in_value, {\"app\": {{app.id}}, \"entry\": {\"value\": $in_value}}))",
+    "recent = Heading({{text.recent}}, 2)",
+    "history = Group(@Each({{data.recent}}, \"e\", Row(e.title, null, e.text, e.meta, null, null, \"notebook-text\")))",
+    "undo = Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\")"
   ],
   "widget": [
     "root = Reply([ring])",
@@ -178,7 +187,7 @@
   "variants": {
     "no_goal": {
       "screen": [
-        "root = Reply([top, week, form, log])",
+        "root = Reply([top, week, form, log, recent, history, undo])",
         "$in_value = \"\"",
         "top = Group([now, stats], \"row\")",
         "now = Stat({{app.name}}, {{data.current_text}}, {{data.current_note}})",
@@ -187,7 +196,10 @@
         "last = Stat({{text.latest}}, {{data.latest_text}}, {{data.latest_note}})",
         "week = Bars({{data.week}}, {{app.name}}, {{data.week_labels}}, {{data.highlight}}, null, {{data.week_max}}, {{param.unit}})",
         "form = Form([{\"kind\": \"text\", \"label\": {{text.value_label}}, \"value\": $in_value}])",
-        "log = Button({{text.log}}, @ToAssistant({{text.log}} + \" \" + $in_value, {\"app\": {{app.id}}, \"entry\": {\"value\": $in_value}}))"
+        "log = Button({{text.log}}, @ToAssistant({{text.log}} + \" \" + $in_value, {\"app\": {{app.id}}, \"entry\": {\"value\": $in_value}}))",
+        "recent = Heading({{text.recent}}, 2)",
+        "history = Group(@Each({{data.recent}}, \"e\", Row(e.title, null, e.text, e.meta, null, null, \"notebook-text\")))",
+        "undo = Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\")"
       ],
       "widget": [
         "root = Reply([now])",

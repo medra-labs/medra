@@ -16,7 +16,7 @@ def client(tmp_path, **kw) -> TestClient:
 
 def test_the_templates_are_listed_without_their_programs(tmp_path):
     rows = {r["id"]: r for r in client(tmp_path).get("/app-templates").json()}
-    assert set(rows) == {"tracker", "checklist", "counter", "countdown", "weather", "live"}
+    assert set(rows) == {"tracker", "checklist", "counter", "countdown", "weather", "live", "hydration", "meditation", "mood", "workout"}
     tracker = rows["tracker"]
     assert tracker["reads"] == ["Its own note"] and tracker["keeps"] == ["Stays here"] and tracker["unlocks"]
     assert [p["name"] for p in tracker["params"]] == ["what", "unit", "unit_one", "goal", "mode"]
@@ -76,18 +76,18 @@ def test_every_app_endpoint_needs_the_token_when_there_is_one(tmp_path):
         ("get", "/app-templates", None),
         ("get", "/apps", None),
         ("post", "/apps", {"template": "counter"}),
-        ("get", "/apps/meditate", None),
-        ("post", "/apps/meditate/entries", {"values": {}}),
-        ("post", "/apps/meditate/state", {"paused": True}),
+        ("get", "/apps/read", None),
+        ("post", "/apps/read/entries", {"values": {}}),
+        ("post", "/apps/read/state", {"paused": True}),
         ("post", "/apps/offers/decline", {"template": "counter"}),
-        ("delete", "/apps/meditate", None),
+        ("delete", "/apps/read", None),
     ]
     for method, url, body in calls:
         assert getattr(c, method)(url, **({"json": body} if body is not None else {})).status_code == 401, url
         assert getattr(c, method)(url, headers={"Authorization": "Bearer wrong"}, **({"json": body} if body is not None else {})).status_code == 401, url
     assert c.post("/apps", json={"template": "counter"}, headers=TOKEN).status_code == 200
-    assert c.get("/apps/meditate", headers=TOKEN).status_code == 200
-    assert c.get("/apps", headers=TOKEN).json()[0]["id"] == "meditate"
+    assert c.get("/apps/read", headers=TOKEN).status_code == 200
+    assert c.get("/apps", headers=TOKEN).json()[0]["id"] == "read"
 
 
 def test_with_apps_turned_off_the_endpoints_and_the_tools_are_gone(tmp_path):

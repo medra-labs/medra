@@ -13,16 +13,23 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from medra.apps.note import parse, render
+from medra.harness.manifest import AppCaller, Grant, Permission
 from medra.apps.template import AppError, AppTemplate, clean_text, fill, load_templates, resolve_params, title_of
-from medra.apps.views import VIEWS, Context
+from medra.apps.sectors import SECTOR_VIEWS, due_days
+from medra.apps.views import VIEWS as NOTE_VIEWS
+from medra.apps.views import Context
 from medra.apps.weather import weather_summary
 from medra.apps.words import app_words, short_date
 from medra.proactive import write_json
 from medra.settings import Settings
 from medra.tools.notes import NAME
+
+
+# The habit view of views.py is replaced by the one that knows the days a habit is due.
+VIEWS = {**NOTE_VIEWS, **SECTOR_VIEWS}
 
 
 class Instance(BaseModel):
@@ -38,6 +45,9 @@ class Instance(BaseModel):
     state: str = "active"
     created: date
     note: str = ""  # a live app keeps no note
+    screen: str | None = None  # a screen the agent wrote for this app instead of the template's, with the same placeholders
+    tools: list[str] = Field(default_factory=list)  # the tools its parts declare beyond its own data
+    grants: list[Grant] = Field(default_factory=list)  # the person's answers, per tool
 
 
 def slug(text: str) -> str:
@@ -196,7 +206,8 @@ class AppBook:
 
     def _context(self, app: Instance, template: AppTemplate) -> Context:
         lang = app.lang if app.lang in template.texts else (self.settings.app_default_language if self.settings.app_default_language in template.texts else "en")
-        return Context(self._today(), app.created, self.settings.app_chart_days, template.words(lang), self.settings.app_max_entry_chars, app_words(self.settings, app.lang))
+        clock = self.now().strftime("%H:%M") if self.today is None or self.clock else "12:00"  # a test that fixes the day and not the clock gets noon
+        return Context(self._today(), app.created, self.settings.app_chart_days, template.words(lang), self.settings.app_max_entry_chars, app_words(self.settings, app.lang), clock, template.numbers)
 
     def create(self, template_id: str, params: dict[str, Any] | None = None, widget: bool = False, lang: str | None = None, strict: bool = False) -> dict[str, Any]:
         template = self.template(template_id)
@@ -233,8 +244,10 @@ class AppBook:
             return self._get_live(app, template, ctx)
         entries, ignored = self._entries(app, template)
         summary = VIEWS[template.view].summary(entries, app.params, ctx)
-        parts = {"params": app.params, "data": summary, "words": ctx.words, "app": {"id": app.id, "name": app.name}}
+        parts = {"params": app.params, "data": summary, "words": ctx.words, "app": {"id": app.id, "name": app.name}, "parts": template.part_html}
         programs = template.program(summary.get("variant"))
+        if app.screen:
+            programs = programs.model_copy(update={"screen": app.screen})
         shown = entries[-self.settings.app_entries_returned :] if self.settings.app_entries_returned else []
         return {
             **self._row(app),
@@ -244,6 +257,10 @@ class AppBook:
             "program": fill(programs.screen, **parts),
             "widget_program": fill(programs.widget, **parts) if app.widget else None,
             "data": {"entries": [{k: v.isoformat() if isinstance(v, date) else v for k, v in e.items()} for e in shown], "ignored_lines": ignored, "summary": summary},
+            "reminder": reminder_of(template, app, ctx),
+            "words": ctx.words,
+            "tools": self.declared(app),
+            "grants": [g.model_dump() for g in app.grants],
         }
 
     def append(self, app_id: str, values: dict[str, Any]) -> dict[str, Any]:
@@ -254,12 +271,81 @@ class AppBook:
             raise AppError("a live app has no entries: it reads its data by itself. Refresh it instead (POST /apps/{id}/refresh)", 409)
         if app.state == "paused":
             raise AppError("that app is paused", 409)
+        if values.get("undo") is True:
+            self._undo(app, template)
+            return self.get(app_id)
         ctx = self._context(app, template)
         entries, _ = self._entries(app, template)
         made = VIEWS[template.view].entries(values, app.params, entries, ctx)
         header = f"# {app.name}\n\n{ctx.words['note_intro']}\n\n"
         self._append(self._note_path(app.note), [render(e, template.entry, ctx.max_text) for e in made], header)
         return self.get(app_id)
+
+    def _undo(self, app: Instance, template: AppTemplate) -> None:
+        """Takes the note's last entry line out, as the undo beside the latest entry asks. Every other line stays as it was."""
+        path = self._note_path(app.note)
+        text = self._read(path)
+        lines = text.splitlines(keepends=True)
+        if template.entry is None:
+            raise AppError("a live app has no entries to undo", 409)
+        for i in range(len(lines) - 1, -1, -1):
+            if parse(lines[i], template.entry, 1)[0]:
+                path.write_text("".join(lines[:i] + lines[i + 1 :]), encoding="utf-8")
+                return
+        raise AppError("there is nothing to undo", 409)
+
+    # --- what the app may do: its tools and the person's grants ----------------------------------------------
+
+    def declared(self, app: Instance) -> list[str]:
+        """The tools an app's parts use beyond its own data: the template's and the ones its own screen declares."""
+        template = self.templates.get(app.template)
+        return list(dict.fromkeys([*(template.tools if template else []), *app.tools]))
+
+    def caller(self, app_id: str, own: list[str]) -> AppCaller:
+        """The app as a caller of tools: its own data ([own]) is granted to it, the rest is what the person said."""
+        app = self._instance(app_id)
+        grants = [Grant(tool=t, permission=Permission.ALLOW) for t in own] + [g for g in app.grants if g.tool not in own]
+        return AppCaller(id=app.id, tools=[*own, *self.declared(app)], grants=grants)
+
+    def grant(self, app_id: str, tool: str, permission: str | None) -> dict[str, Any]:
+        """Remembers the person's answer for one tool of an app; None forgets it, so the next call asks again."""
+        app = self._instance(app_id)
+        kept = [g for g in app.grants if g.tool != tool]
+        if permission is not None:
+            if tool not in self.declared(app):
+                raise AppError(f"the app does not use {tool}", 400)
+            kept.append(Grant(tool=tool, permission=Permission(permission)))
+        self._save(app.model_copy(update={"grants": kept}))
+        return self.get(app_id)
+
+    def set_screen(self, app_id: str, screen: str | None, tools: list[str] | None = None) -> dict[str, Any]:
+        """Gives an app a screen of its own, written for this person, or takes it back to the template's (None)."""
+        app = self._instance(app_id)
+        previous = app
+        self._save(app.model_copy(update={"screen": screen, "tools": list(dict.fromkeys(tools or []))}))
+        try:
+            return self.get(app_id)
+        except AppError:
+            self._save(previous)  # a screen that names a figure the template does not have is not kept
+            raise
+
+    def set_reminder(self, app_id: str, given: dict[str, Any]) -> dict[str, Any]:
+        """Turns the reminder on or off or moves it, by the template's reminder params."""
+        app = self._instance(app_id)
+        template = self.template(app.template)
+        r = template.reminder
+        if r is None:
+            raise AppError("this app has no reminder")
+        change: dict[str, Any] = {}
+        if "on" in given and given["on"] is not None:
+            change[r.switch] = "on" if given["on"] else "off"
+        for key in ("at", "start", "end", "every"):
+            name = getattr(r, key)
+            if name and given.get(key) is not None:
+                change[name] = given[key]
+        if not change:
+            raise AppError("say on, or a time to move it to")
+        return self.update(app_id, change, strict=True)
 
     def update(self, app_id: str, params: dict[str, Any] | None, strict: bool = False) -> dict[str, Any]:
         """Changes some params of an app (a goal, a unit), checked as when it is made. What is not named stays.
@@ -450,6 +536,40 @@ class AppBook:
         self.settings.apps_dir.mkdir(parents=True, exist_ok=True)
         self._declined_file().write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n")
         return offer
+
+
+def reminder_times(start: str, end: str, every: float) -> list[str]:
+    """The times of the day a reminder goes off every [every] hours from [start] to [end], both included when they fall on the step."""
+    def minutes(t: str) -> int:
+        h, m = t.split(":")
+        return int(h) * 60 + int(m)
+
+    first, last, step = minutes(start), minutes(end), max(int(round(every * 60)), 15)
+    if last < first:
+        last += 24 * 60
+    return [f"{(t // 60) % 24:02d}:{t % 60:02d}" for t in range(first, last + 1, step)]
+
+
+def reminder_of(template: AppTemplate, app: Instance, ctx: Context) -> dict[str, Any] | None:
+    """When the phone should remind the person, worked out from the app's params, with the words of the notification.
+    The phone keeps the schedule and asks for nothing: changing it is changing these params (POST /apps/{id}/params)."""
+    r = template.reminder
+    if r is None:
+        return None
+    p = app.params
+    times = [str(p[r.at])] if r.at else reminder_times(str(p[r.start]), str(p[r.end]), float(p[r.every]))
+    return {
+        "on": p.get(r.switch) == "on",
+        "times": times,
+        "days": sorted(due_days(p.get(r.days))) if r.days else list(range(1, 8)),
+        "title": ctx.words["remind_title"].format(name=app.name),
+        "text": ctx.words["remind_text"].format(name=app.name),
+        "params": {k: v for k, v in {"switch": r.switch, "every": r.every, "start": r.start, "end": r.end, "at": r.at}.items() if v},
+        "every": p.get(r.every) if r.every else None,
+        "start": p.get(r.start) if r.start else None,
+        "end": p.get(r.end) if r.end else None,
+        "at": p.get(r.at) if r.at else None,
+    }
 
 
 def moment(value: Any) -> datetime | None:

@@ -38,12 +38,7 @@ export const descriptions: { [K in Exclude<Piece["type"], "card" | "group" | "de
   days: "Days with how many slots are free; selected can be a $variable",
   slots: "Time slots, some already taken; selected can be a $variable",
   map: "A named map with pins placed in percent from the top left",
-  timer: "A timer that runs on the phone: lengths are the session lengths in seconds to pick from, selected the one picked ($variable). With inhale, hold, exhale and rest in seconds a circle breathes at that pace. bell rings and vibrates at the end, and the action runs when a session ends",
-  fill: "A glass, a bottle or a ring that fills to value, from 0 to 1, with label inside and sub under it. Its action runs when it is tapped",
-  presets: "A row of buttons that each add a preset amount (a 250 ml glass). A tap writes the index of the option to selected ($variable) and then runs the action, so the action reads the amount as list[$pick]",
   calendar: "A month as a grid of days. values holds one share from 0 to 1 per day of the month (1 is done), first is the weekday of day 1 from 0 (Monday) to 6, today the index of today, scores colour a day on the better-or-worse scale, off marks days that are not due",
-  faces: "Two to seven faces from worst to best, each with its label and a score from 0 to 1. selected is the index picked; give it a $variable",
+  sandbox: "A free-form part where no other piece can do it: html is a fragment of HTML, CSS and JS that runs in a sandbox, Medra's look as CSS variables and window.medra as its only bridge (docs/SANDBOX.md). tools names what it uses, from the same tools agents have (\"weather\", \"app_add\") or \"network:<host>\" for an https host it fetches directly; the person allows each one, and with none it reaches nothing outside. Scripts are always inline. layout box sits in the screen (height in dp), full takes the whole screen, background sits behind the other pieces. title says what it is for people who cannot see it",
   tags: "Short options the person can pick several of. picked holds the texts picked; give it a $variable",
-  list: "A plain list of lines, each with a title, a detail and a time. empty is what shows when there are none. With an action and undo, the first line has an undo that runs the action",
-  sets: "Logs sets of an exercise: the exercises with the weight and reps last used, picked with selected, and weight and reps the person adjusts, each a $variable. Its own button, labelled log, runs the action",
 };

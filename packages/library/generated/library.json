@@ -137,52 +137,32 @@
       "signature": "Slots(items: {label: string, taken?: boolean}[], selected?: $binding<number>)",
       "description": "Time slots, some already taken; selected can be a $variable"
     },
-    "Timer": {
-      "signature": "Timer(lengths: number[], action?: ActionExpression, label?: string, selected?: $binding<number>, inhale?: number, hold?: number, exhale?: number, rest?: number, bell?: boolean)",
-      "description": "A timer that runs on the phone: lengths are the session lengths in seconds to pick from, selected the one picked ($variable). With inhale, hold, exhale and rest in seconds a circle breathes at that pace. bell rings and vibrates at the end, and the action runs when a session ends"
-    },
-    "Fill": {
-      "signature": "Fill(value: number, label: string, action?: ActionExpression, sub?: string, vessel?: \"glass\" | \"bottle\" | \"ring\")",
-      "description": "A glass, a bottle or a ring that fills to value, from 0 to 1, with label inside and sub under it. Its action runs when it is tapped"
-    },
-    "Presets": {
-      "signature": "Presets(options: {label: string, value: number}[], action?: ActionExpression, selected?: $binding<number>)",
-      "description": "A row of buttons that each add a preset amount (a 250 ml glass). A tap writes the index of the option to selected ($variable) and then runs the action, so the action reads the amount as list[$pick]"
-    },
     "Calendar": {
       "signature": "Calendar(values: number[], first: number, label?: string, weekdays?: string[], today?: number, scores?: number[], off?: number[])",
       "description": "A month as a grid of days. values holds one share from 0 to 1 per day of the month (1 is done), first is the weekday of day 1 from 0 (Monday) to 6, today the index of today, scores colour a day on the better-or-worse scale, off marks days that are not due"
-    },
-    "Faces": {
-      "signature": "Faces(options: {label: string, score: number}[], selected?: $binding<number>)",
-      "description": "Two to seven faces from worst to best, each with its label and a score from 0 to 1. selected is the index picked; give it a $variable"
     },
     "Tags": {
       "signature": "Tags(options: string[], picked?: $binding<string[]>)",
       "description": "Short options the person can pick several of. picked holds the texts picked; give it a $variable"
     },
-    "List": {
-      "signature": "List(items: {title: string, text?: string, meta?: string, icon?: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\" | \"droplet\" | \"wind\" | \"smile\" | \"dumbbell\" | \"flame\" | \"glass-water\"}[], action?: ActionExpression, empty?: string, undo?: string)",
-      "description": "A plain list of lines, each with a title, a detail and a time. empty is what shows when there are none. With an action and undo, the first line has an undo that runs the action"
-    },
-    "Sets": {
-      "signature": "Sets(exercises: {name: string, weight: number, reps: number, last?: string}[], action?: ActionExpression, unit?: string, selected?: $binding<number>, weight?: $binding<number>, reps?: $binding<number>, log?: string)",
-      "description": "Logs sets of an exercise: the exercises with the weight and reps last used, picked with selected, and weight and reps the person adjusts, each a $variable. Its own button, labelled log, runs the action"
+    "Sandbox": {
+      "signature": "Sandbox(html: string, title?: string, height?: number, layout?: \"box\" | \"full\" | \"background\", tools?: string[])",
+      "description": "A free-form part where no other piece can do it: html is a fragment of HTML, CSS and JS that runs in a sandbox, Medra's look as CSS variables and window.medra as its only bridge (docs/SANDBOX.md). tools names what it uses, from the same tools agents have (\"weather\", \"app_add\") or \"network:<host>\" for an https host it fetches directly; the person allows each one, and with none it reaches nothing outside. Scripts are always inline. layout box sits in the screen (height in dp), full takes the whole screen, background sits behind the other pieces. title says what it is for people who cannot see it"
     },
     "Card": {
-      "signature": "Card(children: (Text | Heading | Stat | Badge | Button | Progress | Row | Callout | Choice | Chat | Hero | Timeline | Bars | Note | Table | Line | Tabs | Carousel | Checklist | Compare | Form | Ask | Chips | Profile | Route | Photo | Meter | Metric | Search | Threads | Ring | Scale | Days | Slots | Timer | Fill | Presets | Calendar | Faces | Tags | List | Sets | Group | Detail)[], title?: string, app?: \"whatsapp\" | \"gmail\" | \"calendar\" | \"maps\" | \"moodle\" | \"telegram\")",
+      "signature": "Card(children: (Text | Heading | Stat | Badge | Button | Progress | Row | Callout | Choice | Chat | Hero | Timeline | Bars | Note | Table | Line | Tabs | Carousel | Checklist | Compare | Form | Ask | Chips | Profile | Route | Photo | Meter | Metric | Search | Threads | Ring | Scale | Days | Slots | Calendar | Tags | Sandbox | Group | Detail)[], title?: string, app?: \"whatsapp\" | \"gmail\" | \"calendar\" | \"maps\" | \"moodle\" | \"telegram\")",
       "description": "A titled container; the app it comes from can be shown in its corner"
     },
     "Group": {
-      "signature": "Group(children: (Text | Heading | Stat | Badge | Button | Progress | Row | Callout | Choice | Chat | Hero | Timeline | Bars | Note | Table | Line | Tabs | Carousel | Checklist | Compare | Form | Ask | Chips | Profile | Route | Photo | Meter | Metric | Search | Threads | Ring | Scale | Days | Slots | Timer | Fill | Presets | Calendar | Faces | Tags | List | Sets)[], layout?: \"column\" | \"row\")",
+      "signature": "Group(children: (Text | Heading | Stat | Badge | Button | Progress | Row | Callout | Choice | Chat | Hero | Timeline | Bars | Note | Table | Line | Tabs | Carousel | Checklist | Compare | Form | Ask | Chips | Profile | Route | Photo | Meter | Metric | Search | Threads | Ring | Scale | Days | Slots | Calendar | Tags | Sandbox)[], layout?: \"column\" | \"row\")",
       "description": "Puts pieces side by side or one under another"
     },
     "Detail": {
-      "signature": "Detail(children: (Text | Heading | Stat | Badge | Button | Progress | Row | Callout | Choice | Chat | Hero | Timeline | Bars | Note | Table | Line | Tabs | Carousel | Checklist | Compare | Form | Ask | Chips | Profile | Route | Photo | Meter | Metric | Search | Threads | Ring | Scale | Days | Slots | Timer | Fill | Presets | Calendar | Faces | Tags | List | Sets | Group)[], selected?: $binding<number>)",
+      "signature": "Detail(children: (Text | Heading | Stat | Badge | Button | Progress | Row | Callout | Choice | Chat | Hero | Timeline | Bars | Note | Table | Line | Tabs | Carousel | Checklist | Compare | Form | Ask | Chips | Profile | Route | Photo | Meter | Metric | Search | Threads | Ring | Scale | Days | Slots | Calendar | Tags | Sandbox | Group)[], selected?: $binding<number>)",
       "description": "Shows only the child at the index in selected, and none while selected is empty. Give selected the same $variable as the Carousel, Tabs or Chips the person picks from, and tapping an option swaps what shows with no new message. Write the children in the order of the options"
     },
     "Reply": {
-      "signature": "Reply(children: (Text | Heading | Stat | Badge | Button | Progress | Row | Callout | Choice | Chat | Hero | Timeline | Bars | Note | Table | Line | Tabs | Carousel | Checklist | Compare | Form | Ask | Chips | Profile | Route | Photo | Meter | Metric | Search | Threads | Ring | Scale | Days | Slots | Timer | Fill | Presets | Calendar | Faces | Tags | List | Sets | Card | Group | Detail)[])",
+      "signature": "Reply(children: (Text | Heading | Stat | Badge | Button | Progress | Row | Callout | Choice | Chat | Hero | Timeline | Bars | Note | Table | Line | Tabs | Carousel | Checklist | Compare | Form | Ask | Chips | Profile | Route | Photo | Meter | Metric | Search | Threads | Ring | Scale | Days | Slots | Calendar | Tags | Sandbox | Card | Group | Detail)[])",
       "description": "The whole answer: plain texts and screens one after another, with no frame"
     }
   },
@@ -292,29 +272,14 @@
       "Slots": {
         "$ref": "#/$defs/Slots"
       },
-      "Timer": {
-        "$ref": "#/$defs/Timer"
-      },
-      "Fill": {
-        "$ref": "#/$defs/Fill"
-      },
-      "Presets": {
-        "$ref": "#/$defs/Presets"
-      },
       "Calendar": {
         "$ref": "#/$defs/Calendar"
-      },
-      "Faces": {
-        "$ref": "#/$defs/Faces"
       },
       "Tags": {
         "$ref": "#/$defs/Tags"
       },
-      "List": {
-        "$ref": "#/$defs/List"
-      },
-      "Sets": {
-        "$ref": "#/$defs/Sets"
+      "Sandbox": {
+        "$ref": "#/$defs/Sandbox"
       },
       "Card": {
         "$ref": "#/$defs/Card"
@@ -364,14 +329,9 @@
       "Scale",
       "Days",
       "Slots",
-      "Timer",
-      "Fill",
-      "Presets",
       "Calendar",
-      "Faces",
       "Tags",
-      "List",
-      "Sets",
+      "Sandbox",
       "Card",
       "Group",
       "Detail",
@@ -2217,132 +2177,6 @@
         "additionalProperties": false,
         "description": "Time slots, some already taken; selected can be a $variable"
       },
-      "Timer": {
-        "type": "object",
-        "properties": {
-          "lengths": {
-            "minItems": 1,
-            "maxItems": 8,
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          },
-          "action": {
-            "$ref": "#/$defs/ActionExpression"
-          },
-          "label": {
-            "type": "string"
-          },
-          "selected": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          },
-          "inhale": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 60
-          },
-          "hold": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 60
-          },
-          "exhale": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 60
-          },
-          "rest": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 60
-          },
-          "bell": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "lengths"
-        ],
-        "additionalProperties": false,
-        "description": "A timer that runs on the phone: lengths are the session lengths in seconds to pick from, selected the one picked ($variable). With inhale, hold, exhale and rest in seconds a circle breathes at that pace. bell rings and vibrates at the end, and the action runs when a session ends"
-      },
-      "Fill": {
-        "type": "object",
-        "properties": {
-          "value": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 1
-          },
-          "label": {
-            "type": "string"
-          },
-          "action": {
-            "$ref": "#/$defs/ActionExpression"
-          },
-          "sub": {
-            "type": "string"
-          },
-          "vessel": {
-            "type": "string",
-            "enum": [
-              "glass",
-              "bottle",
-              "ring"
-            ]
-          }
-        },
-        "required": [
-          "value",
-          "label"
-        ],
-        "additionalProperties": false,
-        "description": "A glass, a bottle or a ring that fills to value, from 0 to 1, with label inside and sub under it. Its action runs when it is tapped"
-      },
-      "Presets": {
-        "type": "object",
-        "properties": {
-          "options": {
-            "minItems": 1,
-            "maxItems": 6,
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "label": {
-                  "type": "string"
-                },
-                "value": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "label",
-                "value"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "action": {
-            "$ref": "#/$defs/ActionExpression"
-          },
-          "selected": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": [
-          "options"
-        ],
-        "additionalProperties": false,
-        "description": "A row of buttons that each add a preset amount (a 250 ml glass). A tap writes the index of the option to selected ($variable) and then runs the action, so the action reads the amount as list[$pick]"
-      },
       "Calendar": {
         "type": "object",
         "properties": {
@@ -2401,44 +2235,6 @@
         "additionalProperties": false,
         "description": "A month as a grid of days. values holds one share from 0 to 1 per day of the month (1 is done), first is the weekday of day 1 from 0 (Monday) to 6, today the index of today, scores colour a day on the better-or-worse scale, off marks days that are not due"
       },
-      "Faces": {
-        "type": "object",
-        "properties": {
-          "options": {
-            "minItems": 2,
-            "maxItems": 7,
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "label": {
-                  "type": "string"
-                },
-                "score": {
-                  "type": "number",
-                  "minimum": 0,
-                  "maximum": 1
-                }
-              },
-              "required": [
-                "label",
-                "score"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "selected": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": [
-          "options"
-        ],
-        "additionalProperties": false,
-        "description": "Two to seven faces from worst to best, each with its label and a score from 0 to 1. selected is the index picked; give it a $variable"
-      },
       "Tags": {
         "type": "object",
         "properties": {
@@ -2462,164 +2258,44 @@
         "additionalProperties": false,
         "description": "Short options the person can pick several of. picked holds the texts picked; give it a $variable"
       },
-      "List": {
+      "Sandbox": {
         "type": "object",
         "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "title": {
-                  "type": "string"
-                },
-                "text": {
-                  "type": "string"
-                },
-                "meta": {
-                  "type": "string"
-                },
-                "icon": {
-                  "type": "string",
-                  "enum": [
-                    "cloud-rain",
-                    "calendar-clock",
-                    "moon",
-                    "bell-ring",
-                    "repeat",
-                    "layout-grid",
-                    "user-plus",
-                    "notebook-text",
-                    "eye",
-                    "sun",
-                    "map-pin",
-                    "umbrella",
-                    "footprints",
-                    "clock",
-                    "check",
-                    "plug",
-                    "watch",
-                    "sliders",
-                    "file-text",
-                    "monitor",
-                    "lock",
-                    "pause",
-                    "play",
-                    "x",
-                    "user-minus",
-                    "undo",
-                    "smartphone",
-                    "bot",
-                    "zap",
-                    "cpu",
-                    "message-circle",
-                    "circle-help",
-                    "users",
-                    "compass",
-                    "arrow-up",
-                    "sparkles",
-                    "mic",
-                    "image",
-                    "git-branch",
-                    "list-filter",
-                    "arrow-left",
-                    "hand-fist",
-                    "plane",
-                    "graduation-cap",
-                    "search",
-                    "droplet",
-                    "wind",
-                    "smile",
-                    "dumbbell",
-                    "flame",
-                    "glass-water"
-                  ]
-                }
-              },
-              "required": [
-                "title"
-              ],
-              "additionalProperties": false
-            }
+          "html": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120000
           },
-          "action": {
-            "$ref": "#/$defs/ActionExpression"
-          },
-          "empty": {
+          "title": {
             "type": "string"
           },
-          "undo": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "items"
-        ],
-        "additionalProperties": false,
-        "description": "A plain list of lines, each with a title, a detail and a time. empty is what shows when there are none. With an action and undo, the first line has an undo that runs the action"
-      },
-      "Sets": {
-        "type": "object",
-        "properties": {
-          "exercises": {
-            "minItems": 1,
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "name": {
-                  "type": "string"
-                },
-                "weight": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "reps": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 9007199254740991
-                },
-                "last": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "name",
-                "weight",
-                "reps"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "action": {
-            "$ref": "#/$defs/ActionExpression"
-          },
-          "unit": {
-            "type": "string"
-          },
-          "selected": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          },
-          "weight": {
+          "height": {
             "type": "number",
-            "minimum": 0
+            "minimum": 40,
+            "maximum": 2000
           },
-          "reps": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+          "layout": {
+            "type": "string",
+            "enum": [
+              "box",
+              "full",
+              "background"
+            ]
           },
-          "log": {
-            "type": "string"
+          "tools": {
+            "maxItems": 16,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^(?:[a-z][a-z0-9_]{0,63}|network:(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63})$"
+            }
           }
         },
         "required": [
-          "exercises"
+          "html"
         ],
         "additionalProperties": false,
-        "description": "Logs sets of an exercise: the exercises with the weight and reps last used, picked with selected, and weight and reps the person adjusts, each a $variable. Its own button, labelled log, runs the action"
+        "description": "A free-form part where no other piece can do it: html is a fragment of HTML, CSS and JS that runs in a sandbox, Medra's look as CSS variables and window.medra as its only bridge (docs/SANDBOX.md). tools names what it uses, from the same tools agents have (\"weather\", \"app_add\") or \"network:<host>\" for an https host it fetches directly; the person allows each one, and with none it reaches nothing outside. Scripts are always inline. layout box sits in the screen (height in dp), full takes the whole screen, background sits behind the other pieces. title says what it is for people who cannot see it"
       },
       "Card": {
         "type": "object",
@@ -2731,28 +2407,13 @@
                   "$ref": "#/$defs/Slots"
                 },
                 {
-                  "$ref": "#/$defs/Timer"
-                },
-                {
-                  "$ref": "#/$defs/Fill"
-                },
-                {
-                  "$ref": "#/$defs/Presets"
-                },
-                {
                   "$ref": "#/$defs/Calendar"
-                },
-                {
-                  "$ref": "#/$defs/Faces"
                 },
                 {
                   "$ref": "#/$defs/Tags"
                 },
                 {
-                  "$ref": "#/$defs/List"
-                },
-                {
-                  "$ref": "#/$defs/Sets"
+                  "$ref": "#/$defs/Sandbox"
                 },
                 {
                   "$ref": "#/$defs/Group"
@@ -2894,28 +2555,13 @@
                   "$ref": "#/$defs/Slots"
                 },
                 {
-                  "$ref": "#/$defs/Timer"
-                },
-                {
-                  "$ref": "#/$defs/Fill"
-                },
-                {
-                  "$ref": "#/$defs/Presets"
-                },
-                {
                   "$ref": "#/$defs/Calendar"
-                },
-                {
-                  "$ref": "#/$defs/Faces"
                 },
                 {
                   "$ref": "#/$defs/Tags"
                 },
                 {
-                  "$ref": "#/$defs/List"
-                },
-                {
-                  "$ref": "#/$defs/Sets"
+                  "$ref": "#/$defs/Sandbox"
                 }
               ]
             }
@@ -3045,28 +2691,13 @@
                   "$ref": "#/$defs/Slots"
                 },
                 {
-                  "$ref": "#/$defs/Timer"
-                },
-                {
-                  "$ref": "#/$defs/Fill"
-                },
-                {
-                  "$ref": "#/$defs/Presets"
-                },
-                {
                   "$ref": "#/$defs/Calendar"
-                },
-                {
-                  "$ref": "#/$defs/Faces"
                 },
                 {
                   "$ref": "#/$defs/Tags"
                 },
                 {
-                  "$ref": "#/$defs/List"
-                },
-                {
-                  "$ref": "#/$defs/Sets"
+                  "$ref": "#/$defs/Sandbox"
                 },
                 {
                   "$ref": "#/$defs/Group"
@@ -3196,28 +2827,13 @@
                   "$ref": "#/$defs/Slots"
                 },
                 {
-                  "$ref": "#/$defs/Timer"
-                },
-                {
-                  "$ref": "#/$defs/Fill"
-                },
-                {
-                  "$ref": "#/$defs/Presets"
-                },
-                {
                   "$ref": "#/$defs/Calendar"
-                },
-                {
-                  "$ref": "#/$defs/Faces"
                 },
                 {
                   "$ref": "#/$defs/Tags"
                 },
                 {
-                  "$ref": "#/$defs/List"
-                },
-                {
-                  "$ref": "#/$defs/Sets"
+                  "$ref": "#/$defs/Sandbox"
                 },
                 {
                   "$ref": "#/$defs/Card"

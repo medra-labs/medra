@@ -1,0 +1,117 @@
+<!--
+Design brief: the glass, the heart of a water app (WaterMinder, Waterllama, Plant Nanny).
+- One big vessel, the person's own (glass or bottle), that fills to the day's goal. The water is alive: two layered
+  waves drift at different speeds, a few bubbles rise, and when a cup is added the level rises on the one curve with a
+  small splash at the surface. Reduced motion: the level changes, nothing drifts.
+- The figure sits inside the glass ("1.250 ml") and what is left sits under it ("Te faltan 750 ml"). When the goal is
+  met the water turns the scale's ok hue and the line says so, once, with no confetti.
+- The cups are the person's sizes, from params.cups (summary.cups), as tiles under the glass with a glass icon drawn to
+  their size, so a 500 ml bottle looks bigger than a 250 ml glass. A tap pours: the tile dips, the haptic ticks,
+  medra.add({value}) writes the line in the note, and the native stats below follow from the new data.
+- Colour: water is data, one hue (--data). Everything else is Medra's tones.
+Remix: change the vessel's path, the cups' look, or pour other drinks with their own hue; keep medra.add({value}).
+-->
+<style>
+  .wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 4px 0 8px; }
+  .vessel { position: relative; width: 168px; height: 228px; }
+  .vessel svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .shape { fill: var(--surface); }
+  .rim { fill: none; stroke: var(--line); stroke-width: 1.5; }
+  .water { transition: transform 900ms var(--ease); }
+  .wave1 { fill: var(--data); opacity: 0.9; animation: drift 5.5s linear infinite; }
+  .wave2 { fill: var(--data); opacity: 0.45; animation: drift 8s linear infinite reverse; }
+  .met .wave1, .met .wave2 { fill: var(--s4); }
+  @keyframes drift { from { transform: translateX(0); } to { transform: translateX(-168px); } }
+  .bubble { fill: rgba(255, 255, 255, 0.55); animation: rise 3.6s ease-in infinite; }
+  @keyframes rise { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(-150px); opacity: 0; } }
+  .read { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+  .read b { font-size: var(--t28); font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .read span { font-size: var(--t12); color: var(--fg2); }
+  .left { font-size: var(--t14); color: var(--fg2); min-height: 20px; text-align: center; }
+  .cups { display: flex; gap: 8px; width: 100%; padding: 0 2px; }
+  .cup { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px 10px; border-radius: 18px; background: var(--raised);
+    transition: transform 220ms var(--ease), background 220ms var(--ease); }
+  .cup:active, .cup.pour { transform: translateY(3px) scale(0.97); background: var(--surface); }
+  .cup svg { height: 34px; width: 28px; }
+  .cup svg path { fill: color-mix(in srgb, var(--data) 70%, transparent); }
+  .cup svg .glass { fill: none; stroke: var(--fg2); stroke-width: 1.4; }
+  .cup span { font-size: var(--t14); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .splash { animation: splash 650ms var(--ease); transform-origin: 50% 100%; }
+  @keyframes splash { 0% { transform: scaleY(1); } 30% { transform: scaleY(1.06); } 100% { transform: scaleY(1); } }
+</style>
+<div class="wrap">
+  <div class="vessel" id="vessel" role="img">
+    <svg viewBox="0 0 168 228" aria-hidden="true">
+      <defs><clipPath id="clip"><path id="clipPath"/></clipPath></defs>
+      <path class="shape" id="shape"/>
+      <g clip-path="url(#clip)">
+        <g class="water" id="water">
+          <path class="wave2" d="M0 10 Q21 0 42 10 T84 10 T126 10 T168 10 T210 10 T252 10 T294 10 T336 10 V260 H0 Z"/>
+          <path class="wave1" d="M0 12 Q21 4 42 12 T84 12 T126 12 T168 12 T210 12 T252 12 T294 12 T336 12 V260 H0 Z"/>
+          <circle class="bubble" cx="50" cy="210" r="3" style="animation-delay:0s"/>
+          <circle class="bubble" cx="96" cy="215" r="2" style="animation-delay:1.3s"/>
+          <circle class="bubble" cx="122" cy="212" r="2.5" style="animation-delay:2.4s"/>
+        </g>
+      </g>
+      <path class="rim" id="rim"/>
+    </svg>
+    <div class="read"><b id="amount">0</b><span id="of"></span></div>
+  </div>
+  <div class="left" id="left" aria-live="polite"></div>
+  <div class="cups" id="cups"></div>
+</div>
+<script>
+  const H = 228, W = 168;
+  const paths = {
+    glass: "M8 6 H160 L146 214 Q144 226 132 226 H36 Q24 226 22 214 Z",
+    bottle: "M62 2 H106 V22 Q106 30 116 36 Q150 56 150 92 V206 Q150 226 130 226 H38 Q18 226 18 206 V92 Q18 56 52 36 Q62 30 62 22 Z",
+  };
+  const $ = (id) => document.getElementById(id);
+  let shown = null;
+  function cupIcon(size, max) {
+    const h = 14 + 20 * Math.min(1, size / max);
+    const top = 34 - h;
+    return `<svg viewBox="0 0 28 34" aria-hidden="true"><path d="M5 ${top + h * 0.35} H23 L21 32 H7 Z"/><path class="glass" d="M4 ${top} H24 L21.5 33 H6.5 Z"/></svg>`;
+  }
+  function render(ctx) {
+    const s = ctx.data.summary || {};
+    const vessel = ctx.params.vessel === "bottle" ? "bottle" : "glass";
+    $("shape").setAttribute("d", paths[vessel]);
+    $("rim").setAttribute("d", paths[vessel]);
+    $("clipPath").setAttribute("d", paths[vessel]);
+    const level = Math.max(0, Math.min(1, s.progress || 0));
+    const y = H - 12 - level * (H - 16);
+    $("water").style.transform = `translateY(${y}px)`;
+    $("vessel").classList.toggle("met", level >= 1);
+    $("vessel").setAttribute("aria-label", `${s.today_text || ""} ${s.goal_sub || ""}`);
+    $("amount").textContent = s.today_text || "";
+    $("of").textContent = s.goal_sub || "";
+    $("left").textContent = s.left_text || "";
+    if (shown !== null && level > shown) {
+      $("water").classList.remove("splash"); void $("water").offsetWidth; $("water").classList.add("splash");
+    }
+    shown = level;
+    const cups = s.cups || [];
+    const max = Math.max(1, ...cups.map((c) => c.value));
+    const box = $("cups");
+    if (box.dataset.key !== JSON.stringify(cups)) {
+      box.dataset.key = JSON.stringify(cups);
+      box.innerHTML = "";
+      cups.forEach((c) => {
+        const b = document.createElement("button");
+        b.className = "cup";
+        b.setAttribute("aria-label", "+" + c.label);
+        b.innerHTML = cupIcon(c.value, max) + `<span>${c.label}</span>`;
+        b.addEventListener("click", () => {
+          b.classList.add("pour");
+          setTimeout(() => b.classList.remove("pour"), 260);
+          medra.haptic("tick");
+          medra.add({ value: c.value }).catch(() => medra.haptic("heavy"));
+        });
+        box.appendChild(b);
+      });
+    }
+  }
+  medra.ready.then(render);
+  medra.on("change", render);
+</script>

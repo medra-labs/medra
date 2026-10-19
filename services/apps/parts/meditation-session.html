@@ -1,0 +1,187 @@
+<!--
+Design brief: a session, full screen (Calm's breathing bubble, Headspace's calm motion, Insight Timer's plain timer
+and bell, Oak's breathing pacing).
+- The whole screen is the room: a slow light of two soft colours drifts behind everything (never violet, which is
+  for agents), darker in the dark theme. Nothing else moves except the breath.
+- A circle in the middle breathes at the person's pace (params inhale, hold, exhale, rest in seconds): it grows on
+  the in-breath, holds full, shrinks on the out-breath, rests small, always on a sine ease so it never jerks. The phase
+  is one word inside it ("Inspira") and the time left sits under it in tabular figures.
+- Lengths are chips (params lengths, in minutes); the last length used is picked. Start, pause and reset are two
+  round buttons; while it runs the chips fold away and the screen stays awake.
+- Phrases (params phrases) appear one by one, centred under the circle, every phrase_every seconds: each one fades
+  and rises a little into place, stays, and fades as the next comes. They are written for this person.
+- The end: a bell made with WebAudio (a struck bowl, three partials, a long decay) when ctx.sound allows it, a
+  success haptic, the word "Hecho", and medra.add({minutes}) logs the session in the note.
+- Reduced motion: no drifting light; the circle does not scale, its ring fills instead; phrases simply appear.
+Remix: other paces (box 4-4-4-4, 4-7-8), another light, a body scan's steps as phrases, a sound at each breath.
+-->
+<style>
+  html, body { height: 100%; }
+  .room { position: relative; height: 100vh; min-height: 520px; overflow: hidden; border-radius: 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 28px 20px; }
+  .light { position: absolute; inset: -30%; filter: blur(48px); opacity: 0.55; pointer-events: none; }
+  .light i { position: absolute; width: 60%; height: 60%; border-radius: 50%; }
+  .light i:nth-child(1) { left: 10%; top: 8%; background: #8cc7c0; animation: float1 26s ease-in-out infinite alternate; }
+  .light i:nth-child(2) { right: 6%; bottom: 6%; background: #a9bfe6; animation: float2 32s ease-in-out infinite alternate; }
+  .light i:nth-child(3) { left: 30%; bottom: 20%; width: 40%; height: 40%; background: #e9d3b0; animation: float1 40s ease-in-out infinite alternate-reverse; }
+  :root[data-theme="dark"] .light { opacity: 0.32; }
+  @keyframes float1 { from { transform: translate(0, 0) scale(1); } to { transform: translate(18%, 14%) scale(1.15); } }
+  @keyframes float2 { from { transform: translate(0, 0) scale(1.1); } to { transform: translate(-16%, -12%) scale(0.95); } }
+  .title { position: relative; font-size: var(--t14); color: var(--fg2); }
+  .breath { position: relative; width: 236px; height: 236px; display: flex; align-items: center; justify-content: center; }
+  .disc { position: absolute; inset: 0; border-radius: 50%; background: color-mix(in srgb, var(--raised) 70%, transparent); backdrop-filter: blur(8px); }
+  .air { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 50% 45%, color-mix(in srgb, #8cc7c0 55%, var(--raised)), color-mix(in srgb, #a9bfe6 40%, transparent)); transform: scale(0.55); }
+  .ring { position: absolute; inset: -6px; }
+  .ring circle { fill: none; stroke-width: 2.5; }
+  .ring .track { stroke: color-mix(in srgb, var(--fg) 8%, transparent); }
+  .ring .done { stroke: var(--fg); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset 400ms linear; }
+  .inside { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .phase { font-size: var(--t20); font-weight: 500; min-height: 28px; transition: opacity 400ms var(--ease); }
+  .clock { font-size: var(--t14); color: var(--fg2); font-variant-numeric: tabular-nums; }
+  .phrase { position: relative; min-height: 54px; max-width: 300px; text-align: center; font-size: var(--t16); line-height: 1.45; color: var(--fg); }
+  .phrase span { display: block; opacity: 0; transform: translateY(8px); transition: opacity 1400ms var(--ease), transform 1400ms var(--ease); }
+  .phrase span.on { opacity: 1; transform: none; }
+  .lengths { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; transition: opacity 300ms var(--ease); }
+  .lengths.gone { opacity: 0; pointer-events: none; }
+  .controls { position: relative; display: flex; gap: 14px; align-items: center; }
+  .round { width: 64px; height: 64px; border-radius: 50%; background: var(--fill); color: var(--fill-ink); display: flex; align-items: center; justify-content: center; }
+  .round.soft { width: 48px; height: 48px; background: color-mix(in srgb, var(--raised) 80%, transparent); color: var(--fg); }
+  .round svg { width: 24px; height: 24px; }
+  .round.soft svg { width: 18px; height: 18px; }
+  .hidden { visibility: hidden; }
+</style>
+<div class="room">
+  <div class="light" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="title" id="title"></div>
+  <div class="breath">
+    <div class="disc"></div>
+    <div class="air" id="air"></div>
+    <svg class="ring" viewBox="0 0 248 248" aria-hidden="true"><circle class="track" cx="124" cy="124" r="121"/><circle class="done" id="done" cx="124" cy="124" r="121"/></svg>
+    <div class="inside" aria-live="polite"><div class="phase" id="phase"></div><div class="clock" id="clock"></div></div>
+  </div>
+  <div class="phrase" id="phrase" aria-live="polite"><span id="line"></span></div>
+  <div class="lengths" id="lengths"></div>
+  <div class="controls">
+    <button class="round soft hidden" id="reset" aria-label=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+    <button class="round" id="go" aria-label=""><svg id="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+  </div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const CIRC = 2 * Math.PI * 121;
+  const PLAY = '<path d="M8 5v14l11-7z"/>', PAUSE = '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>';
+  let ctx = null, words = {}, lengths = [5], pick = 0, banked = 0, startedAt = 0, running = false, finished = false, frame = 0, audio = null;
+  let phrases = [], every = 20, phraseAt = -1;
+  const reduced = () => ctx && ctx.reducedMotion;
+
+  function pace() {
+    const p = ctx.params;
+    return [["in", +p.inhale || 0], ["hold", +p.hold || 0], ["out", +p.exhale || 0], ["rest", +p.rest || 0]].filter((x) => x[1] > 0);
+  }
+  function breathAt(t) {
+    const parts = pace();
+    const cycle = parts.reduce((a, x) => a + x[1], 0);
+    if (!cycle || !(ctx.params.inhale > 0 || ctx.params.exhale > 0)) return null;
+    let r = t % cycle;
+    for (const [name, len] of parts) {
+      if (r < len) {
+        const e = (1 - Math.cos(Math.PI * r / len)) / 2;
+        const scale = name === "in" ? 0.55 + 0.45 * e : name === "out" ? 1 - 0.45 * e : name === "hold" ? 1 : 0.55;
+        return { name, scale };
+      }
+      r -= len;
+    }
+    return null;
+  }
+  const total = () => lengths[pick] * 60;
+  const elapsed = () => Math.min(total(), banked + (running ? (performance.now() - startedAt) / 1000 : 0));
+  const clock = (s) => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+
+  function chips() {
+    const box = $("lengths");
+    box.innerHTML = "";
+    lengths.forEach((m, i) => {
+      const b = document.createElement("button");
+      b.className = "m-chip";
+      b.textContent = m + " min";
+      b.setAttribute("aria-pressed", String(i === pick));
+      b.addEventListener("click", () => { if (running || banked > 0) return; pick = i; medra.haptic("tick"); chips(); draw(); });
+      box.appendChild(b);
+    });
+  }
+  function draw() {
+    const t = elapsed();
+    const b = breathAt(t);
+    const scale = running && b && !reduced() ? b.scale : 0.55;
+    $("air").style.transform = `scale(${scale})`;
+    $("phase").textContent = finished ? words.session_done || "" : running && b ? words["breathe_" + b.name] || "" : "";
+    $("clock").textContent = clock(total() - t);
+    $("done").style.strokeDasharray = CIRC;
+    $("done").style.strokeDashoffset = CIRC * (1 - t / total());
+    const n = phrases.length ? Math.floor(t / every) % phrases.length : -1;
+    if (running && n !== phraseAt && phrases.length) {
+      phraseAt = n;
+      const line = $("line");
+      line.classList.remove("on");
+      setTimeout(() => { line.textContent = phrases[n]; requestAnimationFrame(() => line.classList.add("on")); }, reduced() ? 0 : 700);
+    }
+    $("lengths").classList.toggle("gone", running || banked > 0);
+    $("reset").classList.toggle("hidden", !(running || banked > 0 || finished));
+    $("icon").innerHTML = running ? PAUSE : PLAY;
+    $("go").setAttribute("aria-label", running ? words.pause || "Pause" : words.start || "Start");
+    $("reset").setAttribute("aria-label", words.reset || "Reset");
+  }
+  function tick() {
+    if (!running) return;
+    if (elapsed() >= total()) return finish();
+    draw();
+    frame = requestAnimationFrame(tick);
+  }
+  function bell() {
+    if (!audio || !ctx.sound) return medra.bell();
+    const now = audio.currentTime;
+    [[1, 0.5, 6], [2.76, 0.18, 3.5], [5.4, 0.08, 2]].forEach(([ratio, gain, decay]) => {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = 432 * ratio;
+      g.gain.setValueAtTime(0, now);
+      g.gain.linearRampToValueAtTime(gain, now + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + decay);
+      o.connect(g).connect(audio.destination);
+      o.start(now); o.stop(now + decay);
+    });
+  }
+  function finish() {
+    running = false; finished = true; banked = total();
+    cancelAnimationFrame(frame);
+    medra.keepAwake(false);
+    if (ctx.params.bell !== "off") bell();
+    medra.haptic("success");
+    const line = $("line"); line.classList.remove("on");
+    draw();
+    medra.add({ minutes: lengths[pick] }).catch(() => {});
+  }
+  $("go").addEventListener("click", () => {
+    if (!audio && window.AudioContext) { try { audio = new AudioContext(); } catch (e) { audio = null; } }
+    if (running) { banked = elapsed(); running = false; medra.keepAwake(false); draw(); return; }
+    if (finished) { banked = 0; finished = false; phraseAt = -1; }
+    startedAt = performance.now(); running = true; medra.keepAwake(true); medra.haptic("tick");
+    tick();
+  });
+  $("reset").addEventListener("click", () => {
+    running = false; banked = 0; finished = false; phraseAt = -1;
+    cancelAnimationFrame(frame); medra.keepAwake(false);
+    $("line").classList.remove("on"); $("line").textContent = "";
+    draw();
+  });
+  function render(next) {
+    ctx = next; words = next.words || {};
+    const s = next.data.summary || {};
+    lengths = (s.length_minutes && s.length_minutes.length ? s.length_minutes : [5]);
+    if (!running && banked === 0) pick = Math.min(lengths.length - 1, s.length_index || 0);
+    phrases = s.phrases || [];
+    every = Math.max(5, +next.params.phrase_every || 20);
+    $("title").textContent = next.app ? next.app.name : "";
+    chips(); draw();
+  }
+  medra.ready.then(render);
+  medra.on("change", (c) => { ctx = c; words = c.words || words; if (!running) render(c); });
+</script>

@@ -1,4 +1,4 @@
-"""What an agent is, and what it may do.
+"""What an agent is, and what it may do; and what an app may do, by the same rules.
 
 Tools are MCP tools and the agent's public face is an A2A Agent Card, so the standards carry what they already
 define. This module holds the thin layer that has no standard: which model an agent uses, which tools it has,
@@ -8,6 +8,7 @@ they never loosen a permission here. Everything that a person could want to chan
 
 from datetime import date
 from enum import StrEnum
+from typing import Protocol
 
 from a2a.types import AgentCapabilities, AgentCard, AgentInterface
 from mcp.types import Tool
@@ -57,6 +58,7 @@ class ToolMeta(Strict):
     effect: Effect
     connections: list[str] = Field(default_factory=list, description="Connections the tool reads or acts through.")
     undoable: bool = False
+    origin: str = Field(default="builtin", alias="source", description="Where the tool comes from: builtin for the ones this backend ships, network for a host an app reaches. Tools from a connector would join the same registry under the same grants.")
 
 
 class Autonomy(Strict):
@@ -94,6 +96,33 @@ class AgentManifest(Strict):
     ends: date | None = None
 
 
+class Caller(Protocol):
+    """Whoever calls a tool: an agent, or an app made by one. Both have a list of tools, the person's grants and an autonomy."""
+
+    tools: list[str]
+    grants: list[Grant]
+    autonomy: Autonomy
+
+
+class AppCaller(Strict):
+    """An app as a caller of tools. Its tools are the ones its screen declares, plus its own data, which is granted to it;
+    everything else asks the person first unless they granted it. Grants are kept with the app, per tool."""
+
+    id: str
+    tools: list[str] = Field(default_factory=list)
+    grants: list[Grant] = Field(default_factory=list)
+    autonomy: Autonomy = Field(default_factory=lambda: Autonomy(read=Permission.ASK, write=Permission.ASK, external=Permission.ASK))
+
+
+NETWORK = "network:"
+
+
+def network_tool(host: str) -> Tool:
+    """The direct connection to one https host, as a tool: what the person grants when an app wants to reach it."""
+    meta = {"runs": Runs.PHONE.value, "effect": Effect.EXTERNAL.value, "connections": [host], "undoable": False, "source": "network"}
+    return Tool(name=NETWORK + host, title=host, description=f"Connect to https://{host}", input_schema={"type": "object"}, meta={META_KEY: meta})
+
+
 def tool_meta(tool: Tool) -> ToolMeta | None:
     raw = (tool.meta or {}).get(META_KEY)
     return ToolMeta.model_validate(raw) if raw is not None else None
@@ -105,8 +134,8 @@ def effect_of(tool: Tool) -> Effect:
     return meta.effect if meta else Effect.EXTERNAL
 
 
-def decide(agent: AgentManifest, tool: Tool) -> Permission:
-    """The permission a call by [agent] to [tool] needs. An agent has no tool outside its list, and a grant beats autonomy."""
+def decide(agent: Caller, tool: Tool) -> Permission:
+    """The permission a call by [agent] (or an app) to [tool] needs. A caller has no tool outside its list, and a grant beats autonomy."""
     if tool.name not in agent.tools:
         return Permission.DENY
     for grant in agent.grants:

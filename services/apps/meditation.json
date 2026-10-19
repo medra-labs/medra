@@ -1,0 +1,308 @@
+{
+  "id": "meditation",
+  "name": "Meditation",
+  "icon": "wind",
+  "description": "Meditate or breathe: a session timer on the phone with a breathing circle paced in, hold and out, length chips, a bell at the end, total minutes, a streak calendar, a log of sessions and a daily reminder.",
+  "view": "meditation",
+  "title": "{what}",
+  "params": [
+    {
+      "name": "what",
+      "label": "Name",
+      "kind": "text",
+      "default": "Meditate",
+      "hint": "the app's name in the person's language: Meditar, Respirar"
+    },
+    {
+      "name": "lengths",
+      "label": "Session lengths (min)",
+      "kind": "text",
+      "default": "1, 3, 5, 10, 20",
+      "is_list": true,
+      "hint": "the session lengths in minutes to pick from, with commas, only if the person named some"
+    },
+    {
+      "name": "length",
+      "label": "First length (min)",
+      "kind": "number",
+      "default": 5,
+      "min": 0.5,
+      "max": 180,
+      "on_card": false,
+      "hint": "the length picked when the app opens the first time, only if the person said one"
+    },
+    {
+      "name": "inhale",
+      "label": "Breathe in (s)",
+      "kind": "number",
+      "default": 4,
+      "min": 0,
+      "max": 20,
+      "hint": "seconds to breathe in; 0 with exhale 0 is no breathing circle. For box breathing 4, 4, 4, 4; for 4-7-8, 4, 7, 8, 0"
+    },
+    {
+      "name": "hold",
+      "label": "Hold (s)",
+      "kind": "number",
+      "default": 0,
+      "min": 0,
+      "max": 20,
+      "hint": "seconds to hold after breathing in"
+    },
+    {
+      "name": "exhale",
+      "label": "Breathe out (s)",
+      "kind": "number",
+      "default": 6,
+      "min": 0,
+      "max": 20,
+      "hint": "seconds to breathe out"
+    },
+    {
+      "name": "rest",
+      "label": "Rest (s)",
+      "kind": "number",
+      "default": 0,
+      "min": 0,
+      "max": 20,
+      "hint": "seconds to rest after breathing out"
+    },
+    {
+      "name": "bell",
+      "label": "Bell at the end",
+      "kind": "choice",
+      "default": "on",
+      "options": [
+        "on",
+        "off"
+      ],
+      "hide_when": "on",
+      "hint": "off only if the person wants no bell"
+    },
+    {
+      "name": "goal",
+      "label": "Minutes a day",
+      "kind": "number",
+      "default": 0,
+      "min": 0,
+      "max": 600,
+      "hide_when": 0,
+      "hint": "a daily goal in minutes only if the person said one"
+    },
+    {
+      "name": "phrases",
+      "label": "Phrases",
+      "kind": "text",
+      "default": "",
+      "allow_empty": true,
+      "is_list": true,
+      "hint": "lines to show one by one during a session, written for this person in their language, about what they asked for (8 to 15 short lines, separated by semicolons); leave it out for a quiet session"
+    },
+    {
+      "name": "phrase_every",
+      "label": "A phrase every (s)",
+      "kind": "number",
+      "default": 20,
+      "min": 5,
+      "max": 300,
+      "on_card": false,
+      "hint": "seconds between two phrases"
+    },
+    {
+      "name": "remind",
+      "label": "Reminder",
+      "kind": "choice",
+      "default": "off",
+      "options": [
+        "on",
+        "off"
+      ],
+      "option_labels": {
+        "on": "a notification at a time",
+        "off": "no reminder"
+      },
+      "hide_when": "off",
+      "hint": "on only if the person asked to be reminded"
+    },
+    {
+      "name": "remind_at",
+      "label": "At",
+      "kind": "time",
+      "default": "08:00",
+      "on_card": false,
+      "hint": "the reminder's time, HH:MM, only if they said it"
+    }
+  ],
+  "reads": [
+    "Its own note"
+  ],
+  "keeps": [
+    "Stays here"
+  ],
+  "unlocks": [
+    "A full-screen session with a breathing circle",
+    "Phrases one by one, if you want them",
+    "A bell at the end",
+    "Your minutes and your streak"
+  ],
+  "entry": {
+    "line": "- {date} {time}: {minutes} min",
+    "fields": [
+      {
+        "name": "date",
+        "kind": "date"
+      },
+      {
+        "name": "time",
+        "kind": "time"
+      },
+      {
+        "name": "minutes",
+        "kind": "number"
+      }
+    ]
+  },
+  "inputs": [
+    {
+      "name": "minutes",
+      "label": "Minutes",
+      "kind": "number"
+    }
+  ],
+  "reminder": {
+    "switch": "remind",
+    "at": "remind_at"
+  },
+  "texts": {
+    "en": {
+      "note_intro": "Medra keeps this note for the app. One line per session, like `- 2026-10-18 08:10: 10 min`. Edit it by hand and the app reads it.",
+      "session_done": "Session done",
+      "today": "Today",
+      "total": "In all",
+      "streak": "Streak",
+      "best_is": "best {best}",
+      "session": "session",
+      "sessions": "sessions",
+      "day": "day",
+      "days": "days",
+      "minutes": "{m} min",
+      "hours": "{h} h",
+      "hours_minutes": "{h} h {m} min",
+      "weekdays": "M,T,W,T,F,S,S",
+      "week": "Week",
+      "month": "Month",
+      "recent": "Sessions",
+      "nothing_yet": "No sessions yet",
+      "undo": "Undo",
+      "remind_title": "A moment for {name}",
+      "remind_text": "Tap to start a session",
+      "breathe_in": "Breathe in",
+      "breathe_hold": "Hold",
+      "breathe_out": "Breathe out",
+      "breathe_rest": "Rest",
+      "start": "Start",
+      "pause": "Pause",
+      "reset": "Reset",
+      "session_title": "A session with a breathing circle"
+    },
+    "es": {
+      "note_intro": "Medra guarda esta nota para la app. Una línea por sesión, como `- 2026-10-18 08:10: 10 min`. Si la editas a mano, la app la lee.",
+      "session_done": "Sesión hecha",
+      "today": "Hoy",
+      "total": "En total",
+      "streak": "Racha",
+      "best_is": "mejor {best}",
+      "session": "sesión",
+      "sessions": "sesiones",
+      "day": "día",
+      "days": "días",
+      "minutes": "{m} min",
+      "hours": "{h} h",
+      "hours_minutes": "{h} h {m} min",
+      "weekdays": "L,M,X,J,V,S,D",
+      "week": "Semana",
+      "month": "Mes",
+      "recent": "Sesiones",
+      "nothing_yet": "Aún no hay sesiones",
+      "undo": "Deshacer",
+      "remind_title": "Un momento para {name}",
+      "remind_text": "Toca para empezar una sesión",
+      "breathe_in": "Inspira",
+      "breathe_hold": "Mantén",
+      "breathe_out": "Espira",
+      "breathe_rest": "Pausa",
+      "start": "Empezar",
+      "pause": "Pausar",
+      "reset": "Reiniciar",
+      "session_title": "Una sesión con un círculo que respira"
+    }
+  },
+  "locales": {
+    "es": {
+      "name": "Meditación",
+      "reads": [
+        "Su propia nota"
+      ],
+      "keeps": [
+        "Se queda aquí"
+      ],
+      "unlocks": [
+        "Una sesión a pantalla completa con un círculo que respira",
+        "Frases una a una, si las quieres",
+        "Una campana al terminar",
+        "Tus minutos y tu racha"
+      ],
+      "params": {
+        "what": "Nombre",
+        "lengths": "Duraciones (min)",
+        "length": "Primera duración (min)",
+        "inhale": "Inspirar (s)",
+        "hold": "Mantener (s)",
+        "exhale": "Espirar (s)",
+        "rest": "Pausa (s)",
+        "bell": "Campana al final",
+        "goal": "Minutos al día",
+        "remind": "Aviso",
+        "remind_at": "A las",
+        "phrases": "Frases",
+        "phrase_every": "Una frase cada (s)"
+      },
+      "options": {
+        "remind": {
+          "on": "un aviso a una hora",
+          "off": "sin aviso"
+        }
+      },
+      "defaults": {
+        "what": "Meditar"
+      },
+      "inputs": {
+        "minutes": "Minutos"
+      }
+    }
+  },
+  "screen": [
+    "root = Reply([session, stats, range, history, recent, log, undo])",
+    "$range = 1",
+    "session = Sandbox({{part.session}}, {{text.session_title}}, null, \"full\")",
+    "stats = Group([today, total, streak], \"row\")",
+    "today = Stat({{text.today}}, {{data.today_text}})",
+    "total = Stat({{text.total}}, {{data.total_text}}, {{data.sessions_text}})",
+    "streak = Stat({{text.streak}}, {{data.streak_text}}, {{data.best_note}})",
+    "range = Tabs([{\"label\": {{text.week}}}, {\"label\": {{text.month}}}], $range)",
+    "history = Detail([week, month], $range)",
+    "week = Bars({{data.week}}, {{app.name}}, {{data.week_labels}}, {{data.highlight}}, {{data.goal_line}}, {{data.week_max}}, \"min\")",
+    "month = Calendar({{data.month_values}}, {{data.month_first}}, {{data.month_label}}, {{data.weekdays}}, {{data.month_today}})",
+    "recent = Heading({{text.recent}}, 2)",
+    "log = Group(@Each({{data.recent}}, \"e\", Row(e.title, null, e.text, e.meta, null, null, \"wind\")))",
+    "undo = Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\")"
+  ],
+  "widget": [
+    "root = Reply([today, streak])",
+    "today = Stat({{text.today}}, {{data.today_text}}, {{data.total_text}})",
+    "streak = Stat({{text.streak}}, {{data.streak_text}})"
+  ],
+  "parts": {
+    "session": "meditation-session.html"
+  }
+}

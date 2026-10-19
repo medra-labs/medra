@@ -1,0 +1,218 @@
+{
+  "id": "workout",
+  "name": "Workout",
+  "icon": "dumbbell",
+  "description": "Strength training: log sets of each exercise with weight and reps, last time's figures already filled in, today's sets with undo, and the week's volume.",
+  "view": "workout",
+  "title": "{what}",
+  "params": [
+    {
+      "name": "what",
+      "label": "Name",
+      "kind": "text",
+      "default": "Workout",
+      "hint": "the app's name in the person's language: Gimnasio, Entreno, Pesas"
+    },
+    {
+      "name": "exercises",
+      "label": "Exercises",
+      "kind": "text",
+      "default": "",
+      "allow_empty": true,
+      "is_list": true,
+      "hint": "the exercises the person does, with commas, in their words (\"Sentadilla, Press banca, Dominadas\"); left out, five common lifts"
+    },
+    {
+      "name": "unit",
+      "label": "Unit",
+      "kind": "choice",
+      "default": "kg",
+      "options": [
+        "kg",
+        "lb"
+      ],
+      "hide_when": "kg",
+      "hint": "lb only if the person lifts in pounds"
+    },
+    {
+      "name": "step",
+      "label": "Weight step",
+      "kind": "number",
+      "default": 2.5,
+      "min": 0.25,
+      "max": 20,
+      "on_card": false,
+      "hint": "how much one tap of the weight adds, only if the person said it"
+    },
+    {
+      "name": "rest",
+      "label": "Rest (s)",
+      "kind": "number",
+      "default": 90,
+      "min": 0,
+      "max": 600,
+      "hide_when": 90,
+      "hint": "seconds of rest between sets, only if the person said it; 0 is no rest timer"
+    }
+  ],
+  "reads": [
+    "Its own note"
+  ],
+  "keeps": [
+    "Stays here"
+  ],
+  "unlocks": [
+    "Sets with last time's weight and reps",
+    "A rest timer with a bell",
+    "Today's sets",
+    "The week's volume"
+  ],
+  "entry": {
+    "line": "- {date} {time}: {exercise} · {weight} x {reps}",
+    "fields": [
+      {
+        "name": "date",
+        "kind": "date"
+      },
+      {
+        "name": "time",
+        "kind": "time"
+      },
+      {
+        "name": "exercise",
+        "kind": "text"
+      },
+      {
+        "name": "weight",
+        "kind": "number"
+      },
+      {
+        "name": "reps",
+        "kind": "number"
+      }
+    ]
+  },
+  "inputs": [
+    {
+      "name": "exercise",
+      "label": "Exercise",
+      "kind": "text"
+    },
+    {
+      "name": "weight",
+      "label": "Weight",
+      "kind": "number"
+    },
+    {
+      "name": "reps",
+      "label": "Reps",
+      "kind": "number"
+    }
+  ],
+  "numbers": {
+    "start_weight": 20,
+    "start_reps": 10
+  },
+  "texts": {
+    "en": {
+      "note_intro": "Medra keeps this note for the app. One line per set, like `- 2026-10-18 18:40: Squat · 60 x 8`. Edit it by hand and the app reads it.",
+      "log_set": "Log set",
+      "set": "{weight} × {reps}",
+      "set_one": "set",
+      "sets": "sets",
+      "volume": "Volume today",
+      "today": "Today",
+      "this_week": "This week",
+      "days_of": "{n} of {of} days",
+      "week_volume": "Volume by day",
+      "today_sets": "Today's sets",
+      "nothing_today": "No sets yet today",
+      "undo": "Undo",
+      "weekdays": "M,T,W,T,F,S,S",
+      "exercises": "Squat, Bench press, Deadlift, Overhead press, Row",
+      "last_time": "Last time:",
+      "weight": "Weight",
+      "reps": "Reps",
+      "skip": "Skip",
+      "rest": "Rest",
+      "record": "Record",
+      "sets_title": "Log a set with last time's figures"
+    },
+    "es": {
+      "note_intro": "Medra guarda esta nota para la app. Una línea por serie, como `- 2026-10-18 18:40: Sentadilla · 60 x 8`. Si la editas a mano, la app la lee.",
+      "log_set": "Anotar serie",
+      "set": "{weight} × {reps}",
+      "set_one": "serie",
+      "sets": "series",
+      "volume": "Volumen hoy",
+      "today": "Hoy",
+      "this_week": "Esta semana",
+      "days_of": "{n} de {of} días",
+      "week_volume": "Volumen por día",
+      "today_sets": "Series de hoy",
+      "nothing_today": "Aún no hay series hoy",
+      "undo": "Deshacer",
+      "weekdays": "L,M,X,J,V,S,D",
+      "exercises": "Sentadilla, Press banca, Peso muerto, Press militar, Remo",
+      "last_time": "La última vez:",
+      "weight": "Peso",
+      "reps": "Repeticiones",
+      "skip": "Saltar",
+      "rest": "Descanso",
+      "record": "Récord",
+      "sets_title": "Anota una serie con las cifras de la última vez"
+    }
+  },
+  "locales": {
+    "es": {
+      "name": "Entreno",
+      "reads": [
+        "Su propia nota"
+      ],
+      "keeps": [
+        "Se queda aquí"
+      ],
+      "unlocks": [
+        "Series con el peso y las repeticiones de la última vez",
+        "Un descanso con campana",
+        "Las series de hoy",
+        "El volumen de la semana"
+      ],
+      "params": {
+        "what": "Nombre",
+        "exercises": "Ejercicios",
+        "unit": "Unidad",
+        "step": "Salto de peso",
+        "rest": "Descanso (s)"
+      },
+      "defaults": {
+        "what": "Entreno"
+      },
+      "inputs": {
+        "exercise": "Ejercicio",
+        "weight": "Peso",
+        "reps": "Repeticiones"
+      }
+    }
+  },
+  "screen": [
+    "root = Reply([sets, stats, volume, title, today, undo])",
+    "sets = Sandbox({{part.sets}}, {{text.sets_title}}, 430)",
+    "stats = Group([volume_today, sets_today, week_days], \"row\")",
+    "volume_today = Stat({{text.volume}}, {{data.volume_text}})",
+    "sets_today = Stat({{text.today}}, {{data.sets_text}})",
+    "week_days = Stat({{text.this_week}}, {{data.days_text}})",
+    "volume = Bars({{data.week}}, {{text.week_volume}}, {{data.week_labels}}, {{data.highlight}}, null, {{data.week_max}}, {{param.unit}})",
+    "title = Heading({{text.today_sets}}, 2)",
+    "today = Group(@Each({{data.today_sets}}, \"e\", Row(e.title, null, e.text, e.meta, null, null, \"dumbbell\")))",
+    "undo = Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\")"
+  ],
+  "widget": [
+    "root = Reply([volume_today, week_days])",
+    "volume_today = Stat({{text.volume}}, {{data.volume_text}}, {{data.sets_text}})",
+    "week_days = Stat({{text.this_week}}, {{data.days_text}})"
+  ],
+  "parts": {
+    "sets": "workout-sets.html"
+  }
+}

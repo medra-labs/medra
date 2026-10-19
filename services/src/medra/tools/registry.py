@@ -47,9 +47,10 @@ def define(
     connections: list[str] | None = None,
     describe: Describe | None = None,
     refused: Refused | None = None,
+    origin: str = "builtin",
 ) -> ToolEntry:
     """A tool that runs on the backend. Its effect says what a call does, which is what its permission is decided by."""
-    meta = {"runs": Runs.BACKEND.value, "effect": effect.value, "connections": connections or [], "undoable": False}
+    meta = {"runs": Runs.BACKEND.value, "effect": effect.value, "connections": connections or [], "undoable": False, "source": origin}
     schema = {"type": "object", "properties": params, "required": required or [], "additionalProperties": False}
     return ToolEntry(Tool(name=name, title=title, description=description, input_schema=schema, meta={META_KEY: meta}), run, describe, refused)
 

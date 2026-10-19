@@ -25,7 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from medra.apps.words import natural_name, singular_of
 
 TEMPLATES = Path(__file__).parents[3] / "apps"
-PLACEHOLDER = re.compile(r"\{\{(param|data|text|app)\.(\w+)\}\}")
+PLACEHOLDER = re.compile(r"\{\{(param|data|text|app|part)\.(\w+)\}\}")
 PIECE = re.compile(r"\{(\w+)\}")
 
 
@@ -46,8 +46,8 @@ class Param(Strict):
 
     name: str = Field(pattern=r"^[a-z]\w*$")
     label: str
-    kind: Literal["text", "number", "choice", "date"]
-    default: str | float = Field(description="A value. For a date, `+30` means thirty days from the day the app is made.")
+    kind: Literal["text", "number", "choice", "date", "time"]
+    default: str | float = Field(description="A value. For a date, `+30` means thirty days from the day the app is made. For a time, `HH:MM`.")
     options: list[str] = Field(default_factory=list, description="For a choice: the values it may take.")
     min: float | None = None
     max: float | None = None
@@ -75,7 +75,8 @@ class Piece(Strict):
     """One piece of an entry's line."""
 
     name: str = Field(pattern=r"^[a-z]\w*$")
-    kind: Literal["date", "number", "text", "check"]
+    kind: Literal["date", "number", "text", "check", "time"]
+    optional: bool = Field(default=False, description="For a text: the line may leave it empty (a mood with no note).")
 
 
 class Entry(Strict):
@@ -141,13 +142,33 @@ class Condition(Strict):
     scene: Literal["rain", "night", ""] = Field(default="", description="The Hero's scene. Left empty, a night gets the night scene.")
 
 
+class Reminder(Strict):
+    """Which params of an app say when to remind the person: a switch, and either every few hours between two times or one time a day."""
+
+    switch: str = Field(description="A choice param, on or off.")
+    every: str | None = Field(default=None, description="A number param: every this many hours, from `start` to `end`.")
+    start: str | None = Field(default=None, description="A time param: the first reminder of the day.")
+    end: str | None = Field(default=None, description="A time param: no reminder after it.")
+    at: str | None = Field(default=None, description="A time param: one reminder a day at this time.")
+    days: str | None = Field(default=None, description="A text param with the days it is due (1 is Monday); left out, every day.")
+
+    @model_validator(mode="after")
+    def one_way(self) -> "Reminder":
+        if (self.at is None) == (self.every is None or self.start is None or self.end is None):
+            raise ValueError("a reminder is at one time, or every few hours between a start and an end")
+        return self
+
+    def params(self) -> list[str]:
+        return [p for p in (self.switch, self.every, self.start, self.end, self.at, self.days) if p]
+
+
 class AppTemplate(Strict):
     id: str = Field(pattern=r"^[a-z][a-z0-9-]*$")
     name: str
     icon: str = Field(description="One of the contract's icons.")
     description: str = Field(description="What the app is, in one line.")
     kind: Literal["note", "live"] = Field(default="note", description="note: the data is lines in a note. live: the data comes from a source read again on a schedule, and there are no entries.")
-    view: Literal["tracker", "checklist", "counter", "countdown", "weather", "live"] = Field(description="How the data becomes the figures the screen shows (apps/views.py, apps/live.py).")
+    view: Literal["tracker", "checklist", "counter", "countdown", "weather", "live", "hydration", "meditation", "mood", "workout"] = Field(description="How the data becomes the figures the screen shows (apps/views.py, apps/live.py).")
     title: str = Field(description="The app's name, with {param} placeholders: it becomes the app's title and the note's name.")
     params: list[Param]
     reads: list[str] = Field(description="What the app reads, as short chips.")
@@ -161,6 +182,11 @@ class AppTemplate(Strict):
     screen: str
     widget: str
     variants: dict[str, Programs] = Field(default_factory=dict, description="Other programs by name. The view's summary picks one with `variant`.")
+    parts: dict[str, str] = Field(default_factory=dict, description="Free-form parts by name: an HTML file in apps/parts/ that a program puts in a Sandbox as {{part.name}}.")
+    part_html: dict[str, str] = Field(default_factory=dict, exclude=True, description="The parts' HTML, read when the template is loaded.")
+    tools: list[str] = Field(default_factory=list, description="The tools its free-form parts use beyond its own data, from the one registry, or network:<host>. The person grants each.")
+    numbers: dict[str, float] = Field(default_factory=dict, description="The view's tunable figures, by name (millilitres a kilo of weight asks for, the weight a new exercise starts at).")
+    reminder: Reminder | None = Field(default=None, description="When the app may remind the person, from its params. The phone schedules it.")
 
     @field_validator("screen", "widget", mode="before")
     @classmethod
@@ -174,7 +200,7 @@ class AppTemplate(Strict):
         if self.kind == "note" and (self.entry is None or "note_intro" not in self.texts["en"]):
             raise ValueError("a note template needs an entry line and note_intro: the line after the note's title that tells a person what the note is")
         if self.kind == "note" and self.view in ("weather", "live"):
-            raise ValueError("a note template's view reads a note: tracker, checklist, counter or countdown")
+            raise ValueError("a note template's view reads a note, not a source")
         if self.view == "weather" and not self.conditions:
             raise ValueError("the weather needs its conditions")
         if self.kind == "live" and (self.entry is not None or self.inputs or self.view not in ("weather", "live")):
@@ -193,6 +219,8 @@ class AppTemplate(Strict):
                     raise ValueError(f"the program uses param.{key}, which is not a param")
                 if kind == "text" and key not in self.texts["en"]:
                     raise ValueError(f"the program uses text.{key}, which has no English words")
+                if kind == "part" and key not in self.parts:
+                    raise ValueError(f"the program uses part.{key}, which is not one of its parts")
         for lang, words in self.texts.items():
             if set(words) - set(self.texts["en"]):
                 raise ValueError(f"{lang} has words English does not")
@@ -208,6 +236,17 @@ class AppTemplate(Strict):
         for param in self.params:
             if param.singular_of is not None and param.singular_of not in names:
                 raise ValueError(f"{param.name} is the singular of a param that does not exist")
+        if self.reminder is not None:
+            kinds = {p.name: p.kind for p in self.params}
+            r = self.reminder
+            wanted = {r.switch: "choice", r.every: "number", r.start: "time", r.end: "time", r.at: "time", r.days: "text"}
+            for name, kind in wanted.items():
+                if name is not None and kinds.get(name) != kind:
+                    raise ValueError(f"the reminder names {name}, which is not a {kind} param")
+            if set(self.param(r.switch).options) != {"on", "off"}:
+                raise ValueError("the reminder's switch takes on and off")
+            if "remind_title" not in self.texts["en"] or "remind_text" not in self.texts["en"]:
+                raise ValueError("a reminder needs remind_title and remind_text")
         return self
 
     def programs(self) -> list[str]:
@@ -266,6 +305,8 @@ class AppTemplate(Strict):
 
 def load_templates(folder: Path = TEMPLATES) -> dict[str, AppTemplate]:
     found = [AppTemplate.model_validate_json(f.read_text()) for f in sorted(folder.glob("*.json"))] if folder.exists() else []
+    for t in found:
+        t.part_html = {name: (folder / "parts" / file).read_text(encoding="utf-8") for name, file in t.parts.items()}
     return {t.id: t for t in found}
 
 
@@ -290,6 +331,15 @@ def date_of(value: Any) -> date | None:
         return date.fromisoformat(str(value).strip()[:10])
     except ValueError:
         return None
+
+
+def time_of(value: Any) -> str | None:
+    """A time of day as `HH:MM` from what a person or a model writes: 9, 9:30, 21h, 9.30, 21:00h. None when it is not one."""
+    found = re.fullmatch(r"\s*(\d{1,2})(?:\s*[:.h]\s*(\d{2}))?\s*h?\s*", str(value).lower())
+    if not found:
+        return None
+    hours, minutes = int(found.group(1)), int(found.group(2) or 0)
+    return f"{hours:02d}:{minutes:02d}" if hours < 24 and minutes < 60 else None
 
 
 def bound(value: float | None) -> str:
@@ -351,6 +401,12 @@ def resolve_params(
                 if parsed is None:
                     raise AppError(f"{param.name} ({param.label}) must be a date such as 2026-12-24")
                 out[param.name] = parsed.isoformat()
+        elif param.kind == "time":
+            raw = str(param.default) if blank else str(value)
+            parsed = time_of(raw)
+            if parsed is None:
+                raise AppError(f"{param.name} ({param.label}) must be a time such as 09:00")
+            out[param.name] = parsed
         elif param.singular_of and blank:
             later.append(param)
         else:
@@ -381,9 +437,9 @@ def literal(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, allow_nan=False)
 
 
-def fill(program: str, *, params: dict[str, Any], data: dict[str, Any], words: dict[str, str], app: dict[str, str]) -> str:
+def fill(program: str, *, params: dict[str, Any], data: dict[str, Any], words: dict[str, str], app: dict[str, str], parts: dict[str, str] | None = None) -> str:
     """The program with every placeholder written as a literal. A placeholder with nothing behind it is a mistake in the template."""
-    sources = {"param": params, "data": data, "text": words, "app": app}
+    sources = {"param": params, "data": data, "text": words, "app": app, "part": parts or {}}
 
     def put(match: re.Match[str]) -> str:
         kind, key = match.groups()

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ImageUrl, Page, Piece } from "./index.ts";
+import { ImageUrl, Page, Piece, SANDBOX_MAX } from "./index.ts";
 
 describe("the pieces apps are made of", () => {
   it("parses the shared fixture, which the Android tests read too", () => {
@@ -17,11 +17,13 @@ describe("the pieces apps are made of", () => {
     expect(Piece.safeParse({ type: "calendar", values: days(30), first: 7 }).success).toBe(false);
   });
 
-  it("needs a timer length and a preset to add", () => {
-    expect(Piece.safeParse({ type: "timer", lengths: [] }).success).toBe(false);
-    expect(Piece.safeParse({ type: "timer", lengths: [0] }).success).toBe(false);
-    expect(Piece.safeParse({ type: "presets", options: [] }).success).toBe(false);
-    expect(Piece.safeParse({ type: "fill", value: 1.5, label: "x" }).success).toBe(false);
+  it("takes a sandbox part with its tools, and refuses one too big or with a tool that is not a name", () => {
+    expect(Piece.safeParse({ type: "sandbox", html: "<b>x</b>", tools: ["weather", "network:api.open-meteo.com"] }).success).toBe(true);
+    expect(Piece.safeParse({ type: "sandbox", html: "" }).success).toBe(false);
+    expect(Piece.safeParse({ type: "sandbox", html: "x".repeat(SANDBOX_MAX + 1) }).success).toBe(false);
+    expect(Piece.safeParse({ type: "sandbox", html: "x", tools: ["network:http://x.com"] }).success).toBe(false);
+    expect(Piece.safeParse({ type: "sandbox", html: "x", tools: ["Weather Tool"] }).success).toBe(false);
+    expect(Piece.safeParse({ type: "sandbox", html: "x", layout: "popup" }).success).toBe(false);
   });
 });
 

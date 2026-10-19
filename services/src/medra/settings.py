@@ -43,6 +43,7 @@ class AppWords(Strict):
 
     decimal_point: str = "."
     months: str = Field(default="Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec", description="The twelve short month names, with commas.")
+    month_names: str = Field(default="January,February,March,April,May,June,July,August,September,October,November,December", description="The twelve month names, with commas, for the title of a month.")
     short_date: str = Field(default="{month} {day}", description="A date this year. {day} and {month} are filled in.")
     long_date: str = Field(default="{month} {day}, {year}", description="A date in another year.")
     today: str = "today"
@@ -65,6 +66,7 @@ def default_app_words() -> dict[str, AppWords]:
         "es": AppWords(
             decimal_point=",",
             months="ene,feb,mar,abr,may,jun,jul,ago,sept,oct,nov,dic",
+            month_names="Enero,Febrero,Marzo,Abril,Mayo,Junio,Julio,Agosto,Septiembre,Octubre,Noviembre,Diciembre",
             short_date="{day} {month}",
             long_date="{day} {month} {year}",
             today="hoy",
@@ -167,6 +169,10 @@ class Settings(Strict):
     check_enabled: bool = Field(default=True, description="Read every screen the model writes with the library's reader and ask the model to correct the faults (up to repair_attempts times). Needs Node.")
     check_script: Path = Field(default=ROOT / "packages/library/generated/check/check.js", description="The bundled reader, built with `pnpm --filter @medra/library bundle`.")
     check_timeout_seconds: float = Field(default=10.0, gt=0, description="How long the reader may take on one screen before the answer goes out unchecked.")
+    sandbox_max_chars: int = Field(default=120_000, ge=1000, description="A free-form part (a Sandbox piece) may have this many characters of HTML, CSS and JS.")
+    sandbox_max_domains: int = Field(default=8, ge=0, description="How many https hosts a free-form part may declare. The person allows each one on the phone.")
+    sandbox_fetch_timeout_seconds: float = Field(default=10.0, gt=0, description="How long medra.fetch, a part's request through the server, may take.")
+    sandbox_fetch_max_bytes: int = Field(default=1_000_000, ge=1000, description="The most a part's request through the server may bring back.")
     repair_attempts: int = Field(default=2, ge=0, description="How many times the model is asked to correct a screen the reader found faults in.")
     keep_screens: int = Field(default=1, ge=0, description="How many of the latest screens in the history are sent in full. Older ones become a marker, so the model does not copy them.")
     history_turns: int = Field(default=20, ge=1, description="How many earlier turns are sent with a new message.")

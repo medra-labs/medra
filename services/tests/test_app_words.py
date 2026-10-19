@@ -130,7 +130,15 @@ def test_defaults_and_the_form_come_in_the_apps_language(tmp_path):
     made = b.create("tracker", {}, lang="es-ES")
     assert made["name"] == "Agua" and made["lang"] == "es" and made["template_name"] == "Seguimiento"
     assert [i["label"] for i in made["inputs"]] == ["Valor", "Día (hoy si lo dejas vacío)"]
-    assert book(tmp_path / "en").create("counter", {}, lang="en")["name"] == "Meditate"
+    assert book(tmp_path / "en").create("counter", {}, lang="en")["name"] == "Read"
+
+
+SAMPLE_ENTRY = {
+    "countdown": {"date": "2026-12-24"},
+    "meditation": {"minutes": 10, "date": "2026-10-18"},
+    "mood": {"mood": 3, "activities": ["Work"], "note": "ok", "date": "2026-10-18"},
+    "workout": {"exercise": "Squat", "weight": 60, "reps": 8, "date": "2026-10-18"},
+}
 
 
 @pytest.mark.skipif(READER is None, reason="needs Node and the bundled reader")
@@ -140,7 +148,7 @@ def test_every_variant_of_every_program_passes_the_reader(tmp_path, lang):
     for template in (t for t in b.templates.values() if t.kind == "note"):
         for params in ({}, {"goal": 3}) if template.id == "tracker" else ({},):
             made = b.create(template.id, {"what": f"{template.id} {len(params)}", **params}, widget=True, lang=lang)
-            b.append(made["id"], {"value": 1, "date": "2026-10-18", "item": "x"} if template.id != "countdown" else {"date": "2026-12-24"})
+            b.append(made["id"], SAMPLE_ENTRY.get(template.id, {"value": 1, "date": "2026-10-18", "item": "x"}))
             now = b.get(made["id"])
             for program in (now["program"], now["widget_program"]):
                 assert READER(f"```openui-lang\n{program}\n```") == [], (template.id, params, program)
@@ -282,4 +290,4 @@ async def test_an_offer_in_english_has_english_chips(tmp_path):
     provider = Scripted(call("app_offer", template="counter", params={"what": "read"}, why="You read most nights.", language="en"), "ok")
     _, events, _ = await answered(tmp_path, provider)
     card = json.loads(next(e for e in events if e.type == "offer").text)
-    assert card["title"] == "Habit: Read" and card["reads"] == ["Its own note"] and card["unlocks"][1] == "Your streak"
+    assert card["title"] == "Habit: Read" and card["reads"] == ["Its own note"] and card["unlocks"][1] == "Your streak and your best"

@@ -1,0 +1,326 @@
+{
+  "id": "hydration",
+  "name": "Water",
+  "icon": "droplet",
+  "description": "Drink water: a glass that fills to the day's goal, one-tap cups of the person's own sizes, the day's log with undo, streak, week and month, and reminders.",
+  "view": "hydration",
+  "title": "{what}",
+  "params": [
+    {
+      "name": "what",
+      "label": "Name",
+      "kind": "text",
+      "default": "Water",
+      "hint": "the app's name in the person's language: Agua, Water"
+    },
+    {
+      "name": "unit",
+      "label": "Unit",
+      "kind": "choice",
+      "default": "ml",
+      "options": [
+        "ml",
+        "oz"
+      ],
+      "option_labels": {
+        "ml": "millilitres",
+        "oz": "fluid ounces"
+      },
+      "hide_when": "ml",
+      "hint": "oz only if the person counts in ounces; leave it out otherwise"
+    },
+    {
+      "name": "cups",
+      "label": "Cups",
+      "kind": "text",
+      "default": "",
+      "allow_empty": true,
+      "is_list": true,
+      "hint": "the sizes of the person's own glasses or bottles in the unit, with commas (\"250, 500, 750\"), only if they said them; left out, 250, 330 and 500 ml"
+    },
+    {
+      "name": "vessel",
+      "label": "Shown as",
+      "kind": "choice",
+      "default": "glass",
+      "options": [
+        "glass",
+        "bottle"
+      ],
+      "option_labels": {
+        "glass": "a glass",
+        "bottle": "a bottle"
+      },
+      "hide_when": "glass",
+      "hint": "bottle only if the person drinks from a bottle"
+    },
+    {
+      "name": "goal",
+      "label": "Goal a day",
+      "kind": "number",
+      "default": 0,
+      "min": 0,
+      "max": 10000,
+      "hide_when": 0,
+      "hint": "a daily goal in the unit only if the person said one; leave it out and it is worked out from their weight and activity, or 2,000 ml"
+    },
+    {
+      "name": "weight",
+      "label": "Weight (kg)",
+      "kind": "number",
+      "default": 0,
+      "min": 0,
+      "max": 400,
+      "hide_when": 0,
+      "hint": "the person's weight in kilos only if they said it; never ask for it"
+    },
+    {
+      "name": "activity",
+      "label": "Activity",
+      "kind": "choice",
+      "default": "moderate",
+      "options": [
+        "low",
+        "moderate",
+        "high"
+      ],
+      "option_labels": {
+        "low": "little exercise",
+        "moderate": "some exercise",
+        "high": "exercise most days or a hot climate"
+      },
+      "hide_when": "moderate",
+      "hint": "only if the person said how active they are"
+    },
+    {
+      "name": "remind",
+      "label": "Reminders",
+      "kind": "choice",
+      "default": "on",
+      "options": [
+        "on",
+        "off"
+      ],
+      "option_labels": {
+        "on": "a notification every few hours",
+        "off": "no reminders"
+      },
+      "hide_when": "on",
+      "hint": "off only if the person does not want reminders"
+    },
+    {
+      "name": "remind_every",
+      "label": "Every (hours)",
+      "kind": "number",
+      "default": 2,
+      "min": 0.5,
+      "max": 12,
+      "on_card": false,
+      "hint": "hours between reminders, only if the person said it"
+    },
+    {
+      "name": "remind_from",
+      "label": "From",
+      "kind": "time",
+      "default": "09:00",
+      "on_card": false,
+      "hint": "the first reminder of the day, HH:MM, only if they said it"
+    },
+    {
+      "name": "remind_to",
+      "label": "Until",
+      "kind": "time",
+      "default": "21:00",
+      "on_card": false,
+      "hint": "no reminder after this time, HH:MM, only if they said it"
+    }
+  ],
+  "reads": [
+    "Its own note"
+  ],
+  "keeps": [
+    "Stays here"
+  ],
+  "unlocks": [
+    "A glass that fills to your goal",
+    "Your cups in one tap",
+    "Streak, week and month",
+    "A reminder every few hours"
+  ],
+  "entry": {
+    "line": "- {date} {time}: {value}",
+    "fields": [
+      {
+        "name": "date",
+        "kind": "date"
+      },
+      {
+        "name": "time",
+        "kind": "time"
+      },
+      {
+        "name": "value",
+        "kind": "number"
+      }
+    ]
+  },
+  "inputs": [
+    {
+      "name": "value",
+      "label": "Amount",
+      "kind": "number"
+    }
+  ],
+  "numbers": {
+    "ml_per_kg": 33,
+    "default_goal_ml": 2000,
+    "extra_low_ml": 0,
+    "extra_moderate_ml": 350,
+    "extra_high_ml": 700,
+    "ml_per_oz": 29.5735,
+    "round_ml": 50,
+    "round_oz": 2
+  },
+  "reminder": {
+    "switch": "remind",
+    "every": "remind_every",
+    "start": "remind_from",
+    "end": "remind_to"
+  },
+  "texts": {
+    "en": {
+      "note_intro": "Medra keeps this note for the app. One line per drink, like `- 2026-10-18 11:20: 330`. Edit it by hand and the app reads it.",
+      "of_goal": "of {goal}",
+      "left_to_go": "{left} to go",
+      "goal_met": "Goal met for today",
+      "goal": "Goal",
+      "goal_named": "the one you set",
+      "goal_weight": "from your weight",
+      "goal_default": "a common daily amount",
+      "streak": "Streak",
+      "best_is": "best {best}",
+      "average": "Average",
+      "a_day": "a day",
+      "day": "day",
+      "days": "days",
+      "week": "Week",
+      "month": "Month",
+      "weekdays": "M,T,W,T,F,S,S",
+      "today": "Today",
+      "nothing_today": "Nothing yet today",
+      "undo": "Undo",
+      "cups_ml": "250, 330, 500",
+      "cups_oz": "8, 12, 16",
+      "remind_title": "Time for some water",
+      "remind_text": "Tap to log a glass in {name}",
+      "glass_title": "The day's water, and your cups to add one"
+    },
+    "es": {
+      "note_intro": "Medra guarda esta nota para la app. Una línea por bebida, como `- 2026-10-18 11:20: 330`. Si la editas a mano, la app la lee.",
+      "of_goal": "de {goal}",
+      "left_to_go": "Te faltan {left}",
+      "goal_met": "Meta de hoy cumplida",
+      "goal": "Meta",
+      "goal_named": "la que pusiste",
+      "goal_weight": "según tu peso",
+      "goal_default": "una cantidad habitual",
+      "streak": "Racha",
+      "best_is": "mejor {best}",
+      "average": "Media",
+      "a_day": "al día",
+      "day": "día",
+      "days": "días",
+      "week": "Semana",
+      "month": "Mes",
+      "weekdays": "L,M,X,J,V,S,D",
+      "today": "Hoy",
+      "nothing_today": "Aún nada hoy",
+      "undo": "Deshacer",
+      "cups_ml": "250, 330, 500",
+      "cups_oz": "8, 12, 16",
+      "remind_title": "Hora de beber agua",
+      "remind_text": "Toca para anotar un vaso en {name}",
+      "glass_title": "El agua del día, y tus vasos para añadir uno"
+    }
+  },
+  "locales": {
+    "es": {
+      "name": "Agua",
+      "reads": [
+        "Su propia nota"
+      ],
+      "keeps": [
+        "Se queda aquí"
+      ],
+      "unlocks": [
+        "Un vaso que se llena hasta tu meta",
+        "Tus vasos en un toque",
+        "Racha, semana y mes",
+        "Un aviso cada pocas horas"
+      ],
+      "params": {
+        "what": "Nombre",
+        "unit": "Unidad",
+        "cups": "Vasos",
+        "vessel": "Se ve como",
+        "goal": "Meta al día",
+        "weight": "Peso (kg)",
+        "activity": "Actividad",
+        "remind": "Avisos",
+        "remind_every": "Cada (horas)",
+        "remind_from": "Desde",
+        "remind_to": "Hasta"
+      },
+      "options": {
+        "unit": {
+          "ml": "mililitros",
+          "oz": "onzas"
+        },
+        "vessel": {
+          "glass": "un vaso",
+          "bottle": "una botella"
+        },
+        "activity": {
+          "low": "poco ejercicio",
+          "moderate": "algo de ejercicio",
+          "high": "ejercicio casi a diario o calor"
+        },
+        "remind": {
+          "on": "un aviso cada pocas horas",
+          "off": "sin avisos"
+        }
+      },
+      "defaults": {
+        "what": "Agua"
+      },
+      "inputs": {
+        "value": "Cantidad"
+      }
+    }
+  },
+  "screen": [
+    "root = Reply([glass, stats, range, history, today, log, undo])",
+    "$range = 0",
+    "glass = Sandbox({{part.glass}}, {{text.glass_title}}, 400)",
+    "stats = Group([streak, avg, goal], \"row\")",
+    "streak = Stat({{text.streak}}, {{data.streak_text}}, {{data.best_note}})",
+    "avg = Stat({{text.average}}, {{data.avg_text}}, {{text.a_day}})",
+    "goal = Stat({{text.goal}}, {{data.goal_text}}, {{data.goal_note}})",
+    "range = Tabs([{\"label\": {{text.week}}}, {\"label\": {{text.month}}}], $range)",
+    "history = Detail([week, month], $range)",
+    "week = Bars({{data.week}}, {{app.name}}, {{data.week_labels}}, {{data.highlight}}, {{data.goal_line}}, {{data.week_max}}, {{param.unit}})",
+    "month = Calendar({{data.month_values}}, {{data.month_first}}, {{data.month_label}}, {{data.weekdays}}, {{data.month_today}})",
+    "today = Heading({{data.today_heading}}, 2)",
+    "log = Group(@Each({{data.today_log}}, \"e\", Row(e.title, null, e.text, e.meta, null, null, \"glass-water\")))",
+    "undo = Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\")"
+  ],
+  "widget": [
+    "root = Reply([ring, streak, add])",
+    "ring = Ring({{data.progress}}, {{data.today_text}}, {{data.goal_sub}})",
+    "streak = Stat({{text.streak}}, {{data.streak_text}})",
+    "add = Button({{data.first_cup_label}}, @ToAssistant({{data.first_cup_label}}, {\"app\": {{app.id}}, \"entry\": {\"value\": {{data.first_cup}}}}))"
+  ],
+  "parts": {
+    "glass": "hydration-glass.html"
+  }
+}

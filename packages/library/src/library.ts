@@ -40,7 +40,7 @@ const isStepIndex = (k: string, s: z.ZodType) => k === "to" && isOptional(s);
 type Built = ReturnType<typeof defineComponent>;
 const built = new Map<string, Built>();
 const leaves: string[] = [];
-const pressed = new Set(["button", "row", "timer", "fill", "presets", "list", "sets"]);
+const pressed = new Set(["button", "row"]);
 // Props that take a `$variable` and write the person's change back to it (two-way binding). The prompt prints them as
 // `$binding<type>`, and the Kotlin reader finds them there.
 const bound: Record<string, Set<string>> = {
@@ -51,11 +51,7 @@ const bound: Record<string, Set<string>> = {
   checklist: new Set(["ticked"]),
   days: new Set(["selected"]),
   slots: new Set(["selected"]),
-  timer: new Set(["selected"]),
-  presets: new Set(["selected"]),
-  faces: new Set(["selected"]),
   tags: new Set(["picked"]),
-  sets: new Set(["selected", "weight", "reps"]),
 };
 
 const options = (Piece as unknown as { def: { getter: () => { options: z.ZodObject[] } } }).def.getter().options;

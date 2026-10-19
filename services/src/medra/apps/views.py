@@ -26,6 +26,8 @@ class Context:
     words: dict[str, str]
     max_text: int
     shared: AppWords = field(default_factory=AppWords)
+    clock: str = "12:00"  # the time now, HH:MM, for entries that keep their time
+    numbers: dict[str, float] = field(default_factory=dict)  # the template's tunable figures
 
     def n(self, value: float) -> str:
         return number(value, self.shared)
@@ -115,6 +117,7 @@ def tracker_summary(entries: Entries, params: dict[str, Any], ctx: Context) -> d
         "week_max": chart_max(week, goal),
         "goal_line": goal if goal > 0 else None,
         "highlight": len(days) - 1,
+        "recent": [{"title": unit_text(e["value"], params, ctx), "meta": when(e["date"], ctx.today, ctx.shared)} for e in sorted(entries, key=lambda e: e["date"], reverse=True)[:12]],
     }
 
 

@@ -40,8 +40,8 @@ def test_an_app_is_made_listed_read_and_deleted_and_its_note_stays(tmp_path):
 def test_no_widget_unless_asked(tmp_path):
     b = book(tmp_path)
     assert b.create("counter", {})["widget_program"] is None
-    assert b.set_state("meditate", widget=True)["widget_program"]
-    assert b.set_state("meditate", widget=False)["widget_program"] is None
+    assert b.set_state("read", widget=True)["widget_program"]
+    assert b.set_state("read", widget=False)["widget_program"] is None
 
 
 def test_two_apps_about_the_same_thing_get_their_own_id_and_note(tmp_path):

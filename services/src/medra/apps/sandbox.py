@@ -1,0 +1,82 @@
+"""Checks a free-form part before it goes out: the HTML, CSS and JS a Sandbox piece carries (docs/SANDBOX.md).
+
+The real walls are on the phone: the WebView lets a request through only to an https host the part declared and the
+person allowed, the document has a strict Content-Security-Policy that lists exactly those hosts, scripts are only
+inline and nothing is evaluated from text, and `window.medra` is the only bridge. This check is the first wall, and
+it is what tells the model what to correct: a part that reaches an address it did not declare, loads a script or a
+stylesheet from outside, evaluates code, opens a window or another frame, keeps its own storage or reaches past its
+frame is refused with the reasons, as a screen with faults is.
+"""
+
+import json
+import re
+
+# Each rule is a pattern and what it means, in words the model can correct the part from.
+RULES: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"\b(?:http|wss?|ftp|file|content|intent|blob|filesystem)://(?!www\.w3\.org/)|\bjavascript:", re.I), "it names an address that is not https (http:, file:, javascript:...)"),
+    (re.compile(r"""(?:src|href|action|poster|srcset|data)\s*=\s*["']?\s*//""", re.I), "it names an address that starts with //"),
+    (re.compile(r"url\(\s*['\"]?\s*(?!data:|#|https://)[^)'\"\s]", re.I), "a url() that is not data:, # or a declared https host"),
+    (re.compile(r"@import", re.I), "it imports a stylesheet"),
+    (re.compile(r"<\s*(?:iframe|frame|frameset|object|embed|applet|base|form|portal|link|meta)\b", re.I), "it has an iframe, object, embed, base, form, link or meta tag"),
+    (re.compile(r"<\s*script\b[^>]*\bsrc\s*=", re.I), "a script loads a file; write the code inline"),
+    (re.compile(r"\b(?:WebSocket|EventSource|RTCPeerConnection|importScripts|Worker|SharedWorker)\b\s*\("), "it opens a socket or a worker; reach a declared host with fetch or medra.fetch"),
+    (re.compile(r"\beval\s*\(|\bnew\s+Function\b|\bset(?:Timeout|Interval)\s*\(\s*[\"'`]"), "it runs code from text (eval, new Function, a timer given a string)"),
+    (re.compile(r"\bnavigator\s*\.\s*(?:sendBeacon|serviceWorker|geolocation|mediaDevices|clipboard)\b"), "it reaches a browser feature the sandbox does not give (beacon, location, camera, clipboard)"),
+    (re.compile(r"\bimport\s*\(|^\s*import\s+[\w{*]", re.M), "it imports a module"),
+    (re.compile(r"\b(?:localStorage|sessionStorage|indexedDB|document\s*\.\s*cookie|caches)\b"), "it keeps its own storage; what is kept goes to the note with medra.add"),
+    (re.compile(r"\bwindow\s*\.\s*open\b|\b(?:top|parent|opener)\s*\.\s*(?:location|document|postMessage|window)\b"), "it reaches past its own frame"),
+    (re.compile(r"\b(?:window\.|document\.)?location\s*(?:\.\s*(?:href|assign|replace)\b|=(?!=))"), "it navigates away"),
+    (re.compile(r"\bMedraHost\b|__medraReceive"), "it calls the host directly; use window.medra"),
+]
+
+
+HTTPS = re.compile(r"https://([a-z0-9.-]+)", re.I)
+DOMAIN = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+TOOL = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+NETWORK = "network:"
+
+
+def hosts_of(tools: list[str]) -> list[str]:
+    """The https hosts among a part's tools: "network:api.open-meteo.com" is api.open-meteo.com."""
+    return [t[len(NETWORK) :].lower() for t in tools if t.startswith(NETWORK)]
+
+
+def sandbox_faults(html: str, limit: int, tools: list[str] | None = None, max_domains: int = 8, known: set[str] | None = None) -> list[str]:
+    """What is wrong with a part, as short reasons. Empty when it may go out. An https address is fine when its host is
+    declared among [tools] as network:<host>; a tool name must be one the registry has ([known], when given)."""
+    faults = []
+    declared = list(tools or [])
+    hosts = hosts_of(declared)
+    if len(hosts) > max_domains:
+        faults.append(f"it declares {len(hosts)} hosts and may declare {max_domains}")
+    faults += [f"{h!r} is not a host name such as api.open-meteo.com" for h in hosts if not DOMAIN.match(h)]
+    names = [t for t in declared if not t.startswith(NETWORK)]
+    faults += [f"{t!r} is not a tool name" for t in names if not TOOL.match(t)]
+    if known is not None:
+        faults += [f"there is no tool called {t}" for t in names if TOOL.match(t) and t not in known]
+    undeclared = sorted({h.lower() for h in HTTPS.findall(html)} - set(hosts))
+    if undeclared:
+        faults.append("it reaches " + ", ".join(undeclared) + ", which it does not declare in tools as network:<host>")
+    if not html.strip():
+        faults.append("the part is empty")
+    if len(html) > limit:
+        faults.append(f"the part has {len(html)} characters and may have {limit}; draw with less")
+    for pattern, reason in RULES:
+        if pattern.search(html):
+            faults.append(reason)
+    return faults
+
+
+SANDBOX_CALL = re.compile(r"\bSandbox\(\s*(\"(?:[^\"\\]|\\.)*\")")
+
+
+def program_faults(program: str, limit: int) -> list[str]:
+    """The faults of every Sandbox part written inline in an OpenUI program, each with the part's place."""
+    out = []
+    for n, match in enumerate(SANDBOX_CALL.finditer(program), start=1):
+        try:
+            html = json.loads(match.group(1))
+        except ValueError:
+            continue
+        out += [f"sandbox part {n}: {fault}" for fault in sandbox_faults(html, limit)]
+    return out

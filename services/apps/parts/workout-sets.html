@@ -1,0 +1,118 @@
+<!--
+Design brief: logging a set between two lifts, with sweaty hands (Strong's previous column, Hevy's tap-to-reuse values).
+- The exercise is picked from chips (params exercises; an exercise logged by hand joins them). Picking one fills the
+  weight and the reps with what was lifted last time, written under them ("La última vez: 60 kg × 8, ayer"), so most
+  sets are one tap.
+- Two big steppers, weight and reps, with figures in tabular numbers and buttons a thumb can hit; the weight moves
+  by params step (2.5 kg by default). Holding a button repeats it.
+- "Anotar serie" is the one solid button. It writes "- date time: Sentadilla · 60 x 8" with medra.add, ticks, and
+  starts the rest timer: a thin ring that empties over params rest seconds with the time left in the middle, a soft
+  bell at the end (as the ringer allows) and a skip. A set heavier than any before it is marked "Récord" once.
+- Reduced motion: the rest ring shows the time, without sweeping.
+Remix: supersets (two exercises in turn), RPE per set, plates to load per side, a cardio log with distance and time.
+-->
+<style>
+  .wrap { display: flex; flex-direction: column; gap: 14px; padding: 4px 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .last { font-size: var(--t12); color: var(--fg2); min-height: 16px; }
+  .steppers { display: flex; gap: 10px; }
+  .stepper { flex: 1; background: var(--surface); border-radius: var(--radius); padding: 12px 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .stepper .m-meta { font-size: var(--t12); }
+  .row { display: flex; align-items: center; gap: 6px; }
+  .row b { min-width: 84px; text-align: center; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .row button { width: 40px; height: 40px; border-radius: 50%; background: var(--raised); font-size: 22px; line-height: 40px; }
+  .log { width: 100%; padding: 15px; border-radius: 999px; background: var(--fill); color: var(--fill-ink); font-size: var(--t16); font-weight: 500; }
+  .rest { display: none; align-items: center; gap: 14px; background: var(--surface); border-radius: var(--radius); padding: 12px 16px; }
+  .rest.on { display: flex; }
+  .rest svg { width: 56px; height: 56px; transform: rotate(-90deg); }
+  .rest circle { fill: none; stroke-width: 5; }
+  .rest .t { stroke: var(--line); }
+  .rest .a { stroke: var(--fg); stroke-linecap: round; }
+  .rest .txt { flex: 1; display: flex; flex-direction: column; }
+  .rest .txt b { font-size: var(--t20); font-variant-numeric: tabular-nums; }
+  .record { font-size: var(--t12); color: var(--s4); font-weight: 600; }
+</style>
+<div class="wrap">
+  <div class="chips" id="chips"></div>
+  <div class="last" id="last"></div>
+  <div class="steppers">
+    <div class="stepper"><span class="m-meta" id="wLabel"></span><div class="row"><button id="wMinus">−</button><b id="weight">0</b><button id="wPlus">+</button></div></div>
+    <div class="stepper"><span class="m-meta" id="rLabel"></span><div class="row"><button id="rMinus">−</button><b id="reps">0</b><button id="rPlus">+</button></div></div>
+  </div>
+  <button class="log" id="log"></button>
+  <div class="rest" id="rest" aria-live="polite">
+    <svg viewBox="0 0 56 56" aria-hidden="true"><circle class="t" cx="28" cy="28" r="24"/><circle class="a" id="restArc" cx="28" cy="28" r="24"/></svg>
+    <div class="txt"><span class="m-meta" id="restLabel"></span><b id="restTime">0:00</b><span class="record" id="record"></span></div>
+    <button class="m-button soft" id="skip"></button>
+  </div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const C = 2 * Math.PI * 24;
+  let ctx = null, ex = 0, weight = 20, reps = 10, restUntil = 0, restTotal = 0, frame = 0;
+  const fmt = (n) => (Math.round(n * 100) / 100).toString();
+  const step = () => +(ctx.params.step || 2.5);
+  function draw() {
+    const s = ctx.data.summary || {}, w = ctx.words || {};
+    const list = s.exercises || [];
+    $("chips").innerHTML = "";
+    list.forEach((e, i) => {
+      const b = document.createElement("button"); b.className = "m-chip"; b.textContent = e.name;
+      b.setAttribute("aria-pressed", String(i === ex));
+      b.addEventListener("click", () => { ex = i; weight = e.weight; reps = e.reps; medra.haptic("tick"); draw(); });
+      $("chips").appendChild(b);
+    });
+    const cur = list[ex];
+    $("last").textContent = cur && cur.last ? (w.last_time || "") + " " + cur.last : "";
+    $("weight").textContent = fmt(weight) + " " + (s.unit || "");
+    $("reps").textContent = reps;
+    $("wLabel").textContent = w.weight || ""; $("rLabel").textContent = w.reps || "";
+    $("log").textContent = w.log_set || "";
+    $("skip").textContent = w.skip || "";
+    $("restLabel").textContent = w.rest || "";
+  }
+  function hold(id, fn) {
+    let t = 0, r = 0;
+    const go = () => { fn(); draw(); medra.haptic("tick"); };
+    $(id).addEventListener("pointerdown", () => { go(); t = setTimeout(() => (r = setInterval(go, 90)), 420); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((n) => $(id).addEventListener(n, () => { clearTimeout(t); clearInterval(r); }));
+  }
+  hold("wMinus", () => (weight = Math.max(0, Math.round((weight - step()) / step()) * step())));
+  hold("wPlus", () => (weight = Math.round((weight + step()) / step()) * step()));
+  hold("rMinus", () => (reps = Math.max(1, reps - 1)));
+  hold("rPlus", () => (reps = reps + 1));
+  function bell() {
+    if (!ctx.sound || !window.AudioContext) return medra.bell();
+    try {
+      const a = new AudioContext(), o = a.createOscillator(), g = a.createGain(), n = a.currentTime;
+      o.frequency.value = 880; g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(0.3, n + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, n + 1.4);
+      o.connect(g).connect(a.destination); o.start(n); o.stop(n + 1.5);
+    } catch (e) { medra.bell(); }
+  }
+  function restTick() {
+    const left = Math.max(0, restUntil - Date.now());
+    $("restTime").textContent = Math.floor(left / 60000) + ":" + String(Math.ceil(left / 1000) % 60).padStart(2, "0");
+    $("restArc").style.strokeDasharray = C; $("restArc").style.strokeDashoffset = C * (1 - left / restTotal);
+    if (left <= 0) { $("rest").classList.remove("on"); bell(); medra.haptic("success"); return; }
+    frame = requestAnimationFrame(restTick);
+  }
+  $("skip").addEventListener("click", () => { cancelAnimationFrame(frame); $("rest").classList.remove("on"); });
+  $("log").addEventListener("click", () => {
+    const s = ctx.data.summary || {}, cur = (s.exercises || [])[ex];
+    if (!cur) return;
+    const best = (s.best || {})[cur.name] || 0;
+    medra.haptic("success");
+    medra.add({ exercise: cur.name, weight: weight, reps: reps }).then(() => {
+      const rest = +(ctx.params.rest || 0);
+      $("record").textContent = weight > best && best > 0 ? (ctx.words || {}).record || "" : "";
+      if (rest > 0) { restTotal = rest * 1000; restUntil = Date.now() + restTotal; $("rest").classList.add("on"); cancelAnimationFrame(frame); restTick(); }
+    }, () => medra.haptic("heavy"));
+  });
+  medra.ready.then((c) => {
+    ctx = c; const s = c.data.summary || {};
+    ex = s.current || 0; const cur = (s.exercises || [])[ex];
+    if (cur) { weight = cur.weight; reps = cur.reps; }
+    draw();
+  });
+  medra.on("change", (c) => { ctx = c; draw(); });
+</script>

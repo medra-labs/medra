@@ -1,0 +1,229 @@
+{
+  "id": "mood",
+  "name": "Mood",
+  "icon": "smile",
+  "description": "How the day was: five faces, what the person did as chips, a short note, a month coloured by mood, a count by mood and an evening reminder.",
+  "view": "mood",
+  "title": "{what}",
+  "params": [
+    {
+      "name": "what",
+      "label": "Name",
+      "kind": "text",
+      "default": "Mood",
+      "hint": "the app's name in the person's language: Ánimo, Diario, Mood"
+    },
+    {
+      "name": "faces",
+      "label": "Faces, worst to best",
+      "kind": "text",
+      "default": "",
+      "allow_empty": true,
+      "is_list": true,
+      "hint": "two to seven words from worst to best with commas, only if the person named their own; left out, five in their language"
+    },
+    {
+      "name": "activities",
+      "label": "Activities",
+      "kind": "text",
+      "default": "",
+      "allow_empty": true,
+      "is_list": true,
+      "hint": "what the person wants to mark beside a mood, with commas (\"Trabajo, Gimnasio, Amigos, Dormí bien\"), only if they named some; left out, a few common ones"
+    },
+    {
+      "name": "remind",
+      "label": "Reminder",
+      "kind": "choice",
+      "default": "off",
+      "options": [
+        "on",
+        "off"
+      ],
+      "option_labels": {
+        "on": "a notification at a time",
+        "off": "no reminder"
+      },
+      "hide_when": "off",
+      "hint": "on only if the person asked to be reminded"
+    },
+    {
+      "name": "remind_at",
+      "label": "At",
+      "kind": "time",
+      "default": "21:30",
+      "on_card": false,
+      "hint": "the reminder's time, HH:MM, only if they said it"
+    }
+  ],
+  "reads": [
+    "Its own note"
+  ],
+  "keeps": [
+    "Stays here"
+  ],
+  "unlocks": [
+    "Five faces and what you did",
+    "A month coloured by mood",
+    "Which mood comes most",
+    "A reminder if you want one"
+  ],
+  "entry": {
+    "line": "- {date} {time}: {mood} | {activities} | {note}",
+    "fields": [
+      {
+        "name": "date",
+        "kind": "date"
+      },
+      {
+        "name": "time",
+        "kind": "time"
+      },
+      {
+        "name": "mood",
+        "kind": "text"
+      },
+      {
+        "name": "activities",
+        "kind": "text",
+        "optional": true
+      },
+      {
+        "name": "note",
+        "kind": "text",
+        "optional": true
+      }
+    ]
+  },
+  "inputs": [
+    {
+      "name": "mood",
+      "label": "Mood",
+      "kind": "text"
+    },
+    {
+      "name": "note",
+      "label": "Note",
+      "kind": "text"
+    }
+  ],
+  "reminder": {
+    "switch": "remind",
+    "at": "remind_at"
+  },
+  "texts": {
+    "en": {
+      "note_intro": "Medra keeps this note for the app. One line per entry, like `- 2026-10-18 21:30: Good | Work, Friends | A long walk`. Edit it by hand and the app reads it.",
+      "how_today": "How was your day?",
+      "note": "A note, if you want",
+      "save": "Save",
+      "today": "Today",
+      "average": "This month",
+      "streak": "Days in a row",
+      "best_is": "best {best}",
+      "day": "day",
+      "days": "days",
+      "weekdays": "M,T,W,T,F,S,S",
+      "this_month": "Moods this month",
+      "recent": "Recent",
+      "nothing_yet": "Nothing yet",
+      "undo": "Undo",
+      "logged_at": "at {time}",
+      "not_yet_today": "not yet today",
+      "faces": "Awful, Bad, Okay, Good, Great",
+      "activities": "Work, Exercise, Friends, Family, Rest, Reading, Outdoors, Slept well",
+      "remind_title": "How was your day?",
+      "remind_text": "Tap to note it in {name}",
+      "face_title": "Slide to say how your day was"
+    },
+    "es": {
+      "note_intro": "Medra guarda esta nota para la app. Una línea por registro, como `- 2026-10-18 21:30: Bien | Trabajo, Amigos | Un paseo largo`. Si la editas a mano, la app la lee.",
+      "how_today": "¿Qué tal el día?",
+      "note": "Una nota, si quieres",
+      "save": "Guardar",
+      "today": "Hoy",
+      "average": "Este mes",
+      "streak": "Días seguidos",
+      "best_is": "mejor {best}",
+      "day": "día",
+      "days": "días",
+      "weekdays": "L,M,X,J,V,S,D",
+      "this_month": "Ánimos este mes",
+      "recent": "Últimos",
+      "nothing_yet": "Aún nada",
+      "undo": "Deshacer",
+      "logged_at": "a las {time}",
+      "not_yet_today": "aún no hoy",
+      "faces": "Fatal, Mal, Normal, Bien, Genial",
+      "activities": "Trabajo, Deporte, Amigos, Familia, Descanso, Leer, Al aire libre, Dormí bien",
+      "remind_title": "¿Qué tal el día?",
+      "remind_text": "Toca para anotarlo en {name}",
+      "face_title": "Desliza para decir qué tal el día"
+    }
+  },
+  "locales": {
+    "es": {
+      "name": "Ánimo",
+      "reads": [
+        "Su propia nota"
+      ],
+      "keeps": [
+        "Se queda aquí"
+      ],
+      "unlocks": [
+        "Cinco caras y lo que hiciste",
+        "Un mes coloreado por ánimo",
+        "Qué ánimo se repite más",
+        "Un aviso si lo quieres"
+      ],
+      "params": {
+        "what": "Nombre",
+        "faces": "Caras, de peor a mejor",
+        "activities": "Actividades",
+        "remind": "Aviso",
+        "remind_at": "A las"
+      },
+      "options": {
+        "remind": {
+          "on": "un aviso a una hora",
+          "off": "sin aviso"
+        }
+      },
+      "defaults": {
+        "what": "Ánimo"
+      },
+      "inputs": {
+        "mood": "Ánimo",
+        "note": "Nota"
+      }
+    }
+  },
+  "screen": [
+    "root = Reply([how, face, acts, note, save, stats, month, counts, recent, log, undo])",
+    "$mood = null",
+    "$acts = []",
+    "$note = \"\"",
+    "how = Heading({{text.how_today}}, 2)",
+    "face = Sandbox({{part.face}}, {{text.face_title}}, 290)",
+    "acts = Tags({{data.activities}}, $acts)",
+    "note = Form([{\"kind\": \"text\", \"label\": {{text.note}}, \"value\": $note}])",
+    "save = Button({{text.save}}, @ToAssistant({{text.save}}, {\"app\": {{app.id}}, \"entry\": {\"mood\": $mood, \"activities\": $acts, \"note\": $note}}))",
+    "stats = Group([today, average, streak], \"row\")",
+    "today = Stat({{text.today}}, {{data.today_text}}, {{data.today_note}})",
+    "average = Stat({{text.average}}, {{data.average_text}})",
+    "streak = Stat({{text.streak}}, {{data.streak_text}}, {{data.best_note}})",
+    "month = Calendar({{data.month_values}}, {{data.month_first}}, {{data.month_label}}, {{data.weekdays}}, {{data.month_today}}, {{data.month_scores}})",
+    "counts = Bars({{data.counts}}, {{text.this_month}}, {{data.face_labels}}, {{data.top}}, null, {{data.count_max}}, null, {{data.face_scores}})",
+    "recent = Heading({{text.recent}}, 2)",
+    "log = Group(@Each({{data.recent}}, \"e\", Row(e.title, null, e.text, e.meta, null, null, \"smile\")))",
+    "undo = Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\")"
+  ],
+  "widget": [
+    "root = Reply([today, streak])",
+    "today = Stat({{text.today}}, {{data.today_text}}, {{data.today_note}})",
+    "streak = Stat({{text.streak}}, {{data.streak_text}})"
+  ],
+  "parts": {
+    "face": "mood-face.html"
+  }
+}

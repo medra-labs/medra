@@ -72,7 +72,7 @@ async def test_an_offer_creates_nothing_and_comes_as_one_event_just_before_done(
         "name": "Agua",
         "reads": ["Su propia nota"],
         "keeps": ["Se queda aquí"],
-        "unlocks": ["Cuánto llevas hoy, y tu meta si la pones", "Tus últimos días en barras", "Tu media"],
+        "unlocks": ["Cuánto llevas hoy, y tu meta si la pones", "Tus últimos días en barras", "Tu media", "Tus registros, con deshacer"],
         "template": "tracker",
         "params": {"what": "Agua", "unit": "L", "unit_one": "L", "goal": 2, "mode": "total"},
         "why": "Te he oído contar el agua tres veces.",

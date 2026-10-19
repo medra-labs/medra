@@ -2,16 +2,16 @@
   "id": "counter",
   "name": "Habit",
   "icon": "repeat",
-  "description": "Count how many times a day you do something, and keep the streak.",
+  "description": "A habit to do on some days of the week: tap the ring to mark it done, the streak and best streak count only the days it is due, a month of done days, and a reminder.",
   "view": "counter",
   "title": "{what}",
   "params": [
     {
       "name": "what",
-      "label": "What to count",
+      "label": "Habit",
       "kind": "text",
-      "default": "Meditate",
-      "hint": "the habit, as a short name in the person's language: Meditar, Leer, Correr"
+      "default": "Read",
+      "hint": "the habit, as a short name in the person's language: Leer, Correr, Estirar"
     },
     {
       "name": "goal",
@@ -19,8 +19,41 @@
       "kind": "number",
       "default": 1,
       "min": 1,
+      "max": 50,
       "hide_when": 1,
       "hint": "how many times make the day count, only if the person said it; leave it out for once a day"
+    },
+    {
+      "name": "days",
+      "label": "Days",
+      "kind": "text",
+      "default": "1,2,3,4,5,6,7",
+      "hint": "the days it is due as numbers from 1 (Monday) to 7 (Sunday) with commas, such as 1,3,5 for Monday, Wednesday and Friday; leave it out for every day",
+      "hide_when": "1,2,3,4,5,6,7"
+    },
+    {
+      "name": "remind",
+      "label": "Reminder",
+      "kind": "choice",
+      "default": "off",
+      "options": [
+        "on",
+        "off"
+      ],
+      "option_labels": {
+        "on": "a notification at a time",
+        "off": "no reminder"
+      },
+      "hide_when": "off",
+      "hint": "on only if the person asked to be reminded"
+    },
+    {
+      "name": "remind_at",
+      "label": "At",
+      "kind": "time",
+      "default": "20:00",
+      "on_card": false,
+      "hint": "the reminder's time, HH:MM, only if they said it"
     }
   ],
   "reads": [
@@ -30,9 +63,10 @@
     "Stays here"
   ],
   "unlocks": [
-    "Today's count against your goal",
-    "Your streak",
-    "Your last days as bars"
+    "Tap to mark it done",
+    "Your streak and your best",
+    "A month of done days",
+    "A reminder if you want one"
   ],
   "entry": {
     "line": "- {date}: +{value}",
@@ -55,24 +89,59 @@
       "default": 1
     }
   ],
+  "reminder": {
+    "switch": "remind",
+    "at": "remind_at",
+    "days": "days"
+  },
   "texts": {
     "en": {
       "note_intro": "Medra keeps this note for the app. One line per tap, like `- 2026-10-18: +1`. Edit it by hand and the app reads it.",
       "streak": "Streak",
-      "best": "Best streak",
+      "best": "Best",
+      "this_month": "This month",
       "day": "day",
       "days": "days",
       "weekdays": "M,T,W,T,F,S,S",
-      "add": "+1"
+      "add": "+1",
+      "done_today": "Done",
+      "tap_again": "Tap again to count once more",
+      "see_you": "See you tomorrow",
+      "tap_to_do": "Tap",
+      "due_today": "Due today",
+      "day_off": "A day off",
+      "recent": "Recent",
+      "nothing_yet": "Nothing yet",
+      "undo": "Undo",
+      "of_due": "of the days due",
+      "remind_title": "{name}",
+      "remind_text": "Tap to mark it done today",
+      "hold_to_do": "Hold to mark it done",
+      "ring_title": "Hold the ring to mark today done"
     },
     "es": {
       "note_intro": "Medra guarda esta nota para la app. Una línea por toque, como `- 2026-10-18: +1`. Si la editas a mano, la app la lee.",
       "streak": "Racha",
-      "best": "Mejor racha",
+      "best": "Mejor",
+      "this_month": "Este mes",
       "day": "día",
       "days": "días",
       "weekdays": "L,M,X,J,V,S,D",
-      "add": "+1"
+      "add": "+1",
+      "done_today": "Hecho",
+      "tap_again": "Toca otra vez para sumar una",
+      "see_you": "Hasta mañana",
+      "tap_to_do": "Toca",
+      "due_today": "Toca hoy",
+      "day_off": "Hoy descansas",
+      "recent": "Últimos",
+      "nothing_yet": "Aún nada",
+      "undo": "Deshacer",
+      "of_due": "de los días que tocaba",
+      "remind_title": "{name}",
+      "remind_text": "Toca para marcarlo hecho hoy",
+      "hold_to_do": "Mantén para marcarlo",
+      "ring_title": "Mantén el anillo para marcar hoy"
     }
   },
   "locales": {
@@ -85,16 +154,26 @@
         "Se queda aquí"
       ],
       "unlocks": [
-        "Las veces de hoy frente a tu meta",
-        "Tu racha",
-        "Tus últimos días en barras"
+        "Toca para marcarlo hecho",
+        "Tu racha y tu mejor racha",
+        "Un mes de días hechos",
+        "Un aviso si lo quieres"
       ],
       "params": {
-        "what": "Qué",
-        "goal": "Veces al día"
+        "what": "Hábito",
+        "goal": "Veces al día",
+        "days": "Días",
+        "remind": "Aviso",
+        "remind_at": "A las"
+      },
+      "options": {
+        "remind": {
+          "on": "un aviso a una hora",
+          "off": "sin aviso"
+        }
       },
       "defaults": {
-        "what": "Meditar"
+        "what": "Leer"
       },
       "inputs": {
         "value": "Cuántas veces"
@@ -102,19 +181,25 @@
     }
   },
   "screen": [
-    "root = Reply([top, week, log])",
-    "top = Group([ring, stats], \"row\")",
-    "ring = Ring({{data.progress}}, {{app.name}}, {{data.today_text}})",
-    "stats = Group([streak, best], \"column\")",
+    "root = Reply([ring, stats, month, week, recent, log, undo])",
+    "ring = Sandbox({{part.ring}}, {{text.ring_title}}, 330)",
+    "stats = Group([streak, best, rate], \"row\")",
     "streak = Stat({{text.streak}}, {{data.streak_text}})",
     "best = Stat({{text.best}}, {{data.best_text}})",
+    "rate = Stat({{text.this_month}}, {{data.rate_text}}, {{text.of_due}})",
+    "month = Calendar({{data.month_values}}, {{data.month_first}}, {{data.month_label}}, {{data.weekdays}}, {{data.month_today}}, null, {{data.month_off}})",
     "week = Bars({{data.week}}, {{app.name}}, {{data.week_labels}}, {{data.highlight}}, {{data.goal_line}}, {{data.week_max}})",
-    "log = Button({{text.add}}, @ToAssistant({{app.name}} + \" \" + {{text.add}}, {\"app\": {{app.id}}, \"entry\": {\"value\": 1}}))"
+    "recent = Heading({{text.recent}}, 2)",
+    "log = Group(@Each({{data.recent}}, \"e\", Row(e.title, null, e.text, e.meta, null, null, \"check\")))",
+    "undo = Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\")"
   ],
   "widget": [
     "root = Reply([ring, streak, log])",
-    "ring = Ring({{data.progress}}, {{app.name}}, {{data.today_text}})",
+    "ring = Ring({{data.progress}}, {{data.ring_label}}, {{data.ring_sub}})",
     "streak = Stat({{text.streak}}, {{data.streak_text}})",
     "log = Button({{text.add}}, @ToAssistant({{app.name}} + \" \" + {{text.add}}, {\"app\": {{app.id}}, \"entry\": {\"value\": 1}}))"
-  ]
+  ],
+  "parts": {
+    "ring": "habit-ring.html"
+  }
 }

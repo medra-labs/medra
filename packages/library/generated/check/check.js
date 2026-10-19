@@ -9412,6 +9412,8 @@ const time = string().regex(/^\d{2}:\d{2}$/);
 const to = number$1().int().nonnegative().optional();
 const image = url({ protocol: /^https$/ }).max(2048).optional();
 const find = string().min(1).max(120).optional();
+const SANDBOX_MAX = 12e4;
+const ToolName = string().regex(/^(?:[a-z][a-z0-9_]{0,63}|network:(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63})$/);
 const Piece = lazy(() => discriminatedUnion("type", [
 	object({
 		type: literal("text"),
@@ -9801,39 +9803,6 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		sub: string().optional()
 	}),
 	object({
-		type: literal("timer"),
-		id,
-		lengths: array$1(number$1().int().positive()).min(1).max(8),
-		label: string().optional(),
-		selected: number$1().int().nonnegative().optional(),
-		inhale: number$1().min(0).max(60).optional(),
-		hold: number$1().min(0).max(60).optional(),
-		exhale: number$1().min(0).max(60).optional(),
-		rest: number$1().min(0).max(60).optional(),
-		bell: boolean().optional()
-	}),
-	object({
-		type: literal("fill"),
-		id,
-		value: number$1().min(0).max(1),
-		label: string(),
-		sub: string().optional(),
-		vessel: _enum([
-			"glass",
-			"bottle",
-			"ring"
-		]).optional()
-	}),
-	object({
-		type: literal("presets"),
-		id,
-		options: array$1(object({
-			label: string(),
-			value: number$1()
-		})).min(1).max(6),
-		selected: number$1().int().nonnegative().optional()
-	}),
-	object({
 		type: literal("calendar"),
 		id,
 		values: array$1(number$1().min(0).max(1)).min(28).max(31),
@@ -9845,46 +9814,23 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		off: array$1(number$1().int().nonnegative()).optional()
 	}),
 	object({
-		type: literal("faces"),
-		id,
-		options: array$1(object({
-			label: string(),
-			score: number$1().min(0).max(1)
-		})).min(2).max(7),
-		selected: number$1().int().nonnegative().optional()
-	}),
-	object({
 		type: literal("tags"),
 		id,
 		options: array$1(string()).min(1),
 		picked: array$1(string()).optional()
 	}),
 	object({
-		type: literal("list"),
+		type: literal("sandbox"),
 		id,
-		items: array$1(object({
-			title: string(),
-			text: string().optional(),
-			meta: string().optional(),
-			icon: Icon.optional()
-		})),
-		empty: string().optional(),
-		undo: string().optional()
-	}),
-	object({
-		type: literal("sets"),
-		id,
-		exercises: array$1(object({
-			name: string(),
-			weight: number$1().min(0),
-			reps: number$1().int().nonnegative(),
-			last: string().optional()
-		})).min(1),
-		unit: string().optional(),
-		selected: number$1().int().nonnegative().optional(),
-		weight: number$1().min(0).optional(),
-		reps: number$1().int().nonnegative().optional(),
-		log: string().optional()
+		html: string().min(1).max(SANDBOX_MAX),
+		title: string().optional(),
+		height: number$1().min(40).max(2e3).optional(),
+		layout: _enum([
+			"box",
+			"full",
+			"background"
+		]).optional(),
+		tools: array$1(ToolName).max(16).optional()
 	}),
 	object({
 		type: literal("card"),
@@ -9972,14 +9918,9 @@ const descriptions = {
 	days: "Days with how many slots are free; selected can be a $variable",
 	slots: "Time slots, some already taken; selected can be a $variable",
 	map: "A named map with pins placed in percent from the top left",
-	timer: "A timer that runs on the phone: lengths are the session lengths in seconds to pick from, selected the one picked ($variable). With inhale, hold, exhale and rest in seconds a circle breathes at that pace. bell rings and vibrates at the end, and the action runs when a session ends",
-	fill: "A glass, a bottle or a ring that fills to value, from 0 to 1, with label inside and sub under it. Its action runs when it is tapped",
-	presets: "A row of buttons that each add a preset amount (a 250 ml glass). A tap writes the index of the option to selected ($variable) and then runs the action, so the action reads the amount as list[$pick]",
 	calendar: "A month as a grid of days. values holds one share from 0 to 1 per day of the month (1 is done), first is the weekday of day 1 from 0 (Monday) to 6, today the index of today, scores colour a day on the better-or-worse scale, off marks days that are not due",
-	faces: "Two to seven faces from worst to best, each with its label and a score from 0 to 1. selected is the index picked; give it a $variable",
-	tags: "Short options the person can pick several of. picked holds the texts picked; give it a $variable",
-	list: "A plain list of lines, each with a title, a detail and a time. empty is what shows when there are none. With an action and undo, the first line has an undo that runs the action",
-	sets: "Logs sets of an exercise: the exercises with the weight and reps last used, picked with selected, and weight and reps the person adjusts, each a $variable. Its own button, labelled log, runs the action"
+	sandbox: "A free-form part where no other piece can do it: html is a fragment of HTML, CSS and JS that runs in a sandbox, Medra's look as CSS variables and window.medra as its only bridge (docs/SANDBOX.md). tools names what it uses, from the same tools agents have (\"weather\", \"app_add\") or \"network:<host>\" for an https host it fetches directly; the person allows each one, and with none it reaches nothing outside. Scripts are always inline. layout box sits in the screen (height in dp), full takes the whole screen, background sits behind the other pieces. title says what it is for people who cannot see it",
+	tags: "Short options the person can pick several of. picked holds the texts picked; give it a $variable"
 };
 //#endregion
 //#region src/library.ts
@@ -10003,15 +9944,7 @@ const isOptional = (s) => def(s).type === "optional";
 const isStepIndex = (k, s) => k === "to" && isOptional(s);
 const built = /* @__PURE__ */ new Map();
 const leaves = [];
-const pressed = /* @__PURE__ */ new Set([
-	"button",
-	"row",
-	"timer",
-	"fill",
-	"presets",
-	"list",
-	"sets"
-]);
+const pressed = /* @__PURE__ */ new Set(["button", "row"]);
 const bound = {
 	choice: /* @__PURE__ */ new Set(["selected"]),
 	tabs: /* @__PURE__ */ new Set(["selected"]),
@@ -10020,15 +9953,7 @@ const bound = {
 	checklist: /* @__PURE__ */ new Set(["ticked"]),
 	days: /* @__PURE__ */ new Set(["selected"]),
 	slots: /* @__PURE__ */ new Set(["selected"]),
-	timer: /* @__PURE__ */ new Set(["selected"]),
-	presets: /* @__PURE__ */ new Set(["selected"]),
-	faces: /* @__PURE__ */ new Set(["selected"]),
-	tags: /* @__PURE__ */ new Set(["picked"]),
-	sets: /* @__PURE__ */ new Set([
-		"selected",
-		"weight",
-		"reps"
-	])
+	tags: /* @__PURE__ */ new Set(["picked"])
 };
 const options = Piece.def.getter().options;
 for (const o of options) {
@@ -10122,14 +10047,28 @@ function medraLibrary(root = "Reply") {
 const parser = createParser(medraLibrary().toJSONSchema());
 let text = "";
 for await (const chunk of process.stdin) text += chunk;
-const { meta } = parser.parse(text);
+const parsed = parser.parse(text);
+const sandboxes = [];
+const walk = (node) => {
+	if (Array.isArray(node)) return node.forEach(walk);
+	if (!node || typeof node !== "object") return;
+	const n = node;
+	if (n.type === "element" && n.typeName === "Sandbox") sandboxes.push({
+		html: n.props?.html ?? "",
+		tools: n.props?.tools ?? []
+	});
+	Object.values(n.props ?? {}).forEach(walk);
+};
+walk(parsed.root);
+const { meta } = parsed;
 console.log(JSON.stringify({
 	errors: meta.errors.map((e) => ({
 		code: e.code,
 		component: e.component,
 		message: e.message
 	})),
-	unresolved: meta.unresolved
+	unresolved: meta.unresolved,
+	sandboxes
 }));
 //#endregion
 export {};

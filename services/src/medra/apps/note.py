@@ -12,7 +12,8 @@ from typing import Any
 
 from medra.apps.template import PIECE, Entry, clean_text, date_of, number_of
 
-PATTERNS = {"date": r"(\d{4}-\d{2}-\d{2})", "number": r"([-+]?\d+(?:[.,]\d+)?)", "text": r"(.+?)", "check": r"([xX ]?)"}
+PATTERNS = {"date": r"(\d{4}-\d{2}-\d{2})", "number": r"([-+]?\d+(?:[.,]\d+)?)", "text": r"(.+?)", "check": r"([xX ]?)", "time": r"(\d{1,2}:\d{2})"}
+OPTIONAL_TEXT = r"(.*?)"
 BULLET = re.compile(r"^\s*[-*+]\s")
 
 
@@ -24,11 +25,13 @@ def fmt(number: float) -> str:
 def pattern_of(entry: Entry) -> re.Pattern[str]:
     """The regular expression that reads a line, built from the template's own pattern."""
     kinds = {f.name: f.kind for f in entry.fields}
+    optional = {f.name for f in entry.fields if f.optional}
     parts = re.split(r"(\{\w+\})", entry.line)
     out = ""
     for i, part in enumerate(parts):
         if part.startswith("{") and part.endswith("}"):
-            out += PATTERNS[kinds[part[1:-1]]]
+            name = part[1:-1]
+            out += OPTIONAL_TEXT if name in optional and kinds[name] == "text" else PATTERNS[kinds[name]]
             continue
         following = parts[i + 1] if i + 1 < len(parts) else ""
         plus_before_number = part.rstrip().endswith("+") and kinds.get(following[1:-1]) == "number"
@@ -62,15 +65,22 @@ def read_values(groups: tuple[str, ...], entry: Entry) -> dict[str, Any] | None:
     # Pieces come in the order the line names them, which can differ from the field list.
     order = PIECE.findall(entry.line)
     kinds = {f.name: f.kind for f in entry.fields}
+    optional = {f.name for f in entry.fields if f.optional}
     values: dict[str, Any] = {}
     for name, raw in zip(order, groups, strict=True):
         kind = kinds[name]
+        if name in optional and not raw.strip():
+            values[name] = ""
+            continue
         if kind == "date":
             value: Any = date_of(raw)
         elif kind == "number":
             value = number_of(raw)
         elif kind == "check":
             value = raw.strip().lower() == "x"
+        elif kind == "time":
+            hours, minutes = (int(x) for x in raw.split(":"))
+            value = f"{hours:02d}:{minutes:02d}" if hours < 24 and minutes < 60 else None
         else:
             value = raw.strip()
         if value is None or value == "":
@@ -93,6 +103,9 @@ def render(values: dict[str, Any], entry: Entry, limit: int) -> str:
             return fmt(float(value))
         if kind == "check":
             return "x" if value else " "
-        return clean_text(value, limit)
+        if kind == "time":
+            return str(value)
+        text = clean_text(value, limit)
+        return text.replace("|", "/") if "|" in entry.line else text  # a bar of the person's own would split the line
 
     return PIECE.sub(piece, entry.line)

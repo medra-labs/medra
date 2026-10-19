@@ -60,14 +60,9 @@ export type Piece =
   | { type: "days"; id?: string; items: { label: string; day: string; free: number; to?: number }[]; selected?: number; max?: number }
   | { type: "slots"; id?: string; items: { label: string; taken?: boolean; to?: number }[]; selected?: number }
   | { type: "map"; id?: string; image: string; pins: { x: number; y: number; label: string; to?: number }[]; selected?: number; title?: string; sub?: string }
-  | { type: "timer"; id?: string; lengths: number[]; label?: string; selected?: number; inhale?: number; hold?: number; exhale?: number; rest?: number; bell?: boolean }
-  | { type: "fill"; id?: string; value: number; label: string; sub?: string; vessel?: "glass" | "bottle" | "ring" }
-  | { type: "presets"; id?: string; options: { label: string; value: number }[]; selected?: number }
   | { type: "calendar"; id?: string; values: number[]; first: number; label?: string; weekdays?: string[]; today?: number; scores?: number[]; off?: number[] }
-  | { type: "faces"; id?: string; options: { label: string; score: number }[]; selected?: number }
   | { type: "tags"; id?: string; options: string[]; picked?: string[] }
-  | { type: "list"; id?: string; items: { title: string; text?: string; meta?: string; icon?: Icon }[]; empty?: string; undo?: string }
-  | { type: "sets"; id?: string; exercises: { name: string; weight: number; reps: number; last?: string }[]; unit?: string; selected?: number; weight?: number; reps?: number; log?: string }
+  | { type: "sandbox"; id?: string; html: string; title?: string; height?: number; layout?: "box" | "full" | "background"; tools?: string[] }
   | { type: "card"; id?: string; title?: string; app?: App; children: Piece[] }
   | { type: "group"; id?: string; layout?: "column" | "row"; children: Piece[] }
   | { type: "detail"; id?: string; children: Piece[]; selected?: number };
@@ -81,6 +76,11 @@ const image = ImageUrl.optional();
 // What to look for: the exact, recognisable subject. Kept short; the backend cuts and cleans it again.
 export const FIND_MAX = 120;
 const find = z.string().min(1).max(FIND_MAX).optional();
+// A free-form part: HTML, CSS and JS that run in a sandbox with no network (docs/SANDBOX.md). Kept to this many characters.
+export const SANDBOX_MAX = 120_000;
+// A tool a part uses, from the one registry agents use too ("weather", "app_add"), or "network:<host>" for an https host
+// it reaches directly ("network:api.open-meteo.com"). The person grants each one as they grant an agent's tools.
+export const ToolName = z.string().regex(/^(?:[a-z][a-z0-9_]{0,63}|network:(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63})$/);
 
 export const Piece: z.ZodType<Piece> = z.lazy(() =>
   z.discriminatedUnion("type", [
@@ -254,25 +254,6 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
       sub: z.string().optional(),
     }),
     z.object({
-      type: z.literal("timer"),
-      id,
-      lengths: z.array(z.number().int().positive()).min(1).max(8),
-      label: z.string().optional(),
-      selected: z.number().int().nonnegative().optional(),
-      inhale: z.number().min(0).max(60).optional(),
-      hold: z.number().min(0).max(60).optional(),
-      exhale: z.number().min(0).max(60).optional(),
-      rest: z.number().min(0).max(60).optional(),
-      bell: z.boolean().optional(),
-    }),
-    z.object({ type: z.literal("fill"), id, value: z.number().min(0).max(1), label: z.string(), sub: z.string().optional(), vessel: z.enum(["glass", "bottle", "ring"]).optional() }),
-    z.object({
-      type: z.literal("presets"),
-      id,
-      options: z.array(z.object({ label: z.string(), value: z.number() })).min(1).max(6),
-      selected: z.number().int().nonnegative().optional(),
-    }),
-    z.object({
       type: z.literal("calendar"),
       id,
       values: z.array(z.number().min(0).max(1)).min(28).max(31),
@@ -283,29 +264,15 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
       scores: z.array(z.number().min(0).max(1)).optional(),
       off: z.array(z.number().int().nonnegative()).optional(),
     }),
-    z.object({
-      type: z.literal("faces"),
-      id,
-      options: z.array(z.object({ label: z.string(), score: z.number().min(0).max(1) })).min(2).max(7),
-      selected: z.number().int().nonnegative().optional(),
-    }),
     z.object({ type: z.literal("tags"), id, options: z.array(z.string()).min(1), picked: z.array(z.string()).optional() }),
     z.object({
-      type: z.literal("list"),
+      type: z.literal("sandbox"),
       id,
-      items: z.array(z.object({ title: z.string(), text: z.string().optional(), meta: z.string().optional(), icon: Icon.optional() })),
-      empty: z.string().optional(),
-      undo: z.string().optional(),
-    }),
-    z.object({
-      type: z.literal("sets"),
-      id,
-      exercises: z.array(z.object({ name: z.string(), weight: z.number().min(0), reps: z.number().int().nonnegative(), last: z.string().optional() })).min(1),
-      unit: z.string().optional(),
-      selected: z.number().int().nonnegative().optional(),
-      weight: z.number().min(0).optional(),
-      reps: z.number().int().nonnegative().optional(),
-      log: z.string().optional(),
+      html: z.string().min(1).max(SANDBOX_MAX),
+      title: z.string().optional(),
+      height: z.number().min(40).max(2000).optional(),
+      layout: z.enum(["box", "full", "background"]).optional(),
+      tools: z.array(ToolName).max(16).optional(),
     }),
     z.object({ type: z.literal("card"), id, title: z.string().optional(), app: App.optional(), children: z.array(Piece) }),
     z.object({ type: z.literal("group"), id, layout: z.enum(["column", "row"]).optional(), children: z.array(Piece) }),
