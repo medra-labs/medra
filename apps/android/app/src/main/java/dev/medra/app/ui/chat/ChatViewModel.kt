@@ -186,6 +186,10 @@ class ChatViewModel(
             seq = 0
             follow()
           }
+        } else {
+          // Only the server has it (a routine's conversation, started with nobody on the phone): drawn from its log.
+          rebuilding = true
+          follow()
         }
       }
       // The header shows the agent of THIS conversation. If it was let go, the saved name and icon stay.

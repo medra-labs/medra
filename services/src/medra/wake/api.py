@@ -39,6 +39,14 @@ def add_wake_routes(app: FastAPI, waker: Waker, routines: RoutineBook, book: Age
             "last": last,
         }
 
+    def faces(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Each wake with its agent's name and icon, for a client to draw its avatar. An agent let go keeps its id."""
+        out = []
+        for row in rows:
+            agent = book.get(row["agent"])
+            out.append({**row, "agent_name": agent.name if agent else row["agent"], "agent_icon": agent.icon if agent else "bot"})
+        return out
+
     def failed(error: RoutineError) -> HTTPException:
         return HTTPException(error.status, str(error))
 
@@ -93,15 +101,10 @@ def add_wake_routes(app: FastAPI, waker: Waker, routines: RoutineBook, book: Age
         """Every wake, newest first: which routine, what woke it, when, what it did and how it ended (or why it did not
         start). `ran` leaves out the skipped ones, `hours` looks only that far back. A run still going says `waiting` and
         its `question` when it waits for the person."""
-        return waker.rows(agent=agent, routine=routine, ran=ran, hours=hours, limit=max(1, min(limit, 500)))
+        return faces(waker.rows(agent=agent, routine=routine, ran=ran, hours=hours, limit=max(1, min(limit, 500))))
 
     @app.get("/wakes/away", dependencies=[Depends(authorize)])
     async def away() -> list[dict[str, Any]]:
         """What routines did lately, for the home's "while you were away" block: the runs of the last `wake_away_hours`, at
         most `wake_away_max`, newest first, each with its agent's name and icon."""
-        rows = waker.rows(ran=True, hours=waker.settings.wake_away_hours, limit=waker.settings.wake_away_max)
-        out = []
-        for row in rows:
-            agent = book.get(row["agent"])
-            out.append({**row, "agent_name": agent.name if agent else row["agent"], "agent_icon": agent.icon if agent else "bot"})
-        return out
+        return faces(waker.rows(ran=True, hours=waker.settings.wake_away_hours, limit=waker.settings.wake_away_max))

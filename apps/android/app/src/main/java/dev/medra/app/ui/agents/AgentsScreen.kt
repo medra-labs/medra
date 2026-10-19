@@ -74,7 +74,7 @@ import kotlinx.coroutines.delay
 
 /** What is running for you, then what could be. A card opens in place with its terms and what can be done to it. */
 @Composable
-fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier) {
+fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier, onRoutines: (String) -> Unit = {}) {
   val viewModel: AgentsViewModel = viewModel { AgentsViewModel() }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val scroll = rememberScrollState()
@@ -111,6 +111,7 @@ fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier) {
             open = state.open == agent.id,
             onToggle = { viewModel.toggle(agent.id) },
             onTalk = { onTalk(agent.id) },
+            onRoutines = { onRoutines(agent.id) },
             onPause = { viewModel.pause(agent.id).await() },
             onResume = { viewModel.resume(agent.id).await() },
             onLetGo = { viewModel.release(agent.id).await() },
@@ -253,6 +254,7 @@ private fun AgentCard(
   open: Boolean,
   onToggle: () -> Unit,
   onTalk: () -> Unit,
+  onRoutines: () -> Unit,
   onPause: suspend () -> Boolean,
   onResume: suspend () -> Boolean,
   onLetGo: suspend () -> Boolean,
@@ -282,6 +284,8 @@ private fun AgentCard(
           }
         }
         if (!agent.paused) CardIcon("message-circle", stringResource(R.string.talk), onTalk)
+        // What wakes it with nobody talking to it: its routines and the log of its wakes.
+        CardIcon("alarm-clock", stringResource(R.string.routines_open), onRoutines)
         if (opens) CardIcon("sliders", stringResource(R.string.agent_terms), onToggle)
       }
       agent.said?.let { Text("“$it”", style = MaterialTheme.typography.bodyMedium) }
