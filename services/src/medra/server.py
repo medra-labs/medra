@@ -6,7 +6,7 @@ import time
 from contextlib import asynccontextmanager
 from datetime import date
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
@@ -49,6 +49,11 @@ class RunRequest(BaseModel):
     locale: str | None = None
     # Only for a conversation the server does not have yet (kept on the phone before turns ran here): its earlier exchanges.
     history: list[Message] = []
+
+
+class RecordRequest(BaseModel):
+    type: Literal["offer_made", "offer_declined"]
+    data: dict[str, Any] = {}
 
 
 class ChatRequest(BaseModel):
@@ -527,6 +532,18 @@ def create_app(
                 yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
 
         return StreamingResponse(stream(), media_type="text/event-stream")
+
+    @app.post("/conversations/{conversation}/events", dependencies=[Depends(authorize)])
+    async def record_event(conversation: str, request: RecordRequest) -> dict[str, int]:
+        """What the person decided on the phone about something a turn showed (an offer made or turned down), kept in the
+        log so the conversation is drawn the same when it opens again."""
+        try:
+            if not runs.exists(conversation):
+                raise HTTPException(404, "no such conversation")
+            event = await runs.append(conversation, request.type, json.dumps(request.data, ensure_ascii=False))
+        except RunError as error:
+            raise HTTPException(error.status, str(error)) from error
+        return {"seq": event["seq"]}
 
     @app.post("/conversations/{conversation}/stop", dependencies=[Depends(authorize)])
     async def stop_run(conversation: str) -> dict[str, bool]:

@@ -137,6 +137,20 @@ def test_only_a_stop_request_stops_a_run(tmp_path):
         assert client.post(f"/conversations/{conversation}/stop").json() == {"stopped": False}
 
 
+def test_what_the_person_decides_on_the_phone_is_kept_in_the_log(tmp_path):
+    provider = Gated("Mira.")
+    provider.gate.set()
+    with TestClient(create_app(settings(tmp_path), provider_of=lambda s, name: provider)) as client:
+        conversation = client.post("/runs", json={"message": "hola"}).json()["conversation"]
+        until(client, conversation, "done")
+        made = {"id": "offer-tracker-agua", "app": {"id": "agua", "name": "Agua"}}
+        assert client.post(f"/conversations/{conversation}/events", json={"type": "offer_made", "data": made}).status_code == 200
+        last = read(client, conversation)[-1]
+        assert last["type"] == "offer_made" and json.loads(last["text"]) == made
+        assert client.post(f"/conversations/{conversation}/events", json={"type": "delta", "data": {}}).status_code == 422
+        assert client.post("/conversations/nope/events", json={"type": "offer_declined", "data": {}}).status_code == 404
+
+
 def test_a_conversation_kept_on_the_phone_is_seeded_once(tmp_path):
     provider = Gated("Sí.")
     provider.gate.set()
