@@ -72,6 +72,9 @@
     <string name="agents_and_apps">Agentes y apps</string>
     <string name="apps_yours">Tus apps</string>
     <string name="app_made">App hecha: %1$s</string>
+    <string name="app_card_new">App nueva</string>
+    <string name="app_card_changed">Cambiada</string>
+    <string name="app_card_open">Abrir %1$s</string>
     <string name="app_logged">Apuntado</string>
     <string name="app_logging">Apuntando…</string>
     <string name="app_not_logged">No se pudo apuntar. Revisa el valor y vuelve a probar.</string>

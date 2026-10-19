@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Medra</string>
+    <string name="app_name" translatable="false">Medra</string>
     <string name="good_morning">Good morning</string>
     <string name="good_afternoon">Good afternoon</string>
     <string name="good_evening">Good evening</string>
@@ -103,6 +103,9 @@
     <string name="agents_and_apps">Agents &amp; apps</string>
     <string name="apps_yours">Your apps</string>
     <string name="app_made">Made %1$s</string>
+    <string name="app_card_new">New app</string>
+    <string name="app_card_changed">Changed</string>
+    <string name="app_card_open">Open %1$s</string>
     <string name="app_logged">Logged</string>
     <string name="app_logging">Logging…</string>
     <string name="app_not_logged">That could not be logged. Check the value and try again.</string>

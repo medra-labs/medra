@@ -31,4 +31,19 @@ class AssistantClientTest {
     val line = "data: " + kotlinx.serialization.json.buildJsonObject { put("type", "ask"); put("text", inner) }.toString()
     assertEquals(AssistantEvent.Ask("ask2", "Sending a message", "to: ana", effect = "external", undoable = false), AssistantClient.event(line))
   }
+
+  @Test
+  fun anAppMadeOrChangedInTheTurnIsReadAsTheAppItIs() {
+    // As services/src/medra/tools/apps.py sends it: the app's row of the list, and what happened to it.
+    fun line(action: String) = "data: " + kotlinx.serialization.json.buildJsonObject {
+      put("type", "app")
+      put("text", kotlinx.serialization.json.buildJsonObject { put("type", "app"); put("action", action); put("id", "agua"); put("kind", "app"); put("name", "Agua"); put("icon", "glass-water"); put("template", "tracker"); put("template_name", "Seguimiento"); put("state", "active") }.toString())
+    }.toString()
+    val made = AssistantClient.event(line("made")) as AssistantEvent.App
+    assertEquals(MedraApp("agua", "Agua", "glass-water", "tracker", "Seguimiento"), made.app)
+    assertEquals(false, made.changed)
+    assertEquals(true, (AssistantClient.event(line("changed")) as AssistantEvent.App).changed)
+    // One without an id says nothing that can be opened.
+    assertNull(AssistantClient.event("""data: {"type": "app", "text": "{\"name\": \"Agua\"}"}"""))
+  }
 }

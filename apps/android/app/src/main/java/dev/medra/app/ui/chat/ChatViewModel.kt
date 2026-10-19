@@ -55,8 +55,8 @@ data class ChatTurn(
   val answered: Answered? = null,
   /** What the assistant offers at the end of its answer. */
   val offers: List<ChatOffer> = emptyList(),
-  /** Apps the agent made in this turn after the person allowed it, each a line that opens the app. */
-  val made: List<MedraApp> = emptyList(),
+  /** Apps the agent made or changed in this turn, each a card that opens the app. */
+  val apps: List<ChatApp> = emptyList(),
   /** The answer arrived whole in this session. A stopped, failed or stored turn is not complete. */
   val complete: Boolean = false,
 )
@@ -91,6 +91,10 @@ class ChatViewModel(
   private val _turns = MutableStateFlow<List<ChatTurn>>(emptyList())
   val turns: StateFlow<List<ChatTurn>> = _turns
 
+  /** The person's apps as last read, or null until they are (a shortcut then shows the name it was given). */
+  private val _apps = MutableStateFlow<List<MedraApp>?>(null)
+  val myApps: StateFlow<List<MedraApp>?> = _apps
+
   private val sessions = HashMap<Int, Session>()
   private var library: Library? = null
   private var running: Job? = null
@@ -108,13 +112,15 @@ class ChatViewModel(
           agentId = conversation.agentId
           _agent.value = Agent(conversation.agentId, conversation.agent, conversation.icon, "")
           val lib = library()
-          _turns.value = conversation.turns.map { ChatTurn(it.said, text = it.text, working = false) }
+          _turns.value = conversation.turns.map { turn -> ChatTurn(turn.said, text = turn.text, working = false, apps = turn.apps.map { it.chatApp() }) }
           conversation.turns.forEachIndexed { i, turn -> show(i, lib, turn.text, final = true) }
         }
       }
       // The header shows the agent of THIS conversation. If it was let go, the saved name and icon stay.
       agents.get(agentId)?.let { _agent.value = it }
     }
+    // The person's apps, so a shortcut in a screen is drawn with its app's face.
+    viewModelScope.launch { readApps() }
     // A header read while the server was away is read again when it is back.
     viewModelScope.launch { connection.recovered.collect { agents.get(agentId)?.let { _agent.value = it } } }
     // Opened from a card: the person's words are sent at once, without waiting for the header.
@@ -127,7 +133,7 @@ class ChatViewModel(
     if (done.isEmpty()) return
     val key = id ?: System.currentTimeMillis().toString().also { id = it }
     val face = _agent.value
-    val conversation = Conversation(key, done.first().said.take(48), System.currentTimeMillis(), face.name, face.icon, done.map { StoredTurn(it.said, it.text) }, agentId)
+    val conversation = Conversation(key, done.first().said.take(48), System.currentTimeMillis(), face.name, face.icon, done.map { turn -> StoredTurn(turn.said, turn.text, turn.apps.map { it.stored() }) }, agentId)
     viewModelScope.launch(Dispatchers.IO) { store.save(conversation) }
   }
 
@@ -142,30 +148,18 @@ class ChatViewModel(
     _turns.update { it + ChatTurn(message) }
     running = viewModelScope.launch {
       val lib = library()
-      var text = ""
-      // The apps there were before a question, to tell which one the agent made once it is allowed.
-      var before: Set<String>? = null
       client.chat(message, history, agent = agentId).collect { event ->
+        // Everything but the screen and a failure's words is the turn's own reducer (TurnState.kt).
+        change(index) { turnAfter(it, event) }
         when (event) {
           // The text is kept as it arrives, so stopping the answer keeps what was written.
-          is AssistantEvent.Delta -> { text += event.text; show(index, lib, text, final = false); change(index) { it.copy(text = text) } }
-          AssistantEvent.Retry -> { text = ""; show(index, lib, text, final = false); change(index) { it.copy(text = "") } }
-          is AssistantEvent.Status -> change(index) { it.copy(status = event.text, asking = null, steps = stepsAfterStatus(it.steps, event.text)) }
-          is AssistantEvent.Ask -> { change(index) { it.copy(asking = event) }; if (before == null) before = apps.list()?.map { it.id }?.toSet() }
-          is AssistantEvent.Offer -> change(index) { it.copy(offers = offersWith(it.offers, chatOffer(event.offer))) }
-          is AssistantEvent.Done -> {
-            show(index, lib, event.text, final = true)
-            change(index) { it.settled().copy(text = event.text, complete = true) }
-            persist()
-            // An app the person allowed the agent to make gets a line that opens it.
-            val known = before
-            if (known != null && _turns.value.getOrNull(index)?.answered?.allowed == true) {
-              val made = newApps(known, apps.list())
-              if (made.isNotEmpty()) change(index) { it.copy(made = made) }
-            }
-          }
+          is AssistantEvent.Delta, AssistantEvent.Retry -> show(index, lib, _turns.value[index].text, final = false)
+          is AssistantEvent.Done -> { show(index, lib, event.text, final = true); persist() }
+          // A new app is one a shortcut may name later in the conversation.
+          is AssistantEvent.App -> viewModelScope.launch { readApps() }
           is AssistantEvent.Failed -> { val why = event.message ?: failureWords(); change(index) { it.settled(failed = true).copy(failure = why, retry = true) } }
           is AssistantEvent.Unavailable -> change(index) { it.settled(failed = true).copy(failure = unavailable(event)) }
+          else -> Unit
         }
       }
       change(index) { it.copy(working = false, steps = stepsSettled(it.steps)) }
@@ -245,8 +239,7 @@ class ChatViewModel(
       client.chat("The person chose: $chose", history, edit = true, agent = agentId).collect { event ->
         when (event) {
           is AssistantEvent.Done -> answer = event.text
-          is AssistantEvent.Status -> change(index) { it.copy(status = event.text, asking = null, steps = stepsAfterStatus(it.steps, event.text)) }
-          is AssistantEvent.Ask -> change(index) { it.copy(asking = event) }
+          is AssistantEvent.Status, is AssistantEvent.Ask, is AssistantEvent.App -> change(index) { turnAfter(it, event) }
           is AssistantEvent.Failed -> { val why = event.message ?: failureWords(); change(index) { it.copy(failure = why) } }
           is AssistantEvent.Unavailable -> change(index) { it.copy(failure = unavailable(event)) }
           else -> Unit
@@ -271,7 +264,7 @@ class ChatViewModel(
   /** The person answered a question the assistant is waiting on. */
   fun answer(index: Int, allow: Boolean) {
     val ask = _turns.value.getOrNull(index)?.asking ?: return
-    change(index) { it.copy(asking = null, answered = Answered(ask.title, allow), status = if (allow) it.status else null) }
+    change(index) { it.answeredWith(allow) }
     viewModelScope.launch { client.answer(ask.id, allow) }
   }
 
@@ -293,14 +286,15 @@ class ChatViewModel(
     viewModelScope.launch {
       val made = apps.make(app)
       change(index) { it.copy(offers = offersMade(it.offers, id, made?.app)) }
+      if (made != null) readApps()
     }
   }
 
   /** The person pressed a piece of an earlier screen. */
   fun tap(turn: Int, statement: String) { sessions[turn]?.click(statement) }
 
+  private suspend fun readApps() { apps.list()?.let { _apps.value = it } }
+
   private fun change(index: Int, edit: (ChatTurn) -> ChatTurn) = _turns.update { list -> list.mapIndexed { i, t -> if (i == index) edit(t) else t } }
 }
 
-/** The apps in [now] that were not in [before]: what the agent made during the turn. Nothing when the list could not be read. */
-internal fun newApps(before: Set<String>, now: List<MedraApp>?): List<MedraApp> = now.orEmpty().filter { it.id !in before }

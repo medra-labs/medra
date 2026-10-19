@@ -30,6 +30,8 @@ sealed interface AssistantEvent {
   data class Ask(val id: String, val title: String, val detail: String, val effect: String? = null, val undoable: Boolean? = null) : AssistantEvent
   /** The agent offers something at the end of its answer, just before [Done]: today an app made from a template. */
   data class Offer(val offer: AppOffer) : AssistantEvent
+  /** An app was made ([changed] false) or changed by a tool in this turn, as soon as it was: the conversation shows its card. */
+  data class App(val app: MedraApp, val changed: Boolean = false) : AssistantEvent
   data class Done(val text: String) : AssistantEvent
   /** [message] is the backend's own, or null when the assistant could not be reached or did not answer. */
   data class Failed(val message: String?) : AssistantEvent
@@ -100,6 +102,7 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
         "status" -> AssistantEvent.Status(text)
         "ask" -> Json.parseToJsonElement(text).jsonObject.let { AssistantEvent.Ask(it.getValue("id").jsonPrimitive.content, it.getValue("title").jsonPrimitive.content, it.getValue("detail").jsonPrimitive.content, it["effect"]?.jsonPrimitive?.contentOrNull, it["undoable"]?.jsonPrimitive?.booleanOrNull) }
         "offer" -> MedraAppsClient.offer(text)?.let { AssistantEvent.Offer(it) }
+        "app" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.takeIf { it["id"] != null }?.let { AssistantEvent.App(MedraAppsClient.app(it), changed = it["action"]?.jsonPrimitive?.contentOrNull == "changed") }
         "done" -> AssistantEvent.Done(text)
         "error" -> AssistantEvent.Failed(text)
         else -> null

@@ -5,8 +5,14 @@ import java.io.File
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** What is kept of a turn: the person's words and the text the assistant wrote. The screen is read again from the text. */
-@Serializable data class StoredTurn(val said: String, val text: String)
+/**
+ * What is kept of a turn: the person's words, the text the assistant wrote and the apps it made or changed, so their
+ * cards come back with the conversation. The screen is read again from the text.
+ */
+@Serializable data class StoredTurn(val said: String, val text: String, val apps: List<StoredApp> = emptyList())
+
+/** An app card of a turn: enough to draw it and open the app, which is read afresh when it opens. */
+@Serializable data class StoredApp(val id: String, val name: String, val icon: String, val templateName: String = "", val changed: Boolean = false)
 
 @Serializable
 data class Conversation(

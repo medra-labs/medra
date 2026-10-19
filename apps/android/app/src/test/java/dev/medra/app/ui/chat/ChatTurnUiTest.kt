@@ -1,0 +1,157 @@
+package dev.medra.app.ui.chat
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.medra.app.contract.Piece
+import dev.medra.app.data.AssistantEvent
+import dev.medra.app.data.AssistantEvent.Ask
+import dev.medra.app.data.AssistantEvent.Delta
+import dev.medra.app.data.AssistantEvent.Done
+import dev.medra.app.data.AssistantEvent.Status
+import dev.medra.app.data.MedraApp
+import dev.medra.app.data.ReplySplit
+import dev.medra.app.ui.apps.LocalOpenApp
+import dev.medra.app.ui.components.LocalMedraApps
+import dev.medra.app.ui.render.PieceView
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/**
+ * A turn of the conversation drawn as it is in the app, fed a whole stream one event at a time: what runs is on screen
+ * once, never above and below. And the app cards: one appears for an app made in the turn, and a tap opens that app.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w360dp-h740dp-xxhdpi")
+class ChatTurnUiTest {
+  @get:Rule val rule = createComposeRule()
+
+  private var turn by mutableStateOf(ChatTurn("hola"))
+  private val opened = ArrayList<String>()
+
+  /**
+   * The clock moves only when a test says so: a working line shimmers for as long as it works, so the screen is never
+   * idle on its own.
+   */
+  private fun settle() = rule.mainClock.advanceTimeBy(2_000)
+
+  private fun show(apps: List<MedraApp>? = null) {
+    rule.mainClock.autoAdvance = false
+    rule.setContent {
+      CompositionLocalProvider(LocalOpenApp provides { id: String -> opened += id }, LocalMedraApps provides apps) {
+        MaterialTheme { TurnView(turn, canRetry = true, onSay = {}, onTap = {}, onAnswer = { allow -> turn = turn.answeredWith(allow) }, onOffer = { _, _ -> }, onRetry = {}) }
+      }
+    }
+    settle()
+  }
+
+  /** One event of the stream, as the view model folds it, then the screen settles. */
+  private fun send(event: AssistantEvent) {
+    rule.runOnUiThread {
+      val next = turnAfter(turn, event)
+      val parts = ReplySplit.of(next.text)
+      turn = next.copy(before = parts.before, after = parts.after)
+    }
+    settle()
+  }
+
+  private fun countOf(text: String) = rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().size
+
+  @Test
+  fun theStatusShowsOnceThroughAWholeStream() {
+    show()
+    assertEquals(1, countOf("Making the answer"))
+    send(Status("Reading notes"))
+    assertEquals(1, countOf("Reading notes"))
+    assertEquals(0, countOf("Making the answer"))
+    send(Delta("Tienes "))
+    assertEquals(1, countOf("Reading notes"))
+    send(Delta("tres notas."))
+    assertEquals(1, countOf("Reading notes"))
+    send(Done("Tienes tres notas."))
+    // Done: the step is in the compartment above the words, once.
+    assertEquals(1, countOf("Reading notes"))
+    rule.onNodeWithText("Tienes tres notas.").assertExists()
+  }
+
+  @Test
+  fun severalStatusesShowOnlyTheOneRunning() {
+    show()
+    send(Status("Reading notes"))
+    send(Status("Looking at the weather"))
+    assertEquals(0, countOf("Reading notes"))
+    assertEquals(1, countOf("Looking at the weather"))
+    send(Status("Looking at the weather"))
+    assertEquals(1, countOf("Looking at the weather"))
+    send(Delta("Llueve."))
+    send(Done("Llueve."))
+    // Two steps: one line that says so, and nothing running below.
+    rule.onAllNodesWithText("Looking at the weather").assertCountEquals(0)
+    assertEquals(1, countOf("Took 2 steps"))
+  }
+
+  @Test
+  fun aStepAllowedThroughAQuestionShowsOnce() {
+    show()
+    send(Ask("q1", "Reading a note", "name: Diario"))
+    assertEquals(1, countOf("Reading a note"))
+    rule.onNodeWithText("Allow").performClick()
+    settle()
+    // The backend's status for the allowed call is the question's title: it was drawn twice, above and below.
+    send(Status("Reading a note"))
+    assertEquals(1, countOf("Reading a note"))
+    send(Delta("Ayer fuiste a correr."))
+    assertEquals(1, countOf("Reading a note"))
+    send(Done("Ayer fuiste a correr."))
+    assertEquals(1, countOf("Reading a note"))
+  }
+
+  @Test
+  fun anAppMadeInTheTurnIsACardThatOpensIt() {
+    show()
+    send(Status("Making an app"))
+    send(AssistantEvent.App(MedraApp("agua", "Agua", "glass-water", "tracker", "Tracker")))
+    send(Done("Ya la tienes."))
+    rule.onNodeWithText("Agua").assertExists()
+    rule.onNodeWithText("New app · Tracker").assertExists()
+    rule.onNodeWithContentDescription("Open Agua").performClick()
+    assertEquals(listOf("agua"), opened)
+  }
+
+  @Test
+  fun aShortcutInAScreenIsTheAppsCardAndOpensIt() {
+    val agua = MedraApp("agua", "Agua", "glass-water", "tracker", "Tracker")
+    rule.mainClock.autoAdvance = false
+    rule.setContent {
+      CompositionLocalProvider(LocalOpenApp provides { id: String -> opened += id }, LocalMedraApps provides listOf(agua)) {
+        MaterialTheme {
+          androidx.compose.foundation.layout.Column {
+            PieceView(Piece.Shortcut(app = "agua", text = "Llevas 3 vasos"))
+            PieceView(Piece.Shortcut(app = "Pasos"))
+          }
+        }
+      }
+    }
+    settle()
+    rule.onNodeWithText("Llevas 3 vasos").assertExists()
+    rule.onNodeWithContentDescription("Open Agua").performClick()
+    assertEquals(listOf("agua"), opened)
+    // An app the person does not have is a quiet line that opens nothing.
+    rule.onNodeWithText("Pasos").performClick()
+    assertEquals(listOf("agua"), opened)
+    assertTrue(rule.onAllNodesWithText("Open Pasos").fetchSemanticsNodes().isEmpty())
+  }
+}

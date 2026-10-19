@@ -62,6 +62,7 @@ fun PieceView(piece: Piece) {
     is Piece.Sandbox -> dev.medra.app.ui.render.sandbox.PieceSandbox(piece)
     is Piece.Calendar -> dev.medra.app.ui.render.apps.PieceCalendar(piece)
     is Piece.Tags -> dev.medra.app.ui.render.apps.PieceTags(piece)
+    is Piece.Shortcut -> dev.medra.app.ui.components.ShortcutCard(piece)
     is Piece.Card -> PieceCard(piece)
     is Piece.Group -> PieceGroup(piece)
     is Piece.Detail -> PieceDetail(piece)

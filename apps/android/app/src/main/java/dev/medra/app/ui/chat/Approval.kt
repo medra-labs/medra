@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import dev.medra.app.ui.apps.MadeAppLine
+import dev.medra.app.ui.components.AppCard
 import dev.medra.app.ui.render.lucide
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -149,7 +149,7 @@ fun OfferCard(offer: ChatOffer, onAnswer: (Boolean) -> Unit, modifier: Modifier 
     Column(Modifier.fillMaxWidth().background(fill, RoundedCornerShape(22.dp)).padding(horizontal = pad, vertical = pad * 0.75f)) {
       val made = offer.made
       if (made != null && !offered) {
-        MadeAppLine(made, Modifier.offset(x = (-4).dp))
+        AppCard(made, appCardLine(ChatApp(made)))
       } else {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
           Text(offer.title, style = if (offered) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium, color = if (offered) colors.onSurface else colors.onSurfaceVariant)
