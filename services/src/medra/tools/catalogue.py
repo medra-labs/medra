@@ -1,4 +1,5 @@
 from medra.apps.book import AppBook
+from medra.check import library_check
 from medra.settings import Settings
 from medra.tools.app_data import app_data_tools
 from medra.tools.apps import apps_tools
@@ -17,5 +18,6 @@ def build_tools(settings: Settings, apps: AppBook | None = None) -> dict[str, To
         entries += web_tools(settings)
     if settings.apps_enabled:
         book = apps or AppBook(settings)
-        entries += apps_tools(book) + app_data_tools(book)
+        known = {e.tool.name for e in entries} | {"app_data", "net_fetch"}
+        entries += apps_tools(book, library_check(settings), known) + app_data_tools(book)
     return {e.tool.name: e for e in entries}

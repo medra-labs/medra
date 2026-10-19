@@ -52,6 +52,7 @@ class AppWords(Strict):
     update_title: str = "Change an app"
     template: str = "Template"
     separator: str = " · "
+    own_screen: str = Field(default="A screen made for you", description="The question card's line when an agent writes an app's own screen.")
     updated_today: str = Field(default="Updated at {time}", description="When a live app's screen was made, today. {time} is HH:MM.")
     updated_on: str = Field(default="Updated {date} at {time}", description="When a live app's screen was made, another day. {date} is a short date.")
     leading_words: list[str] = Field(
@@ -74,6 +75,7 @@ def default_app_words() -> dict[str, AppWords]:
             make_title="Crear una app",
             update_title="Cambiar una app",
             template="Plantilla",
+            own_screen="Una pantalla hecha para ti",
             updated_today="Actualizado a las {time}",
             updated_on="Actualizado el {date} a las {time}",
             leading_words=["el", "la", "los", "las", "un", "una", "unos", "unas", "mi", "mis"],

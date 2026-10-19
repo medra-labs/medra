@@ -7,6 +7,7 @@ backend ships with, and a call with a param the template does not have is refuse
 before the person is asked, so the model corrects it and the person sees one question.
 """
 
+from collections.abc import Callable
 from typing import Any
 
 from medra.apps.book import AppBook
@@ -16,7 +17,9 @@ from medra.harness.manifest import Effect
 from medra.tools.registry import Invalid, Told, ToolEntry, define
 
 
-def apps_tools(book: AppBook) -> list[ToolEntry]:
+def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, known: set[str] | None = None) -> list[ToolEntry]:
+    """The app tools. [check] reads a screen the model wrote with the library's reader (and its free-form parts);
+    [known] are the tool names a part may declare."""
     settings = book.settings
 
     def catalogue() -> str:
@@ -128,7 +131,28 @@ def apps_tools(book: AppBook) -> list[ToolEntry]:
 
     def describe_make(args: dict[str, Any]) -> tuple[str, str]:
         template, given, resolved, lang = to_make(args)
-        return app_words(settings, lang).make_title, card(template, resolved, given, lang)
+        words = app_words(settings, lang)
+        return words.make_title, card(template, resolved, given, lang, [words.own_screen] if args.get("screen") else None)
+
+    def own_screen(app_id: str, screen: Any, tools: Any) -> str:
+        """Gives a made app the screen the model wrote for this person. Empty when it went in; otherwise what to correct."""
+        if not isinstance(screen, str) or not screen.strip():
+            return ""
+        declared = [t for t in tools if isinstance(t, str)] if isinstance(tools, list) else []
+        try:
+            now = book.set_screen(app_id, screen, declared)
+        except AppError as error:
+            book.set_screen(app_id, None)
+            return f" Its own screen was not kept ({error}); it has the template's. Call app_update with a corrected screen."
+        faults = check(f"```openui-lang\n{now['program']}\n```") if check else []
+        if known is not None:
+            from medra.apps.sandbox import sandbox_faults
+
+            faults += [f"tools: {f}" for f in sandbox_faults("", settings.sandbox_max_chars, declared, settings.sandbox_max_domains, known) if "characters" not in f and "empty" not in f]
+        if faults:
+            book.set_screen(app_id, None)
+            return " Its own screen was not kept, because the reader found: " + "; ".join(faults[:8]) + ". It has the template's screen; call app_update with the screen corrected."
+        return " It has the screen you wrote for this person."
 
     async def make(args: dict[str, Any]) -> str:
         try:
@@ -138,6 +162,7 @@ def apps_tools(book: AppBook) -> list[ToolEntry]:
             return str(error)
         except AppError as error:
             return f"{error}. Nothing was made."
+        screen_note = own_screen(made["id"], args.get("screen"), args.get("tools"))
         widget = " It has its widget: the phone offers to put it on the home screen from the app's page (Add widget to home)." if made.get("widget") else ""
         if template.kind == "live":
             every = int(made["live"]["every_minutes"])
@@ -146,7 +171,7 @@ def apps_tools(book: AppBook) -> list[ToolEntry]:
                 f"its screen is made when they open it and again every {every} minutes, so do not draw it yourself.{widget}"
             )
         goal = "" if "goal" in given else " No goal was set, because the person named none; do not mention one."
-        return f"Made the app {made['name']} from the {template.name} template. It is in the person's list now, and its data is in the note {made['note']}.{goal}{widget}"
+        return f"Made the app {made['name']} from the {template.name} template. It is in the person's list now, and its data is in the note {made['note']}.{goal}{widget}{screen_note}"
 
     def declined(args: dict[str, Any]) -> None:
         """No to the question about making an app is a No to offering it too."""
@@ -164,8 +189,8 @@ def apps_tools(book: AppBook) -> list[ToolEntry]:
             resolved = book.changed_params(app, given, strict=True)
         except AppError as error:
             raise Invalid(f"{error}. Nothing was changed; call it again corrected.") from error
-        if not given:
-            raise Invalid("Name at least one param to change. Nothing was changed.")
+        if not given and not args.get("screen"):
+            raise Invalid("Name at least one param to change, or give a screen. Nothing was changed.")
         return app, template, given, resolved
 
     def describe_update(args: dict[str, Any]) -> tuple[str, str]:
@@ -179,18 +204,29 @@ def apps_tools(book: AppBook) -> list[ToolEntry]:
             before = value_text(template, name, app.params, app.lang) if name in app.params and app.params[name] != param.hide_when else "—"
             after = value_text(template, name, resolved, app.lang) if resolved[name] != param.hide_when else "—"
             changes.append(f"{template.param_label(name, app.lang)}: {before} → {after}")
+        if args.get("screen"):
+            changes.append(words.own_screen)
         return words.update_title, words.separator.join([app.name, *changes])
 
     async def update(args: dict[str, Any]) -> str:
         try:
             app, _, given, _ = target(args)
-            changed = book.update(app.id, given, strict=True)
+            changed = book.update(app.id, given, strict=True) if given else book.get(app.id)
         except Invalid as error:
             return str(error)
         except AppError as error:
             return f"{error}. Nothing was changed."
+        note = own_screen(app.id, args.get("screen"), args.get("tools") if "tools" in args else app.tools)
         now = ", ".join(f"{k} is {changed['params'][k]}" for k in given)
-        return f"Changed the app {changed['name']}: {now}. Its data stays as it was."
+        return f"Changed the app {changed['name']}" + (f": {now}" if now else "") + f". Its data stays as it was.{note}"
+
+    async def starter(args: dict[str, Any]) -> str:
+        import json
+
+        try:
+            return json.dumps(book.starter(str(args.get("template", "")), args.get("language")), ensure_ascii=False)
+        except AppError as error:
+            return f"{error}."
 
     return [
         define(
@@ -212,10 +248,20 @@ def apps_tools(book: AppBook) -> list[ToolEntry]:
         define(
             "app_make",
             "Making an app",
-            "Make a small app from a template, because the person asked for an app or a widget of anything. Pick the template that fits: "
-            "a note template when they log something themselves (its data is kept in a note they can read), weather for the weather "
-            "in a place, and live for anything else (figures from their notes, prices, news, dates from the web), with their words as "
-            "its instruction. Give the params you can tell from what they said, with the names below; a goal only if they said one. Templates: " + catalogue(),
+            "Make an app, because the person asked for an app or a widget of anything. Make it theirs, never a generic one: work out what makes "
+            "this person's app special from what they said (their cups and their bottle, the phrases they want during a session, the days "
+            "they run, the lifts they do) and put it in the params. Pick the template that fits: hydration for water, meditation for "
+            "meditating or breathing, counter for a habit on some days, mood for how the day was, workout for sets in the gym, tracker for "
+            "any other figure (weight, steps, pages), checklist for things to tick, countdown for days to a date, weather for the weather in "
+            "a place, and live for anything read from somewhere else (prices, news, the next exams), with their words as its instruction. "
+            "Ask only what matters: never ask for a weight, and a goal only if they said one. When the template's screen would not do what they asked "
+            "(an animated background, phrases that appear, a chart of their own, a source on the internet), write the app's own screen: call "
+            "app_starter first to see the template's screen, its free-form parts and its figures, then pass screen, an OpenUI program in "
+            "the same language with the same placeholders, that keeps the native pieces for figures and lists and adds or changes a "
+            "Sandbox part where the catalogue falls short. A part is crafted HTML, CSS and JS: motion on the one curve, Medra's colours as "
+            "CSS variables, text that appears over time, sound made with WebAudio when ctx.sound allows it; it reads and logs through "
+            "window.medra and reaches the internet only through the https hosts it declares as network:<host> in its tools and in this "
+            "call's tools, each allowed by the person. Templates: " + catalogue(),
             {
                 "template": template_schema,
                 "params": params_schema,
@@ -223,6 +269,8 @@ def apps_tools(book: AppBook) -> list[ToolEntry]:
                     "type": "boolean",
                     "description": "Also make its home screen widget, when the person asks for a widget (\"ponme un widget de...\"). If they already have the app, this turns its widget on.",
                 },
+                "screen": {"type": "string", "maxLength": 200000, "description": "The app's own screen, only when the template's would not do what the person asked: a whole OpenUI program with the template's placeholders and its parts or new Sandbox parts."},
+                "tools": {"type": "array", "items": {"type": "string", "maxLength": 300}, "maxItems": 16, "description": "The tools the screen's parts use beyond the app's own data: network:<host> for each https host they fetch."},
                 "language": language_schema,
             },
             Effect.WRITE,
@@ -232,17 +280,30 @@ def apps_tools(book: AppBook) -> list[ToolEntry]:
             refused=declined,
         ),
         define(
+            "app_starter",
+            "Reading a template",
+            "The screen a template is made of, as written (an OpenUI program with {{param.x}}, {{data.x}}, {{text.x}} and {{part.x}} placeholders), "
+            "the HTML of its free-form parts with their design briefs, and the names of the figures its data gives. Read it before writing "
+            "an app's own screen, and keep its bar: crafted, specific, alive.",
+            {"template": template_schema, "language": language_schema},
+            Effect.READ,
+            starter,
+            ["template"],
+        ),
+        define(
             "app_update",
             "Changing an app",
-            "Change an app the person already has, because they asked (\"cambia la meta a 10\", \"ponlo en kg\"): only the params they name change, and its data stays. "
-            "The params are the template's, listed in app_make.",
+            "Change an app the person already has, because they asked (\"cambia la meta a 10\", \"ponlo en kg\", \"que me ponga frases\"): only the params they name "
+            "change, and its data stays. The params are the template's, listed in app_make. screen gives the app a screen of its own, as in app_make; an empty one takes it back to the template's.",
             {
                 "app": {"type": "string", "maxLength": 80, "description": "The app's name or id, as the person calls it."},
                 "params": {"type": "object", "description": "Only the params that change, by name. A goal of 0 removes it."},
+                "screen": {"type": "string", "maxLength": 200000, "description": "The app's own screen, as in app_make."},
+                "tools": {"type": "array", "items": {"type": "string", "maxLength": 300}, "maxItems": 16},
             },
             Effect.WRITE,
             update,
-            ["app", "params"],
+            ["app"],
             describe=describe_update,
         ),
     ]

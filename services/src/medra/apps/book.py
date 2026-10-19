@@ -319,6 +319,25 @@ class AppBook:
         self._save(app.model_copy(update={"grants": kept}))
         return self.get(app_id)
 
+    def starter(self, template_id: str, lang: str | None = None) -> dict[str, Any]:
+        """What the model needs to write its own screen for an app of this template: the template's screen as written,
+        with its placeholders, the HTML of its free-form parts, the figures its data gives ({{data.x}}) and its words."""
+        template = self.template(template_id)
+        language = self.language(lang)
+        params = self.resolve(template_id, {}, language)
+        probe = Instance(id="starter", template=template.id, name=template.name, icon=template.icon, params=params, lang=language, created=self._today())
+        ctx = self._context(probe, template)
+        data = VIEWS[template.view].summary([], params, ctx) if template.kind == "note" else {}
+        return {
+            "template": template.id,
+            "screen": template.screen,
+            "parts": template.part_html,
+            "data": sorted(data),
+            "params": sorted(params),
+            "texts": sorted(ctx.words),
+            "tools": template.tools,
+        }
+
     def set_screen(self, app_id: str, screen: str | None, tools: list[str] | None = None) -> dict[str, Any]:
         """Gives an app a screen of its own, written for this person, or takes it back to the template's (None)."""
         app = self._instance(app_id)
