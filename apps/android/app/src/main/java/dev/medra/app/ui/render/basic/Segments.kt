@@ -2,6 +2,9 @@ package dev.medra.app.ui.render.basic
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.alpha
+import dev.medra.app.ui.motion.open
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -45,7 +48,7 @@ enum class SegmentStyle { Pill, Underline }
  * wipe's time and the one ease, taking its width on the way (elastic-ui's tabs). It is placed without moving the first time.
  */
 @Composable
-fun Segments(options: List<String>, picked: Int, style: SegmentStyle, enabled: (Int) -> Boolean = { true }, onPick: (Int) -> Unit) {
+fun Segments(options: List<String>, picked: Int, style: SegmentStyle, enabled: (Int) -> Boolean = { true }, steppedBack: (Int) -> Boolean = { false }, onPick: (Int) -> Unit) {
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
   val look = LocalBasicLook.current
@@ -93,8 +96,9 @@ fun Segments(options: List<String>, picked: Int, style: SegmentStyle, enabled: (
         motion.press(),
         label = "segment ink",
       )
+      val back by animateFloatAsState(if (steppedBack(i)) look.steppedBackAlpha else 1f, motion.open(), label = "steps back")
       Box(
-        Modifier.onGloballyPositioned {
+        Modifier.alpha(back).onGloballyPositioned {
           lefts[i] = it.positionInParent().x
           widths[i] = it.size.width.toFloat()
         }.pressTone(if (pill) CircleShape else RectangleShape, enabled = enabled(i), role = Role.Tab) { onPick(i) }

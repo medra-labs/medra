@@ -275,6 +275,8 @@ class Settings(Strict):
     app_release_enabled: bool = Field(default=True, description="Whether the backend offers the Android app's latest build (GET /app/latest and /app/latest.apk), so a phone updates without a cable.")
     app_release_apk: Path = Field(default=ROOT / "data" / "app" / "medra.apk", description="The APK the phone downloads. deploy/brainserver/deploy.sh writes it.")
     app_release_info: Path = Field(default=ROOT / "data" / "app" / "medra.json", description="Its version file: `version_code`, `version_name` and optional `notes`. Size and SHA-256 are worked out from the APK.")
+    app_release_notes_dir: Path = Field(default=ROOT / "data" / "app" / "notes", description="The pictures the release notes name (`whats_new.images`), served at GET /app/notes/<name>.")
+    app_release_notes_items: int = Field(default=8, ge=1, description="At most this many items of the release notes are offered.")
 
 
 def load_settings(path: Path | None = None) -> Settings:

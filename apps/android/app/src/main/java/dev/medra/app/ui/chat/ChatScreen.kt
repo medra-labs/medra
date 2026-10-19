@@ -62,6 +62,8 @@ import dev.medra.app.ui.render.Meta
 import dev.medra.app.ui.render.ProvideLive
 import dev.medra.app.ui.render.ProvideSay
 import dev.medra.app.ui.render.ProvideTap
+import dev.medra.app.ui.render.ProvideChoices
+import dev.medra.app.ui.render.Choices
 import dev.medra.app.ui.render.lucide
 import dev.medra.app.ui.motion.ChatMorph
 import dev.medra.app.ui.motion.LocalMotion
@@ -93,6 +95,23 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
   val activity = auroraActivity(turns)
   val feedback = LocalFeedbackMotion.current
   BackHandler { onExit() }
+  // What is on screen: a question this conversation waits on needs no notification while the person looks at it.
+  val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+  androidx.compose.runtime.DisposableEffect(lifecycle, viewModel) {
+    val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+      when (event) {
+        androidx.lifecycle.Lifecycle.Event.ON_RESUME -> viewModel.onScreen(true)
+        androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> viewModel.onScreen(false)
+        else -> Unit
+      }
+    }
+    lifecycle.addObserver(observer)
+    onDispose {
+      lifecycle.removeObserver(observer)
+      viewModel.onScreen(false)
+    }
+  }
+  QuestionPermission(asking = turns.any { it.asking != null })
   val follow = remember { ThreadFollow() }
   // The conversation grows out of the home's bar: its box starts on the bar and its content, laid out at the screen's size,
   // comes into focus block by block from halfway (header, thread, bar) and leaves first when it folds back.
@@ -127,6 +146,7 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
             onAnswer = { viewModel.answer(i, it) },
             onOffer = { id, make -> viewModel.decideOffer(i, id, make) },
             onRetry = viewModel::retry,
+            onPress = { group, label, act -> viewModel.press(i, group, label, act) },
           )
         }
         Composer(
@@ -155,6 +175,8 @@ internal fun TurnView(
   onAnswer: (Boolean) -> Unit,
   onOffer: (String, Boolean) -> Unit,
   onRetry: () -> Unit,
+  /** A tap that may answer back, run as a choice of its label in its group (ui/render/Choices.kt). */
+  onPress: (group: String, label: String, act: () -> Unit) -> Unit = { _, _, act -> act() },
   modifier: Modifier = Modifier,
 ) {
   val motion = LocalMotion.current
@@ -171,11 +193,13 @@ internal fun TurnView(
     StepsCompartment(progress.steps)
     // The agent's words are plain text on the page. A screen sits between two stretches of them.
     if (turn.before.isNotEmpty()) SelectionContainer { WordsIn(turn.before, MaterialTheme.typography.bodyLarge, animate = arriving) }
-    turn.screen.piece?.let { piece -> ProvideLive(turn.screen.live) { ProvideSay(onSay) { ProvideTap(onTap) { ScreenIn(piece, arriving, stagger) } } } }
+    val choices = remember(turn.chosen, onPress) { Choices(turn.chosen, onPress) }
+    turn.screen.piece?.let { piece -> ProvideLive(turn.screen.live) { ProvideSay(onSay) { ProvideTap(onTap) { ProvideChoices(choices) { ScreenIn(piece, arriving, stagger) } } } } }
     if (turn.after.isNotEmpty()) SelectionContainer { WordsIn(turn.after, MaterialTheme.typography.bodyLarge, animate = arriving) }
     if (turn.asking != null || turn.answered != null) Proposal(turn.asking, turn.answered, progress.proposalRunning, onAnswer = onAnswer)
     turn.offers.forEach { offer -> OfferCard(offer, { onOffer(offer.id, it) }) }
     turn.apps.forEach { made -> AppCard(made.app, appCardLine(made)) }
+    turn.cards.forEach { card -> ChatCardView(card) }
     // Only an answer that is written can be copied, and only its words: a screen is not text.
     val words = listOf(turn.before, turn.after).filter { it.isNotEmpty() }.joinToString("\n\n")
     if (!turn.working && words.isNotEmpty()) CopyButton(words, settings.copiedMillis, Modifier.offset(x = (-12).dp))
@@ -188,7 +212,7 @@ internal fun TurnView(
 /** The line under an app card's name: what happened to it in the turn, and its kind ("New app · Tracker"). */
 @Composable
 internal fun appCardLine(made: ChatApp): String =
-  listOf(stringResource(if (made.changed) R.string.app_card_changed else R.string.app_card_new), made.app.templateName).filter { it.isNotBlank() }.joinToString(" · ")
+  listOf(stringResource(if (made.logged) R.string.app_logged else if (made.changed) R.string.app_card_changed else R.string.app_card_new), made.app.templateName).filter { it.isNotBlank() }.joinToString(" · ")
 
 private val keyPrefix = Regex("^[A-Za-z_][\\w.-]*: ")
 

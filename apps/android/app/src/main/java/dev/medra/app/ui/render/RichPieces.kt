@@ -136,12 +136,16 @@ fun PieceCarousel(p: Piece.Carousel) {
   val from = goFrom(go)
   val base = p.id ?: "carousel"
   val picked = rememberPicked(p.id, p.selected, p.items.indexOfFirst { it.selected == true })
-  val chosen = picked.index
+  val titles = p.items.map { it.title }
+  val group = remember(titles) { optionsGroup(titles) }
+  val press = rememberPress()
+  // What the person chose and the model was told stays chosen when the conversation opens again.
+  val chosen = chosenIndex(group, titles) ?: picked.index
   val pick: (Int, CarouselItem) -> Unit = { i, item ->
     when {
       item.to != null -> from("$base:$i", item.to)
       picked.bind(i) -> Unit
-      say != null -> { picked.set(i); say(item.title) }
+      say != null -> { picked.set(i); press(group, item.title) { say(item.title) } }
       hasPicture(item.image, item.photo, item.find) -> picked.set(i)
     }
   }
@@ -157,7 +161,12 @@ fun PieceCarousel(p: Piece.Carousel) {
           }
         }
       }
-    CarouselVariant.List -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { p.items.forEachIndexed { i, item -> ListCard("$base:$i", item, chosen == i) { pick(i, item) } } }
+    CarouselVariant.List -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      p.items.forEachIndexed { i, item ->
+        val alpha by animateFloatAsState(cardAlpha(i, chosen, LocalRichLook.current.dimmedAlpha), LocalMotion.current.press(), label = "chosen")
+        Box(Modifier.alpha(alpha)) { ListCard("$base:$i", item, chosen == i) { pick(i, item) } }
+      }
+    }
     null -> Cards(base, p.items, chosen, 128.dp, 118.dp, 20.dp, false, pick)
   }
 }
@@ -212,7 +221,8 @@ private fun ListCard(key: String, item: CarouselItem, on: Boolean, onClick: () -
   val colors = MaterialTheme.colorScheme
   val image = item.photo?.let { rememberAsset("photos", it) }
   Row(
-    Modifier.fillMaxWidth().background(if (on) colors.surfaceContainer else colors.surfaceVariant, RoundedCornerShape(22.dp)).then(if (on) Modifier.border(1.5.dp, colors.primary, RoundedCornerShape(22.dp)) else Modifier).opensFrom(key, 22.dp).pressTone(RoundedCornerShape(22.dp), onClick = onClick).padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 14.dp),
+    // Chosen is a tone, not an outline (docs/DESIGN.md).
+    Modifier.fillMaxWidth().background(if (on) colors.surfaceContainerHighest else colors.surfaceVariant, RoundedCornerShape(22.dp)).opensFrom(key, 22.dp).pressTone(RoundedCornerShape(22.dp), onClick = onClick).padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 14.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
@@ -335,13 +345,15 @@ fun PieceCard(p: Piece.Card) {
       lucide(appIcon(p.app))?.let { Icon(it, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }
       Text(p.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
     }
-    p.children.forEach { PieceView(it) }
+    ChoiceGroup(p.id, p.children) { p.children.forEach { PieceView(it) } }
   }
 }
 
 @Composable
 fun PieceGroup(p: Piece.Group) {
   // A row wraps onto the next line when its pieces do not fit, instead of squeezing the last one.
-  if (p.layout == Layout.Row) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) { p.children.forEach { PieceView(it) } }
-  else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { p.children.forEach { PieceView(it) } }
+  ChoiceGroup(p.id, p.children) {
+    if (p.layout == Layout.Row) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) { p.children.forEach { PieceView(it) } }
+    else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { p.children.forEach { PieceView(it) } }
+  }
 }

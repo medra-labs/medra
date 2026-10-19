@@ -151,6 +151,27 @@ def test_what_the_person_decides_on_the_phone_is_kept_in_the_log(tmp_path):
         assert client.post("/conversations/nope/events", json={"type": "offer_declined", "data": {}}).status_code == 404
 
 
+def test_a_choice_in_a_screen_and_the_screen_it_changed_are_kept_and_the_model_sees_the_changed_one(tmp_path):
+    provider = Gated("Rojo o azul.", "Vale.")
+    provider.gate.set()
+    with TestClient(create_app(settings(tmp_path), provider_of=lambda s, name: provider)) as client:
+        conversation = client.post("/runs", json={"message": "¿cuál?"}).json()["conversation"]
+        until(client, conversation, "done")
+        chose = {"turn": 0, "group": "o:Rojo|Azul", "label": "Azul"}
+        assert client.post(f"/conversations/{conversation}/events", json={"type": "chose", "data": chose}).status_code == 200
+        edited = {"turn": 0, "text": "```openui-lang\nroot = Reply([b])\n```"}
+        assert client.post(f"/conversations/{conversation}/events", json={"type": "edited", "data": edited}).status_code == 200
+        assert [json.loads(e["text"]) for e in read(client, conversation) if e["type"] in ("chose", "edited")] == [chose, edited]
+        # The next turn is given the screen as the person left it.
+        client.post("/runs", json={"message": "gracias", "conversation": conversation})
+        end = time.monotonic() + 5
+        while sum(e["type"] == "done" for e in read(client, conversation)) < 2 and time.monotonic() < end:
+            time.sleep(0.02)
+        given = provider.calls[1]
+        assert {"role": "assistant", "content": edited["text"]} in given
+        assert not any(m.get("content") == "Rojo o azul." for m in given)
+
+
 def test_a_conversation_kept_on_the_phone_is_seeded_once(tmp_path):
     provider = Gated("Sí.")
     provider.gate.set()

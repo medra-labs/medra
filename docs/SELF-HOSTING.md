@@ -58,3 +58,35 @@ deploy/data/app/medra.json   {"version_code": 412, "version_name": "2026.10.19-a
 The phone asks `GET /app/latest` when it starts and once a day, and shows "There is a new version · Update". It downloads
 the APK, checks its SHA-256 and opens the system installer. Each build must be signed with the same key as the one on the
 phone, or Android refuses it. `deploy/brainserver/deploy.sh` does all of this for one server; use it as an example.
+
+### What a version brings
+
+The version file can carry release notes, `whats_new`. With them the line says "There is a new version · See what's
+new" and opens a page with the notes and the Update button; after the update, the first open shows the same page once.
+
+```json
+{
+  "version_code": 412,
+  "version_name": "2026.10.19-abc1234",
+  "notes": "Cards for what agents do",
+  "whats_new": {
+    "title": "Cards for what agents do",
+    "items": [
+      {"icon": "notebook-pen", "text": "A note an agent writes or changes shows in the conversation, with its first line."},
+      {"icon": "bell", "text": "A question while you are away is a notification."}
+    ],
+    "images": ["cards.png"]
+  }
+}
+```
+
+- `title` is the page's heading. `notes` is for older phones, which show only that line.
+- `items` are a few lines (at most `app_release_notes_items`, 8), each with an `icon` from the
+  [Lucide](https://lucide.dev/icons) set by its name. An unknown icon shows a sparkle.
+- `images` are file names in `deploy/data/app/notes/` (`app_release_notes_dir`), served with the same token at
+  `GET /app/notes/<name>`: PNG, JPEG or WebP. A name that is not there is left out.
+
+`deploy/brainserver/deploy.sh` takes the notes from the repository, so they can be written with each release: the first
+of `MEDRA_NOTES=<file>`, `deploy/notes/<version code>.json` and `deploy/notes/latest.json` that exists. The file is the
+`whats_new` object above, and its pictures are in `deploy/notes/images/`. `deploy/notes/example.json` shows the shape.
+Without a file the version has no page, only the line.

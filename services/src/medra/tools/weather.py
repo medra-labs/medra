@@ -91,7 +91,7 @@ def weather_tools(timeout: float = 10.0, transport: httpx.AsyncBaseTransport | N
     return [
         define(
             "weather_forecast",
-            "Looking at the weather",
+            {"en": "Looking at the weather", "es": "Mirando el tiempo"},
             "The forecast for today and tomorrow in a place: temperatures, rain per day and hour by hour. Give the place by name.",
             {"place": {"type": "string", "maxLength": 100, "description": "A city or town, for example Vigo"}},
             Effect.EXTERNAL,

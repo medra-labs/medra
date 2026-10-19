@@ -3,20 +3,26 @@ package dev.medra.app.ui.chat
 import dev.medra.app.data.AssistantEvent
 import dev.medra.app.data.MedraApp
 import dev.medra.app.data.StoredApp
+import dev.medra.app.data.ChatCards
 
-/** An app the agent made or changed in a turn: the conversation shows it as a card that opens it. */
-data class ChatApp(val app: MedraApp, val changed: Boolean = false)
+/** An app the agent made or changed in a turn, or logged an entry in ([logged]): the conversation shows it as a card that opens it. */
+data class ChatApp(val app: MedraApp, val changed: Boolean = false, val logged: Boolean = false)
 
-/** The apps of a turn after another arrives. An app shows once: a change to one made in the same turn keeps it as made, with its new face. */
+/**
+ * The apps of a turn after another arrives. An app shows once: a change to one made in the same turn keeps it as made, with
+ * its new face, and an app that was changed and had an entry logged says it was changed.
+ */
 internal fun appsWith(apps: List<ChatApp>, next: ChatApp): List<ChatApp> {
   val at = apps.indexOfFirst { it.app.id == next.app.id }
   if (at < 0) return apps + next
-  return apps.mapIndexed { i, it -> if (i == at) ChatApp(next.app, changed = it.changed && next.changed) else it }
+  return apps.mapIndexed { i, it -> if (i == at) ChatApp(next.app, changed = it.changed && next.changed, logged = it.logged && next.logged) else it }
 }
 
-internal fun ChatApp.stored(): StoredApp = StoredApp(app.id, app.name, app.icon, app.templateName, changed)
+internal fun ChatApp.stored(): StoredApp = StoredApp(app.id, app.name, app.icon, app.templateName, changed, logged)
 
-internal fun StoredApp.chatApp(): ChatApp = ChatApp(MedraApp(id, name, icon, template = "", templateName = templateName), changed)
+internal fun StoredApp.chatApp(): ChatApp = ChatApp(app(), changed, logged)
+
+internal fun StoredApp.app(): MedraApp = MedraApp(id, name, icon, template = "", templateName = templateName)
 
 /**
  * A turn after one event of the answer's stream: what it says, what it is doing, what it asks and what it made. The
@@ -30,7 +36,8 @@ internal fun turnAfter(turn: ChatTurn, event: AssistantEvent): ChatTurn = when (
   // The backend asks between two calls, so what ran before the question is over, and nothing runs while it waits.
   is AssistantEvent.Ask -> turn.copy(asking = event, status = null, steps = stepsSettled(turn.steps))
   is AssistantEvent.Offer -> turn.copy(offers = offersWith(turn.offers, chatOffer(event.offer)))
-  is AssistantEvent.App -> turn.copy(apps = appsWith(turn.apps, ChatApp(event.app, event.changed)))
+  is AssistantEvent.App -> turn.copy(apps = appsWith(turn.apps, ChatApp(event.app, event.changed, event.logged)))
+  is AssistantEvent.Card -> turn.copy(cards = ChatCards.with(turn.cards, event.card))
   is AssistantEvent.Done -> turn.settled().copy(text = event.text, complete = true)
   // The words come from the phone: the view model puts them in ([AssistantEvent.Failed.message] is the server's own).
   is AssistantEvent.Failed -> turn.settled(failed = true).copy(failure = event.message, retry = true)
@@ -38,7 +45,7 @@ internal fun turnAfter(turn: ChatTurn, event: AssistantEvent): ChatTurn = when (
   is AssistantEvent.Answered -> if (turn.asking?.id == event.id) turn.answeredWith(event.allow) else turn
   AssistantEvent.Stopped -> turn.settled()
   // A message starts the next turn, and a decision on an offer finds its own turn: the log's business (ChatLog).
-  is AssistantEvent.Message, is AssistantEvent.OfferMade, is AssistantEvent.OfferDeclined -> turn
+  is AssistantEvent.Message, is AssistantEvent.OfferMade, is AssistantEvent.OfferDeclined, is AssistantEvent.Chose, is AssistantEvent.Edited -> turn
 }
 
 /** The turns of a conversation as the server's log has them, up to its event number [seq]. */
@@ -58,6 +65,9 @@ internal fun ChatLog.after(seq: Long, event: AssistantEvent): ChatLog {
     // What the person decided about an offer belongs to the turn that offered it, which may be an earlier one.
     event is AssistantEvent.OfferMade -> turns.map { t -> if (t.offers.any { it.id == event.id }) t.copy(offers = if (event.app != null) offersMade(t.offers, event.id, event.app) else offersAfter(t.offers, event.id, make = true)) else t }
     event is AssistantEvent.OfferDeclined -> turns.map { t -> if (t.offers.any { it.id == event.id }) t.copy(offers = offersAfter(t.offers, event.id, make = false)) else t }
+    // What the person chose in a screen, and the screen the model changed for it, belong to the turn of that screen.
+    event is AssistantEvent.Chose -> turns.mapIndexed { i, t -> if (i == event.turn) t.copy(chosen = t.chosen + (event.group to event.label)) else t }
+    event is AssistantEvent.Edited -> turns.mapIndexed { i, t -> if (i == event.turn) t.copy(text = event.text) else t }
     last == null -> turns
     else -> turns.dropLast(1) + turnAfter(last, event)
   }

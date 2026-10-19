@@ -52,6 +52,8 @@ class ChatRunTest {
   @Volatile private var running = false
   @Volatile private var closed = false
   private val reads = ArrayList<Long>()
+  /** What the stand-in's /chat answers when the person acts on a screen: the model's patch of it. */
+  @Volatile private var edit = ""
   private lateinit var http: HttpServer
   private val scope = CoroutineScope(SupervisorJob())
   private lateinit var connection: Connection
@@ -77,7 +79,26 @@ class ChatRunTest {
       exchange.sendResponseHeaders(200, reply.size.toLong())
       exchange.responseBody.use { it.write(reply) }
     }
+    // What the person decided on the phone is added to the log, as the server does.
+    http.createContext("/chat") { exchange ->
+      exchange.requestBody.readBytes()
+      val done = buildJsonObject { put("type", "done"); put("text", edit) }.toString()
+      val reply = "data: $done\n\n".toByteArray()
+      exchange.responseHeaders.add("content-type", "text/event-stream")
+      exchange.responseHeaders.add("connection", "close")
+      exchange.sendResponseHeaders(200, reply.size.toLong())
+      exchange.responseBody.use { it.write(reply) }
+    }
     http.createContext("/conversations/c1/events") { exchange ->
+      if (exchange.requestMethod == "POST") {
+        val body = Json.parseToJsonElement(exchange.requestBody.readBytes().decodeToString()).jsonObject
+        event(body.getValue("type").jsonPrimitive.content, body.getValue("data").toString())
+        val reply = buildJsonObject { put("seq", synchronized(log) { log.size }) }.toString().toByteArray()
+        exchange.responseHeaders.add("connection", "close")
+        exchange.sendResponseHeaders(200, reply.size.toLong())
+        exchange.responseBody.use { it.write(reply) }
+        return@createContext
+      }
       var seen = exchange.requestURI.query.substringAfter("after=").substringBefore('&').toLong()
       synchronized(reads) { reads += seen }
       exchange.responseHeaders.add("content-type", "text/event-stream")
@@ -212,6 +233,34 @@ class ChatRunTest {
     rule.mainClock.advanceTimeBy(2_000)
     rule.onNodeWithContentDescription("Open Agua").performClick()
     assertEquals(listOf("agua"), opened)
+  }
+
+  @Test
+  fun whatThePersonChoseInAScreenAndTheScreenItChangedAreThereWhenItOpensAgain() {
+    val screenText = "```openui-lang\nroot = Reply([red, blue])\nred = Button(\"Rojo\", @ToAssistant(\"Rojo\"))\nblue = Button(\"Azul\", @ToAssistant(\"Azul\"))\n```"
+    val changed = "```openui-lang\nroot = Reply([red, blue, note])\nnote = Text(\"Buena elección\")\n```"
+    edit = changed
+    val (screen, first) = open(null)
+    first.send("¿rojo o azul?")
+    until("the message in the log") { synchronized(log) { log.isNotEmpty() } }
+    event("done", screenText)
+    until("the screen") { first.turns.value.singleOrNull()?.let { it.complete && it.screen.piece != null } == true }
+    // The person taps Azul: the tap tells the model, and what was tapped is the turn's choice at once.
+    first.press(0, "g:root", "Azul") { first.tap(0, "blue") }
+    assertEquals(mapOf("g:root" to "Azul"), first.turns.value.single().chosen)
+    until("the changed screen") { !first.turns.value.single().working && first.turns.value.single().text.contains("Buena elección") }
+    until("the choice and the screen in the log") { synchronized(log) { log.any { it.contains("\"edited\"") } } }
+    val kept = synchronized(log) { log.map { Json.parseToJsonElement(it).jsonObject } }
+    val chose = kept.first { it["type"]!!.jsonPrimitive.content == "chose" }
+    assertEquals(buildJsonObject { put("turn", 0); put("group", "g:root"); put("label", "Azul") }, Json.parseToJsonElement(chose["text"]!!.jsonPrimitive.content))
+    screen.clear()
+    // Opened again, it is drawn from the log: the same choice, and the screen as the model left it.
+    val (_, back) = open("c1")
+    until("the conversation drawn again") { back.turns.value.singleOrNull()?.chosen?.isNotEmpty() == true && back.turns.value.single().text.contains("Buena elección") }
+    assertEquals(mapOf("g:root" to "Azul"), back.turns.value.single().chosen)
+    // A tap that tells nothing to the model (here, nothing at all) is no choice.
+    back.press(0, "g:root", "Rojo") {}
+    assertEquals(mapOf("g:root" to "Azul"), back.turns.value.single().chosen)
   }
 
   @Test

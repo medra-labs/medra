@@ -85,6 +85,9 @@ object OpenUiMapper {
 
   internal class Read(val piece: Piece?, val errors: List<OpenUiError>)
 
+  /** The components that hold others and group the buttons and rows inside them. */
+  private val containers = setOf("Reply", "Card", "Group")
+
   internal fun read(session: Session): Read {
     val rendered = session.render()
     val root = rendered.root?.takeIf { it.rendered }
@@ -118,6 +121,8 @@ object OpenUiMapper {
     out["type"] = JsonPrimitive(if (c.type == "Reply") "group" else c.type.replaceFirstChar { it.lowercase() })
     val interactive = c.props["action"] is ActionValue || c.props.values.any { it is Binding } || c.refs.isNotEmpty()
     if (interactive) out["id"] = JsonPrimitive(c.statementId ?: address)
+    // A container keeps its statement as its id, so what the person chose among its buttons stays chosen through an edit.
+    else if (c.statementId != null && c.type in containers) out["id"] = JsonPrimitive(c.statementId)
     for ((k, v) in c.props) {
       if (k == "action") continue
       val value = when (v) {
