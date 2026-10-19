@@ -3,6 +3,7 @@
   "name": "Workout",
   "icon": "dumbbell",
   "description": "Strength training: log sets of each exercise with weight and reps, last time's figures already filled in, today's sets with undo, and the week's volume.",
+  "fits": ["workout"],
   "view": "workout",
   "title": "{what}",
   "params": [

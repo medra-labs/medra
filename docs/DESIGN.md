@@ -70,11 +70,13 @@ A generated screen is something to look at before it is something to read. Text 
 
 ## Free-form parts
 
-A screen is catalogue pieces first. A `Sandbox` part is for what no piece can draw, and it follows the same rules:
-Medra's tones and the one curve by default (it gets them as CSS variables), violet only for an agent, motion that
-explains and stops when the person asks for less, and a `title` that says what it is for people who cannot see it. It
-may go further than the pieces (an animated sky, text that appears over time, its own drawing); the brand is the
-default, never a cap. See `docs/SANDBOX.md`.
+A chat answer is catalogue pieces first. An app is designed for what it is (2026-10-19): its main experience, the one
+interaction that makes it that app, is often a `Sandbox` part with its own layout and motion, and catalogue pieces serve
+the standard bits (a figure, a list, a field). A part follows the same rules: Medra's tones and the one curve by
+default (it gets them as CSS variables), violet only for an agent, motion that explains and stops when the person asks
+for less, and a `title` that says what it is for people who cannot see it. It may go further than the pieces (an
+animated sky, text that appears over time, its own drawing, a look that fits its subject); the brand is the default,
+never a cap. A real thing in it gets a real picture (`data-find`). See `docs/SANDBOX.md` and the app-maker skill.
 
 ## Type
 

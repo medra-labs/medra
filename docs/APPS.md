@@ -1,10 +1,12 @@
 # Apps
 
-What the best apps of each kind do well, and what a Medra app made from that kind of template does. An app is an
-OpenUI screen of catalogue pieces with free-form parts where the catalogue falls short (`docs/SANDBOX.md`); its data
-is a note the person can read. The starters live in `services/apps/` (the screens) and `services/apps/parts/` (the
-parts, each with a design brief). The agent fills their params from what the person asked, and can write an app's
-own screen from a starter when the request needs it.
+What the best apps of each kind do well, and what a Medra app made from that kind of template does. An app is designed
+for what it is: an OpenUI screen whose main experience is often a free-form part of its own (`docs/SANDBOX.md`), with
+catalogue pieces for the standard bits; its data is a note the person can read. The starters live in `services/apps/`
+(the screens) and `services/apps/parts/` (the parts, each with a design brief); each says which kinds of app it is a
+base for (`fits`), and `canvas` is the blank start for anything else. They are starting points the builder may change or
+ignore. The table below is what the best apps do, not a structure to copy (the app-maker skill's `sectors.md` and
+`layouts.md` say the same to the builder).
 
 Sources are listed under the table. Some details come from store listings and reviews that may be out of date; where
 a row says "unverified", it is from general knowledge of the app and was not checked against a source.

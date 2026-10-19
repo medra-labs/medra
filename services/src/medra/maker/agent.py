@@ -35,7 +35,8 @@ from medra.harness.loop import run_turn
 from medra.harness.manifest import AgentManifest, Effect
 from medra.harness.runs import CURRENT, Child
 from medra.harness.skills import load_skills
-from medra.maker.planner import load_planner, planner_message, run_planner
+from medra.maker.pictures import Pictures
+from medra.maker.planner import design_text, load_planner, planner_message, run_planner
 from medra.maker.render import Renderer
 from medra.maker.tools import maker_tools
 from medra.maker.workspace import Workspace
@@ -115,6 +116,8 @@ async def run_job(
     renderer: Renderer | None = None,
     plan: str | None = None,
     doubt: Doubt | None = None,
+    design: dict[str, str] | None = None,
+    pictures: Pictures | None = None,
 ) -> Job:
     """One job of the builder, from the brief (and the approved [plan]) to the delivered app or a failure. [doubt] settles
     a doubt with the planner; without it the builder has no one to ask. Never raises for a job that fails."""
@@ -123,12 +126,14 @@ async def run_job(
     provider = provider_of(settings, ref.provider)
     folder = settings.app_maker_dir / f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}"
     folder.mkdir(parents=True, exist_ok=True)
-    ws = Workspace(settings, book, folder, reader, known, app_id)
+    ws = Workspace(settings, book, folder, reader, known, app_id, (design or {}).get("kind"))
+    pictures = pictures or Pictures(settings)
     renderer = renderer or Renderer(settings, folder)
+    renderer.pictures = pictures
     skills = load_skills(settings.skills_dir)
     skill = skills.get(settings.app_maker_skill)
     catalogue = " ".join(t.for_model() for t in book.templates.values())
-    tools = maker_tools(ws, renderer, settings, ref.vision, skill, catalogue)
+    tools = maker_tools(ws, renderer, settings, ref.vision, skill, catalogue, pictures)
     tools["ask_planner"] = doubt_tool(settings, doubt)
     words = settings.prompts
     if app_id is None:
@@ -139,8 +144,12 @@ async def run_job(
     message = words.app_maker_job.format(kind="change an app" if app_id else "make an app", target=target, brief=brief, language=language)
     if plan:
         message += "\n\n" + words.app_builder_plan.format(plan=plan)
+    if design:
+        message += "\n\n" + words.app_builder_design.format(design=design_text(design))
     if skill is not None:
-        message += "\n\n" + words.app_maker_skill.format(skill=skill.read(), sectors=skill.read(settings.app_maker_sector_guide) or "")
+        message += "\n\n" + words.app_maker_skill.format(
+            skill=skill.read(), sectors=skill.read(settings.app_maker_sector_guide) or "", layouts=skill.read(settings.app_maker_layout_guide) or ""
+        )
     looks = settings.app_maker_look and renderer.available
     if looks and not ref.vision:
         message += "\n\n" + words.app_maker_blind
@@ -219,7 +228,7 @@ async def make_with_roles(
     speaker = SPEAKER.set(child)
     current = PLANNING.set(planning)
     try:
-        job = await run_job(settings, book, provider_of, reader, known, request, language, app_id, child, renderer, plan=plan, doubt=doubt)
+        job = await run_job(settings, book, provider_of, reader, known, request, language, app_id, child, renderer, plan=plan, doubt=doubt, design=planning.design)
     finally:
         PLANNING.reset(current)
         SPEAKER.reset(speaker)

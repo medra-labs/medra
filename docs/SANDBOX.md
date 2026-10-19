@@ -28,6 +28,11 @@ demo use the same three files.
   - `medra.get(name)` and `medra.set(name, value)` read and write the screen's `$variables`, so a native ring follows
     the part and a native chip can change the part.
   - `medra.haptic("tick" | "success" | "heavy")`, `medra.bell()` and `medra.keepAwake(on)`.
+  - `medra.image(find, ratio)` gives the picture of a thing named by what it shows, and `data-find="..."` on an element
+    fills it by itself (an `<img>`'s source, anything else's background, elements added later too). The backend finds
+    the picture with the same search as a piece's `find` (`GET /image`), the phone fetches it outside the WebView and
+    hands it over as a `data:` address, so the part reaches no host and nobody is asked. One that finds nothing gets
+    `data-find-missing`. The web demo has no backend and answers none.
 - **Sound.** A part may make its own with WebAudio. `context.sound` is true only with the ringer on; `medra.bell()`
   checks the ringer itself.
 

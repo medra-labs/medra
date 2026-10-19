@@ -57,7 +57,9 @@ import dev.medra.app.ui.actions.disclosureIn
 import dev.medra.app.ui.actions.disclosureOut
 import dev.medra.app.ui.motion.LocalMotion
 import dev.medra.app.ui.motion.pressTone
+import dev.medra.app.data.PictureFinder
 import dev.medra.app.ui.render.LocalLive
+import dev.medra.app.ui.render.LocalPictureFinder
 import dev.medra.app.ui.render.apps.Bell
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
@@ -65,6 +67,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -82,6 +85,8 @@ data class SandboxLook(
   val fullLeavesDp: Int = 140,
   val radiusDp: Int = 24,
   val maxMessageChars: Int = 200_000,
+  /** The largest picture a part is handed through medra.image or data-find. */
+  val maxPictureBytes: Int = 600_000,
 )
 
 val LocalSandboxLook = staticCompositionLocalOf { SandboxLook() }
@@ -131,12 +136,13 @@ fun PieceSandbox(p: Piece.Sandbox, fill: Boolean = false) {
   val hostNow = rememberUpdatedState(host)
   val liveNow = rememberUpdatedState(live)
   val allowedNow = rememberUpdatedState(granted)
+  val finder = LocalPictureFinder.current
   val (shell, css, bridge) = remember { SandboxAssets.get(context) }
   val document = remember(p.html, granted) { SandboxDocument.wrap(shell, css, bridge, p.html, dark, reduced, Locale.getDefault().toLanguageTag(), granted) }
   val webView = remember(p.html) {
     sandboxWebView(context, allowed = { allowedNow.value }) { raw, view ->
       val call = BridgeProtocol.read(raw, look.maxMessageChars) ?: return@sandboxWebView
-      scope.launch { answer(call, view, current.value, hostNow.value, liveNow.value, questions) }
+      scope.launch { answer(call, view, current.value, hostNow.value, liveNow.value, questions, finder, look.maxPictureBytes) }
     }
   }
   DisposableEffect(webView) { onDispose { webView.keepScreenOn = false; webView.destroy() } }
@@ -243,7 +249,7 @@ private fun send(view: WebView, message: String) {
   view.post { view.evaluateJavascript("window.__medraReceive && window.__medraReceive(${JsonPrimitive(message)})", null) }
 }
 
-private suspend fun answer(call: BridgeCall, view: WebView, ctx: JsonObject, host: SandboxHost, live: dev.medra.app.data.LiveHandle?, questions: MutableList<Question>) {
+private suspend fun answer(call: BridgeCall, view: WebView, ctx: JsonObject, host: SandboxHost, live: dev.medra.app.data.LiveHandle?, questions: MutableList<Question>, finder: PictureFinder?, maxPictureBytes: Int) {
   when (call.op) {
     "hello" -> send(view, BridgeProtocol.ok(call.id, context = ctx))
     "set" -> {
@@ -265,6 +271,13 @@ private suspend fun answer(call: BridgeCall, view: WebView, ctx: JsonObject, hos
       send(view, BridgeProtocol.ok(call.id))
     }
     "bell" -> { Bell.ring(view.context); send(view, BridgeProtocol.ok(call.id)) }
+    "image" -> {
+      val o = call.args as? JsonObject
+      val find = (o?.get("find") as? JsonPrimitive)?.contentOrNull
+      val ratio = (o?.get("ratio") as? JsonPrimitive)?.contentOrNull
+      val url = SandboxPictures.find(finder, find, ratio, maxPictureBytes)
+      send(view, BridgeProtocol.ok(call.id, value = url?.let { JsonPrimitive(it) } ?: JsonNull))
+    }
     "awake" -> view.post { view.keepScreenOn = (call.args as? JsonPrimitive)?.contentOrNull == "true"; send(view, BridgeProtocol.ok(call.id)) }
     else -> send(view, BridgeProtocol.refused(call.id, "the bridge has no ${call.op}"))
   }
