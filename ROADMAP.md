@@ -33,6 +33,8 @@ Provisional. Each step should leave something that works on its own. Decisions a
 
 ## In progress now
 
+- Models per role chosen on the phone, and a fallback model when one fails or misbehaves: built (`docs/DECISIONS.md`).
+
 - The skill "making apps and widgets" and widget templates per sector (small, medium, large; left-aligned, nothing cut).
 - Chat: a tapped choice shows it was chosen; a notification when a question waits; cards for notes, reminders and searches; tool titles in the person's language; "what's new" inside the app for each update.
 - Waking agents by crons and server events, notifications from agents and routines, and repairing tool calls that arrive broken.
@@ -40,7 +42,6 @@ Provisional. Each step should leave something that works on its own. Decisions a
 ## Later, without a fixed place
 
 - Connectors (MCP): calendar, mail, Home Assistant, the school portal, each turned on by the person.
-- A fallback model when the main one fails or misbehaves.
 - Backups of the server's data; apps that work without a connection; battery and smoothness measured on a real phone; TalkBack checked.
 - A first run for someone else: install the server, pair the phone, choose the model.
 - Each app as its own APK, then a place to share apps, and agents shared as recipes without the person's data.
