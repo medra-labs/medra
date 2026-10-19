@@ -9,7 +9,7 @@ from collections.abc import Callable
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
 from medra.apps.book import AppBook
@@ -22,6 +22,7 @@ from medra.harness.manifest import AgentState
 from medra.harness.loop import Check, run_turn
 from medra.images import RATIOS, ImageFinder, ImageFindError, RateLimited
 from medra.proactive import ProactiveError, prepare_day_card, run_schedule
+from medra.release import ReleaseMissing, Releases
 from medra.providers.base import Message, ModelProvider
 from medra.providers.openai_compatible import provider_for
 from medra.settings import Settings, auth_token, load_settings
@@ -101,6 +102,7 @@ def create_app(
     book = AgentBook(settings, tools=tools)
     finder = finder or (ImageFinder(settings) if settings.image_find_enabled else None)
     approvals = Approvals(settings.max_pending_approvals)
+    releases = Releases(settings.app_release_apk, settings.app_release_info)
     token = auth_token(settings)
     running = 0
     proactive_lock = asyncio.Lock()
@@ -166,6 +168,11 @@ def create_app(
 
     def refuse(error: AgentError, status: int = 409) -> HTTPException:
         return HTTPException(status, str(error))
+
+    @app.get("/health")
+    async def health() -> dict[str, bool]:
+        """A cheap answer for the app to tell whether the server is there. It says nothing else, so it needs no token."""
+        return {"ok": True}
 
     @app.get("/agents", dependencies=[Depends(authorize)])
     async def list_agents() -> list[dict[str, object]]:
@@ -361,6 +368,29 @@ def create_app(
         if found is None:
             raise HTTPException(404, "no picture found")
         return found
+
+    def latest_release():
+        if not settings.app_release_enabled:
+            raise HTTPException(404, "app updates are turned off")
+        try:
+            return releases.latest()
+        except ReleaseMissing as error:
+            raise HTTPException(404, str(error)) from error
+
+    @app.get("/app/latest", dependencies=[Depends(authorize)])
+    async def app_latest() -> dict[str, object]:
+        """The Android app's latest build: its version, size, SHA-256 and notes. 404 when there is none."""
+        return latest_release().as_json()
+
+    @app.get("/app/latest.apk", dependencies=[Depends(authorize)])
+    async def app_latest_apk() -> FileResponse:
+        """The APK itself, for the phone to check against the SHA-256 above and hand to the system installer."""
+        release = latest_release()
+        return FileResponse(
+            settings.app_release_apk,
+            media_type="application/vnd.android.package-archive",
+            filename=f"medra-{release.version_code}.apk",
+        )
 
     def require_proactive() -> None:
         if not settings.proactive_enabled:

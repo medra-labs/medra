@@ -244,6 +244,9 @@ class Settings(Strict):
     app_refresh_schedule: bool = Field(default=True, description="Whether the server refreshes live apps by itself when they are due, only the cheap ones (the weather: no model call).")
     app_live_schedule: bool = Field(default=False, description="Whether that schedule also makes agent screens again. Off by default because each one is a model call; they are made when the app is opened.")
     app_schedule_minutes: float = Field(default=5.0, gt=0, description="How often the schedule looks for live apps that are due.")
+    app_release_enabled: bool = Field(default=True, description="Whether the backend offers the Android app's latest build (GET /app/latest and /app/latest.apk), so a phone updates without a cable.")
+    app_release_apk: Path = Field(default=ROOT / "data" / "app" / "medra.apk", description="The APK the phone downloads. deploy/brainserver/deploy.sh writes it.")
+    app_release_info: Path = Field(default=ROOT / "data" / "app" / "medra.json", description="Its version file: `version_code`, `version_name` and optional `notes`. Size and SHA-256 are worked out from the APK.")
 
 
 def load_settings(path: Path | None = None) -> Settings:
