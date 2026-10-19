@@ -179,4 +179,18 @@
         <item quantity="many">%1$d fuentes</item>
         <item quantity="other">%1$d fuentes</item>
     </plurals>
+    <!-- Question cards and the plan of an app (ui/chat/AskCardsView.kt). -->
+    <string name="ask_send">Enviar</string>
+    <string name="ask_your_way">Hazla a tu manera</string>
+    <string name="ask_other">Otro</string>
+    <string name="ask_other_hint">Escribe tu respuesta</string>
+    <string name="ask_no_answer">Sin respuesta</string>
+    <string name="ask_recommended">(Recomendado)</string>
+    <string name="ask_back">Volver</string>
+    <string name="plan_title">El plan</string>
+    <string name="plan_assumed">Decidido por mi cuenta</string>
+    <string name="plan_build">Hazla</string>
+    <string name="plan_build_steps">Hazla y enséñame cada paso</string>
+    <string name="plan_replan">Sigue planeando</string>
+    <string name="plan_replan_hint">¿Qué cambio?</string>
 </resources>

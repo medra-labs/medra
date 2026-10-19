@@ -8,6 +8,7 @@ import dev.medra.app.data.Agent
 import dev.medra.app.data.AgentsClient
 import dev.medra.app.data.AssistantClient
 import dev.medra.app.data.AssistantEvent
+import dev.medra.app.data.CardAnswer
 import dev.medra.app.data.Connection
 import dev.medra.app.data.Conversation
 import dev.medra.app.data.Reach
@@ -79,10 +80,13 @@ data class ChatTurn(
   val complete: Boolean = false,
   /** Sent, and not in the server's log yet: its message event takes it over instead of adding another turn. */
   val pending: Boolean = false,
+  /** The cards a tool put to the person in this turn (a question card, a plan), in order, with their answers once given. */
+  val exchanges: List<Exchange> = emptyList(),
 )
 
 /** The turn once it stops working: the step still running is over, or failed when the turn did. */
-internal fun ChatTurn.settled(failed: Boolean = false): ChatTurn = copy(working = false, status = null, asking = null, steps = stepsSettled(steps, failed))
+internal fun ChatTurn.settled(failed: Boolean = false): ChatTurn =
+  copy(working = false, status = null, asking = null, steps = stepsSettled(steps, failed), exchanges = exchangesSettled(exchanges))
 
 /** What the person chose in a screen, as the line that shimmers while it is answered: its first line, kept short. */
 internal fun choiceLine(chose: String, max: Int = 60): String {
@@ -514,6 +518,14 @@ class ChatViewModel(
     val ask = _turns.value.getOrNull(index)?.asking ?: return
     change(index) { it.answeredWith(allow) }
     viewModelScope.launch { client.answer(ask.id, allow) }
+  }
+
+  /** The person answered a card ([Exchange]): it shows the answer at once, and the server's own answered event confirms it. */
+  fun answerCard(index: Int, id: String, answer: CardAnswer) {
+    val asked = _turns.value.getOrNull(index)?.exchanges?.firstOrNull { it.id == id } ?: return
+    if (!asked.pending) return
+    change(index) { it.copy(exchanges = exchangesAnswered(it.exchanges, id, answer)) }
+    viewModelScope.launch { client.answer(id, answer) }
   }
 
   /** The person answered an offer: make it, or not now. A turned-down offer is not made again. */

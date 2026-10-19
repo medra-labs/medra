@@ -33,7 +33,15 @@ sealed interface AssistantEvent {
    * The assistant wants to use something that needs the person's yes, and waits for it. [effect] (read, write or external)
    * and [undoable] say what the call does to the world when the backend tells; a question that does not say asks once.
    */
-  data class Ask(val id: String, val title: String, val detail: String, val effect: String? = null, val undoable: Boolean? = null) : AssistantEvent
+  data class Ask(
+    val id: String,
+    val title: String,
+    val detail: String,
+    val effect: String? = null,
+    val undoable: Boolean? = null,
+    /** A question with answers of its own (a question card or a plan), asked by a tool while it runs; null for a permission. */
+    val card: AskCard? = null,
+  ) : AssistantEvent
   /** The agent offers something at the end of its answer, just before [Done]: today an app made from a template. */
   data class Offer(val offer: AppOffer) : AssistantEvent
   /**
@@ -46,8 +54,11 @@ sealed interface AssistantEvent {
   data class Done(val text: String) : AssistantEvent
   /** What the person said, as the server's log has it: it starts a turn. */
   data class Message(val text: String) : AssistantEvent
-  /** The person's answer to the question [id], once the server has it (or the wait ran out: a no). */
-  data class Answered(val id: String, val allow: Boolean) : AssistantEvent
+  /**
+   * The person's answer to the question [id], once the server has it (or the wait ran out: a no). [answer] is the answer to
+   * a card ([Ask.card]) as the server has it, read against its card by [AskCards.answer].
+   */
+  data class Answered(val id: String, val allow: Boolean, val answer: JsonObject? = null) : AssistantEvent
   /** The turn was stopped on request. */
   data object Stopped : AssistantEvent
   /** The person made the offer [id] on the phone; [app] is what it became. Kept in the log so it is drawn again as made. */
@@ -179,6 +190,10 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
   /** Asks the server to stop the conversation's turn. Leaving the screen does not stop it. */
   suspend fun stop(conversation: String): Boolean = connection.request("POST", "/conversations/$conversation/stop", "{}")?.code == 200
 
+  /** The person's answer to a card ([AssistantEvent.Ask.card]): what they chose, or what they said to a plan. */
+  suspend fun answer(id: String, answer: CardAnswer): Boolean =
+    connection.request("POST", "/approve", JsonObject(mapOf("id" to JsonPrimitive(id), "answer" to AskCards.json(answer))).toString())?.code == 200
+
   /** The person's answer to an [AssistantEvent.Ask]. */
   suspend fun answer(id: String, allow: Boolean) {
     // When it does not arrive, the turn waiting for the answer times out and counts it as a no.
@@ -202,7 +217,9 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
         "delta" -> AssistantEvent.Delta(text)
         "retry" -> AssistantEvent.Retry
         "status" -> AssistantEvent.Status(text, nested = o["parent"]?.jsonPrimitive?.contentOrNull != null)
-        "ask" -> Json.parseToJsonElement(text).jsonObject.let { AssistantEvent.Ask(it.getValue("id").jsonPrimitive.content, it.getValue("title").jsonPrimitive.content, it.getValue("detail").jsonPrimitive.content, it["effect"]?.jsonPrimitive?.contentOrNull, it["undoable"]?.jsonPrimitive?.booleanOrNull) }
+        "ask" -> Json.parseToJsonElement(text).jsonObject.let {
+          AssistantEvent.Ask(it.getValue("id").jsonPrimitive.content, it["title"]?.jsonPrimitive?.contentOrNull.orEmpty(), it["detail"]?.jsonPrimitive?.contentOrNull.orEmpty(), it["effect"]?.jsonPrimitive?.contentOrNull, it["undoable"]?.jsonPrimitive?.booleanOrNull, AskCards.card(it))
+        }
         "offer" -> MedraAppsClient.offer(text)?.let { AssistantEvent.Offer(it) }
         "app" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.takeIf { it["id"] != null }?.let {
           val action = it["action"]?.jsonPrimitive?.contentOrNull
@@ -227,7 +244,9 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
           val edited = o["text"]?.jsonPrimitive?.contentOrNull
           if (turn == null || edited == null) null else AssistantEvent.Edited(turn, edited)
         }
-        "answered" ->runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let { AssistantEvent.Answered(it["id"]?.jsonPrimitive?.contentOrNull.orEmpty(), it["allow"]?.jsonPrimitive?.booleanOrNull ?: false) }
+        "answered" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let {
+          AssistantEvent.Answered(it["id"]?.jsonPrimitive?.contentOrNull.orEmpty(), it["allow"]?.jsonPrimitive?.booleanOrNull ?: false, it["answer"] as? JsonObject)
+        }
         "error" -> AssistantEvent.Failed(text)
         else -> null
       }

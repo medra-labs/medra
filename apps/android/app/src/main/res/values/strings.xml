@@ -188,4 +188,18 @@
         <item quantity="one">%1$d source</item>
         <item quantity="other">%1$d sources</item>
     </plurals>
+    <!-- Question cards and the plan of an app (ui/chat/AskCardsView.kt). -->
+    <string name="ask_send">Send</string>
+    <string name="ask_your_way">Make it your way</string>
+    <string name="ask_other">Other</string>
+    <string name="ask_other_hint">Write your answer</string>
+    <string name="ask_no_answer">No answer</string>
+    <string name="ask_recommended">(Recommended)</string>
+    <string name="ask_back">Back</string>
+    <string name="plan_title">The plan</string>
+    <string name="plan_assumed">Decided on my own</string>
+    <string name="plan_build">Make it</string>
+    <string name="plan_build_steps">Make it and show me each step</string>
+    <string name="plan_replan">Keep planning</string>
+    <string name="plan_replan_hint">What should change?</string>
 </resources>
