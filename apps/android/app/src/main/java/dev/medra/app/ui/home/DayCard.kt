@@ -1,5 +1,11 @@
 package dev.medra.app.ui.home
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,7 +77,19 @@ fun DayCardSection(
             val animate = remember { state.fresh }
             val stagger = remember { Stagger(motion.staggerMillis) }
             LaunchedEffect(Unit) { onArrived() }
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val scroll = rememberScrollState()
+            // A card longer than its block fades out at the bottom, so it reads as more to scroll and not as cut off.
+            val fade = settings.overflowFadeDp.dp
+            Column(
+              Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+                drawContent()
+                if (scroll.canScrollForward) {
+                  val edge = fade.toPx().coerceAtMost(size.height / 2f)
+                  drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - edge, endY = size.height), blendMode = BlendMode.DstIn)
+                }
+              }.verticalScroll(scroll),
+              verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
               // What is going on with the card is said above it, where it shows however far the card was scrolled.
               when {
                 state.refreshing -> StatusText(stringResource(R.string.day_card_refreshing), working = true)

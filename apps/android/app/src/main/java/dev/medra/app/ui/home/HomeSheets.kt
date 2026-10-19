@@ -62,35 +62,31 @@ import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.ui.motion.tweenOrSnap
 import dev.medra.app.ui.render.lucide
 import dev.medra.app.settings.ThemeMode
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import dev.medra.app.theme.LocalTheme
 
 /**
- * A panel that comes up from the bottom over the home, on a raised tone with a hairline, and goes back down on Medra's curve.
- * The dimmed strip above it, Back, and the close button put it away. With less motion it appears and goes at once.
+ * A panel that comes up from the bottom over everything, the home's dock and Medra's bar too, on a raised tone with a
+ * hairline. It is the system's modal sheet, so it scrolls when its content is longer than the screen, keeps clear of the
+ * system bars, and goes away with a drag down, Back, a tap above it or the close button.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun HomeSheet(visible: Boolean, title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
-  val motion = LocalMotion.current
-  val shown by animateFloatAsState(if (visible) 1f else 0f, motion.tweenOrSnap(if (visible) motion.openMillis else motion.closeMillis, easing = MedraEase), label = "sheet")
-  if (!visible && shown == 0f) return
-  BackHandler(enabled = visible, onBack = onDismiss)
+  if (!visible) return
   val colors = MaterialTheme.colorScheme
-  BoxWithConstraints(Modifier.fillMaxSize()) {
-    Box(
-      Modifier.fillMaxSize().graphicsLayer { alpha = shown }.background(Color.Black.copy(alpha = 0.22f))
-        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
-    )
-    val h = maxHeight
-    Column(
-      Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = h * 0.78f)
-        .graphicsLayer { translationY = (1f - shown) * size.height }
-        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-        .background(colors.surfaceContainer)
-        .border(1.dp, colors.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-        // Taps on the panel stay on the panel.
-        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-        .padding(top = 8.dp, bottom = 12.dp),
-    ) {
+  val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+  ModalBottomSheet(
+    onDismissRequest = onDismiss,
+    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    shape = shape,
+    containerColor = colors.surfaceContainer,
+    scrimColor = Color.Black.copy(alpha = 0.22f),
+    dragHandle = null,
+  ) {
+    Column(Modifier.fillMaxWidth().border(1.dp, colors.outlineVariant.copy(alpha = 0.6f), shape).padding(top = 8.dp, bottom = 12.dp)) {
       Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         val close = stringResource(R.string.close)

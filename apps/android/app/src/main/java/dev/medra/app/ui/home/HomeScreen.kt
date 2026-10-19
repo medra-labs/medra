@@ -76,7 +76,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
@@ -945,7 +947,10 @@ private fun PageDots(state: PagerState, modifier: Modifier = Modifier) {
 @Composable
 private fun tweenSoft() = LocalMotion.current.tweenOrSnap<Float>(LocalMotion.current.pressMillis * 2, easing = MedraEase)
 
-/** The top of the home while it is edited: Add and Customize at the left, Done (the one strong tone) at the right. */
+/**
+ * The top of the home while it is edited: Add and Customize at the left, Done (the one strong tone) at the right. They
+ * are icons with their names for TalkBack, so no word breaks on a narrow phone or in a longer language.
+ */
 @Composable
 private fun EditBar(onAdd: () -> Unit, onCustomize: () -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier) {
   val colors = MaterialTheme.colorScheme
@@ -954,23 +959,20 @@ private fun EditBar(onAdd: () -> Unit, onCustomize: () -> Unit, onDone: () -> Un
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    BarPill("plus", stringResource(R.string.add), colors.surfaceVariant, colors.onSurface, onAdd)
-    BarPill("palette", stringResource(R.string.customize), colors.surfaceVariant, colors.onSurface, onCustomize)
+    BarButton("plus", stringResource(R.string.add), colors.surfaceVariant, colors.onSurface, onAdd)
+    BarButton("palette", stringResource(R.string.customize), colors.surfaceVariant, colors.onSurface, onCustomize)
     Spacer(Modifier.weight(1f))
-    BarPill("check", stringResource(R.string.done), colors.onSurface, colors.surface, onDone)
+    BarButton("check", stringResource(R.string.done), colors.onSurface, colors.surface, onDone)
   }
 }
 
 @Composable
-private fun BarPill(icon: String, label: String, fill: androidx.compose.ui.graphics.Color, ink: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
-  val shape = RoundedCornerShape(24.dp)
-  Row(
-    Modifier.heightIn(min = 44.dp).background(fill, shape).pressTone(shape, onClick = onClick).padding(horizontal = 16.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(6.dp),
+private fun BarButton(icon: String, label: String, fill: androidx.compose.ui.graphics.Color, ink: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+  Box(
+    Modifier.size(48.dp).background(fill, CircleShape).pressTone(CircleShape, onClick = onClick).semantics { contentDescription = label; role = Role.Button },
+    contentAlignment = Alignment.Center,
   ) {
-    lucide(icon)?.let { Icon(it, null, Modifier.size(18.dp), tint = ink) }
-    Text(label, style = MaterialTheme.typography.labelLarge, color = ink)
+    lucide(icon)?.let { Icon(it, null, Modifier.size(22.dp), tint = ink) }
   }
 }
 

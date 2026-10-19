@@ -133,4 +133,24 @@
     <string name="reminder_no_permission">Las notificaciones de Medra están apagadas, así que el aviso no se verá</string>
     <string name="app_forget_answers">Olvidar lo que permití</string>
     <string name="app_forgot_answers">Volverá a preguntar</string>
+    <string name="good_morning">Buenos días</string>
+    <string name="good_afternoon">Buenas tardes</string>
+    <string name="good_evening">Buenas noches</string>
+    <string name="ask">Pregunta</string>
+    <string name="new_conversation">Nueva conversación</string>
+    <string name="no_conversations">Aún no hay conversaciones</string>
+    <string name="conversations">Conversaciones</string>
+    <string name="search_conversations">Buscar conversaciones</string>
+    <string name="all">Todas</string>
+    <string name="scenarios">Escenarios</string>
+    <string name="send">Enviar</string>
+    <string name="stop">Parar</string>
+    <string name="agents">Agentes</string>
+    <string name="agent_action_failed">No ha salido. Prueba otra vez.</string>
+    <string name="agent_until">hasta el %1$s</string>
+    <string name="agent_paused_label">En pausa</string>
+    <string name="agent_paused">Este agente está en pausa. Reanúdalo para hablar con él.</string>
+    <string name="agent_gone">Este agente ya no es tuyo.</string>
+    <string name="delete">Borrar</string>
+    <string name="delete_conversation">¿Borrar esta conversación?</string>
 </resources>

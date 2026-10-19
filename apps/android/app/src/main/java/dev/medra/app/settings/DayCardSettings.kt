@@ -13,6 +13,8 @@ data class DayCardSettings(
   val retryAfterMinutes: Int = 5,
   /** The most room the card takes on the home; a longer card scrolls inside it, so the Ask tray and the apps stay in view. */
   val maxHeightDp: Int = 320,
+  /** How tall the fade at the bottom of a card longer than its block is. */
+  val overflowFadeDp: Int = 28,
   /** The status line waits this long before it shows, so a quick answer shows nothing at all. */
   val statusDelayMillis: Int = 400,
   /** How long to wait for the backend, which prepares the card the first time it is asked for (a model call). */
