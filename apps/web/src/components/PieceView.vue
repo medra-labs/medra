@@ -3,6 +3,7 @@ import type { Piece } from "@medra/contract";
 import AppLogo from "./AppLogo.vue";
 import RemoteImage from "./RemoteImage.vue";
 import AppPiece from "./AppPiece.vue";
+import SandboxFrame from "./SandboxFrame.vue";
 import StreamText from "./StreamText.vue";
 import { icons } from "../icons";
 import { inject, ref } from "vue";
@@ -388,7 +389,9 @@ const vFade = {
     </div>
   </div>
 
-  <AppPiece v-else-if="piece.type === 'timer' || piece.type === 'fill' || piece.type === 'presets' || piece.type === 'calendar' || piece.type === 'faces' || piece.type === 'tags' || piece.type === 'list' || piece.type === 'sets'" :piece="piece" />
+  <AppPiece v-else-if="piece.type === 'calendar' || piece.type === 'tags'" :piece="piece" />
+
+  <SandboxFrame v-else-if="piece.type === 'sandbox'" :piece="piece" />
 
   <div v-else-if="piece.type === 'ring'" class="ring">
     <svg viewBox="0 0 120 120" aria-hidden="true">

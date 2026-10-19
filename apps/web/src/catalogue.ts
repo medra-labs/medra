@@ -107,9 +107,6 @@ export const examples: { [K in Piece["type"]]: Extract<Piece, { type: K }> } = {
   },
   slots: { type: "slots", items: [{ label: "16:00" }, { label: "16:45", taken: true }, { label: "17:30" }, { label: "18:15" }], selected: 2 },
   map: { type: "map", image: "porto", pins: [{ x: 52, y: 84, label: "Miyake" }, { x: 75, y: 19, label: "Nori Bar" }, { x: 23, y: 47, label: "Hana" }], selected: 0 },
-  fill: { type: "fill", value: 0.62, label: "1,250 ml", sub: "of 2,000 ml", vessel: "glass" },
-  presets: { type: "presets", options: [{ label: "250 ml", value: 250 }, { label: "330 ml", value: 330 }, { label: "500 ml", value: 500 }] },
-  timer: { type: "timer", lengths: [60, 300, 600], label: "Meditate", selected: 0, inhale: 4, hold: 0, exhale: 6, bell: true },
   calendar: {
     type: "calendar",
     label: "October",
@@ -118,9 +115,12 @@ export const examples: { [K in Piece["type"]]: Extract<Piece, { type: K }> } = {
     values: [1, 1, 0, 1, 1, 1, 0.5, 0, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     off: [3, 4, 10, 11],
   },
-  faces: { type: "faces", options: [{ label: "Awful", score: 0 }, { label: "Bad", score: 0.25 }, { label: "Okay", score: 0.5 }, { label: "Good", score: 0.75 }, { label: "Great", score: 1 }], selected: 3 },
   tags: { type: "tags", options: ["Work", "Sport", "Friends", "Reading"], picked: ["Sport"] },
-  list: { type: "list", items: [{ title: "330 ml", meta: "11:20", icon: "glass-water" }, { title: "250 ml", meta: "09:05", icon: "glass-water" }], empty: "Nothing today", undo: "Undo" },
-  sets: { type: "sets", exercises: [{ name: "Squat", weight: 60, reps: 8, last: "60 kg × 8, yesterday" }, { name: "Bench press", weight: 40, reps: 10 }], unit: "kg", log: "Log set" },
+  sandbox: {
+    type: "sandbox",
+    title: "A breathing circle drawn as a free-form part",
+    height: 220,
+    html: '<style>.c{width:150px;height:150px;margin:24px auto;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--data) 55%,var(--raised)),transparent);animation:b 10s var(--ease) infinite}@keyframes b{0%,100%{transform:scale(.6)}40%{transform:scale(1)}}.t{text-align:center;color:var(--fg2);font-size:var(--t14)}</style><div class="c"></div><p class="t">Free-form part: HTML, CSS and JS in a sandbox</p>',
+  },
   note: { type: "note", title: "Memory / study.md", lines: [{ text: "# Study" }, { text: "- Studies in the morning", changed: true }] },
 };
