@@ -78,6 +78,8 @@ import dev.medra.app.ui.render.sandbox.NoAppHost
 import dev.medra.app.ui.render.sandbox.SandboxBackdrop
 import dev.medra.app.ui.render.sandbox.SandboxHost
 import dev.medra.app.ui.render.sandbox.backgroundOf
+import dev.medra.app.ui.render.sandbox.PieceSandbox
+import dev.medra.app.ui.render.sandbox.wholeScreenPart
 import dev.medra.app.ui.render.sandbox.grantsOf
 import dev.medra.app.data.MedraAppDetail
 import androidx.compose.runtime.CompositionLocalProvider
@@ -164,7 +166,15 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
         }
       }
     }
-    Column(
+    val whole = wholeScreenPart(state.screen?.piece).takeIf { app != null && !state.gone }
+    if (whole != null) {
+      // A screen that is one full part is the app itself: it takes all the room under the bar, edge to edge.
+      Box(Modifier.weight(1f).fillMaxWidth()) {
+        CompositionLocalProvider(LocalSandboxHost provides sandboxHost) {
+          ProvideLive(state.screen?.live) { PieceSandbox(whole, fill = true) }
+        }
+      }
+    } else Column(
       Modifier.weight(1f).fillMaxWidth().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 20.dp, vertical = 12.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {

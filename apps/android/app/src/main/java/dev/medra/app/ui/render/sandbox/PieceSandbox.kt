@@ -21,6 +21,7 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -107,7 +108,7 @@ private class Question(val tool: String, val title: String, val network: Boolean
  * asked here, under the part, and the answer is kept with the app.
  */
 @Composable
-fun PieceSandbox(p: Piece.Sandbox) {
+fun PieceSandbox(p: Piece.Sandbox, fill: Boolean = false) {
   val look = LocalSandboxLook.current
   val hoisted = LocalHoistsBackground.current
   val host = LocalSandboxHost.current
@@ -142,7 +143,7 @@ fun PieceSandbox(p: Piece.Sandbox) {
   // A part that takes the screen owns the gestures that start on it, as a full-screen app does: without this the page
   // around it took every vertical drag, and a part that scrolls inside itself (a feed of cards) could never move.
   // Smaller parts leave the page's scroll alone, so a part that does not scroll never traps the page.
-  val ownsGestures = p.layout == SandboxLayout.Full
+  val ownsGestures = fill || p.layout == SandboxLayout.Full
   DisposableEffect(webView, ownsGestures) {
     webView.setOnTouchListener { v, e ->
       if (ownsGestures && e.actionMasked == android.view.MotionEvent.ACTION_DOWN) v.parent?.requestDisallowInterceptTouchEvent(true)
@@ -165,12 +166,23 @@ fun PieceSandbox(p: Piece.Sandbox) {
     SandboxLayout.Background -> look.boxHeightDp.dp
     else -> (p.height?.toInt() ?: look.boxHeightDp).dp
   }
+  val card: @Composable (Modifier) -> Unit = { m ->
+    questions.firstOrNull()?.let { q -> Box(m) { PermissionCard(q, host.app != null) { allow -> questions.remove(q); q.answer(allow) } } }
+  }
+  if (fill) {
+    // The part is the whole app: the view fills its room, and a question sits over its bottom edge.
+    Box(Modifier.fillMaxSize()) {
+      AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize().semantics { p.title?.let { contentDescription = it } })
+      card(Modifier.align(Alignment.BottomCenter).padding(16.dp))
+    }
+    return
+  }
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     AndroidView(
       factory = { webView },
       modifier = Modifier.fillMaxWidth().height(height).semantics { p.title?.let { contentDescription = it } },
     )
-    questions.firstOrNull()?.let { q -> PermissionCard(q, host.app != null) { allow -> questions.remove(q); q.answer(allow) } }
+    card(Modifier)
   }
 }
 
@@ -180,6 +192,17 @@ fun SandboxBackdrop(p: Piece.Sandbox, modifier: Modifier = Modifier) {
   androidx.compose.runtime.CompositionLocalProvider(LocalHoistsBackground provides false) {
     Box(modifier.fillMaxSize()) { PieceSandbox(p.copy(layout = SandboxLayout.Box, height = LocalConfiguration.current.screenHeightDp.toDouble())) }
   }
+}
+
+/**
+ * The part that is the whole screen: a screen whose only piece is a part with the full layout (a feed, a game, a
+ * session). The app page gives it all the room under its bar, with no page scroll around it, so it is the app.
+ */
+fun wholeScreenPart(piece: Piece?): Piece.Sandbox? = when (piece) {
+  is Piece.Sandbox -> piece.takeIf { it.layout == SandboxLayout.Full }
+  is Piece.Group -> piece.children.singleOrNull()?.let(::wholeScreenPart)
+  is Piece.Card -> piece.children.singleOrNull()?.let(::wholeScreenPart)
+  else -> null
 }
 
 /** The first part with the background layout in a screen, for the page to draw behind it. */
