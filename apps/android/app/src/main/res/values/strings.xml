@@ -205,4 +205,16 @@
     <string name="plan_build_steps">Make it and show me each step</string>
     <string name="plan_replan">Keep planning</string>
     <string name="plan_replan_hint">What should change?</string>
+    <string name="ask_next">Next</string>
+    <string name="ask_summary">Summary</string>
+    <string name="ask_unanswered">Not answered yet</string>
+    <string name="ask_pick_many">Pick one or more</string>
+    <string name="ask_recommended_line">Recommended · %1$s</string>
+    <string name="ask_step_answered">Answered</string>
+    <string name="ask_step_of">Question %1$d of %2$d</string>
+    <string name="card_show_all">Show all</string>
+    <string name="card_show_less">Show less</string>
+    <string name="plan_look">Look</string>
+    <string name="plan_edit">Edit the plan</string>
+    <string name="plan_edit_done">Done</string>
 </resources>

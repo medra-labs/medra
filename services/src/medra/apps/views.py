@@ -263,6 +263,34 @@ def checklist_summary(entries: Entries, params: dict[str, Any], ctx: Context) ->
     }
 
 
+# --- canvas: an app of its own, whose entries are whatever it keeps ----------------------------------------------
+
+def canvas_entries(values: dict[str, Any], params: dict[str, Any], current: Entries, ctx: Context) -> Entries:
+    """One thing the app keeps: a kind the app chooses ("libro", "favorito", "respuesta"), the item and an optional note."""
+    item = clean_text(values.get("item", ""), ctx.max_text)
+    if not item:
+        raise AppError("an entry needs an item")
+    kind = clean_text(values.get("kind", ""), 40) or ctx.words["entry_kind"]
+    return [{"date": given_date(values, ctx), "kind": kind, "item": item, "note": clean_text(values.get("note", ""), ctx.max_text)}]
+
+
+def canvas_summary(entries: Entries, params: dict[str, Any], ctx: Context) -> dict[str, Any]:
+    """The entries as the app's own screen and parts read them, newest first, with a count by kind. No figure, chart or
+    layout is implied: the app decides what to make of them."""
+    ordered = sorted(reversed(entries), key=lambda e: e["date"], reverse=True)  # newest first, a later line first within a day
+    kinds: dict[str, int] = {}
+    for e in entries:
+        kinds[e["kind"]] = kinds.get(e["kind"], 0) + 1
+    return {
+        "count": len(entries),
+        "count_text": ctx.plural(len(entries), "entry_one", "entries"),
+        "kinds": kinds,
+        "items": [{"kind": e["kind"], "item": e["item"], "note": e.get("note") or "", "date": e["date"].isoformat(), "when": when(e["date"], ctx.today, ctx.shared)} for e in ordered[:200]],
+        "latest": ordered[0]["item"] if ordered else "",
+        "latest_note": when(ordered[0]["date"], ctx.today, ctx.shared) if ordered else ctx.words["nothing_yet"],
+    }
+
+
 @dataclass(frozen=True)
 class View:
     seed: Callable[[dict[str, Any], Context], Entries]
@@ -275,4 +303,5 @@ VIEWS: dict[str, View] = {
     "counter": View(tracker_seed, counter_entries, counter_summary),
     "countdown": View(countdown_seed, countdown_entries, countdown_summary),
     "checklist": View(checklist_seed, checklist_entries, checklist_summary),
+    "canvas": View(tracker_seed, canvas_entries, canvas_summary),
 }

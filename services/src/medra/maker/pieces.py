@@ -38,6 +38,10 @@ CSS = """
 .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; background: var(--raised); font-size: var(--t12); }
 .btn { align-self: flex-start; } .prog { height: 8px; border-radius: 4px; background: var(--raised); overflow: hidden; } .prog b { display: block; height: 100%; background: var(--data); }
 .rowp { display: flex; gap: 12px; align-items: center; padding: 6px 0; } .rowp .ic { width: 36px; height: 36px; border-radius: 12px; background: var(--raised); flex: none; }
+.rowp .icon { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--fg2); flex: none; opacity: .7; }
+.rowp img.ic, .rowp div.ic { width: 44px; height: 44px; border-radius: 14px; }
+.cimg { width: 100%; aspect-ratio: 4/3; border-radius: 10px; background: var(--raised); display: block; margin-bottom: 6px; }
+.pimg { width: 100%; aspect-ratio: 16/9; border-radius: var(--radius); background: var(--raised); display: block; }
 .rowp .tx { flex: 1; min-width: 0; } .rowp .ti { font-size: var(--t16); } .rowp .de { font-size: var(--t14); color: var(--fg2); } .rowp .me { font-size: var(--t12); color: var(--muted); }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; } .chips span { padding: 8px 14px; border-radius: 999px; background: var(--raised); font-size: var(--t14); font-weight: 500; }
 .chips span.on { background: var(--fill); color: var(--fill-ink); }
@@ -163,8 +167,9 @@ def number(value: Any) -> float:
 class PieceRenderer:
     """Draws an evaluated tree. [part] turns a Sandbox's props into its HTML (an iframe with the real shell)."""
 
-    def __init__(self, part: Callable[[dict[str, Any], int], str]):
+    def __init__(self, part: Callable[[dict[str, Any], int], str], found: dict[str, str | None] | None = None):
         self.part = part
+        self.found = found or {}  # a piece's find, as the picture found for it (a data: address) or None
         self.approximated: set[str] = set()
         self.boxed: set[str] = set()
         self.parts = 0
@@ -232,10 +237,24 @@ class PieceRenderer:
         share = max(0.0, min(1.0, number(p.get("value"))))
         return f'<div class="col" style="gap:6px"><div class="t muted">{esc(p.get("label"))}</div><div class="prog"><b style="width:{share * 100:.0f}%"></b></div></div>'
 
+    def picture(self, p: dict[str, Any], cls: str) -> str | None:
+        """The picture a piece shows, as the phone picks it: its image, else what its find found. A find that found nothing
+        is the empty square the phone would show; with neither, None."""
+        image = p.get("image") if isinstance(p.get("image"), str) and str(p.get("image")).startswith("https://") else None
+        find = p.get("find") if isinstance(p.get("find"), str) and p.get("find", "").strip() else None
+        if image is None and find is None:
+            return None
+        src = self.found.get(find) if image is None else None
+        if src:
+            return f'<img class="{cls}" src="{esc(src)}" alt="{esc(p.get("title") or find)}" style="object-fit:cover">'
+        # A web picture is not fetched in an offline render: a labelled tone stands for it.
+        return f'<div class="{cls}" data-picture="{"web" if image else "missing"}"></div>'
+
     def p_row(self, p):
         detail = f'<div class="de">{esc(p.get("text"))}</div>' if p.get("text") else ""
         meta = f'<div class="me">{esc(p.get("meta"))}</div>' if p.get("meta") else ""
-        return f'<div class="rowp"><i class="ic"></i><div class="tx"><div class="ti">{esc(p.get("title"))}</div>{detail}</div>{meta}</div>'
+        lead = self.picture(p, "ic") or ('<i class="icon"></i>' if p.get("icon") or p.get("app") else "")
+        return f'<div class="rowp">{lead}<div class="tx"><div class="ti">{esc(p.get("title"))}</div>{detail}</div>{meta}</div>'
 
     def p_callout(self, p):
         return f'<div class="card"><div class="t" style="font-weight:500">{esc(p.get("title"))}</div><div class="t muted">{esc(p.get("text"))}</div></div>'
@@ -335,11 +354,14 @@ class PieceRenderer:
         return f'<div class="card"><div class="h2">{esc(p.get("title"))}</div>{lines}</div>'
 
     def p_carousel(self, p):
-        items = "".join(f'<div><div class="t">{esc(i.get("title"))}</div><div class="t muted">{esc(i.get("text"))}</div></div>' for i in p.get("items") or [] if isinstance(i, dict))
+        items = "".join(f'<div>{self.picture(i, "cimg") or ""}<div class="t">{esc(i.get("title"))}</div><div class="t muted">{esc(i.get("text"))}</div></div>' for i in p.get("items") or [] if isinstance(i, dict))
         return f'<div class="carousel">{items}</div>'
 
     def p_photo(self, p):
-        return f'<div class="photo">{esc(p.get("title") or p.get("find"))}</div>'
+        # A named photo is one of the app's own files, not drawn here: a labelled tone stands for it.
+        picture = self.picture(p, "pimg") or f'<div class="photo">{esc(p.get("name"))}</div>'
+        caption = f'<div class="t">{esc(p.get("title"))}</div>' if p.get("title") else ""
+        return f'<div class="col" style="gap:6px">{picture}{caption}</div>'
 
     def p_shortcut(self, p):
         return self.p_row({"title": p.get("app"), "text": p.get("text")})
@@ -349,9 +371,9 @@ class PieceRenderer:
         return self.part(p, self.parts)
 
 
-def screen_body(tree: dict[str, Any] | None, state: dict[str, Any], part: Callable[[dict[str, Any], int], str]) -> tuple[str, PieceRenderer, dict[str, Any] | None]:
+def screen_body(tree: dict[str, Any] | None, state: dict[str, Any], part: Callable[[dict[str, Any], int], str], found: dict[str, str | None] | None = None) -> tuple[str, PieceRenderer, dict[str, Any] | None]:
     """The screen's HTML, the renderer (what it approximated), and the full-screen part when the screen is one."""
-    renderer = PieceRenderer(part)
+    renderer = PieceRenderer(part, found)
     if not tree:
         return "", renderer, None
     evaluated = Evaluator(state).value(tree)

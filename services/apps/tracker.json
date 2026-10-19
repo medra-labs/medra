@@ -3,6 +3,7 @@
   "name": "Tracker",
   "icon": "notebook-text",
   "description": "Log a value with its date, such as weight, water or mood, and see the week.",
+  "fits": ["tracker"],
   "view": "tracker",
   "title": "{what}",
   "params": [

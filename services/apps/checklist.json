@@ -3,6 +3,7 @@
   "name": "Checklist",
   "icon": "check",
   "description": "Items to tick off, kept in a note.",
+  "fits": ["list"],
   "view": "checklist",
   "title": "{what}",
   "params": [

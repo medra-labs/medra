@@ -117,6 +117,11 @@ def skills_prompt(agent: AgentManifest, settings: Settings) -> str:
     return settings.prompts.skills.format(skills=lines) if lines else ""
 
 
+def memory_prompt(agent: AgentManifest, settings: Settings) -> str:
+    """A few words on what to keep in the notes, for an agent that can write to them."""
+    return settings.prompts.memory if "notes_add" in agent.tools else ""
+
+
 def system_prompt(agent: AgentManifest, settings: Settings, locale: str | None = None, edit: bool = False) -> str:
     words = settings.prompts
     if settings.language:
@@ -124,7 +129,7 @@ def system_prompt(agent: AgentManifest, settings: Settings, locale: str | None =
     else:
         language = words.follow_language + (" " + words.phone_language.format(locale=locale) if locale else "")
     now = date.today()
-    parts = (settings.library_prompt.read_text().strip(), agent.instructions.strip(), skills_prompt(agent, settings), language, words.today.format(weekday=now.strftime("%A"), date=now.isoformat()), words.edit if edit else "")
+    parts = (settings.library_prompt.read_text().strip(), agent.instructions.strip(), memory_prompt(agent, settings), skills_prompt(agent, settings), language, words.today.format(weekday=now.strftime("%A"), date=now.isoformat()), words.edit if edit else "")
     return "\n\n".join(p for p in parts if p)
 
 

@@ -89,8 +89,44 @@
     bell: function () { return send("bell"); },
     /** Keeps the screen on while a session runs. */
     keepAwake: function (on) { return send("awake", !!on); },
+    /**
+     * The picture of a thing, found by what it shows ("Kakashi Hatake anime", "Dune Frank Herbert cover"): resolves with
+     * an address an <img> can show (a data: address, so no host has to be allowed), or null when nothing was found.
+     * ratio is "wide", "square" or "cover". An element with data-find="..." gets its picture by itself.
+     */
+    image: function (find, ratio) { return send("image", { find: String(find || ""), ratio: ratio || null }).then(function (v) { return v || null; }, function () { return null; }); },
   };
   Object.freeze(medra);
   Object.defineProperty(window, "medra", { value: medra, writable: false, configurable: false });
+
+  // data-find: an <img> takes the picture as its source, any other element as its background. Elements added later
+  // (a part that builds its cards from data) are filled too. One that finds nothing gets data-find-missing.
+  function fill(el) {
+    if (!el || el.nodeType !== 1 || !el.hasAttribute("data-find") || el.__medraFind) return;
+    el.__medraFind = true;
+    medra.image(el.getAttribute("data-find"), el.getAttribute("data-ratio")).then(function (url) {
+      if (!url) { el.setAttribute("data-find-missing", ""); return; }
+      if (el.tagName === "IMG") el.src = url;
+      else { el.style.backgroundImage = 'url("' + url + '")'; if (!el.style.backgroundSize) el.style.backgroundSize = "cover"; if (!el.style.backgroundPosition) el.style.backgroundPosition = "center"; }
+      el.setAttribute("data-find-done", "");
+    });
+  }
+  function scan(root) {
+    if (!root || !root.querySelectorAll) return;
+    if (root.hasAttribute && root.hasAttribute("data-find")) fill(root);
+    Array.prototype.forEach.call(root.querySelectorAll("[data-find]"), fill);
+  }
+  function watch() {
+    scan(document.documentElement);
+    if (window.MutationObserver) new MutationObserver(function (records) {
+      records.forEach(function (r) {
+        if (r.type === "attributes") { r.target.__medraFind = false; fill(r.target); }
+        else Array.prototype.forEach.call(r.addedNodes, scan);
+      });
+    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-find"] });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch);
+  else watch();
+
   send("hello").then(function (c) { if (c) { apply(c); resolveReady(c); } }, function () {});
 })();

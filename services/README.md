@@ -79,6 +79,27 @@ that reads a call written as text (`providers/leaked_calls.py`) build their call
 applies to all. Arguments that cannot be read without guessing mark the call `broken`: the tool does not run and the
 model is told why (`prompts.tool_broken_arguments`), so it can call again.
 
+## Memory
+
+What Medra knows about the person is the notes (`notes_dir`), as plain Markdown, and the notes are the source.
+`medra/memory/book.py` keeps beside each one, in `memory_dir` (unset: `<notes_dir>/.memory`), its group, the agents that
+read or wrote it with the time, and a log of each change to a line. Every notes tool goes through it, and so do these
+endpoints:
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /memory?agent=&lang=` | The notes by group, in the order of `memory_groups`, newest change first; `agent` narrows to the notes it used |
+| `GET /memory/notes/{name}` | The note's lines, group, last change (`person`, `agent`, `outside`), who used it, and its log newest first |
+| `GET /memory/notes/{name}/log` | Only the log |
+| `POST /memory/notes/{name}/lines` | `{"op": "edit"\|"delete"\|"add", "at", "text", "was"}`; a stale `was` is a 409 with the note as it is |
+| `POST /memory/notes` | A note the person starts: `{"name", "group", "text"}` |
+| `POST /memory/notes/{name}/group` | Moves it to another group |
+
+The person's edit wins: a line they changed or deleted is not written back by an agent (`notes_add` leaves it out and tells
+the model, `prompts.note_kept_out`). An app's own note is left out of the listing unless `memory_show_app_notes`.
+`notes_add` takes an optional `group` and its card carries `added` and `at`, so the phone opens the note at that line.
+Settings: `memory_dir`, `memory_groups`, `memory_default_group`, `memory_log_max`, `memory_show_app_notes`, `prompts.memory`.
+
 ## Searching the web
 
 Two tools look things up for the person, with pictures when a screen needs them:

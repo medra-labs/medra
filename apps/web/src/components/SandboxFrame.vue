@@ -53,6 +53,9 @@ function onMessage(e: MessageEvent) {
     case "bell":
     case "awake":
       return reply({ ok: true });
+    case "image":
+      // No backend to find a picture with: the part gets none and shows what it does without one.
+      return reply({ ok: true, value: null });
     default:
       return reply({ ok: false, error: "the demo has no backend, so a part's tools are not there" });
   }

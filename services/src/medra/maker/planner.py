@@ -27,6 +27,7 @@ from medra.harness.runs import CURRENT, Child
 from medra.providers.base import ModelProvider
 from medra.settings import Settings
 from medra.tools.ask import ask_tools
+from medra.memory.book import MemoryBook
 from medra.tools.notes import notes_tools
 from medra.tools.registry import ToolEntry, define
 
@@ -50,6 +51,24 @@ def plan_text(value: Any, limit: int) -> str:
     """A plan as lines: each line without control characters, empty lines dropped, cut to [limit]."""
     lines = [clean_text(line, limit) for line in str(value or "").splitlines()]
     return "\n".join(line for line in lines if line)[:limit].rstrip()
+
+
+def design_of(value: Any, settings: Settings) -> dict[str, str] | None:
+    """The plan's design idea, cleaned: its kind (one of app_kinds) and four short lines."""
+    if not isinstance(value, dict):
+        return None
+    design = {key: clean_text(value.get(key) or "", 300) for key in ("feel", "interaction", "life", "structure")}
+    kind = str(value.get("kind") or "")
+    design["kind"] = kind if kind in settings.app_kinds else "other"
+    return design
+
+
+def design_text(design: dict[str, str] | None) -> str:
+    """The design idea as the builder reads it."""
+    if not design:
+        return ""
+    names = {"kind": "Kind", "feel": "Feel", "interaction": "Its interaction", "life": "Life", "structure": "Structure"}
+    return "\n".join(f"{names[k]}: {design[k]}" for k in names if design.get(k))
 
 
 def load_planner(settings: Settings) -> AgentManifest:
@@ -105,11 +124,12 @@ def planner_tools(settings: Settings, book: AppBook) -> dict[str, ToolEntry]:
         text = plan_text(args.get("plan", ""), settings.app_plan_max_chars)
         name = clean_text(args.get("name", ""), 40)
         assumed = [clean_text(a, 160) for a in args.get("assumed", []) if str(a).strip()]
+        planning.design = design_of(args.get("design"), settings)
         planning.rounds += 1
         if not shows_plan(planning, assumed) or not can_ask():
             planning.plan, planning.name = text, name
             return words.plan_unshown
-        body = {"title": name or text.splitlines()[0][:60], "detail": text.splitlines()[0][:200], "plan": text, "name": name, "assumed": assumed, "language": args.get("language", "")}
+        body = {"title": name or text.splitlines()[0][:60], "detail": text.splitlines()[0][:200], "plan": text, "name": name, "assumed": assumed, "design": planning.design, "language": args.get("language", "")}
         answer = await ask("plan", body, settings.run_approval_seconds)
         if not isinstance(answer, dict):
             return words.plan_unanswered
@@ -123,25 +143,39 @@ def planner_tools(settings: Settings, book: AppBook) -> dict[str, ToolEntry]:
         await record("plan_approved", {"subject": clean_text(args.get("subject") or name, 60), "name": name})
         return words.plan_approved.format(edited=words.plan_approved_edited if edited != text else "")
 
-    entries = [*notes_tools(settings.notes_dir, settings.max_note_bytes), *ask_tools(settings)]
+    entries = [*notes_tools(settings.notes_dir, settings.max_note_bytes, memory=MemoryBook.of(settings)), *ask_tools(settings)]
     entries += [
         define("apps_list", {"en": "Looking at your apps", "es": "Mirando tus apps"}, "List the person's apps: name, id, kind and what it is for.", {}, Effect.READ, apps_list),
         define(
             "plan_write",
             {"en": "Writing the plan", "es": "Escribiendo el plan"},
             "Write the plan the builder will build, once you know what the person wants. Short plain lines in the person's language: what the app is for, "
-            "what it shows, what it keeps, and its key choices. `assumed` lists only the big choices you made on your own that the person did not say "
+            "what it shows, what it keeps, and its key choices; and `design`, your idea of how this app should feel and come alive. `assumed` lists only the big choices you made on your own that the person did not say "
             "and that shape the app (empty when there were none). Medra decides whether the person sees the plan first; the answer says what happens next.",
             {
                 "name": {"type": "string", "maxLength": 40, "description": "The app's name, in the person's language."},
                 "subject": {"type": "string", "maxLength": 60, "description": "What the app is about in 2 to 5 words, in the person's language, such as \"Seguir episodios de Naruto\"."},
                 "plan": {"type": "string", "minLength": 10, "maxLength": settings.app_plan_max_chars},
                 "assumed": {"type": "array", "maxItems": 6, "items": {"type": "string", "maxLength": 160}},
+                "design": {
+                    "type": "object",
+                    "description": "Your design idea for this one app, from its content and the person's answers, not from a fixed list. Plain description for the builder, "
+                    "never titles, slogans or lines for the screen.",
+                    "properties": {
+                        "kind": {"type": "string", "enum": list(settings.app_kinds), "description": "What kind of app it is: " + "; ".join(f"{k}: {v}" for k, v in settings.app_kinds.items())},
+                        "feel": {"type": "string", "minLength": 3, "maxLength": 300, "description": "What it should feel like, and the look its subject asks for (a Naruto app can feel like Naruto, as long as it stays readable)."},
+                        "interaction": {"type": "string", "minLength": 3, "maxLength": 300, "description": "The one interaction that makes it this app: swipe through cards, hold a big ring, scrub a timeline, flip a card to answer."},
+                        "life": {"type": "string", "minLength": 3, "maxLength": 300, "description": "How it moves and changes as it is used: what enters, what answers a touch, the small moment when something is done, the states it goes through."},
+                        "structure": {"type": "string", "minLength": 3, "maxLength": 300, "description": "The structure its content asks for: a gallery of characters with their pictures, a shelf of covers, one card at a time, a timeline."},
+                    },
+                    "required": ["kind", "feel", "interaction", "life", "structure"],
+                    "additionalProperties": False,
+                },
                 "language": {"type": "string", "maxLength": 8, "description": "The person's language as a code, such as es."},
             },
             Effect.READ,
             plan_write,
-            ["name", "subject", "plan", "assumed", "language"],
+            ["name", "subject", "plan", "assumed", "design", "language"],
         ),
     ]
     return {e.tool.name: e for e in entries}
