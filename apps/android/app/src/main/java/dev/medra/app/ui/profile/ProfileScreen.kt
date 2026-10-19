@@ -7,7 +7,13 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -248,7 +254,11 @@ private fun Option(title: String, chosen: Boolean, tag: String, onClick: () -> U
   }
 }
 
-/** The person's words in a tray (elastic-ui: a field is a tray, no line at rest), with Save and Cancel. Empty forgets it. */
+/**
+ * The person's words in a tray (elastic-ui: a field is a tray, no line at rest), with Save and Cancel. Empty forgets it.
+ * While the keyboard comes up, the tray and its buttons are scrolled into view above it.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TextEditor(pref: Preference, onSave: suspend (String?) -> Boolean, onClose: () -> Unit) {
   val colors = MaterialTheme.colorScheme
@@ -260,7 +270,10 @@ private fun TextEditor(pref: Preference, onSave: suspend (String?) -> Boolean, o
   LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
   val title = titleOf(pref.id)?.let { stringResource(it) } ?: pref.id
   val limit = pref.maxChars ?: Int.MAX_VALUE
-  Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+  val seen = remember { BringIntoViewRequester() }
+  val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+  LaunchedEffect(keyboard) { if (keyboard > 0) runCatching { seen.bringIntoView() } }
+  Column(Modifier.fillMaxWidth().bringIntoViewRequester(seen), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     BasicTextField(
       text,
       { new -> text = (if (pref.multiline) new else new.replace("\n", " ")).take(limit) },
