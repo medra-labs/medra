@@ -178,8 +178,9 @@ def create_app(
         provider = provider_of(settings, settings.models[agent.model].provider)
         patient = settings.model_copy(update={"approval_seconds": settings.run_approval_seconds})
 
-        async def turn(history: list[Message], said: str):
-            async for event in run_turn(agent, patient, provider, history, said, check, None, False, tools, approvals):
+        async def turn(history: list[Message], _: str):
+            # The model is told why it woke; the log keeps the routine's own words, which the person sees as the message.
+            async for event in run_turn(agent, patient, provider, history, message, check, None, False, tools, approvals):
                 if event.type == "done":
                     book.remember(agent.id, event.text)
                 yield event.type, event.text
@@ -190,7 +191,7 @@ def create_app(
 
         book.started(agent.id)
         try:
-            run, _ = await runs.start(routine.conversation, message, turn, on_end=end)
+            run, _ = await runs.start(routine.conversation, routine.prompt, turn, on_end=end)
         except RunError:
             book.finished(agent.id)
             raise

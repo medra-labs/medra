@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -67,7 +70,6 @@ import dev.medra.app.ui.motion.press
 import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.ui.motion.timeline
 import dev.medra.app.ui.render.Meta
-import dev.medra.app.ui.render.basic.FormSwitch
 import dev.medra.app.ui.render.lucide
 import dev.medra.app.ui.render.rich.EmptyState
 import dev.medra.app.ui.render.toneColor
@@ -156,7 +158,7 @@ private fun RoutineCard(
   val t = LocalOpenMotion.current.timeline(LocalMotion.current)
   CardShell(open) {
     Column(
-      Modifier.fillMaxWidth().alpha(if (routine.paused) 0.55f else 1f).clip(RoundedCornerShape(16.dp)).pressTone(RoundedCornerShape(16.dp), role = Role.Button, onClick = onToggle),
+      Modifier.fillMaxWidth().alpha(if (routine.paused) 0.55f else 1f).clip(RoundedCornerShape(16.dp)).pressTone(RoundedCornerShape(16.dp), role = Role.Button, onClick = onToggle).padding(horizontal = 4.dp, vertical = 2.dp),
       verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -235,7 +237,7 @@ internal fun RoutineEditor(initial: RoutineDraft, refused: String?, onSave: susp
     Meta(stringResource(R.string.routine_events))
     WakeEvent.entries.forEach { event ->
       val on = event in draft.events
-      FormSwitch(eventName(event), on) { draft = draft.copy(events = if (it) draft.events + (event to "") else draft.events - event) }
+      EventSwitch(eventName(event), on) { draft = draft.copy(events = if (it) draft.events + (event to "") else draft.events - event) }
       if (on) TrayField(matchLabel(event), draft.events[event].orEmpty(), "routine-match-${event.key}") { draft = draft.copy(events = draft.events + (event to it)) }
     }
     problems.forEach { Meta(problemText(it), color = toneColor(Tone.Danger)) }
@@ -299,5 +301,27 @@ private fun TrayField(label: String, value: String, tag: String, modifier: Modif
       keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
       interactionSource = source,
     )
+  }
+}
+
+/**
+ * A switch for one event. The card it sits on has the tone the form's switch uses for its track, so here the track takes
+ * the tone of the fields, a step off the card, and when on the fill tone.
+ */
+@Composable
+private fun EventSwitch(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  val motion = LocalMotion.current
+  val track by animateColorAsState(if (on) colors.primary else colors.surfaceContainerHigh, motion.press(), label = "track")
+  val knob by animateColorAsState(if (on) colors.onPrimary else colors.onSurfaceVariant, motion.press(), label = "knob")
+  val x by animateDpAsState(if (on) 24.dp else 4.dp, motion.close(), label = "knob x")
+  Row(
+    Modifier.fillMaxWidth().heightIn(min = 44.dp).toggleable(on, role = Role.Switch, interactionSource = null, indication = null, onValueChange = onChange),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+    Box(Modifier.size(52.dp, 32.dp).background(track, RoundedCornerShape(16.dp))) {
+      Box(Modifier.offset(x = x, y = 4.dp).size(24.dp).background(knob, RoundedCornerShape(12.dp)))
+    }
   }
 }
