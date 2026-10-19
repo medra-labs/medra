@@ -182,7 +182,7 @@ async def test_its_tools_cannot_touch_another_app_or_the_persons_data_while_test
     job = await run_job(cfg, book, lambda s, n: provider, library_reader(cfg), set(), "brief", "es", agua, renderer=StubRenderer())
     assert job.app is None  # never delivered
     assert {p: p.read_bytes() for p in files} == files  # the person's apps and notes are as they were
-    assert book.get(agua)["data"]["summary"] == AppBook(cfg).get(agua)["data"]["summary"]
+    assert book.get(agua)["data"]["summary"] == AppBook(cfg, today=date(2026, 10, 19)).get(agua)["data"]["summary"]
     # The scratch copy took the sample entries, the part's tap through the bridge, and the new goal.
     told = [m["content"] for m in provider.calls[-1] if m["role"] == "tool"]
     assert "through the bridge: add: done" in told[0]
