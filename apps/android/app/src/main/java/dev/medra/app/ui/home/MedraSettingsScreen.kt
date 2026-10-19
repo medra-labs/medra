@@ -27,11 +27,11 @@ import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.ui.render.lucide
 
 /**
- * Medra's own settings and about page: the server the phone talks to, the home's look, the walk-through of the shared
+ * Medra's own settings and about page: the server the phone talks to, the home's look, the person's profile, the walk-through of the shared
  * scenarios (a demo, so it lives here and not on the home), and the version.
  */
 @Composable
-fun MedraSettingsScreen(onBack: () -> Unit, onServer: () -> Unit, onCustomize: () -> Unit, onScenarios: () -> Unit, modifier: Modifier = Modifier, onMemory: () -> Unit = {}, onModels: () -> Unit = {}) {
+fun MedraSettingsScreen(onBack: () -> Unit, onServer: () -> Unit, onCustomize: () -> Unit, onScenarios: () -> Unit, modifier: Modifier = Modifier, onMemory: () -> Unit = {}, onModels: () -> Unit = {}, onProfile: () -> Unit = {}) {
   val colors = MaterialTheme.colorScheme
   Column(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
     val back = stringResource(R.string.back)
@@ -42,6 +42,7 @@ fun MedraSettingsScreen(onBack: () -> Unit, onServer: () -> Unit, onCustomize: (
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(colors.surfaceVariant).padding(6.dp)) {
       SettingsRow("server", stringResource(R.string.pair_link), onServer)
       SettingsRow("palette", stringResource(R.string.customize_home), onCustomize)
+      SettingsRow("user", stringResource(R.string.profile_title), onProfile)
       SettingsRow("notebook-text", stringResource(R.string.memory_title), onMemory)
       SettingsRow("cpu", stringResource(R.string.models_title), onModels)
     }

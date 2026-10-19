@@ -121,6 +121,7 @@ import dev.medra.app.ui.home.HomeItem
 import dev.medra.app.ui.home.HomeWallpaper
 import dev.medra.app.ui.home.MedraSettingsScreen
 import dev.medra.app.ui.models.ModelsScreen
+import dev.medra.app.ui.profile.ProfileScreen
 import dev.medra.app.ui.home.Wallpaper
 import dev.medra.app.ui.home.keepWallpaper
 import dev.medra.app.ui.home.photoGlass
@@ -586,11 +587,13 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                   onBack = { backStack.pop() }, onServer = { backStack.add(Connect()) }, onScenarios = { backStack.add(Scenarios) },
                   onMemory = { backStack.add(Memory()) },
                   onModels = { backStack.add(Models) },
+                  onProfile = { backStack.add(Profile) },
                   onCustomize = { while (backStack.pop()) Unit; homeModel.openCustomize() },
                   modifier = Modifier.safeDrawingPadding(),
                 )
               }
               entry<Models> { ModelsScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
+              entry<Profile> { ProfileScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<WhatsNewPage> { key -> WhatsNewScreen(key.installed, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Connect> { key -> PairScreen(onDone = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), url = key.url, code = key.code) }
               entry<Scenarios> { ScenarioListScreen(onOpen = { backStack.add(Player(it)) }, modifier = Modifier.safeDrawingPadding()) }
