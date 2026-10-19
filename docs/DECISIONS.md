@@ -74,6 +74,7 @@
   - **An app's data is the app's, as in any normal app.** Each app has its own store on the server, in the shape it needs. Whether an agent or Medra may read or write it is a grant the person sets per app. Notes stay for memory and what the person writes. Today apps keep their data in a note, which changes.
   - **AI native** means an app can use connectors (MCP) and tools when it needs them, and can have agents inside it.
   - **Apps that adapt themselves are out of scope for now.** They come later with the user-model work already described.
+- Apps live inside Medra for now, and behave like installed apps (2026-10-19, not built yet). Building an APK per app would take minutes on the server and a system install prompt for every change, with an unknown-source warning each time. So an app opens as its own document, with its own card, icon and name in recents, and can be pinned as a shortcut on the system's launcher. Jose wants apps as their own APKs later (see Later).
 
 ## Open
 
@@ -163,3 +164,4 @@
 ## Later
 
 - Real app blocking: no Play Store (F-Droid or Aurora), DNS filtering, device owner set over ADB.
+- Each generated app as its own APK, and a marketplace of generated apps (2026-10-19, Jose). An app becomes a package that can be shared without the person's data. It starts as "Export as APK" and could grow into a place where people share the apps they made.
