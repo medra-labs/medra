@@ -89,8 +89,8 @@ The demo is where these rules are tried first, and the Android app follows the s
 
 ## Brand
 
-- **Shape.** The logo is two soft companions, a large one holding a small one, nearly round and with no eyes. That softness is the identity. The avatars of the agents are plain circles: each agent has a name and an icon for what it does, such as a fist for boxing, a calendar for planning or a brush for painting. An agent can also have an image. A letter is never its face.
-- **Violet means an agent is here.** The violet of the logo, `#7c5cf0` and its light tint, marks where an agent is present: the logo, the ring around an agent that is working, the aurora while something runs in the background, the point that says where the project stands and the highlight on a line of memory that changed. Whatever is violet has an agent behind it. Everything else stays neutral, so the violet is never decoration.
+- **Shape.** The logo is two soft companions, a large one holding a small one, nearly round and with no eyes. That softness is the identity. Each agent's avatar is a variation of that soft shape, flat and with two dot eyes: its own silhouette, a tone of violet and one detail for what it does, such as a tab for a planner or a cap for study (`assets/identity/agents.html`). The avatar is the state: it breathes at rest, squints with a dot circling it while it works, greys with line eyes when it cannot go on, and so on, with no ring or badge beside it. A letter is never its face.
+- **Violet means an agent is here.** The violet of the logo, `#7c5cf0` and its light tint, marks where an agent is present: the logo, the agents' avatars, the aurora while something runs in the background, the point that says where the project stands and the highlight on a line of memory that changed. Whatever is violet has an agent behind it. Everything else stays neutral, so the violet is never decoration.
 - **No other accent.** There is no second brand colour. State colours (ok, warning, danger, local, remote) keep their own meaning and are not part of the brand.
 - **Motion.** The brand moves like the rest of the interface: a shape changes in place, with one curve and no bounce. A logo that animates by itself was tried on the landing and dropped, because it read as a gimmick.
 - **Explorations.** Ideas that were tried, kept or dropped live in `assets/identity/`, with the reason for each. Open `index.html` there to see them.
@@ -115,7 +115,7 @@ What Medra takes, and how it fits its own rules:
 - **Folders.** Taken. The folder opens in place over the home with its name in a tray that can be typed into.
 - **Icon styles.** Default, Dark, Tinted and Clear. Tinted offers calm tones only; violet is not one of them, because violet means an agent is here. Clear is glass over the wallpaper: a light tone with a hairline, never a shadow. Dark, Tinted and Clear draw each app's own one-colour icon (Android 13 themed icons) and fall back to the icon in grey through the same colour.
 - **Wallpaper.** Plain (the surface tone), a soft aurora in greys that never moves (the moving violet aurora still means an agent is working, so the wallpaper must not look like it), or a photo picked with the system's photo picker, which fades toward the surface tone instead of a dark scrim.
-- **Medra's own blocks.** The greeting, the Ask bar, the day card, your agents (their icons, with the violet ring while one works) and recent conversations are items of the grid like a widget. They can be moved, resized, taken off and put back from Add.
+- **Medra's own blocks.** The greeting, the Ask bar, the day card, your agents (their avatars, which show what each one is doing; holding one says it in a line) and recent conversations are items of the grid like a widget. They can be moved, resized, taken off and put back from Add.
 
 ## Theming
 
