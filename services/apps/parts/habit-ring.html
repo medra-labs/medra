@@ -13,7 +13,7 @@ Remix: another gesture (swipe up), a habit to avoid (the ring empties), a count 
 <style>
   .wrap { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 8px 0; }
   .ring { position: relative; width: 220px; height: 220px; touch-action: none; border-radius: 50%; }
-  .ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring > svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
   .track { fill: none; stroke: var(--surface); stroke-width: 18; }
   .arc { fill: none; stroke: var(--fg); stroke-width: 18; stroke-linecap: round; }
   .done .arc { stroke: var(--s4); transition: stroke 400ms var(--ease); }

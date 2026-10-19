@@ -95,8 +95,9 @@
       "kind": "text",
       "default": "",
       "allow_empty": true,
-      "is_list": true,
-      "hint": "lines to show one by one during a session, written for this person in their language, about what they asked for (8 to 15 short lines, separated by semicolons); leave it out for a quiet session"
+      "hint": "lines to show one by one during a session, written for this person in their language about what they asked for (8 to 15 short lines, separated by | ); leave it out for a quiet session",
+      "is_lines": true,
+      "max_chars": 2000
     },
     {
       "name": "phrase_every",

@@ -55,7 +55,13 @@ Remix: more stops, an energy axis (How We Feel's quadrants) as a second slider, 
     const x = p(a), y = p(b);
     return "rgb(" + x.map((v, i) => Math.round(v + (y[i] - v) * t)).join(",") + ")";
   }
-  function scale(t) { const x = Math.max(0, Math.min(1, t)) * 3, i = Math.min(2, Math.floor(x)); return mix(stops[i], stops[i + 1], x - i); }
+  // The better-or-worse scale, mixed in oklab so no step turns muddy (docs/DESIGN.md).
+  function scale(t) {
+    const x = Math.max(0, Math.min(1, t)) * 3, i = Math.min(2, Math.floor(x));
+    return CSS.supports("color", "color-mix(in oklab, red, blue)")
+      ? `color-mix(in oklab, var(--s${i + 1}) ${Math.round((1 - (x - i)) * 100)}%, var(--s${i + 2}))`
+      : mix(stops[i], stops[i + 1], x - i);
+  }
   function drawFace(t, picked) {
     const curve = (t * 2 - 1) * 22;
     $("mouth").setAttribute("d", `M44 ${100 - curve / 2} Q74 ${100 + curve} 104 ${100 - curve / 2}`);

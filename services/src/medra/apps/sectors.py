@@ -175,6 +175,7 @@ def hydration_summary(entries: Entries, params: dict[str, Any], ctx: Context) ->
         "streak_text": days_text(streak, ctx),
         "best_note": ctx.words["best_is"].format(best=days_text(best, ctx)),
         "avg_text": amount(round(sum(logged) / len(logged))) if logged else "-",
+        "week_label": ctx.words["week_label"].format(avg=amount(round(sum(logged) / len(logged)))) if logged else ctx.words["week"],
         **week_of(per_day, ctx, goal),
         **month_of({d: v / goal for d, v in per_day.items()} if goal > 0 else {}, ctx),
     }
@@ -284,7 +285,7 @@ def meditation_summary(entries: Entries, params: dict[str, Any], ctx: Context) -
         "length_minutes": lengths,
         "length_index": index,
         "bell": params.get("bell", "on") == "on",
-        "phrases": items_of(params.get("phrases"), 200),
+        "phrases": [p.strip() for p in str(params.get("phrases") or "").split("|") if p.strip()],
         "today_text": minutes_text(per_day.get(ctx.today, 0), ctx),
         "total_text": minutes_text(sum(per_day.values()), ctx),
         "sessions_text": ctx.plural(len(entries), "session", "sessions"),

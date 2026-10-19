@@ -54,6 +54,8 @@ class Param(Strict):
     required: bool = Field(default=False, description="Whether a call from the model must name it (a live screen's instruction). A client that leaves it out still gets the default.")
     allow_empty: bool = Field(default=False, description="For a text: whether the person may leave it empty on purpose. Left out, the default is used.")
     is_list: bool = Field(default=False, description="For a text: a list written with commas, semicolons or line breaks. It may be longer.")
+    is_lines: bool = Field(default=False, description="For a text: lines that may have commas of their own (phrases), kept apart with \" | \". Written with line breaks, semicolons or bars.")
+    max_chars: int | None = Field(default=None, ge=1, description="For a text: how long it may be, when it needs more than a name or a list.")
     singular_of: str | None = Field(default=None, description='For a text: left out, it is the singular of this other param (`unit_one` of `unit`: "vaso" of "vasos").')
     hint: str = Field(default="", description="For the model: what to put here, and when to leave it out.")
     option_labels: dict[str, str] = Field(default_factory=dict, description="For a choice: what each option means, in English, for the model and the question card.")
@@ -413,9 +415,12 @@ def resolve_params(
             default = defaults.get(param.name, param.default)
             if value is None:
                 text = clean_text(default, limit)
+            elif param.is_lines:
+                lines = [clean_text(line, param.max_chars or list_limit) for line in re.split(r"[\r\n;|]+", str(value))]
+                text = clean_text(" | ".join(line for line in lines if line), param.max_chars or list_limit)
             else:
                 raw = re.sub(r"[\r\n;]+", ", ", str(value)) if param.is_list else value
-                text = clean_text(raw, list_limit if param.is_list else limit)
+                text = clean_text(raw, param.max_chars or (list_limit if param.is_list else limit))
                 if not text and not param.allow_empty:
                     text = clean_text(default, limit)
             if param is template.params[0] and text:

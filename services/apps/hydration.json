@@ -213,7 +213,8 @@
       "cups_oz": "8, 12, 16",
       "remind_title": "Time for some water",
       "remind_text": "Tap to log a glass in {name}",
-      "glass_title": "The day's water, and your cups to add one"
+      "glass_title": "The day's water, and your cups to add one",
+      "week_label": "Average {avg} a day"
     },
     "es": {
       "note_intro": "Medra guarda esta nota para la app. Una línea por bebida, como `- 2026-10-18 11:20: 330`. Si la editas a mano, la app la lee.",
@@ -240,7 +241,8 @@
       "cups_oz": "8, 12, 16",
       "remind_title": "Hora de beber agua",
       "remind_text": "Toca para anotar un vaso en {name}",
-      "glass_title": "El agua del día, y tus vasos para añadir uno"
+      "glass_title": "El agua del día, y tus vasos para añadir uno",
+      "week_label": "Media de {avg} al día"
     }
   },
   "locales": {
@@ -302,13 +304,12 @@
     "root = Reply([glass, stats, range, history, today, log, undo])",
     "$range = 0",
     "glass = Sandbox({{part.glass}}, {{text.glass_title}}, 400)",
-    "stats = Group([streak, avg, goal], \"row\")",
+    "stats = Group([streak, goal], \"row\")",
     "streak = Stat({{text.streak}}, {{data.streak_text}}, {{data.best_note}})",
-    "avg = Stat({{text.average}}, {{data.avg_text}}, {{text.a_day}})",
     "goal = Stat({{text.goal}}, {{data.goal_text}}, {{data.goal_note}})",
     "range = Tabs([{\"label\": {{text.week}}}, {\"label\": {{text.month}}}], $range)",
     "history = Detail([week, month], $range)",
-    "week = Bars({{data.week}}, {{app.name}}, {{data.week_labels}}, {{data.highlight}}, {{data.goal_line}}, {{data.week_max}}, {{param.unit}})",
+    "week = Bars({{data.week}}, {{data.week_label}}, {{data.week_labels}}, {{data.highlight}}, {{data.goal_line}}, {{data.week_max}}, {{param.unit}})",
     "month = Calendar({{data.month_values}}, {{data.month_first}}, {{data.month_label}}, {{data.weekdays}}, {{data.month_today}})",
     "today = Heading({{data.today_heading}}, 2)",
     "log = Group(@Each({{data.today_log}}, \"e\", Row(e.title, null, e.text, e.meta, null, null, \"glass-water\")))",

@@ -138,7 +138,7 @@ fun PieceSandbox(p: Piece.Sandbox) {
     }
   }
   DisposableEffect(webView) { onDispose { webView.keepScreenOn = false; webView.destroy() } }
-  LaunchedEffect(webView, document) { webView.loadDataWithBaseURL(null, document, "text/html", "utf-8", null) }
+  LaunchedEffect(webView, document) { webView.loadDataWithBaseURL(SandboxDocument.ORIGIN, document, "text/html", "utf-8", null) }
   // The data, the screen's variables or the theme changed: the part hears it as a change.
   LaunchedEffect(webView, ctx.toString(), version) { send(webView, BridgeProtocol.pushContext(ctx)) }
   // A host the part declared and the person has not answered for yet is asked once, under the part.
@@ -253,6 +253,8 @@ private suspend fun runTool(id: Long, name: String, args: JsonObject, view: WebV
 @SuppressLint("SetJavaScriptEnabled")
 private fun sandboxWebView(context: Context, allowed: () -> List<String>, onMessage: (String, WebView) -> Unit): WebView {
   val view = WebView(context)
+  // The page's height is the view's, so a part that fills the screen (height: 100%) fills exactly the room it was given.
+  view.layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
   with(view.settings) {
     javaScriptEnabled = true
     allowFileAccess = false
@@ -276,7 +278,7 @@ private fun sandboxWebView(context: Context, allowed: () -> List<String>, onMess
   android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(view, false)
   view.webViewClient = object : WebViewClient() {
     override fun shouldInterceptRequest(v: WebView, request: WebResourceRequest): WebResourceResponse? =
-      if (SandboxDocument.allows(request.url.toString(), allowed())) null else WebResourceResponse("text/plain", "utf-8", 403, "Blocked", emptyMap(), "".byteInputStream())
+      if (SandboxDocument.allows(request.url.toString(), allowed(), request.isForMainFrame)) null else WebResourceResponse("text/plain", "utf-8", 403, "Blocked", emptyMap(), "".byteInputStream())
 
     override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean = !SandboxDocument.allowsNavigation(request.url.toString())
 
@@ -287,6 +289,12 @@ private fun sandboxWebView(context: Context, allowed: () -> List<String>, onMess
     override fun onPermissionRequest(request: PermissionRequest) = request.deny()
     override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: GeolocationPermissions.Callback?) { callback?.invoke(origin, false, false) }
     override fun onShowFileChooser(w: WebView?, c: android.webkit.ValueCallback<Array<android.net.Uri>>?, p: FileChooserParams?): Boolean = false
+
+    // A debug build tells the log what a part wrote to its console, so a part's error is found; a release build says nothing.
+    override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+      if (dev.medra.app.BuildConfig.DEBUG) android.util.Log.d("MedraSandbox", "${m.messageLevel()} ${m.message()} (${m.lineNumber()})")
+      return true
+    }
   }
   view.addJavascriptInterface(object {
     @JavascriptInterface fun post(message: String) { onMessage(message, view) }

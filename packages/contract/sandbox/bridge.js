@@ -61,9 +61,14 @@
     call: function (name, args) { return send("tool", { name: name, args: args || {} }); },
   });
 
+  // ready works as a promise (medra.ready.then(...)) and as a call (medra.ready().then(...), await medra.ready()).
+  function readyBoth() { return ready; }
+  readyBoth.then = function (a, b) { return ready.then(a, b); };
+  readyBoth.catch = function (b) { return ready.catch(b); };
+
   var medra = {
     /** Resolves with the context: { app, params, data: { summary, entries }, words, vars, reminder, grants, theme, reducedMotion, sound, locale, lang }. */
-    ready: ready,
+    ready: readyBoth,
     get context() { return context; },
     /** Called with the new context whenever the data, the screen's variables or the theme change. */
     on: function (event, cb) { if (event === "change") listeners.push(cb); },
@@ -87,5 +92,5 @@
   };
   Object.freeze(medra);
   Object.defineProperty(window, "medra", { value: medra, writable: false, configurable: false });
-  send("hello").then(function (c) { if (context === null && c) { apply(c); resolveReady(c); } }, function () {});
+  send("hello").then(function (c) { if (c) { apply(c); resolveReady(c); } }, function () {});
 })();

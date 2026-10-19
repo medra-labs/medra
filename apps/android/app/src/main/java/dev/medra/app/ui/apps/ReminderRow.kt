@@ -29,6 +29,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
@@ -78,7 +80,8 @@ fun ReminderRow(reminder: Reminder, set: (Map<String, Any>) -> Unit, steps: Remi
         Text(stringResource(R.string.reminder_label), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
         Meta(line)
       }
-      MedraSwitch(reminder.on, { on -> set(mapOf("on" to on)); if (!on) open = false }, label = stringResource(R.string.reminder_label))
+      val name = stringResource(R.string.reminder_label)
+      MedraSwitch(reminder.on, { on -> set(mapOf("on" to on)); if (!on) open = false }, Modifier.semantics { contentDescription = name })
     }
     if (reminder.on && !allowed) Meta(stringResource(R.string.reminder_no_permission), color = colors.error)
     AnimatedVisibility(open && reminder.on, enter = disclosureIn(), exit = disclosureOut()) {

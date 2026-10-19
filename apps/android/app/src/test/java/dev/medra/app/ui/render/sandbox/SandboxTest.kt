@@ -34,6 +34,10 @@ class SandboxTest {
       "not a url",
     )) assertFalse(url, SandboxDocument.allows(url, granted))
     assertFalse(SandboxDocument.allows("https://api.open-meteo.com/", emptyList()))
+    // Only the page itself loads as data:, in the main frame; a data: address from inside it does not.
+    assertTrue(SandboxDocument.allows("data:text/html;charset=utf-8;base64,PGI+", granted, mainFrame = true))
+    assertFalse(SandboxDocument.allows("data:text/html;charset=utf-8;base64,PGI+", granted, mainFrame = false))
+    assertFalse(SandboxDocument.allows("https://evil.example/", granted, mainFrame = true))
     assertFalse(SandboxDocument.allowsNavigation("https://api.open-meteo.com/"))
   }
 

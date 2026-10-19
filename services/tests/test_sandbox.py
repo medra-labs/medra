@@ -178,6 +178,13 @@ async def test_an_agent_can_write_an_apps_own_screen_and_a_faulty_one_is_not_kep
     assert "not kept" in wrong
 
 
+def test_phrases_keep_their_own_commas(tmp_path):
+    book = AppBook(Settings(apps_dir=tmp_path / "apps", notes_dir=tmp_path / "notes"), today=date(2026, 10, 19))
+    made = book.create("meditation", {"phrases": "Respira, despacio\nYa has estudiado; confía | Suelta"}, lang="es")
+    assert made["params"]["phrases"] == "Respira, despacio | Ya has estudiado | confía | Suelta"
+    assert made["data"]["summary"]["phrases"] == ["Respira, despacio", "Ya has estudiado", "confía", "Suelta"]
+
+
 def test_every_tool_says_where_it_comes_from():
     from medra.harness.manifest import tool_meta
     from medra.tools.catalogue import build_tools

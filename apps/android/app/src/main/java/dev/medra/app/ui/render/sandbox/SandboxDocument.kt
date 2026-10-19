@@ -9,6 +9,12 @@ import java.net.URI
 object SandboxDocument {
   const val NETWORK = "network:"
 
+  /**
+   * The address the page is loaded at. `.invalid` never resolves, so nothing can be fetched from it, and every request to
+   * it is refused anyway; it only gives the page an https origin of its own, shared with nothing else.
+   */
+  const val ORIGIN = "https://sandbox.medra.invalid/"
+
   /** The https hosts a part declares among its tools: "network:api.open-meteo.com" is api.open-meteo.com. */
   fun hostsOf(tools: List<String>?): List<String> = tools.orEmpty().filter { it.startsWith(NETWORK) }.map { it.removePrefix(NETWORK).lowercase() }.distinct()
 
@@ -39,7 +45,10 @@ object SandboxDocument {
    * Whether the WebView may make a request: only https, on the default port, to a host the person granted. Everything
    * else (the page's own origin, http, file, content, data the page did not inline, another host) is refused.
    */
-  fun allows(url: String, granted: Collection<String>): Boolean {
+  fun allows(url: String, granted: Collection<String>, mainFrame: Boolean = false): Boolean {
+    // The page itself: the WebView loads the document it was given as a data: address in the main frame. Navigating the
+    // main frame anywhere else is stopped before it gets here.
+    if (mainFrame && url.startsWith("data:text/html")) return true
     val uri = runCatching { URI(url) }.getOrNull() ?: return false
     if (uri.scheme != "https" || uri.rawUserInfo != null) return false
     if (uri.port != -1 && uri.port != 443) return false
