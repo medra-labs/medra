@@ -133,4 +133,7 @@
     <string name="reminder_no_permission">Las notificaciones de Medra están apagadas, así que el aviso no se verá</string>
     <string name="app_forget_answers">Olvidar lo que permití</string>
     <string name="app_forgot_answers">Volverá a preguntar</string>
+    <string name="app_gone">Esta app se borró</string>
+    <string name="app_gone_hint">Lo que guardaba sigue en tus notas.</string>
+    <string name="app_pin_unsupported">Esta pantalla de inicio no acepta accesos directos de apps</string>
 </resources>

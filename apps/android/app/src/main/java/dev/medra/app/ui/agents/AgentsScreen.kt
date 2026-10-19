@@ -135,7 +135,7 @@ fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier) {
 
 /**
  * The person's apps in one card, a row each (the library scenario's "Made for you"): the template's icon, the name, the
- * template and the line of figures, and "paused" when it is. A row opens its app in place, growing out of the row.
+ * template and the line of figures, and "paused" when it is. A row opens its app in its own task, growing out of the row.
  */
 @Composable
 private fun AppRows(rows: List<AppRow>) {

@@ -55,6 +55,17 @@
             </intent-filter>
         </activity>
 
+        <!-- One of the person's apps, as its own document: a task of its own with its name and icon in recents. The same
+             link (medra://app/<id>) brings the same task back. Its card stays in recents after Back, as an app's does.
+             Only Medra opens it: its home, its lists, its widgets, its reminders and the shortcuts it pins. -->
+        <activity
+            android:name=".ui.apps.AppActivity"
+            android:exported="false"
+            android:documentLaunchMode="intoExisting"
+            android:autoRemoveFromRecents="false"
+            android:windowSoftInputMode="adjustNothing"
+            android:theme="@style/Theme.Medra.App" />
+
         <!-- Picks which of the person's apps a widget shows. Launchers open it when the widget is placed. -->
         <activity
             android:name=".widgets.WidgetConfigActivity"

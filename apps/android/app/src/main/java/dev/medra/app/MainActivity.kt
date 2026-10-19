@@ -25,6 +25,8 @@ import dev.medra.app.widgets.LaunchRequest
 import dev.medra.app.widgets.MedraWidgetHost
 import dev.medra.app.widgets.WidgetRefresh
 import dev.medra.app.widgets.parseLaunch
+import dev.medra.app.widgets.WidgetLaunch
+import dev.medra.app.ui.apps.AppLaunch
 
 class MainActivity : ComponentActivity() {
   private var open by mutableStateOf<androidx.navigation3.runtime.NavKey?>(null)
@@ -39,8 +41,18 @@ class MainActivity : ComponentActivity() {
     if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) homePressed = System.nanoTime()
   }
 
-  /** A widget's tap: medra://chat, medra://today or medra://app/<id>. */
-  private fun launchFrom(intent: Intent?): LaunchRequest? = parseLaunch(intent?.dataString)?.let { LaunchRequest(it, System.nanoTime()) }
+  /**
+   * A link's tap: medra://chat, medra://today, one of Medra's places, or medra://app/<id>. An app never opens here: it is
+   * handed to its own task (an older widget or notification may still point at this activity).
+   */
+  private fun launchFrom(intent: Intent?): LaunchRequest? {
+    val launch = parseLaunch(intent?.dataString) ?: return null
+    if (launch is WidgetLaunch.App) {
+      AppLaunch.open(this, launch.id)
+      return null
+    }
+    return LaunchRequest(launch, System.nanoTime())
+  }
 
   override fun onStart() {
     super.onStart()

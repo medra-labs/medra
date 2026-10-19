@@ -164,4 +164,7 @@
     <string name="reminder_no_permission">Notifications are off for Medra, so the reminder cannot show</string>
     <string name="app_forget_answers">Forget what I allowed</string>
     <string name="app_forgot_answers">It will ask again</string>
+    <string name="app_gone">This app was deleted</string>
+    <string name="app_gone_hint">What it kept is still in your notes.</string>
+    <string name="app_pin_unsupported">This home screen does not take shortcuts from apps</string>
 </resources>

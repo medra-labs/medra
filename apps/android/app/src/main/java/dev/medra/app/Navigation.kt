@@ -33,18 +33,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
 import dev.medra.app.R
-import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import dev.medra.app.settings.BarButton
 import dev.medra.app.ui.home.AppDrawer
 import dev.medra.app.ui.home.DrawerActions
@@ -79,7 +74,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.geometry.Rect
-import dev.medra.app.ui.motion.OpenInPlace
 import dev.medra.app.ui.motion.OpenOrigins
 import dev.medra.app.ui.motion.ProvideOrigins
 import androidx.compose.runtime.getValue
@@ -142,12 +136,15 @@ import dev.medra.app.widgets.rememberWidgetPlacer
 import dev.medra.app.widgets.spanFor
 import dev.medra.app.data.PackageManagerApps
 import dev.medra.app.ui.apps.AppChanges
-import dev.medra.app.ui.apps.AppHomeActions
+import dev.medra.app.ui.apps.AppHomeBridge
+import dev.medra.app.ui.apps.AppLaunch
+import dev.medra.app.ui.apps.AppLocal
+import dev.medra.app.ui.apps.HomeAsk
+import dev.medra.app.ui.home.HideSystemNavigationBar
+import dev.medra.app.ui.home.miniApps
+import dev.medra.app.settings.AppsSettings
 import dev.medra.app.ui.apps.LocalOpenApp
-import dev.medra.app.ui.apps.MedraAppPage
 import dev.medra.app.ui.apps.appOriginKey
-import dev.medra.app.ui.home.miniHomeId
-import dev.medra.app.ui.home.placed
 import dev.medra.app.settings.ToastPosition
 import dev.medra.app.settings.ToastSettings
 import dev.medra.app.ui.agents.AgentsScreen
@@ -250,7 +247,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
     val agentsClient = AgentsClient()
     val conversations = ConversationStore(app)
     HomeViewModel(
-      PackageManagerApps(app), store = JsonHomeStore(app), minis = { appsClient.list() }, widgets = MedraWidgetHost, recovered = Connection.shared().recovered,
+      PackageManagerApps(app), store = JsonHomeStore(app), minis = { appsClient.list()?.also { AppLocal.reconcile(app, it) } }, widgets = MedraWidgetHost, recovered = Connection.shared().recovered,
       agents = { agentsClient.list() }, conversations = { conversations.all() },
     )
   }
@@ -282,18 +279,25 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   // the All apps button the same way.
   val drawer = rememberDrawerSheet(homeSettings.drawer)
   val openDrawer = { drawer.open() }
-  // A Medra app opens in place over everything, out of whatever was tapped: a row of Agents & apps, its icon on the home,
-  // the line a conversation left when it was made.
-  var openApp by rememberSaveable { mutableStateOf<String?>(null) }
-  val openAppFrom: (String) -> Unit = remember(origins) { { id -> origins.tap(appOriginKey(id)); openApp = id } }
-  // A widget's tap lands here: a new conversation, the Today page, or an app's page, over whatever was open.
+  // A Medra app opens as an app does: in its own task, growing out of whatever was tapped (its icon on the home, a row of
+  // Agents & apps, the line a conversation left when it was made), or with the system's app-open motion.
+  val rootView = LocalView.current
+  val appsSettings = remember { AppsSettings() }
+  val openAppFrom: (String) -> Unit = remember(origins, rootView, motion) {
+    { id -> AppLaunch.open(context, id, from = rootView, rect = origins.live(appOriginKey(id)).takeIf { appsSettings.openGrowsFromIcon }, reduced = motion.reduced) }
+  }
+  // A link's tap lands here: a new conversation, the Today page, one of Medra's places from an app's own bar, or an app,
+  // which opens in its own task.
   LaunchedEffect(launch) {
     when (val target = launch?.launch) {
       null -> Unit
-      WidgetLaunch.Chat -> { drawer.close(); openApp = null; while (backStack.pop()) Unit; backStack.add(Chat()) }
-      WidgetLaunch.Today -> { drawer.close(); openApp = null; homeModel.setEditing(false); while (backStack.pop()) Unit; homeModel.showToday() }
-      is WidgetLaunch.App -> { drawer.close(); openApp = target.id }
-      is WidgetLaunch.Pair -> { drawer.close(); openApp = null; backStack.add(Connect(target.invite.url, target.invite.code)) }
+      WidgetLaunch.Chat -> { drawer.close(); while (backStack.pop()) Unit; backStack.add(Chat()) }
+      WidgetLaunch.Today -> { drawer.close(); homeModel.setEditing(false); while (backStack.pop()) Unit; homeModel.showToday() }
+      WidgetLaunch.Drawer -> { homeModel.setEditing(false); while (backStack.pop()) Unit; drawer.open() }
+      WidgetLaunch.Conversations -> { drawer.close(); if (backStack.lastOrNull() !is Conversations) backStack.add(Conversations) }
+      WidgetLaunch.Agents -> { drawer.close(); if (backStack.lastOrNull() !is Agents) backStack.add(Agents) }
+      is WidgetLaunch.App -> AppLaunch.open(context, target.id, reduced = motion.reduced)
+      is WidgetLaunch.Pair -> { drawer.close(); backStack.add(Connect(target.invite.url, target.invite.code)) }
     }
   }
   // Widgets go on Medra's own home through the system's host: the first time, the system asks the person to allow it.
@@ -304,7 +308,6 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
     onPlaced = { item ->
       homeModel.addWidget(item, widgetPage)
       widgetPage = 0
-      openApp = null
       while (backStack.pop()) Unit
       toasts.show(context.getString(R.string.widget_placed))
     },
@@ -337,26 +340,23 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   }
   // What an app's page changed reaches the home: a deleted app leaves it, a paused one dims there.
   LaunchedEffect(homeModel) { AppChanges.changes.collect { change -> if (change.deleted) homeModel.removeMiniApp(change.id); homeModel.refreshMinis() } }
+  // What an app's own task asks of the home (put it there, take it off, add its widget), and which apps are on it, for its menu.
+  val addWidgetLatest by rememberUpdatedState(addAppWidget)
+  LaunchedEffect(homeModel) {
+    AppHomeBridge.serve { ask ->
+      when (ask) {
+        is HomeAsk.Add -> homeModel.addMiniApp(ask.app)
+        is HomeAsk.Remove -> homeModel.removeMiniApp(ask.id)
+        is HomeAsk.AddWidget -> addWidgetLatest(ask.app)
+      }
+    }
+  }
+  LaunchedEffect(ready?.home?.layout) { ready?.home?.layout?.let { l -> AppHomeBridge.publish(l.miniApps().mapTo(HashSet()) { it.app }) } }
 
   // The system's navigation bar is Medra's to replace only while Medra is in front: it goes when the window is up and comes
-  // back when it is left. A swipe from the edge still shows the system's for a moment.
-  val view = LocalView.current
+  // back when it is left.
   val barOn = barSettings.enabled && barSettings.buttons.isNotEmpty()
-  DisposableEffect(barOn, view) {
-    val controller = WindowCompat.getInsetsController((view.context as Activity).window, view)
-    if (barOn) {
-      controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-      controller.hide(WindowInsetsCompat.Type.navigationBars())
-    }
-    onDispose { controller.show(WindowInsetsCompat.Type.navigationBars()) }
-  }
-  // The system shows its bars again after some things (a dialog, coming back to the app): they are sent away again.
-  LaunchedEffect(barOn, view) {
-    if (!barOn) return@LaunchedEffect
-    lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-      WindowCompat.getInsetsController((view.context as Activity).window, view).hide(WindowInsetsCompat.Type.navigationBars())
-    }
-  }
+  HideSystemNavigationBar(barOn)
 
   // The dock folds away in a conversation; the handle brings it back until the person moves on.
   val mode = if (dockApps.isEmpty() && barSettings.buttons.contains(BarButton.AllApps).not()) DockMode.Gone else dockModeFor(backStack.lastOrNull().place(), homeSettings.hideDockInConversation)
@@ -378,7 +378,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   val dockHasAllApps = !(barOn && BarButton.AllApps in barSettings.buttons)
   // Home, from Medra's bar or the system's button (the system sends Medra its home intent again), closes what is open and
   // goes back to Today.
-  val goHome = { menus.dismiss(); drawer.close(); openApp = null; homeModel.setEditing(false); while (backStack.pop()) Unit; homeModel.showToday() }
+  val goHome = { menus.dismiss(); drawer.close(); homeModel.setEditing(false); while (backStack.pop()) Unit; homeModel.showToday() }
   LaunchedEffect(homePressed) { if (homePressed != 0L) goHome() }
   // Uninstalling goes through the system, which asks the person and answers here.
   var uninstalling by remember { mutableStateOf<AppEntry?>(null) }
@@ -457,7 +457,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   // Back on the home from a conversation or Agents & apps, the blocks read their agents and conversations again.
   LaunchedEffect(backStack.size) { if (backStack.size == 1) homeModel.refreshFeed() }
   val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-  val canGoBack = backStack.size > 1 || drawer.isOpen || editing || openApp != null || menus.current != null
+  val canGoBack = backStack.size > 1 || drawer.isOpen || editing || menus.current != null
 
   CompositionLocalProvider(LocalAskBarOrigin provides askOrigin, LocalToasts provides toasts, LocalOpenApp provides openAppFrom, LocalHeldMenus provides menus) {
   ProvideOrigins(origins) {
@@ -477,7 +477,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
     modifier = Modifier.zIndex(1f).wrapContentHeight(Alignment.Top).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).onSizeChanged { lineHeight = it.height },
   )
   // The home's wallpaper is behind everything, the dock and the bar too, while the home is in front; it fades as a screen covers it.
-  val onHome = backStack.lastOrNull() is Home && openApp == null
+  val onHome = backStack.lastOrNull() is Home
   val wallpaperShown by animateFloatAsState(if (onHome) 1f else 0f, motion.tweenOrSnap(if (onHome) look.pageInMillis else look.pageOutMillis), label = "wallpaper")
   if (wallpaperShown > 0f) HomeWallpaper(homeLayout.layout.look, Modifier.fillMaxSize().graphicsLayer { alpha = wallpaperShown })
   Box(Modifier.fillMaxSize().padding(top = with(density) { lineHeight.toDp() })) {
@@ -569,8 +569,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
             onHome = goHome,
             onAllApps = openDrawer,
             modifier = Modifier.graphicsLayer { alpha = barFraction },
-            onConversations = { menus.dismiss(); drawer.close(); openApp = null; if (backStack.lastOrNull() !is Conversations) backStack.add(Conversations) },
-            onAgents = { menus.dismiss(); drawer.close(); openApp = null; if (backStack.lastOrNull() !is Agents) backStack.add(Agents) },
+            onConversations = { menus.dismiss(); drawer.close(); if (backStack.lastOrNull() !is Conversations) backStack.add(Conversations) },
+            onAgents = { menus.dismiss(); drawer.close(); if (backStack.lastOrNull() !is Agents) backStack.add(Agents) },
             glass = homeSettings.photoGlass(homeLayout.layout.look, wallpaperShown),
           )
         }
@@ -600,20 +600,6 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
           onMenu = { app, anchor -> showMenu(app, anchor, MenuPlace.Drawer) },
         ),
         sheet = drawer,
-      )
-    }
-    OpenInPlace(
-      value = openApp,
-      origins = origins,
-      onDismiss = { openApp = null },
-      modifier = Modifier.padding(bottom = barDp).safeDrawingPadding(),
-    ) { id, reveal, _ ->
-      MedraAppPage(
-        id = id,
-        reveal = reveal,
-        onClose = { openApp = null },
-        onHome = homeLayout.layout.placed().contains(miniHomeId(id)),
-        home = AppHomeActions(add = homeModel::addMiniApp, remove = homeModel::removeMiniApp, addWidget = addAppWidget),
       )
     }
     if (otherWidgets) {

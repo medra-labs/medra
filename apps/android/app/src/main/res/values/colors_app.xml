@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The ground tone of an app's own window, light and dark, so its first frame is not a white flash. -->
+<resources>
+    <color name="medra_ground">#FFECEEF1</color>
+</resources>

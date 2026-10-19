@@ -11,6 +11,13 @@ sealed interface WidgetLaunch {
 
   data class App(val id: String) : WidgetLaunch
 
+  /** Medra's own places, for Medra's bar inside an app's own task: All apps, Conversations, Agents & apps. */
+  data object Drawer : WidgetLaunch
+
+  data object Conversations : WidgetLaunch
+
+  data object Agents : WidgetLaunch
+
   /** The server's pairing QR, read by the phone's camera: the pairing screen opens filled in. */
   data class Pair(val invite: dev.medra.app.data.PairInvite) : WidgetLaunch
 }
@@ -23,13 +30,16 @@ const val LINK_SCHEME = "medra"
 /** An app id as the backend makes them: short, letters, digits, dashes and underscores. Anything else from an intent is ignored. */
 fun validAppId(id: String): Boolean = id.length in 1..80 && id.all { it.isLetterOrDigit() || it == '-' || it == '_' }
 
-/** Reads a `medra://` link. Anything that is not one of the three, or an app id that is not one, is nothing. */
+/** Reads a `medra://` link. Anything that is not one of these, or an app id that is not one, is nothing. */
 fun parseLaunch(link: String?): WidgetLaunch? {
   val uri = runCatching { URI(link ?: return null) }.getOrNull() ?: return null
   if (uri.scheme != LINK_SCHEME) return null
   return when (uri.host) {
     "chat" -> WidgetLaunch.Chat
     "today" -> WidgetLaunch.Today
+    "drawer" -> WidgetLaunch.Drawer
+    "conversations" -> WidgetLaunch.Conversations
+    "agents" -> WidgetLaunch.Agents
     "pair" -> dev.medra.app.data.Pairing.invite(link)?.let { WidgetLaunch.Pair(it) }
     "app" -> uri.rawPath?.trim('/')?.let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrNull() }?.takeIf(::validAppId)?.let { WidgetLaunch.App(it) }
     else -> null

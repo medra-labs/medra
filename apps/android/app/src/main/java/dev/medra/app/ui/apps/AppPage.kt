@@ -83,28 +83,32 @@ import dev.medra.app.data.MedraAppDetail
 import androidx.compose.runtime.CompositionLocalProvider
 import kotlinx.coroutines.delay
 
-/** What the app's page can do to the home: put the app there, or take it off (the app stays). */
-class AppHomeActions(val add: (MedraApp) -> Unit, val remove: (String) -> Unit, val addWidget: ((MedraApp) -> Unit)? = null)
+/**
+ * What the app's page can do to Medra's home: put the app there, or take it off (the app stays), and add its widget. With
+ * [pinToPhone] it can also ask the phone's own launcher for a shortcut, when Medra is not the launcher.
+ */
+class AppHomeActions(val add: (MedraApp) -> Unit, val remove: (String) -> Unit, val addWidget: ((MedraApp) -> Unit)? = null, val pinToPhone: ((MedraApp) -> Unit)? = null)
 
 /**
- * One app, as a full page that opens in place: its screen, drawn as the chat draws a screen, and what can be done to it.
- * A button of the screen logs an entry and the figures change where they are (the number counts, the bar grows). The
- * header's menu puts it on the home or takes it off and pauses or resumes it; deleting asks again in its own square.
- * Under the screen, the note its data is kept in, which stays when the app goes.
+ * One app, full screen in its own task, as an installed app is: its screen, drawn as the chat draws a screen, under a quiet
+ * top bar with its icon and name, and what can be done to it. There is no way back in the bar: leaving it is the system's
+ * back or Medra's bar, as with any app. A button of the screen logs an entry and the figures change where they are (the
+ * number counts, the bar grows). The bin deletes, asking again in its own square; the menu puts it on Medra's home or takes
+ * it off, adds its widget, pins it to the phone's launcher, and pauses or resumes it. Under the screen, the note its data
+ * is kept in, which stays when the app goes.
  */
 @Composable
-fun MedraAppPage(id: String, reveal: () -> Float, onClose: () -> Unit, onHome: Boolean, home: AppHomeActions, modifier: Modifier = Modifier) {
-  val context = LocalContext.current
+fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions, onDeleted: () -> Unit, modifier: Modifier = Modifier) {
   val look = LocalAppsSettings.current
-  val viewModel: AppViewModel = viewModel(key = "app-$id") { AppViewModel(context.applicationContext, id, look) }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val reach by remember { Connection.shared().state }.collectAsStateWithLifecycle()
   val motion = LocalMotion.current
   val scroll = rememberScrollState()
   val detail = state.detail
   val app = detail?.app
-  // Only the first screen comes in piece by piece; after an entry the pieces that are there change in place.
-  val stagger = remember { Stagger(motion.staggerMillis) }
+  // Only the first screen comes in piece by piece; after an entry the pieces that are there change in place. Another app
+  // under the same id comes in piece by piece again.
+  val stagger = remember(app?.incarnation) { Stagger(motion.staggerMillis) }
   LaunchedEffect(state.notice) {
     if (state.notice != null) {
       delay(look.noticeMillis)
@@ -114,7 +118,7 @@ fun MedraAppPage(id: String, reveal: () -> Float, onClose: () -> Unit, onHome: B
   // A free-form part of the screen talks to this app: its data, its tools under the person's grants, its reminder.
   val sandboxHost = remember(detail) { detail?.let { appSandboxHost(it, viewModel) } ?: NoAppHost }
   val backdrop = backgroundOf(state.screen?.piece)
-  Box(modifier.fillMaxSize().graphicsLayer { alpha = reveal() }) {
+  Box(modifier.fillMaxSize()) {
   if (backdrop != null) {
     CompositionLocalProvider(LocalSandboxHost provides sandboxHost) {
       ProvideLive(state.screen?.live) { SandboxBackdrop(backdrop) }
@@ -122,12 +126,8 @@ fun MedraAppPage(id: String, reveal: () -> Float, onClose: () -> Unit, onHome: B
   }
   Column(Modifier.fillMaxSize()) {
     StickyHeader(scrolled = scroll.value > 0) {
-      Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        val back = stringResource(R.string.back)
-        Box(Modifier.size(40.dp).pressTone(CircleShape, onClick = onClose).semantics { contentDescription = back }, contentAlignment = Alignment.Center) {
-          lucide("arrow-left")?.let { Icon(it, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface) }
-        }
-        MiniAppIcon(app?.icon ?: "layout-grid", 40.dp, paused = app?.paused == true)
+      Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (!state.gone) MiniAppIcon(app?.icon ?: "layout-grid", 32.dp, paused = app?.paused == true)
         Column(Modifier.weight(1f)) {
           FadingText(app?.name.orEmpty(), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium))
           if (app != null) FadingText(listOfNotNull(app.templateName, stringResource(R.string.app_paused_label).takeIf { app.paused }).joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -142,10 +142,7 @@ fun MedraAppPage(id: String, reveal: () -> Float, onClose: () -> Unit, onHome: B
             size = actionSettings().smallSize,
             action = {
               val ok = viewModel.delete().await()
-              if (ok) {
-                home.remove(app.id)
-                onClose()
-              }
+              if (ok) onDeleted()
               ok
             },
           )
@@ -154,8 +151,10 @@ fun MedraAppPage(id: String, reveal: () -> Float, onClose: () -> Unit, onHome: B
             items = listOfNotNull(
               if (onHome) MenuItem(stringResource(R.string.remove_from_home), "circle-minus") { home.remove(app.id) }
               else MenuItem(stringResource(R.string.add_to_home), "house-plus") { home.add(app) },
-              // Its widget: on Medra's home when Medra is the home screen, or pinned by the launcher otherwise.
+              // Its widget always goes on Medra's home.
               home.addWidget?.let { add -> MenuItem(stringResource(R.string.add_widget_to_home), "layout-dashboard") { add(app) } },
+              // A shortcut on the phone's own launcher, only when Medra is not the launcher (Medra's home is the one above).
+              home.pinToPhone?.let { pin -> MenuItem(stringResource(R.string.add_to_phone_home), "smartphone") { pin(app) } },
               if (app.paused) MenuItem(stringResource(R.string.resume), "play") { viewModel.setPaused(false) }
               else MenuItem(stringResource(R.string.pause), "pause") { viewModel.setPaused(true) },
               // What the person allowed this app's parts (a host, a tool) can be taken back in one tap; each asks again.
@@ -187,6 +186,7 @@ fun MedraAppPage(id: String, reveal: () -> Float, onClose: () -> Unit, onHome: B
             }
           }
         }
+        state.gone -> EmptyState(stringResource(R.string.app_gone), icon = "trash-2", description = stringResource(R.string.app_gone_hint))
         // Without a connection the line at the top says so and the page is read again by itself; this is a server that failed.
         state.unreachable -> if (reach !is Reach.Unreachable) EmptyState(stringResource(R.string.app_unreachable), Modifier.pressTone { viewModel.load() }, icon = "cloud-off", description = stringResource(R.string.agents_unreachable_hint))
         else -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
