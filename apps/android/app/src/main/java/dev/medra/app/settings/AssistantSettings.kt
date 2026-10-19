@@ -5,12 +5,12 @@ import dev.medra.app.data.Backend
 
 /**
  * Where the assistant runs and which agent answers. The backend lives on brainserver, reached inside the Tailscale
- * network over HTTPS, so the phone talks to it from anywhere the Tailscale app is connected. While developing, the
- * computer is the other candidate: the emulator reaches it at 10.0.2.2, and a real phone through
- * `adb reverse tcp:8000 tcp:8000`, which makes `localhost` the computer. The first candidate that answers is used.
+ * network over HTTPS, so the phone talks to it from anywhere the Tailscale app is connected. A real phone uses only that
+ * one, so its conversations and apps live in one place. The emulator tries the computer first (10.0.2.2), where the
+ * development backend runs, and the tailnet after. `LOCAL_ADB` (`adb reverse tcp:8000 tcp:8000`) stays for a debug run.
  */
 data class AssistantSettings(
-  val urls: List<String> = if (runsOnEmulator()) listOf(LOCAL_EMULATOR, TAILNET) else listOf(TAILNET, LOCAL_ADB),
+  val urls: List<String> = if (runsOnEmulator()) listOf(LOCAL_EMULATOR, TAILNET) else listOf(TAILNET),
   val agent: String = "general",
 ) {
   /** The address to call now. It may probe the network, so only from a background thread. */

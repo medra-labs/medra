@@ -65,9 +65,13 @@ class AgentsViewModel(
   }
 
   /** The apps and, for each, its page, which holds the figures its line is made of. They are read side by side. */
+  private var appsMissing = false
+
   fun loadApps() {
     viewModelScope.launch {
-      val listed = apps.list() ?: return@launch
+      val listed = apps.list()
+      appsMissing = listed == null
+      if (listed == null) return@launch
       _state.update { it.copy(apps = appRows(listed, emptyMap(), appsSettings)) }
       val details = listed.map { app -> async { apps.get(app.id) } }.awaitAll().filterNotNull().associateBy { it.app.id }
       _state.update { it.copy(apps = appRows(listed, details, appsSettings)) }
@@ -82,6 +86,8 @@ class AgentsViewModel(
     viewModelScope.launch {
       val agents = client.list() ?: return@launch
       _state.update { it.copy(agents = agents) }
+      // The apps were not read when the screen opened without a connection: read them once it answers again.
+      if (appsMissing) loadApps()
     }
   }
 
