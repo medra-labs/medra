@@ -67,6 +67,14 @@ A generated screen is something to look at before it is something to read. Text 
 - An offer is a card at the end of an answer, with two answers: "Make it" and "Not now". It can be a skill, a mini-app made from a template or a connection, and it says what it reads and what it unlocks. An offer that is turned down is not repeated unless the person asks.
 - The bar is a text field with the microphone inside it. The suggestions under an answer ("What's next?") can be turned off.
 
+## Free-form parts
+
+A screen is catalogue pieces first. A `Sandbox` part is for what no piece can draw, and it follows the same rules:
+Medra's tones and the one curve by default (it gets them as CSS variables), violet only for an agent, motion that
+explains and stops when the person asks for less, and a `title` that says what it is for people who cannot see it. It
+may go further than the pieces (an animated sky, text that appears over time, its own drawing); the brand is the
+default, never a cap. See `docs/SANDBOX.md`.
+
 ## Type
 
 Five sizes: 28, 20, 16, 14 and 12. Three weights: 400 to read, 500 to act, 600 to announce. One thing leads on each screen. Sentence case, no decorative capitals.

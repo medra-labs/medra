@@ -1,0 +1,57 @@
+# Free-form parts
+
+A `Sandbox` piece carries HTML, CSS and JS for what the catalogue cannot draw: a glass that fills, a breathing circle,
+a face shaped with a finger, a sky that follows the weather. The rest of the screen stays catalogue pieces. A part
+can sit in the screen (`layout: box`, with a height in dp), take the whole screen (`full`) or sit behind the other
+pieces (`background`).
+
+## What a part gets
+
+The host puts three things before the part: a Content-Security-Policy, Medra's stylesheet
+(`packages/contract/sandbox/medra.css`) and the bridge (`bridge.js`), in the shell `shell.html`. The phone and the web
+demo use the same three files.
+
+- **The look.** CSS variables for the tones (`--ground`, `--surface`, `--raised`, `--fg`, `--fg2`, `--muted`,
+  `--fill`, `--fill-ink`), the better-or-worse scale (`--s1` to `--s4`), one data hue (`--data`), the violet that
+  means an agent (`--agent`, never for anything else), the type sizes (`--t28` to `--t12`), the radius and the one
+  curve (`--ease`). `<html>` has `data-theme` and `data-motion="reduced"` when the person asks for less motion, and
+  the stylesheet then stops animations. A part may override any of it.
+- **`window.medra`.**
+  - `medra.ready` (a promise, or a call that returns one) gives the context: `{ app, params, data: { summary,
+    entries }, words, vars, reminder, grants, theme, reducedMotion, sound, locale, lang }`.
+  - `medra.on("change", cb)` is called with the new context when the data, the screen's variables or the theme change.
+  - `medra.tools.list()` and `medra.tools.call(name, args)` reach the backend's tool registry, the same one agents use.
+  - Shorthands for the app's own data: `medra.add(values)`, `medra.undo()`, `medra.setParams(params)`,
+    `medra.setReminder({ on, at } | { on, every, start, end })`, all through the `app_data` tool.
+  - `medra.fetch(url)` is a GET through the server's network tool, for a source that needs the server's key or does
+    not let a page read it.
+  - `medra.get(name)` and `medra.set(name, value)` read and write the screen's `$variables`, so a native ring follows
+    the part and a native chip can change the part.
+  - `medra.haptic("tick" | "success" | "heavy")`, `medra.bell()` and `medra.keepAwake(on)`.
+- **Sound.** A part may make its own with WebAudio. `context.sound` is true only with the ringer on; `medra.bell()`
+  checks the ringer itself.
+
+## The walls
+
+- **Network.** A part reaches only the https hosts it declares in its tools as `network:<host>`, and only after the
+  person allows each one. The phone asks under the part the first time ("Esta app quiere conectarse a
+  api.open-meteo.com · Permitir / No", with "También lee tus registros de esta app" inside an app) and keeps the answer
+  with the app. The WebView refuses every other request, and the page's policy lists the same hosts for `connect-src`
+  and `img-src`. `medra.fetch` is decided by the same grant. A host's key, when the server has one
+  (`network_secrets`), is added by the server and never reaches the part.
+- **Tools.** An app's own data is granted to its parts. Any other tool asks the person first and the answer is kept
+  per app; "Forget what I allowed" in the app's menu takes every answer back.
+- **Nothing else.** Scripts only inline, no `eval` or `new Function`, no files, no content, no storage, no cookies, no
+  window, no navigation, no frames, no forms. On Android the WebView has file and content access off, storage off, one
+  window, navigation refused, permissions denied and a JavaScript interface that only takes the bridge's messages.
+  The web demo puts the part in an iframe sandboxed to scripts only.
+- **The check before it goes out.** The backend reads every part a screen carries (in a chat answer or an app's
+  screen) and refuses one that names an address it does not declare, loads a script or a stylesheet, evaluates code,
+  keeps its own storage, reaches past its frame or is longer than `sandbox_max_chars`. The faults go back to the model
+  with the screen's other faults, so it corrects them.
+
+## Remixing a starter
+
+`app_starter` gives the model a template's screen with its placeholders, its parts with their design briefs and the
+names of its figures. `app_make` and `app_update` take a `screen` of the app's own and the `tools` its parts use;
+it is read with the library's reader and kept only when it passes.
