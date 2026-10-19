@@ -341,7 +341,7 @@ class Settings(Strict):
     app_maker_dir: Path = Field(default=ROOT / "data" / "maker", description="Where the app maker keeps each job: the scratch copy of the app and its data, and the renders it looked at.")
     app_maker_keep_jobs: int = Field(default=20, ge=0, description="How many finished jobs are kept in app_maker_dir, newest first. 0 keeps them all.")
     app_maker_browsers: list[str] = Field(
-        default_factory=lambda: ["chrome-headless-shell", "chromium", "chromium-browser", "google-chrome", "~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell", "~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome"],
+        default_factory=lambda: ["medra-chromium", "chrome-headless-shell", "chromium", "chromium-browser", "google-chrome", "~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell", "~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome"],
         description="The headless browsers the app maker renders with, tried in order: a name on the PATH or a path (with ~ and * allowed).",
     )
     app_maker_browser_args: list[str] = Field(default_factory=list, description="Extra flags for that browser, such as --no-sandbox inside a container that has no user namespaces.")

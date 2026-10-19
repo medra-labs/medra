@@ -284,9 +284,16 @@ read through an `AppBook` of its own, so nothing it tries reaches the person's d
 | `app_check` | The library's reader on the screen and the widget, the walls on each part, the declared tools, and an estimate of whether the widget's figures fit |
 | `app_look` | Renders the screen at `app_maker_width_dp` and each of `app_maker_widget_sizes`, light and dark, and reports what was measured; a model with `vision` also gets the pictures |
 | `app_try` | `app_data` calls on the copy (add, undo, params, reminder), then runs each part with the given taps and replays what it sent through the bridge |
-| `app_deliver` | Saves into the person's apps through `create`, `update`, `set_screen` and `set_widget`; refused unless the current version passed `app_check` and was looked at |
+| `app_deliver` | Saves into the person's apps through `create`, `update`, `set_screen` and `set_widget`; refused unless the current version passed `app_check`, was looked at, and the look found nothing that stops it |
 
-Renders use a headless Chromium found by `app_maker_browsers` (the system's or Playwright's), run as a command; with none,
+What stops delivery from a look (`maker/tools.py`, `blocking`): a part that paints the same colours in light and dark (it
+ignores the theme), text in a part below 4.5:1 contrast (3:1 from 20 px) once its own alpha and its ancestors' opacity are
+counted, a script error in a part, and a page that scrolls sideways at 360 dp.
+
+Renders use a headless Chromium found by `app_maker_browsers` (the system's or Playwright's), run as a command. The
+image in `deploy/Dockerfile` installs Debian's `chromium` with `fonts-dejavu-core` and a `medra-chromium` wrapper that
+runs it without Chromium's own sandbox, which needs user namespaces Docker does not give: the container is the boundary.
+That adds about 1 GB to the image on disk (279 MB compressed: 574 MB to 1.58 GB). With no browser,
 `app_look` says so and the maker judges from the checks. Free-form parts run in the real shell
 (`packages/contract/sandbox/`) behind a stand-in host that answers from the copy's data and records every call and
 error; catalogue pieces are drawn by `maker/pieces.py`, an approximation of the phone's pieces from the tree the reader
