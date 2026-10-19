@@ -146,6 +146,7 @@ async def run_turn(
     messages += trim_screens(history[-settings.history_turns * 2 :], settings)
     messages.append({"role": "user", "content": message})
     repairs = tool_rounds = 0
+    thinks = False  # the model has given reasoning in this turn: from then on every call it made carries its reasoning back, even an empty one
     language = conversation_language(settings, locale)
     offers: list[dict] = []  # cards a tool wants the person to see: they come at the end of the answer, just before `done`
     while True:
@@ -166,8 +167,14 @@ async def run_turn(
             tool_rounds += 1
             # A call whose arguments could not be read goes back as an empty object: the history stays valid JSON for the provider.
             asked: Message = {"role": "assistant", "content": text or None, "tool_calls": [{"id": c.id, "type": "function", "function": {"name": c.name, "arguments": "{}" if c.broken else c.arguments}} for c in calls]}
-            if thought:
-                asked["reasoning_content"] = thought  # a thinking model wants its reasoning back with the tool results
+            if thought and not thinks:
+                thinks = True
+                for earlier in messages:
+                    if earlier["role"] == "assistant" and earlier.get("tool_calls") and "reasoning_content" not in earlier:
+                        earlier["reasoning_content"] = ""
+            if thinks:
+                # A thinking model wants its reasoning back with every call, and refuses a call without it (DeepSeek: 400).
+                asked["reasoning_content"] = thought
             messages.append(asked)
             pictures: list[dict] = []  # pictures a tool wants the model to look at (a render): they follow the tool results
             for call in calls:

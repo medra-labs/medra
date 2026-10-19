@@ -142,3 +142,26 @@ async def test_a_thinking_models_reasoning_goes_back_with_its_tool_round_and_is_
     assert events[-1].text == "Hecho." and all("look at the notes" not in e.text for e in events)
     asked = next(m for m in provider.calls[1] if m.get("tool_calls"))
     assert asked["reasoning_content"] == "I should look at the notes."
+
+
+@pytest.mark.anyio
+async def test_once_a_model_thinks_every_call_of_the_turn_carries_reasoning_even_an_empty_one():
+    """DeepSeek's thinking mode refuses a turn where one call went back without its reasoning (a 400), which ended a
+    builder's job on the emulator after a round with no reasoning."""
+    from medra.providers.base import Reasoning
+
+    class Sometimes(Scripted):
+        async def stream(self, messages, *, model, temperature=None, tools=None):
+            self.calls.append(list(messages))
+            n = len(self.calls)
+            if n == 2:
+                yield Reasoning("Now the rest.")
+            if n <= 3:
+                yield ToolCall(str(n), "notes_list", "{}")
+            else:
+                yield "Hecho."
+
+    provider = Sometimes()
+    [e async for e in run_turn(agent(), Settings(), provider, [], "hi", tools={})]
+    asked = [m for m in provider.calls[3] if m.get("tool_calls")]
+    assert [m.get("reasoning_content") for m in asked] == ["", "Now the rest.", ""]
