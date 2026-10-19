@@ -31,6 +31,9 @@ sealed interface ChatCard {
 
   /** A notification the agent sent to the phone ([sent]), or one held, with why ([reason]: muted, quiet, cap...). */
   @Serializable @SerialName("notification") data class Notice(val title: String, val line: String, val sent: Boolean, val reason: String? = null) : ChatCard
+
+  /** The answer went on with another model ([to]) because the chosen one ([from]) kept failing, and why ([reason]). */
+  @Serializable @SerialName("model") data class ModelSwitch(val from: String, val to: String, val reason: String) : ChatCard
 }
 
 /** A page a search found: its title and its link. */
@@ -67,6 +70,11 @@ object ChatCards {
       "notification" -> text("title")?.takeIf { it.isNotBlank() }?.let {
         val sent = (o["sent"] as? JsonPrimitive)?.booleanOrNull ?: false
         ChatCard.Notice(it, text("line").orEmpty(), sent, if (sent) null else text("reason"))
+      }
+      "model" -> {
+        val from = text("from")
+        val to = text("to")
+        if (from.isNullOrBlank() || to.isNullOrBlank()) null else ChatCard.ModelSwitch(from, to, text("reason").orEmpty())
       }
       else -> null
     }

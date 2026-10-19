@@ -70,7 +70,28 @@ fun ChatCardView(card: ChatCard, modifier: Modifier = Modifier) {
     is ChatCard.ReminderSet -> ReminderCard(card, modifier)
     is ChatCard.Search -> SearchCard(card, modifier)
     is ChatCard.Notice -> NoticeCard(card, modifier)
+    is ChatCard.ModelSwitch -> ModelLine(card, modifier)
   }
+}
+
+/** One quiet line, not a card: the answer came from another model than the chosen one, and why. */
+@Composable
+private fun ModelLine(card: ChatCard.ModelSwitch, modifier: Modifier) {
+  val why = when (card.reason) {
+    "timeout" -> stringResource(R.string.model_why_timeout)
+    "connection" -> stringResource(R.string.model_why_connection)
+    "rate_limit" -> stringResource(R.string.model_why_rate_limit)
+    "server", "missing", "refused" -> stringResource(R.string.model_why_failed)
+    "auth" -> stringResource(R.string.model_why_auth)
+    "leaked_markup", "invalid_calls" -> stringResource(R.string.model_why_misbehaved)
+    else -> stringResource(R.string.model_why_failed)
+  }
+  androidx.compose.material3.Text(
+    stringResource(R.string.model_switched, card.to, card.from, why),
+    modifier.padding(horizontal = 4.dp),
+    style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+  )
 }
 
 /** A notification the agent sent: its title and line, and whether it went to the phone or why it was held. */

@@ -36,6 +36,9 @@ import kotlinx.serialization.Serializable
 /** Medra's own settings and about page: the server, the home's look, the scenarios walk-through and the version. */
 @Serializable data object MedraSettings : NavKey
 
+/** Which model each role uses, chosen from the server's models. */
+@Serializable data object Models : NavKey
+
 /** Connect with the person's own Medra server: pair, connect again, or forget it. [url] and [code] come from a pairing QR. */
 @Serializable data class Connect(val url: String? = null, val code: String? = null) : NavKey
 
