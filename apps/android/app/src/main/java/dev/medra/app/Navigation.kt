@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -402,7 +403,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   var lineHeight by remember { mutableIntStateOf(0) }
   ConnectionLine(
     onConnectAgain = { if (backStack.lastOrNull() !is Connect) backStack.add(Connect()) },
-    modifier = Modifier.zIndex(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).onSizeChanged { lineHeight = it.height },
+    // The surface's box passes its full size down as a minimum: the line takes only its own height.
+    modifier = Modifier.zIndex(1f).wrapContentHeight(Alignment.Top).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).onSizeChanged { lineHeight = it.height },
   )
   Box(Modifier.fillMaxSize().padding(top = with(density) { lineHeight.toDp() })) {
     // The dock and the screens above it are laid out together, in one measure pass: the screens get what the dock leaves, so a

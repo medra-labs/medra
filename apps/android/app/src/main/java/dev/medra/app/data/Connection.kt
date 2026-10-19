@@ -134,12 +134,13 @@ class Connection(
   val state: StateFlow<Reach> = _state.asStateFlow()
 
   private val _recovered = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-  /** Fires each time the server can be reached again after it could not. */
+  /** Fires each time the server can be reached again after it could not, or is reached after pairing with another one. */
   val recovered: SharedFlow<Unit> = _recovered
 
   private val kicks = Channel<Unit>(Channel.CONFLATED)
   private var attempt = 0
   private var loop: Job? = null
+  @Volatile private var serverChanged = false
 
   /** The server the app talks to now: the paired one or, in a debug build, the built-in address. */
   fun server(): Server? = credentials.server() ?: settings.defaultAddress?.let { Server(it.trimEnd('/'), null) }
@@ -182,7 +183,9 @@ class Connection(
   private fun publish(reach: Reach) {
     val before = _state.value
     _state.value = reach
-    if (reach == Reach.Reachable && before != Reach.Reachable && before != Reach.Checking) _recovered.tryEmit(Unit)
+    val changed = serverChanged
+    if (reach == Reach.Reachable) serverChanged = false
+    if (reach == Reach.Reachable && (changed || before != Reach.Reachable && before != Reach.Checking)) _recovered.tryEmit(Unit)
   }
 
   /** Probe again now: the person asked, or something suggests the state changed. */
@@ -206,12 +209,14 @@ class Connection(
   /** Pairing worked: from now on the app talks to [server] with its token. */
   fun pair(server: Server) {
     credentials.save(server)
+    serverChanged = true
     networkChanged()
   }
 
   /** Forgets the server and the token. */
   fun unpair() {
     credentials.save(null)
+    serverChanged = true
     networkChanged()
   }
 

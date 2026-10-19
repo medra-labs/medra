@@ -170,6 +170,10 @@ class ConnectionTest {
     assertEquals(Reach.Reachable, c.state.value)
     assertEquals("secret", credentials.server()?.token)
     assertEquals(1, recovered)
+    // Another server, reached while the first was: the screens still read again, from the new one.
+    c.pair(Server("https://other.example.org", "s2"))
+    runCurrent()
+    assertEquals(2, recovered)
     c.unpair()
     runCurrent()
     assertEquals(Reach.NotPaired, c.state.value)

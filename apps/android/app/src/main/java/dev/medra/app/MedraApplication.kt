@@ -34,6 +34,6 @@ class MedraApplication : Application() {
     Updater.install(updater)
     // Whenever the server can be reached, the update check runs if it is due, and widgets that went stale read again.
     scope.launch { connection.state.filter { it == Reach.Reachable }.collect { updater.checkIfDue() } }
-    scope.launch { connection.recovered.collect { WidgetRefresh.once(this@MedraApplication) } }
+    scope.launch { connection.recovered.collect { WidgetRefresh.once(this@MedraApplication); updater.checkIfDue() } }
   }
 }
