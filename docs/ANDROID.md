@@ -129,6 +129,36 @@ An agent working on the Android app uses the `android` CLI instead of Android St
 
 On Fedora 44 with Java 25: the emulator boots, the CLI takes a screenshot of it, and `apps/android` builds with `./gradlew assembleDebug`, passes `./gradlew testDebugUnitTest`, installs with `android run --apks=app/build/outputs/apk/debug/app-debug.apk` and opens on the emulator. As the home screen it shows the greeting, the ask bar and the installed apps, a tap opens an app and the home key returns to Medra. The ask bar opens the conversations screen, with sample data, and its filters work. The first conversation opens a chat with a banner and a row of posters, drawn from a small set of pieces (`Piece`) that follow the shared contract. Not checked yet: the exact selector syntax of `android input` and Compose previews.
 
+## Tests
+
+`./gradlew testDebugUnitTest` runs everything on the JVM, Compose UI tests included: Robolectric (`robolectric.properties`
+pins SDK 35) gives them an Android with the app's own resources, so they see the real strings in each language and, with
+`@GraphicsMode(NATIVE)`, measure text with real fonts.
+
+- **The chat.** `TurnStateTest` folds whole streams through the turn's reducer and checks that what runs shows in one place
+  only (`progressOf`). `ChatTurnUiTest` draws a turn event by event and counts the status on screen; it also taps an app
+  card and a `Shortcut`. `ChatThreadUiTest` checks the thread follows a streaming answer, stays put when scrolled up and
+  offers the latest. `ChatRunTest` runs the view model against a stand-in of the server's runs: leaving mid-turn and
+  coming back, a question asked while away, and a conversation drawn again with its cards and offers.
+- **The home.** `CustomizePanelUiTest` puts the panel over a stand-in home at 360 dp (Jose's phone: 1080 px at 480 dpi),
+  in English and Spanish: no label is cut, the last choice of each tab is reached, and a drag on it moves nothing behind.
+- **Texts.** `TranslationsTest` fails when a string in `values/` has no Spanish in `values-es/` (unless it is
+  `translatable="false"`), or the Spanish has other placeholders.
+
+A UI test whose screen shimmers (a status line) never goes idle on its own: it sets `mainClock.autoAdvance = false` and
+moves the clock itself.
+
+## A smoke test on the emulator
+
+`apps/android/scripts/chat-smoke.sh [out-dir]` checks the chat end to end on an emulator with no model key. It starts a
+stand-in model (`scripts/stand_in_model.py`, which speaks the OpenAI stream format and plays a fixed script) and a backend
+of its own with its data in a temporary folder, builds and installs a copy with its own package suffix (`.q`), sets Jose's
+phone (density 480, Spanish, dark), and then opens a conversation from the home's ask bar, sends a message that reads the
+notes, sends one that makes an app, allows it, opens the app from its card, and opens the conversation again from the
+home. It takes a screenshot at each step and resets the density at the end. `SERIAL`, `SUFFIX`, `BACKEND_PORT`,
+`MODEL_PORT`, `PHONE=0` and `BUILD=0` change what it does. The screenshots are for a person to look at: the script fails
+only when a step cannot be done.
+
 ## Why no Docker
 
 The emulator needs KVM and the host's graphics, and a container makes both harder. A container for building in CI may come later.

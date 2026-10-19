@@ -68,14 +68,6 @@ class StepsTest {
   }
 
   @Test
-  fun theAppsMadeInATurnAreTheOnesThatWereNotThereBefore() {
-    val a = MedraApp("a", "A", "x", "tracker", "Tracker")
-    val b = MedraApp("b", "B", "x", "counter", "Habit")
-    assertEquals(listOf(b), newApps(setOf("a"), listOf(a, b)))
-    assertEquals(emptyList<MedraApp>(), newApps(setOf("a"), null))
-  }
-
-  @Test
   fun auroraFollowsTheWorkAndTheSettings() {
     val on = ChatSettings(auroraIntensity = 0.8f)
     assertEquals(0.8f, auroraLevel(AuroraActivity.Thinking, on), 0.001f)

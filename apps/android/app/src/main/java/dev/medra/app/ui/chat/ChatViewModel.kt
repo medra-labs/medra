@@ -32,6 +32,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import dev.medra.app.data.Start
 
 /** One exchange: what the person said and the screen the assistant is writing for it. */
 data class ChatTurn(
@@ -55,17 +62,41 @@ data class ChatTurn(
   val answered: Answered? = null,
   /** What the assistant offers at the end of its answer. */
   val offers: List<ChatOffer> = emptyList(),
-  /** Apps the agent made in this turn after the person allowed it, each a line that opens the app. */
-  val made: List<MedraApp> = emptyList(),
+  /** Apps the agent made or changed in this turn, each a card that opens the app. */
+  val apps: List<ChatApp> = emptyList(),
   /** The answer arrived whole in this session. A stopped, failed or stored turn is not complete. */
   val complete: Boolean = false,
+  /** Sent, and not in the server's log yet: its message event takes it over instead of adding another turn. */
+  val pending: Boolean = false,
 )
 
 /** The turn once it stops working: the step still running is over, or failed when the turn did. */
 internal fun ChatTurn.settled(failed: Boolean = false): ChatTurn = copy(working = false, status = null, asking = null, steps = stepsSettled(steps, failed))
 
+/** What the person chose in a screen, as the line that shimmers while it is answered: its first line, kept short. */
+internal fun choiceLine(chose: String, max: Int = 60): String {
+  val line = chose.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+  return if (line.length <= max) line else line.take(max).trimEnd() + "…"
+}
+
 /** What the model is given of the conversation so far: only exchanges that were answered. */
 internal fun historyOf(turns: List<ChatTurn>): List<Turn> = turns.filter { it.text.isNotEmpty() }.flatMap { listOf(Turn("user", it.said), Turn("assistant", it.text)) }
+
+/** An app as the server's list has it, for the log: what a card that opens it needs. */
+internal fun appRow(app: MedraApp): JsonObject = JsonObject(
+  mapOf(
+    "id" to JsonPrimitive(app.id),
+    "name" to JsonPrimitive(app.name),
+    "icon" to JsonPrimitive(app.icon),
+    "template" to JsonPrimitive(app.template),
+    "template_name" to JsonPrimitive(app.templateName),
+    "template_kind" to JsonPrimitive(app.templateKind),
+    "state" to JsonPrimitive(if (app.paused) "paused" else "active"),
+  ),
+)
+
+/** Conversations are written one after another, in the order they were kept, and outside any screen's life. */
+private val writes = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
 
 class ChatViewModel(
   private val context: Context,
@@ -91,6 +122,10 @@ class ChatViewModel(
   private val _turns = MutableStateFlow<List<ChatTurn>>(emptyList())
   val turns: StateFlow<List<ChatTurn>> = _turns
 
+  /** The person's apps as last read, or null until they are (a shortcut then shows the name it was given). */
+  private val _apps = MutableStateFlow<List<MedraApp>?>(null)
+  val myApps: StateFlow<List<MedraApp>?> = _apps
+
   private val sessions = HashMap<Int, Session>()
   private var library: Library? = null
   private var running: Job? = null
@@ -98,6 +133,33 @@ class ChatViewModel(
   /** The header shows at once with the app's own face, and takes the agent's when the backend answers. Without a backend it still has its back arrow. */
   private val _agent = MutableStateFlow(Agent(agentId, context.getString(R.string.app_name), "sparkles", ""))
   val agent: StateFlow<Agent> = _agent
+
+  /** The number of the last event of the server's log the turns hold (docs/DECISIONS.md, turns run on the server). */
+  private var seq: Long = 0
+
+  /** The log is being read from its start, to draw the conversation again: its first event replaces what was kept here. */
+  private var rebuilding = false
+
+  /** A screen being written is read again at most this often, not at every piece of text (the chat lagged on a phone). */
+  private val showEveryMillis = 48L
+  private val showing = HashMap<Int, Job>()
+
+  private fun showSoon(index: Int, lib: Library) {
+    if (showing[index]?.isActive == true) return
+    showing[index] = viewModelScope.launch {
+      delay(showEveryMillis)
+      _turns.value.getOrNull(index)?.let { show(index, lib, it.text, final = false) }
+    }
+  }
+
+  private fun showNow(index: Int, lib: Library, final: Boolean) {
+    showing.remove(index)?.cancel()
+    _turns.value.getOrNull(index)?.let { show(index, lib, it.text, final) }
+  }
+
+  /** Reads the conversation's log while a turn of it runs. Leaving the screen ends the reading, not the turn. */
+  private var following: Job? = null
+
 
   init {
     viewModelScope.launch {
@@ -107,71 +169,146 @@ class ChatViewModel(
         if (conversation != null) {
           agentId = conversation.agentId
           _agent.value = Agent(conversation.agentId, conversation.agent, conversation.icon, "")
+          seq = conversation.seq
           val lib = library()
-          _turns.value = conversation.turns.map { ChatTurn(it.said, text = it.text, working = false) }
-          conversation.turns.forEachIndexed { i, turn -> show(i, lib, turn.text, final = true) }
+          // A turn kept while it ran waits for its events from the log; its message, if the log has it, takes it over.
+          _turns.value = conversation.turns.map { turn -> ChatTurn(turn.said, text = turn.text, working = !turn.done, pending = !turn.done, apps = turn.apps.map { it.chatApp() }) }
+          conversation.turns.forEachIndexed { i, turn -> if (turn.done) show(i, lib, turn.text, final = true) }
+          // Kept on the server: the conversation is drawn again from its log, so every screen, card, question and offer comes
+          // back as it was, and a turn that went on (or ended) while it was closed is there too. Until the log answers, or
+          // without a connection, what was kept here shows.
+          if (seq > 0 || _turns.value.any { it.working }) {
+            rebuilding = true
+            seq = 0
+            follow()
+          }
         }
       }
       // The header shows the agent of THIS conversation. If it was let go, the saved name and icon stay.
       agents.get(agentId)?.let { _agent.value = it }
     }
+    // The person's apps, so a shortcut in a screen is drawn with its app's face.
+    viewModelScope.launch { readApps() }
     // A header read while the server was away is read again when it is back.
     viewModelScope.launch { connection.recovered.collect { agents.get(agentId)?.let { _agent.value = it } } }
     // Opened from a card: the person's words are sent at once, without waiting for the header.
     if (conversationId == null) opening?.let { send(it) }
   }
 
-  /** Keeps what has been said so far. Only turns that finished are kept. */
+  /**
+   * Keeps the conversation as the server's log has it up to [seq]. It is kept when a turn starts and when it ends, so a turn
+   * still running is kept with nothing but its message, and its events are read again from the log when it opens.
+   */
   private fun persist() {
-    val done = _turns.value.filter { !it.working && it.text.isNotEmpty() }
-    if (done.isEmpty()) return
-    val key = id ?: System.currentTimeMillis().toString().also { id = it }
+    val key = id ?: return
+    // A message the server never took is not kept.
+    val kept = _turns.value.filterNot { it.pending && !it.working }
+    if (kept.isEmpty()) return
     val face = _agent.value
-    val conversation = Conversation(key, done.first().said.take(48), System.currentTimeMillis(), face.name, face.icon, done.map { StoredTurn(it.said, it.text) }, agentId)
-    viewModelScope.launch(Dispatchers.IO) { store.save(conversation) }
+    val turns = kept.map { turn -> StoredTurn(turn.said, if (turn.working) "" else turn.text, turn.apps.map { it.stored() }, done = !turn.working) }
+    val conversation = Conversation(key, kept.first().said.take(48), System.currentTimeMillis(), face.name, face.icon, turns, agentId, seq)
+    // Kept even when the screen has just closed: the conversation must be in the list to come back to it.
+    writes.launch { store.save(conversation) }
   }
 
   /** Whether a message can be sent now: not blank, and no answer is still being written. */
   fun canSend(message: String): Boolean = message.isNotBlank() && _turns.value.none { it.working }
 
-  /** Sends the message and says whether it was taken, so the bar keeps what the person wrote when it was not. */
+  /**
+   * Sends the message and says whether it was taken, so the bar keeps what the person wrote when it was not. The turn runs
+   * on the server; this screen shows its log as it comes.
+   */
   fun send(message: String): Boolean {
     if (!canSend(message)) return false
-    val index = _turns.value.size
-    val history = background + historyOf(_turns.value)
-    _turns.update { it + ChatTurn(message) }
-    running = viewModelScope.launch {
-      val lib = library()
-      var text = ""
-      // The apps there were before a question, to tell which one the agent made once it is allowed.
-      var before: Set<String>? = null
-      client.chat(message, history, agent = agentId).collect { event ->
-        when (event) {
-          // The text is kept as it arrives, so stopping the answer keeps what was written.
-          is AssistantEvent.Delta -> { text += event.text; show(index, lib, text, final = false); change(index) { it.copy(text = text) } }
-          AssistantEvent.Retry -> { text = ""; show(index, lib, text, final = false); change(index) { it.copy(text = "") } }
-          is AssistantEvent.Status -> change(index) { it.copy(status = event.text, asking = null, steps = stepsAfterStatus(it.steps, event.text)) }
-          is AssistantEvent.Ask -> { change(index) { it.copy(asking = event) }; if (before == null) before = apps.list()?.map { it.id }?.toSet() }
-          is AssistantEvent.Offer -> change(index) { it.copy(offers = offersWith(it.offers, chatOffer(event.offer))) }
-          is AssistantEvent.Done -> {
-            show(index, lib, event.text, final = true)
-            change(index) { it.settled().copy(text = event.text, complete = true) }
+    // A conversation the server does not have yet brings what was said before, once.
+    val seed = if (seq == 0L) background + historyOf(_turns.value) else emptyList()
+    _turns.update { it + ChatTurn(message, pending = true) }
+    following?.cancel()
+    following = viewModelScope.launch {
+      // Leaving the screen right after sending must not lose the message: the start and keeping it are not cancelled.
+      val start = withContext(NonCancellable) {
+        client.start(message, id, seed, agent = agentId).also { started ->
+          if (started is Start.Ok) {
+            id = started.started.conversation
+            seq = maxOf(seq, started.started.after)
             persist()
-            // An app the person allowed the agent to make gets a line that opens it.
-            val known = before
-            if (known != null && _turns.value.getOrNull(index)?.answered?.allowed == true) {
-              val made = newApps(known, apps.list())
-              if (made.isNotEmpty()) change(index) { it.copy(made = made) }
-            }
           }
-          is AssistantEvent.Failed -> { val why = event.message ?: failureWords(); change(index) { it.settled(failed = true).copy(failure = why, retry = true) } }
-          is AssistantEvent.Unavailable -> change(index) { it.settled(failed = true).copy(failure = unavailable(event)) }
         }
       }
-      change(index) { it.copy(working = false, steps = stepsSettled(it.steps)) }
+      when (start) {
+        is Start.Ok -> readLog()
+        is Start.Unavailable -> changeLast { it.settled(failed = true).copy(failure = unavailable(AssistantEvent.Unavailable(start.paused))) }
+        Start.Failed -> { val why = failureWords(); changeLast { it.settled(failed = true).copy(failure = why, retry = true) } }
+      }
     }
     return true
   }
+
+  private fun follow() {
+    following?.cancel()
+    following = viewModelScope.launch { readLog() }
+  }
+
+  /**
+   * Reads the log after [seq] until no turn here is working. A lost connection is read again from the last number seen,
+   * after a growing wait; a log that ends while a turn here still works means the turn ended where this phone could not
+   * see it, and it says so.
+   */
+  private suspend fun readLog() {
+    val key = id ?: return
+    var tries = 0
+    while (true) {
+      val lost = try {
+        val lib = library()
+        client.follow(key, seq).collect { apply(it.seq, it.event, lib) }
+        false
+      } catch (e: java.io.IOException) {
+        true
+      }
+      if (_turns.value.none { it.working }) return
+      if (!lost) {
+        changeLast { it.settled(failed = true).copy(failure = context.getString(R.string.no_answer), retry = true) }
+        return
+      }
+      delay(minOf(1_000L shl minOf(tries++, 4), 15_000L))
+    }
+  }
+
+  /** One event of the log, folded into the turns (ChatLog.after); the screen is read again from the text. */
+  private fun apply(n: Long, event: AssistantEvent, lib: Library) {
+    if (rebuilding) {
+      rebuilding = false
+      showing.values.forEach { it.cancel() }
+      showing.clear()
+      sessions.clear()
+      _turns.value = emptyList()
+    }
+    val before = ChatLog(_turns.value, seq)
+    val now = before.after(n, event)
+    if (now === before) return
+    seq = n
+    _turns.value = now.turns
+    val index = now.turns.lastIndex
+    when (event) {
+      is AssistantEvent.Message -> persist()
+      is AssistantEvent.Delta -> showSoon(index, lib)
+      AssistantEvent.Retry -> showNow(index, lib, final = false)
+      is AssistantEvent.Done -> { showNow(index, lib, final = true); persist() }
+      // A new app is one a shortcut may name later in the conversation.
+      is AssistantEvent.App -> viewModelScope.launch { readApps() }
+      is AssistantEvent.Failed, AssistantEvent.Stopped -> { showNow(index, lib, final = true); persist() }
+      is AssistantEvent.OfferMade, is AssistantEvent.OfferDeclined -> persist()
+      else -> Unit
+    }
+  }
+
+  /** Keeps in the server's log what the person decided here, even if the screen closes now. */
+  private fun record(type: String, data: JsonObject) {
+    val key = id ?: return
+    writes.launch { client.record(key, type, data) }
+  }
+
+  private fun changeLast(edit: (ChatTurn) -> ChatTurn) = _turns.update { list -> if (list.isEmpty()) list else list.dropLast(1) + edit(list.last()) }
 
   /**
    * The words for a message that could not be sent: the same reason the line at the top gives (no network, the server
@@ -194,25 +331,19 @@ class ChatViewModel(
   }
 
   /**
-   * The person cancels the answer being written. The connection closes, and the turn keeps what arrived, or goes
-   * away when nothing did. A screen that was changing stays as it was.
+   * The person stops the answer being written. The server stops the turn and its log says so; the turn keeps what
+   * arrived. A turn the server never got, or a server that cannot be reached, is stopped here.
    */
   fun stop() {
-    running?.cancel()
-    running = null
-    val lib = library
-    val dropped = HashSet<Int>()
-    _turns.value.forEachIndexed { i, turn ->
-      if (!turn.working) return@forEachIndexed
-      turn.asking?.let { ask -> viewModelScope.launch { client.answer(ask.id, false) } }
-      if (turn.text.isEmpty()) dropped += i
-      else {
-        if (lib != null) show(i, lib, turn.text, final = true)
-        change(i) { it.settled() }
-      }
+    val last = _turns.value.lastOrNull() ?: return
+    if (!last.working) return
+    val key = id
+    if (key == null || last.pending) {
+      following?.cancel()
+      changeLast { it.settled() }
+      return
     }
-    if (dropped.isNotEmpty()) _turns.update { list -> list.filterIndexed { i, _ -> i !in dropped } }
-    persist()
+    viewModelScope.launch { if (!client.stop(key)) changeLast { it.settled() } }
   }
 
   /** Words go on the page as they arrive, and the screen inside the fence is read again with what has come so far. */
@@ -233,20 +364,21 @@ class ChatViewModel(
    * The person acted inside a screen. Nothing is written in the thread: the model is told what they chose, and
    * the screen of that turn changes where it is, once the model's patch has finished arriving.
    */
-  fun interact(index: Int, chose: String) {
-    if (_turns.value.any { it.working }) return
-    val turn = _turns.value.getOrNull(index) ?: return
-    val code = ReplySplit.of(turn.text).code ?: return
+  fun interact(index: Int, chose: String): Boolean {
+    // One at a time: a second tap while the first is answered does nothing.
+    if (_turns.value.any { it.working }) return false
+    val turn = _turns.value.getOrNull(index) ?: return false
+    val code = ReplySplit.of(turn.text).code ?: return false
     val history = background + historyOf(_turns.value.take(index + 1))
-    change(index) { it.copy(working = true, failure = null, steps = emptyList(), answered = null, complete = false) }
+    // At once, before the server answers: the turn works (the light comes on) and its line says what was chosen.
+    change(index) { it.copy(working = true, failure = null, steps = emptyList(), answered = null, complete = false, status = choiceLine(chose)) }
     running = viewModelScope.launch {
       val lib = library()
       var answer: String? = null
       client.chat("The person chose: $chose", history, edit = true, agent = agentId).collect { event ->
         when (event) {
           is AssistantEvent.Done -> answer = event.text
-          is AssistantEvent.Status -> change(index) { it.copy(status = event.text, asking = null, steps = stepsAfterStatus(it.steps, event.text)) }
-          is AssistantEvent.Ask -> change(index) { it.copy(asking = event) }
+          is AssistantEvent.Status, is AssistantEvent.Ask, is AssistantEvent.App -> change(index) { turnAfter(it, event) }
           is AssistantEvent.Failed -> { val why = event.message ?: failureWords(); change(index) { it.copy(failure = why) } }
           is AssistantEvent.Unavailable -> change(index) { it.copy(failure = unavailable(event)) }
           else -> Unit
@@ -260,9 +392,10 @@ class ChatViewModel(
         show(index, lib, text, final = true)
         change(index) { it.copy(text = text, complete = true) }
       }
-      change(index) { it.copy(working = false, steps = stepsSettled(it.steps)) }
+      change(index) { it.copy(working = false, status = null, steps = stepsSettled(it.steps)) }
       persist()
     }
+    return true
   }
 
   private suspend fun library(): Library =
@@ -271,7 +404,7 @@ class ChatViewModel(
   /** The person answered a question the assistant is waiting on. */
   fun answer(index: Int, allow: Boolean) {
     val ask = _turns.value.getOrNull(index)?.asking ?: return
-    change(index) { it.copy(asking = null, answered = Answered(ask.title, allow), status = if (allow) it.status else null) }
+    change(index) { it.answeredWith(allow) }
     viewModelScope.launch { client.answer(ask.id, allow) }
   }
 
@@ -286,6 +419,7 @@ class ChatViewModel(
     if (!make) {
       change(index) { it.copy(offers = offersAfter(it.offers, id, make = false)) }
       viewModelScope.launch { apps.decline(app) }
+      record("offer_declined", JsonObject(mapOf("id" to JsonPrimitive(id))))
       return
     }
     if (offer.making) return
@@ -293,14 +427,18 @@ class ChatViewModel(
     viewModelScope.launch {
       val made = apps.make(app)
       change(index) { it.copy(offers = offersMade(it.offers, id, made?.app)) }
+      if (made != null) {
+        record("offer_made", JsonObject(mapOf("id" to JsonPrimitive(id), "app" to appRow(made.app))))
+        readApps()
+      }
     }
   }
 
   /** The person pressed a piece of an earlier screen. */
   fun tap(turn: Int, statement: String) { sessions[turn]?.click(statement) }
 
+  private suspend fun readApps() { apps.list()?.let { _apps.value = it } }
+
   private fun change(index: Int, edit: (ChatTurn) -> ChatTurn) = _turns.update { list -> list.mapIndexed { i, t -> if (i == index) edit(t) else t } }
 }
 
-/** The apps in [now] that were not in [before]: what the agent made during the turn. Nothing when the list could not be read. */
-internal fun newApps(before: Set<String>, now: List<MedraApp>?): List<MedraApp> = now.orEmpty().filter { it.id !in before }

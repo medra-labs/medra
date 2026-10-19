@@ -116,6 +116,7 @@ export const examples: { [K in Piece["type"]]: Extract<Piece, { type: K }> } = {
     off: [3, 4, 10, 11],
   },
   tags: { type: "tags", options: ["Work", "Sport", "Friends", "Reading"], picked: ["Sport"] },
+  shortcut: { type: "shortcut", app: "Water", text: "Three glasses so far today" },
   sandbox: {
     type: "sandbox",
     title: "A breathing circle drawn as a free-form part",

@@ -6,7 +6,7 @@ import time
 from contextlib import asynccontextmanager
 from datetime import date
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
@@ -20,6 +20,7 @@ from medra.harness.agents import AgentBook, AgentError, load_templates
 from medra.harness.approvals import Approvals
 from medra.harness.manifest import NETWORK, AgentState, Permission, decide, decide_call, effect_of, network_tool
 from medra.harness.loop import Check, run_turn
+from medra.harness.runs import RunError, Runs
 from medra.images import RATIOS, ImageFinder, ImageFindError, RateLimited
 from medra.proactive import ProactiveError, prepare_day_card, run_schedule
 from medra.devices import PairingRefused
@@ -38,6 +39,21 @@ log = logging.getLogger("medra")
 class ApproveRequest(BaseModel):
     id: str
     allow: bool
+
+
+class RunRequest(BaseModel):
+    message: str
+    agent: str = "general"
+    # The conversation to continue, or none for a new one: the server names it.
+    conversation: str | None = None
+    locale: str | None = None
+    # Only for a conversation the server does not have yet (kept on the phone before turns ran here): its earlier exchanges.
+    history: list[Message] = []
+
+
+class RecordRequest(BaseModel):
+    type: Literal["offer_made", "offer_declined"]
+    data: dict[str, Any] = {}
 
 
 class ChatRequest(BaseModel):
@@ -118,6 +134,7 @@ def create_app(
     book = AgentBook(settings, tools=tools)
     finder = finder or (ImageFinder(settings) if settings.image_find_enabled else None)
     approvals = Approvals(settings.max_pending_approvals)
+    runs = Runs(settings.conversations_dir, settings.prompts.server_error, settings.run_ping_seconds)
     releases = Releases(settings.app_release_apk, settings.app_release_info)
     token = auth_token(settings)
     devices = devices_of(settings)
@@ -465,6 +482,76 @@ def create_app(
                 book.finished(agent.id)
 
         return StreamingResponse(events(), media_type="text/event-stream")
+
+    def agent_for_turn(name: str):
+        agent = book.get(name)
+        if agent is None:
+            raise HTTPException(404, f"no agent named {name}")
+        if agent.state is AgentState.PAUSED:
+            raise HTTPException(409, "that agent is paused")
+        return agent
+
+    @app.post("/runs", dependencies=[Depends(authorize)])
+    async def start_run(request: RunRequest) -> dict[str, object]:
+        """Starts a turn that runs here, whether or not anyone watches it, and says where to follow it: the conversation
+        and the number of the event before the message (docs/DECISIONS.md, turns run on the server)."""
+        agent = agent_for_turn(request.agent)
+        check_size(request)  # type: ignore[arg-type]
+        if settings.max_concurrent_turns and running + runs.count() >= settings.max_concurrent_turns:
+            raise HTTPException(429, "too many conversations at once")
+        conversation = request.conversation or runs.new_id()
+        provider = provider_of(settings, settings.models[agent.model].provider)
+        # The person may be away when the turn asks: it waits for them far longer than a turn tied to a request.
+        patient = settings.model_copy(update={"approval_seconds": settings.run_approval_seconds})
+
+        async def turn(history: list[Message], message: str):
+            async for event in run_turn(agent, patient, provider, history, message, check, request.locale, False, tools, approvals):
+                if event.type == "done":
+                    book.remember(agent.id, event.text)
+                yield event.type, event.text
+
+        book.started(agent.id)
+        try:
+            run, before = await runs.start(conversation, request.message, turn, seed=request.history, on_end=lambda: book.finished(agent.id))
+        except RunError as error:
+            book.finished(agent.id)
+            raise HTTPException(error.status, str(error)) from error
+        return {"conversation": conversation, "run": run.id, "after": before}
+
+    @app.get("/conversations/{conversation}/events", dependencies=[Depends(authorize)])
+    async def conversation_events(conversation: str, after: int = 0, follow: bool = True) -> StreamingResponse:
+        """The conversation's events after number `after`, as server-sent events with their `seq`, and then each new one
+        while a turn runs. Reading again from the last number seen catches up on what was missed, once."""
+        try:
+            runs.exists(conversation)
+        except RunError as error:
+            raise HTTPException(error.status, str(error)) from error
+
+        async def stream():
+            async for event in runs.follow(conversation, max(after, 0), follow):
+                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+
+        return StreamingResponse(stream(), media_type="text/event-stream")
+
+    @app.post("/conversations/{conversation}/events", dependencies=[Depends(authorize)])
+    async def record_event(conversation: str, request: RecordRequest) -> dict[str, int]:
+        """What the person decided on the phone about something a turn showed (an offer made or turned down), kept in the
+        log so the conversation is drawn the same when it opens again."""
+        try:
+            if not runs.exists(conversation):
+                raise HTTPException(404, "no such conversation")
+            event = await runs.append(conversation, request.type, json.dumps(request.data, ensure_ascii=False))
+        except RunError as error:
+            raise HTTPException(error.status, str(error)) from error
+        return {"seq": event["seq"]}
+
+    @app.post("/conversations/{conversation}/stop", dependencies=[Depends(authorize)])
+    async def stop_run(conversation: str) -> dict[str, bool]:
+        """Stops the turn running in the conversation. Leaving the screen does not: only this does."""
+        try:
+            return {"stopped": await runs.stop(conversation)}
+        except RunError as error:
+            raise HTTPException(error.status, str(error)) from error
 
     @app.get("/image", dependencies=[Depends(authorize)])
     async def image(q: str = "", ratio: str | None = None) -> dict[str, str]:

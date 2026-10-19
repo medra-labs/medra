@@ -54,6 +54,11 @@ android {
       shaders = false
     }
 
+    testOptions {
+      // Robolectric reads the app's resources and manifest, so a UI test sees the real strings in every language.
+      unitTests.isIncludeAndroidResources = true
+    }
+
     packaging {
       resources {
         excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -132,6 +137,12 @@ dependencies {
   // Local tests: jUnit, coroutines, Android runner
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
+  // Compose UI tests on the JVM: Robolectric gives them an Android to run in, with the app's resources
+  testImplementation(composeBom)
+  testImplementation(libs.androidx.compose.ui.test.junit4)
+  testImplementation(libs.robolectric)
+  testImplementation(libs.androidx.test.core)
+  testImplementation(libs.androidx.test.ext.junit)
 
   // Instrumented tests: jUnit rules and runners
   androidTestImplementation(libs.androidx.test.core)

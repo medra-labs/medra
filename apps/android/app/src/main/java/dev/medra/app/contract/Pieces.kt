@@ -256,6 +256,9 @@ sealed interface Piece {
 
   @Serializable @SerialName("tags") data class Tags(override val id: String? = null, val options: List<String>, val picked: List<String>? = null) : Piece
 
+  /** One of the person's own Medra apps, by its id or its exact name: drawn as a card with its icon and name that opens it. */
+  @Serializable @SerialName("shortcut") data class Shortcut(override val id: String? = null, val app: String, val text: String? = null) : Piece
+
   /** A free-form part: an HTML fragment that runs in a locked-down WebView with the bridge and Medra's tokens (docs/SANDBOX.md). */
   @Serializable
   @SerialName("sandbox")

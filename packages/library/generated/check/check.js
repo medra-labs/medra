@@ -1,5 +1,5 @@
 import { n as __toESM } from "./rolldown-runtime-CuZPuSbt.js";
-//#region ../../../../../node_modules/.pnpm/@openuidev+lang-core@1.0.1_zod@4.6.7/node_modules/@openuidev/lang-core/dist/shared-Dzgc28Wo.mjs
+//#region ../../node_modules/.pnpm/@openuidev+lang-core@1.0.1_zod@4.6.7/node_modules/@openuidev/lang-core/dist/shared-Dzgc28Wo.mjs
 const TELEMETRY_REQUEST_TIMEOUT_MS = 2e3;
 function getPostHogConfig(env) {
 	const host = env?.["OPENUI_POSTHOG_HOST"] ?? "https://dgoeivjus9jfp.cloudfront.net";
@@ -41,7 +41,7 @@ function normalizeRepositoryPath(repositoryPath) {
 	return repositoryPath.trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "").replace(/\.git$/i, "");
 }
 //#endregion
-//#region ../../../../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/util.js
+//#region ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/util.js
 function getEnumValues$1(entries) {
 	const numericValues = Object.values(entries).filter((v) => typeof v === "number");
 	return Object.entries(entries).filter(([k, _]) => numericValues.indexOf(+k) === -1).map(([_, v]) => v);
@@ -594,7 +594,7 @@ function constantCatch(value) {
 	return fn;
 }
 //#endregion
-//#region ../../../../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/core.js
+//#region ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/core.js
 var _a$1;
 const _zodDesc = {
 	value: void 0,
@@ -701,7 +701,7 @@ function config(newConfig) {
 	return globalConfig;
 }
 //#endregion
-//#region ../../../../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/errors.js
+//#region ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/errors.js
 function _getMessage() {
 	const internals = this._zod;
 	internals.message ?? (internals.message = JSON.stringify(internals.def, jsonStringifyReplacer, 2));
@@ -816,7 +816,7 @@ function formatError(error, mapper = (issue) => issue.message) {
 	return fieldErrors;
 }
 //#endregion
-//#region ../../../../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/parse.js
+//#region ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/parse.js
 function finalizeParams(callee, params) {
 	return {
 		callee: params?.callee ?? callee,
@@ -1019,7 +1019,7 @@ const _safeDecodeAsync = (_Err) => async (schema, value, _ctx) => {
 	return _safeParseAsync(_Err)(schema, value, _ctx);
 };
 //#endregion
-//#region ../../../../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/regexes.js
+//#region ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/regexes.js
 /**
 * @deprecated CUID v1 is deprecated by its authors due to information leakage
 * (timestamps embedded in the id). Use {@link cuid2} instead.
@@ -1091,7 +1091,7 @@ const boolean$1 = /^(?:true|false)$/i;
 const lowercase = /^[^A-Z]*$/;
 const uppercase = /^[^a-z]*$/;
 //#endregion
-//#region ../../../../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/checks.js
+//#region ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/checks.js
 const $ZodCheck = /*@__PURE__*/ $constructor("$ZodCheck", (inst, def) => {
 	var _a;
 	inst._zod ?? (inst._zod = {});
@@ -1387,7 +1387,7 @@ const $ZodCheckOverwrite = /*@__PURE__*/ $constructor("$ZodCheckOverwrite", (ins
 	};
 });
 //#endregion
-//#region ../../../../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/doc.js
+//#region ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/doc.js
 var Doc = class {
 	constructor(args = [], closed = {}) {
 		this.content = [];
@@ -1421,14 +1421,14 @@ var Doc = class {
 	}
 };
 //#endregion
-//#region ../../../../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/versions.js
+//#region ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/versions.js
 const version = {
 	major: 4,
 	minor: 6,
 	patch: 7
 };
 //#endregion
-//#region ../../../../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/schemas.js
+//#region ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/schemas.js
 const $ZodType = /*@__PURE__*/ $constructor("$ZodType", (inst, def) => {
 	var _a;
 	inst ?? (inst = {});
@@ -2902,7 +2902,7 @@ function handleRefineResult(result, payload, input, inst) {
 	}
 }
 //#endregion
-//#region ../../../../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/memoizer.js
+//#region ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/memoizer.js
 var $ZodCyclicError = class extends Error {
 	constructor() {
 		super(`Cannot parse a reference cycle that closes through a transform`);
@@ -3155,7 +3155,7 @@ function isBackEdge(ctx, value) {
 	return backEdges !== void 0 && isRef(value) && backEdges.has(value);
 }
 //#endregion
-//#region ../../../../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/locales/en.js
+//#region ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/locales/en.js
 const error = () => {
 	const Sizable = {
 		string: {
@@ -3263,7 +3263,7 @@ function en_default() {
 	return { localeError: error() };
 }
 //#endregion
-//#region ../../../../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/registries.js
+//#region ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/registries.js
 var _a;
 var $ZodRegistry = class {
 	constructor() {
@@ -3310,7 +3310,7 @@ function registry() {
 (_a = globalThis).__zod_globalRegistry ?? (_a.__zod_globalRegistry = registry());
 const globalRegistry = globalThis.__zod_globalRegistry;
 //#endregion
-//#region ../../../../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/api.js
+//#region ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/api.js
 function snapshotChecks(def) {
 	if (def.checks) def.checks = [...def.checks];
 	return def;
@@ -3823,7 +3823,7 @@ function _check(fn, params) {
 	return ch;
 }
 //#endregion
-//#region ../../../../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/to-json-schema.js
+//#region ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/to-json-schema.js
 function assignProps(target, ...sources) {
 	for (const source of sources) for (const key of Reflect.ownKeys(source)) if (Object.prototype.propertyIsEnumerable.call(source, key)) assignProp(target, key, source[key]);
 	return target;
@@ -4267,7 +4267,7 @@ const createStandardJSONSchemaMethod = (schema, io, processors = {}) => (params)
 	return finalize(ctx, schema);
 };
 //#endregion
-//#region ../../../../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/json-schema-processors.js
+//#region ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/json-schema-processors.js
 const narrowMin = (agg, key, value) => {
 	if (agg[key] === void 0 || value > agg[key]) agg[key] = value;
 };
@@ -4913,7 +4913,7 @@ function toJSONSchema(input, params) {
 	return finalize(ctx, input);
 }
 //#endregion
-//#region ../../../../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/classic/errors.js
+//#region ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/classic/errors.js
 const _installedErrorProtos = /* @__PURE__ */ new WeakSet([Object.prototype, Error.prototype]);
 function _lazyMethod(proto, key, make) {
 	Object.defineProperty(proto, key, {
@@ -4963,7 +4963,7 @@ const initializer = (inst, issues) => {
 };
 const ZodRealError = /*@__PURE__*/ $constructor("ZodError", initializer, void 0, { Parent: Error });
 //#endregion
-//#region ../../../../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/classic/parse.js
+//#region ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/classic/parse.js
 const parse$1 = /* @__PURE__ */ _parse(ZodRealError);
 const parseAsync = /* @__PURE__ */ _parseAsync(ZodRealError);
 const safeParse = /* @__PURE__ */ _safeParse(ZodRealError);
@@ -4977,7 +4977,7 @@ const safeDecode = /* @__PURE__ */ _safeDecode(ZodRealError);
 const safeEncodeAsync = /* @__PURE__ */ _safeEncodeAsync(ZodRealError);
 const safeDecodeAsync = /* @__PURE__ */ _safeDecodeAsync(ZodRealError);
 //#endregion
-//#region ../../../../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/classic/schemas.js
+//#region ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/classic/schemas.js
 function _ensureDefaultLocale() {
 	if (!globalConfig.localeError) config(en_default());
 }
@@ -5891,7 +5891,7 @@ function superRefine(fn, params) {
 	return /* @__PURE__ */ _superRefine(fn, params);
 }
 //#endregion
-//#region ../../../../../node_modules/.pnpm/@openuidev+lang-core@1.0.1_zod@4.6.7/node_modules/@openuidev/lang-core/dist/index.mjs
+//#region ../../node_modules/.pnpm/@openuidev+lang-core@1.0.1_zod@4.6.7/node_modules/@openuidev/lang-core/dist/index.mjs
 /** WeakSet tracks reactive schemas without mutating the schema objects. */
 const reactiveSchemas = /* @__PURE__ */ new WeakSet();
 /** Mark a schema as reactive. Called by framework adapters' reactive() function. */
@@ -6723,7 +6723,7 @@ async function getCIInfo(runtime) {
 		isCI: false
 	};
 	try {
-		const ciInfo = await import("./ci-info-DkGnT2Z7.js").then((m) => /* @__PURE__ */ __toESM(m.default, 1));
+		const ciInfo = await import("./ci-info-C-GZmOQC.js").then((m) => /* @__PURE__ */ __toESM(m.default, 1));
 		return {
 			id: ciInfo.id,
 			isCI: ciInfo.isCI
@@ -9820,6 +9820,12 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		picked: array$1(string()).optional()
 	}),
 	object({
+		type: literal("shortcut"),
+		id,
+		app: string().min(1).max(80),
+		text: string().max(200).optional()
+	}),
+	object({
 		type: literal("sandbox"),
 		id,
 		html: string().min(1).max(SANDBOX_MAX),
@@ -9920,7 +9926,8 @@ const descriptions = {
 	map: "A named map with pins placed in percent from the top left",
 	calendar: "A month as a grid of days. values holds one share from 0 to 1 per day of the month (1 is done), first is the weekday of day 1 from 0 (Monday) to 6, today the index of today, scores colour a day on the better-or-worse scale, off marks days that are not due",
 	sandbox: "A free-form part where no other piece can do it: html is a fragment of HTML, CSS and JS that runs in a sandbox, Medra's look as CSS variables and window.medra as its only bridge (docs/SANDBOX.md). tools names what it uses, from the same tools agents have (\"weather\", \"app_add\") or \"network:<host>\" for an https host it fetches directly; the person allows each one, and with none it reaches nothing outside. Scripts are always inline. layout box sits in the screen (height in dp), full takes the whole screen, background sits behind the other pieces. title says what it is for people who cannot see it",
-	tags: "Short options the person can pick several of. picked holds the texts picked; give it a $variable"
+	tags: "Short options the person can pick several of. picked holds the texts picked; give it a $variable",
+	shortcut: "One of the person's own apps as a card with its icon and name that opens it. app is its id, as app_make, app_update or app_data said it. text is an optional line on why to open it now. Only for an app the person has, never for the phone's apps (whatsapp, gmail) and never for one not made yet"
 };
 //#endregion
 //#region src/library.ts

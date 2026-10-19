@@ -5,8 +5,21 @@ import java.io.File
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** What is kept of a turn: the person's words and the text the assistant wrote. The screen is read again from the text. */
-@Serializable data class StoredTurn(val said: String, val text: String)
+/**
+ * What is kept of a turn: the person's words, the text the assistant wrote and the apps it made or changed, so their
+ * cards come back with the conversation. The screen is read again from the text.
+ */
+@Serializable
+data class StoredTurn(
+  val said: String,
+  val text: String,
+  val apps: List<StoredApp> = emptyList(),
+  /** False for a turn that was still running on the server when this was kept: its events are read again from the log. */
+  val done: Boolean = true,
+)
+
+/** An app card of a turn: enough to draw it and open the app, which is read afresh when it opens. */
+@Serializable data class StoredApp(val id: String, val name: String, val icon: String, val templateName: String = "", val changed: Boolean = false)
 
 @Serializable
 data class Conversation(
@@ -18,6 +31,11 @@ data class Conversation(
   val turns: List<StoredTurn>,
   /** The id of the agent of this conversation. Files saved before agents existed have none, and belong to the general one. */
   val agentId: String = "general",
+  /**
+   * The number of the last event of the server's log these turns hold (docs/DECISIONS.md, turns run on the server). 0 for
+   * a conversation the server does not have yet: its first turn there brings the earlier ones.
+   */
+  val seq: Long = 0,
 )
 
 /** Conversations as one JSON file each in the app's private storage, so they survive closing the app. */

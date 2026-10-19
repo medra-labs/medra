@@ -62,6 +62,7 @@ export type Piece =
   | { type: "map"; id?: string; image: string; pins: { x: number; y: number; label: string; to?: number }[]; selected?: number; title?: string; sub?: string }
   | { type: "calendar"; id?: string; values: number[]; first: number; label?: string; weekdays?: string[]; today?: number; scores?: number[]; off?: number[] }
   | { type: "tags"; id?: string; options: string[]; picked?: string[] }
+  | { type: "shortcut"; id?: string; app: string; text?: string }
   | { type: "sandbox"; id?: string; html: string; title?: string; height?: number; layout?: "box" | "full" | "background"; tools?: string[] }
   | { type: "card"; id?: string; title?: string; app?: App; children: Piece[] }
   | { type: "group"; id?: string; layout?: "column" | "row"; children: Piece[] }
@@ -265,6 +266,8 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
       off: z.array(z.number().int().nonnegative()).optional(),
     }),
     z.object({ type: z.literal("tags"), id, options: z.array(z.string()).min(1), picked: z.array(z.string()).optional() }),
+    // One of the person's own Medra apps, by its id (or its exact name): the client draws it with its icon, name and template, and a tap opens it.
+    z.object({ type: z.literal("shortcut"), id, app: z.string().min(1).max(80), text: z.string().max(200).optional() }),
     z.object({
       type: z.literal("sandbox"),
       id,

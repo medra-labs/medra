@@ -1,0 +1,64 @@
+package dev.medra.app
+
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.w3c.dom.Element
+
+/**
+ * Every text the app shows in English has its Spanish too, with the same placeholders, so no screen falls back to English
+ * on a phone in Spanish. A text marked translatable="false" (a name, a symbol) is left out.
+ */
+class TranslationsTest {
+  private val res = File("src/main/res")
+
+  private data class Entry(val kind: String, val name: String, val placeholders: Set<String>)
+
+  private fun entries(folder: String): Map<String, Entry> {
+    val files = File(res, folder).listFiles { f -> f.extension == "xml" }.orEmpty()
+    val out = LinkedHashMap<String, Entry>()
+    for (file in files) {
+      val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
+      val root = doc.documentElement
+      if (root.tagName != "resources") continue
+      val kids = root.childNodes
+      for (i in 0 until kids.length) {
+        val e = kids.item(i) as? Element ?: continue
+        if (e.tagName !in setOf("string", "plurals", "string-array")) continue
+        if (e.getAttribute("translatable") == "false") continue
+        val name = e.getAttribute("name")
+        out["${e.tagName}/$name"] = Entry(e.tagName, name, placeholders(e.textContent))
+      }
+    }
+    return out
+  }
+
+  private val placeholder = Regex("%(\\d+\\$)?[sdf]")
+
+  private fun placeholders(text: String): Set<String> = placeholder.findAll(text).map { it.value }.toSet()
+
+  @Test
+  fun everyTextHasItsSpanish() {
+    val english = entries("values")
+    val spanish = entries("values-es")
+    assertTrue("no texts were read from $res", english.isNotEmpty())
+    val missing = english.keys - spanish.keys
+    assertEquals("texts with no Spanish in values-es/", emptyList<String>(), missing.sorted())
+  }
+
+  @Test
+  fun aSpanishTextTakesTheSamePlaceholders() {
+    val english = entries("values")
+    val spanish = entries("values-es")
+    val different = english.filter { (key, e) -> spanish[key]?.let { it.placeholders != e.placeholders } == true }.keys
+    assertEquals("texts whose Spanish has other placeholders", emptyList<String>(), different.sorted())
+  }
+
+  @Test
+  fun spanishHasNothingEnglishLacks() {
+    val stale = entries("values-es").keys - entries("values").keys
+    assertEquals("Spanish texts with no English one", emptyList<String>(), stale.sorted())
+  }
+}

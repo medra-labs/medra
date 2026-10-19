@@ -1,0 +1,237 @@
+package dev.medra.app.ui.chat
+
+import android.os.Looper
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.sun.net.httpserver.HttpServer
+import dev.medra.app.data.AgentsClient
+import dev.medra.app.data.AssistantClient
+import dev.medra.app.data.Connection
+import dev.medra.app.data.ConversationStore
+import dev.medra.app.data.MedraAppsClient
+import dev.medra.app.data.MemoryCredentials
+import dev.medra.app.data.NetworkView
+import dev.medra.app.data.Probe
+import dev.medra.app.data.Server
+import dev.medra.app.settings.ConnectionSettings
+import java.net.InetSocketAddress
+import java.nio.file.Files
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+
+/**
+ * Leaving a conversation while its turn runs, and coming back. The turn runs on a stand-in of the server (POST /runs and
+ * a log read with GET /conversations/{id}/events?after=N), so it goes on while no screen watches it; the conversation
+ * opened again shows the message, what ran and the answer, each once.
+ */
+@RunWith(AndroidJUnit4::class)
+class ChatRunTest {
+  @get:org.junit.Rule val rule = androidx.compose.ui.test.junit4.createComposeRule()
+  /** The stand-in server's log: each event with its number, as services/src/medra/harness/runs.py keeps it. */
+  private val log = ArrayList<String>()
+  @Volatile private var running = false
+  @Volatile private var closed = false
+  private val reads = ArrayList<Long>()
+  private lateinit var http: HttpServer
+  private val scope = CoroutineScope(SupervisorJob())
+  private lateinit var connection: Connection
+  private val dir = Files.createTempDirectory("conversations").toFile()
+
+  private fun event(type: String, text: String = ""): Unit = synchronized(log) {
+    log += buildJsonObject { put("seq", log.size + 1); put("type", type); put("text", text); put("run", "r1") }.toString()
+    if (type in setOf("done", "error", "stopped")) running = false
+  }
+
+  @Before
+  fun serve() {
+    http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    // A log that is being followed holds its request open, so each request gets a thread of its own.
+    http.executor = java.util.concurrent.Executors.newCachedThreadPool()
+    http.createContext("/runs") { exchange ->
+      val body = Json.parseToJsonElement(exchange.requestBody.readBytes().decodeToString()).jsonObject
+      val after = synchronized(log) { log.size }
+      running = true
+      event("message", body.getValue("message").jsonPrimitive.content)
+      val reply = buildJsonObject { put("conversation", "c1"); put("run", "r1"); put("after", after) }.toString().toByteArray()
+      exchange.responseHeaders.add("connection", "close")
+      exchange.sendResponseHeaders(200, reply.size.toLong())
+      exchange.responseBody.use { it.write(reply) }
+    }
+    http.createContext("/conversations/c1/events") { exchange ->
+      var seen = exchange.requestURI.query.substringAfter("after=").substringBefore('&').toLong()
+      synchronized(reads) { reads += seen }
+      exchange.responseHeaders.add("content-type", "text/event-stream")
+      exchange.responseHeaders.add("connection", "close")
+      exchange.sendResponseHeaders(200, 0)
+      runCatching {
+        exchange.responseBody.use { out ->
+          while (true) {
+            val fresh = synchronized(log) { log.drop(seen.toInt()) }
+            for (line in fresh) { out.write("data: $line\n\n".toByteArray()); seen++ }
+            out.flush()
+            if (closed || !running && synchronized(log) { log.size.toLong() == seen }) break
+            Thread.sleep(20)
+          }
+        }
+      }
+    }
+    http.createContext("/") { exchange ->
+      val reply = if (exchange.requestURI.path == "/apps") "[]".toByteArray() else ByteArray(0)
+      exchange.responseHeaders.add("connection", "close")
+      exchange.sendResponseHeaders(if (reply.isEmpty()) 404 else 200, if (reply.isEmpty()) -1 else reply.size.toLong())
+      exchange.responseBody.close()
+    }
+    http.start()
+    connection = Connection(ConnectionSettings(defaultAddress = null), MemoryCredentials(Server("http://127.0.0.1:${http.address.port}", "t")), { NetworkView(true, false) }, scope, probe = { _, _ -> Probe.Answered })
+  }
+
+  @After
+  fun close() {
+    closed = true
+    http.stop(0)
+    scope.cancel()
+  }
+
+  private fun open(id: String?): Pair<ViewModelStore, ChatViewModel> {
+    val store = ViewModelStore()
+    val factory = object : ViewModelProvider.Factory {
+      @Suppress("UNCHECKED_CAST")
+      override fun <T : ViewModel> create(modelClass: Class<T>): T = ChatViewModel(
+        ApplicationProvider.getApplicationContext(), id, null, ConversationStore(dir), AssistantClient(connection), AgentsClient(connection), MedraAppsClient(connection), connection = connection,
+      ) as T
+    }
+    return store to ViewModelProvider(store, factory)[ChatViewModel::class.java]
+  }
+
+  /** The view model works on the main thread and the calls on other threads: let both run until [ok], for real time (up to 30 s: the first test of a run also warms Robolectric up). */
+  private fun until(what: String, ok: () -> Boolean) {
+    repeat(1500) {
+      shadowOf(Looper.getMainLooper()).idle()
+      if (ok()) return
+      Thread.sleep(20)
+    }
+    throw AssertionError("timed out waiting for $what; log $log; reads $reads; files ${dir.listFiles()?.map { it.name + ':' + it.readText().take(400) }}")
+  }
+
+  @Test
+  fun aTurnGoesOnWhileTheConversationIsClosedAndIsThereWhenItOpens() {
+    val (screen, first) = open(null)
+    assertTrue(first.send("¿qué notas tengo?"))
+    until("the message in the log") { synchronized(log) { log.isNotEmpty() } }
+    event("status", "Looking at your notes")
+    until("the status") { first.turns.value.lastOrNull()?.status == "Looking at your notes" }
+    // The person leaves: the screen's view model goes, and the turn goes on on the server.
+    screen.clear()
+    event("delta", "Tienes ")
+    event("delta", "tres notas.")
+    event("done", "Tienes tres notas.")
+    // They come back to the conversation, from the list.
+    val (_, back) = open("c1")
+    until("the answer") { back.turns.value.lastOrNull()?.complete == true }
+    val turns = back.turns.value
+    assertEquals(1, turns.size)
+    assertEquals("¿qué notas tengo?", turns[0].said)
+    assertEquals("Tienes tres notas.", turns[0].text)
+    assertEquals(listOf("Looking at your notes"), progressOf(turns[0]).steps.map { it.label })
+  }
+
+  @Test
+  fun comingBackWhileItStillRunsShowsWhatRunsOnceAndThenTheAnswer() {
+    val (screen, first) = open(null)
+    first.send("hola")
+    until("the message in the log") { synchronized(log) { log.isNotEmpty() } }
+    event("status", "Looking at your notes")
+    until("the status") { first.turns.value.lastOrNull()?.status != null }
+    screen.clear()
+    event("delta", "Ho")
+    val (_, back) = open("c1")
+    until("the words so far") { back.turns.value.lastOrNull()?.text == "Ho" }
+    val now = back.turns.value.single()
+    assertTrue(now.working)
+    // What runs is one line, once, and the words that came while away are there once.
+    assertEquals("Looking at your notes", progressOf(now).line)
+    assertEquals(listOf("Looking at your notes"), now.steps.map { it.label })
+    event("delta", "la.")
+    event("done", "Hola.")
+    until("the answer") { back.turns.value.single().complete }
+    assertEquals("Hola.", back.turns.value.single().text)
+    assertFalse(back.turns.value.single().working)
+    // The conversation was drawn again from the whole log, which the server gave from its start.
+    assertEquals(0L, synchronized(reads) { reads.last() })
+  }
+
+  @Test
+  fun everythingATurnShowedIsThereWhenTheConversationOpensAgain() {
+    val (screen, first) = open(null)
+    first.send("hazme una app para el agua")
+    until("the message in the log") { synchronized(log) { log.isNotEmpty() } }
+    event("ask", buildJsonObject { put("id", "ask_1"); put("title", "Making an app"); put("detail", "template: tracker") }.toString())
+    event("answered", buildJsonObject { put("id", "ask_1"); put("allow", JsonPrimitive(true)) }.toString())
+    event("status", "Making an app")
+    event("app", buildJsonObject { put("type", "app"); put("action", "made"); put("id", "agua"); put("name", "Agua"); put("icon", "glass-water"); put("template", "tracker"); put("template_name", "Tracker") }.toString())
+    event("delta", "Hecha.")
+    event("offer", buildJsonObject { put("type", "offer"); put("id", "offer-counter-correr"); put("kind", "app"); put("title", "Habit: Running"); put("name", "Running"); put("template", "counter") }.toString())
+    event("done", "Hecha.")
+    until("the answer") { first.turns.value.lastOrNull()?.complete == true }
+    screen.clear()
+    // The person turned the offer down on another visit: that is in the log too.
+    event("offer_declined", buildJsonObject { put("id", "offer-counter-correr") }.toString())
+    val (_, back) = open("c1")
+    until("the conversation drawn again") { back.turns.value.singleOrNull()?.let { it.complete && it.offers.isNotEmpty() && it.offers[0].state == OfferState.Declined } == true }
+    val turn = back.turns.value.single()
+    assertEquals(listOf("agua"), turn.apps.map { it.app.id })
+    assertEquals(Answered("Making an app", true), turn.answered)
+    // And its card still opens the app.
+    val opened = ArrayList<String>()
+    rule.mainClock.autoAdvance = false
+    rule.setContent {
+      androidx.compose.runtime.CompositionLocalProvider(dev.medra.app.ui.apps.LocalOpenApp provides { id: String -> opened += id }) {
+        androidx.compose.material3.MaterialTheme { TurnView(turn, canRetry = false, onSay = {}, onTap = {}, onAnswer = {}, onOffer = { _, _ -> }, onRetry = {}) }
+      }
+    }
+    rule.mainClock.advanceTimeBy(2_000)
+    rule.onNodeWithContentDescription("Open Agua").performClick()
+    assertEquals(listOf("agua"), opened)
+  }
+
+  @Test
+  fun aQuestionAskedWhileAwayIsThereWhenTheConversationOpens() {
+    val (screen, first) = open(null)
+    first.send("apunta leche")
+    until("the message in the log") { synchronized(log) { log.isNotEmpty() } }
+    until("the conversation kept on the phone") { java.io.File(dir, "c1.json").exists() }
+    screen.clear()
+    event("ask", buildJsonObject { put("id", "ask_1"); put("title", "Saving to a note"); put("detail", "name: Compra") }.toString())
+    val (_, back) = open("c1")
+    until("the question") { back.turns.value.lastOrNull()?.asking?.id == "ask_1" }
+    back.answer(0, true)
+    event("answered", buildJsonObject { put("id", "ask_1"); put("allow", JsonPrimitive(true)) }.toString())
+    event("status", "Saving to a note")
+    event("done", "Apuntado.")
+    until("the answer") { back.turns.value.single().complete }
+    val turn = back.turns.value.single()
+    assertEquals(Answered("Saving to a note", true), turn.answered)
+    // The allowed step shows in its answered line only.
+    assertTrue(progressOf(turn).steps.isEmpty())
+  }
+}

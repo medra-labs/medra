@@ -54,7 +54,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
 import dev.medra.app.data.AssistantEvent
 import dev.medra.app.ui.components.Aurora
-import dev.medra.app.ui.apps.MadeAppLine
+import androidx.compose.runtime.CompositionLocalProvider
+import dev.medra.app.ui.components.AppCard
+import dev.medra.app.ui.components.LocalMedraApps
 import dev.medra.app.ui.components.CopyButton
 import dev.medra.app.ui.render.Meta
 import dev.medra.app.ui.render.ProvideLive
@@ -83,6 +85,7 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
   val context = LocalContext.current
   val viewModel: ChatViewModel = viewModel(key = conversationId ?: "new-${rememberSaveable { System.nanoTime() }}") { ChatViewModel(context.applicationContext, conversationId, agent, opening = opening, about = about) }
   val turns by viewModel.turns.collectAsStateWithLifecycle()
+  val myApps by viewModel.myApps.collectAsStateWithLifecycle()
   val face by viewModel.agent.collectAsStateWithLifecycle()
   val list = rememberLazyListState()
   val motion = LocalMotion.current
@@ -90,11 +93,11 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
   val activity = auroraActivity(turns)
   val feedback = LocalFeedbackMotion.current
   BackHandler { onExit() }
-  // A new answer opens at its first line, with the person's message just above it.
-  LaunchedEffect(turns.size) { if (turns.isNotEmpty()) list.animateScrollToItem(turns.lastIndex) }
+  val follow = remember { ThreadFollow() }
   // The conversation grows out of the home's bar: its box starts on the bar and its content, laid out at the screen's size,
   // comes into focus block by block from halfway (header, thread, bar) and leaves first when it folds back.
   ChatMorph(blocks = 3, modifier) { morph ->
+    CompositionLocalProvider(LocalMedraApps provides myApps) {
     AskHostScope(Modifier.fillMaxSize()) {
       // The violet light is only behind an agent at work, and holds still when it is done.
       Aurora(auroraLevel(activity, settings), auroraPace(activity), settings.auroraDriftMillis, settings.auroraFadeMillis, spread = auroraSpread(activity, feedback), sink = auroraSink(activity, feedback))
@@ -114,31 +117,17 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
             ) { lucide("ellipsis")?.let { Icon(it, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
           }
         }
-        LazyColumn(Modifier.weight(1f).waveIn(morph, 1).scrollIndicator(list).padding(horizontal = 20.dp), list, contentPadding = PaddingValues(top = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-          itemsIndexed(turns) { i, turn ->
-            // Only an answer that is written now arrives with motion. One that comes back from storage is just there.
-            val arriving = remember { turn.working }
-            val stagger = remember { Stagger(motion.staggerMillis) }
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-              Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                SentBubble(turn.said)
-              }
-              // What the answer did on the way sits in one line above its words once it is done; while it works only the shimmering status line says so.
-              StepsCompartment(if (turn.working) emptyList() else turn.steps)
-              // The agent's words are plain text on the page. A screen sits between two stretches of them.
-              if (turn.before.isNotEmpty()) SelectionContainer { WordsIn(turn.before, MaterialTheme.typography.bodyLarge, animate = arriving) }
-              turn.screen.piece?.let { piece -> ProvideLive(turn.screen.live) { ProvideSay({ viewModel.interact(i, it) }) { ProvideTap({ viewModel.tap(i, it) }) { ScreenIn(piece, arriving, stagger) } } } }
-              if (turn.after.isNotEmpty()) SelectionContainer { WordsIn(turn.after, MaterialTheme.typography.bodyLarge, animate = arriving) }
-              if (turn.asking != null || turn.answered != null) Proposal(turn.asking, turn.answered, turn.working, onAnswer = { viewModel.answer(i, it) })
-              turn.offers.forEach { offer -> OfferCard(offer, { viewModel.decideOffer(i, offer.id, it) }) }
-              turn.made.forEach { app -> MadeAppLine(app, Modifier.offset(x = (-4).dp)) }
-              // Only an answer that is written can be copied, and only its words: a screen is not text.
-              val words = listOf(turn.before, turn.after).filter { it.isNotEmpty() }.joinToString("\n\n")
-              if (!turn.working && words.isNotEmpty()) CopyButton(words, settings.copiedMillis, Modifier.offset(x = (-12).dp))
-              FailureLine(turn.failure, turn.working, canRetry = turn.retry && i == turns.lastIndex, onRetry = viewModel::retry)
-              if (turn.working && turn.asking == null && (turn.status != null || (turn.before.isEmpty() && turn.screen.piece == null))) WipeIn(true, null) { StatusText(turn.status ?: stringResource(R.string.making_answer), working = true, style = MaterialTheme.typography.labelMedium) }
-            }
-          }
+        ChatThread(turns, list, Modifier.weight(1f).waveIn(morph, 1).scrollIndicator(list).padding(horizontal = 20.dp), follow) { i, turn ->
+          TurnView(
+            turn,
+            canRetry = i == turns.lastIndex,
+            // Acting on a screen answers in that turn: the thread follows it, as it does a message.
+            onSay = { if (viewModel.interact(i, it)) follow.on = true },
+            onTap = { viewModel.tap(i, it) },
+            onAnswer = { viewModel.answer(i, it) },
+            onOffer = { id, make -> viewModel.decideOffer(i, id, make) },
+            onRetry = viewModel::retry,
+          )
         }
         Composer(
           working = turns.any { it.working },
@@ -148,8 +137,58 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
         )
       }
     }
+    }
   }
 }
+
+/**
+ * One exchange of the thread: the person's bubble, the steps once they are over, the answer's words and screen, its
+ * question, offers and app cards, and one line saying what runs now. Where each thing of the turn's work shows is decided
+ * by [progressOf], so the same step never shows twice.
+ */
+@Composable
+internal fun TurnView(
+  turn: ChatTurn,
+  canRetry: Boolean,
+  onSay: (String) -> Unit,
+  onTap: (String) -> Unit,
+  onAnswer: (Boolean) -> Unit,
+  onOffer: (String, Boolean) -> Unit,
+  onRetry: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val motion = LocalMotion.current
+  val settings = LocalChatSettings.current
+  val progress = progressOf(turn)
+  // Only an answer that is written now arrives with motion. One that comes back from storage is just there.
+  val arriving = remember { turn.working }
+  val stagger = remember { Stagger(motion.staggerMillis) }
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+      SentBubble(turn.said)
+    }
+    // What the answer did on the way sits in one line above its words once it is done; while it works only the shimmering status line says so.
+    StepsCompartment(progress.steps)
+    // The agent's words are plain text on the page. A screen sits between two stretches of them.
+    if (turn.before.isNotEmpty()) SelectionContainer { WordsIn(turn.before, MaterialTheme.typography.bodyLarge, animate = arriving) }
+    turn.screen.piece?.let { piece -> ProvideLive(turn.screen.live) { ProvideSay(onSay) { ProvideTap(onTap) { ScreenIn(piece, arriving, stagger) } } } }
+    if (turn.after.isNotEmpty()) SelectionContainer { WordsIn(turn.after, MaterialTheme.typography.bodyLarge, animate = arriving) }
+    if (turn.asking != null || turn.answered != null) Proposal(turn.asking, turn.answered, progress.proposalRunning, onAnswer = onAnswer)
+    turn.offers.forEach { offer -> OfferCard(offer, { onOffer(offer.id, it) }) }
+    turn.apps.forEach { made -> AppCard(made.app, appCardLine(made)) }
+    // Only an answer that is written can be copied, and only its words: a screen is not text.
+    val words = listOf(turn.before, turn.after).filter { it.isNotEmpty() }.joinToString("\n\n")
+    if (!turn.working && words.isNotEmpty()) CopyButton(words, settings.copiedMillis, Modifier.offset(x = (-12).dp))
+    FailureLine(turn.failure, turn.working, canRetry = turn.retry && canRetry, onRetry = onRetry)
+    val line = progress.line ?: if (progress.makingAnswer) stringResource(R.string.making_answer) else null
+    if (line != null) WipeIn(true, null) { StatusText(line, working = true, style = MaterialTheme.typography.labelMedium) }
+  }
+}
+
+/** The line under an app card's name: what happened to it in the turn, and its kind ("New app · Tracker"). */
+@Composable
+internal fun appCardLine(made: ChatApp): String =
+  listOf(stringResource(if (made.changed) R.string.app_card_changed else R.string.app_card_new), made.app.templateName).filter { it.isNotBlank() }.joinToString(" · ")
 
 private val keyPrefix = Regex("^[A-Za-z_][\\w.-]*: ")
 
