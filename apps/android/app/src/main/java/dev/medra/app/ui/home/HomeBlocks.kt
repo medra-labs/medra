@@ -157,7 +157,8 @@ private fun AgentsBlock(agents: List<Agent>?, editing: Boolean, actions: BlockAc
                 .semantics(mergeDescendants = true) { contentDescription = label }.padding(vertical = 2.dp),
               horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-              if (editing) AgentAvatar(agent, avatar) else Hint(avatarLineText(agent)) { AgentAvatar(agent, avatar) }
+              if (editing) AgentAvatar(agent, avatar)
+              else Hint(avatarLineText(agent), Modifier.claimHold(LocalHoldClaim.current)) { AgentAvatar(agent, avatar) }
               FadingText(agent.name, Modifier.padding(top = 2.dp), MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
             }
           }

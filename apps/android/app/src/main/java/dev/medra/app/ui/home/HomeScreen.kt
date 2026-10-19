@@ -649,12 +649,13 @@ private fun ItemFrame(
           // The day card's own pieces bring their trays; only its small actions take glass (DayCardSection).
           val glass = settings.photoGlass(env.look)
           val trayless = item.kind != BlockKind.Ask && item.kind != BlockKind.DayCard
+          val claim = remember(p.id) { HoldClaim() }
           Box(
             Modifier.fillMaxSize()
               .then(if (trayless) Modifier.photoGlass(glass, corner = 22.dp) else Modifier)
-              .holdWatch(!editing) { onHeld(p, box.rect) },
+              .holdWatch(!editing, claim) { onHeld(p, box.rect) },
           ) {
-            BlockContent(item.kind, editing, env.feed, env.minis.map { AppEntry(it.name, miniHomeId(it.id), dev.medra.app.data.MiniFace(it.id, it.icon, paused = it.paused)) }, env.look, env.iconSize, settings.recentWords, actions.blocks, env.dayCard, glass)
+            androidx.compose.runtime.CompositionLocalProvider(LocalHoldClaim provides claim) { BlockContent(item.kind, editing, env.feed, env.minis.map { AppEntry(it.name, miniHomeId(it.id), dev.medra.app.data.MiniFace(it.id, it.icon, paused = it.paused)) }, env.look, env.iconSize, settings.recentWords, actions.blocks, env.dayCard, glass) }
           }
           EditCover(editing, name, onClick = { actions.onSelect(p.id) }, onLongClick = { onHeld(p, box.rect) })
         }

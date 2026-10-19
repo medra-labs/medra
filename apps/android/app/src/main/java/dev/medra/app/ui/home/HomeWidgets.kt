@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,11 +55,32 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** One line of the edit mode's Add sheet that puts a widget on the home. */
 class WidgetOffer(val label: String, val icon: String, val onPick: () -> Unit)
 
+/** Whether the finger now down landed on a piece that answers a hold itself, so the item round it does not open its menu. */
+class HoldClaim {
+  var claimed = false
+}
+
+/** The claim of the item being drawn, for the pieces inside it. Null outside an item that watches for holds. */
+internal val LocalHoldClaim = staticCompositionLocalOf<HoldClaim?> { null }
+
+/** Marks a touch that starts here as this piece's own hold, for as long as the finger stays down. Takes no events. */
+internal fun Modifier.claimHold(claim: HoldClaim?): Modifier = if (claim == null) this else pointerInput(claim) {
+  awaitEachGesture {
+    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+    claim.claimed = true
+    try {
+      do { val event = awaitPointerEvent(PointerEventPass.Final) } while (event.changes.any { it.pressed })
+    } finally {
+      claim.claimed = false
+    }
+  }
+}
+
 /**
  * Watches the touches on a widget before the widget does, and takes none of them, so the widget still gets its taps: a
  * finger that stays put for the long-press time is a hold. One that moves (a page swipe, the drawer pulled up) or lifts first is not.
  */
-internal fun Modifier.holdWatch(enabled: Boolean, onHeld: () -> Unit): Modifier = pointerInput(enabled) {
+internal fun Modifier.holdWatch(enabled: Boolean, claim: HoldClaim? = null, onHeld: () -> Unit): Modifier = pointerInput(enabled, claim) {
   if (!enabled) return@pointerInput
   awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -70,6 +92,8 @@ internal fun Modifier.holdWatch(enabled: Boolean, onHeld: () -> Unit): Modifier 
       }
       true
     }
+    // A piece inside that has a hold of its own (an agent's avatar says what it is doing) keeps this touch.
+    if (ended == null && claim?.claimed == true) return@awaitEachGesture
     if (ended == null) {
       onHeld()
       // Held, the touch is the home's now: the rest of it is taken, so the widget is told it was cancelled and does not
