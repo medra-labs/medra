@@ -114,6 +114,8 @@ class WidgetTemplatesTest {
     110f to 110f, 140f to 140f, 156f to 170f, 170f to 184f,
     300f to 140f, 320f to 150f, 340f to 172f,
     300f to 300f, 320f to 330f, 340f to 372f,
+    // A narrow tall one: two cells wide and four high, on Medra's home and on the launcher.
+    144f to 360f, 156f to 330f,
   )
 
   private val radius = 24f
@@ -128,6 +130,8 @@ class WidgetTemplatesTest {
         val where = "$template at ${w.toInt()}x${h.toInt()} (font ×$fontScale)"
         val first = plan.columns.firstOrNull()?.parts?.firstOrNull()
         if (first !is Part.Figure) problems += "$where: the key figure is missing (${plan.dropped})"
+        // A figure with a unit keeps it: "1.250" alone means nothing.
+        if (template in listOf("hydration", "workout", "tracker") && first is Part.Figure && first.value.text.none { it == ' ' || it == '\u00A0' }) problems += "$where: the figure lost its unit (${first.value.text})"
         for (t in plan.texts()) {
           val m = measure.measure(t.text, t.sp, t.medium, t.widthDp)
           if (!m.wordsFit || m.lines > t.lines) problems += "$where: \"${t.text}\" does not fit at ${t.sp} sp in ${t.widthDp} dp"
@@ -223,9 +227,18 @@ class WidgetTemplatesTest {
   }
 
   @Test
+  fun `a quiet line shortens at its separators and words, keeping the failure before the time`() {
+    assertEquals(
+      listOf("No se pudo actualizar · Actualizado a las 14:05", "No se pudo actualizar · 14:05", "Actualizado a las 14:05", "a las 14:05", "14:05"),
+      lineForms("No se pudo actualizar · Actualizado a las 14:05"),
+    )
+    assertEquals(listOf("Updated at 09:00", "at 09:00", "09:00"), lineForms("Updated at 09:00"))
+  }
+
+  @Test
   fun `the size of a widget follows its room`() {
     assertEquals(WidgetSize.SMALL, widgetSizeOf(170f, 184f))
-    assertEquals(WidgetSize.SMALL, widgetSizeOf(170f, 380f))
+    assertEquals(WidgetSize.LARGE, widgetSizeOf(144f, 360f))
     assertEquals(WidgetSize.MEDIUM, widgetSizeOf(320f, 150f))
     assertEquals(WidgetSize.LARGE, widgetSizeOf(320f, 330f))
     assertEquals(Sector.WATER, sectorOf("hydration"))

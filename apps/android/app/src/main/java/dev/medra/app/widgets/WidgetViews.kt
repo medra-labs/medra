@@ -50,10 +50,7 @@ internal fun footerForms(context: Context, face: AppFace, now: Long): List<Strin
   val long = face.liveLine ?: run {
     context.getString(if (face.stale) R.string.widget_offline_updated_at else R.string.widget_updated_at, DateFormat.getTimeFormat(context).format(face.updatedAt))
   }
-  // "Actualizado a las 14:05", then "a las 14:05", then "14:05".
-  val shorter = long.trim().split(Regex("\\s+"), limit = 2).getOrNull(1)
-  val time = Regex("\\d{1,2}[:.]\\d{2}").find(long)?.value
-  return listOfNotNull(long, shorter, time).distinct()
+  return lineForms(long)
 }
 
 /** One app's widget: the plan for its room, drawn as it is. Everything starts at the left edge. */

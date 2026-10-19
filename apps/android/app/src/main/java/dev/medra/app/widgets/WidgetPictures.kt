@@ -79,7 +79,11 @@ class Pictures(density: Float, private val fontScale: Float = 1f, private val se
       c.drawRect(0f, level, w, h, fill())
       c.restore()
     }
-    return if (share >= 1.0) Layers(track = track, fixed = tinted(water, scaleColor(1.0))) else Layers(track = track, data = water)
+    // A hairline round the glass, so its shape reads on a light widget where the empty tone is close to the surface.
+    val (rim, r) = bitmap(wDp, hDp)
+    val line = scale * settings.glassRimDp
+    r.drawPath(body, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; alpha = settings.glassRimAlpha; style = Paint.Style.STROKE; strokeWidth = line })
+    return if (share >= 1.0) Layers(track = track, ink = rim, fixed = tinted(water, scaleColor(1.0))) else Layers(track = track, ink = rim, data = water)
   }
 
   /** A ring of [share] in the scale's colour for [score], on a faint track of the same colour. */

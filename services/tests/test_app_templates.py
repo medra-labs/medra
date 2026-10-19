@@ -126,7 +126,7 @@ WIDGET_PIECES = {
     "mood": ["Ring", "Stat", "Bars"],
     "workout": ["Stat", "Text", "Bars"],
     "tracker": ["Ring", "Text", "Line"],
-    "countdown": ["Ring", "Text"],
+    "countdown": ["Ring", "Stat", "Text"],
     "checklist": ["Ring", "Checklist"],
     "weather": ["Hero", "Stat", "Stat"],
     "live": ["Stat"],

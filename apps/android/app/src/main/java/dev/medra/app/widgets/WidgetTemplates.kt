@@ -22,11 +22,14 @@ fun sectorOf(template: String?, settings: WidgetSettings = WidgetSettings()): Se
 
 enum class WidgetSize { SMALL, MEDIUM, LARGE }
 
-/** Which of the three layouts a widget of [widthDp] by [heightDp] takes. A narrow tall one is small with more room. */
+/**
+ * Which of the three layouts a widget of [widthDp] by [heightDp] takes. A tall one is large whatever its width: the large
+ * layout is one column, so a narrow tall widget shows its week under the figure instead of leaving the room empty.
+ */
 fun widgetSizeOf(widthDp: Float, heightDp: Float, settings: WidgetSettings = WidgetSettings()): WidgetSize = when {
+  heightDp >= settings.tallFromDp -> WidgetSize.LARGE
   widthDp < settings.wideFromDp -> WidgetSize.SMALL
-  heightDp < settings.tallFromDp -> WidgetSize.MEDIUM
-  else -> WidgetSize.LARGE
+  else -> WidgetSize.MEDIUM
 }
 
 /** How a text lays out: its lines and height at a size and a width, and whether each of its words fits on a line. */
@@ -49,7 +52,8 @@ data class Fitted(val text: String, val sp: Int, val lines: Int, val heightDp: F
 /** The first form that fits [widthDp] in at most its lines, at the largest size it can take, with no word broken. Null when none does. */
 fun fitText(spec: TextSpec, widthDp: Float, measure: TextMeasure, capSp: Int = Int.MAX_VALUE): Fitted? {
   val sizes = spec.sizes.filter { it <= capSp }.ifEmpty { listOf(spec.sizes.min()) }
-  for (form in spec.forms.map { it.trim() }.filter { it.isNotEmpty() }) {
+  // Each form first with its numbers kept with their units, then as it is, so a unit wraps before anything is lost.
+  for (form in spec.forms.map { it.trim() }.filter { it.isNotEmpty() }.flatMap { listOf(keepUnits(it), it) }.distinct()) {
     for (sp in sizes.sortedDescending()) {
       val m = measure.measure(form, sp, spec.medium, widthDp)
       if (m.wordsFit && m.lines in 1..spec.maxLines) return Fitted(form, sp, m.lines, m.heightDp, widthDp, spec.medium, spec.ink)
@@ -57,6 +61,9 @@ fun fitText(spec: TextSpec, widthDp: Float, measure: TextMeasure, capSp: Int = I
   }
   return null
 }
+
+/** A number stays on the line of the word after it ("2000 ml", "4 días"): the space between them does not break. */
+internal fun keepUnits(text: String): String = text.replace(Regex("(\\d)[ ]+(?=\\p{L})"), "$1\u00A0")
 
 /** A picture beside the key figure. */
 sealed interface Visual {
@@ -205,7 +212,7 @@ private fun wants(face: AppFace, sector: Sector, size: WidgetSize, settings: Wid
   fun line(text: String?, priority: Int, name: String, lines: Int = 2, ink: Ink = Ink.SECONDARY, sizes: List<Int> = READ): Want? =
     text?.takeIf { it.isNotBlank() }?.let { Want.Line(TextSpec(it, sizes, lines, ink = ink), priority, name) }
 
-  fun extra(priority: Int): Want? = line(face.extra, priority, "extra", lines = 1, sizes = READ)
+  fun extra(priority: Int): Want? = line(face.extra, priority, "extra", lines = 2, sizes = READ)
 
   fun button(priority: Int): Want? = face.button?.takeIf { !paused }?.let { Want.Button(it.label, it.statement, priority) }
 
@@ -276,11 +283,17 @@ private fun wants(face: AppFace, sector: Sector, size: WidgetSize, settings: Wid
     Sector.COUNTDOWN -> {
       val key = figure(null, 0f, 0f, sizes = FIGURE)
       val date = line(face.text, 1, "date", lines = 1, ink = Ink.PRIMARY)
-      listOf(listOfNotNull(key, date, Want.Bar(share, 2)))
+      // The weeks and days in words ("5 semanas y 3 días") where there is room for them.
+      when (size) {
+        WidgetSize.SMALL -> listOf(listOfNotNull(key, date, Want.Bar(share, 2)))
+        // The days left lead on their own; the date, the weeks and the time gone sit beside them.
+        WidgetSize.MEDIUM -> listOf(listOf(key), listOfNotNull(date, extra(3), Want.Bar(share, 2)))
+        WidgetSize.LARGE -> listOf(listOfNotNull(key, date, extra(3), Want.Bar(share, 2)))
+      }
     }
     Sector.CHECKLIST -> {
       val key = figure(null, 0f, 0f)
-      val items = face.items.mapIndexed { i, item -> Want.Item(TextSpec(item, READ, 2), 2 + i, "item ${i + 1}") }
+      val items = face.items.mapIndexed { i, item -> Want.Item(TextSpec(item, READ, 2), 1 + i, "item ${i + 1}") }
       when (size) {
         WidgetSize.SMALL -> listOf(listOf(key) + items)
         WidgetSize.MEDIUM -> listOf(listOf(key), items)
@@ -303,8 +316,31 @@ private fun wants(face: AppFace, sector: Sector, size: WidgetSize, settings: Wid
   }
 }
 
-/** A count and its one word ("3 pendientes", "12 días") can stand as the count alone when the word does not fit; the caption still says what it is. */
-internal fun shortFigure(value: String): String? = Regex("^([\\d.,]+)\\s+\\p{L}+$").find(value.trim())?.groupValues?.get(1)
+/**
+ * A quiet line from its whole form to its shortest, so a narrow widget says as much as fits and never a cut one:
+ * "No se pudo actualizar · Actualizado a las 14:05", "No se pudo actualizar · 14:05", "Actualizado a las 14:05",
+ * "a las 14:05", "14:05".
+ */
+fun lineForms(line: String): List<String> {
+  val whole = line.trim()
+  val parts = whole.split(" · ")
+  val last = parts.last()
+  val time = Regex("\\d{1,2}[:.]\\d{2}").find(last)?.value
+  val head = parts.dropLast(1).joinToString(" · ")
+  return listOfNotNull(
+    whole,
+    if (head.isNotEmpty() && time != null) "$head · $time" else null,
+    last,
+    last.split(Regex("\\s+"), limit = 2).getOrNull(1),
+    time,
+  ).filter { it.isNotBlank() }.distinct()
+}
+
+/**
+ * A count and its one word ("3 pendientes", "12 días") can stand as the count alone when the word does not fit; the
+ * caption still says what it is. A unit ("ml", "kg") is never left out: a figure without it means nothing.
+ */
+internal fun shortFigure(value: String): String? = Regex("^([\\d.,]+)\\s+\\p{L}{4,}$").find(value.trim())?.groupValues?.get(1)
 
 // --- Fitting -----------------------------------------------------------------------------------------------------------
 
@@ -391,8 +427,12 @@ fun planWidget(face: AppFace, widthDp: Float, heightDp: Float, measure: TextMeas
       }
       // The least important thing goes: from a column that does not fit, or the header or the footer. On a tie the
       // column's goes first, so the name and the line that says how fresh it is stay longest.
-      // While the figure may still get smaller, only what matters least (from [WidgetSettings.shrinkBeforeDropping]) goes.
-      val least = if (cap > settings.dropAllBelowSp) settings.shrinkBeforeDropping else 1
+      // At the figure's largest nothing goes; while it may still get smaller, only what matters least goes.
+      val least = when {
+        cap > settings.keepAllAboveSp -> Int.MAX_VALUE
+        cap > settings.dropAllBelowSp -> settings.shrinkBeforeDropping
+        else -> 1
+      }
       val candidates = over.flatMap { o -> kept[o.index].filter { it.priority >= least }.map { w -> w.priority to { kept[o.index].remove(w); dropped += w.name } } } +
         listOfNotNull(
           if (withHeader && settings.headerPriority >= least) settings.headerPriority to { withHeader = false; dropped += "header" } else null,
@@ -408,6 +448,12 @@ fun planWidget(face: AppFace, widthDp: Float, heightDp: Float, measure: TextMeas
   return WidgetPlan(sector, size, widthDp, heightDp, pad, gap, null, listOf(PlannedColumn(innerW, innerH, listOfNotNull(part))), null, listOf("everything"))
 }
 
+private fun keepsText(before: Part, after: Part): Boolean {
+  if (before !is Part.Figure || after !is Part.Figure) return true
+  return after.value.text == before.value.text && after.value.sp >= before.value.sp && after.value.lines <= before.value.lines &&
+    after.caption?.lines == before.caption?.lines && after.note?.lines == before.note?.lines
+}
+
 /** With the room left, the picture beside the figure and then the chart grow toward their largest, keeping every text fitted. */
 private fun grow(wants: List<Want>, parts: List<Part>, width: Float, room: Float, gap: Float, measure: TextMeasure, settings: WidgetSettings, cap: Int, level: Int): List<Part> {
   val out = parts.toMutableList()
@@ -415,7 +461,8 @@ private fun grow(wants: List<Want>, parts: List<Part>, width: Float, room: Float
     for ((i, w) in wants.withIndex()) {
       if (!kind.isInstance(w)) continue
       val (min, max) = when (w) {
-        is Want.Picture -> w.minDp to w.maxDp
+        // An empty week has nothing to show bigger.
+        is Want.Picture -> if (w.chart.week.values.none { it > 0 }) continue else w.minDp to w.maxDp
         is Want.Figure -> if (w.visual == null || level >= 3) continue else w.visualMinDp to w.visualMaxDp
         else -> continue
       }
@@ -423,7 +470,8 @@ private fun grow(wants: List<Want>, parts: List<Part>, width: Float, room: Float
       var size = max
       while (size > min) {
         val tried = fitWant(w, width, measure, settings, cap, grow = size, level = level)
-        if (tried != null) {
+        // A bigger picture is worth it only if the figure beside it keeps its words, its size and its caption.
+        if (tried != null && keepsText(out[i], tried)) {
           val next = out.toMutableList().also { it[i] = tried }
           if (height(next, gap) <= room + 0.01f) { best = tried; break }
         }

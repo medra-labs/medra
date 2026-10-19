@@ -65,9 +65,11 @@ data class WidgetSettings(
   val headerPriority: Int = 2,
   val footerPriority: Int = 2,
   /**
-   * Room is made first by leaving out what matters this little or less (this priority and up) and by making the figure
-   * smaller; only once it is at [dropAllBelowSp] or less does anything else go, least important first.
+   * How room is made when it is short. Above [keepAllAboveSp] the figure only gets smaller; from there what matters this
+   * little (this priority and up) may go too; only once the figure is at [dropAllBelowSp] or less does anything else go,
+   * least important first.
    */
+  val keepAllAboveSp: Int = 20,
   val shrinkBeforeDropping: Int = 3,
   val dropAllBelowSp: Int = 16,
   /** Pictures are drawn at the screen's density, but never more than this many pixels per dp, so a widget stays light. */
@@ -83,5 +85,8 @@ data class WidgetSettings(
   /** Today's bar (and a day done), the past days' bars, and the area under a sparkline, as alpha out of 255 over the ink. */
   val chartTodayAlpha: Int = 217,
   val chartPastAlpha: Int = 56,
-  val sparkAreaAlpha: Int = 46,
+  val sparkAreaAlpha: Int = 22,
+  /** The hairline round the water glass: its width in dp and its alpha over the quiet ink. */
+  val glassRimDp: Float = 1.5f,
+  val glassRimAlpha: Int = 90,
 )
