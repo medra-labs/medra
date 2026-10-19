@@ -23,7 +23,7 @@ Keep every text short and in the person's language. A label says what the figure
 
 ## The templates, by sector
 
-Each sector has its own layout in three sizes: small (2 by 2 cells), medium (4 by 2) and large (4 by 4). The
+Each sector has its own layout in three sizes: small (2 by 2 cells), medium (4 by 2) and large (4 by 4, and any widget as tall, so a narrow tall one shows its week too). The
 template is picked from the app's template id; anything else, such as a live app, gets the plain one (a figure, its
 label and the lines under it).
 
@@ -35,7 +35,7 @@ label and the lines under it).
 | Mood | Today's face and its word | Adds the week as tiles in each day's colour | Bigger face, the week, the streak |
 | Workout | The week's volume, days trained | Adds the last session and the week's bars | Taller bars |
 | Tracker | The figure and what it is | Adds a sparkline of the week | Taller sparkline |
-| Countdown | The days left, large, and the date | Adds a bar of the time gone | The same, larger |
+| Countdown | The days left, large, the date and a bar of the time gone | Adds the weeks and days in words | The same |
 | Checklist | How many are left, the next item | The next items | More of them |
 | Weather | The sky, the temperature, the place | Adds the chance of rain and the range | The same, larger |
 
@@ -45,7 +45,7 @@ label and the lines under it).
 - Nothing is clipped at any edge, and a text is never cut with "…": it takes the largest of Medra's sizes (28, 20, 16,
   14, 12) at which it fits, wraps to a second line where the template allows, and a shorter form takes its place
   ("14:05" for "Actualizado a las 14:05") before anything is cut. What still does not fit is left out whole, least
-  important first.
+  important first. A number stays on the line of its unit ("2000 ml", "4 días"), and a figure never loses its unit.
 - The padding matches the system's widget corner, so the content sits evenly inside the rounded shape.
 - Light and dark, from Medra's tones. Colour only where it means something: one data hue for an amount, the
   better-or-worse scale against a goal or for a mood. Never violet: no agent is at work in a widget.
