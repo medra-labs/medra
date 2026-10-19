@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
+import dev.medra.app.data.CardAnswer
 import dev.medra.app.data.AssistantEvent
 import dev.medra.app.ui.components.Aurora
 import androidx.compose.runtime.CompositionLocalProvider
@@ -116,7 +117,7 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
       viewModel.onScreen(false)
     }
   }
-  QuestionPermission(asking = turns.any { it.asking != null })
+  QuestionPermission(asking = turns.any { it.asking != null || it.exchanges.any { e -> e.pending } })
   val follow = remember { ThreadFollow() }
   // The conversation grows out of the home's bar: its box starts on the bar and its content, laid out at the screen's size,
   // comes into focus block by block from halfway (header, thread, bar) and leaves first when it folds back.
@@ -158,6 +159,7 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
             onSay = { if (viewModel.interact(i, it)) follow.on = true },
             onTap = { viewModel.tap(i, it) },
             onAnswer = { viewModel.answer(i, it) },
+            onCard = { id, answer -> viewModel.answerCard(i, id, answer) },
             onOffer = { id, make -> viewModel.decideOffer(i, id, make) },
             onRetry = viewModel::retry,
             onPress = { group, label, act -> viewModel.press(i, group, label, act) },
@@ -191,6 +193,8 @@ internal fun TurnView(
   onRetry: () -> Unit,
   /** A tap that may answer back, run as a choice of its label in its group (ui/render/Choices.kt). */
   onPress: (group: String, label: String, act: () -> Unit) -> Unit = { _, _, act -> act() },
+  /** The person answered a card of the turn (a question card or a plan): its id and the answer. */
+  onCard: (String, CardAnswer) -> Unit = { _, _ -> },
   modifier: Modifier = Modifier,
 ) {
   val motion = LocalMotion.current
@@ -205,6 +209,11 @@ internal fun TurnView(
     }
     // What the answer did on the way sits in one line above its words once it is done; while it works only the shimmering status line says so.
     StepsCompartment(progress.steps)
+    // The cards a tool put to the person (a question card, a plan) come in the order they were asked, before the answer's words.
+    turn.exchanges.forEach { exchange -> ExchangeCard(exchange, { onCard(exchange.id, it) }) }
+    // Asked to see each step, the builder's steps stay open under the plan while it works.
+    val eachStep = turn.working && showsEachStep(turn)
+    if (eachStep) OpenSteps(turn.steps.lastOrNull { it.children.isNotEmpty() }?.children.orEmpty())
     // The agent's words are plain text on the page. A screen sits between two stretches of them.
     if (turn.before.isNotEmpty()) SelectionContainer { WordsIn(turn.before, MaterialTheme.typography.bodyLarge, animate = arriving) }
     val choices = remember(turn.chosen, onPress) { Choices(turn.chosen, onPress) }
@@ -218,7 +227,7 @@ internal fun TurnView(
     val words = listOf(turn.before, turn.after).filter { it.isNotEmpty() }.joinToString("\n\n")
     if (!turn.working && words.isNotEmpty()) CopyButton(words, settings.copiedMillis, Modifier.offset(x = (-12).dp))
     FailureLine(turn.failure, turn.working, canRetry = turn.retry && canRetry, onRetry = onRetry)
-    val line = progress.line ?: if (progress.makingAnswer) stringResource(R.string.making_answer) else null
+    val line = (progress.line ?: if (progress.makingAnswer) stringResource(R.string.making_answer) else null)?.takeUnless { eachStep }
     if (line != null) WipeIn(true, null) { StatusText(line, working = true, style = MaterialTheme.typography.labelMedium) }
   }
 }

@@ -98,8 +98,10 @@ Turn = Callable[[list[Message], str], AsyncIterator[tuple[str, str]]]
 class Runs:
     """The conversations kept on this server and the runs going on in them, at most one per conversation."""
 
-    def __init__(self, folder: Path, error_text: str = "Something went wrong.", ping_seconds: float = 15.0) -> None:
+    def __init__(self, folder: Path, error_text: str = "Something went wrong.", ping_seconds: float = 15.0, approvals: Any = None) -> None:
         self.folder = folder
+        # Where a question a run puts in its log waits for the person's answer (harness/approvals.py, harness/asking.py).
+        self.approvals = approvals
         self.error_text = error_text
         self.ping_seconds = ping_seconds
         self._logs: dict[str, Log] = {}

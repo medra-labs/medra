@@ -19,6 +19,7 @@ Provisional. Each step should leave something that works on its own. Decisions a
    - Widgets on Medra's home and the phone's launcher; reminders as notifications.
    - In progress: the skill "making apps and widgets" and widget templates per sector done by hand.
    - The app maker, a sub-agent the general agent hands app work to (`make_app`, `change_app`). It writes the app on a scratch copy, checks it, renders it to pictures in light and dark at 360 dp and at each widget size, tries it with sample data through the bridge, and delivers it only once the checks pass and it has looked; its steps show nested in the conversation. Done.
+   - Making an app is two roles, each on its own model: a planner that reads what Medra knows, asks only what is the person's to decide (a question card, as Claude Code's AskUserQuestion) and shows a plan to approve when it asked or guessed something big, and the builder above, which builds the approved plan and never asks. Done.
    - After that: each app's data in its own store instead of a note, and agents inside apps.
 6. **Waking agents.** An agent can be woken in several ways.
    - In progress: crons and server events, with a log of every wake and its reason, and a "while you were away" block on the home.

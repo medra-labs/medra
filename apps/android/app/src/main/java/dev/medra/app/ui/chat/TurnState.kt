@@ -1,6 +1,10 @@
 package dev.medra.app.ui.chat
 
+import dev.medra.app.data.AskCard
+import dev.medra.app.data.AskCards
 import dev.medra.app.data.AssistantEvent
+import dev.medra.app.data.CardAnswer
+import dev.medra.app.data.PlanChoice
 import dev.medra.app.data.MedraApp
 import dev.medra.app.data.StoredApp
 import dev.medra.app.data.ChatCards
@@ -33,8 +37,13 @@ internal fun turnAfter(turn: ChatTurn, event: AssistantEvent): ChatTurn = when (
   is AssistantEvent.Delta -> turn.copy(text = turn.text + event.text)
   AssistantEvent.Retry -> turn.copy(text = "")
   is AssistantEvent.Status -> turn.copy(status = event.text, asking = null, steps = if (event.nested) stepsAfterNested(turn.steps, event.text) else stepsAfterStatus(turn.steps, event.text))
-  // The backend asks between two calls, so what ran before the question is over, and nothing runs while it waits.
-  is AssistantEvent.Ask -> turn.copy(asking = event, status = null, steps = stepsSettled(turn.steps))
+  // A card is asked by a tool while it runs (the planner inside make_app), so the step that runs it goes on.
+  is AssistantEvent.Ask -> if (event.card != null) {
+    turn.copy(exchanges = exchangesWith(turn.exchanges, Exchange(event.id, event.card)), status = null)
+  } else {
+    // The backend asks a permission between two calls, so what ran before the question is over, and nothing runs while it waits.
+    turn.copy(asking = event, status = null, steps = stepsSettled(turn.steps))
+  }
   is AssistantEvent.Offer -> turn.copy(offers = offersWith(turn.offers, chatOffer(event.offer)))
   is AssistantEvent.App -> turn.copy(apps = appsWith(turn.apps, ChatApp(event.app, event.changed, event.logged)))
   is AssistantEvent.Card -> turn.copy(cards = ChatCards.with(turn.cards, event.card))
@@ -42,7 +51,11 @@ internal fun turnAfter(turn: ChatTurn, event: AssistantEvent): ChatTurn = when (
   // The words come from the phone: the view model puts them in ([AssistantEvent.Failed.message] is the server's own).
   is AssistantEvent.Failed -> turn.settled(failed = true).copy(failure = event.message, retry = true)
   is AssistantEvent.Unavailable -> turn.settled(failed = true)
-  is AssistantEvent.Answered -> if (turn.asking?.id == event.id) turn.answeredWith(event.allow) else turn
+  is AssistantEvent.Answered -> when {
+    turn.asking?.id == event.id -> turn.answeredWith(event.allow)
+    turn.exchanges.any { it.id == event.id } -> turn.copy(exchanges = exchangesFromServer(turn.exchanges, event), status = null)
+    else -> turn
+  }
   AssistantEvent.Stopped -> turn.settled()
   // A message starts the next turn, and a decision on an offer finds its own turn: the log's business (ChatLog).
   is AssistantEvent.Message, is AssistantEvent.OfferMade, is AssistantEvent.OfferDeclined, is AssistantEvent.Chose, is AssistantEvent.Edited, is AssistantEvent.Title -> turn
@@ -101,10 +114,42 @@ data class TurnProgress(
 
 internal fun progressOf(turn: ChatTurn): TurnProgress {
   val allowed = turn.answered?.takeIf { it.allowed }?.title
-  val waiting = turn.working && turn.asking == null
+  val waiting = turn.working && turn.asking == null && turn.exchanges.none { it.pending }
   val proposalRunning = waiting && allowed != null && (turn.status == null || turn.status == allowed)
   val status = turn.status?.takeIf { waiting && !proposalRunning && it != allowed }
-  val making = waiting && !proposalRunning && status == null && turn.before.isEmpty() && turn.screen.piece == null && turn.after.isEmpty()
+  val making = waiting && !proposalRunning && status == null && turn.exchanges.isEmpty() && turn.before.isEmpty() && turn.screen.piece == null && turn.after.isEmpty()
   val steps = if (turn.working) emptyList() else finishedSteps(turn.steps).filterNot { it.label == allowed && it.state == StepState.Done }
   return TurnProgress(status, making, proposalRunning, steps)
 }
+
+/**
+ * A card a tool put to the person in a turn (services/src/medra/harness/asking.py): a question card or a plan, and what
+ * they answered. [unanswered] is a card whose wait ended with no answer (the time ran out, or the turn was stopped).
+ */
+data class Exchange(val id: String, val card: AskCard, val answer: CardAnswer? = null, val unanswered: Boolean = false) {
+  /** It waits for the person now. */
+  val pending: Boolean get() = answer == null && !unanswered
+}
+
+/** The cards after another is asked. The log may be read again, so a card already there is not added twice. */
+internal fun exchangesWith(exchanges: List<Exchange>, next: Exchange): List<Exchange> = if (exchanges.any { it.id == next.id }) exchanges else exchanges + next
+
+/** The cards once the person answered [id] on this phone. */
+internal fun exchangesAnswered(exchanges: List<Exchange>, id: String, answer: CardAnswer): List<Exchange> =
+  exchanges.map { if (it.id == id) it.copy(answer = answer, unanswered = false) else it }
+
+/** The cards once the server says how [event]'s card was answered: its answer, or none when the wait ran out. */
+internal fun exchangesFromServer(exchanges: List<Exchange>, event: AssistantEvent.Answered): List<Exchange> =
+  exchanges.map {
+    if (it.id != event.id) it
+    else {
+      val answer = if (event.allow) AskCards.answer(it.card, event.answer) else null
+      if (answer != null) it.copy(answer = answer, unanswered = false) else it.copy(unanswered = it.answer == null)
+    }
+  }
+
+/** The cards once the turn stops: one that still waited will not be answered now. */
+internal fun exchangesSettled(exchanges: List<Exchange>): List<Exchange> = exchanges.map { if (it.pending) it.copy(unanswered = true) else it }
+
+/** Whether the person asked to see each step of the build: the builder's steps then show open under the plan. */
+internal fun showsEachStep(turn: ChatTurn): Boolean = turn.exchanges.any { (it.answer as? CardAnswer.Plan)?.choice == PlanChoice.BuildSteps }
