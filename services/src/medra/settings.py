@@ -348,6 +348,10 @@ class Settings(Strict):
     app_maker_width_dp: int = Field(default=360, ge=200, description="The width the app is rendered at, in dp: Medra's narrowest phone.")
     app_maker_height_dp: int = Field(default=780, ge=300, description="The height of the screen it is rendered in, in dp. A longer screen is rendered whole.")
     app_maker_scale: float = Field(default=2.0, gt=0, le=4, description="Pixels per dp in the pictures.")
+    app_maker_theme_ignored: Literal["block", "warn", "off"] = Field(
+        default="warn",
+        description="What a part that looks the same in light and dark does: stops delivery, is pointed out to the maker, or is not checked. Jose (2026-10-19): an app dark on purpose is fine, so it only warns.",
+    )
     app_maker_widget_sizes: dict[str, list[int]] = Field(
         default_factory=lambda: {"small": [170, 170], "medium": [350, 170], "large": [350, 350]},
         description="The widget sizes it renders, width and height in dp: 2 by 2, 4 by 2 and 4 by 4 cells on a 360 dp phone.",

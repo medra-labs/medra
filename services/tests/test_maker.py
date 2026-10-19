@@ -360,7 +360,7 @@ async def test_a_look_that_found_a_fault_refuses_delivery_until_it_is_fixed(tmp_
             part = lambda t: {"title": "Parte", "faults": [], "calls": [], "measure": {"palette": palettes[t], "faint": []}}  # noqa: E731
             return [Render("screen", t, None, {"measure": {}, "parts": [part(t)]}) for t in ("light", "dark")], {"full_screen_part": False, "parts": 1}
 
-    cfg = settings(tmp_path)
+    cfg = settings(tmp_path).model_copy(update={"app_maker_theme_ignored": "block"})
     book = AppBook(cfg, today=date(2026, 10, 19))
     provider = Scripted(
         call("app_new", template="tracker", params={"what": "Frases"}, language="es"),
@@ -378,3 +378,25 @@ async def test_a_look_that_found_a_fault_refuses_delivery_until_it_is_fixed(tmp_
     told = [m["content"] for m in provider.calls[-1] if m["role"] == "tool"]
     assert "ignores the theme" in told[3] and told[4].startswith("not delivered: the last look found")
     assert told[8].startswith("Delivered") and job.app is not None
+
+
+@pytest.mark.anyio
+async def test_an_app_dark_on_purpose_is_only_pointed_out_by_default(tmp_path):
+    class Dark(StubRenderer):
+        async def screen(self, tree, state, context, tools, name):
+            part = lambda t: {"title": "Parte", "faults": [], "calls": [], "measure": {"palette": ["rgb(238, 238, 238) on rgb(17, 17, 17)"], "faint": []}}  # noqa: E731
+            return [Render("screen", t, None, {"measure": {}, "parts": [part(t)]}) for t in ("light", "dark")], {"full_screen_part": False, "parts": 1}
+
+    cfg = settings(tmp_path)
+    book = AppBook(cfg, today=date(2026, 10, 19))
+    provider = Scripted(
+        call("app_new", template="tracker", params={"what": "Frases"}, language="es"),
+        call("app_write", target="screen", content='root = Reply([p])\np = Sandbox("<p style=\\"color:#eee;background:#111\\">x</p>", "Parte", 120)'),
+        call("app_check"),
+        call("app_look"),
+        call("app_deliver"),
+        "Hecha.",
+    )
+    job = await run_job(cfg, book, lambda s, n: provider, library_reader(cfg), set(), "brief", "es", renderer=Dark())
+    told = [m["content"] for m in provider.calls[-1] if m["role"] == "tool"]
+    assert "does not stop delivery" in told[3] and told[4].startswith("Delivered") and job.app is not None

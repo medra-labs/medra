@@ -70,11 +70,11 @@ def said(render: Render) -> list[str]:
     return out
 
 
-def blocking(renders: list[Render]) -> list[str]:
-    """What the renders show that stops delivery: a part that looks the same in light and dark (it ignores the theme),
-    text in a part too faint to read, a part's script error, and a page that scrolls sideways. The rest is for the
-    maker to judge."""
-    out: list[str] = []
+def blocking(renders: list[Render], theme_blocks: bool = True) -> list[str]:
+    """What the renders show that stops delivery: text in a part too faint to read, a part's script error, a page that
+    scrolls sideways, and, when [theme_blocks], a part that looks the same in light and dark. The rest is for the maker
+    to judge."""
+    out: list[str] = [] + (ignored_theme(renders) if theme_blocks else [])
     for render in renders:
         r, m = render.report, render.report.get("measure") or {}
         if m.get("overflowX"):
@@ -83,6 +83,13 @@ def blocking(renders: list[Render]) -> list[str]:
             title = part.get("title") or "part"
             out += [f"part {title!r} ({render.theme}): {f}" for f in part.get("faults") or []]
             out += [f"part {title!r} ({render.theme}) has text too faint to read: {f}" for f in (part.get("measure") or {}).get("faint") or []]
+    return out
+
+
+def ignored_theme(renders: list[Render]) -> list[str]:
+    """Parts that look the same in light and dark. An app may be dark on purpose (a feed, a night reader), so whether this
+    stops delivery is a setting (app_maker_theme_ignored)."""
+    out: list[str] = []
     by_name: dict[str, dict[str, Render]] = {}
     for render in renders:
         by_name.setdefault(render.name, {})[render.theme] = render
@@ -171,9 +178,12 @@ def maker_tools(ws: Workspace, renderer: Renderer, settings: Settings, vision: b
             ws.renders.extend([render.path] if render.path else [])
             size = f"{m.get('width')}x{m.get('height')} dp" if m else ""
             lines.append(f"- {render.name} ({render.theme}) {size}: " + ("; ".join(issues) if issues else "nothing past an edge, nothing clipped, no script errors"))
-        ws.look_faults = blocking(renders)
+        rule = settings.app_maker_theme_ignored
+        ws.look_faults = blocking(renders, theme_blocks=rule == "block")
         if ws.look_faults:
             lines.append("These stop delivery until they are fixed:\n- " + "\n- ".join(ws.look_faults[:12]))
+        if rule == "warn" and (theme := ignored_theme(renders)):
+            lines.append("Worth a look, it does not stop delivery (fine if the app is meant to look the same in both):\n- " + "\n- ".join(theme[:6]))
         lines.append(f"{problems} things to look at." if problems else "Nothing to fix was measured; still judge the pictures against the guide.")
         text = "\n".join(lines)
         if vision:
