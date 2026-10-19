@@ -53,7 +53,9 @@ fun FadingText(
     maxLines = 1,
     softWrap = false,
     overflow = TextOverflow.Clip,
-    onTextLayout = { cut = it.hasVisualOverflow },
+    // Runs past only when the words are wider than the room; a glyph's few pixels of overhang do not count, or a short
+    // centred name would be pushed to the start.
+    onTextLayout = { cut = it.multiParagraph.intrinsics.maxIntrinsicWidth > it.size.width + 1f },
     modifier = modifier.fillMaxWidth().fadingEnd(cut),
   )
 }
