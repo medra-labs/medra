@@ -255,7 +255,9 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
     HomeViewModel(
       PackageManagerApps(app), store = JsonHomeStore(app), minis = { appsClient.list()?.also { AppLocal.reconcile(app, it) } }, widgets = MedraWidgetHost, recovered = Connection.shared().recovered,
       agents = { agentsClient.list() }, conversations = { conversations.all() }, appChanges = AppChanges.changes,
-      away = { routinesClient.away() },
+      // A routine's run that is still going is watched like one the phone started, so a question it asks becomes the same
+      // notification (questions/QuestionWatch.kt).
+      away = { routinesClient.away()?.also { wakes -> wakes.filter { it.outcome == "running" || it.waiting }.forEach { dev.medra.app.questions.QuestionWatch.watch(it.conversation, it.agent, 0) } } },
     )
   }
   val state by homeModel.uiState.collectAsStateWithLifecycle()

@@ -46,6 +46,8 @@ class AwayBlockUiTest {
   private var logs = 0
 
   private fun show(away: List<Wake>) {
+    // The avatars breathe for as long as they are drawn, so the clock moves only when the test says so.
+    rule.mainClock.autoAdvance = false
     rule.setContent {
       MaterialTheme {
         Box(Modifier.size(360.dp, 240.dp)) {
@@ -56,6 +58,7 @@ class AwayBlockUiTest {
         }
       }
     }
+    rule.mainClock.advanceTimeBy(1_000)
   }
 
   @Test
@@ -64,8 +67,10 @@ class AwayBlockUiTest {
     rule.onNodeWithText("While you were away").assertExists()
     rule.onNodeWithText("Waiting for your permission: Saving to a note").assertExists()
     rule.onNodeWithText("Llevas 1,5 litros: vas bien.").performClick()
+    rule.mainClock.advanceTimeBy(500)
     assertEquals(listOf("k2"), opened.map { it.id })
     rule.onNodeWithText("While you were away").performClick()
+    rule.mainClock.advanceTimeBy(500)
     assertEquals(1, logs)
   }
 

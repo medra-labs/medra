@@ -221,7 +221,9 @@ internal fun RoutineEditor(initial: RoutineDraft, refused: String?, onSave: susp
     when (draft.whenKind) {
       WhenKind.Day, WhenKind.Weekdays -> TrayField(stringResource(R.string.routine_at), draft.at, "routine-at", number = true) { draft = draft.copy(at = it) }
       WhenKind.Hours -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TrayField(stringResource(R.string.routine_every), draft.every.toString(), "routine-every", number = true) { draft = draft.copy(every = it.trim().toIntOrNull() ?: 0) }
+        // The text is kept as typed, so clearing the field leaves it empty rather than a 0 to type after.
+        var every by remember(initial) { mutableStateOf(draft.every.toString()) }
+        TrayField(stringResource(R.string.routine_every), every, "routine-every", number = true) { every = it; draft = draft.copy(every = it.trim().toIntOrNull() ?: 0) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           TrayField(stringResource(R.string.routine_from), draft.start, "routine-start", Modifier.weight(1f), number = true) { draft = draft.copy(start = it) }
           TrayField(stringResource(R.string.routine_to), draft.end, "routine-end", Modifier.weight(1f), number = true) { draft = draft.copy(end = it) }

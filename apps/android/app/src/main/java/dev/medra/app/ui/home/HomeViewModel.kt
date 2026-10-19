@@ -114,6 +114,7 @@ class HomeViewModel(
         val next = if (saved == null) firstRun(now, settings) else reconcile(saved.fitGrid(settings.appColumns, settings.pageRows), now, miniList, alive, settings.placeNewMedraApps)
         installed = now
         update(next, save = next != saved)
+        offerAway()
         refreshMinis()
       } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
@@ -158,13 +159,16 @@ class HomeViewModel(
         val list = withContext(io) { runCatching { source() }.getOrNull() } ?: return@launch
         val cards = awayCards(list, settings.awayCount)
         feedState.value = feedState.value.copy(away = cards)
-        // A home made before this block existed is given it the first time a routine has done something.
-        if (cards.isNotEmpty()) {
-          val span = settings.blockSize[BlockKind.Away]
-          change { offerBlock(BlockKind.Away, (span?.columns ?: columns) to (span?.rows ?: 1)) }
-        }
+        offerAway()
       }
     }
+  }
+
+  /** A home made before the "while you were away" block existed is given it the first time a routine has done something. */
+  private fun offerAway() {
+    if (feedState.value.away.isEmpty()) return
+    val span = settings.blockSize[BlockKind.Away]
+    change { offerBlock(BlockKind.Away, (span?.columns ?: columns) to (span?.rows ?: 1)) }
   }
 
   private fun update(next: HomeLayout, save: Boolean = true) {
