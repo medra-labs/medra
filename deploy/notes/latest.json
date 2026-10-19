@@ -1,10 +1,9 @@
 {
-  "title": "Elige el modelo de cada parte de Medra",
+  "title": "Tu perfil y agentes con cara nueva",
   "items": [
-    {"icon": "cpu", "text": "En Ajustes de Medra, «Modelos»: elige qué modelo usa cada agente, las rutinas, el planificador y el constructor de apps, o el que pone los títulos."},
-    {"icon": "life-buoy", "text": "Si un modelo tarda o falla, Medra reintenta o responde con el siguiente de la lista, y te lo dice en una línea."},
-    {"icon": "feather", "text": "Las instrucciones de los agentes son más libres: unas guías ligeras en vez de reglas."},
-    {"icon": "wrench", "text": "Si una app no llega a construirse, te dice por qué y puedes volver a intentarlo. Los papeles de los agentes salen en español."}
+    {"icon": "user", "text": "«Tu perfil», en Ajustes de Medra: cómo te llamas, cómo quieres que te hablen y cómo te gustan las respuestas. Todos tus agentes lo tienen en cuenta."},
+    {"icon": "eye", "text": "Al final del perfil ves el texto exacto que leen tus agentes."},
+    {"icon": "smile", "text": "Los agentes están hechos del logo de Medra: una cabeza morada y lo que lleva puesto cada uno."}
   ],
-  "images": ["models.jpg", "models-chosen.jpg"]
+  "images": ["profile.jpg", "avatars.jpg"]
 }
