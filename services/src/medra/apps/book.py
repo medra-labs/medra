@@ -509,6 +509,10 @@ class AppBook:
             screen = snap["screen"]
             widget = snap.get("widget") or widget
             summary = {}  # the agent's screen carries its own figures
+        if app.screen:
+            # A screen the agent wrote for this app is the app: it wins over what the live source last made, or a change
+            # the person asked for would not show until the next refresh replaced it.
+            screen = fill(app.screen, **parts)
         every = self.every(app)
         return {
             **self._row(app),

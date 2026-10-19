@@ -453,3 +453,19 @@ def test_the_general_agent_is_told_to_use_weather_and_live_and_never_say_it_cann
     text = load_agents()["general"].instructions
     assert "use weather" in text and "use live" in text and "never answer that you cannot make one" in text
     assert json.loads(json.dumps(load_agents()["general"].tools)).count("app_make") == 1
+
+
+@pytest.mark.anyio
+async def test_a_screen_the_agent_wrote_for_a_live_app_is_what_shows(tmp_path):
+    provider = Scripted(SCREEN, OTHER)
+    _, book, live, clock = live_apps(tmp_path, provider)
+    made = book.create("live", {"what": "Filo", "instruction": "ideas de filosofía"}, lang="es")
+    first = await live.get(made["id"])
+    assert "3 entrenos" in first["program"]
+    own = 'root = Reply([t])\nt = TextContent("Tarjetas a pantalla completa")'
+    book.set_screen(made["id"], own)
+    shown = await live.get(made["id"])
+    assert "Tarjetas a pantalla completa" in shown["program"] and "3 entrenos" not in shown["program"]
+    clock.now = NOW + timedelta(hours=5)
+    later = await live.get(made["id"])
+    assert "Tarjetas a pantalla completa" in later["program"] and len(provider.calls) == 1  # its source is not asked again
