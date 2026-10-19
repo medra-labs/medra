@@ -16,6 +16,8 @@ from medra.apps.book import AppBook
 from medra.apps.live import LiveApps, run_live_schedule
 from medra.apps.template import AppError as AppsError
 from medra.check import library_check
+from medra.connectors import Connectors
+from medra.connectors_api import add_connector_routes
 from medra.harness.agents import AgentBook, AgentError, load_templates
 from medra.harness.approvals import Approvals
 from medra.harness.manifest import NETWORK, AgentState, Permission, decide, decide_call, effect_of, network_tool
@@ -162,6 +164,8 @@ def create_app(
     if tools is None:
         tools = build_tools(settings, apps, signals, provider_of=provider_of, notices=notices, pusher=pusher, conversation_exists=conversation_exists)
     book = AgentBook(settings, tools=tools)
+    # Outside services that bring tools over MCP: they join the same registry once they connect (medra/connectors.py).
+    connectors = Connectors(settings, tools)
     finder = finder or (ImageFinder(settings) if settings.image_find_enabled else None)
     # Every conversation gets a title in the background from its first message (harness/titles.py).
     titles = Titles(settings, runs, lambda model: provider_of(settings, settings.models[model].provider))
@@ -247,17 +251,20 @@ def create_app(
             tasks.append(asyncio.create_task(run_live_schedule(settings, live)))
         if settings.wake_enabled:
             tasks.append(asyncio.create_task(waker.run()))
+        await connectors.start()
         try:
             yield
         finally:
             for task in tasks:
                 task.cancel()
+            await connectors.stop()
 
     app = FastAPI(title="Medra", lifespan=lifespan)
     app.state.runs = runs
     app.state.titles = titles
     app.state.notices = notices
     app.state.pusher = pusher
+    app.state.connectors = connectors
 
     async def authorize(request: Request) -> None:
         """A paired device's token, or the admin token, lets a request in. Only a development server is open."""
@@ -290,6 +297,7 @@ def create_app(
 
     add_wake_routes(app, waker, routines, book, authorize)
     add_notify_routes(app, notices, book, routines, waker, authorize)
+    add_connector_routes(app, connectors, book, authorize)
 
     @app.get("/health")
     async def health() -> dict[str, bool]:

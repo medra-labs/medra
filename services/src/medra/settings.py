@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Literal
 
 from dotenv import dotenv_values
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from medra.harness.manifest import Autonomy, Permission
 
@@ -35,6 +35,43 @@ class ModelRef(Strict):
     model: str
     temperature: float | None = None
     vision: bool = Field(default=False, description="Whether this model can look at pictures. An agent that renders what it made (the app maker) shows it the pictures only when it can; otherwise it reads a description of them.")
+
+
+class Connector(Strict):
+    """An outside service that brings tools over MCP (a calendar, Home Assistant), as the person sets it up on the server.
+
+    Values in `env` and `headers` may name a secret as `${NAME}`: it is read from the environment or from `.env` when the
+    connector starts, and never shown to the model, to the phone or in the log. What the phone changes (whether it is on,
+    which agents may use it) is kept apart in `connectors_dir`, over these defaults."""
+
+    name: str = Field(pattern=r"^[a-z][a-z0-9_]{0,23}$", description="Short and unique: its tools are named `<name>__<tool>`.")
+    title: str | None = Field(default=None, description="The name the person sees, such as \"Google Calendar\". Unset, the name.")
+    kind: str = Field(default="other", description="What it is, for the phone's short guide to connecting it: google_calendar, home_assistant or other.")
+    transport: Literal["stdio", "http"]
+    command: str | None = Field(default=None, description="For stdio: the program that runs the MCP server.")
+    args: list[str] = Field(default_factory=list)
+    cwd: Path | None = None
+    url: str | None = Field(default=None, description="For http: the MCP endpoint (Streamable HTTP).")
+    env: dict[str, str] = Field(default_factory=dict, description="Variables for a stdio server. A value may be `${NAME}`, a secret.")
+    headers: dict[str, str] = Field(default_factory=dict, description="Headers for an http server, such as `Authorization = \"Bearer ${HA_TOKEN}\"`.")
+    enabled: bool = True
+    agents: list[str] = Field(default_factory=lambda: ["general"], description="The agents that may use its tools, each under its own permissions.")
+    effects: dict[str, Literal["read", "write"]] = Field(
+        default_factory=dict,
+        description="What a tool does, by its name on the server, over what Medra infers. Only a tool that says it only reads counts as read; set one here to trust it or to be stricter.",
+    )
+    call_timeout_seconds: float | None = Field(default=None, gt=0, description="How long one call may take, over connector_call_timeout_seconds.")
+
+    @model_validator(mode="after")
+    def _reachable(self) -> "Connector":
+        if self.transport == "stdio" and not self.command:
+            raise ValueError(f"the connector {self.name} runs over stdio and needs a command")
+        if self.transport == "http" and not self.url:
+            raise ValueError(f"the connector {self.name} runs over http and needs a url")
+        return self
+
+    def shown_name(self) -> str:
+        return self.title or self.name
 
 
 class AppWords(Strict):
@@ -147,6 +184,10 @@ class PromptTexts(Strict):
         },
         description="Why a notification was held, by reason, as the model is told.",
     )
+    connectors: str = "Some of your tools come from services the person connected: {services}. They work like your other tools; use them when they help."
+    connector_error: str = "{connector} answered with an error: {error}"
+    connector_timeout: str = "{connector} did not answer within {seconds} seconds, so the call did not finish. Say so; do not assume it was done."
+    connector_unreachable: str = "{connector} cannot be reached right now. Say so; do not assume it was done."
     tool_failed: str = "{name} failed ({error}). Tell the person it did not work, and answer without it."
     server_error: str = "Something went wrong on the server. Try again in a moment."
     screen_marker: str = "[a screen was shown here]"
@@ -297,6 +338,21 @@ class Settings(Strict):
         description="An admin token. When set (or when the variable named by auth_token_env is), it is let in as `Authorization: Bearer <token>` besides the paired devices, and the server is never open.",
     )
     auth_token_env: str = Field(default="MEDRA_AUTH_TOKEN", description="The variable that holds the admin token, read from the environment or from `.env`, so it need not live in medra.toml.")
+    connectors: list[Connector] = Field(default_factory=list, description="Outside services that bring tools over MCP. See docs/SELF-HOSTING.md, \"Connectors\".")
+    connectors_dir: Path = Field(default=ROOT / "data" / "connectors", description="What the person changed about each connector from the phone, and each stdio server's own log.")
+    connector_start_timeout_seconds: float = Field(default=30.0, gt=0, description="How long a connector may take to start and list its tools before it counts as failed.")
+    connector_call_timeout_seconds: float = Field(default=60.0, gt=0, description="How long one call to a connector's tool may take.")
+    connector_ping_seconds: float = Field(default=60.0, gt=0, description="How often a connected connector is asked for its tools again, so one that went away shows as failed and is started again, and one that changed its tools has them changed.")
+    connector_retry_seconds: float = Field(default=15.0, gt=0, description="How long a connector that failed waits before it is tried again. The wait doubles each time.")
+    connector_retry_max_seconds: float = Field(default=600.0, gt=0, description="The longest wait between two tries of a connector that keeps failing.")
+    connector_titles: dict[str, str] = Field(
+        default_factory=lambda: {"en": "Using {connector}", "es": "Usando {connector}"},
+        description="What the status line says for a connector's tool that has no title of its own, by language.",
+    )
+    connector_question: dict[str, str] = Field(
+        default_factory=lambda: {"en": "{connector}: {tool}", "es": "{connector}: {tool}"},
+        description="The title of the question when a connector's tool asks first, by language. {tool} is the tool's title, or its name in words.",
+    )
     public_url: str | None = Field(default=None, description="The address phones reach this server at, put in the pairing QR. Unset, `medra.pair` needs --url.")
     devices_file: Path = Field(default=ROOT / "data" / "devices.json", description="The paired devices, with a SHA-256 of each token (never the token).")
     pairing_file: Path = Field(default=ROOT / "data" / "pairing.json", description="The one pairing code waiting to be used, as a SHA-256.")
