@@ -46,6 +46,7 @@ class Instance(BaseModel):
     created: date
     note: str = ""  # a live app keeps no note
     screen: str | None = None  # a screen the agent wrote for this app instead of the template's, with the same placeholders
+    widget_screen: str | None = None  # likewise for its widget
     tools: list[str] = Field(default_factory=list)  # the tools its parts declare beyond its own data
     grants: list[Grant] = Field(default_factory=list)  # the person's answers, per tool
 
@@ -268,7 +269,7 @@ class AppBook:
             "lang": app.lang,
             "inputs": [{**i.model_dump(exclude_none=True), "label": template.input_label(i.name, app.lang)} for i in template.inputs],
             "program": fill(shown_screen, **parts),
-            "widget_program": fill(programs.widget, **parts) if app.widget else None,
+            "widget_program": fill(self._shown(app, programs.widget, widget=True), **parts) if app.widget else None,
             "data": {"entries": [{k: v.isoformat() if isinstance(v, date) else v for k, v in e.items()} for e in shown], "ignored_lines": ignored, "summary": summary},
             "reminder": reminder_of(template, app, ctx),
             "words": ctx.words,
@@ -352,11 +353,11 @@ class AppBook:
         }
 
     @staticmethod
-    def _shown(app: Instance, made: str) -> str:
+    def _shown(app: Instance, made: str, widget: bool = False) -> str:
         """The one rule for which screen an app shows, for every kind of app: the screen the agent wrote for it, when it
         has one, wins over what its template or its live source made ([made]). Every way of reading an app goes through
-        here, so a new kind cannot forget it."""
-        return app.screen or made
+        here, so a new kind cannot forget it. [widget] asks the same of its widget."""
+        return (app.widget_screen if widget else app.screen) or made
 
     def set_screen(self, app_id: str, screen: str | None, tools: list[str] | None = None) -> dict[str, Any]:
         """Gives an app a screen of its own, written for this person, or takes it back to the template's (None). It reads
@@ -373,6 +374,22 @@ class AppBook:
         if screen and not shows(shown["program"], screen):
             self._save(previous)
             raise AppError("the new screen was saved but the app does not show it; nothing was changed. Say so to the person instead of saying it is done")
+        return shown
+
+    def set_widget(self, app_id: str, program: str | None) -> dict[str, Any]:
+        """Gives an app's widget a program of its own, or takes it back to the template's (None), and turns the widget on
+        when it gets one. Like set_screen, it reads the app back and refuses the change unless the widget shows it."""
+        app = self._instance(app_id)
+        previous = app
+        self._save(app.model_copy(update={"widget_screen": program, "widget": True if program else app.widget}))
+        try:
+            shown = self.get(app_id)
+        except AppError:
+            self._save(previous)
+            raise
+        if program and not shows(shown.get("widget_program") or "", program):
+            self._save(previous)
+            raise AppError("the new widget was saved but the app does not show it; nothing was changed")
         return shown
 
     def set_reminder(self, app_id: str, given: dict[str, Any]) -> dict[str, Any]:
@@ -527,6 +544,8 @@ class AppBook:
             summary = {}  # the agent's screen carries its own figures
         if app.screen:  # the live source's screen is already filled; the agent's is filled here
             screen = fill(self._shown(app, screen), **parts)
+        if app.widget_screen:
+            widget = fill(self._shown(app, widget, widget=True), **parts)
         every = self.every(app)
         return {
             **self._row(app),

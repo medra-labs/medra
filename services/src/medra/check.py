@@ -25,20 +25,39 @@ def faults_in(verdict: dict, sandbox_limit: int = 120_000, max_domains: int = 8)
     return found
 
 
-def library_check(settings: Settings, run: Callable[..., subprocess.CompletedProcess] = subprocess.run) -> Callable[[str], list[str]] | None:
+Reader = Callable[[str], dict | None]
+
+
+def library_reader(settings: Settings, run: Callable[..., subprocess.CompletedProcess] = subprocess.run) -> Reader | None:
+    """The reader itself: a program's whole verdict (errors, unresolved names, its free-form parts, the tree it read and
+    its $variables), or None when the reader could not answer. None when there is no reader to run."""
     node = shutil.which("node")
     script = settings.check_script
     if not settings.check_enabled or not node or not script.exists():
+        return None
+
+    def read(program: str) -> dict | None:
+        try:
+            done = run([node, str(script)], input=program, capture_output=True, text=True, timeout=settings.check_timeout_seconds)
+            verdict = json.loads(done.stdout)
+        except (subprocess.SubprocessError, json.JSONDecodeError, OSError):
+            return None
+        return verdict if isinstance(verdict, dict) else None
+
+    return read
+
+
+def library_check(settings: Settings, run: Callable[..., subprocess.CompletedProcess] = subprocess.run) -> Callable[[str], list[str]] | None:
+    read = library_reader(settings, run)
+    if read is None:
         return None
 
     def check(text: str) -> list[str]:
         block = FENCE.search(text)
         if not block:
             return []
-        try:
-            done = run([node, str(script)], input=block.group(1), capture_output=True, text=True, timeout=settings.check_timeout_seconds)
-            return faults_in(json.loads(done.stdout), settings.sandbox_max_chars, settings.sandbox_max_domains)
-        except (subprocess.SubprocessError, json.JSONDecodeError, OSError):
-            return []  # a reader that cannot answer never blocks an answer
+        verdict = read(block.group(1))
+        # a reader that cannot answer never blocks an answer
+        return faults_in(verdict, settings.sandbox_max_chars, settings.sandbox_max_domains) if verdict is not None else []
 
     return check

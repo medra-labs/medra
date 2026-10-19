@@ -6723,7 +6723,7 @@ async function getCIInfo(runtime) {
 		isCI: false
 	};
 	try {
-		const ciInfo = await import("./ci-info-C-GZmOQC.js").then((m) => /* @__PURE__ */ __toESM(m.default, 1));
+		const ciInfo = await import("./ci-info-DkGnT2Z7.js").then((m) => /* @__PURE__ */ __toESM(m.default, 1));
 		return {
 			id: ciInfo.id,
 			isCI: ciInfo.isCI
@@ -9335,7 +9335,7 @@ function createParser(schema, rootName) {
 	} };
 }
 //#endregion
-//#region ../contract/src/icon.ts
+//#region ../../../../../packages/contract/src/icon.ts
 const Icon = _enum([
 	"cloud-rain",
 	"calendar-clock",
@@ -9390,7 +9390,7 @@ const Icon = _enum([
 	"glass-water"
 ]);
 //#endregion
-//#region ../contract/src/pieces.ts
+//#region ../../../../../packages/contract/src/pieces.ts
 const Tone = _enum([
 	"neutral",
 	"ok",
@@ -9864,7 +9864,7 @@ const Page = object({
 	blocks: array$1(Piece)
 });
 //#endregion
-//#region ../contract/src/scenario.ts
+//#region ../../../../../packages/contract/src/scenario.ts
 const Step = object({
 	time: string().regex(/^\d{2}:\d{2}$/),
 	caption: string().min(1),
@@ -10075,7 +10075,9 @@ console.log(JSON.stringify({
 		message: e.message
 	})),
 	unresolved: meta.unresolved,
-	sandboxes
+	sandboxes,
+	tree: parsed.root ?? null,
+	state: parsed.stateDeclarations ?? {}
 }));
 //#endregion
 export {};
