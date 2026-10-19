@@ -45,8 +45,8 @@
     <string name="offer_writes">Escribe en %1$s</string>
     <string name="offer_stays">Se queda aquí</string>
     <string name="offer_reaches_out">Sale a internet</string>
-    <string name="offer_runs_backend">Tu PC</string>
-    <string name="offer_runs_phone">Tu móvil</string>
+    <string name="offer_runs_backend">En tu Medra</string>
+    <string name="offer_runs_phone">En tu móvil</string>
     <string name="source_notes">tus notas</string>
     <string name="source_weather">el tiempo</string>
     <string name="source_web">la web</string>
