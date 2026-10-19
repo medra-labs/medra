@@ -70,7 +70,7 @@ sealed interface HomeItem {
 
 /** Medra's own pieces that can sit on the home like a widget. */
 @Serializable
-enum class BlockKind { Greeting, Ask, DayCard, Agents, Recent, MedraApps }
+enum class BlockKind { Greeting, Ask, DayCard, Agents, Recent, MedraApps, Away }
 
 /** An item at its place on a page: its top left cell ([row], [col]) and how many cells it takes across and down. */
 @Serializable
@@ -123,7 +123,9 @@ data class HomeLook(
  * cells stay empty. [known] is every app the home has already seen, so one the person took off the home does not come back
  * by itself, while one installed later is new and does. [knownMinis] does the same for the apps agents make, by their id:
  * null until the home first read the server's list (every app there then counts as seen, so nothing already made fills the
- * home at once), and from then on one not in it is new. [version] says which shape of the file this is (see [migrate]).
+ * home at once), and from then on one not in it is new. [offeredBlocks] are Medra's blocks this home has already been given:
+ * a block that came after the home was made goes on it once, the first time it has something to show ([offerBlock]), and
+ * one the person took off stays off. [version] says which shape of the file this is (see [migrate]).
  */
 @Serializable
 data class HomeLayout(
@@ -135,6 +137,7 @@ data class HomeLayout(
   val rows: Int = 6,
   val look: HomeLook = HomeLook(),
   val knownMinis: Set<String>? = null,
+  val offeredBlocks: Set<BlockKind> = emptySet(),
 )
 
 const val LAYOUT_VERSION = 2
@@ -440,7 +443,8 @@ private fun HomeLayout.withFirstPage(settings: HomeSettings): HomeLayout {
     val h = b.height.coerceIn(1, rows)
     if (fits(page, b.row, b.col, w, h)) page = HomePage(page.items + Placed(HomeItem.Block(b.kind), b.row, b.col, w, h))
   }
-  return if (page.items.isEmpty()) this else copy(pages = listOf(page) + pages)
+  val offered = offeredBlocks + settings.firstPage.map { it.kind }
+  return if (page.items.isEmpty()) copy(offeredBlocks = offered) else copy(pages = listOf(page) + pages, offeredBlocks = offered)
 }
 
 /** The layout of the first version, kept to read a file it wrote: pages in order, Today in front and not among them. */
@@ -531,6 +535,18 @@ fun HomeLayout.addWidget(widget: HomeItem.Widget, page: Int = 0): HomeLayout = p
 
 /** Puts one of Medra's blocks on the home at [size], unless it is there already. */
 fun HomeLayout.addBlock(kind: BlockKind, size: Pair<Int, Int>, page: Int = 0): HomeLayout = if (kind in blocks()) this else place(HomeItem.Block(kind), size.first, size.second, from = page)
+
+/**
+ * Gives the home a block it has not been given yet (one Medra added after the home was made, such as "while you were
+ * away"), at the first free place from the first page on. Once given it is never given again, so a block the person took
+ * off stays off.
+ */
+fun HomeLayout.offerBlock(kind: BlockKind, size: Pair<Int, Int>): HomeLayout =
+  when {
+    kind in offeredBlocks -> this
+    kind in blocks() -> copy(offeredBlocks = offeredBlocks + kind)
+    else -> place(HomeItem.Block(kind), size.first, size.second, from = 0).let { it.copy(offeredBlocks = it.offeredBlocks + kind) }
+  }
 
 /** Puts an app in the dock, if it has room. The dock holds installed apps only, by package name. */
 fun HomeLayout.toDock(id: String, dockSize: Int): HomeLayout {

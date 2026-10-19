@@ -112,6 +112,27 @@ class PromptTexts(Strict):
         "do not offer it another way, and do not point to anything below your answer: there is nothing there."
     )
     tool_bad_arguments: str = "The arguments for {name} were not valid: {error}. Call it again with valid ones."
+    tool_broken_arguments: str = (
+        "Your call to {name} did not run: its arguments could not be read, because {error}. "
+        "Call it again with the arguments as one plain JSON object, with nothing around it."
+    )
+    wake: str = (
+        "{prompt}\n\n"
+        "(This turn is your routine \"{name}\", woken {why} at {time}. Nobody wrote this message: the person is not in this "
+        "conversation now. What you answer is shown on their home as a short card, so lead with what you did or found. A tool that "
+        "needs their permission waits until they answer.)"
+    )
+    wake_by_time: str = "on its schedule, for {slot}"
+    wake_by_hand: str = "by hand"
+    wake_by_event: dict[str, str] = Field(
+        default_factory=lambda: {
+            "note_written": "because the note {note} was written",
+            "app_entry": "because an entry was added in the app {app}",
+            "conversation_ended": "because a conversation with {agent} ended",
+            "live_app_refreshed": "because the live app {app} was refreshed",
+        },
+        description="Why a routine woke, by event kind, as the model is told. Its {fields} are the event's detail.",
+    )
     tool_failed: str = "{name} failed ({error}). Tell the person it did not work, and answer without it."
     server_error: str = "Something went wrong on the server. Try again in a moment."
     screen_marker: str = "[a screen was shown here]"
@@ -243,6 +264,25 @@ class Settings(Strict):
     proactive_refresh_seconds: float = Field(default=60.0, ge=0, description="The least time between two forced refreshes (POST /proactive/refresh). 0 means no limit.")
     proactive_schedule: bool = Field(default=False, description="Whether the server prepares the card by itself every day. Off by default because it spends model calls.")
     proactive_time: str = Field(default="07:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="The local time of day the scheduler prepares the card, as HH:MM.")
+    wake_enabled: bool = Field(default=True, description="Whether routines wake agents: on their schedule and on events on the server. Off, nothing wakes by itself; a routine can still be woken by hand.")
+    wake_dir: Path = Field(default=ROOT / "data" / "wakes", description="Where the scheduler keeps the last slot each routine ran for, and the log of every wake.")
+    wake_tick_seconds: float = Field(default=30.0, gt=0, description="How often the scheduler looks for routines that are due.")
+    wake_timezone: str | None = Field(default=None, description="The time zone schedules and quiet hours are read in, such as Europe/Madrid. Unset, the server's own.")
+    wake_max_per_day: int = Field(default=12, ge=0, description="How many times a day one agent may be woken, by schedule and events together. 0 means no limit. Waking by hand is not counted against it.")
+    wake_max_per_day_by_agent: dict[str, int] = Field(default_factory=dict, description="The same cap for one agent by its id, over wake_max_per_day.")
+    wake_quiet_hours: str | None = Field(
+        default="23:00-07:00",
+        pattern=r"^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$",
+        description="When no agent is woken, as HH:MM-HH:MM (it may cross midnight). A schedule that falls in them runs once when they end; an event in them wakes nobody. Unset, there are none.",
+    )
+    wake_catch_up_hours: float = Field(default=12.0, ge=0, description="A slot missed while the server was down (or in quiet hours) runs once when it is back, if it is at most this old. An older one is logged as missed and skipped.")
+    wake_event_cooldown_seconds: float = Field(default=60.0, ge=0, description="After an event woke a routine, how long more events leave it asleep, so a burst of entries wakes it once.")
+    wake_log_keep: int = Field(default=2000, ge=10, description="How many wakes the log keeps. The oldest go first.")
+    wake_away_hours: float = Field(default=24.0, gt=0, description="How far back the home's 'while you were away' block looks for what routines did.")
+    wake_away_max: int = Field(default=6, ge=1, description="How many results the home's block may show.")
+    routines_max_per_agent: int = Field(default=20, ge=0, description="How many routines one agent may have. 0 means no limit.")
+    routine_prompt_max_chars: int = Field(default=4000, ge=1, description="The longest prompt a routine may have.")
+    routine_max_events: int = Field(default=8, ge=1, description="How many events one routine may listen to.")
     apps_enabled: bool = Field(default=True, description="Whether apps and widgets exist: the endpoints and the tools that offer and make them.")
     app_templates_dir: Path = Field(default=ROOT / "services" / "apps", description="The templates an app is made from, one JSON file each.")
     apps_dir: Path = Field(default=ROOT / "data" / "apps", description="Where the person's apps are kept, one JSON file each, plus `declined.json`.")

@@ -1,5 +1,6 @@
 package dev.medra.app.ui.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,6 +31,12 @@ import dev.medra.app.R
 import dev.medra.app.data.Agent
 import dev.medra.app.data.AppEntry
 import dev.medra.app.data.Conversation
+import dev.medra.app.data.Wake
+import dev.medra.app.ui.agents.outcomeText
+import dev.medra.app.ui.agents.whenText
+import dev.medra.app.ui.render.Meta
+import dev.medra.app.ui.render.toneColor
+import dev.medra.app.contract.Tone
 import dev.medra.app.ui.components.AskTray
 import dev.medra.app.ui.components.FadingText
 import dev.medra.app.ui.motion.askBarOrigin
@@ -50,6 +57,10 @@ class BlockActions(
   val onConversations: () -> Unit = {},
   val onConversation: (String) -> Unit = {},
   val onOpen: (AppEntry) -> Unit = {},
+  /** A routine's result on the "while you were away" block: its conversation opens. */
+  val onWake: (Wake) -> Unit = {},
+  /** The header of that block: the log of every wake. */
+  val onWakeLog: () -> Unit = {},
 )
 
 /** The name a block goes by, in the Add sheet and for TalkBack. */
@@ -60,6 +71,7 @@ internal fun blockName(kind: BlockKind): Int = when (kind) {
   BlockKind.Agents -> R.string.block_agents
   BlockKind.Recent -> R.string.block_recent
   BlockKind.MedraApps -> R.string.block_medra_apps
+  BlockKind.Away -> R.string.block_away
 }
 
 internal fun blockIcon(kind: BlockKind): String = when (kind) {
@@ -69,6 +81,7 @@ internal fun blockIcon(kind: BlockKind): String = when (kind) {
   BlockKind.Agents -> "users"
   BlockKind.Recent -> "messages-square"
   BlockKind.MedraApps -> "layout-grid"
+  BlockKind.Away -> "history"
 }
 
 /** The words a conversation starts with, up to [words] of them, for the Recent block. */
@@ -108,6 +121,7 @@ internal fun BlockContent(
     BlockKind.Agents -> AgentsBlock(feed.agents, editing, actions)
     BlockKind.Recent -> RecentBlock(feed.recent, editing, recentWords, actions)
     BlockKind.MedraApps -> MedraAppsBlock(minis, editing, look, iconSize, actions)
+    BlockKind.Away -> AwayBlock(feed.away, editing, actions)
   }
 }
 
@@ -192,6 +206,55 @@ private fun RecentBlock(recent: List<Conversation>, editing: Boolean, words: Int
       }
     }
   }
+  }
+}
+
+/**
+ * What routines did while the person was away, one card per routine: its agent's avatar, which shows that it waits for the
+ * person when it does (the avatar is the state, with no badge), the routine's name and when, and what it did or what it
+ * waits for. A tap opens the routine's conversation; the header opens the log of every wake.
+ */
+@Composable
+private fun AwayBlock(away: List<Wake>, editing: Boolean, actions: BlockActions) {
+  val colors = MaterialTheme.colorScheme
+  BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
+    // As many cards as the block has room for under its header, never half a card.
+    val fit = ((maxHeight - 34.dp) / 50.dp).toInt().coerceAtLeast(1)
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      BlockHeader("history", stringResource(R.string.block_away), !editing, actions.onWakeLog)
+      if (away.isEmpty()) {
+        Text(stringResource(R.string.block_away_none), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+      }
+      away.take(fit).forEach { wake ->
+        val who = wake.agentName ?: wake.agent
+        val label = stringResource(R.string.block_away_open, who)
+        Row(
+          Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(16.dp)).background(colors.surfaceContainer)
+            .pressTone(RoundedCornerShape(16.dp), enabled = !editing, role = Role.Button) { actions.onWake(wake) }
+            .semantics(mergeDescendants = true) { contentDescription = label }
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          val state = when (wake.outcome) {
+            "waiting" -> AvatarState.Waiting
+            "running" -> AvatarState.Working
+            "error", "interrupted" -> AvatarState.Blocked
+            else -> AvatarState.Done
+          }
+          AgentAvatar(wake.agent, wake.agentIcon, state, LocalAvatarSettings.current.lineDp.dp + 4.dp)
+          Column(Modifier.weight(1f)) {
+            Meta(listOf(wake.name.ifBlank { who }, whenText(wake.at)).joinToString(" · "))
+            // What waits for the person takes the colour of what needs care, and says what it asks.
+            FadingText(
+              outcomeText(wake),
+              style = MaterialTheme.typography.bodyMedium,
+              color = if (wake.waiting) toneColor(Tone.Warn) else colors.onSurface,
+            )
+          }
+        }
+      }
+    }
   }
 }
 

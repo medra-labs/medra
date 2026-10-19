@@ -1,0 +1,327 @@
+package dev.medra.app.ui.agents
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.medra.app.R
+import dev.medra.app.contract.Tone
+import dev.medra.app.data.Routine
+import dev.medra.app.ui.actions.ActionButton
+import dev.medra.app.ui.actions.ActionVariant
+import dev.medra.app.ui.actions.ButtonVariant
+import dev.medra.app.ui.actions.ConfirmButton
+import dev.medra.app.ui.actions.MedraButton
+import dev.medra.app.ui.components.FadingText
+import dev.medra.app.ui.feedback.AnimatedList
+import dev.medra.app.ui.feedback.scrollIndicator
+import dev.medra.app.ui.motion.LocalMotion
+import dev.medra.app.ui.motion.LocalOpenMotion
+import dev.medra.app.ui.motion.MedraEase
+import dev.medra.app.ui.motion.close
+import dev.medra.app.ui.motion.open
+import dev.medra.app.ui.motion.press
+import dev.medra.app.ui.motion.pressTone
+import dev.medra.app.ui.motion.timeline
+import dev.medra.app.ui.render.Meta
+import dev.medra.app.ui.render.lucide
+import dev.medra.app.ui.render.rich.EmptyState
+import dev.medra.app.ui.render.toneColor
+
+/**
+ * An agent's page for what wakes it: its routines, each a card that opens in place to be changed, paused, woken now or
+ * deleted, and a new one written in a card of its own at the end. The log of every wake opens from the header.
+ */
+@Composable
+fun RoutinesScreen(agentId: String, onBack: () -> Unit, onLog: () -> Unit, modifier: Modifier = Modifier) {
+  val viewModel: RoutinesViewModel = viewModel(key = "routines:$agentId") { RoutinesViewModel(agentId) }
+  val state by viewModel.state.collectAsStateWithLifecycle()
+  val colors = MaterialTheme.colorScheme
+  val scroll = rememberScrollState()
+  val name = state.agent?.name ?: agentId
+  Column(modifier.fillMaxSize().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+      HeaderIcon("arrow-left", stringResource(R.string.back), onBack)
+      Box(Modifier.weight(1f))
+      HeaderIcon("history", stringResource(R.string.wake_log), onLog)
+    }
+    Row(Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+      state.agent?.let { AgentAvatar(it, LocalAvatarSettings.current.cardDp.dp) }
+      Text(stringResource(R.string.routines_of, name), style = MaterialTheme.typography.headlineMedium)
+    }
+    Text(stringResource(R.string.routines_hint, name), Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    val routines = state.routines
+    if (routines == null && !state.loading) {
+      EmptyState(stringResource(R.string.routines_unreachable), icon = "cloud-off")
+    }
+    AnimatedList(routines.orEmpty(), key = { it.id }, spacing = 8.dp) { routine ->
+      RoutineCard(
+        routine,
+        open = state.open == routine.id,
+        refused = state.refused.takeIf { state.open == routine.id },
+        onToggle = { viewModel.toggle(routine.id) },
+        onSave = { viewModel.save(routine.id, it).await() },
+        onPause = { viewModel.setPaused(routine.id, !routine.paused).await() },
+        onWake = { viewModel.wake(routine.id).await() },
+        onDelete = { viewModel.delete(routine.id).await() },
+      )
+    }
+    if (routines != null) {
+      if (state.open == NEW_ROUTINE) {
+        CardShell(open = true) {
+          RoutineEditor(RoutineDraft(), refused = state.refused, onSave = { viewModel.save(null, it).await() }, onClose = { viewModel.toggle(NEW_ROUTINE) })
+        }
+      } else {
+        MedraButton(onClick = { viewModel.toggle(NEW_ROUTINE) }, label = stringResource(R.string.routine_add), icon = "plus", variant = ButtonVariant.Outline, modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 24.dp))
+      }
+    }
+  }
+}
+
+@Composable
+private fun HeaderIcon(icon: String, description: String, onClick: () -> Unit) {
+  Box(Modifier.size(48.dp).pressTone(RoundedCornerShape(24.dp), onClick = onClick).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
+    lucide(icon)?.let { Icon(it, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurface) }
+  }
+}
+
+@Composable
+private fun CardShell(open: Boolean, content: @Composable () -> Unit) {
+  val motion = LocalMotion.current
+  Column(
+    Modifier.fillMaxWidth().animateContentSize(if (open) motion.open() else motion.close()).clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(14.dp),
+    verticalArrangement = Arrangement.spacedBy(10.dp),
+  ) { content() }
+}
+
+/**
+ * One routine: its name, when it wakes, what wakes it besides, when it wakes next and how its last wake went. A tap opens
+ * its editor inside the card; the editor arrives after the card grows and leaves before it folds back.
+ */
+@Composable
+private fun RoutineCard(
+  routine: Routine,
+  open: Boolean,
+  refused: String?,
+  onToggle: () -> Unit,
+  onSave: suspend (RoutineDraft) -> Boolean,
+  onPause: suspend () -> Boolean,
+  onWake: suspend () -> Boolean,
+  onDelete: suspend () -> Boolean,
+) {
+  val t = LocalOpenMotion.current.timeline(LocalMotion.current)
+  CardShell(open) {
+    Column(
+      Modifier.fillMaxWidth().alpha(if (routine.paused) 0.55f else 1f).clip(RoundedCornerShape(16.dp)).pressTone(RoundedCornerShape(16.dp), role = Role.Button, onClick = onToggle).padding(horizontal = 4.dp, vertical = 2.dp),
+      verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FadingText(routine.name, Modifier.weight(1f), MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+        if (routine.paused) Meta(stringResource(R.string.routine_paused))
+        lucide(if (open) "chevron-up" else "chevron-down")?.let { Icon(it, stringResource(R.string.routine_edit), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+      }
+      routine.schedule?.let { Text(scheduleText(it), style = MaterialTheme.typography.bodyMedium) }
+      if (routine.events.isNotEmpty()) Text(stringResource(R.string.routine_on_event, eventsText(routine.events)), style = MaterialTheme.typography.bodyMedium)
+      routine.next?.let { Meta(stringResource(R.string.routine_next, whenText(it))) }
+      routine.last?.let { last -> Meta(stringResource(R.string.routine_last, whenText(last.at) + " · " + outcomeText(last)), color = if (last.waiting) toneColor(Tone.Warn) else MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+    AnimatedVisibility(open, enter = fadeIn(tween(t.contentOpen, t.contentDelay, MedraEase)), exit = fadeOut(tween(t.contentLeave, easing = MedraEase))) {
+      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        RoutineEditor(RoutineDraft.of(routine), refused = refused, onSave = onSave, onClose = onToggle)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          ActionButton(
+            label = stringResource(R.string.routine_wake_now),
+            workingLabel = stringResource(R.string.routine_waking),
+            doneLabel = stringResource(R.string.routine_woken),
+            errorLabel = stringResource(R.string.routine_wake_failed),
+            icon = "alarm-clock",
+            variant = ActionVariant.Ghost,
+            action = onWake,
+          )
+          ActionButton(
+            label = stringResource(if (routine.paused) R.string.resume else R.string.pause),
+            doneLabel = stringResource(if (routine.paused) R.string.resume_done else R.string.routine_paused),
+            errorLabel = stringResource(R.string.routine_save_failed),
+            icon = if (routine.paused) "play" else "pause",
+            variant = ActionVariant.Ghost,
+            action = onPause,
+          )
+          var asking by remember { mutableStateOf(false) }
+          ConfirmButton(
+            label = stringResource(R.string.delete),
+            confirmLabel = stringResource(R.string.delete),
+            cancelLabel = stringResource(R.string.keep),
+            onAsking = { asking = it },
+            action = onDelete,
+          )
+          if (asking) Meta(stringResource(R.string.routine_delete_confirm, routine.name))
+        }
+      }
+    }
+  }
+}
+
+/**
+ * The fields of a routine, in the order a person thinks of it: its name, what it does, when, and what else wakes it.
+ * Save checks the draft first and says next to it what is missing; the server's own refusal shows below.
+ */
+@Composable
+internal fun RoutineEditor(initial: RoutineDraft, refused: String?, onSave: suspend (RoutineDraft) -> Boolean, onClose: () -> Unit, modifier: Modifier = Modifier) {
+  var draft by remember(initial) { mutableStateOf(initial) }
+  var tried by remember { mutableStateOf(false) }
+  val problems = if (tried) draft.problems() else emptyList()
+  Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    TrayField(stringResource(R.string.routine_name), draft.name, "routine-name") { draft = draft.copy(name = it) }
+    TrayField(stringResource(R.string.routine_prompt), draft.prompt, "routine-prompt", lines = 3) { draft = draft.copy(prompt = it) }
+    ToneChoice(stringResource(R.string.routine_when), WhenKind.entries.map { whenLabel(it) to (it == draft.whenKind) }) { i -> draft = draft.copy(whenKind = WhenKind.entries[i]) }
+    when (draft.whenKind) {
+      WhenKind.Day, WhenKind.Weekdays -> TrayField(stringResource(R.string.routine_at), draft.at, "routine-at", number = true) { draft = draft.copy(at = it) }
+      WhenKind.Hours -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // The text is kept as typed, so clearing the field leaves it empty rather than a 0 to type after.
+        var every by remember(initial) { mutableStateOf(draft.every.toString()) }
+        TrayField(stringResource(R.string.routine_every), every, "routine-every", number = true) { every = it; draft = draft.copy(every = it.trim().toIntOrNull() ?: 0) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          TrayField(stringResource(R.string.routine_from), draft.start, "routine-start", Modifier.weight(1f), number = true) { draft = draft.copy(start = it) }
+          TrayField(stringResource(R.string.routine_to), draft.end, "routine-end", Modifier.weight(1f), number = true) { draft = draft.copy(end = it) }
+        }
+      }
+      WhenKind.Cron -> TrayField(stringResource(R.string.routine_cron), draft.cron, "routine-cron") { draft = draft.copy(cron = it) }
+      WhenKind.None -> Unit
+    }
+    Meta(stringResource(R.string.routine_events))
+    WakeEvent.entries.forEach { event ->
+      val on = event in draft.events
+      EventSwitch(eventName(event), on) { draft = draft.copy(events = if (it) draft.events + (event to "") else draft.events - event) }
+      if (on) TrayField(matchLabel(event), draft.events[event].orEmpty(), "routine-match-${event.key}") { draft = draft.copy(events = draft.events + (event to it)) }
+    }
+    problems.forEach { Meta(problemText(it), color = toneColor(Tone.Danger)) }
+    refused?.let { Meta(stringResource(R.string.routine_refused, it), color = toneColor(Tone.Danger)) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+      ActionButton(
+        label = stringResource(R.string.routine_save),
+        workingLabel = stringResource(R.string.routine_saving),
+        doneLabel = stringResource(R.string.routine_saved),
+        errorLabel = stringResource(R.string.routine_save_failed),
+        icon = "check",
+        modifier = Modifier.testTag("routine-save"),
+        action = {
+          tried = true
+          draft.problems().isEmpty() && onSave(draft)
+        },
+      )
+      MedraButton(onClick = onClose, label = stringResource(R.string.cancel), variant = ButtonVariant.Ghost)
+    }
+  }
+}
+
+@Composable
+private fun whenLabel(kind: WhenKind): String =
+  when (kind) {
+    WhenKind.None -> stringResource(R.string.routine_when_none)
+    WhenKind.Day -> stringResource(R.string.routine_when_day)
+    WhenKind.Weekdays -> stringResource(R.string.routine_when_weekdays)
+    WhenKind.Hours -> stringResource(R.string.routine_when_hours)
+    WhenKind.Cron -> stringResource(R.string.routine_when_cron)
+  }
+
+@Composable
+private fun problemText(problem: DraftProblem): String =
+  when (problem) {
+    DraftProblem.NoName -> stringResource(R.string.routine_problem_name)
+    DraftProblem.NoPrompt -> stringResource(R.string.routine_problem_prompt)
+    DraftProblem.NothingWakes -> stringResource(R.string.routine_problem_nothing)
+    DraftProblem.BadTime -> stringResource(R.string.routine_problem_time)
+    DraftProblem.BadEvery -> stringResource(R.string.routine_problem_every)
+    DraftProblem.BadCron -> stringResource(R.string.routine_problem_cron)
+  }
+
+/** A field as a tray: a tone off the card and no line at rest, a deeper tone while it is being typed in. */
+@Composable
+private fun TrayField(label: String, value: String, tag: String, modifier: Modifier = Modifier, lines: Int = 1, number: Boolean = false, onChange: (String) -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  val source = remember { MutableInteractionSource() }
+  val focused by source.collectIsFocusedAsState()
+  val tray by animateColorAsState(if (focused) colors.surfaceContainerHigh else colors.surfaceContainer, LocalMotion.current.press(), label = "tray")
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Meta(label)
+    BasicTextField(
+      value,
+      onChange,
+      Modifier.fillMaxWidth().heightIn(min = 44.dp).background(tray, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp).testTag(tag).semantics { contentDescription = label },
+      textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface),
+      cursorBrush = SolidColor(colors.onSurface),
+      singleLine = lines == 1,
+      minLines = lines,
+      keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
+      interactionSource = source,
+    )
+  }
+}
+
+/**
+ * A switch for one event. The card it sits on has the tone the form's switch uses for its track, so here the track takes
+ * the tone of the fields, a step off the card, and when on the fill tone.
+ */
+@Composable
+private fun EventSwitch(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  val motion = LocalMotion.current
+  val track by animateColorAsState(if (on) colors.primary else colors.surfaceContainerHigh, motion.press(), label = "track")
+  val knob by animateColorAsState(if (on) colors.onPrimary else colors.onSurfaceVariant, motion.press(), label = "knob")
+  val x by animateDpAsState(if (on) 24.dp else 4.dp, motion.close(), label = "knob x")
+  Row(
+    Modifier.fillMaxWidth().heightIn(min = 44.dp).toggleable(on, role = Role.Switch, interactionSource = null, indication = null, onValueChange = onChange),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+    Box(Modifier.size(52.dp, 32.dp).background(track, RoundedCornerShape(16.dp))) {
+      Box(Modifier.offset(x = x, y = 4.dp).size(24.dp).background(knob, RoundedCornerShape(12.dp)))
+    }
+  }
+}

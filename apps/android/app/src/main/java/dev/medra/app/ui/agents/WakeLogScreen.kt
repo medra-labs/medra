@@ -1,0 +1,122 @@
+package dev.medra.app.ui.agents
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.medra.app.R
+import dev.medra.app.contract.Tone
+import dev.medra.app.data.Wake
+import dev.medra.app.settings.AvatarState
+import dev.medra.app.ui.components.FadingText
+import dev.medra.app.ui.motion.pressTone
+import dev.medra.app.ui.render.Meta
+import dev.medra.app.ui.render.lucide
+import dev.medra.app.ui.render.rich.EmptyState
+import dev.medra.app.ui.render.toneColor
+import kotlinx.coroutines.delay
+
+/** How often the log is read again while it is open, so a run that ends, or starts to wait, shows how. */
+private const val LOG_POLL_MILLIS = 5_000L
+
+/**
+ * Every wake, newest first: which routine, what woke it, when, and what it did or why it did not start. A wake that ran
+ * opens its conversation. [agentId] narrows it to one agent; null shows them all.
+ */
+@Composable
+fun WakeLogScreen(agentId: String?, onBack: () -> Unit, onOpen: (Wake) -> Unit, modifier: Modifier = Modifier) {
+  val viewModel: WakeLogViewModel = viewModel(key = "wakes:$agentId") { WakeLogViewModel(agentId) }
+  val state by viewModel.state.collectAsStateWithLifecycle()
+  LaunchedEffect(viewModel) {
+    while (true) {
+      delay(LOG_POLL_MILLIS)
+      viewModel.load()
+    }
+  }
+  WakeLog(state, agentId, onBack, onOpen, modifier)
+}
+
+@Composable
+internal fun WakeLog(state: WakeLogState, agentId: String?, onBack: () -> Unit, onOpen: (Wake) -> Unit, modifier: Modifier = Modifier) {
+  val colors = MaterialTheme.colorScheme
+  LazyColumn(modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    item(key = "head", contentType = "head") {
+      Column {
+        val back = stringResource(R.string.back)
+        Box(Modifier.padding(top = 8.dp).size(48.dp).pressTone(RoundedCornerShape(24.dp), onClick = onBack).semantics { contentDescription = back }, contentAlignment = Alignment.Center) {
+          lucide("arrow-left")?.let { Icon(it, null, Modifier.size(22.dp), tint = colors.onSurface) }
+        }
+        val title = if (agentId != null) stringResource(R.string.wake_log_of, state.agent?.name ?: agentId) else stringResource(R.string.wake_log)
+        Text(title, Modifier.padding(start = 8.dp, top = 8.dp, bottom = 12.dp), style = MaterialTheme.typography.headlineMedium)
+      }
+    }
+    val wakes = state.wakes
+    if (wakes != null && wakes.isEmpty()) {
+      item(key = "empty", contentType = "empty") { EmptyState(stringResource(R.string.wake_log_empty), icon = "history", description = stringResource(R.string.wake_log_empty_hint)) }
+    }
+    if (wakes == null && !state.loading) {
+      item(key = "unreachable", contentType = "empty") { EmptyState(stringResource(R.string.routines_unreachable), icon = "cloud-off") }
+    }
+    items(wakes.orEmpty(), key = { it.id }, contentType = { "wake" }) { wake -> WakeRow(wake, onOpen) }
+  }
+}
+
+/** One wake: the agent's avatar in the state the wake left it, the routine and when, what woke it, and how it went. */
+@Composable
+private fun WakeRow(wake: Wake, onOpen: (Wake) -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  val state = when (wake.outcome) {
+    "waiting" -> AvatarState.Waiting
+    "running" -> AvatarState.Working
+    "error", "interrupted" -> AvatarState.Blocked
+    "skipped" -> AvatarState.Idle
+    else -> AvatarState.Done
+  }
+  val outcome = when (wake.outcome) {
+    "waiting" -> toneColor(Tone.Warn)
+    "error", "interrupted" -> toneColor(Tone.Danger)
+    "skipped" -> colors.onSurfaceVariant
+    else -> colors.onSurface
+  }
+  Row(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).pressTone(RoundedCornerShape(18.dp), enabled = wake.ran, role = Role.Button) { onOpen(wake) }
+      .padding(horizontal = 10.dp, vertical = 10.dp).alpha(if (wake.ran) 1f else 0.7f),
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    AgentAvatar(wake.agent, wake.agentIcon, state, LocalAvatarSettings.current.lineDp.dp + 8.dp)
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        FadingText(wake.name.ifBlank { wake.routine }, Modifier.weight(1f), MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+        Meta(whenText(wake.at))
+      }
+      Meta(triggerText(wake.trigger))
+      Text(outcomeText(wake), style = MaterialTheme.typography.bodyMedium, color = outcome, maxLines = 3)
+      if (wake.did.isNotEmpty()) Meta(wake.did.joinToString(" · "))
+    }
+  }
+}

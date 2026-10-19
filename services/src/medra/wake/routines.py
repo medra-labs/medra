@@ -1,0 +1,280 @@
+"""Routines: what wakes an agent with nobody talking to it (docs/DECISIONS.md, "An agent can be woken in several ways").
+
+A routine belongs to one agent and has its own prompt, since it runs without a conversation's context. It wakes on a
+schedule, on events on the server, or both. A schedule is a cron expression or one of three simple forms (every day at a
+time, weekdays at a time, every few hours between two times); every form becomes a cron expression in `cron_of`, so one
+scheduler reads them all. Routines are kept with the agents, one JSON file per agent in `routines/` of the agents' folder.
+"""
+
+import json
+import re
+import secrets
+from datetime import datetime
+from enum import StrEnum
+from pathlib import Path
+from typing import Any, Literal
+
+from cronsim import CronSim, CronSimError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+from medra.settings import Settings
+
+CLOCK = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+ROUTINE_ID = re.compile(r"^[a-z0-9]{1,24}$")
+
+
+class RoutineError(Exception):
+    """Something asked of a routine that cannot be done. The message is safe to show."""
+
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
+
+
+class EventKind(StrEnum):
+    """The changes on the server an agent can be woken by."""
+
+    NOTE_WRITTEN = "note_written"  # a note was written or changed: {note}
+    APP_ENTRY = "app_entry"  # an entry was added in an app: {app}
+    CONVERSATION_ENDED = "conversation_ended"  # a turn the person started ended: {agent, conversation}
+    LIVE_APP_REFRESHED = "live_app_refreshed"  # a live app made its screen again: {app}
+
+
+# What an event of each kind may be narrowed by. A rule names none (any) or some of them.
+MATCH_KEYS: dict[EventKind, tuple[str, ...]] = {
+    EventKind.NOTE_WRITTEN: ("note",),
+    EventKind.APP_ENTRY: ("app",),
+    EventKind.CONVERSATION_ENDED: ("agent",),
+    EventKind.LIVE_APP_REFRESHED: ("app",),
+}
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+def _clock(value: str | None, field: str) -> tuple[int, int]:
+    found = CLOCK.match(value or "")
+    if not found:
+        raise ValueError(f"{field} must be a time as HH:MM")
+    return int(found.group(1)), int(found.group(2))
+
+
+class Schedule(Strict):
+    """When a routine wakes. `day` and `weekdays` take `at`; `hours` takes `every` hours from `start` to `end`, both included;
+    `cron` takes a five-field cron expression in the server's time zone."""
+
+    kind: Literal["day", "weekdays", "hours", "cron"]
+    at: str | None = None
+    every: int | None = Field(default=None, ge=1, le=23)
+    start: str | None = None
+    end: str | None = None
+    cron: str | None = Field(default=None, max_length=120)
+
+    @model_validator(mode="after")
+    def _check(self) -> "Schedule":
+        cron_of(self)
+        return self
+
+
+def cron_of(schedule: Schedule) -> str:
+    """The cron expression a schedule stands for. Every form goes through here, so the scheduler reads only cron."""
+    if schedule.kind in ("day", "weekdays"):
+        hour, minute = _clock(schedule.at, "at")
+        return f"{minute} {hour} * * {'*' if schedule.kind == 'day' else '1-5'}"
+    if schedule.kind == "hours":
+        if not schedule.every:
+            raise ValueError("every must say how many hours")
+        first, minute = _clock(schedule.start, "start")
+        last, last_minute = _clock(schedule.end, "end")
+        if (last, last_minute) < (first, minute):
+            raise ValueError("end must come after start")
+        return f"{minute} {first}-{last}/{schedule.every} * * *"
+    expression = (schedule.cron or "").strip()
+    if len(expression.split()) != 5:
+        raise ValueError("cron must have five fields: minute, hour, day of month, month, day of week")
+    try:
+        CronSim(expression, datetime(2026, 1, 1))
+    except CronSimError as error:
+        raise ValueError(f"cron is not valid: {error}") from error
+    return expression
+
+
+class EventRule(Strict):
+    """An event a routine listens to, narrowed by `match` (say `{"app": "agua"}`), or any of its kind when it is empty."""
+
+    kind: EventKind
+    match: dict[str, str] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _check(self) -> "EventRule":
+        allowed = MATCH_KEYS[self.kind]
+        wrong = [k for k in self.match if k not in allowed]
+        if wrong:
+            raise ValueError(f"a {self.kind.value} event is narrowed only by {', '.join(allowed)}")
+        return self
+
+
+class Routine(Strict):
+    id: str
+    agent: str
+    name: str = Field(min_length=1, max_length=80)
+    prompt: str = Field(min_length=1)
+    schedule: Schedule | None = None
+    events: list[EventRule] = Field(default_factory=list)
+    paused: bool = False
+    # Its own conversation, where every wake is one turn: the routine sees what it did before.
+    conversation: str
+    created: datetime
+    # When the schedule was last set: slots before it never count as missed.
+    since: datetime
+
+
+class RoutineChange(Strict):
+    """What the API takes to make or change a routine. A field left out stays as it is."""
+
+    name: str | None = None
+    prompt: str | None = None
+    schedule: Schedule | None = None
+    events: list[EventRule] | None = None
+    paused: bool | None = None
+
+
+def change_of(body: Any) -> RoutineChange:
+    """What the API was sent, read as a change; a mistake is a RoutineError that names the field."""
+    try:
+        return RoutineChange.model_validate(body)
+    except ValidationError as error:
+        raise RoutineError(_first(error)) from error
+
+
+class Event(BaseModel):
+    """Something that happened on the server. [by] is the routine whose run caused it, if any: such an event wakes no
+    routine, so a routine that writes a note cannot wake itself, or another one that wakes it back, without end."""
+
+    kind: EventKind
+    detail: dict[str, str] = Field(default_factory=dict)
+    by: str | None = None
+
+
+def listens(routine: Routine, event: Event) -> bool:
+    """Whether [routine] wakes for [event]: one of its rules is of the event's kind and everything the rule names matches."""
+    if event.by is not None:
+        return False
+    for rule in routine.events:
+        if rule.kind is event.kind and all(event.detail.get(k, "").casefold() == v.casefold() for k, v in rule.match.items()):
+            return True
+    return False
+
+
+def route(event: Event, routines: list[Routine]) -> list[Routine]:
+    """The routines an event wakes. Every event kind goes through here, and a paused routine wakes for none."""
+    return [r for r in routines if not r.paused and listens(r, event)]
+
+
+class RoutineBook:
+    """The routines of every agent, one file per agent in the agents' folder."""
+
+    def __init__(self, settings: Settings, now=None):
+        self.settings = settings
+        self._now = now or (lambda: datetime.now().astimezone())
+
+    def _file(self, agent: str) -> Path:
+        # In a folder of their own, so the agents' folder still holds only manifests.
+        return self.settings.agents_dir / "routines" / f"{Path(agent).name}.json"
+
+    def of(self, agent: str) -> list[Routine]:
+        file = self._file(agent)
+        if not file.exists():
+            return []
+        try:
+            return [Routine.model_validate(r) for r in json.loads(file.read_text())]
+        except (OSError, json.JSONDecodeError, ValidationError):
+            return []
+
+    def every(self) -> list[Routine]:
+        folder = self.settings.agents_dir / "routines"
+        found: list[Routine] = []
+        for file in sorted(folder.glob("*.json")) if folder.exists() else []:
+            found += self.of(file.stem)
+        return found
+
+    def get(self, agent: str, routine_id: str) -> Routine:
+        found = next((r for r in self.of(agent) if r.id == routine_id), None)
+        if found is None:
+            raise RoutineError("there is no such routine", 404)
+        return found
+
+    def _save(self, agent: str, routines: list[Routine]) -> None:
+        file = self._file(agent)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        temporary = file.with_suffix(".tmp")
+        temporary.write_text(json.dumps([json.loads(r.model_dump_json()) for r in routines], indent=2, ensure_ascii=False) + "\n")
+        temporary.replace(file)
+
+    def _checked(self, routine: Routine) -> Routine:
+        if routine.schedule is None and not routine.events:
+            raise RoutineError("a routine needs a schedule, an event or both")
+        if len(routine.prompt) > self.settings.routine_prompt_max_chars:
+            raise RoutineError("the prompt is too long")
+        if len(routine.events) > self.settings.routine_max_events:
+            raise RoutineError("the routine listens to too many events")
+        return routine
+
+    def create(self, agent: str, change: RoutineChange) -> Routine:
+        routines = self.of(agent)
+        if self.settings.routines_max_per_agent and len(routines) >= self.settings.routines_max_per_agent:
+            raise RoutineError("this agent already has as many routines as are allowed", 409)
+        now = self._now()
+        routine_id = secrets.token_hex(4)
+        try:
+            routine = Routine(
+                id=routine_id,
+                agent=agent,
+                name=(change.name or "").strip(),
+                prompt=(change.prompt or "").strip(),
+                schedule=change.schedule,
+                events=change.events or [],
+                paused=bool(change.paused),
+                conversation=f"w_{Path(agent).name[:40]}_{routine_id}",
+                created=now,
+                since=now,
+            )
+        except ValidationError as error:
+            raise RoutineError(_first(error)) from error
+        self._save(agent, [*routines, self._checked(routine)])
+        return routine
+
+    def update(self, agent: str, routine_id: str, change: RoutineChange) -> Routine:
+        routines = self.of(agent)
+        old = self.get(agent, routine_id)
+        given = change.model_dump(exclude_unset=True)
+        values: dict[str, Any] = json.loads(old.model_dump_json())
+        for key, value in given.items():
+            values[key] = value.strip() if isinstance(value, str) else value
+        if "schedule" in given and given["schedule"] != (old.schedule.model_dump() if old.schedule else None):
+            values["since"] = self._now().isoformat()
+        if old.paused and given.get("paused") is False:
+            # Coming back from a pause is a new start: what was missed while paused is not made up for.
+            values["since"] = self._now().isoformat()
+        try:
+            routine = self._checked(Routine.model_validate(values))
+        except ValidationError as error:
+            raise RoutineError(_first(error)) from error
+        self._save(agent, [routine if r.id == routine_id else r for r in routines])
+        return routine
+
+    def delete(self, agent: str, routine_id: str) -> None:
+        self.get(agent, routine_id)
+        self._save(agent, [r for r in self.of(agent) if r.id != routine_id])
+
+    def forget(self, agent: str) -> None:
+        """The agent was let go: its routines go with it."""
+        self._file(agent).unlink(missing_ok=True)
+
+
+def _first(error: ValidationError) -> str:
+    first = error.errors()[0]
+    where = ".".join(str(p) for p in first.get("loc", ()) if not isinstance(p, int))
+    message = str(first.get("msg", "not valid")).removeprefix("Value error, ")
+    return f"{where}: {message}" if where else message

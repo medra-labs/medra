@@ -105,6 +105,7 @@ class LiveApps:
         provider_of: Callable[[AgentManifest], ModelProvider],
         tools: dict[str, ToolEntry],
         check: Check | None,
+        signals=None,
     ):
         self.settings = settings
         self.book = book
@@ -113,6 +114,8 @@ class LiveApps:
         self.provider_of = provider_of
         self.tools = tools
         self.check = check
+        # Told when a live app made its screen again (medra/wake/signals.py).
+        self.signals = signals
         self.locks: dict[str, asyncio.Lock] = {}
 
     async def get(self, app_id: str) -> dict[str, Any]:
@@ -148,6 +151,8 @@ class LiveApps:
             self._failed(app, previous, now, type(error).__name__, "failed")
             return
         self.book.save_snapshot(app.id, {"made_at": self.book.now().isoformat(timespec="seconds"), **made})
+        if self.signals is not None:
+            self.signals.emit("live_app_refreshed", app=app.id)
 
     def _failed(self, app: Instance, previous: dict[str, Any], now: datetime, error: str, key: str) -> None:
         log.warning("the app %s could not be refreshed: %s", app.id, error)

@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- An agent's routines: what wakes it with nobody talking to it (docs/DECISIONS.md). -->
+    <string name="routines">Routines</string>
+    <string name="routines_of">Routines of %1$s</string>
+    <string name="routines_open">Routines and wakes</string>
+    <string name="routines_hint">A routine wakes %1$s at a time or when something happens, with its own instructions. What it does shows on your home.</string>
+    <string name="routines_unreachable">Your Medra did not answer</string>
+    <string name="routine_add">New routine</string>
+    <string name="routine_name">Name</string>
+    <string name="routine_prompt">What it does when it wakes</string>
+    <string name="routine_when">When</string>
+    <string name="routine_when_none">No time</string>
+    <string name="routine_when_day">Every day</string>
+    <string name="routine_when_weekdays">Weekdays</string>
+    <string name="routine_when_hours">Every few hours</string>
+    <string name="routine_when_cron">Cron</string>
+    <string name="routine_at">At (HH:MM)</string>
+    <string name="routine_every">Every how many hours</string>
+    <string name="routine_from">From</string>
+    <string name="routine_to">To</string>
+    <string name="routine_cron">Cron expression (minute hour day month weekday)</string>
+    <string name="routine_events">Also when</string>
+    <string name="routine_event_note_written">A note is written</string>
+    <string name="routine_event_app_entry">An entry is added in an app</string>
+    <string name="routine_event_conversation_ended">A conversation ends</string>
+    <string name="routine_event_live_app_refreshed">A live app refreshes</string>
+    <string name="routine_match_note">Only this note (empty: any)</string>
+    <string name="routine_match_app">Only this app (empty: any)</string>
+    <string name="routine_match_agent">Only with this agent (empty: any)</string>
+    <string name="routine_save">Save</string>
+    <string name="routine_saving">Saving</string>
+    <string name="routine_saved">Saved</string>
+    <string name="routine_save_failed">Not saved</string>
+    <string name="routine_wake_now">Wake now</string>
+    <string name="routine_waking">Waking</string>
+    <string name="routine_woken">Woken</string>
+    <string name="routine_wake_failed">Did not wake</string>
+    <string name="routine_paused">Paused</string>
+    <string name="routine_problem_name">Give it a name.</string>
+    <string name="routine_problem_prompt">Say what it does when it wakes.</string>
+    <string name="routine_problem_nothing">Choose a time or an event that wakes it.</string>
+    <string name="routine_problem_time">Write the times as HH:MM, the end after the start.</string>
+    <string name="routine_problem_every">Every 1 to 23 hours.</string>
+    <string name="routine_problem_cron">A cron expression has five fields.</string>
+    <string name="routine_refused">Your Medra said: %1$s</string>
+    <string name="routine_schedule_day">Every day at %1$s</string>
+    <string name="routine_schedule_weekdays">Weekdays at %1$s</string>
+    <string name="routine_schedule_hours">Every %1$d h from %2$s to %3$s</string>
+    <string name="routine_schedule_cron">Cron %1$s</string>
+    <string name="routine_on_event">When: %1$s</string>
+    <string name="routine_next">Next: %1$s</string>
+    <string name="routine_last">Last: %1$s</string>
+    <string name="routine_edit">Edit routine</string>
+    <string name="routine_delete_confirm">Delete the routine %1$s? Its conversation stays.</string>
+
+    <!-- When something happened, for a line. -->
+    <string name="when_today">today %1$s</string>
+    <string name="when_yesterday">yesterday %1$s</string>
+    <string name="when_tomorrow">tomorrow %1$s</string>
+    <string name="when_other">%1$s %2$s</string>
+
+    <!-- The log of wakes. -->
+    <string name="wake_log">Wake log</string>
+    <string name="wake_log_of">Wakes of %1$s</string>
+    <string name="wake_log_empty">Nothing has woken yet</string>
+    <string name="wake_log_empty_hint">Each time a routine wakes, or does not and why, it is written here.</string>
+    <string name="wake_by_time">On its schedule, for %1$s</string>
+    <string name="wake_by_time_missed">On its schedule, for %1$s (%2$d missed while your Medra was off)</string>
+    <string name="wake_by_hand">You woke it</string>
+    <string name="wake_by_note_written">The note %1$s was written</string>
+    <string name="wake_by_note_written_any">A note was written</string>
+    <string name="wake_by_app_entry">An entry was added in %1$s</string>
+    <string name="wake_by_conversation_ended">A conversation with %1$s ended</string>
+    <string name="wake_by_live_app_refreshed">%1$s refreshed</string>
+    <string name="wake_by_event">Event: %1$s</string>
+    <string name="wake_running">Working</string>
+    <string name="wake_waiting">Waiting for your permission: %1$s</string>
+    <string name="wake_waiting_plain">Waiting for your permission</string>
+    <string name="wake_done">Done</string>
+    <string name="wake_error">It failed</string>
+    <string name="wake_stopped">Stopped</string>
+    <string name="wake_interrupted">Cut off when your Medra stopped</string>
+    <string name="wake_skipped_quiet">Did not wake: quiet hours</string>
+    <string name="wake_skipped_cap">Did not wake: it reached its wakes for today</string>
+    <string name="wake_skipped_agent_paused">Did not wake: the agent is paused</string>
+    <string name="wake_skipped_still_running">Did not wake: still busy with the last one</string>
+    <string name="wake_skipped_busy">Did not wake: too much was running</string>
+    <string name="wake_skipped_missed">Missed while your Medra was off</string>
+    <string name="wake_skipped_off">Did not wake: routines are off</string>
+    <string name="wake_skipped">Did not wake</string>
+
+    <!-- The home's block. -->
+    <string name="block_away">While you were away</string>
+    <string name="block_away_none">What your agents do on their own shows here.</string>
+    <string name="block_away_open">Open what %1$s did</string>
+</resources>

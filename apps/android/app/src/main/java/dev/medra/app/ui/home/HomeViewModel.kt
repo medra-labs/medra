@@ -8,6 +8,8 @@ import dev.medra.app.data.AppsRepository
 import dev.medra.app.data.Conversation
 import dev.medra.app.data.MedraApp
 import dev.medra.app.data.MiniFace
+import dev.medra.app.data.Wake
+import dev.medra.app.ui.agents.awayCards
 import dev.medra.app.settings.HomeSettings
 import dev.medra.app.data.byLabel
 import dev.medra.app.ui.apps.AppChange
@@ -24,8 +26,11 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** What Medra's own blocks show: the agents (null until the backend answered once) and the latest conversations. */
-data class HomeFeed(val agents: List<Agent>? = null, val recent: List<Conversation> = emptyList())
+/**
+ * What Medra's own blocks show: the agents (null until the backend answered once), the latest conversations, and what
+ * routines did while the person was away ([dev.medra.app.ui.agents.awayCards]).
+ */
+data class HomeFeed(val agents: List<Agent>? = null, val recent: List<Conversation> = emptyList(), val away: List<Wake> = emptyList())
 
 /**
  * The home: the apps installed, where the person put things, how the home looks, and the edit mode. The layout is kept in
@@ -53,6 +58,8 @@ class HomeViewModel(
   private val newKey: () -> String = { java.util.UUID.randomUUID().toString().take(8) },
   /** What the phone says changed about the apps agents make ([dev.medra.app.ui.apps.AppChanges]): each one is followed. */
   private val appChanges: Flow<AppChange> = emptyFlow(),
+  /** What routines did lately (`GET /wakes/away`), for the "while you were away" block; null when the backend cannot be reached. */
+  private val away: (suspend () -> List<Wake>?)? = null,
 ) : ViewModel() {
   private val scope: CoroutineScope get() = ownScope ?: viewModelScope
 
@@ -107,6 +114,7 @@ class HomeViewModel(
         val next = if (saved == null) firstRun(now, settings) else reconcile(saved.fitGrid(settings.appColumns, settings.pageRows), now, miniList, alive, settings.placeNewMedraApps)
         installed = now
         update(next, save = next != saved)
+        offerAway()
         refreshMinis()
       } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
@@ -146,6 +154,21 @@ class HomeViewModel(
         feedState.value = feedState.value.copy(recent = list.take(settings.recentCount.coerceAtLeast(0)))
       }
     }
+    away?.let { source ->
+      scope.launch {
+        val list = withContext(io) { runCatching { source() }.getOrNull() } ?: return@launch
+        val cards = awayCards(list, settings.awayCount)
+        feedState.value = feedState.value.copy(away = cards)
+        offerAway()
+      }
+    }
+  }
+
+  /** A home made before the "while you were away" block existed is given it the first time a routine has done something. */
+  private fun offerAway() {
+    if (feedState.value.away.isEmpty()) return
+    val span = settings.blockSize[BlockKind.Away]
+    change { offerBlock(BlockKind.Away, (span?.columns ?: columns) to (span?.rows ?: 1)) }
   }
 
   private fun update(next: HomeLayout, save: Boolean = true) {
