@@ -3,6 +3,7 @@
   "name": "Water",
   "icon": "droplet",
   "description": "Drink water: a glass that fills to the day's goal, one-tap cups of the person's own sizes, the day's log with undo, streak, week and month, and reminders.",
+  "fits": ["hydration"],
   "view": "hydration",
   "title": "{what}",
   "params": [
