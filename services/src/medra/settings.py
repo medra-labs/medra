@@ -170,11 +170,22 @@ class Settings(Strict):
     repair_attempts: int = Field(default=2, ge=0, description="How many times the model is asked to correct a screen the reader found faults in.")
     keep_screens: int = Field(default=1, ge=0, description="How many of the latest screens in the history are sent in full. Older ones become a marker, so the model does not copy them.")
     history_turns: int = Field(default=20, ge=1, description="How many earlier turns are sent with a new message.")
+    auth_required: bool = Field(
+        default=True,
+        description="Every request needs a device token from pairing (`python -m medra.pair`) or the admin token. Off, the server is open to whoever reaches it: only for development on one's own machine.",
+    )
     auth_token: str | None = Field(
         default=None,
-        description="A shared secret. When set (or when the variable named by auth_token_env is), every request must send it as `Authorization: Bearer <token>`. Unset, the server is open.",
+        description="An admin token. When set (or when the variable named by auth_token_env is), it is let in as `Authorization: Bearer <token>` besides the paired devices, and the server is never open.",
     )
-    auth_token_env: str = Field(default="MEDRA_AUTH_TOKEN", description="The variable that holds the shared secret, read from the environment or from `.env`, so it need not live in medra.toml.")
+    auth_token_env: str = Field(default="MEDRA_AUTH_TOKEN", description="The variable that holds the admin token, read from the environment or from `.env`, so it need not live in medra.toml.")
+    public_url: str | None = Field(default=None, description="The address phones reach this server at, put in the pairing QR. Unset, `medra.pair` needs --url.")
+    devices_file: Path = Field(default=ROOT / "data" / "devices.json", description="The paired devices, with a SHA-256 of each token (never the token).")
+    pairing_file: Path = Field(default=ROOT / "data" / "pairing.json", description="The one pairing code waiting to be used, as a SHA-256.")
+    pair_code_length: int = Field(default=8, ge=6, le=32, description="How many characters a pairing code has.")
+    pair_code_minutes: float = Field(default=10.0, gt=0, description="How long a pairing code works.")
+    pair_max_attempts: int = Field(default=5, ge=1, description="How many wrong codes void the code that is waiting.")
+    device_seen_every_seconds: float = Field(default=300.0, ge=0, description="How often a device's last-seen time is written.")
     max_message_chars: int = Field(default=20_000, ge=1, description="The longest message a request may carry.")
     max_history_messages: int = Field(default=400, ge=0, description="How many earlier messages a request may carry. More is refused, not cut.")
     max_history_chars: int = Field(default=400_000, ge=0, description="The most text all earlier messages of a request may hold together.")

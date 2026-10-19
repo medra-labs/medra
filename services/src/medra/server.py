@@ -22,6 +22,8 @@ from medra.harness.manifest import AgentState
 from medra.harness.loop import Check, run_turn
 from medra.images import RATIOS, ImageFinder, ImageFindError, RateLimited
 from medra.proactive import ProactiveError, prepare_day_card, run_schedule
+from medra.devices import PairingRefused
+from medra.pair import devices_of
 from medra.release import ReleaseMissing, Releases
 from medra.providers.base import Message, ModelProvider
 from medra.providers.openai_compatible import provider_for
@@ -45,6 +47,11 @@ class ChatRequest(BaseModel):
     locale: str | None = None
     # The person acted on a screen: the model answers with a patch of it, not a new reply.
     edit: bool = False
+
+
+class PairRequest(BaseModel):
+    code: str
+    device_name: str = "Phone"
 
 
 class HireRequest(BaseModel):
@@ -104,6 +111,8 @@ def create_app(
     approvals = Approvals(settings.max_pending_approvals)
     releases = Releases(settings.app_release_apk, settings.app_release_info)
     token = auth_token(settings)
+    devices = devices_of(settings)
+    open_server = not settings.auth_required and token is None
     running = 0
     proactive_lock = asyncio.Lock()
     last_refresh: float | None = None
@@ -149,13 +158,21 @@ def create_app(
     app = FastAPI(title="Medra", lifespan=lifespan)
 
     async def authorize(request: Request) -> None:
-        """With a shared secret set, a request without it is refused. Without one the server is open, as before."""
-        if token is None:
-            return
+        """A paired device's token, or the admin token, lets a request in. Only a development server is open."""
+        request.state.device = None
         given = request.headers.get("authorization", "")
         scheme, _, value = given.partition(" ")
-        if scheme.lower() != "bearer" or not hmac.compare_digest(value.encode(), token.encode()):
-            raise HTTPException(401, "missing or wrong token", headers={"WWW-Authenticate": "Bearer"})
+        value = value.strip() if scheme.lower() == "bearer" else ""
+        if value and token is not None and hmac.compare_digest(value.encode(), token.encode()):
+            return
+        if value:
+            device = devices.find(value)
+            if device is not None:
+                request.state.device = device
+                return
+        if open_server:
+            return
+        raise HTTPException(401, "missing or wrong token", headers={"WWW-Authenticate": "Bearer"})
 
     def check_size(request: ChatRequest) -> None:
         history_chars = sum(len(m.get("content") or "") for m in request.history)
@@ -172,6 +189,37 @@ def create_app(
     @app.get("/health")
     async def health() -> dict[str, bool]:
         """A cheap answer for the app to tell whether the server is there. It says nothing else, so it needs no token."""
+        return {"ok": True}
+
+    @app.post("/pair")
+    async def pair(request: PairRequest) -> dict[str, object]:
+        """Trades a one-time code from `python -m medra.pair` for this device's own token. The code works once."""
+        try:
+            device, device_token = devices.pair(request.code, request.device_name)
+        except PairingRefused as error:
+            raise HTTPException(403, str(error)) from error
+        return {"token": device_token, "device": device.public()}
+
+    @app.get("/devices", dependencies=[Depends(authorize)])
+    async def list_devices() -> list[dict[str, object]]:
+        return [d.public() for d in devices.all()]
+
+    @app.get("/devices/me", dependencies=[Depends(authorize)])
+    async def this_device(request: Request) -> dict[str, object]:
+        """The device the token belongs to. The app asks this to tell whether its token is still let in."""
+        device = request.state.device
+        return device.public() if device is not None else {"id": None}
+
+    @app.delete("/devices/me", dependencies=[Depends(authorize)])
+    async def unpair(request: Request) -> dict[str, bool]:
+        """The device forgets this server: its token stops working."""
+        device = request.state.device
+        return {"ok": device is not None and devices.revoke(device.id)}
+
+    @app.delete("/devices/{device_id}", dependencies=[Depends(authorize)])
+    async def revoke_device(device_id: str) -> dict[str, bool]:
+        if not devices.revoke(device_id):
+            raise HTTPException(404, "no such device")
         return {"ok": True}
 
     @app.get("/agents", dependencies=[Depends(authorize)])
