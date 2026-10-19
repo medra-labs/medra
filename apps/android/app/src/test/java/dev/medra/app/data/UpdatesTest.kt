@@ -42,9 +42,9 @@ class UpdatesTest {
   @Test
   fun a_check_is_due_once_a_day() {
     val day = 24 * 3_600_000L
-    assertTrue(checkDue(null, 0, 24))
-    assertFalse(checkDue(1_000, 1_000 + day - 1, 24))
-    assertTrue(checkDue(1_000, 1_000 + day, 24))
+    assertTrue(checkDue(null, 0, 30))
+    assertFalse(checkDue(1_000, 1_000 + 30 * 60_000L - 1, 30))
+    assertTrue(checkDue(1_000, 1_000 + 30 * 60_000L, 30))
   }
 
   @Test
