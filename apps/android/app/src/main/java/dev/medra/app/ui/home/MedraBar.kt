@@ -9,7 +9,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import android.app.Activity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -68,6 +78,34 @@ private fun androidx.compose.foundation.layout.RowScope.BarButtonView(icon: Stri
       contentAlignment = Alignment.Center,
     ) {
       lucide(icon)?.let { Icon(it, null, Modifier.size(22.dp).graphicsLayer { alpha = if (enabled) 1f else 0.35f }, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+  }
+}
+
+/**
+ * While Medra's bar is [on], the system's navigation bar is hidden for as long as this window is up, and comes back when
+ * it is left. A swipe from the edge still shows the system's for a moment. Every Medra window with the bar calls it, so
+ * the bar is the same in an app's own task as on the home.
+ */
+@Composable
+fun HideSystemNavigationBar(on: Boolean) {
+  val view = LocalView.current
+  val lifecycle = LocalLifecycleOwner.current.lifecycle
+  DisposableEffect(on, view) {
+    val window = (view.context as? Activity)?.window
+    val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+    if (on && controller != null) {
+      controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+      controller.hide(WindowInsetsCompat.Type.navigationBars())
+    }
+    onDispose { controller?.show(WindowInsetsCompat.Type.navigationBars()) }
+  }
+  // The system shows its bars again after some things (a dialog, coming back to the window): they are sent away again.
+  LaunchedEffect(on, view) {
+    if (!on) return@LaunchedEffect
+    lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+      val window = (view.context as? Activity)?.window ?: return@repeatOnLifecycle
+      WindowCompat.getInsetsController(window, view).hide(WindowInsetsCompat.Type.navigationBars())
     }
   }
 }

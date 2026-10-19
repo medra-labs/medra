@@ -42,4 +42,9 @@ data class AppsSettings(
   val keepLastLiveScreen: Boolean = true,
   /** The wait a refresh says when the backend refuses it as too soon and does not say how long. */
   val refreshWaitSeconds: Int = 30,
+  /**
+   * An app opens in its own task by growing out of the icon or row it was tapped on, as an app does from a launcher's icon.
+   * Off, it takes the system's own app-open transition. With less motion it appears at once either way.
+   */
+  val openGrowsFromIcon: Boolean = true,
 )

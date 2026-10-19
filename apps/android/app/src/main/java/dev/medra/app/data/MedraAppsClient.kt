@@ -30,6 +30,13 @@ data class MedraApp(
   val templateKind: String = "note",
 ) {
   val live: Boolean get() = templateKind == "live"
+
+  /**
+   * Which app this is under its id. An id is reused when an app is deleted and another is made with the same name, so the
+   * phone tells the two apart by what never changes after an app is made: the day it was made, its template and its note
+   * (each new app gets a note of its own).
+   */
+  val incarnation: String get() = "$created|$template|$note"
 }
 
 /**
@@ -101,6 +108,27 @@ data class Reminder(val app: String, val on: Boolean, val times: List<String>, v
   }
 }
 
+/** What came of reading one app. */
+sealed interface AppRead {
+  data class Found(val detail: MedraAppDetail, val raw: String) : AppRead
+  /** The server answered that there is no app with this id: it was deleted. */
+  data object Gone : AppRead
+  /** No answer, or one that could not be read. */
+  data object Unreachable : AppRead
+}
+
+/** What an app's page reads and changes on the server. [MedraAppsClient] is the one the phone uses. */
+interface AppPageSource {
+  suspend fun read(id: String): AppRead
+  suspend fun get(id: String): MedraAppDetail?
+  suspend fun refresh(id: String): Pair<RefreshOutcome, String?>
+  suspend fun entry(call: AppEntryCall): EntryOutcome
+  suspend fun tool(id: String, name: String, args: JsonObject): Pair<dev.medra.app.ui.render.sandbox.ToolAnswer, MedraAppDetail?>
+  suspend fun grant(id: String, tool: String, permission: String?): MedraAppDetail?
+  suspend fun setPaused(id: String, paused: Boolean): Boolean
+  suspend fun delete(id: String): Boolean
+}
+
 /** What came of asking a live app for a new screen now. */
 sealed interface RefreshOutcome {
   data class Made(val detail: MedraAppDetail) : RefreshOutcome
@@ -144,18 +172,22 @@ sealed interface EntryOutcome {
 class MedraAppsClient(
   private val connection: Connection = Connection.shared(),
   private val options: AppsSettings = AppsSettings(),
-) {
+) : AppPageSource {
   suspend fun list(): List<MedraApp>? = call("GET", "/apps")?.takeIf { it.first == 200 }?.let { runCatching { apps(it.second) }.getOrNull() }
 
   /** The app now. A live screen that is due is made before the backend answers, so this can wait for the model. */
-  suspend fun get(id: String): MedraAppDetail? = getRaw(id)?.first
+  override suspend fun get(id: String): MedraAppDetail? = getRaw(id)?.first
+
+  /** The app now, or that the server no longer has it (a 404), or that it could not be asked. */
+  override suspend fun read(id: String): AppRead =
+    request("GET", "/apps/$id", null, options.liveReadTimeoutMillis)?.let(::readOf) ?: AppRead.Unreachable
 
   /** The same, with the body as it came, for the copy kept on the phone. */
   suspend fun getRaw(id: String): Pair<MedraAppDetail, String>? =
     call("GET", "/apps/$id", readTimeout = options.liveReadTimeoutMillis)?.takeIf { it.first == 200 }?.let { r -> runCatching { detail(r.second) to r.second }.getOrNull() }
 
   /** A live app's screen made again now, with the body as it came when it was made. */
-  suspend fun refresh(id: String): Pair<RefreshOutcome, String?> {
+  override suspend fun refresh(id: String): Pair<RefreshOutcome, String?> {
     val reply = request("POST", "/apps/$id/refresh", "{}", options.liveReadTimeoutMillis) ?: return RefreshOutcome.Unreachable to null
     val outcome = refreshOutcome(reply, options.refreshWaitSeconds)
     return outcome to reply.body.takeIf { outcome is RefreshOutcome.Made }
@@ -169,21 +201,21 @@ class MedraAppsClient(
   suspend fun decline(offer: AppOffer): Boolean =
     call("POST", "/apps/offers/decline", JsonObject(mapOf("template" to JsonPrimitive(offer.template), "params" to offer.params)).toString())?.first in 200..299
 
-  suspend fun entry(call: AppEntryCall): EntryOutcome {
+  override suspend fun entry(call: AppEntryCall): EntryOutcome {
     val response = call("POST", "/apps/${call.app}/entries", JsonObject(mapOf("values" to call.values)).toString()) ?: return EntryOutcome.Unreachable
     if (response.first in 200..299) return runCatching { EntryOutcome.Logged(detail(response.second)) }.getOrElse { EntryOutcome.Refused(false) }
     return EntryOutcome.Refused(paused = response.first == 409, message = errorText(response.second))
   }
 
   /** Runs a tool for the app's free-form part (POST /apps/{id}/tools/{name}), under the person's grants. */
-  suspend fun tool(id: String, name: String, args: JsonObject): Pair<dev.medra.app.ui.render.sandbox.ToolAnswer, MedraAppDetail?> {
+  override suspend fun tool(id: String, name: String, args: JsonObject): Pair<dev.medra.app.ui.render.sandbox.ToolAnswer, MedraAppDetail?> {
     val reply = request("POST", "/apps/$id/tools/$name", JsonObject(mapOf("args" to args)).toString(), options.readTimeoutMillis)
       ?: return dev.medra.app.ui.render.sandbox.ToolAnswer.Failed("no connection") to null
     return toolAnswer(reply)
   }
 
   /** Keeps the person's answer for one tool of an app: allow, deny, or null to forget it. */
-  suspend fun grant(id: String, tool: String, permission: String?): MedraAppDetail? =
+  override suspend fun grant(id: String, tool: String, permission: String?): MedraAppDetail? =
     call("POST", "/apps/$id/grants", JsonObject(mapOf("tool" to JsonPrimitive(tool), "permission" to (permission?.let { JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull))).toString())
       ?.takeIf { it.first in 200..299 }?.let { runCatching { detail(it.second) }.getOrNull() }
 
@@ -191,8 +223,10 @@ class MedraAppsClient(
   suspend fun state(id: String, paused: Boolean? = null, widget: Boolean? = null): Boolean =
     call("POST", "/apps/$id/state", JsonObject(buildMap { paused?.let { put("paused", JsonPrimitive(it)) }; widget?.let { put("widget", JsonPrimitive(it)) } }).toString())?.first in 200..299
 
+  override suspend fun setPaused(id: String, paused: Boolean): Boolean = state(id, paused = paused)
+
   /** Deletes the app. Its note stays. */
-  suspend fun delete(id: String): Boolean = call("DELETE", "/apps/$id")?.first.let { it != null && it in 200..299 }
+  override suspend fun delete(id: String): Boolean = call("DELETE", "/apps/$id")?.first.let { it != null && it in 200..299 }
 
   private suspend fun call(method: String, path: String, body: String? = null, readTimeout: Int = options.readTimeoutMillis): Pair<Int, String>? =
     request(method, path, body, readTimeout)?.let { it.code to it.body }
@@ -240,6 +274,16 @@ class MedraAppsClient(
         toolsUsed = o.texts("tools_used"),
       )
     }
+
+    /** What a read's answer means: the app, gone (a 404 for the app, not for apps being off on the server), or nothing usable. */
+    fun readOf(reply: Reply): AppRead = when {
+      reply.code == 200 -> runCatching { AppRead.Found(detail(reply.body), reply.body) }.getOrElse { AppRead.Unreachable }
+      reply.code == 404 && errorText(reply.body) != APPS_OFF -> AppRead.Gone
+      else -> AppRead.Unreachable
+    }
+
+    /** What the server says when apps are turned off there, which is a 404 too but says nothing about one app. */
+    private const val APPS_OFF = "apps are turned off"
 
     /** What a refresh's answer means. A 429 with no usable `Retry-After` waits [fallbackWait] seconds. */
     fun refreshOutcome(reply: Reply, fallbackWait: Int = 30): RefreshOutcome = when {

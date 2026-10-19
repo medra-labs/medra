@@ -27,7 +27,7 @@ import dev.medra.app.ui.motion.opensFrom
 import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.ui.render.lucide
 
-/** Opens one of the person's apps in place, growing out of the piece that was tapped (marked with [appOriginKey]). */
+/** Opens one of the person's apps in its own task, growing out of the piece that was tapped (marked with [appOriginKey]). */
 val LocalOpenApp = staticCompositionLocalOf<(String) -> Unit> { {} }
 
 /** What the person sets about apps, for the pieces that draw them. */

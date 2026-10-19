@@ -6,6 +6,7 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.updateAll
 import dev.medra.app.contract.Piece
 import dev.medra.app.data.AppEntryCall
+import dev.medra.app.data.AppRead
 import dev.medra.app.data.DayCard
 import dev.medra.app.data.DayCardClient
 import dev.medra.app.data.DayCardResult
@@ -54,6 +55,21 @@ object WidgetData {
 
   fun forget(context: Context, widgetId: Int) {
     prefs(context).edit().remove("widget.$widgetId").apply()
+    _version.value++
+  }
+
+  /** The app was deleted: its snapshot goes, and a widget that showed it asks for an app again. */
+  fun forgetApp(context: Context, app: String) {
+    val prefs = prefs(context)
+    val edit = prefs.edit().remove("app.$app")
+    prefs.all.forEach { (k, v) -> if (k.startsWith("widget.") && v == app) edit.remove(k) }
+    edit.apply()
+    _version.value++
+  }
+
+  /** Another app now has this id: the old one's snapshot goes, and the widget keeps its place for the new one. */
+  fun forgetFace(context: Context, app: String) {
+    prefs(context).edit().remove("app.$app").apply()
     _version.value++
   }
 
@@ -157,8 +173,12 @@ object WidgetSync {
     val alive = runCatching { manager.getGlanceIds(MedraAppWidget::class.java).map { manager.getAppWidgetId(it) }.toSet() }.getOrDefault(emptySet())
     val client = MedraAppsClient()
     for (app in appsToRead(WidgetData.mapping(context), alive)) {
-      val detail = client.get(app)
-      if (detail != null) WidgetData.putFace(context, faceOf(context, detail)) else WidgetData.markStale(context, app = app)
+      when (val read = client.read(app)) {
+        is AppRead.Found -> { dev.medra.app.ui.apps.AppLocal.seen(context, read.detail.app); WidgetData.putFace(context, faceOf(context, read.detail)) }
+        // Deleted: the widget asks for an app again, and nothing else of it stays on the phone.
+        AppRead.Gone -> dev.medra.app.ui.apps.AppLocal.forget(context, app)
+        AppRead.Unreachable -> WidgetData.markStale(context, app = app)
+      }
     }
     if (alive.isNotEmpty()) updateApps(context)
   }

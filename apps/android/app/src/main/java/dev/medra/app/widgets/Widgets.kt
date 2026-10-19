@@ -89,7 +89,8 @@ object WidgetLinks {
 
   fun today(context: Context) = open(context, "$SCHEME://today")
 
-  fun app(context: Context, id: String) = open(context, "$SCHEME://app/${Uri.encode(id)}")
+  /** An app opens in its own task, the same one any other way in opens. */
+  fun app(context: Context, id: String) = dev.medra.app.ui.apps.AppLaunch.intent(context, id)
 
   private fun open(context: Context, uri: String) =
     Intent(Intent.ACTION_VIEW, Uri.parse(uri), context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)

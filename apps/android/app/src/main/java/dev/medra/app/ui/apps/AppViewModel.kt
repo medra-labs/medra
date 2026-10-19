@@ -1,13 +1,18 @@
 package dev.medra.app.ui.apps
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.medra.app.R
 import dev.medra.app.data.AppEntryCall
+import dev.medra.app.data.AppPageSource
+import dev.medra.app.data.AppRead
 import dev.medra.app.data.EntryOutcome
 import dev.medra.app.data.LiveCache
+import dev.medra.app.data.MedraApp
 import dev.medra.app.data.RefreshOutcome
+import dev.medra.app.data.Reminder
 import dev.medra.app.settings.AppsSettings
 import java.time.Instant
 import dev.medra.app.data.MedraAppDetail
@@ -39,7 +44,7 @@ import kotlinx.coroutines.withContext
 /** Something changed about one app in its page, for the lists that show it (Agents & apps, the home) to follow. */
 data class AppChange(val app: MedraAppDetail?, val id: String, val deleted: Boolean = false)
 
-/** Where the app pages say what changed. The lists listen; nothing is kept. */
+/** Where the app pages, and what forgets a deleted app, say what changed. The lists listen; nothing is kept. */
 object AppChanges {
   private val flow = MutableSharedFlow<AppChange>(extraBufferCapacity = 16)
   val changes: SharedFlow<AppChange> = flow
@@ -54,66 +59,125 @@ data class AppPageState(
   val detail: MedraAppDetail? = null,
   val screen: OpenUiScreen? = null,
   val loading: Boolean = true,
-  /** The first read failed: the backend could not be reached or the app is gone. */
+  /** The first read failed: the backend could not be reached. */
   val unreachable: Boolean = false,
   /** An entry is being written. */
   val logging: Boolean = false,
   val notice: AppNotice? = null,
   /** A live app's next screen is being made: the last one shows dimmed with a status line. */
   val making: Boolean = false,
+  /** The server no longer has the app: it was deleted, here or elsewhere. Nothing of it is shown. */
+  val gone: Boolean = false,
 ) {
   val phase: LivePhase? get() = livePhase(detail?.live, making)
+}
+
+/**
+ * What an app's page does on the phone besides asking the server: its words, the screen library, the last live screen
+ * kept, the reminder's alarm, the widget's snapshot and what is kept of the app outside its page. [PhoneAppPageEnv] is
+ * the phone's; a test gives its own.
+ */
+interface AppPageEnv {
+  fun text(@StringRes id: Int): String
+  suspend fun library(): Library
+  suspend fun keptLive(id: String): MedraAppDetail?
+  suspend fun keepLive(id: String, raw: String, detail: MedraAppDetail)
+  fun reminder(id: String, reminder: Reminder?)
+  suspend fun widget(detail: MedraAppDetail)
+  /** The app is gone from the server: whatever the phone kept of it goes, except the page that found out. */
+  fun gone(id: String)
+  /** The server has [app]: a different app kept under its id before is forgotten. */
+  fun seen(app: MedraApp)
+}
+
+/** The phone's [AppPageEnv]. [task] is the page's own task, left open when it finds out its app is gone. */
+class PhoneAppPageEnv(private val context: Context, private val task: Int? = null) : AppPageEnv {
+  private var library: Library? = null
+
+  override fun text(id: Int): String = context.getString(id)
+
+  override suspend fun library(): Library =
+    library ?: withContext(Dispatchers.IO) { Library.parse(context.assets.open("openui/library.json").bufferedReader().use { it.readText() }) }.also { library = it }
+
+  override suspend fun keptLive(id: String): MedraAppDetail? = withContext(Dispatchers.IO) { LiveCache.get(context, id) }
+
+  override suspend fun keepLive(id: String, raw: String, detail: MedraAppDetail) = withContext(Dispatchers.IO) { LiveCache.put(context, id, raw, detail) }
+
+  override fun reminder(id: String, reminder: Reminder?) { runCatching { Reminders.sync(context, id, reminder) } }
+
+  override suspend fun widget(detail: MedraAppDetail) { runCatching { WidgetSync.push(context, detail) } }
+
+  override fun gone(id: String) = AppLocal.forget(context, id, keepTask = task)
+
+  override fun seen(app: MedraApp) = AppLocal.seen(context, app, keepTask = task)
 }
 
 /**
  * One app's page: its screen (the template's program, filled by the backend) drawn through the same OpenUI pipeline as the
  * chat's screens, and the entries its buttons log. A button whose context names the app posts its entry to the backend
  * instead of telling the model, and the screen is drawn again from the answer, so its figures change where they are.
+ * The page belongs to the app's own task; every time it comes to the front ([shown]) the app is read again, so it is
+ * always the app the server has now, never an earlier one kept under the same id.
  */
 class AppViewModel(
-  private val context: Context,
   val id: String,
   private val settings: AppsSettings = AppsSettings(),
-  private val client: MedraAppsClient = MedraAppsClient(options = settings),
+  private val source: AppPageSource,
+  private val env: AppPageEnv,
   recovered: Flow<Unit> = Connection.shared().recovered,
 ) : ViewModel() {
   private val _state = MutableStateFlow(AppPageState())
   val state: StateFlow<AppPageState> = _state
 
-  private var library: Library? = null
   private var session: Session? = null
 
   init {
-    load()
     // The server can be reached again: a page that could not be read is read now, with no tap.
     viewModelScope.launch { recovered.collect { if (_state.value.unreachable || _state.value.detail == null) load() } }
   }
+
+  /** The page came to the front: its app is read again, as the server has it now. */
+  fun shown() = load()
 
   fun load() {
     viewModelScope.launch {
       // A live app opens on its last screen kept on the phone; when that one is due, the read below makes the next one
       // first, so it shows dimmed while it waits.
       if (_state.value.detail == null && settings.keepLastLiveScreen) {
-        val kept = withContext(Dispatchers.IO) { LiveCache.get(context, id) }
+        val kept = env.keptLive(id)
         if (kept != null) {
           show(kept, fresh = false)
           _state.update { it.copy(making = isDue(kept.live, Instant.now())) }
         }
       }
-      val read = client.getRaw(id)
-      if (read == null) {
-        _state.update { it.copy(loading = false, making = false, unreachable = it.detail == null) }
-        return@launch
+      when (val read = source.read(id)) {
+        AppRead.Unreachable -> _state.update { it.copy(loading = false, making = false, unreachable = it.detail == null) }
+        // Deleted, here or elsewhere: nothing of it stays on screen or on the phone.
+        AppRead.Gone -> {
+          session = null
+          env.gone(id)
+          _state.value = AppPageState(loading = false, gone = true)
+        }
+        is AppRead.Found -> {
+          val detail = read.detail
+          // Another app under the same id (the one shown was deleted and a new one made): it starts from nothing.
+          val shownBefore = _state.value.detail?.app
+          val same = shownBefore?.incarnation == detail.app.incarnation
+          if (shownBefore != null && !same) {
+            session = null
+            _state.value = AppPageState()
+          }
+          env.seen(detail.app)
+          keep(detail, read.raw)
+          show(detail, fresh = !same)
+          _state.update { it.copy(loading = false, making = false, unreachable = false, gone = false) }
+        }
       }
-      val (detail, raw) = read
-      keep(detail, raw)
-      show(detail, fresh = false)
-      _state.update { it.copy(loading = false, making = false, unreachable = false) }
     }
   }
 
   private suspend fun keep(detail: MedraAppDetail, raw: String) {
-    if (settings.keepLastLiveScreen && detail.live != null) withContext(Dispatchers.IO) { LiveCache.put(context, id, raw, detail) }
+    if (settings.keepLastLiveScreen && detail.live != null) env.keepLive(id, raw, detail)
   }
 
   /**
@@ -123,12 +187,12 @@ class AppViewModel(
   fun refresh(): Deferred<RefreshOutcome> =
     viewModelScope.async {
       _state.update { it.copy(making = true) }
-      val (outcome, raw) = client.refresh(id)
+      val (outcome, raw) = source.refresh(id)
       if (outcome is RefreshOutcome.Made) {
         if (raw != null) keep(outcome.detail, raw)
         show(outcome.detail, fresh = false)
         AppChanges.tell(AppChange(outcome.detail, id))
-        runCatching { WidgetSync.push(context, outcome.detail) }
+        env.widget(outcome.detail)
       }
       _state.update { it.copy(making = false) }
       outcome
@@ -136,33 +200,33 @@ class AppViewModel(
 
   /** The screen is read again from the program. After an entry its values start over, so the field is empty for the next. */
   private suspend fun show(detail: MedraAppDetail, fresh: Boolean) {
-    val lib = library()
+    val lib = env.library()
     val next = OpenUiSessions.open(lib, session, fresh = fresh, app = ::log) { /* An app's screen never talks to the model. */ }
     next.push(detail.program)
     next.end()
     session = next
     _state.update { it.copy(detail = detail, screen = OpenUiMapper.screen(next)) }
     // The reminder follows what the backend says, so changing it anywhere (the page, a part, an agent) reschedules it.
-    runCatching { Reminders.sync(context, detail.app.id, detail.reminder.takeUnless { detail.app.paused }) }
+    env.reminder(detail.app.id, detail.reminder.takeUnless { detail.app.paused })
   }
 
   /** The app changed through a tool: its figures change in place, and the screen keeps its variables. */
   private suspend fun changed(detail: MedraAppDetail) {
     show(detail, fresh = false)
     AppChanges.tell(AppChange(detail, id))
-    runCatching { WidgetSync.push(context, detail) }
+    env.widget(detail)
   }
 
   /** A tool a free-form part of the screen calls, under the person's grants (POST /apps/{id}/tools/{name}). */
   suspend fun callTool(name: String, args: JsonObject): ToolAnswer {
-    val (answer, detail) = client.tool(id, name, args)
+    val (answer, detail) = source.tool(id, name, args)
     if (detail != null) changed(detail)
     return answer
   }
 
   /** The person answered a question about one tool of the app's parts; the answer is kept with the app. */
   suspend fun grant(tool: String, allow: Boolean) {
-    client.grant(id, tool, if (allow) "allow" else "deny")?.let { show(it, fresh = false) }
+    source.grant(id, tool, if (allow) "allow" else "deny")?.let { show(it, fresh = false) }
   }
 
   /** Forgets every answer the person gave this app, so each tool and host asks again. */
@@ -170,9 +234,9 @@ class AppViewModel(
     viewModelScope.launch {
       val tools = grantsOf(_state.value.detail?.raw ?: return@launch).keys
       var last: MedraAppDetail? = null
-      for (t in tools) last = client.grant(id, t, null) ?: last
+      for (t in tools) last = source.grant(id, t, null) ?: last
       last?.let { show(it, fresh = false) }
-      _state.update { it.copy(notice = AppNotice(context.getString(R.string.app_forgot_answers))) }
+      _state.update { it.copy(notice = AppNotice(env.text(R.string.app_forgot_answers))) }
     }
   }
 
@@ -181,7 +245,7 @@ class AppViewModel(
     viewModelScope.launch {
       val reminder = JsonObject(change.mapValues { (_, v) -> when (v) { is Boolean -> JsonPrimitive(v); is Number -> JsonPrimitive(v); else -> JsonPrimitive(v.toString()) } })
       val answer = callTool("app_data", JsonObject(mapOf("action" to JsonPrimitive("reminder"), "reminder" to reminder)))
-      if (answer !is ToolAnswer.Done) _state.update { it.copy(notice = AppNotice(context.getString(R.string.app_unreachable), error = true)) }
+      if (answer !is ToolAnswer.Done) _state.update { it.copy(notice = AppNotice(env.text(R.string.app_unreachable), error = true)) }
     }
   }
 
@@ -194,17 +258,17 @@ class AppViewModel(
     if (_state.value.logging || _state.value.detail?.live != null) return
     _state.update { it.copy(logging = true) }
     viewModelScope.launch {
-      val outcome = client.entry(call.copy(app = id))
+      val outcome = source.entry(call.copy(app = id))
       when (outcome) {
         is EntryOutcome.Logged -> {
           show(outcome.detail, fresh = true)
-          _state.update { it.copy(logging = false, notice = AppNotice(context.getString(R.string.app_logged))) }
+          _state.update { it.copy(logging = false, notice = AppNotice(env.text(R.string.app_logged))) }
           AppChanges.tell(AppChange(outcome.detail, id))
           // A widget that shows this app draws the new figures now, from this answer, without waiting for its refresh.
-          runCatching { WidgetSync.push(context, outcome.detail) }
+          env.widget(outcome.detail)
         }
-        is EntryOutcome.Refused -> _state.update { it.copy(logging = false, notice = AppNotice(context.getString(if (outcome.paused) R.string.app_paused_refuses else R.string.app_not_logged), error = true)) }
-        EntryOutcome.Unreachable -> _state.update { it.copy(logging = false, notice = AppNotice(context.getString(R.string.app_unreachable), error = true)) }
+        is EntryOutcome.Refused -> _state.update { it.copy(logging = false, notice = AppNotice(env.text(if (outcome.paused) R.string.app_paused_refuses else R.string.app_not_logged), error = true)) }
+        EntryOutcome.Unreachable -> _state.update { it.copy(logging = false, notice = AppNotice(env.text(R.string.app_unreachable), error = true)) }
       }
     }
   }
@@ -212,29 +276,34 @@ class AppViewModel(
   /** Pauses the app (it keeps everything and takes no new entries) or resumes it. */
   fun setPaused(paused: Boolean) {
     viewModelScope.launch {
-      val ok = client.state(id, paused = paused)
-      val detail = if (ok) client.get(id) else null
+      val ok = source.setPaused(id, paused)
+      val detail = if (ok) source.get(id) else null
       if (detail != null) {
         show(detail, fresh = false)
         AppChanges.tell(AppChange(detail, id))
-        runCatching { WidgetSync.push(context, detail) }
+        env.widget(detail)
       }
-      _state.update { it.copy(notice = if (ok) AppNotice(context.getString(if (paused) R.string.app_paused_notice else R.string.app_resumed_notice)) else AppNotice(context.getString(R.string.app_unreachable), error = true)) }
+      _state.update { it.copy(notice = if (ok) AppNotice(env.text(if (paused) R.string.app_paused_notice else R.string.app_resumed_notice)) else AppNotice(env.text(R.string.app_unreachable), error = true)) }
     }
   }
 
-  /** Deletes the app and says whether it worked, for the button that asked. The note stays. */
+  /**
+   * Deletes the app and says whether it worked, for the button that asked. The note stays; everything the phone kept of the
+   * app goes (its home icon, widget, reminder, shortcuts and any other task of it).
+   */
   fun delete(): Deferred<Boolean> =
     viewModelScope.async {
-      val ok = client.delete(id)
-      if (ok) withContext(Dispatchers.IO) { LiveCache.forget(context, id) }
-      if (ok) AppChanges.tell(AppChange(null, id, deleted = true))
-      else _state.update { it.copy(notice = AppNotice(context.getString(R.string.app_unreachable), error = true)) }
+      val ok = source.delete(id)
+      if (ok) env.gone(id)
+      else _state.update { it.copy(notice = AppNotice(env.text(R.string.app_unreachable), error = true)) }
       ok
     }
 
   fun clearNotice() = _state.update { it.copy(notice = null) }
 
-  private suspend fun library(): Library =
-    library ?: withContext(Dispatchers.IO) { Library.parse(context.assets.open("openui/library.json").bufferedReader().use { it.readText() }) }.also { library = it }
+  companion object {
+    /** The page of the app [id] on the phone, talking to the person's server. [task] is the page's own task. */
+    fun create(context: Context, id: String, settings: AppsSettings, task: Int? = null): AppViewModel =
+      AppViewModel(id, settings, MedraAppsClient(options = settings), PhoneAppPageEnv(context.applicationContext, task))
+  }
 }
