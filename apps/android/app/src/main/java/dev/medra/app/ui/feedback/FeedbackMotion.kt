@@ -40,8 +40,13 @@ data class FeedbackMotion(
   val auroraSink: Float = 0.2f,
   /** How much of the way to a new pace the lights cover every frame. */
   val auroraPaceEase: Float = 0.03f,
-  /** How strong the wash under the lights is, as a share of their colour. */
-  val auroraWash: Float = 0.18f,
+  /**
+   * The aurora behind a conversation while an agent works: one light at the bottom edge, with no wash over the rest, so
+   * it reads as a presence and not as spots on the page.
+   */
+  val chatAurora: AuroraLook = AuroraLook(edgeLights, wash = 0f, pivotY = 1f),
+  /** The aurora a picture comes out of while it is made: the reference's four lights under a wash. */
+  val revealAurora: AuroraLook = AuroraLook(referenceLights, wash = 0.18f, pivotY = 0.5f),
   /**
    * The aurora's four colours, one per light, all of the violet family (violet says an agent is here). Dark and light
    * each have their own set; the light set is paler and, with [auroraLightFactor], much fainter, so text stays readable.
@@ -52,7 +57,7 @@ data class FeedbackMotion(
   val auroraLightFactor: Float = 0.7f,
   /** How far each light's glow reaches, as a multiple of its box: above 1 the lights overlap into one wash. */
   val auroraReach: Float = 1.45f,
-  /** How strong the lights are, as a share of the level; the wash under them takes [auroraWash] of the same. */
+  /** How strong the lights are, as a share of the level; the wash under them takes its layout's share of the same. */
   val auroraStrength: Float = 0.85f,
   /** An image being made: its grains come out of the light, travel to their place and the picture comes into focus over them. */
   val imageGrain: Dp = 4.dp,

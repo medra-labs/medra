@@ -8,20 +8,30 @@ import kotlin.math.pow
 /**
  * One light of elastic-ui's Aurora: where its box rests as shares of the container (left, top, and its size as a share of
  * the width, square), how far it drifts as a share of its own size, how long one way takes in seconds at rest, and how
- * strong it is.
+ * strong it is. A light [fromBottom] hangs from the bottom edge instead: its centre sits [top] of its own size below the
+ * edge, whatever the height of the container.
  */
-internal data class AuroraLight(val left: Float, val top: Float, val size: Float, val driftX: Float, val driftY: Float, val period: Float, val strength: Float)
+data class AuroraLight(val left: Float, val top: Float, val size: Float, val driftX: Float, val driftY: Float, val period: Float, val strength: Float, val fromBottom: Boolean = false)
+
+/**
+ * How an aurora is laid out: its lights, how strong the wash under them is (a share of their colour), and the height,
+ * as a share, that drawing the lights in or spreading them out is centred on.
+ */
+data class AuroraLook(val lights: List<AuroraLight>, val wash: Float, val pivotY: Float)
 
 /**
  * The four lights of the reference, where they rest and drift (top-left, top-right, left-middle, right-low). The periods
  * share no factor, so the four never line up into a visible loop.
  */
-internal val auroraLights = listOf(
+val referenceLights = listOf(
   AuroraLight(-0.15f, -0.15f, 0.80f, 0.12f, 0.10f, 23f, 0.70f),
   AuroraLight(0.45f, -0.05f, 0.75f, -0.14f, 0.12f, 29f, 0.70f),
   AuroraLight(-0.10f, 0.40f, 0.70f, 0.10f, -0.12f, 37f, 0.75f),
   AuroraLight(0.45f, 0.55f, 0.70f, -0.10f, -0.10f, 31f, 0.60f),
 )
+
+/** One wide light rising from the bottom edge, swaying slowly: the presence of an agent at the edge of the screen. */
+val edgeLights = listOf(AuroraLight(-0.3f, 0.2f, 1.6f, 0.06f, -0.08f, 23f, 0.85f, fromBottom = true))
 
 /** `--ease-in-out`, which the drift of the lights eases with. */
 internal val EaseInOut = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
@@ -41,7 +51,7 @@ internal fun lightPose(light: AuroraLight, drift: Float, width: Float, height: F
   val box = light.size * width
   return LightPose(
     x = light.left * width + box / 2f + light.driftX * box * drift,
-    y = light.top * height + box / 2f + light.driftY * box * drift,
+    y = (if (light.fromBottom) height + light.top * box else light.top * height + box / 2f) + light.driftY * box * drift,
     radius = box / 2f * (1f + grow * drift),
   )
 }

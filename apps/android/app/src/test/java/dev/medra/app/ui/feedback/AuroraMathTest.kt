@@ -23,7 +23,7 @@ class AuroraMathTest {
   }
 
   @Test fun aLightGrowsAsItDriftsAndMovesByAShareOfItsOwnSize() {
-    val light = auroraLights[0]
+    val light = referenceLights[0]
     val rest = lightPose(light, 0f, 1000f, 2000f)
     val out = lightPose(light, 1f, 1000f, 2000f)
     assertEquals(-150f + 400f, rest.x, 0.001f)
@@ -35,7 +35,7 @@ class AuroraMathTest {
   }
 
   @Test fun theFourPeriodsShareNoFactor() {
-    val periods = auroraLights.map { it.period.toInt() }
+    val periods = referenceLights.map { it.period.toInt() }
     for (a in periods) for (b in periods) if (a != b) assertEquals(1, gcd(a, b))
   }
 
@@ -78,5 +78,15 @@ class AuroraMathTest {
       for (c in colours) assertTrue(c.blue > c.green && c.red > c.green)
     }
     assertTrue(auroraGroundFactor(false, look) < auroraGroundFactor(true, look))
+  }
+
+  @Test
+  fun aLightFromTheBottomHangsFromTheEdgeWhateverTheHeight() {
+    val light = edgeLights[0]
+    for (height in listOf(1500f, 2400f)) {
+      val pose = lightPose(light, 0f, 1000f, height)
+      assertEquals(height + light.top * light.size * 1000f, pose.y, 0.01f)
+      assertEquals(500f, pose.x, 0.01f)
+    }
   }
 }

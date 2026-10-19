@@ -100,7 +100,7 @@ fun ImageReveal(image: ImageBitmap?, description: String, modifier: Modifier = M
   ) {
     if (light.value > 0.01f) {
       Box(Modifier.fillMaxSize().graphicsLayer { alpha = light.value }) {
-        Aurora(level = chat.auroraIntensity.coerceAtLeast(0.5f), pace = if (waiting) 1f else 0f, driftMillis = chat.auroraDriftMillis, fadeMillis = chat.auroraFadeMillis, spread = if (waiting) look.auroraGather else 1f)
+        Aurora(level = chat.auroraIntensity.coerceAtLeast(0.5f), pace = if (waiting) 1f else 0f, driftMillis = chat.auroraDriftMillis, fadeMillis = chat.auroraFadeMillis, spread = if (waiting) look.auroraGather else 1f, layout = look.revealAurora)
       }
     }
     if (swarm != null && grains.value > 0.01f) {
