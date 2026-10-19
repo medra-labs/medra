@@ -47,7 +47,7 @@
   </div>
 
   <h2>La familia</h2>
-  <p class="why">Mismos dos colores para todos. Lo que cambia es la forma de la burbuja y dónde se apoya; la cabeza siempre le hace sitio.</p>
+  <p class="why">Mismos dos colores para todos. La burbuja es algo que el agente lleva puesto cuando se entiende a la primera (un gorro, unos auriculares); si no, un icono a su lado (el pin de Viajes). La cabeza siempre le hace sitio.</p>
   <div class="grid" id="family"></div>
 
   <h2>En el inicio y en el chat</h2>
@@ -70,7 +70,7 @@ const AGENTS = [
   { name:'Entreno', role:'fuerza, 3 días', eyes:[[39,62],[55,62]], bubble:() => [el('path', { d:'M6 47 Q48 25 90 47 L90 55 Q48 33 6 55 Z', 'stroke-linejoin':'round', 'stroke-width':3, stroke:'currentColor' })], clip:true },
   { name:'Cuentas', role:'gastos del mes', eyes:[[38,58],[56,58]], bubble:() => [el('circle', { cx:56, cy:58, r:11.5 }), el('path', { d:'M65 66 q8 10 4 22', fill:'none', 'stroke-width':3.5, stroke:'currentColor', 'stroke-linecap':'round' })], hole:() => [el('circle', { cx:56, cy:58, r:7.5 })], onFace:true },
   { name:'Cocina', role:'cenas', eyes:[[39,64],[55,64]], bubble:() => [el('circle', { cx:34, cy:20, r:11 }), el('circle', { cx:48, cy:15, r:13 }), el('circle', { cx:62, cy:20, r:11 }), el('rect', { x:28, y:20, width:40, height:14, rx:5 })] },
-  { name:'Viajes', role:'Lisboa en mayo', eyes:[[39,63],[55,63]], bubble:() => [el('ellipse', { cx:48, cy:33, rx:42, ry:7 }), el('path', { d:'M30 32 C30 14 66 14 66 32 Z' })] },
+  { name:'Viajes', role:'Lisboa en mayo', eyes:[[36,60],[52,60]], bubble:() => [el('path', { d:'M76 8 a13 13 0 0 1 13 13 c0 10 -13 22 -13 22 s-13 -12 -13 -22 a13 13 0 0 1 13 -13z' })], hole:() => [el('circle', { cx:76, cy:21, r:5 })] },
   { name:'Lectura', role:'un libro al mes', eyes:[[38,62],[54,62]], bubble:() => [el('ellipse', { cx:44, cy:28, rx:30, ry:12, transform:'rotate(-12 44 28)' }), el('rect', { x:40, y:11, width:6, height:7, rx:3 })] },
 ];
 
