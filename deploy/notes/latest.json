@@ -1,10 +1,28 @@
 {
   "title": "Antes de hacer una app, te pregunta lo justo",
   "items": [
-    {"icon": "messages-square", "text": "Si a tu petición le falta algo, un planificador te hace hasta cuatro preguntas con opciones que se tocan, todas juntas."},
-    {"icon": "file-text", "text": "Te enseña el plan: «Hazla», «Hazla y enséñame cada paso» o «Sigue planeando». Puedes editarlo antes."},
-    {"icon": "hammer", "text": "El constructor hace solo lo aprobado; si duda, le pregunta al planificador en vez de adivinar."},
-    {"icon": "sparkles", "text": "«Hazla a tu manera» se salta las preguntas cuando no te apetece decidir."}
+    {
+      "icon": "messages-square",
+      "text": "Si a tu petición le falta algo, un planificador te hace hasta cuatro preguntas con opciones que se tocan, todas juntas."
+    },
+    {
+      "icon": "file-text",
+      "text": "Te enseña el plan: «Hazla», «Hazla y enséñame cada paso» o «Sigue planeando». Puedes editarlo antes."
+    },
+    {
+      "icon": "hammer",
+      "text": "El constructor hace solo lo aprobado; si duda, le pregunta al planificador en vez de adivinar."
+    },
+    {
+      "icon": "sparkles",
+      "text": "«Hazla a tu manera» se salta las preguntas cuando no te apetece decidir."
+    },
+    {
+      "icon": "type",
+      "text": "Al escribir en el chat, el texto ya no llega hasta el borde de la burbuja."
+    }
   ],
-  "images": ["plan.jpg"]
+  "images": [
+    "plan.jpg"
+  ]
 }
