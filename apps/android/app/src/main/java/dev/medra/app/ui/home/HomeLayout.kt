@@ -89,14 +89,20 @@ data class HomePage(val items: List<Placed> = emptyList())
 @Serializable
 enum class IconStyle { Default, Dark, Tinted, Clear }
 
-/** What is behind the home: the plain surface tone, a soft still aurora in greys, or a photo the person picked. */
+/**
+ * What is behind the home: the plain surface tone, one of the wallpapers Medra draws with a shader (named by
+ * [HomeLook.preset]), or a photo the person picked. Drawn is kept as "Aurora" in the file, its name before there were
+ * other drawn wallpapers.
+ */
 @Serializable
-enum class Wallpaper { Plain, Aurora, Photo }
+enum class Wallpaper { Plain, @kotlinx.serialization.SerialName("Aurora") Drawn, Photo }
 
 /**
  * How the home looks, which the person changes in Customize. [tint] is an ARGB colour for the tinted style, null for the
  * neutral one. [photo] is the picked photo, copied into the app's own storage. [dim] is how far the photo fades toward the
- * surface tone (0 to 1), so what is on it stays readable.
+ * surface tone (0 to 1), so what is on it stays readable. [preset] is the drawn wallpaper's id in
+ * `HomeSettings.wallpapers`, [drift] lets it move very slowly (never with less motion), and [veil] fades it toward the surface
+ * tone (0 to 1) as [dim] does a photo.
  */
 @Serializable
 data class HomeLook(
@@ -107,6 +113,9 @@ data class HomeLook(
   val wallpaper: Wallpaper = Wallpaper.Plain,
   val photo: String? = null,
   val dim: Float = 0.45f,
+  val preset: String = "mist",
+  val drift: Boolean = true,
+  val veil: Float = 0f,
 )
 
 /**

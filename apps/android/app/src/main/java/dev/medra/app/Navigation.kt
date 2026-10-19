@@ -439,6 +439,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       onAddApp = homeModel::addToHome,
       onAddingOn = { widgetPage = it },
       onLook = homeModel::setLook,
+      onLookPreview = { homeModel.setLook(it, save = false) },
       onPickPhoto = { runCatching { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
       onSettings = { backStack.add(MedraSettings) },
       onAppMenu = { app, anchor -> showMenu(app, anchor, MenuPlace.Page) },
@@ -479,7 +480,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   // The home's wallpaper is behind everything, the dock and the bar too, while the home is in front; it fades as a screen covers it.
   val onHome = backStack.lastOrNull() is Home && openApp == null
   val wallpaperShown by animateFloatAsState(if (onHome) 1f else 0f, motion.tweenOrSnap(if (onHome) look.pageInMillis else look.pageOutMillis), label = "wallpaper")
-  if (wallpaperShown > 0f) HomeWallpaper(homeLayout.layout.look, Modifier.fillMaxSize().graphicsLayer { alpha = wallpaperShown })
+  if (wallpaperShown > 0f) HomeWallpaper(homeLayout.layout.look, homeSettings.wallpapers, Modifier.fillMaxSize().graphicsLayer { alpha = wallpaperShown })
   Box(Modifier.fillMaxSize().padding(top = with(density) { lineHeight.toDp() })) {
     // The dock and the screens above it are laid out together, in one measure pass: the screens get what the dock leaves, so a
     // dock that is still folding out never leaves them a stale height (a row of the grid under the dock, drawn over its apps).

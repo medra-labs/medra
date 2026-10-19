@@ -65,6 +65,8 @@ data class HomeSettings(
   val recentWords: Int = 6,
   /** How the home looks the first time: icon style, tint, labels, wallpaper. Customize changes it, and the layout keeps it. */
   val look: HomeLook = HomeLook(),
+  /** The wallpapers Medra draws with a shader, how often a moving one is drawn and at what resolution. */
+  val wallpapers: WallpaperSettings = WallpaperSettings(),
   /** The tints Customize offers for the tinted icon style, as ARGB. The first, null, is the neutral one. Violet is left out: it stays for agents. */
   val tints: List<Long?> = listOf(null, 0xFF5B7A99, 0xFF4F8A7B, 0xFFB0703F, 0xFFA65A6A, 0xFF6F7F52),
   /** How long a drag holds over another icon before dropping on it makes a folder (or over a widget, a stack). */
