@@ -181,10 +181,10 @@ import kotlin.math.roundToInt
 /** The widgets the home's Add menu offers: the Ask bar, today's card, one for each of the person's apps, then the other apps' widgets. */
 private fun widgetOffers(context: android.content.Context, settings: WidgetSettings, minis: List<MedraApp>, place: (WidgetAsk) -> Unit, others: () -> Unit): List<WidgetOffer> =
   buildList {
-    add(WidgetOffer(context.getString(R.string.add_widget_of, context.getString(R.string.widget_ask_label)), "message-circle") { place(WidgetAsk(MedraWidgets.ask(context), settings.askSpan)) })
-    add(WidgetOffer(context.getString(R.string.add_widget_of, context.getString(R.string.widget_day_label)), "sun") { place(WidgetAsk(MedraWidgets.day(context), settings.daySpan)) })
-    minis.forEach { app -> add(WidgetOffer(context.getString(R.string.add_widget_of, app.name), app.icon) { place(WidgetAsk(MedraWidgets.app(context), settings.appSpan, app.id)) }) }
-    if (settings.offerOtherApps) add(WidgetOffer(context.getString(R.string.other_widgets), "layout-grid", others))
+    add(WidgetOffer("ask", context.getString(R.string.add_widget_of, context.getString(R.string.widget_ask_label)), "message-circle") { place(WidgetAsk(MedraWidgets.ask(context), settings.askSpan)) })
+    add(WidgetOffer("day", context.getString(R.string.add_widget_of, context.getString(R.string.widget_day_label)), "sun") { place(WidgetAsk(MedraWidgets.day(context), settings.daySpan)) })
+    minis.forEach { app -> add(WidgetOffer("app:" + app.id, context.getString(R.string.add_widget_of, app.name), app.icon) { place(WidgetAsk(MedraWidgets.app(context), settings.appSpan, app.id)) }) }
+    if (settings.offerOtherApps) add(WidgetOffer("others", context.getString(R.string.other_widgets), "layout-grid", others))
   }
 
 /** Marks the entries that hand the ask bar to each other, so only the home and a conversation travel together. */
@@ -248,7 +248,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
     val conversations = ConversationStore(app)
     HomeViewModel(
       PackageManagerApps(app), store = JsonHomeStore(app), minis = { appsClient.list()?.also { AppLocal.reconcile(app, it) } }, widgets = MedraWidgetHost, recovered = Connection.shared().recovered,
-      agents = { agentsClient.list() }, conversations = { conversations.all() },
+      agents = { agentsClient.list() }, conversations = { conversations.all() }, appChanges = AppChanges.changes,
     )
   }
   val state by homeModel.uiState.collectAsStateWithLifecycle()
@@ -338,8 +338,6 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       else toasts.show(context.getString(R.string.wallpaper_not_read))
     }
   }
-  // What an app's page changed reaches the home: a deleted app leaves it, a paused one dims there.
-  LaunchedEffect(homeModel) { AppChanges.changes.collect { change -> if (change.deleted) homeModel.removeMiniApp(change.id); homeModel.refreshMinis() } }
   // What an app's own task asks of the home (put it there, take it off, add its widget), and which apps are on it, for its menu.
   val addWidgetLatest by rememberUpdatedState(addAppWidget)
   LaunchedEffect(homeModel) {
@@ -455,8 +453,9 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       ),
     )
   }
-  // Back on the home from a conversation or Agents & apps, the blocks read their agents and conversations again.
-  LaunchedEffect(backStack.size) { if (backStack.size == 1) homeModel.refreshFeed() }
+  // Back on the home from a conversation or Agents & apps, the blocks read their agents and conversations again, and the
+  // apps agents made, in case one was made on the server meanwhile.
+  LaunchedEffect(backStack.size) { if (backStack.size == 1) { homeModel.refreshFeed(); homeModel.refreshMinis() } }
   val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
   val canGoBack = backStack.size > 1 || drawer.isOpen || editing || menus.current != null
 
@@ -594,10 +593,10 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
     val barDp = with(density) { (barHeightPx * barFraction).toDp() }
     DrawerSheet(drawer, Modifier.padding(bottom = barDp).safeDrawingPadding()) {
       AppDrawer(
-        apps = ready?.apps.orEmpty(),
+        apps = ready?.drawer.orEmpty(),
         settings = homeSettings,
         actions = DrawerActions(
-          onOpen = { drawer.close(); context.open(it) },
+          onOpen = { entry -> drawer.close(); entry.mini?.let { openAppFrom(it.app) } ?: context.open(entry) },
           onMenu = { app, anchor -> showMenu(app, anchor, MenuPlace.Drawer) },
         ),
         sheet = drawer,

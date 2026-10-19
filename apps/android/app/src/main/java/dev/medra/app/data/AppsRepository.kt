@@ -66,4 +66,7 @@ private fun Context.packageChanges(): Flow<Unit> =
  * read, and then loading its label throws: that one is left out instead of taking the whole home screen down.
  */
 internal fun <T> appEntries(items: List<T>, entry: (T) -> AppEntry): List<AppEntry> =
-  items.mapNotNull { runCatching { entry(it) }.getOrNull() }.distinctBy { it.packageName }.sortedBy { it.label.lowercase() }
+  items.mapNotNull { runCatching { entry(it) }.getOrNull() }.distinctBy { it.packageName }.sortedWith(byLabel)
+
+/** The order of every list of apps: by name, ignoring case. */
+val byLabel: Comparator<AppEntry> = compareBy { it.label.lowercase() }

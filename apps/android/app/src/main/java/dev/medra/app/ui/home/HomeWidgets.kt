@@ -52,8 +52,11 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** One line of the edit mode's Add sheet that puts a widget on the home. */
-class WidgetOffer(val label: String, val icon: String, val onPick: () -> Unit)
+/**
+ * One line of the edit mode's Add sheet that puts a widget on the home. [key] tells it apart from the others: two apps an
+ * agent made can share a name, so the label cannot.
+ */
+class WidgetOffer(val key: String, val label: String, val icon: String, val onPick: () -> Unit)
 
 /** Whether the finger now down landed on a piece that answers a hold itself, so the item round it does not open its menu. */
 class HoldClaim {

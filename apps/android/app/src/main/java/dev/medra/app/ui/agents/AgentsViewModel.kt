@@ -51,9 +51,11 @@ class AgentsViewModel(
   init {
     load()
     viewModelScope.launch { recovered.collect { load() } }
-    // An app changed in its page (an entry, paused, deleted): its row follows without reading every app again.
+    // An app changed in its page (an entry, paused, deleted): its row follows without reading every app again. One that is
+    // new, or not among the rows yet, is read with the rest.
     viewModelScope.launch {
       AppChanges.changes.collect { change ->
+        if (!change.deleted && _state.value.apps.none { it.app.id == change.id }) { loadApps(); return@collect }
         val detail = change.app
         _state.update { s -> s.copy(apps = if (change.deleted) s.apps.filter { it.app.id != change.id } else if (detail != null) rowsAfter(s.apps, detail, appsSettings) else s.apps) }
       }

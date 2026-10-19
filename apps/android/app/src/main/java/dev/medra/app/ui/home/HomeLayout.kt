@@ -121,7 +121,9 @@ data class HomeLook(
 /**
  * Where the person put things: pages of a free grid of [columns] by [rows] cells, where anything sits at any cell and empty
  * cells stay empty. [known] is every app the home has already seen, so one the person took off the home does not come back
- * by itself, while one installed later is new and does. [version] says which shape of the file this is (see [migrate]).
+ * by itself, while one installed later is new and does. [knownMinis] does the same for the apps agents make, by their id:
+ * null until the home first read the server's list (every app there then counts as seen, so nothing already made fills the
+ * home at once), and from then on one not in it is new. [version] says which shape of the file this is (see [migrate]).
  */
 @Serializable
 data class HomeLayout(
@@ -132,6 +134,7 @@ data class HomeLayout(
   val columns: Int = 4,
   val rows: Int = 6,
   val look: HomeLook = HomeLook(),
+  val knownMinis: Set<String>? = null,
 )
 
 const val LAYOUT_VERSION = 2
@@ -240,6 +243,12 @@ fun HomeLayout.place(item: HomeItem, w: Int = 1, h: Int = 1, from: Int = 0): Hom
   }
   return copy(pages = pages + HomePage(listOf(Placed(item, 0, 0, ww, hh))))
 }
+
+/**
+ * Puts [item] where a new app goes on a phone's launcher: the first free place of the last page, or a new page after it
+ * when the last is full. Something already on the home is left where it is.
+ */
+fun HomeLayout.placeAtEnd(item: HomeItem, w: Int = 1, h: Int = 1): HomeLayout = place(item, w, h, from = pages.lastIndex.coerceAtLeast(0))
 
 /** The page a new item should go to first: the one being looked at, or the first when that is not one of the pages. */
 fun HomeLayout.placeOnPage(item: HomeItem, w: Int, h: Int, page: Int): HomeLayout = place(item, w, h, from = page.coerceIn(0, pages.size))
@@ -466,9 +475,11 @@ fun migrate(old: LegacyHomeLayout, settings: HomeSettings): HomeLayout {
  * Brings a saved layout up to date with what is installed: what was removed leaves (from folders too), and what is new (never
  * seen before) goes at the first free place. An app the person took off the home stays off. [minis] are the Medra apps the
  * backend has: one that was deleted leaves, and the others take its latest name and icon. Null (the backend was not reached)
- * keeps every Medra app as it is. [widgets] are the ids the system still has; null keeps every widget.
+ * keeps every Medra app as it is. A Medra app the home has not seen before is new: with [placeNewMinis] on it goes at the
+ * end of the home ([placeAtEnd]); one the person took off stays off, as it stays among the seen. [widgets] are the ids the
+ * system still has; null keeps every widget.
  */
-fun reconcile(layout: HomeLayout, installed: List<AppEntry>, minis: List<MedraApp>? = null, widgets: Set<Int>? = null): HomeLayout {
+fun reconcile(layout: HomeLayout, installed: List<AppEntry>, minis: List<MedraApp>? = null, widgets: Set<Int>? = null, placeNewMinis: Boolean = true): HomeLayout {
   val present = installed.mapTo(LinkedHashSet()) { it.packageName }
   val byId = minis?.associateBy { it.id }
   fun keepWidget(w: HomeItem.Widget): Boolean = (widgets == null || w.widgetId in widgets) && (w.app == null || byId == null || w.app in byId)
@@ -487,14 +498,33 @@ fun reconcile(layout: HomeLayout, installed: List<AppEntry>, minis: List<MedraAp
     known = layout.known.filterTo(LinkedHashSet()) { it in present },
   )
   for (pkg in present) if (pkg !in out.known) out = out.addToHome(pkg)
+  if (minis != null) out = out.seeMinis(minis, placeNewMinis)
   return out.dropEmptyPages()
+}
+
+/**
+ * Brings the record of seen Medra apps in line with the server's [minis]: the first time, every app listed counts as seen
+ * and nothing moves; after that, one not seen yet is placed at the end of the home when [place] says so, and is seen from
+ * then on either way. An app the server no longer has is forgotten, so one made later under its id is new again.
+ */
+fun HomeLayout.seeMinis(minis: List<MedraApp>, place: Boolean): HomeLayout {
+  val seen = knownMinis ?: return copy(knownMinis = minis.mapTo(LinkedHashSet()) { it.id })
+  val listed = minis.mapTo(HashSet()) { it.id }
+  var out = copy(knownMinis = seen.filterTo(LinkedHashSet()) { it in listed })
+  for (app in minis) {
+    if (app.id in out.knownMinis.orEmpty()) continue
+    if (place) out = out.placeAtEnd(HomeItem.MiniApp(app.id, app.name, app.icon))
+    out = out.copy(knownMinis = out.knownMinis.orEmpty() + app.id)
+  }
+  return out
 }
 
 /** Puts an app that is not placed at the first free place, from the first page on. */
 fun HomeLayout.addToHome(id: String, page: Int = 0): HomeLayout = (if (id in placed()) this else place(HomeItem.App(id), from = page)).let { it.copy(known = it.known + id) }
 
 /** Puts a Medra app on the home, like an installed one. */
-fun HomeLayout.addMiniApp(app: MedraApp, page: Int = 0): HomeLayout = place(HomeItem.MiniApp(app.id, app.name, app.icon), from = page)
+fun HomeLayout.addMiniApp(app: MedraApp, page: Int = 0): HomeLayout =
+  place(HomeItem.MiniApp(app.id, app.name, app.icon), from = page).let { it.copy(knownMinis = it.knownMinis?.plus(app.id)) }
 
 /** Puts a widget on the home at the size it asked for, on the first page with room from [page] on. */
 fun HomeLayout.addWidget(widget: HomeItem.Widget, page: Int = 0): HomeLayout = place(widget, widget.columns, widget.rows, from = page)

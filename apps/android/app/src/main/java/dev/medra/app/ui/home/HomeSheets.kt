@@ -148,7 +148,7 @@ internal fun AddSheet(
       }
       if (widgetOffers.isNotEmpty()) {
         item(key = "t-widgets") { SectionTitle(stringResource(R.string.add_section_widgets)) }
-        items(widgetOffers, key = { "w-" + it.label }) { offer -> SheetRow({ IconTone(offer.icon) }, offer.label) { offer.onPick() } }
+        items(widgetOffers, key = { "w-" + it.key }) { offer -> SheetRow({ IconTone(offer.icon) }, offer.label) { offer.onPick() } }
       }
       if (minis.isNotEmpty()) {
         item(key = "t-minis") { SectionTitle(stringResource(R.string.add_section_your_apps)) }

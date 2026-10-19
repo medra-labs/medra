@@ -16,6 +16,12 @@ data class HomeSettings(
   val dockSize: Int = 4,
   /** The first time, fill the dock and the pages with the installed apps in order. Off leaves the home empty to be built by hand. */
   val fillOnFirstRun: Boolean = true,
+  /**
+   * An app an agent makes goes on the home by itself, at the first free place of the last page (or a new page), as a new
+   * install does on a phone's launcher. One the person took off the home never comes back by itself. Off, it waits in Add
+   * and in the drawer.
+   */
+  val placeNewMedraApps: Boolean = true,
   /** Fold the dock away while the person is in a conversation. A handle at the bottom brings it back. */
   val hideDockInConversation: Boolean = true,
   /** The card the assistant prepares for the day. */

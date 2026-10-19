@@ -41,10 +41,34 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Something changed about one app in its page, for the lists that show it (Agents & apps, the home) to follow. */
-data class AppChange(val app: MedraAppDetail?, val id: String, val deleted: Boolean = false)
+/** What happened to an app: an agent or an offer made it, something about it changed, or it was deleted. */
+enum class AppChangeKind { Made, Changed, Deleted }
 
-/** Where the app pages, and what forgets a deleted app, say what changed. The lists listen; nothing is kept. */
+/**
+ * Something changed about one app, for the lists that show it (the home, its Add sheet and drawer, Agents & apps) to follow.
+ * [app] is the app's page as it is now, when the one telling has it.
+ */
+data class AppChange(val app: MedraAppDetail?, val id: String, val kind: AppChangeKind = AppChangeKind.Changed) {
+  val deleted: Boolean get() = kind == AppChangeKind.Deleted
+
+  companion object {
+    /** An agent made the app in a conversation, or the person made an offer: it is new to the phone. */
+    fun made(app: MedraApp) = AppChange(null, app.id, AppChangeKind.Made)
+
+    /** Something about the app changed: an entry, paused, a new screen, or another app under its id. */
+    fun changed(id: String, detail: MedraAppDetail? = null) = AppChange(detail, id, AppChangeKind.Changed)
+
+    /** The app is gone, deleted here or anywhere else. */
+    fun deleted(id: String) = AppChange(null, id, AppChangeKind.Deleted)
+  }
+}
+
+/**
+ * The one place that says the agent-made apps changed. Every way an app is made, changed or deleted on the phone tells it:
+ * the chat (an app event in a run's log, an offer made), an app's page, a widget's button, and [AppLocal] when the server's
+ * list says an app is gone. The lists listen; nothing is kept. What happens on the server with no phone in the loop is caught
+ * when the home comes to the front or the server can be reached again, which read the whole list.
+ */
 object AppChanges {
   private val flow = MutableSharedFlow<AppChange>(extraBufferCapacity = 16)
   val changes: SharedFlow<AppChange> = flow
@@ -191,7 +215,7 @@ class AppViewModel(
       if (outcome is RefreshOutcome.Made) {
         if (raw != null) keep(outcome.detail, raw)
         show(outcome.detail, fresh = false)
-        AppChanges.tell(AppChange(outcome.detail, id))
+        AppChanges.tell(AppChange.changed(id, outcome.detail))
         env.widget(outcome.detail)
       }
       _state.update { it.copy(making = false) }
@@ -213,7 +237,7 @@ class AppViewModel(
   /** The app changed through a tool: its figures change in place, and the screen keeps its variables. */
   private suspend fun changed(detail: MedraAppDetail) {
     show(detail, fresh = false)
-    AppChanges.tell(AppChange(detail, id))
+    AppChanges.tell(AppChange.changed(id, detail))
     env.widget(detail)
   }
 
@@ -263,7 +287,7 @@ class AppViewModel(
         is EntryOutcome.Logged -> {
           show(outcome.detail, fresh = true)
           _state.update { it.copy(logging = false, notice = AppNotice(env.text(R.string.app_logged))) }
-          AppChanges.tell(AppChange(outcome.detail, id))
+          AppChanges.tell(AppChange.changed(id, outcome.detail))
           // A widget that shows this app draws the new figures now, from this answer, without waiting for its refresh.
           env.widget(outcome.detail)
         }
@@ -280,7 +304,7 @@ class AppViewModel(
       val detail = if (ok) source.get(id) else null
       if (detail != null) {
         show(detail, fresh = false)
-        AppChanges.tell(AppChange(detail, id))
+        AppChanges.tell(AppChange.changed(id, detail))
         env.widget(detail)
       }
       _state.update { it.copy(notice = if (ok) AppNotice(env.text(if (paused) R.string.app_paused_notice else R.string.app_resumed_notice)) else AppNotice(env.text(R.string.app_unreachable), error = true)) }

@@ -301,7 +301,7 @@ class LogFromWidget : ActionCallback {
       is EntryOutcome.Logged -> {
         WidgetData.putFace(context, WidgetSync.faceOf(context, outcome.detail))
         WidgetSync.updateApps(context)
-        AppChanges.tell(AppChange(outcome.detail, app))
+        AppChanges.tell(AppChange.changed(app, outcome.detail))
       }
       // Offline or refused: the snapshot stays as it is, marked as old. No error on the home screen.
       else -> { WidgetData.markStale(context, app = app); WidgetSync.updateApps(context) }

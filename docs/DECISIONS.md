@@ -99,6 +99,8 @@
 
 ## Open
 
+- Where the drawer puts the apps agents made (proposed). They sit in the one alphabetical list with the installed apps, since Medra treats an app an agent made as an app (it opens in its own task, goes on the home and in folders like one) and the design asks for fewer boxes: a header and a second list would be one more. Their icon already tells them apart. The other way is a "Your apps" section at the top, which finds them faster when there are many installed apps. Which one?
+
 - How a paused agent's avatar looks (proposed). The backend has no state for an agent that is stuck, only paused, so a paused agent shows as blocked (tilted, grey, line eyes), and a failed answer does too in its conversation. `AvatarSettings.pausedAs` changes it. Should paused have a look of its own, such as asleep? And should the backend say when an agent waits for an answer or has just finished, so the home can show waiting and done too?
 - The avatars inside generated screens and scenarios (`ui/render`: profile, thread rows, chat messages) still use the old circle with an icon and the violet ring. They were left out while that code was being changed for another task.
 - Updates and Play Protect. On the emulator the first update from Medra failed with `INSTALL_FAILED_VERIFICATION_FAILURE` until the package verifier was turned off; a real phone may ask to scan the app, or block it. Should the app explain that step, and should builds get a release key of their own instead of the computer's debug key?

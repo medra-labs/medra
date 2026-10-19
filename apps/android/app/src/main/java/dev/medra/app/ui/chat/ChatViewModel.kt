@@ -39,6 +39,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import dev.medra.app.data.Start
+import dev.medra.app.ui.apps.AppChange
+import dev.medra.app.ui.apps.AppChanges
 
 /** One exchange: what the person said and the screen the assistant is writing for it. */
 data class ChatTurn(
@@ -112,6 +114,8 @@ class ChatViewModel(
   private val opening: String? = null,
   private val about: String? = null,
   private val connection: Connection = Connection.shared(),
+  /** Where an app made or changed in the conversation is told, so the home and its lists follow at once. */
+  private val tell: (AppChange) -> Unit = AppChanges::tell,
 ) : ViewModel() {
   /** What came before the first exchange: the screen the assistant made on its own, as if it had been asked for. */
   private val background: List<Turn> =
@@ -288,6 +292,7 @@ class ChatViewModel(
     if (now === before) return
     seq = n
     _turns.value = now.turns
+    appChangeOf(event)?.let(tell)
     val index = now.turns.lastIndex
     when (event) {
       is AssistantEvent.Message -> persist()
@@ -378,7 +383,8 @@ class ChatViewModel(
       client.chat("The person chose: $chose", history, edit = true, agent = agentId).collect { event ->
         when (event) {
           is AssistantEvent.Done -> answer = event.text
-          is AssistantEvent.Status, is AssistantEvent.Ask, is AssistantEvent.App -> change(index) { turnAfter(it, event) }
+          is AssistantEvent.Status, is AssistantEvent.Ask -> change(index) { turnAfter(it, event) }
+          is AssistantEvent.App -> { change(index) { turnAfter(it, event) }; appChangeOf(event)?.let(tell) }
           is AssistantEvent.Failed -> { val why = event.message ?: failureWords(); change(index) { it.copy(failure = why) } }
           is AssistantEvent.Unavailable -> change(index) { it.copy(failure = unavailable(event)) }
           else -> Unit
@@ -428,6 +434,7 @@ class ChatViewModel(
       val made = apps.make(app)
       change(index) { it.copy(offers = offersMade(it.offers, id, made?.app)) }
       if (made != null) {
+        tell(AppChange.made(made.app))
         record("offer_made", JsonObject(mapOf("id" to JsonPrimitive(id), "app" to appRow(made.app))))
         readApps()
       }
@@ -442,3 +449,14 @@ class ChatViewModel(
   private fun change(index: Int, edit: (ChatTurn) -> ChatTurn) = _turns.update { list -> list.mapIndexed { i, t -> if (i == index) edit(t) else t } }
 }
 
+
+/**
+ * What an event of a conversation's log says about the person's apps: an agent made one or changed one, or an offer was made
+ * into one. Null for everything else. Reading a conversation's log again tells it again, which the lists take as a reason to
+ * read the apps once more and nothing else.
+ */
+internal fun appChangeOf(event: AssistantEvent): AppChange? = when (event) {
+  is AssistantEvent.App -> if (event.changed) AppChange.changed(event.app.id) else AppChange.made(event.app)
+  is AssistantEvent.OfferMade -> event.app?.let { AppChange.made(it) }
+  else -> null
+}

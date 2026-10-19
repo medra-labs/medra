@@ -9,6 +9,8 @@ import dev.medra.app.data.Conversation
 import dev.medra.app.data.MedraApp
 import dev.medra.app.data.MiniFace
 import dev.medra.app.settings.HomeSettings
+import dev.medra.app.data.byLabel
+import dev.medra.app.ui.apps.AppChange
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +51,8 @@ class HomeViewModel(
   private val conversations: (suspend () -> List<Conversation>)? = null,
   /** A new key for a folder or a stack. */
   private val newKey: () -> String = { java.util.UUID.randomUUID().toString().take(8) },
+  /** What the phone says changed about the apps agents make ([dev.medra.app.ui.apps.AppChanges]): each one is followed. */
+  private val appChanges: Flow<AppChange> = emptyFlow(),
 ) : ViewModel() {
   private val scope: CoroutineScope get() = ownScope ?: viewModelScope
 
@@ -79,6 +83,18 @@ class HomeViewModel(
     refresh()
     scope.launch { apps.changes().collect { refresh() } }
     scope.launch { recovered.collect { refreshMinis(); refreshFeed() } }
+    scope.launch { appChanges.collect(::follow) }
+  }
+
+  /**
+   * Follows one change to the apps agents make, whatever made it (a conversation, an app's page, a widget, the server's
+   * list): a deleted app leaves the home at once, and the list is read again so a new app reaches the home, Add and the
+   * drawer, and a changed one its name, icon and paused state. A deleted app stays among the seen until the server's list
+   * no longer has it ([seeMinis]), so a list read a moment too early does not put it back.
+   */
+  fun follow(what: AppChange) {
+    if (what.deleted) change { remove(miniHomeId(what.id)) }
+    refreshMinis()
   }
 
   /** Reads what is installed again and puts the layout in line with it. */
@@ -88,7 +104,7 @@ class HomeViewModel(
         val now = withContext(io) { apps.launchable() }
         val saved = layout ?: withContext(io) { store.load() }
         val alive = withContext(io) { widgets.alive() }
-        val next = if (saved == null) firstRun(now, settings) else reconcile(saved.fitGrid(settings.appColumns, settings.pageRows), now, miniList, alive)
+        val next = if (saved == null) firstRun(now, settings) else reconcile(saved.fitGrid(settings.appColumns, settings.pageRows), now, miniList, alive, settings.placeNewMedraApps)
         installed = now
         update(next, save = next != saved)
         refreshMinis()
@@ -111,7 +127,7 @@ class HomeViewModel(
       val fetched = withContext(io) { runCatching { source() }.getOrNull() } ?: return@launch
       miniList = fetched
       val l = layout ?: return@launch
-      val next = reconcile(l, installed, fetched, withContext(io) { widgets.alive() })
+      val next = reconcile(l, installed, fetched, withContext(io) { widgets.alive() }, settings.placeNewMedraApps)
       if (next != l) update(next) else publish()
     }
   }
@@ -144,8 +160,8 @@ class HomeViewModel(
   private fun publish() {
     val l = layout ?: return
     state.value =
-      if (!settings.showApps) HomeUiState.Ready(emptyList(), HomeModel(HomeLayout(look = l.look), emptyMap()))
-      else HomeUiState.Ready(installed, HomeModel(l, installed.associateBy { it.packageName } + miniEntries(l, miniList)), miniList.orEmpty())
+      if (!settings.showApps) HomeUiState.Ready(emptyList(), HomeModel(HomeLayout(look = l.look), emptyMap()), drawer = drawerApps(emptyList(), miniList))
+      else HomeUiState.Ready(installed, HomeModel(l, installed.associateBy { it.packageName } + miniEntries(l, miniList)), miniList.orEmpty(), drawerApps(installed, miniList))
   }
 
   /** A layout that was shown and not written yet (a look while a slider moved). */
@@ -201,8 +217,12 @@ class HomeViewModel(
   /** A new look; with [save] off it only shows (a slider still moving), and the last one is kept when it is let go. */
   fun setLook(look: HomeLook, save: Boolean = true) = change(save) { copy(look = look) }
 
-  /** Puts an app from the drawer on the home, from [page] on, and shows the page it landed on. */
+  /** Puts an app from the drawer on the home, from [page] on, and shows the page it landed on. A Medra app goes as one. */
   fun addToHome(id: String, page: Int = 0) {
+    if (isMiniHomeId(id)) {
+      miniList?.firstOrNull { miniHomeId(it.id) == id }?.let { addMiniApp(it, page) }
+      return
+    }
     change { addToHome(id, page) }
     reveal(id)
   }
@@ -275,6 +295,16 @@ internal fun miniEntries(layout: HomeLayout, minis: List<MedraApp>?): Map<String
   return layout.miniApps().associate { it.id to AppEntry(it.name, it.id, MiniFace(it.app, it.icon, paused = it.app in paused)) }
 }
 
+/** A Medra app as an entry of a list of apps (the drawer, the Add sheet, the apps block), opened by its id. */
+fun MedraApp.entry(): AppEntry = AppEntry(name, miniHomeId(id), MiniFace(id, icon, paused = paused))
+
+/**
+ * What the drawer lists: the installed apps and the apps agents made, together in one alphabetical list, since an app an
+ * agent made is an app like any other. Null [minis] (the server not reached yet) lists the installed ones.
+ */
+fun drawerApps(installed: List<AppEntry>, minis: List<MedraApp>?): List<AppEntry> =
+  (installed + minis.orEmpty().map { it.entry() }).sortedWith(byLabel)
+
 /** The layout and the apps it names, so the screen can draw what the ids stand for. */
 data class HomeModel(val layout: HomeLayout, val entries: Map<String, AppEntry>) {
   fun dock(): List<AppEntry> = layout.dock.mapNotNull { entries[it] }
@@ -285,6 +315,9 @@ sealed interface HomeUiState {
 
   data class Error(val throwable: Throwable) : HomeUiState
 
-  /** [apps] is every app that can be opened, in alphabetical order, for the drawer. [minis] are the Medra apps, for the edit mode to add. */
-  data class Ready(val apps: List<AppEntry>, val home: HomeModel, val minis: List<MedraApp> = emptyList()) : HomeUiState
+  /**
+   * [apps] is every installed app that can be opened, in alphabetical order. [minis] are the Medra apps, for the edit mode to
+   * add. [drawer] is both together, for the drawer ([drawerApps]).
+   */
+  data class Ready(val apps: List<AppEntry>, val home: HomeModel, val minis: List<MedraApp> = emptyList(), val drawer: List<AppEntry> = apps) : HomeUiState
 }

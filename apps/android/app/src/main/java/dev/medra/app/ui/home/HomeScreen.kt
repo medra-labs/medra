@@ -426,7 +426,7 @@ fun HomeScreen(
     AddSheet(
       visible = adding,
       blocks = BlockKind.entries.filter { it !in layout.blocks() },
-      widgetOffers = widgetOffers.map { o -> WidgetOffer(o.label, o.icon) { adding = false; o.onPick() } },
+      widgetOffers = widgetOffers.map { o -> WidgetOffer(o.key, o.label, o.icon) { adding = false; o.onPick() } },
       minis = minis.filter { miniHomeId(it.id) !in layout.placed() },
       apps = installed.filter { it.packageName !in layout.placed() },
       look = look,
@@ -715,7 +715,7 @@ private fun ItemFrame(
               .then(if (trayless) Modifier.photoGlass(glass, corner = 22.dp) else Modifier)
               .holdWatch(!editing, claim) { onHeld(p, box.rect) },
           ) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalHoldClaim provides claim) { BlockContent(item.kind, editing, env.feed, env.minis.map { AppEntry(it.name, miniHomeId(it.id), dev.medra.app.data.MiniFace(it.id, it.icon, paused = it.paused)) }, env.look, env.iconSize, settings.recentWords, actions.blocks, env.dayCard, glass) }
+            androidx.compose.runtime.CompositionLocalProvider(LocalHoldClaim provides claim) { BlockContent(item.kind, editing, env.feed, env.minis.map { it.entry() }, env.look, env.iconSize, settings.recentWords, actions.blocks, env.dayCard, glass) }
           }
           EditCover(editing, name, onClick = { actions.onSelect(p.id) }, onLongClick = { onHeld(p, box.rect) })
         }

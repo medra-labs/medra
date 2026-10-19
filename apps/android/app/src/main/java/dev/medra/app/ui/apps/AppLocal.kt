@@ -43,13 +43,13 @@ object AppLocal {
     AppLaunch.closeTasks(app, id, except = keepTask)
     if (now != null) {
       WidgetData.forgetFace(app, id)
-      AppChanges.tell(AppChange(null, id))
+      AppChanges.tell(AppChange.changed(id))
       return
     }
     WidgetData.forgetApp(app, id)
     AppShortcuts.disable(app, id, app.getString(R.string.app_gone))
     prefs(app).edit().remove(id).apply()
-    AppChanges.tell(AppChange(null, id, deleted = true))
+    AppChanges.tell(AppChange.deleted(id))
   }
 
   /** The server has [app] under its id: a different app kept under the same id before is forgotten first. */
