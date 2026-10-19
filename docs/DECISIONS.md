@@ -69,6 +69,11 @@
   - **Skills** are know-how an agent loads when a task needs it: which API to use, how to call it, how to show the result. They run nothing by themselves. Weather becomes a skill over the network tool, not a tool of its own, and so can news, currency or bus times with no code per service.
   - **Apps and widgets** are what is made with all of the above, not entries in the tool list. An agent reads or adds to an app's data through one generic app-data tool, with permission per app. When an app does real work (a model that recognises plants), the capability is the tool and the app is the screen on top.
   The cost: a dedicated tool gives the model exact fields and fails less; with a generic one the model can build a wrong call, which the skill's examples make up for.
+- What a Medra app is (2026-10-19, not built yet). Jose sees it as where software is heading: making apps is cheap, so each app is made for what the person wants, at the level of the best apps in its sector, and lives close to them. From that:
+  - **Templates are scaffolding, not moulds.** They take the repetitive part off the agent (structure, storage, widget, settings) so its effort goes into what makes the app its own. They are skills of the app maker, not a closed catalogue.
+  - **An app's data is the app's, as in any normal app.** Each app has its own store on the server, in the shape it needs. Whether an agent or Medra may read or write it is a grant the person sets per app. Notes stay for memory and what the person writes. Today apps keep their data in a note, which changes.
+  - **AI native** means an app can use connectors (MCP) and tools when it needs them, and can have agents inside it.
+  - **Apps that adapt themselves are out of scope for now.** They come later with the user-model work already described.
 
 ## Open
 
