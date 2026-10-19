@@ -50,6 +50,10 @@
   <p class="why">Mismos dos colores para todos. Lo que cambia es la forma de la burbuja y dónde se apoya; la cabeza siempre le hace sitio.</p>
   <div class="grid" id="family"></div>
 
+  <h2>Opciones para Entreno</h2>
+  <p class="why">La cinta partía la cabeza en dos. Tres burbujas que se leen como deporte sin tocar la cabeza: una mancuerna, una pesa rusa y un cronómetro.</p>
+  <div class="grid" id="gym"></div>
+
   <h2>En el inicio y en el chat</h2>
   <p class="why">A tamaño pequeño, lo que se reconoce es la silueta de la burbuja.</p>
   <div class="row" id="sizes"></div>
@@ -67,7 +71,8 @@ const AGENTS = [
   { name:'Study', role:'exámenes', eyes:[[39,62],[55,62]], bubble:() => [
       el('path', { d:'M48 6 L84 19 L48 32 L12 19 Z', 'stroke-linejoin':'round', 'stroke-width':7, stroke:'currentColor' }),
       el('circle', { cx:80, cy:37, r:5 }) ] },
-  { name:'Entreno', role:'fuerza, 3 días', eyes:[[38,62],[54,62]], bubble:() => [el('path', { d:'M17 42 Q48 27 79 42 L79 48 Q48 33 17 48 Z', 'stroke-linejoin':'round', 'stroke-width':5, stroke:'currentColor' })] },
+  { name:'Entreno', role:'fuerza, 3 días', eyes:[[35,52],[51,52]], bubble:() => [el('g', { transform:'rotate(-30 75 76)' }, [
+      el('rect', { x:55, y:63, width:12, height:26, rx:5 }), el('rect', { x:83, y:63, width:12, height:26, rx:5 }), el('rect', { x:63, y:72, width:24, height:8, rx:4 }) ])] },
   { name:'Cuentas', role:'gastos del mes', eyes:[[30,54],[46,54]], bubble:() => [el('circle', { cx:76, cy:58, r:15 })], hole:() => [el('circle', { cx:76, cy:58, r:6.5 })] },
   { name:'Cocina', role:'cenas', eyes:[[39,62],[55,62]], bubble:() => [
       el('path', { d:'M47 30 C40 22 34 14 22 12 C22 24 32 32 47 33 Z' }),
@@ -101,6 +106,13 @@ function avatar(ag, px) {
 
 const fam = document.getElementById('family');
 AGENTS.forEach(ag => { const c = document.createElement('div'); c.className = 'card'; c.append(avatar(ag, 112)); c.insertAdjacentHTML('beforeend', `<b>${ag.name}</b><span>${ag.role}</span>`); fam.append(c); });
+const GYM = [
+  { name:'Mancuerna', role:'la de arriba', eyes:[[35,52],[51,52]], bubble:AGENTS.find(a => a.name === 'Entreno').bubble },
+  { name:'Pesa rusa', role:'kettlebell', eyes:[[35,52],[51,52]], bubble:() => [el('rect', { x:62, y:52, width:26, height:24, rx:11 }), el('circle', { cx:75, cy:80, r:15 })], hole:() => [el('rect', { x:68, y:57, width:14, height:10, rx:5 })] },
+  { name:'Cronómetro', role:'para los descansos', eyes:[[35,52],[51,52]], bubble:() => [el('circle', { cx:75, cy:79, r:15.5 }), el('rect', { x:71, y:55, width:8, height:9, rx:3 })], hole:() => [el('circle', { cx:75, cy:79, r:10 })] },
+];
+const gym = document.getElementById('gym');
+GYM.forEach(ag => { const c = document.createElement('div'); c.className = 'card'; c.append(avatar(ag, 112)); c.insertAdjacentHTML('beforeend', `<b>${ag.name}</b><span>${ag.role}</span>`); gym.append(c); });
 const sizes = document.getElementById('sizes');
 AGENTS.forEach(ag => { const d = document.createElement('div'); d.append(avatar(ag, 40)); d.append(ag.name); sizes.append(d); });
 [20, 28].forEach(px => { const d = document.createElement('div'); AGENTS.slice(0, 4).forEach(ag => d.append(avatar(ag, px))); d.style.display = 'flex'; d.style.gap = '8px'; sizes.append(d); });
