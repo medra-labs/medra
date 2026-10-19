@@ -4,6 +4,7 @@ from typing import Any
 from openai import AsyncOpenAI
 
 from medra.providers.base import Message, StreamItem, ToolCall
+from medra.providers.leaked_calls import LeakedCalls
 from medra.settings import Provider, Settings, secret
 
 
@@ -28,12 +29,16 @@ class OpenAICompatible:
             extra["tools"] = tools
         response = await self.client.chat.completions.create(model=model, messages=messages, stream=True, **extra)  # type: ignore[arg-type]
         calls: dict[int, dict[str, str]] = {}
+        leaked = LeakedCalls()
         async for chunk in response:
             if not chunk.choices:
                 continue
             delta = chunk.choices[0].delta
             if delta.content:
-                yield delta.content
+                # A tool call the model wrote as text is kept out of what the person reads (leaked_calls.py).
+                readable = leaked.feed(delta.content)
+                if readable:
+                    yield readable
             # A tool call arrives in pieces: its name once, its arguments a few characters at a time.
             for piece in delta.tool_calls or []:
                 call = calls.setdefault(piece.index, {"id": "", "name": "", "arguments": ""})
@@ -41,9 +46,14 @@ class OpenAICompatible:
                 if piece.function:
                     call["name"] += piece.function.name or ""
                     call["arguments"] += piece.function.arguments or ""
+        rest, written = leaked.finish()
+        if rest:
+            yield rest
         for index in sorted(calls):
             call = calls[index]
             yield ToolCall(call["id"] or f"call_{index}", call["name"], call["arguments"] or "{}")
+        for call in written:
+            yield call
 
 
 def provider_for(settings: Settings, name: str) -> OpenAICompatible:
