@@ -23,9 +23,11 @@ Open any of them in a browser. They need no server. All have a light/dark switch
 | The loader | Kept. Three drops that merge and part |
 | Field of drops | The direction for the brand texture. Tried behind the landing hero and taken out again, because the movement pulled attention away from the question. Better for empty states and quiet screens |
 | Liquid page change, avatar with a bite, dripping edge, mark of an agent's edit | Not decided yet |
+| Agent avatars (`agents.html`) | Kept, direction B (2026-10-19). Each agent is a flat violet variation of the logo's soft shape, with its own silhouette, tone and one detail, and two plain dot eyes. Motion shows its state, so there is no ring or dots beside it. Inspired by Grok Bot's avatars |
 
 Tried and dropped:
 
+- Agent avatars with no eyes (too far from a presence) and with expressive eyes with whites and brows (too far from the logo). Volume, gradients and a floor shadow were dropped too: the avatars are flat.
 - The logo following the cursor, and the two shapes in three positions as a motif.
 - The two shapes parting and coming back as a loop in the hero, and the logo with small drops budding off it. Both were distracting. The logo stays still.
 - A switch with a tail, tabs with a stretching marker, a button that stretches out of a dot, a menu that pulls itself apart and a card that splits in two. They work, but they are interface components, not identity, and they belong in the component library.
