@@ -70,6 +70,36 @@ def said(render: Render) -> list[str]:
     return out
 
 
+def blocking(renders: list[Render]) -> list[str]:
+    """What the renders show that stops delivery: a part that looks the same in light and dark (it ignores the theme),
+    text in a part too faint to read, a part's script error, and a page that scrolls sideways. The rest is for the
+    maker to judge."""
+    out: list[str] = []
+    for render in renders:
+        r, m = render.report, render.report.get("measure") or {}
+        if m.get("overflowX"):
+            out.append(f"{render.name} ({render.theme}) scrolls sideways at 360 dp")
+        for part in r.get("parts") or []:
+            title = part.get("title") or "part"
+            out += [f"part {title!r} ({render.theme}): {f}" for f in part.get("faults") or []]
+            out += [f"part {title!r} ({render.theme}) has text too faint to read: {f}" for f in (part.get("measure") or {}).get("faint") or []]
+    by_name: dict[str, dict[str, Render]] = {}
+    for render in renders:
+        by_name.setdefault(render.name, {})[render.theme] = render
+    for name, themes in by_name.items():
+        if "light" not in themes or "dark" not in themes:
+            continue
+        light, dark = (themes[t].report.get("parts") or [] for t in ("light", "dark"))
+        for a, b in zip(light, dark, strict=False):
+            pa, pb = (a.get("measure") or {}).get("palette"), (b.get("measure") or {}).get("palette")
+            if pa and pa == pb:
+                out.append(
+                    f"part {a.get('title') or 'part'!r} in {name} looks the same in light and dark, so it ignores the theme: "
+                    "draw ink and surfaces with Medra's CSS variables (--fg, --surface, --ground...) and keep fixed colours for data only"
+                )
+    return out
+
+
 def maker_tools(ws: Workspace, renderer: Renderer, settings: Settings, vision: bool, skill: Skill | None, catalogue: str) -> dict[str, ToolEntry]:
     look_on = settings.app_maker_look and renderer.available
 
@@ -141,6 +171,9 @@ def maker_tools(ws: Workspace, renderer: Renderer, settings: Settings, vision: b
             ws.renders.extend([render.path] if render.path else [])
             size = f"{m.get('width')}x{m.get('height')} dp" if m else ""
             lines.append(f"- {render.name} ({render.theme}) {size}: " + ("; ".join(issues) if issues else "nothing past an edge, nothing clipped, no script errors"))
+        ws.look_faults = blocking(renders)
+        if ws.look_faults:
+            lines.append("These stop delivery until they are fixed:\n- " + "\n- ".join(ws.look_faults[:12]))
         lines.append(f"{problems} things to look at." if problems else "Nothing to fix was measured; still judge the pictures against the guide.")
         text = "\n".join(lines)
         if vision:

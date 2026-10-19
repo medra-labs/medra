@@ -69,10 +69,19 @@ HOST_JS = r"""
     }
     return rgba(GROUND);
   }
+  // The background a part paints itself behind [el], ignoring the host's ground: what changes with the theme if the part follows it.
+  function own(el) {
+    for (var e = el; e && e.nodeType === 1; e = e.parentElement) {
+      var cs = getComputedStyle(e);
+      if (cs.backgroundImage && cs.backgroundImage !== "none") return cs.backgroundImage.slice(0, 80);
+      var c = rgba(cs.backgroundColor); if (c && c[3] > 0) return cs.backgroundColor;
+    }
+    return "the host's ground";
+  }
   function ownText(el) { for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.textContent.trim()) return true; return false; }
   window.__medraMeasure = function () {
     var W = window.innerWidth, H = window.innerHeight, de = document.documentElement;
-    var out = { width: W, height: Math.max(de.scrollHeight, document.body ? document.body.scrollHeight : 0), viewport: H, overflowX: de.scrollWidth > W + 1, wide: [], clipped: [], faint: [], texts: 0, drawn: 0 };
+    var out = { width: W, height: Math.max(de.scrollHeight, document.body ? document.body.scrollHeight : 0), viewport: H, overflowX: de.scrollWidth > W + 1, wide: [], clipped: [], faint: [], palette: [], texts: 0, drawn: 0 };
     var all = document.body ? document.body.querySelectorAll("*") : [];
     for (var i = 0; i < all.length; i++) {
       var el = all[i], tag = el.tagName;
@@ -90,8 +99,13 @@ HOST_JS = r"""
         var clips = cs.overflowX === "hidden" || cs.overflowX === "clip" || cs.textOverflow === "ellipsis";
         if (clips && el.scrollWidth > el.clientWidth + 1 && out.clipped.length < 8) out.clipped.push(label(el));
         var fg = rgba(cs.color), bg = window.__medraTop && !window.__medraPart ? null : ground(el);
-        if (fg && bg && fg[3] > 0.3) {
-          var a = lum(fg), b = lum(bg), ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        if (fg && out.palette.length < 16) out.palette.push(cs.color + " on " + own(el));
+        if (fg && bg) {
+          // What the eye gets: the text's colour, faded by its own alpha and every ancestor's opacity, over its ground.
+          var alpha = fg[3];
+          for (var o = el; o && o.nodeType === 1; o = o.parentElement) alpha *= Number(getComputedStyle(o).opacity);
+          var seen = [0, 1, 2].map(function (k) { return fg[k] * alpha + bg[k] * (1 - alpha); });
+          var a = lum(seen), b = lum(bg), ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
           var big = parseFloat(cs.fontSize) >= 20;
           if (ratio < (big ? 3 : 4.5) && out.faint.length < 8) out.faint.push(label(el) + " has contrast " + ratio.toFixed(1) + ":1");
         }

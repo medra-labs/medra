@@ -319,3 +319,62 @@ def test_on_the_server_the_job_is_a_nested_run_in_the_conversation(tmp_path, mon
     own = [e["type"] for e in events if not e.get("parent")]
     assert own.index("app") > own.index("answered") and own[-1] == "done"
     assert events[-1]["text"] == "Ya la tienes."
+
+
+# (a part, whether what its renders show stops delivery, and the words that say why)
+PARTS = [
+    ('<p style="color: var(--fg)">Una frase que se lee</p>', None),
+    ('<div style="background:#111;color:#eee;height:200px"><p>Siempre oscuro</p></div>', "ignores the theme"),
+    ('<p style="color: var(--fg); opacity: 0.25">Casi invisible</p>', "too faint"),
+    ("<p>Hola</p><script>nope()</script>", "nope"),
+]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("html, stops", PARTS, ids=["follows the theme", "always dark", "faint", "script error"])
+async def test_what_the_renders_show_can_stop_delivery(tmp_path, html, stops):
+    from medra.maker.render import Renderer
+    from medra.maker.tools import blocking
+
+    cfg = settings(tmp_path)
+    renderer = Renderer(cfg, tmp_path)
+    if not renderer.available:
+        pytest.skip("no headless browser on this machine")
+    verdict = library_reader(cfg)(f"root = Reply([p])\np = Sandbox({json.dumps(html)}, \"Parte\", 200)")
+    renders, _ = await renderer.screen(verdict["tree"], verdict["state"], {"app": {"id": "a", "name": "A"}, "lang": "es", "data": {}, "vars": {}}, [], "A")
+    found = blocking(renders)
+    if stops is None:
+        assert found == []
+    else:
+        assert any(stops in f for f in found), found
+
+
+@pytest.mark.anyio
+async def test_a_look_that_found_a_fault_refuses_delivery_until_it_is_fixed(tmp_path):
+    class Same(StubRenderer):
+        """A part that paints the same colours in both themes, until the maker uses the theme's variables."""
+
+        async def screen(self, tree, state, context, tools, name):
+            fixed = "var(--fg)" not in json.dumps(tree)
+            palettes = {t: (["rgb(238, 238, 238) on rgb(17, 17, 17)"] if fixed else [f"color in {t}"]) for t in ("light", "dark")}
+            part = lambda t: {"title": "Parte", "faults": [], "calls": [], "measure": {"palette": palettes[t], "faint": []}}  # noqa: E731
+            return [Render("screen", t, None, {"measure": {}, "parts": [part(t)]}) for t in ("light", "dark")], {"full_screen_part": False, "parts": 1}
+
+    cfg = settings(tmp_path)
+    book = AppBook(cfg, today=date(2026, 10, 19))
+    provider = Scripted(
+        call("app_new", template="tracker", params={"what": "Frases"}, language="es"),
+        call("app_write", target="screen", content='root = Reply([p])\np = Sandbox("<p style=\\"color:#eee;background:#111\\">x</p>", "Parte", 120)'),
+        call("app_check"),
+        call("app_look"),
+        call("app_deliver"),
+        call("app_patch", target="part", name="p", find="color:#eee;background:#111", replace="color: var(--fg)"),
+        call("app_check"),
+        call("app_look"),
+        call("app_deliver"),
+        "Hecha.",
+    )
+    job = await run_job(cfg, book, lambda s, n: provider, library_reader(cfg), set(), "brief", "es", renderer=Same())
+    told = [m["content"] for m in provider.calls[-1] if m["role"] == "tool"]
+    assert "ignores the theme" in told[3] and told[4].startswith("not delivered: the last look found")
+    assert told[8].startswith("Delivered") and job.app is not None

@@ -57,6 +57,7 @@ class Workspace:
         self.looked = -1
         self.delivered: dict[str, Any] | None = None
         self.renders: list[Path] = []  # every picture the maker looked at, in order
+        self.look_faults: list[str] = []  # what the last look found that stops delivery (tools.blocking)
         if app_id is not None:
             self._copy(app_id)
 
@@ -271,6 +272,8 @@ class Workspace:
             return "the current version has not passed app_check; run it and fix every fault"
         if self.looked != self.version:
             return "you have not looked at the current version; run app_look and read what it shows"
+        if self.look_faults:
+            return "the last look found what has to be fixed first: " + "; ".join(self.look_faults[:6])
         return None
 
     def deliver(self) -> dict[str, Any]:
