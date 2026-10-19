@@ -78,6 +78,8 @@ class AppBook:
         self.templates = load_templates(settings.app_templates_dir) if templates is None else templates
         self.today = today
         self.clock = clock
+        # Told when the person or an agent adds an entry (medra/wake/signals.py); none in a book on its own.
+        self.signals = None
 
     def _today(self) -> date:
         return self.today or (self.clock().date() if self.clock else date.today())
@@ -293,6 +295,8 @@ class AppBook:
         made = VIEWS[template.view].entries(values, app.params, entries, ctx)
         header = f"# {app.name}\n\n{ctx.words['note_intro']}\n\n"
         self._append(self._note_path(app.note), [render(e, template.entry, ctx.max_text) for e in made], header)
+        if self.signals is not None:
+            self.signals.emit("app_entry", app=app.id)
         return self.get(app_id)
 
     def _undo(self, app: Instance, template: AppTemplate) -> None:

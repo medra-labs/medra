@@ -21,6 +21,12 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object Agents : NavKey
 
+/** An agent's routines: what wakes it with nobody talking to it, made and changed here. */
+@Serializable data class Routines(val agent: String) : NavKey
+
+/** The log of every wake, of one agent or (null) all of them. */
+@Serializable data class WakeLog(val agent: String? = null) : NavKey
+
 /** Medra's own settings and about page: the server, the home's look, the scenarios walk-through and the version. */
 @Serializable data object MedraSettings : NavKey
 

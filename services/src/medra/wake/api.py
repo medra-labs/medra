@@ -1,0 +1,110 @@
+"""The routines and the wake log over HTTP (services/README.md, "Routines")."""
+
+from collections.abc import Callable
+from datetime import datetime
+from typing import Any
+
+from cronsim import CronSim
+from fastapi import Body, Depends, FastAPI, HTTPException
+
+from medra.harness.agents import AgentBook
+from medra.wake.routines import Routine, RoutineBook, RoutineError, change_of, cron_of
+from medra.wake.waker import Waker, quiet
+
+
+def next_slot(routine: Routine, now: datetime, quiet_hours: str | None) -> str | None:
+    """When the routine's schedule wakes it next, after any quiet hours. None without a schedule or while it is paused."""
+    if routine.schedule is None or routine.paused:
+        return None
+    start = max(now, routine.since.astimezone(now.tzinfo))
+    for i, slot in enumerate(CronSim(cron_of(routine.schedule), start)):
+        if not quiet(slot, quiet_hours) or i > 2000:
+            return slot.isoformat(timespec="minutes")
+    return None
+
+
+def add_wake_routes(app: FastAPI, waker: Waker, routines: RoutineBook, book: AgentBook, authorize: Callable[..., Any]) -> None:
+    """Registered before the agent routes that take any action name, so /agents/{id}/routines is not read as one."""
+
+    def agent_of(agent_id: str) -> None:
+        if book.get(agent_id) is None:
+            raise HTTPException(404, f"no agent named {agent_id}")
+
+    def shown(routine: Routine) -> dict[str, Any]:
+        last = next(iter(waker.rows(routine=routine.id, limit=1)), None)
+        return {
+            **routine.model_dump(mode="json", exclude={"since"}),
+            "cron": cron_of(routine.schedule) if routine.schedule else None,
+            "next": next_slot(routine, waker.now(), waker.settings.wake_quiet_hours),
+            "last": last,
+        }
+
+    def faces(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Each wake with its agent's name and icon, for a client to draw its avatar. An agent let go keeps its id."""
+        out = []
+        for row in rows:
+            agent = book.get(row["agent"])
+            out.append({**row, "agent_name": agent.name if agent else row["agent"], "agent_icon": agent.icon if agent else "bot"})
+        return out
+
+    def failed(error: RoutineError) -> HTTPException:
+        return HTTPException(error.status, str(error))
+
+    @app.get("/agents/{agent_id}/routines", dependencies=[Depends(authorize)])
+    async def list_routines(agent_id: str) -> list[dict[str, Any]]:
+        """The agent's routines, each with the cron it stands for, when it wakes next and its last wake."""
+        agent_of(agent_id)
+        return [shown(r) for r in routines.of(agent_id)]
+
+    @app.post("/agents/{agent_id}/routines", dependencies=[Depends(authorize)])
+    async def make_routine(agent_id: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+        """A new routine: `name`, `prompt`, and a `schedule`, `events` or both (services/README.md, "Routines")."""
+        agent_of(agent_id)
+        try:
+            return shown(routines.create(agent_id, change_of(body)))
+        except RoutineError as error:
+            raise failed(error) from error
+
+    @app.post("/agents/{agent_id}/routines/{routine_id}", dependencies=[Depends(authorize)])
+    async def change_routine(agent_id: str, routine_id: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+        """Changes the fields given and leaves the others. `paused` pauses or resumes it. (A POST: the phone's client has no PATCH.)"""
+        agent_of(agent_id)
+        try:
+            return shown(routines.update(agent_id, routine_id, change_of(body)))
+        except RoutineError as error:
+            raise failed(error) from error
+
+    @app.delete("/agents/{agent_id}/routines/{routine_id}", dependencies=[Depends(authorize)])
+    async def delete_routine(agent_id: str, routine_id: str) -> dict[str, bool]:
+        """Deletes the routine. Its conversation and its lines in the log stay."""
+        agent_of(agent_id)
+        try:
+            routine = routines.get(agent_id, routine_id)
+            routines.delete(agent_id, routine_id)
+        except RoutineError as error:
+            raise failed(error) from error
+        waker.forget(routine)
+        return {"ok": True}
+
+    @app.post("/agents/{agent_id}/routines/{routine_id}/wake", dependencies=[Depends(authorize)])
+    async def wake_routine(agent_id: str, routine_id: str) -> dict[str, Any]:
+        """Wakes the routine now, by hand: the person asked, so quiet hours and the daily cap do not hold it back."""
+        agent_of(agent_id)
+        try:
+            routine = routines.get(agent_id, routine_id)
+        except RoutineError as error:
+            raise failed(error) from error
+        return await waker.wake(routine, {"kind": "manual"})
+
+    @app.get("/wakes", dependencies=[Depends(authorize)])
+    async def wakes(agent: str | None = None, routine: str | None = None, ran: bool = False, hours: float | None = None, limit: int = 100) -> list[dict[str, Any]]:
+        """Every wake, newest first: which routine, what woke it, when, what it did and how it ended (or why it did not
+        start). `ran` leaves out the skipped ones, `hours` looks only that far back. A run still going says `waiting` and
+        its `question` when it waits for the person."""
+        return faces(waker.rows(agent=agent, routine=routine, ran=ran, hours=hours, limit=max(1, min(limit, 500))))
+
+    @app.get("/wakes/away", dependencies=[Depends(authorize)])
+    async def away() -> list[dict[str, Any]]:
+        """What routines did lately, for the home's "while you were away" block: the runs of the last `wake_away_hours`, at
+        most `wake_away_max`, newest first, each with its agent's name and icon."""
+        return faces(waker.rows(ran=True, hours=waker.settings.wake_away_hours, limit=waker.settings.wake_away_max))

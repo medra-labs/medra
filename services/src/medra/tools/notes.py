@@ -1,6 +1,7 @@
 """The person's notes: plain Markdown files in a folder. The model reads them and, once the person agrees, adds to them."""
 
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +21,9 @@ def first_line(text: str, limit: int = 200) -> str:
     return ""
 
 
-def notes_tools(folder: Path, max_bytes: int = 200_000) -> list[ToolEntry]:
+def notes_tools(folder: Path, max_bytes: int = 200_000, on_write: Callable[[str], None] | None = None) -> list[ToolEntry]:
+    """[on_write] is told the name of a note after it was written."""
+
     def inside(path: Path) -> bool:
         """A regular file that really lives in the folder: a symlink out of it is not a note."""
         return not path.is_symlink() and path.resolve().parent == folder.resolve()
@@ -67,6 +70,8 @@ def notes_tools(folder: Path, max_bytes: int = 200_000) -> list[ToolEntry]:
         kept = read(path) if path.is_file() else ""
         if addition.strip() not in kept:
             return f"The note {path.stem} could not be written."
+        if on_write is not None:
+            on_write(path.stem)
         return Told(f"Added to the note {path.stem}.", facts={"name": path.stem, "line": first_line(kept), "made": not existing})
 
     return [

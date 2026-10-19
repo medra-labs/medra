@@ -3,6 +3,7 @@ a stream and plays a fixed script, slowly enough to see each status line.
 
 - A message with "app" in it asks for app_make (a water tracker), which the phone must allow, then answers.
 - A message with "abre" or "open" answers with a screen that holds a Shortcut to the app "agua".
+- A turn a routine woke reads the notes, or with "apunta" in its prompt writes to one (which asks), then says what it did.
 - Anything else reads the notes (notes_list, which needs no question) and answers in a few words.
 
 Run: python3 stand_in_model.py <port>. Point a backend at it with a provider whose base_url is http://127.0.0.1:<port>/v1.
@@ -37,10 +38,17 @@ def words(text: str) -> list[bytes]:
 def script(messages: list[dict]) -> list[bytes]:
     last = messages[-1]
     asked = next((m.get("content") or "" for m in reversed(messages) if m.get("role") == "user"), "").lower()
+    routine = "your routine" in asked  # a turn a routine woke (services/src/medra/wake)
     if last.get("role") == "tool":
+        if routine:
+            return words("Apunté «pan» en tu lista de la compra." if "apunta" in asked else "Hoy no tienes nada pendiente en tus notas.")
         if "app" in asked:
             return words("Hecha: ya puedes apuntar tus vasos de agua.")
         return words("Tienes pocas notas por ahora. ¿Quieres que apunte algo?")
+    if routine and "apunta" in asked:
+        return tool_call("notes_add", {"name": "Compra", "text": "pan"})
+    if routine:
+        return tool_call("notes_list", {})
     if "abre" in asked or "open" in asked:
         return words('Aquí la tienes.\n\n```openui-lang\nroot = Reply([s])\ns = Shortcut("agua", "Lleva la cuenta de tus vasos")\n```')
     if "app" in asked:

@@ -150,6 +150,9 @@ import dev.medra.app.ui.apps.appOriginKey
 import dev.medra.app.settings.ToastPosition
 import dev.medra.app.settings.ToastSettings
 import dev.medra.app.ui.agents.AgentsScreen
+import dev.medra.app.ui.agents.RoutinesScreen
+import dev.medra.app.ui.agents.WakeLogScreen
+import dev.medra.app.data.RoutinesClient
 import dev.medra.app.ui.chat.ChatScreen
 import dev.medra.app.ui.chat.ConversationsScreen
 import dev.medra.app.ui.demo.OpenUiPreview
@@ -248,9 +251,13 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
     val app = context.applicationContext
     val agentsClient = AgentsClient()
     val conversations = ConversationStore(app)
+    val routinesClient = RoutinesClient()
     HomeViewModel(
       PackageManagerApps(app), store = JsonHomeStore(app), minis = { appsClient.list()?.also { AppLocal.reconcile(app, it) } }, widgets = MedraWidgetHost, recovered = Connection.shared().recovered,
       agents = { agentsClient.list() }, conversations = { conversations.all() }, appChanges = AppChanges.changes,
+      // A routine's run that is still going is watched like one the phone started, so a question it asks becomes the same
+      // notification (questions/QuestionWatch.kt).
+      away = { routinesClient.away()?.also { wakes -> wakes.filter { it.outcome == "running" || it.waiting }.forEach { dev.medra.app.questions.QuestionWatch.watch(it.conversation, it.agentName ?: it.agent, 0) } } },
     )
   }
   val state by homeModel.uiState.collectAsStateWithLifecycle()
@@ -271,6 +278,15 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   LaunchedEffect(dayCardModel) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { dayCardModel.onShown() } }
   // What is installed is read again whenever Medra comes to the front, besides when the system says an app came or went.
   LaunchedEffect(homeModel) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { homeModel.refresh() } }
+  // While Medra is in front the blocks are read again now and then, so what a routine did while the home was open shows.
+  LaunchedEffect(homeModel) {
+    lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+      while (true) {
+        kotlinx.coroutines.delay(homeModel.settings.feedRefreshSeconds.coerceAtLeast(10) * 1000L)
+        homeModel.refreshFeed()
+      }
+    }
+  }
   val ready = state as? HomeUiState.Ready
   val homeLayout = ready?.home ?: HomeModel(HomeLayout(), emptyMap())
   val dockApps = homeLayout.dock()
@@ -459,6 +475,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
         onConversations = { backStack.add(Conversations) },
         onConversation = { backStack.add(Chat(it)) },
         onOpen = { entry -> entry.mini?.let { openAppFrom(it.app) } },
+        onWake = { wake -> backStack.add(Chat(wake.conversation, agent = wake.agent)) },
+        onWakeLog = { backStack.add(WakeLog()) },
       ),
     )
   }
@@ -550,7 +568,9 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                   },
                 )
               }
-              entry<Agents> { AgentsScreen(onTalk = { backStack.add(Chat(agent = it)) }, modifier = Modifier.safeDrawingPadding()) }
+              entry<Agents> { AgentsScreen(onTalk = { backStack.add(Chat(agent = it)) }, onRoutines = { backStack.add(Routines(it)) }, modifier = Modifier.safeDrawingPadding()) }
+              entry<Routines> { key -> RoutinesScreen(key.agent, onBack = { backStack.pop() }, onLog = { backStack.add(WakeLog(key.agent)) }, modifier = Modifier.safeDrawingPadding()) }
+              entry<WakeLog> { key -> WakeLogScreen(key.agent, onBack = { backStack.pop() }, onOpen = { backStack.add(Chat(it.conversation, agent = it.agent)) }, modifier = Modifier.safeDrawingPadding()) }
               entry<MedraSettings> {
                 MedraSettingsScreen(
                   onBack = { backStack.pop() }, onServer = { backStack.add(Connect()) }, onScenarios = { backStack.add(Scenarios) },

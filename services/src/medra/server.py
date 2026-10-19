@@ -32,6 +32,10 @@ from medra.settings import Settings, auth_token, load_settings
 from medra.tools.catalogue import build_tools
 from medra.tools.registry import ToolEntry, scope_of
 from medra.tools.weather import Forecast, forecaster
+from medra.wake.api import add_wake_routes
+from medra.wake.routines import Routine, RoutineBook
+from medra.wake.signals import Signals
+from medra.wake.waker import Waker
 
 log = logging.getLogger("medra")
 
@@ -130,7 +134,10 @@ def create_app(
     settings = settings or load_settings()
     check = check if check is not None else library_check(settings)
     apps = AppBook(settings)
-    tools = build_tools(settings, apps, provider_of) if tools is None else tools
+    # What happens on the server that can wake an agent: the waker listens once it exists (medra/wake).
+    signals = Signals()
+    apps.signals = signals
+    tools = build_tools(settings, apps, signals, provider_of=provider_of) if tools is None else tools
     book = AgentBook(settings, tools=tools)
     finder = finder or (ImageFinder(settings) if settings.image_find_enabled else None)
     approvals = Approvals(settings.max_pending_approvals)
@@ -151,7 +158,47 @@ def create_app(
         lambda agent: provider_of(settings, settings.models[agent.model].provider),
         tools,
         check,
+        signals,
     )
+
+    routines = RoutineBook(settings)
+
+    def active(agent_id: str) -> bool:
+        agent = book.get(agent_id)
+        return agent is not None and agent.state is not AgentState.PAUSED
+
+    async def begin(routine: Routine, message: str, ended: Callable[[], None]) -> str:
+        """A routine's turn: the same run as one the person starts (POST /runs), in the routine's own conversation, with
+        the agent's autonomy, so a question waits for the person as any turn's does."""
+        agent = book.get(routine.agent)
+        if agent is None:
+            raise RunError("that agent is not the person's", 404)
+        if settings.max_concurrent_turns and running + runs.count() >= settings.max_concurrent_turns:
+            raise RunError("too many conversations at once", 429)
+        provider = provider_of(settings, settings.models[agent.model].provider)
+        patient = settings.model_copy(update={"approval_seconds": settings.run_approval_seconds})
+
+        async def turn(history: list[Message], _: str):
+            # The model is told why it woke; the log keeps the routine's own words, which the person sees as the message.
+            async for event in run_turn(agent, patient, provider, history, message, check, None, False, tools, approvals):
+                if event.type == "done":
+                    book.remember(agent.id, event.text)
+                yield event.type, event.text
+
+        def end() -> None:
+            book.finished(agent.id)
+            ended()
+
+        book.started(agent.id)
+        try:
+            run, _ = await runs.start(routine.conversation, routine.prompt, turn, on_end=end)
+        except RunError:
+            book.finished(agent.id)
+            raise
+        return run.id
+
+    waker = Waker(settings, routines, runs, begin, active)
+    signals.listener = waker.emit
 
     async def prepare(day: date, fresh: bool = False) -> dict[str, object]:
         """The day card for [day], made if it is missing. Only one run at a time, so two requests do not pay twice."""
@@ -175,6 +222,8 @@ def create_app(
             tasks.append(asyncio.create_task(run_schedule(settings, prepare)))
         if settings.apps_enabled and settings.app_refresh_schedule:
             tasks.append(asyncio.create_task(run_live_schedule(settings, live)))
+        if settings.wake_enabled:
+            tasks.append(asyncio.create_task(waker.run()))
         try:
             yield
         finally:
@@ -211,6 +260,8 @@ def create_app(
 
     def refuse(error: AgentError, status: int = 409) -> HTTPException:
         return HTTPException(status, str(error))
+
+    add_wake_routes(app, waker, routines, book, authorize)
 
     @app.get("/health")
     async def health() -> dict[str, bool]:
@@ -279,6 +330,8 @@ def create_app(
             {"pause": book.pause, "resume": book.resume, "release": book.release}[action](agent_id)
         except AgentError as error:
             raise refuse(error) from error
+        if action == "release":
+            routines.forget(agent_id)  # its routines go with the hire
         return {"ok": True}
 
     @app.get("/agents/{agent_id}", dependencies=[Depends(authorize)])
@@ -484,6 +537,7 @@ def create_app(
             finally:
                 running -= 1
                 book.finished(agent.id)
+                signals.emit("conversation_ended", agent=agent.id)
 
         return StreamingResponse(events(), media_type="text/event-stream")
 
@@ -516,7 +570,11 @@ def create_app(
 
         book.started(agent.id)
         try:
-            run, before = await runs.start(conversation, request.message, turn, seed=request.history, on_end=lambda: book.finished(agent.id))
+            def ended() -> None:
+                book.finished(agent.id)
+                signals.emit("conversation_ended", agent=agent.id, conversation=conversation)
+
+            run, before = await runs.start(conversation, request.message, turn, seed=request.history, on_end=ended)
         except RunError as error:
             book.finished(agent.id)
             raise HTTPException(error.status, str(error)) from error

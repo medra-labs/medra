@@ -1,0 +1,11 @@
+{
+  "title": "Lo que eliges se queda, y los agentes te avisan",
+  "items": [
+    {"icon": "mouse-pointer-click", "text": "Lo que tocas en una respuesta queda marcado como elegido, también al volver a abrir la conversación."},
+    {"icon": "bell", "text": "Si un agente te pregunta algo mientras no estás, te llega un aviso que abre la conversación."},
+    {"icon": "notebook-pen", "text": "Una nota, un recordatorio o una búsqueda que hace un agente salen como tarjeta en el chat."},
+    {"icon": "languages", "text": "Lo que está haciendo un agente se dice en español."},
+    {"icon": "layout-dashboard", "text": "Widgets hechos a mano para cada tipo de app, en tres tamaños, sin textos cortados."}
+  ],
+  "images": ["widgets.jpg"]
+}

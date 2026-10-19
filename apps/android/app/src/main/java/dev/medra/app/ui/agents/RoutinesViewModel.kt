@@ -1,0 +1,139 @@
+package dev.medra.app.ui.agents
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dev.medra.app.data.Agent
+import dev.medra.app.data.AgentsClient
+import dev.medra.app.data.Routine
+import dev.medra.app.data.RoutineResult
+import dev.medra.app.data.RoutinesClient
+import dev.medra.app.data.Wake
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** What the routines screen and the log read and change, so they can be tested without a server. */
+interface RoutinesApi {
+  suspend fun list(agent: String): List<Routine>?
+
+  suspend fun create(agent: String, body: String): RoutineResult
+
+  suspend fun update(agent: String, id: String, body: String): RoutineResult
+
+  suspend fun delete(agent: String, id: String): Boolean
+
+  suspend fun wake(agent: String, id: String): Boolean
+
+  suspend fun log(agent: String?): List<Wake>?
+
+  suspend fun agent(id: String): Agent?
+
+  companion object {
+    fun of(client: RoutinesClient = RoutinesClient(), agents: AgentsClient = AgentsClient()): RoutinesApi =
+      object : RoutinesApi {
+        override suspend fun list(agent: String) = client.list(agent)
+        override suspend fun create(agent: String, body: String) = client.create(agent, body)
+        override suspend fun update(agent: String, id: String, body: String) = client.update(agent, id, body)
+        override suspend fun delete(agent: String, id: String) = client.delete(agent, id)
+        override suspend fun wake(agent: String, id: String) = client.wake(agent, id)
+        override suspend fun log(agent: String?) = client.log(agent)
+        override suspend fun agent(id: String) = agents.get(id)
+      }
+  }
+}
+
+/** The key of the card a new routine is written in, apart from any routine's id. */
+const val NEW_ROUTINE = "new"
+
+data class RoutinesState(
+  val agent: Agent? = null,
+  /** Null until the server answered, and when it could not be reached. */
+  val routines: List<Routine>? = null,
+  val loading: Boolean = true,
+  /** The card open for editing: a routine's id, [NEW_ROUTINE], or none. */
+  val open: String? = null,
+  /** What the server said when it refused the last save. */
+  val refused: String? = null,
+)
+
+/** One agent's routines: listed, made, changed, paused, woken by hand and deleted, each change read back from the server. */
+class RoutinesViewModel(private val agentId: String, private val api: RoutinesApi = RoutinesApi.of()) : ViewModel() {
+  private val _state = MutableStateFlow(RoutinesState())
+  val state: StateFlow<RoutinesState> = _state
+
+  init {
+    viewModelScope.launch { api.agent(agentId)?.let { a -> _state.update { it.copy(agent = a) } } }
+    load()
+  }
+
+  fun load() {
+    viewModelScope.launch {
+      val routines = api.list(agentId)
+      _state.update { it.copy(routines = routines ?: it.routines, loading = false) }
+    }
+  }
+
+  /** Opens a card for editing, or closes it when it is the open one. One at a time. */
+  fun toggle(key: String) = _state.update { it.copy(open = if (it.open == key) null else key, refused = null) }
+
+  /** Saves the draft as a new routine ([id] null) or over one, and says whether it worked. The card closes when it did. */
+  fun save(id: String?, draft: RoutineDraft): Deferred<Boolean> =
+    viewModelScope.async {
+      if (draft.problems().isNotEmpty()) return@async false
+      val result = if (id == null) api.create(agentId, draft.body()) else api.update(agentId, id, draft.body())
+      when (result) {
+        is RoutineResult.Saved -> {
+          _state.update { it.copy(open = null, refused = null) }
+          load()
+          true
+        }
+        is RoutineResult.Refused -> { _state.update { it.copy(refused = result.why) }; false }
+        RoutineResult.Unreachable -> false
+      }
+    }
+
+  fun setPaused(id: String, paused: Boolean): Deferred<Boolean> =
+    viewModelScope.async {
+      val done = api.update(agentId, id, pauseBody(paused)) is RoutineResult.Saved
+      load()
+      done
+    }
+
+  fun delete(id: String): Deferred<Boolean> =
+    viewModelScope.async {
+      val done = api.delete(agentId, id)
+      if (done) _state.update { s -> s.copy(open = null, routines = s.routines?.filter { it.id != id }) }
+      load()
+      done
+    }
+
+  fun wake(id: String): Deferred<Boolean> =
+    viewModelScope.async {
+      val done = api.wake(agentId, id)
+      load()
+      done
+    }
+}
+
+data class WakeLogState(val wakes: List<Wake>? = null, val loading: Boolean = true, val agent: Agent? = null)
+
+/** The log of wakes, for one agent or all, read again while it is open so a run that ends shows how. */
+class WakeLogViewModel(private val agentId: String?, private val api: RoutinesApi = RoutinesApi.of()) : ViewModel() {
+  private val _state = MutableStateFlow(WakeLogState())
+  val state: StateFlow<WakeLogState> = _state
+
+  init {
+    agentId?.let { id -> viewModelScope.launch { api.agent(id)?.let { a -> _state.update { it.copy(agent = a) } } } }
+    load()
+  }
+
+  fun load() {
+    viewModelScope.launch {
+      val wakes = api.log(agentId)
+      _state.update { it.copy(wakes = wakes ?: it.wakes, loading = false) }
+    }
+  }
+}

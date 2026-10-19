@@ -40,7 +40,8 @@ data class HomeSettings(
     BlockPlacement(BlockKind.Ask, 1, 0, 4, 1),
     BlockPlacement(BlockKind.DayCard, 2, 0, 4, 1),
     BlockPlacement(BlockKind.Agents, 3, 0, 4, 1),
-    BlockPlacement(BlockKind.Recent, 4, 0, 4, 2),
+    BlockPlacement(BlockKind.Away, 4, 0, 4, 1),
+    BlockPlacement(BlockKind.Recent, 5, 0, 4, 1),
   ),
   /**
    * The size a block takes when it is added from the Add sheet. The day card takes one row: a day's card is usually a few
@@ -53,6 +54,7 @@ data class HomeSettings(
     BlockKind.Agents to WidgetSpan(4, 1),
     BlockKind.Recent to WidgetSpan(4, 1),
     BlockKind.MedraApps to WidgetSpan(4, 1),
+    BlockKind.Away to WidgetSpan(4, 1),
   ),
   /** How small and how big each kind of block may be made with the handles. */
   val blockRange: Map<BlockKind, ItemSize> = mapOf(
@@ -62,6 +64,7 @@ data class HomeSettings(
     BlockKind.Agents to ItemSize(2, 1, 4, 2),
     BlockKind.Recent to ItemSize(2, 1, 4, 3),
     BlockKind.MedraApps to ItemSize(1, 1, 4, 4),
+    BlockKind.Away to ItemSize(2, 1, 4, 3),
   ),
   /** How small and how big a widget or a stack may be made: from one cell (small) up to the whole page. */
   val widgetRange: ItemSize = ItemSize(1, 1, 4, 6),
@@ -69,6 +72,10 @@ data class HomeSettings(
   val recentCount: Int = 3,
   /** How many words of a conversation's first message the Recent block shows. */
   val recentWords: Int = 6,
+  /** How many results of routines the "while you were away" block holds at most; it shows as many as fit. */
+  val awayCount: Int = 4,
+  /** How often the blocks (agents, recent conversations, while you were away) are read again while the home is in front, in seconds. */
+  val feedRefreshSeconds: Int = 60,
   /** How the home looks the first time: icon style, tint, labels, wallpaper. Customize changes it, and the layout keeps it. */
   val look: HomeLook = HomeLook(),
   /** The wallpapers Medra draws with a shader, how often a moving one is drawn and at what resolution. */

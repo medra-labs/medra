@@ -13,13 +13,15 @@ from medra.tools.registry import ToolEntry
 from medra.tools.skills import skill_tools
 from medra.tools.weather import weather_tools
 from medra.tools.web import web_tools
+from medra.wake.signals import Signals
 
 
-def build_tools(settings: Settings, apps: AppBook | None = None, provider_of: Callable[[Settings, str], Any] | None = None) -> dict[str, ToolEntry]:
+def build_tools(settings: Settings, apps: AppBook | None = None, signals: Signals | None = None, provider_of: Callable[[Settings, str], Any] | None = None) -> dict[str, ToolEntry]:
     """Every tool this backend can run, by name: one registry for agents and apps. Each has only the ones it lists, as the person grants them.
-
-    With [provider_of], agents can also hand app work to the app maker (make_app, change_app), which runs on a model of its own."""
-    entries = [*notes_tools(settings.notes_dir, settings.max_note_bytes), *weather_tools(settings.tool_timeout_seconds)]
+    [signals] is told what the tools change that can wake an agent (a note written). With [provider_of], agents can also
+    hand app work to the app maker (make_app, change_app), which runs on a model of its own."""
+    wrote = (lambda name: signals.emit("note_written", note=name)) if signals is not None else None
+    entries = [*notes_tools(settings.notes_dir, settings.max_note_bytes, wrote), *weather_tools(settings.tool_timeout_seconds)]
     entries += skill_tools(load_skills(settings.skills_dir))
     entries += net_tools(settings.sandbox_fetch_timeout_seconds, settings.sandbox_fetch_max_bytes, secrets=settings.network_secrets)
     if settings.web_enabled:
