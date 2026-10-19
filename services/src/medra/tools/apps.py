@@ -17,10 +17,18 @@ from medra.harness.manifest import Effect
 from medra.tools.registry import Invalid, Told, ToolEntry, define
 
 
+# The person sees the app as a card under the answer that opens it, so the words need not point to it.
+CARD_SHOWN = " The person sees a card for it under your answer that opens it; do not tell them where to find it."
+
+
 def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, known: set[str] | None = None) -> list[ToolEntry]:
     """The app tools. [check] reads a screen the model wrote with the library's reader (and its free-form parts);
     [known] are the tool names a part may declare."""
     settings = book.settings
+
+    def shown_app(app_id: str, action: str) -> dict[str, Any]:
+        """The card the conversation shows for an app made or changed in it: the app as the list has it, and what happened."""
+        return {"type": "app", "action": action, **book.row(app_id)}
 
     def catalogue() -> str:
         notes = [t for t in book.templates.values() if t.kind == "note"]
@@ -164,14 +172,19 @@ def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, k
             return f"{error}. Nothing was made."
         screen_note = own_screen(made["id"], args.get("screen"), args.get("tools"))
         widget = " It has its widget: the phone offers to put it on the home screen from the app's page (Add widget to home)." if made.get("widget") else ""
+        shown = shown_app(made["id"], "made")
         if template.kind == "live":
             every = int(made["live"]["every_minutes"])
-            return (
-                f"Made the app {made['name']} from the {template.name} template. It is in the person's list now. It keeps no note: "
-                f"its screen is made when they open it and again every {every} minutes, so do not draw it yourself.{widget}"
+            return Told(
+                f"Made the app {made['name']} (id {made['id']}) from the {template.name} template. It is in the person's list now. It keeps no note: "
+                f"its screen is made when they open it and again every {every} minutes, so do not draw it yourself.{widget}{CARD_SHOWN}",
+                shown,
             )
         goal = "" if "goal" in given else " No goal was set, because the person named none; do not mention one."
-        return f"Made the app {made['name']} from the {template.name} template. It is in the person's list now, and its data is in the note {made['note']}.{goal}{widget}{screen_note}"
+        return Told(
+            f"Made the app {made['name']} (id {made['id']}) from the {template.name} template. It is in the person's list now, and its data is in the note {made['note']}.{goal}{widget}{screen_note}{CARD_SHOWN}",
+            shown,
+        )
 
     def declined(args: dict[str, Any]) -> None:
         """No to the question about making an app is a No to offering it too."""
@@ -218,7 +231,7 @@ def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, k
             return f"{error}. Nothing was changed."
         note = own_screen(app.id, args.get("screen"), args.get("tools") if "tools" in args else app.tools)
         now = ", ".join(f"{k} is {changed['params'][k]}" for k in given)
-        return f"Changed the app {changed['name']}" + (f": {now}" if now else "") + f". Its data stays as it was.{note}"
+        return Told(f"Changed the app {changed['name']} (id {app.id})" + (f": {now}" if now else "") + f". Its data stays as it was.{note}{CARD_SHOWN}", shown_app(app.id, "changed"))
 
     async def starter(args: dict[str, Any]) -> str:
         import json

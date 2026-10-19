@@ -150,8 +150,35 @@ async def test_making_an_app_asks_first_and_makes_it_when_allowed(tmp_path):
     assert ask["title"] == "Crear una app" and ask["detail"] == "Plantilla: Seguimiento · Qué: Agua · Unidad: L · Meta al día: 2 L"
     assert [r["id"] for r in book.listing()] == ["agua"]
     assert book.get("agua")["params"]["goal"] == 2 and book.listing()[0]["note"] == "App - Agua"
-    assert "Made the app Agua" in provider.calls[1][-1]["content"]
+    assert "Made the app Agua (id agua)" in provider.calls[1][-1]["content"]
     assert "offer" not in [e.type for e in events]
+
+
+@pytest.mark.anyio
+async def test_an_app_made_in_the_turn_is_an_app_event_right_after_its_status(tmp_path):
+    _, events, _, _ = await make_with_answer(tmp_path, True, template="tracker", params={"what": "Agua"}, language="es")
+    kinds = [e.type for e in events]
+    assert kinds.count("app") == 1 and kinds.index("app") == kinds.index("status") + 1 and kinds[-1] == "done"
+    card = json.loads(next(e.text for e in events if e.type == "app"))
+    assert card["action"] == "made" and card["id"] == "agua" and card["name"] == "Agua"
+    assert card["icon"] and card["template"] == "tracker" and card["template_name"] == "Seguimiento"
+
+
+@pytest.mark.anyio
+async def test_a_refused_app_or_an_offer_is_no_app_event(tmp_path):
+    _, events, _, _ = await make_with_answer(tmp_path, False, template="tracker", params={"what": "Agua"}, language="es")
+    assert "app" not in [e.type for e in events]
+    cfg, _, tools = tools_for(tmp_path / "offer")
+    provider = Scripted(call("app_offer", template="tracker", params={"what": "Agua"}, why="x", language="es"), "ok")
+    assert "app" not in [e.type async for e in run_turn(general(), cfg, provider, [], "hi", tools=tools)]
+
+
+@pytest.mark.anyio
+async def test_changing_an_app_says_which_one_with_an_app_event(tmp_path):
+    _, book, tools = tools_for(tmp_path)
+    book.create("tracker", {"what": "Agua"}, lang="es")
+    told = await tools["app_update"].run({"app": "Agua", "params": {"goal": 10}})
+    assert "(id agua)" in told and told.event["action"] == "changed" and told.event["id"] == "agua"
 
 
 @pytest.mark.anyio

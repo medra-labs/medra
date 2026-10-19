@@ -118,6 +118,15 @@ const vFade = {
     <span v-if="piece.meta" class="meta rmeta">{{ piece.meta }}</span>
   </component>
 
+  <!-- The demo has none of the person's apps, so a shortcut shows the name it was given, as a row with the apps' glyph. -->
+  <div v-else-if="piece.type === 'shortcut'" class="row neutral">
+    <component :is="icons['layout-grid']" :size="16" :stroke-width="1.75" class="lead leadicon" />
+    <span class="rtext">
+      <span class="rtitle">{{ piece.app }}</span>
+      <span v-if="piece.text" class="meta">{{ piece.text }}</span>
+    </span>
+  </div>
+
   <div v-else-if="piece.type === 'callout'" class="callout" :class="piece.tone ?? 'neutral'">
     <AppLogo v-if="piece.app" :app="piece.app" class="corner" />
     <b>{{ piece.title }}</b>

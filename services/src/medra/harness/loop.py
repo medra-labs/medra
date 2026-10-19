@@ -22,9 +22,10 @@ log = logging.getLogger("medra")
 @dataclass(frozen=True)
 class Event:
     # `delta` is text of the screen being written. `retry` says the screen so far is discarded and a corrected
-    # one follows. `done` closes the turn with the whole text. `ask` and `offer` carry a JSON object as their text:
-    # `ask` is a question the turn waits on, `offer` is a card the agent puts at the end of its answer (see services/README.md).
-    type: Literal["delta", "retry", "status", "ask", "offer", "done"]
+    # one follows. `done` closes the turn with the whole text. `ask`, `offer` and `app` carry a JSON object as their text:
+    # `ask` is a question the turn waits on, `offer` is a card the agent puts at the end of its answer, and `app` says an
+    # app was made or changed in this turn, as soon as it was (see services/README.md).
+    type: Literal["delta", "retry", "status", "ask", "offer", "app", "done"]
     text: str = ""
 
     def sse(self) -> str:
@@ -161,7 +162,12 @@ async def run_turn(
                 yield Event("status", label)
                 shown: list[dict] = []
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": await run_tool(agent, entry, call, settings, allowed, shown)})
-                offers += [c for c in shown if c.get("id") not in {o.get("id") for o in offers}]  # the same offer twice in a turn is shown once
+                for card in shown:
+                    if card.get("type") == "app":
+                        # What was made or changed is shown at once, so the person can open it while the answer is written.
+                        yield Event("app", json.dumps(card, ensure_ascii=False))
+                    elif card.get("id") not in {o.get("id") for o in offers}:  # the same offer twice in a turn is shown once
+                        offers.append(card)
             continue
         faults = check(text) if check else []
         if not faults or repairs >= settings.repair_attempts:

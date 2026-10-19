@@ -150,6 +150,10 @@ class AppBook:
     def listing(self) -> list[dict[str, object]]:
         return [self._row(a) for a in self._all()]
 
+    def row(self, app_id: str) -> dict[str, object]:
+        """One app as the list shows it: what a card that opens it needs (its id, name, icon and template)."""
+        return self._row(self._instance(app_id))
+
     def _row(self, app: Instance) -> dict[str, object]:
         template = self.templates.get(app.template)
         return {
