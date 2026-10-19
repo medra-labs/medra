@@ -1,28 +1,11 @@
 {
-  "title": "Antes de hacer una app, te pregunta lo justo",
+  "title": "Tus agentes te pueden avisar",
   "items": [
-    {
-      "icon": "messages-square",
-      "text": "Si a tu petición le falta algo, un planificador te hace hasta cuatro preguntas con opciones que se tocan, todas juntas."
-    },
-    {
-      "icon": "file-text",
-      "text": "Te enseña el plan: «Hazla», «Hazla y enséñame cada paso» o «Sigue planeando». Puedes editarlo antes."
-    },
-    {
-      "icon": "hammer",
-      "text": "El constructor hace solo lo aprobado; si duda, le pregunta al planificador en vez de adivinar."
-    },
-    {
-      "icon": "sparkles",
-      "text": "«Hazla a tu manera» se salta las preguntas cuando no te apetece decidir."
-    },
-    {
-      "icon": "type",
-      "text": "Al escribir en el chat, el texto ya no llega hasta el borde de la burbuja."
-    }
+    {"icon": "bell", "text": "Un agente o una rutina puede mandarte un aviso: tu resumen está listo, algo que te importa ha pasado. Al tocarlo se abre la conversación, la app o el inicio."},
+    {"icon": "bell-off", "text": "Silencia a un agente desde su tarjeta cuando quieras."},
+    {"icon": "moon", "text": "Respetan las horas de silencio y un máximo de avisos al día por agente."},
+    {"icon": "scroll-text", "text": "Cada aviso, enviado o retenido, queda apuntado con su porqué."},
+    {"icon": "zap", "text": "Opcional: con tu propio ntfy, los avisos llegan al instante sin pasar por Google."}
   ],
-  "images": [
-    "plan.jpg"
-  ]
+  "images": []
 }
