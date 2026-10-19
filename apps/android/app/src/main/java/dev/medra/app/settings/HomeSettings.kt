@@ -73,8 +73,8 @@ enum class BarButton { Back, Home, AllApps }
  */
 data class BarSettings(
   val enabled: Boolean = true,
-  /** In order, left to right. The All apps button lives in the dock when it is not here. */
-  val buttons: List<BarButton> = listOf(BarButton.Back, BarButton.Home, BarButton.AllApps),
+  /** In order, left to right, as Samsung's own bar: back on the right. The All apps button lives in the dock when it is not here. */
+  val buttons: List<BarButton> = listOf(BarButton.AllApps, BarButton.Home, BarButton.Back),
   val heightDp: Int = 48,
   /** Hide the bar while the keyboard is up. */
   val hideWithKeyboard: Boolean = true,
