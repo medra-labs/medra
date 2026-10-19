@@ -173,6 +173,8 @@ class PromptTexts(Strict):
         "Your model cannot see pictures, so app_look describes each render in words (what overflows, what is clipped, text that is hard to read, "
         "how much of the screen is empty) instead of showing it. Say in your report that you checked the renders from that description."
     )
+    title_follow_language: str = "Write the title in the language of the message."
+    title_fixed_language: str = "Write the title in {language}."
     app_maker_skill: str = "The guide you work by, loaded for this job:\n\n{skill}\n\nThe guide for each sector:\n\n{sectors}"
 
 
@@ -359,6 +361,19 @@ class Settings(Strict):
     app_maker_render_wait_ms: int = Field(default=1500, ge=0, description="How long a render lets the page's scripts and animations run before the picture is taken, in the browser's virtual time.")
     app_maker_render_timeout_seconds: float = Field(default=30.0, gt=0, description="How long one render may take before it counts as failed.")
     app_maker_render_network: bool = Field(default=False, description="Whether a render may reach the hosts a part declares. Off, renders are offline, so a part must show something sensible when its source does not answer.")
+    title_enabled: bool = Field(default=True, description="Whether a conversation gets a title by itself: a small model sums up the first message in the background, and the answer never waits for it.")
+    title_agent: Path = Field(default=ROOT / "services" / "agents" / "sub" / "titler.json", description="The titler's manifest: its instructions. It has no tools.")
+    title_model: str = Field(default="default", description="The model the titler uses, by its name in `models`. The shipped `default` is the cheapest model configured; a title needs no stronger one.")
+    title_max_words: int = Field(default=5, ge=1, description="The most words a title may have. A longer one from the model is cut.")
+    title_max_chars: int = Field(default=60, ge=8, description="The longest title the titler or the first words may give, cut at a word.")
+    title_prompt_chars: int = Field(default=1500, ge=1, description="How much of the first message the titler reads.")
+    title_timeout_seconds: float = Field(default=20.0, gt=0, description="How long the titler may take. After it, or when it fails, the title is the first words of the message.")
+    title_replace_on: list[Literal["app_made", "plan_approved"]] = Field(
+        default_factory=lambda: ["app_made", "plan_approved"],
+        description="The moments a generated title gives way to a better one: an app made in the conversation (its name) or a plan approved (its subject). A title the person gave is never replaced.",
+    )
+    title_person_max_chars: int = Field(default=80, ge=1, description="The longest name the person may give a conversation.")
+    conversations_list_max: int = Field(default=200, ge=1, description="How many conversations GET /conversations returns at most, the latest first.")
     app_release_notes_dir: Path = Field(default=ROOT / "data" / "app" / "notes", description="The pictures the release notes name (`whats_new.images`), served at GET /app/notes/<name>.")
     app_release_notes_items: int = Field(default=8, ge=1, description="At most this many items of the release notes are offered.")
 

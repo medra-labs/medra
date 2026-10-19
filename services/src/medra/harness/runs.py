@@ -18,7 +18,7 @@ import logging
 import re
 import secrets
 import time
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Coroutine
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -104,6 +104,11 @@ class Runs:
         self.ping_seconds = ping_seconds
         self._logs: dict[str, Log] = {}
         self._running: dict[str, Run] = {}
+        # Told of every event once it is in a log, such as the titler (harness/titles.py). A listener must not block.
+        self.listeners: list[Callable[[str, dict[str, Any]], None]] = []
+        # Work that runs beside a conversation's turn and writes into its log when it ends (its title). A client following
+        # the log keeps reading until it is over, so what it writes arrives without the client asking again.
+        self._side: dict[str, set[asyncio.Task]] = {}
 
     def new_id(self) -> str:
         return f"c{int(time.time() * 1000)}{secrets.token_hex(3)}"
@@ -127,6 +132,32 @@ class Runs:
     def exists(self, conversation: str) -> bool:
         return bool(self._log(conversation).events)
 
+    def events(self, conversation: str) -> list[dict[str, Any]]:
+        return self._log(conversation).events
+
+    def side(self, conversation: str, work: Coroutine[Any, Any, Any]) -> asyncio.Task:
+        """Runs [work] beside the conversation's turn: it never holds the turn, and followers of the log wait for it."""
+        tasks = self._side.setdefault(conversation, set())
+
+        async def go() -> None:
+            try:
+                await work
+            except Exception:
+                log.exception("work beside a turn failed")
+            finally:
+                tasks.discard(task)
+                log_ = self._log(conversation)
+                async with log_.changed:
+                    log_.changed.notify_all()
+
+        task = asyncio.create_task(go())
+        tasks.add(task)
+        return task
+
+    def busy(self, conversation: str) -> bool:
+        """Whether work beside the turn (Runs.side) still goes on in the conversation."""
+        return any(not t.done() for t in self._side.get(conversation, ()))
+
     async def append(self, conversation: str, type_: str, text: str = "", run: str | None = None, parent: str | None = None) -> dict[str, Any]:
         """Adds one event to the log, on disk first, and wakes whoever reads it. [parent] is set for an event of a run
         started inside another one (Scope.child)."""
@@ -140,6 +171,11 @@ class Runs:
         async with log_.changed:
             log_.events.append(event)
             log_.changed.notify_all()
+        for listener in list(self.listeners):
+            try:
+                listener(conversation, event)
+            except Exception:
+                log.exception("a listener of the log failed")
         return event
 
     def history(self, conversation: str) -> list[Message]:
@@ -239,15 +275,16 @@ class Runs:
             for event in fresh:
                 seen = event["seq"]
                 yield event
-            if fresh and fresh[-1]["type"] in ENDS and log_.last <= seen:
+            if fresh and fresh[-1]["type"] in ENDS and log_.last <= seen and not self.busy(conversation):
                 return
-            if not keep or self.running(conversation) is None:
+            if not keep or (self.running(conversation) is None and not self.busy(conversation)):
                 # A last look: the run may have written its end just now.
                 if not [e for e in log_.events if e["seq"] > seen]:
                     return
                 continue
             async with log_.changed:
-                if log_.last <= seen:
+                # Checked again under the lock: what ended since then has already told the waiters, so this would wait for nothing.
+                if log_.last <= seen and (self.running(conversation) is not None or self.busy(conversation)):
                     try:
                         await asyncio.wait_for(log_.changed.wait(), self.ping_seconds)
                     except TimeoutError:

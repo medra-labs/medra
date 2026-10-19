@@ -36,6 +36,18 @@ reads after it when it comes back, so nothing is missed or shown twice. A questi
 label}`: what they tapped in the screen of turn `turn`, counted from 0) and `edited` (`{turn, text}`: that screen as the
 model changed it). From an `edited` on, the model is given the changed screen as that turn's answer.
 
+**Titles.** A conversation names itself, as Claude Code's sessions do (`medra/harness/titles.py`). Once its first message is
+stored, the titler (`agents/sub/titler.json`, on `title_model`) sums it up in at most `title_max_words` words, in the
+background: the turn never waits for it. When the model fails or takes longer than `title_timeout_seconds`, the title is
+the first words of the message. An app made in the conversation (an `app` event that is not a change, or an `offer_made`)
+or a plan approved (a `plan_approved` event with `{subject}`) gives a generated title a better one, its name or subject,
+once (`title_replace_on`). The title is written into the log as a `title` event, `{title, by}`, where `by` is `model`,
+`fallback`, `app`, `plan` or `person`, and a client following the log keeps reading until the titler is done, so the title
+arrives on the same stream. `GET /conversations` lists the conversations, the latest first, as `{id, title, by,
+updated}`; `GET /conversations/{id}` gives one, with `last` (its last `seq`) and `running`. `POST
+/conversations/{id}/title` takes `{title}`: the person's name, which nothing generated replaces. `title_enabled = false`
+turns the titler off, and the lists then show the first words.
+
 The `app` event says an app was made (`app_make`), changed (`app_update`, or a param through `app_data`) or had an entry
 logged or undone (`app_data`) in the turn, as soon as it was: `{"type": "app", "text": "<JSON>"}` with the app's row of
 `GET /apps` and `action` (`made`, `changed` or `logged`). The phone shows it as a card that opens the app. The `card`
