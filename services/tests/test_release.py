@@ -13,7 +13,7 @@ APK = b"PK\x03\x04 not really an apk, but bytes all the same" * 100
 
 def client(tmp_path, apk: bytes | None = APK, info: dict | str | None = None, **kw) -> TestClient:
     folder = tmp_path / "app"
-    folder.mkdir(parents=True)
+    folder.mkdir(parents=True, exist_ok=True)
     if apk is not None:
         (folder / "medra.apk").write_bytes(apk)
     if info is not None:
@@ -24,6 +24,7 @@ def client(tmp_path, apk: bytes | None = APK, info: dict | str | None = None, **
         agents_dir=tmp_path / "agents",
         app_release_apk=folder / "medra.apk",
         app_release_info=folder / "medra.json",
+        app_release_notes_dir=folder / "notes",
         **kw,
     )
     return TestClient(create_app(cfg, provider_of=lambda s, name: Scripted()))
@@ -76,6 +77,46 @@ def test_the_update_needs_the_token_like_everything_else(tmp_path):
     good = {"Authorization": "Bearer secret"}
     assert c.get("/app/latest", headers=good).status_code == 200
     assert c.get("/app/latest.apk", headers=good).content == APK
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 64
+
+
+def test_the_release_notes_come_with_their_items_and_pictures(tmp_path):
+    notes = tmp_path / "app" / "notes"
+    notes.mkdir(parents=True)
+    (notes / "cards.png").write_bytes(PNG)
+    whats = {
+        "title": "Cards for what agents do",
+        "items": [{"icon": "notebook-pen", "text": "A note an agent writes shows in the chat."}, {"icon": "../x", "text": "An odd icon gets the default one."}, {"text": ""}, "not an item"],
+        "images": ["cards.png", "missing.png", "../secret.png"],
+        "extra": "left out",
+    }
+    c = client(tmp_path, info={"version_code": 7, "notes": "Cards", "whats_new": whats})
+    got = c.get("/app/latest").json()["whats_new"]
+    assert got == {
+        "title": "Cards for what agents do",
+        "items": [{"icon": "notebook-pen", "text": "A note an agent writes shows in the chat."}, {"icon": "sparkles", "text": "An odd icon gets the default one."}],
+        "images": ["/app/notes/cards.png"],
+    }
+    assert c.get("/app/notes/cards.png").content == PNG
+    assert c.get("/app/notes/missing.png").status_code == 404
+    assert c.get("/app/notes/medra.json").status_code == 404
+    assert c.get("/app/notes/..%2Fmedra.json").status_code == 404
+
+
+def test_a_build_without_notes_says_nothing_new(tmp_path):
+    assert "whats_new" not in client(tmp_path / "a", info={"version_code": 1}).get("/app/latest").json()
+    assert "whats_new" not in client(tmp_path / "b", info={"version_code": 1, "whats_new": {"title": "", "items": []}}).get("/app/latest").json()
+
+
+def test_the_pictures_need_the_token_too(tmp_path):
+    notes = tmp_path / "app" / "notes"
+    notes.mkdir(parents=True)
+    (notes / "a.png").write_bytes(PNG)
+    c = client(tmp_path, info={"version_code": 1}, auth_token="secret")
+    assert c.get("/app/notes/a.png").status_code == 401
+    assert c.get("/app/notes/a.png", headers={"Authorization": "Bearer secret"}).content == PNG
 
 
 def test_health_answers_without_a_token(tmp_path):

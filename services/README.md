@@ -31,11 +31,18 @@ are those of `/chat` plus `message` (what the person said, which starts a turn),
 `ask`), `stopped`, and `ping` every `run_ping_seconds` while nothing happens. A client keeps the last `seq` it saw and
 reads after it when it comes back, so nothing is missed or shown twice. A question waits for an answer up to
 `run_approval_seconds`. `POST /conversations/{id}/stop` stops the run; closing the connection does not. The logs are in
-`conversations_dir`, one folder per conversation with `events.jsonl`.
+`conversations_dir`, one folder per conversation with `events.jsonl`. `POST /conversations/{id}/events` takes
+`{type, data}` and adds what the person did on the phone: `offer_made` and `offer_declined`, `chose` (`{turn, group,
+label}`: what they tapped in the screen of turn `turn`, counted from 0) and `edited` (`{turn, text}`: that screen as the
+model changed it). From an `edited` on, the model is given the changed screen as that turn's answer.
 
-The `app` event says an app was made (`app_make`) or changed (`app_update`) in the turn, as soon as it was:
-`{"type": "app", "text": "<JSON>"}` with the app's row of `GET /apps` and `action` (`made` or `changed`). The phone
-shows it as a card that opens the app.
+The `app` event says an app was made (`app_make`), changed (`app_update`, or a param through `app_data`) or had an entry
+logged or undone (`app_data`) in the turn, as soon as it was: `{"type": "app", "text": "<JSON>"}` with the app's row of
+`GET /apps` and `action` (`made`, `changed` or `logged`). The phone shows it as a card that opens the app. The `card`
+event is anything else a tool did: a note written (`kind: note`, its `name`, first `line` and whether it was `made`), a
+reminder set (`kind: reminder`, the `app`, `on`, `times` and `days`) and a web search (`kind: search`, the `query` and its
+`sources`). A tool says what it did as `facts` read back from what it changed, and `card_of` in `harness/cards.py` is the
+one place that turns them into a card; `test_cards.py` runs every tool that changes something through it.
 
 The reader that finds faults in a screen lives in the clients, so the repair loop runs only when a `check` is given
 to the app. Nothing gives it one yet.
@@ -43,7 +50,16 @@ to the app. Nothing gives it one yet.
 Tools live in `src/medra/tools`. Each is an MCP tool plus a function, and an agent can use only the ones its manifest lists.
 A call is allowed, asked or denied by `decide` in `harness/manifest.py`. Asking needs the app to show the person a question,
 which is not built, so a tool that would ask does not run and the model is told. The notes are Markdown files in `data/notes`
-(ignored by git). The weather needs no key. The loop streams `status` events with what a tool is doing.
+(ignored by git). The weather needs no key. The loop streams `status` events with what a tool is doing: the tool's title,
+which `define` takes by language (`{"en": "Looking at your notes", "es": "Mirando tus notas"}`, English always there). The
+title is chosen by the conversation's language, which is `language` when it is a code and otherwise the phone's locale, and a
+language a tool has no title in gets the English one. A question card's title (`describe`) is chosen the same way.
+`test_tool_titles.py` fails when a tool has no Spanish title.
+
+Skills live in `services/skills`: a folder each, with a `SKILL.md` whose front matter gives its `name` and a one-line
+`description`, and more files under `references/`. An agent that lists a skill in its manifest (`skills`) and has the
+`skill_read` tool sees that one line in its system prompt and reads the rest with `skill_read` when the task needs it
+(`harness/skills.py`, `tools/skills.py`). `app-maker` is the guide to making apps and widgets.
 
 A call's arguments are repaired before the tool runs (`providers/arguments.py`): a code fence, a trailing comma, single
 quotes, Python's `True` and `None`, bare keys and JSON cut off at the end become plain JSON. Every provider and the path
@@ -173,7 +189,7 @@ An app is a small screen made from a template, with its data in a note the perso
 - `params`, what the person names: each has a `label`, a `kind` (`text`, `number`, `choice` or `date`), a `default` and a `hint` that tells the model what goes in it. The first param is what the app is about, and it becomes the app's name, capitalised and without a leading article ("la lista de la compra" is "Lista de la compra"). A tracker has a plural `unit` and a singular `unit_one`; a param with `singular_of` is worked out from the plural when nobody named it ("vasos" gives "vaso").
 - `reads`, `keeps` and `unlocks`: the chips and lines an offer shows ("Its own note", "Stays here", "Your streak").
 - `entry`, the line an entry has in the note, such as `- {date}: {value}`. The same pattern writes a line and reads it back.
-- `screen` and `widget`, OpenUI Lang programs with placeholders: `{{param.x}}` for what the person named, `{{data.x}}` for the figures worked out from the note, `{{text.x}}` for the fixed words (English and Spanish, chosen by the app's `language`), `{{app.name}}` and `{{app.id}}`. Each placeholder is written as a literal, so a name with quotes in it cannot break the program. A title on screen is `{{app.name}}`, never a bare param.
+- `screen` and `widget`, OpenUI Lang programs with placeholders: `{{param.x}}` for what the person named, `{{data.x}}` for the figures worked out from the note, `{{text.x}}` for the fixed words (English and Spanish, chosen by the app's `language`), `{{app.name}}` and `{{app.id}}`. Each placeholder is written as a literal, so a name with quotes in it cannot break the program. A title on screen is `{{app.name}}`, never a bare param. A widget's program says what it means and the phone lays it out with the widget template of the app's sector: the first Ring or Stat is the key figure, a Text the line under it, a Stat after it a second figure, Bars or Line the week, a Checklist the next items and a Button the quick log (`services/skills/app-maker/references/widgets.md`).
 - `variants`, other programs by name, picked by the view: a tracker with no goal uses `no_goal`, which shows the day's figure instead of an empty ring.
 - `locales`, the template's words outside the screen in another language: its name, the offer's chips, the labels of the question card and the form, and text defaults ("Agua" for "Water").
 - `view`, the name of the code in `src/medra/apps/views.py` that turns entries into figures (sums, streaks, days left). A live template's view is `weather` (`src/medra/apps/weather.py`) or `live`, and it has no `entry` or `inputs`.

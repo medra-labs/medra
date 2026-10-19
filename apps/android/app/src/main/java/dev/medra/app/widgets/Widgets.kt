@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.net.Uri
+import android.os.Build
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -58,6 +59,8 @@ import dev.medra.app.R
 import dev.medra.app.data.EntryOutcome
 import dev.medra.app.data.MedraAppsClient
 import dev.medra.app.settings.WidgetSettings
+import dev.medra.app.theme.DataDark
+import dev.medra.app.theme.DataLight
 import dev.medra.app.theme.GroundLight
 import dev.medra.app.theme.InkDark
 import dev.medra.app.theme.InkLight
@@ -71,7 +74,7 @@ import dev.medra.app.ui.apps.AppChanges
 import dev.medra.app.ui.render.scaleColor
 
 /** The Medra tokens a widget draws with, light and dark: depth from tones, no shadows, no violet (no agent is at work here). */
-private object Tones {
+internal object Tones {
   val surfaceDay = SurfaceLight
   val surfaceNight = SurfaceDark
   val trayDay = GroundLight
@@ -79,6 +82,8 @@ private object Tones {
   val ink: ColorProvider = androidx.glance.color.ColorProvider(day = InkLight, night = InkDark)
   val inkSecondary: ColorProvider = androidx.glance.color.ColorProvider(day = InkSecondaryLight, night = InkSecondaryDark)
   val track: ColorProvider = androidx.glance.color.ColorProvider(day = GroundLight, night = RaisedDark)
+  /** One data hue, for an amount such as the water in the glass: the `--data` of a free-form part. */
+  val data: ColorProvider = androidx.glance.color.ColorProvider(day = DataLight, night = DataDark)
 }
 
 /** Where a tap on a widget takes the person in Medra. Each target is its own `medra://` link, so their pending intents differ. */
@@ -96,16 +101,18 @@ object WidgetLinks {
     Intent(Intent.ACTION_VIEW, Uri.parse(uri), context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 }
 
-private val settings = WidgetSettings()
+internal val settings = WidgetSettings()
 
 @Composable
 private fun Frame(onClick: Intent?, content: @Composable () -> Unit) {
-  val base = GlanceModifier.fillMaxSize().appWidgetBackground().background(Tones.surfaceDay, Tones.surfaceNight).cornerRadius(settings.cornerDp.dp)
-  Box(if (onClick != null) base.clickable(actionStartActivity(onClick)) else base, contentAlignment = Alignment.CenterStart) { content() }
+  // The system's own widget corner where it has one (Android 12 and later), so the widget matches the others on the home.
+  val rounded = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) GlanceModifier.cornerRadius(android.R.dimen.system_app_widget_background_radius) else GlanceModifier.cornerRadius(settings.cornerDp.dp)
+  val base = GlanceModifier.fillMaxSize().appWidgetBackground().background(Tones.surfaceDay, Tones.surfaceNight).then(rounded)
+  Box(if (onClick != null) base.clickable(actionStartActivity(onClick)) else base, contentAlignment = Alignment.TopStart) { content() }
 }
 
 @Composable
-private fun Glyph(name: String, size: Int, tint: ColorProvider = Tones.ink) {
+internal fun Glyph(name: String, size: Int, tint: ColorProvider = Tones.ink) {
   val context = LocalContext.current
   val id = lucideId(context, name).takeIf { it != 0 } ?: lucideId(context, "layout-grid")
   if (id != 0) Image(ImageProvider(id), contentDescription = null, modifier = GlanceModifier.size(size.dp), colorFilter = ColorFilter.tint(tint))
@@ -194,100 +201,6 @@ private fun Hint(text: String, icon: String) {
     Spacer(GlanceModifier.height(8.dp))
     Text(text, style = TextStyle(color = Tones.inkSecondary, fontSize = 14.sp, textAlign = TextAlign.Center), maxLines = 3)
   }
-}
-
-@Composable
-private fun AppBody(face: AppFace) {
-  val size = LocalSize.current
-  val wide = size.width >= 220.dp
-  val figureInk = if (face.paused) Tones.inkSecondary else Tones.ink
-  val ring = ringSizeDp(size.height.value, face, settings, wide, updatedLine = showsBottomLine(face, System.currentTimeMillis(), settings))
-  Column(GlanceModifier.fillMaxSize().padding(12.dp)) {
-    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-      Glyph(face.icon, 16, Tones.inkSecondary)
-      Spacer(GlanceModifier.width(6.dp))
-      Text(face.name, GlanceModifier.defaultWeight(), style = TextStyle(color = Tones.inkSecondary, fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
-    }
-    Spacer(GlanceModifier.defaultWeight())
-    val figure = face.figure
-    if (wide) {
-      Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        FigureView(figure, face, figureInk, ring)
-        Spacer(GlanceModifier.width(12.dp))
-        Column(GlanceModifier.defaultWeight()) { Lines(face) }
-      }
-    } else {
-      Box(GlanceModifier.fillMaxWidth(), contentAlignment = Alignment.Center) { FigureView(figure, face, figureInk, ring) }
-      Lines(face, center = true)
-    }
-    Spacer(GlanceModifier.defaultWeight())
-    val live = face.liveLine
-    if (live != null) Text(live, style = TextStyle(color = Tones.inkSecondary, fontSize = 12.sp), maxLines = 1)
-    else UpdatedAt(face.updatedAt, face.stale)
-  }
-}
-
-@Composable
-private fun Lines(face: AppFace, center: Boolean = false) {
-  val align = if (center) TextAlign.Center else TextAlign.Start
-  val mod = if (center) GlanceModifier.fillMaxWidth() else GlanceModifier
-  // A ring's words go beside it: what it counts to ("1 L / 2 L").
-  (face.figure as? Figure.Ring)?.sub?.let { Text(it, mod, style = TextStyle(color = if (face.paused) Tones.inkSecondary else Tones.ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = align), maxLines = 1) }
-  face.extra?.let { Text(it, mod, style = TextStyle(color = Tones.inkSecondary, fontSize = 12.sp, textAlign = align), maxLines = 1) }
-  if (face.figure == null && face.line != null) Text(face.line, mod, style = TextStyle(color = Tones.ink, fontSize = 16.sp, textAlign = align), maxLines = 2)
-  val button = face.button
-  if (button != null && !face.paused) {
-    Spacer(GlanceModifier.height(6.dp))
-    Box(mod, contentAlignment = if (center) Alignment.Center else Alignment.CenterStart) {
-      Box(
-        GlanceModifier.background(Tones.trayDay, Tones.trayNight).cornerRadius(16.dp).padding(horizontal = 16.dp, vertical = 6.dp)
-          .clickable(actionRunCallback<LogFromWidget>(actionParametersOf(LogFromWidget.App to face.app, LogFromWidget.Statement to button.statement))),
-      ) { Text(button.label, style = TextStyle(color = Tones.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium), maxLines = 1) }
-    }
-  }
-}
-
-@Composable
-private fun FigureView(figure: Figure?, face: AppFace, ink: ColorProvider, ring: Int = settings.ringDp) {
-  when (figure) {
-    is Figure.Ring -> {
-      Box(GlanceModifier.size(ring.dp), contentAlignment = Alignment.Center) {
-        Image(ImageProvider(ringBitmap(figure.value, figure.score ?: figure.value, ring)), contentDescription = figure.sub ?: figure.label, modifier = GlanceModifier.size(ring.dp))
-        ringLabel(figure, face.name)?.let { Text(it, style = TextStyle(color = ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center), maxLines = 1) }
-      }
-    }
-    is Figure.Stat -> Column {
-      Text(figure.value, style = TextStyle(color = ink, fontSize = 28.sp, fontWeight = FontWeight.Medium), maxLines = 1)
-      Text(listOfNotNull(figure.label, figure.note).joinToString(" · "), style = TextStyle(color = Tones.inkSecondary, fontSize = 12.sp), maxLines = 1)
-    }
-    is Figure.Progress -> Column(GlanceModifier.fillMaxWidth()) {
-      Text(figure.label, style = TextStyle(color = ink, fontSize = 14.sp), maxLines = 1)
-      Spacer(GlanceModifier.height(6.dp))
-      LinearProgressIndicator(figure.value.toFloat(), GlanceModifier.fillMaxWidth().height(8.dp), color = ColorProvider(scaleColor(figure.value)), backgroundColor = Tones.track)
-    }
-    is Figure.Words -> Text(figure.text, style = TextStyle(color = ink, fontSize = 16.sp), maxLines = 3)
-    null -> if (face.line == null) Glyph(face.icon, 28, Tones.inkSecondary)
-  }
-}
-
-/**
- * A ring as a picture, since Glance has no determinate ring: the arc in the colour of the scale for [score] (worse to
- * better), on a faint track of the same colour, so it reads the same on a light or a dark widget.
- */
-internal fun ringBitmap(value: Double, score: Double, sizeDp: Int): Bitmap {
-  val px = (sizeDp * 3).coerceAtLeast(24)
-  val stroke = settings.ringStrokeDp * 3f
-  val bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-  val canvas = Canvas(bitmap)
-  val color = scaleColor(score)
-  val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = stroke; strokeCap = Paint.Cap.ROUND }
-  val box = RectF(stroke / 2, stroke / 2, px - stroke / 2, px - stroke / 2)
-  paint.color = color.copy(alpha = settings.ringTrackAlpha).toArgb()
-  canvas.drawArc(box, 0f, 360f, false, paint)
-  paint.color = color.toArgb()
-  val sweep = 360f * value.toFloat().coerceIn(0f, 1f)
-  if (sweep > 0f) canvas.drawArc(box, -90f, sweep, false, paint)
-  return bitmap
 }
 
 /** The widget's button: logs the entry its program names, through the backend, and draws the answer. */

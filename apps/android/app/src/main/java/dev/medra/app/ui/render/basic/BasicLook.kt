@@ -25,6 +25,8 @@ data class BasicLook(
   val calloutTint: Float = 0.08f,
   /** A piece that does nothing when tapped is dimmed to this. */
   val inertAlpha: Float = 0.45f,
+  /** What the person did not choose, in a group where they chose something that answered back, steps back to this. */
+  val steppedBackAlpha: Float = 0.45f,
   /** A range at least this wide moves by whole numbers; a narrower one by tenths. */
   val wholeStepFrom: Double = 10.0,
   val fineStep: Double = 0.1,

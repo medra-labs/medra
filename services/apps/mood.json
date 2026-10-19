@@ -134,7 +134,8 @@
       "activities": "Work, Exercise, Friends, Family, Rest, Reading, Outdoors, Slept well",
       "remind_title": "How was your day?",
       "remind_text": "Tap to note it in {name}",
-      "face_title": "Slide to say how your day was"
+      "face_title": "Slide to say how your day was",
+      "week": "This week"
     },
     "es": {
       "note_intro": "Medra guarda esta nota para la app. Una línea por registro, como `- 2026-10-18 21:30: Bien | Trabajo, Amigos | Un paseo largo`. Si la editas a mano, la app la lee.",
@@ -158,7 +159,8 @@
       "activities": "Trabajo, Deporte, Amigos, Familia, Descanso, Leer, Al aire libre, Dormí bien",
       "remind_title": "¿Qué tal el día?",
       "remind_text": "Toca para anotarlo en {name}",
-      "face_title": "Desliza para decir qué tal el día"
+      "face_title": "Desliza para decir qué tal el día",
+      "week": "Esta semana"
     }
   },
   "locales": {
@@ -219,9 +221,10 @@
     "undo = Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\")"
   ],
   "widget": [
-    "root = Reply([today, streak])",
-    "today = Stat({{text.today}}, {{data.today_text}}, {{data.today_note}})",
-    "streak = Stat({{text.streak}}, {{data.streak_text}})"
+    "root = Reply([face, streak, week])",
+    "face = Ring({{data.today_logged}}, {{data.today_text}}, {{data.today_note}}, {{data.today_score}})",
+    "streak = Stat({{text.streak}}, {{data.streak_text}})",
+    "week = Bars({{data.week_logged}}, {{text.week}}, {{data.week_labels}}, {{data.highlight}}, null, 1, null, {{data.week_scores}})"
   ],
   "parts": {
     "face": "mood-face.html"

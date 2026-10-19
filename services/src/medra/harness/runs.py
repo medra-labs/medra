@@ -1,8 +1,11 @@
 """Turns that run on the server, like Claude Code's: the phone starts one and watches it, and the turn does not depend on it.
 
 A conversation is a log of events on disk, one JSON line each with a sequence number: `message` (what the person said),
-then what the turn sends (`status`, `delta`, `ask`, `answered`, `offer`, `app`, `retry`) and how it ended (`done`, `error`,
-`stopped`). A run is one turn: it starts from a message, runs as a task of its own and appends every event to the log.
+then what the turn sends (`status`, `delta`, `ask`, `answered`, `offer`, `app`, `card`, `retry`) and how it ended (`done`, `error`,
+`stopped`). What the person does on the phone about an answer is kept in the same log: an offer made or turned down
+(`offer_made`, `offer_declined`), what they chose in a screen (`chose`: the turn, the group and the label) and the screen
+the model changed for it (`edited`: the turn and its whole new text), which is the answer the model sees from then on.
+A run is one turn: it starts from a message, runs as a task of its own and appends every event to the log.
 A client reads the log from where it left off (`events after N`) and keeps reading while the run goes on, so leaving the
 screen, losing the connection or closing the app only means reading again from the last number it saw. The history the
 model is given is the log's own: each message with the answer that closed it.
@@ -105,15 +108,31 @@ class Runs:
 
     def history(self, conversation: str) -> list[Message]:
         """What the model is given: each message the person sent and the answer that closed its run, when there was one."""
-        out: list[Message] = []
+        answers: dict[int, tuple[str, str]] = {}  # by turn: what the person said and the answer, as it is now
+        turn = -1
         said: str | None = None
         for event in self._log(conversation).events:
             if event["type"] == "message":
+                turn += 1
                 said = event["text"]
             elif event["type"] == "done" and said is not None:
-                out += [{"role": "user", "content": said}, {"role": "assistant", "content": event["text"]}]
+                answers[turn] = (said, event["text"])
                 said = None
-        return out
+            elif event["type"] == "edited":
+                # The person acted on a screen and the phone kept the screen the model changed: that is the answer now.
+                edit = self._data(event)
+                at, text = edit.get("turn"), edit.get("text")
+                if isinstance(at, int) and isinstance(text, str) and at in answers:
+                    answers[at] = (answers[at][0], text)
+        return [m for _, (q, a) in sorted(answers.items()) for m in ({"role": "user", "content": q}, {"role": "assistant", "content": a})]
+
+    @staticmethod
+    def _data(event: dict[str, Any]) -> dict[str, Any]:
+        try:
+            data = json.loads(event.get("text") or "{}")
+        except json.JSONDecodeError:
+            return {}
+        return data if isinstance(data, dict) else {}
 
     def running(self, conversation: str) -> Run | None:
         run = self._running.get(conversation)

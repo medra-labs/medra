@@ -25,7 +25,7 @@ from medra.images import RATIOS, ImageFinder, ImageFindError, RateLimited
 from medra.proactive import ProactiveError, prepare_day_card, run_schedule
 from medra.devices import PairingRefused
 from medra.pair import devices_of
-from medra.release import ReleaseMissing, Releases
+from medra.release import ReleaseMissing, Releases, notes_image
 from medra.providers.base import Message, ModelProvider
 from medra.providers.openai_compatible import provider_for
 from medra.settings import Settings, auth_token, load_settings
@@ -56,7 +56,7 @@ class RunRequest(BaseModel):
 
 
 class RecordRequest(BaseModel):
-    type: Literal["offer_made", "offer_declined"]
+    type: Literal["offer_made", "offer_declined", "chose", "edited"]
     data: dict[str, Any] = {}
 
 
@@ -142,7 +142,7 @@ def create_app(
     finder = finder or (ImageFinder(settings) if settings.image_find_enabled else None)
     approvals = Approvals(settings.max_pending_approvals)
     runs = Runs(settings.conversations_dir, settings.prompts.server_error, settings.run_ping_seconds)
-    releases = Releases(settings.app_release_apk, settings.app_release_info)
+    releases = Releases(settings.app_release_apk, settings.app_release_info, settings.app_release_notes_dir, settings.app_release_notes_items)
     token = auth_token(settings)
     devices = devices_of(settings)
     open_server = not settings.auth_required and token is None
@@ -444,10 +444,12 @@ def create_app(
         except AppsError as error:
             raise app_failed(error) from error
         out = []
+        language = apps.instance(app_id).lang
         for name in caller.tools:
             tool = network_tool(name[len(NETWORK) :]) if name.startswith(NETWORK) else (tools[name].tool if name in tools else None)
             if tool is not None:
-                out.append({"name": name, "title": tool.title or name, "effect": effect_of(tool).value, "permission": decide_call(caller, tool, f"app:{app_id}" if name == "app_data" else None).value})
+                title = tools[name].title_in(language) if name in tools else tool.title or name
+                out.append({"name": name, "title": title, "effect": effect_of(tool).value, "permission": decide_call(caller, tool, f"app:{app_id}" if name == "app_data" else None).value})
         return out
 
     @app.post("/apps/{app_id}/tools/{name}", dependencies=[Depends(authorize)])
@@ -460,8 +462,10 @@ def create_app(
         except AppsError as error:
             raise app_failed(error) from error
         if permission is not Permission.ALLOW:
-            detail = entry.describe(args) if entry.describe and permission is Permission.ASK else None
-            raise HTTPException(403, {"permission": permission.value, "tool": wanted, "title": asked.title or asked.name, "effect": effect_of(asked).value, "detail": detail[1] if detail else None})
+            language = apps.instance(app_id).lang
+            detail = entry.describe(args, language) if entry.describe and permission is Permission.ASK else None
+            title = entry.title_in(language) if asked is entry.tool else asked.title or asked.name
+            raise HTTPException(403, {"permission": permission.value, "tool": wanted, "title": title, "effect": effect_of(asked).value, "detail": detail[1] if detail else None})
         result = await entry.run(args)
         try:
             now = apps.get(app_id)
@@ -652,6 +656,16 @@ def create_app(
             media_type="application/vnd.android.package-archive",
             filename=f"medra-{release.version_code}.apk",
         )
+
+    @app.get("/app/notes/{name}", dependencies=[Depends(authorize)])
+    async def app_notes_image(name: str) -> FileResponse:
+        """A picture of the latest build's release notes, by the name `whats_new.images` gives it."""
+        if not settings.app_release_enabled:
+            raise HTTPException(404, "app updates are turned off")
+        path = notes_image(settings.app_release_notes_dir, name)
+        if path is None:
+            raise HTTPException(404, "no such picture")
+        return FileResponse(path)
 
     def require_proactive() -> None:
         if not settings.proactive_enabled:

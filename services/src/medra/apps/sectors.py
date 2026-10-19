@@ -290,6 +290,7 @@ def meditation_summary(entries: Entries, params: dict[str, Any], ctx: Context) -
         "total_text": minutes_text(sum(per_day.values()), ctx),
         "sessions_text": ctx.plural(len(entries), "session", "sessions"),
         "week_text": minutes_text(week_total, ctx),
+        "today_note": ctx.words["today_note"].format(today=minutes_text(per_day.get(ctx.today, 0), ctx)),
         "streak": streak,
         "streak_text": days_text(streak, ctx),
         "best_note": ctx.words["best_is"].format(best=days_text(best, ctx)),
@@ -344,6 +345,8 @@ def mood_summary(entries: Entries, params: dict[str, Any], ctx: Context) -> dict
     streak, best = streaks(set(per_day), ctx.today)
     today = [e for e, _ in scored if e["date"] == ctx.today]
     activities = items_of(params.get("activities"), 30) or items_of(ctx.words["activities"], 30)
+    days = last_days(ctx)
+    day_scores = {d: sum(v) / len(v) for d, v in per_day.items()}
     return {
         "entries": len(entries),
         "faces": [{"label": f, "score": face_score(i, len(faces))} for i, f in enumerate(faces)],
@@ -352,6 +355,14 @@ def mood_summary(entries: Entries, params: dict[str, Any], ctx: Context) -> dict
         "activities": activities,
         "today_text": today[-1]["mood"] if today else "-",
         "today_note": ctx.words["logged_at"].format(time=today[-1]["time"]) if today else ctx.words["not_yet_today"],
+        # The widget's face: 1 when today has a mood, with its score on the better-or-worse scale.
+        "today_logged": 1 if today else 0,
+        "today_score": round(day_scores.get(ctx.today, 0.5), 3),
+        # The week as tiles: a day with a mood is 1 and coloured by its score; a day without stays empty.
+        "week_logged": [1 if d in day_scores else 0 for d in days],
+        "week_scores": [round(day_scores.get(d, 0.0), 3) for d in days],
+        "week_labels": labels_of(days, ctx),
+        "highlight": len(days) - 1,
         "average_text": faces[round(average * (len(faces) - 1))] if average is not None else "-",
         "counts": counts,
         "count_max": chart_max([float(c) for c in counts], 0),
@@ -416,6 +427,8 @@ def workout_summary(entries: Entries, params: dict[str, Any], ctx: Context) -> d
         "volume_text": f"{ctx.n(round(volume.get(ctx.today, 0)))} {unit}",
         "sets_text": ctx.plural(len(today), "set_one", "sets"),
         "days_text": ctx.words["days_of"].format(n=trained, of=len(days)),
+        "week_volume_text": f"{ctx.n(round(sum(volume.get(d, 0) for d in days)))} {unit}",
+        "last_text": ctx.words["last_session"].format(set=f"{entries[-1]['exercise']} {set_text(entries[-1])}", when=when(entries[-1]["date"], ctx.today, ctx.shared)) if entries else ctx.words["no_sets"],
         "unit": unit,
         **week_of(volume, ctx),
     }

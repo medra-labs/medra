@@ -122,7 +122,9 @@
     "move = Button({{text.move}}, @ToAssistant({{text.move}} + \" \" + $in_date, {\"app\": {{app.id}}, \"entry\": {\"date\": $in_date}}), \"soft\")"
   ],
   "widget": [
-    "root = Reply([ring])",
-    "ring = Ring({{data.progress}}, {{data.days_text}}, {{data.state_text}})"
+    "root = Reply([ring, weeks, date])",
+    "ring = Ring({{data.progress}}, {{data.days_text}}, {{data.state_text}})",
+    "weeks = Stat({{text.in_weeks}}, {{data.weeks_text}})",
+    "date = Text({{data.target}})"
   ]
 }

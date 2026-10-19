@@ -32,8 +32,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
@@ -115,16 +121,26 @@ fun PieceButton(p: Piece.Button) {
   val say = LocalSay.current
   val from = goFrom(go)
   val colors = MaterialTheme.colorScheme
-  val solid = p.kind != ButtonKind.Soft
+  val motion = LocalMotion.current
+  val group = LocalChoiceGroup.current
+  val choice = rememberChoice(group, p.label)
+  val press = rememberPress()
+  // A button the person chose takes the fill tone, as a chosen thing does; the others of its group step back.
+  val solid = p.kind != ButtonKind.Soft || choice == ChoiceLook.Chosen
+  val ground by animateColorAsState(if (solid) colors.primary else colors.surfaceContainer, motion.press(), label = "button tone")
+  val ink by animateColorAsState(if (solid) colors.onPrimary else colors.onSurface, motion.press(), label = "button ink")
   val live = p.to != null || p.id != null || say != null
   Text(
     p.label,
     style = MaterialTheme.typography.labelLarge,
-    color = if (solid) colors.onPrimary else colors.onSurface,
+    color = ink,
     modifier =
-      Modifier.alpha(if (live) 1f else LocalBasicLook.current.inertAlpha).background(if (solid) colors.primary else colors.surfaceContainer, CircleShape)
+      Modifier.alpha(if (live) 1f else LocalBasicLook.current.inertAlpha).stepsBack(choice, LocalBasicLook.current.steppedBackAlpha).background(ground, CircleShape)
+        .chosenSemantics(choice)
         .opensFrom("button:${p.id ?: p.label}", 24.dp)
-        .pressTone(CircleShape, enabled = live) { p.to?.let { from("button:${p.id ?: p.label}", it) } ?: p.id?.let(tap) ?: say?.invoke(p.label) }
+        .pressTone(CircleShape, enabled = live) {
+          p.to?.let { from("button:${p.id ?: p.label}", it) } ?: p.id?.let { id -> press(group, p.label) { tap(id) } } ?: say?.let { s -> press(group, p.label) { s(p.label) } }
+        }
         .padding(horizontal = 18.dp, vertical = 11.dp),
   )
 }
@@ -147,9 +163,19 @@ fun PieceRow(p: Piece.Row) {
   val say = LocalSay.current
   val from = goFrom(go)
   val colors = MaterialTheme.colorScheme
+  val group = LocalChoiceGroup.current
+  val choice = rememberChoice(group, p.title)
+  val press = rememberPress()
+  // A row the person chose sits on a calm tone; the others of its group step back.
+  val ground by animateColorAsState(if (choice == ChoiceLook.Chosen) colors.surfaceContainer else colors.surfaceContainer.copy(alpha = 0f), LocalMotion.current.press(), label = "row tone")
   Row(
-    Modifier.fillMaxWidth().opensFrom("row:${p.id ?: p.title}", 12.dp)
-      .pressTone(RoundedCornerShape(12.dp), enabled = p.to != null || p.id != null || say != null) { p.to?.let { from("row:${p.id ?: p.title}", it) } ?: p.id?.let(tap) ?: say?.invoke(p.title) }
+    Modifier.fillMaxWidth().stepsBack(choice, LocalBasicLook.current.steppedBackAlpha)
+      // The tone reaches a little past the row's sides, so its words stay where they were.
+      .drawBehind { val out = 8.dp.toPx(); drawRoundRect(ground, Offset(-out, 0f), Size(size.width + 2 * out, size.height), CornerRadius(12.dp.toPx())) }
+      .chosenSemantics(choice).opensFrom("row:${p.id ?: p.title}", 12.dp)
+      .pressTone(RoundedCornerShape(12.dp), enabled = p.to != null || p.id != null || say != null) {
+        p.to?.let { from("row:${p.id ?: p.title}", it) } ?: p.id?.let { id -> press(group, p.title) { tap(id) } } ?: say?.let { s -> press(group, p.title) { s(p.title) } }
+      }
       .padding(vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -199,16 +225,23 @@ fun Pills(options: List<Pair<String, Int?>>, selected: Int?, id: String? = null,
   val pick = rememberPicked(id, bound, selected ?: -1)
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
+  val labels = options.map { it.first }
+  val group = remember(labels) { optionsGroup(labels) }
+  val chosen = chosenIndex(group, labels)
+  val press = rememberPress()
+  val back = LocalBasicLook.current.steppedBackAlpha
   FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     options.forEachIndexed { i, (label, to) ->
-      val on = i == pick.index
+      val on = i == (chosen ?: pick.index)
       val ground by animateColorAsState(if (on) colors.primary else colors.surfaceContainer, motion.press(), label = "chip tone")
       val ink by animateColorAsState(if (on) colors.onPrimary else colors.onSurface, motion.press(), label = "chip ink")
+      val look = choiceLook(LocalChoices.current?.chosen.orEmpty(), group, label)
       Text(
         label,
         style = MaterialTheme.typography.labelLarge,
         color = ink,
-        modifier = Modifier.background(ground, CircleShape).pressTone(CircleShape) { if (!pick.bind(i)) { pick.set(i); to?.let(go) ?: say?.invoke(label) } }.padding(horizontal = 16.dp, vertical = 9.dp),
+        modifier = Modifier.stepsBack(look, back).background(ground, CircleShape).chosenSemantics(look)
+          .pressTone(CircleShape) { if (!pick.bind(i)) { pick.set(i); to?.let(go) ?: say?.let { s -> press(group, label) { s(label) } } } }.padding(horizontal = 16.dp, vertical = 9.dp),
       )
     }
   }
@@ -220,10 +253,14 @@ fun PieceTabs(p: Piece.Tabs) {
   val go = LocalGo.current
   val say = LocalSay.current
   val pick = rememberPicked(p.id, p.selected, p.options.indexOfFirst { it.selected == true }.coerceAtLeast(0))
-  Segments(p.options.map { it.label }, pick.index, SegmentStyle.Underline) { i ->
+  val labels = p.options.map { it.label }
+  val group = remember(labels) { optionsGroup(labels) }
+  val chosen = chosenIndex(group, labels)
+  val press = rememberPress()
+  Segments(labels, chosen ?: pick.index, SegmentStyle.Underline, steppedBack = { chosen != null && it != chosen }) { i ->
     if (!pick.bind(i)) {
       pick.set(i)
-      p.options[i].to?.let(go) ?: say?.invoke(p.options[i].label)
+      p.options[i].to?.let(go) ?: say?.let { s -> press(group, labels[i]) { s(labels[i]) } }
     }
   }
 }
@@ -236,16 +273,23 @@ fun PieceChips(p: Piece.Chips) = Pills(p.options.map { it.label to it.to }, p.op
 fun PieceChoice(p: Piece.Choice) {
   val say = LocalSay.current
   val pick = rememberPicked(p.id, p.selected, p.selected)
+  val group = remember(p.options) { optionsGroup(p.options) }
+  val chosen = chosenIndex(group, p.options)
+  val press = rememberPress()
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Meta(p.label)
-    Segments(p.options, pick.index, SegmentStyle.Pill) { i ->
+    Segments(p.options, chosen ?: pick.index, SegmentStyle.Pill, steppedBack = { chosen != null && it != chosen }) { i ->
       if (!pick.bind(i)) {
         pick.set(i)
-        say?.invoke(p.options[i])
+        say?.let { s -> press(group, p.options[i]) { s(p.options[i]) } }
       }
     }
   }
 }
+
+/** A chosen element says so to TalkBack; one that stepped back is still there to choose. */
+internal fun Modifier.chosenSemantics(look: ChoiceLook): Modifier =
+  if (look == ChoiceLook.Plain) this else semantics { selected = look == ChoiceLook.Chosen }
 
 /**
  * Items the person ticks. On a screen a model wrote, a tap ticks or unticks and the ticked texts go to the variable the

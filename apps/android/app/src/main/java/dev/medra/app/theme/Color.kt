@@ -18,5 +18,9 @@ val InkDark = Color(0xFFF2F3F5)
 val InkSecondaryDark = Color(0xFFA3A9B1)
 val FillDark = Color(0xFFE3E6EA)
 
+// One data hue: an amount (water, minutes) is this hue in steps. The same as `--data` in packages/contract/sandbox/medra.css.
+val DataLight = Color(0xFF4A9BD1)
+val DataDark = Color(0xFF6DB3E3)
+
 val Violet = Color(0xFF7C5CF0)
 val VioletDark = Color(0xFF9D86F5)
