@@ -1,6 +1,14 @@
 package dev.medra.app.ui.apps
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +42,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
 import dev.medra.app.data.MedraApp
+import dev.medra.app.data.RefreshOutcome
+import dev.medra.app.ui.actions.ActionButtonFace
+import dev.medra.app.ui.actions.ActionLabels
+import dev.medra.app.ui.actions.ActionPhase
+import dev.medra.app.ui.actions.ActionSize
+import dev.medra.app.ui.actions.ActionVariant
+import dev.medra.app.ui.actions.pressable
 import dev.medra.app.ui.actions.ConfirmButton
 import dev.medra.app.ui.actions.ConfirmVariant
 import dev.medra.app.ui.actions.StatusText
@@ -69,9 +84,9 @@ class AppHomeActions(val add: (MedraApp) -> Unit, val remove: (String) -> Unit, 
 @Composable
 fun MedraAppPage(id: String, reveal: () -> Float, onClose: () -> Unit, onHome: Boolean, home: AppHomeActions, modifier: Modifier = Modifier) {
   val context = LocalContext.current
-  val viewModel: AppViewModel = viewModel(key = "app-$id") { AppViewModel(context.applicationContext, id) }
-  val state by viewModel.state.collectAsStateWithLifecycle()
   val look = LocalAppsSettings.current
+  val viewModel: AppViewModel = viewModel(key = "app-$id") { AppViewModel(context.applicationContext, id, look) }
+  val state by viewModel.state.collectAsStateWithLifecycle()
   val motion = LocalMotion.current
   val scroll = rememberScrollState()
   val detail = state.detail
@@ -96,6 +111,7 @@ fun MedraAppPage(id: String, reveal: () -> Float, onClose: () -> Unit, onHome: B
           FadingText(app?.name.orEmpty(), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium))
           if (app != null) FadingText(listOfNotNull(app.templateName, stringResource(R.string.app_paused_label).takeIf { app.paused }).joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        if (app != null && detail?.live != null) RefreshButton(viewModel::refresh)
         if (app != null) {
           ConfirmButton(
             label = stringResource(R.string.app_delete),
@@ -131,21 +147,42 @@ fun MedraAppPage(id: String, reveal: () -> Float, onClose: () -> Unit, onHome: B
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       val piece = state.screen?.piece
+      val making = state.making
+      val words = liveWords()
+      // While a live screen's next one is made, a shimmering line says so above the last one, which waits dimmed.
+      AnimatedVisibility(making && piece != null, enter = disclosureIn(), exit = disclosureOut()) {
+        StatusText(words.making, working = true, style = MaterialTheme.typography.labelMedium)
+      }
       when {
         piece != null && app != null -> {
           // A paused app keeps its figures and takes no entries: it is shown dimmed, and says so above.
-          Box(Modifier.alpha(if (app.paused) look.pausedAlpha else 1f)) {
+          val dim = if (app.paused) look.pausedAlpha else if (making) look.makingAlpha else 1f
+          val alpha by animateFloatAsState(dim, if (motion.reduced) snap() else tween(look.dimMillis), label = "app dim")
+          Box(Modifier.graphicsLayer { this.alpha = alpha }) {
             ProvideLive(state.screen?.live) { ProvideTap(viewModel::tap) { ScreenIn(piece, animate = true, stagger = stagger) } }
           }
         }
         state.unreachable -> EmptyState(stringResource(R.string.app_unreachable), Modifier.pressTone { viewModel.load() }, icon = "cloud-off", description = stringResource(R.string.agents_unreachable_hint))
-        else -> AppSkeleton()
+        else -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+          AppSkeleton()
+          // A first live screen is made before it can be shown; a read that is quick says nothing.
+          StatusText(words.making, working = true, delayMillis = look.makingHintDelayMillis, style = MaterialTheme.typography.labelMedium)
+        }
       }
       val notice = state.notice
       AnimatedVisibility(notice != null || state.logging, enter = disclosureIn(), exit = disclosureOut()) {
         StatusText(notice?.text ?: stringResource(R.string.app_logging), working = state.logging, error = notice?.error == true, style = MaterialTheme.typography.labelMedium)
       }
-      if (app != null && app.note.isNotBlank()) {
+      val live = detail?.live
+      if (live != null && !making) {
+        // Where a note app says where its data is kept, a live app says when its screen is from, quietly, failed or not.
+        liveLine(live, state.phase, words)?.let { line ->
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            lucide(if (state.phase == LivePhase.Failed) "cloud-off" else "clock")?.let { Icon(it, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Meta(line)
+          }
+        }
+      } else if (app != null && app.note.isNotBlank()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
           lucide("file-text")?.let { Icon(it, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
           Meta(stringResource(R.string.app_kept_in, app.note))
@@ -153,6 +190,57 @@ fun MedraAppPage(id: String, reveal: () -> Float, onClose: () -> Unit, onHome: B
       }
     }
   }
+}
+
+/** The words of a live app's line, from the app's strings. */
+@Composable
+fun liveWords(): LiveWords =
+  LiveWords(stringResource(R.string.app_live_making), stringResource(R.string.app_live_failed_with), stringResource(R.string.app_live_failed))
+
+/**
+ * Makes a live app's screen again now: an icon at rest that gathers while it works and widens into what happened, such
+ * as "Updated" or, when the backend says it was refreshed a moment ago, how long to wait.
+ */
+@Composable
+private fun RefreshButton(refresh: () -> Deferred<RefreshOutcome>) {
+  val look = actionSettings()
+  val scope = rememberCoroutineScope()
+  var phase by remember { mutableStateOf(ActionPhase.Rest) }
+  var after by remember { mutableStateOf("") }
+  val label = stringResource(R.string.app_refresh)
+  val working = stringResource(R.string.app_refreshing)
+  val done = stringResource(R.string.app_refreshed)
+  val failed = stringResource(R.string.app_refresh_failed)
+  val offline = stringResource(R.string.app_refresh_unreachable)
+  val wait = stringResource(R.string.app_refresh_wait)
+  LaunchedEffect(phase) {
+    if (phase == ActionPhase.Done || phase == ActionPhase.Failed) {
+      delay(look.resultMillis.toLong())
+      phase = ActionPhase.Rest
+    }
+  }
+  ActionButtonFace(
+    phase,
+    ActionLabels(label, working, after, after),
+    "refresh-cw",
+    onClick = {
+      if (phase.pressable()) {
+        phase = ActionPhase.Working
+        scope.launch {
+          val outcome = refresh().await()
+          after = when (outcome) {
+            is RefreshOutcome.Made -> done
+            is RefreshOutcome.TooSoon -> wait.format(outcome.seconds)
+            RefreshOutcome.Unreachable -> offline
+            RefreshOutcome.Failed -> failed
+          }
+          phase = if (outcome is RefreshOutcome.Made) ActionPhase.Done else ActionPhase.Failed
+        }
+      }
+    },
+    variant = ActionVariant.Ghost,
+    size = ActionSize.Compact,
+  )
 }
 
 /** The shape of an app's screen while it is read: a ring and a row of bars. */

@@ -137,6 +137,7 @@
 - A place with many names (2026-10-19, proposed). Geocoding picks the most populated match, so "Santiago" alone would be Santiago de Chile. In the real run the model wrote "Santiago de Compostela" on its own. Should the app's question card show the country the forecast found, or should the person's own region break the tie?
 - Long-pressing a widget on Medra's home (2026-10-19, proposed). An app's icon opens its menu when held; a widget still enters the edit mode with the widget chosen. Should a held widget open a menu at it too (remove, edit home), so both behave the same?
 - Swiping up on the dock (2026-10-19, proposed). The drawer comes up from a swipe on the pages and on Today below the Ask tray. A swipe that starts on the dock does nothing. Should it open the drawer as well?
+- Live apps on the phone (2026-10-19, proposed). The phone keeps the last answer of each live app (`AppsSettings.keepLastLiveScreen`), so opening one whose screen is due shows that screen dimmed under "Updating…" while the backend makes the next; the first open of a new live screen has nothing kept and shows the skeleton with the same line. The refresh button is an icon that widens into what happened; a 429 widens into "Wait 24 s" in the failure tint. Open: should a wait have its own quiet tone instead of the failure tint, and should the backend answer at once with the last screen so the phone does not need its own copy?
 
 ## Later
 

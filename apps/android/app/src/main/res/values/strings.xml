@@ -115,4 +115,13 @@
     <string name="offer_unlocks_title">What you get</string>
     <string name="offer_making">Making it…</string>
     <string name="offer_make_failed">It could not be made. Try again in a moment.</string>
+    <string name="app_live_making">Updating…</string>
+    <string name="app_live_failed_with">Could not update · %1$s</string>
+    <string name="app_live_failed">Could not update</string>
+    <string name="app_refresh">Refresh</string>
+    <string name="app_refreshing">Refreshing</string>
+    <string name="app_refreshed">Updated</string>
+    <string name="app_refresh_wait">Wait %1$d s</string>
+    <string name="app_refresh_failed">Not updated</string>
+    <string name="app_refresh_unreachable">No connection</string>
 </resources>

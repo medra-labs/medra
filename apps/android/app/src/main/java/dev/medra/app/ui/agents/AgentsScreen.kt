@@ -148,7 +148,8 @@ private fun AppRows(rows: List<AppRow>) {
         MiniAppIcon(app.icon, 40.dp, paused = app.paused, tone = colors.surface)
         Column(Modifier.weight(1f).alpha(if (app.paused) look.pausedAlpha else 1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
           FadingText(app.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
-          Meta(listOfNotNull(app.templateName, row.line).joinToString(" · "))
+          // A live app says its figure and when it is from; a note app its template and its figures.
+          Meta(if (app.live) row.line ?: app.templateName else listOfNotNull(app.templateName, row.line).joinToString(" · "))
         }
         if (app.paused) Meta(stringResource(R.string.app_paused_label))
       }

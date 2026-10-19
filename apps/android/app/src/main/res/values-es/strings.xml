@@ -83,4 +83,13 @@
     <string name="offer_unlocks_title">Lo que tienes con ella</string>
     <string name="offer_making">Haciéndola…</string>
     <string name="offer_make_failed">No se pudo hacer. Prueba otra vez en un momento.</string>
+    <string name="app_live_making">Actualizando…</string>
+    <string name="app_live_failed_with">No se pudo actualizar · %1$s</string>
+    <string name="app_live_failed">No se pudo actualizar</string>
+    <string name="app_refresh">Actualizar</string>
+    <string name="app_refreshing">Actualizando</string>
+    <string name="app_refreshed">Actualizado</string>
+    <string name="app_refresh_wait">Espera %1$d s</string>
+    <string name="app_refresh_failed">No se actualizó</string>
+    <string name="app_refresh_unreachable">Sin conexión</string>
 </resources>
