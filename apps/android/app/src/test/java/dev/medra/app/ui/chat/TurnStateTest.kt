@@ -106,6 +106,26 @@ class TurnStateTest {
   }
 
   @Test
+  fun twoCallsInOneRoundWithAQuestionShowOneLineAtATime() {
+    // Jose's phone (363): "Reading an app" and "Reading a template" shone together. The model called two tools in one
+    // round; the first ran (its status), the second asked. The first's status stayed under the allowed one, and both shimmered.
+    val turns = fold(
+      listOf(Status("Reading a template"), Ask("q1", "Reading an app", "app: agua"), Status("Reading an app"), Status("Looking at the weather"), Delta("Listo."), Done("Listo.")),
+      answers = mapOf(1 to true),
+    )
+    assertOncePerTurn(turns)
+    // While the question waits, the question is all there is: no status line beside it.
+    val asking = progressOf(turns[1].copy(asking = Ask("q1", "Reading an app", ""), answered = null))
+    assertNull(asking.line)
+    assertFalse(asking.makingAnswer || asking.proposalRunning)
+    // Allowed: one line shimmers, the answered question's; then the next call's status replaces it.
+    assertTrue(progressOf(turns[2]).proposalRunning)
+    assertNull(progressOf(turns[2]).line)
+    assertFalse(progressOf(turns[3]).proposalRunning)
+    assertEquals("Looking at the weather", progressOf(turns[3]).line)
+  }
+
+  @Test
   fun aRefusedQuestionLeavesTheAnswerToBeMade() {
     val turns = fold(listOf(Ask("q1", "Reading a note", ""), Delta("Vale."), Done("Vale.")), answers = mapOf(0 to false))
     assertOncePerTurn(turns)
