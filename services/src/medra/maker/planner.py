@@ -20,7 +20,7 @@ from typing import Any
 
 from medra.apps.book import AppBook
 from medra.apps.template import clean_text
-from medra.harness.asking import PLANNING, SPEAKER, Planning, ask, can_ask
+from medra.harness.asking import PLANNING, SPEAKER, Planning, ask, can_ask, record
 from medra.harness.loop import FENCE, run_turn
 from medra.harness.manifest import AgentManifest, Effect
 from medra.harness.runs import CURRENT, Child
@@ -119,6 +119,8 @@ def planner_tools(settings: Settings, book: AppBook) -> dict[str, ToolEntry]:
         if choice == "replan":
             return words.plan_again.format(note=clean_text(answer.get("note") or "", 1000) or "-", plan=edited)
         planning.plan, planning.name, planning.shown, planning.steps = edited, name, True, choice == "build_steps"
+        # The conversation may take its name from what the person approved (harness/titles.py).
+        await record("plan_approved", {"subject": clean_text(args.get("subject") or name, 60), "name": name})
         return words.plan_approved.format(edited=words.plan_approved_edited if edited != text else "")
 
     entries = [*notes_tools(settings.notes_dir, settings.max_note_bytes), *ask_tools(settings)]
@@ -132,13 +134,14 @@ def planner_tools(settings: Settings, book: AppBook) -> dict[str, ToolEntry]:
             "and that shape the app (empty when there were none). Medra decides whether the person sees the plan first; the answer says what happens next.",
             {
                 "name": {"type": "string", "maxLength": 40, "description": "The app's name, in the person's language."},
+                "subject": {"type": "string", "maxLength": 60, "description": "What the app is about in 2 to 5 words, in the person's language, such as \"Seguir episodios de Naruto\"."},
                 "plan": {"type": "string", "minLength": 10, "maxLength": settings.app_plan_max_chars},
                 "assumed": {"type": "array", "maxItems": 6, "items": {"type": "string", "maxLength": 160}},
                 "language": {"type": "string", "maxLength": 8, "description": "The person's language as a code, such as es."},
             },
             Effect.READ,
             plan_write,
-            ["name", "plan", "assumed", "language"],
+            ["name", "subject", "plan", "assumed", "language"],
         ),
     ]
     return {e.tool.name: e for e in entries}

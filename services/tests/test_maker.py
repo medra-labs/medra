@@ -205,7 +205,7 @@ async def test_the_calling_agent_gets_the_app_and_the_conversation_shows_its_car
     book = AppBook(cfg, today=date(2026, 10, 19))
     provider = Scripted(
         call("make_app", request="una app para el agua, vasos de 250 y 750", language="es"),
-        call("plan_write", name="Agua", plan="Cuenta los vasos de agua del día con vasos de 250 y 750.", assumed=[], language="es"),
+        call("plan_write", name="Agua", subject="Vasos de agua", plan="Cuenta los vasos de agua del día con vasos de 250 y 750.", assumed=[], language="es"),
         "Plan listo.",
         call("app_new", template="hydration", params={"what": "Agua"}, language="es"),
         call("app_check"),
@@ -243,7 +243,7 @@ def test_the_general_agent_hands_apps_to_the_maker_and_the_registry_has_it():
 async def test_a_failed_job_is_told_plainly_and_nothing_exists(tmp_path):
     cfg = settings(tmp_path, app_maker_max_steps=1)
     book = AppBook(cfg, today=date(2026, 10, 19))
-    provider = Scripted(call("plan_write", name="X", plan="Una app de prueba que no llega a entregarse.", assumed=[], language="es"), "Plan listo.", call("app_deliver"), "No pude.")
+    provider = Scripted(call("plan_write", name="X", subject="Prueba", plan="Una app de prueba que no llega a entregarse.", assumed=[], language="es"), "Plan listo.", call("app_deliver"), "No pude.")
     from medra.maker import agent as maker_agent
 
     real = maker_agent.Renderer
@@ -297,7 +297,7 @@ def test_on_the_server_the_job_is_a_nested_run_in_the_conversation(tmp_path, mon
     monkeypatch.setattr(maker_agent, "Renderer", lambda s, f: StubRenderer())
     provider = Scripted(
         call("make_app", request="una app para el agua", language="es"),
-        call("plan_write", name="Agua", plan="Cuenta los vasos de agua del día con vasos de 250 y 750.", assumed=[], language="es"),
+        call("plan_write", name="Agua", subject="Vasos de agua", plan="Cuenta los vasos de agua del día con vasos de 250 y 750.", assumed=[], language="es"),
         "Plan listo.",
         call("app_new", template="hydration", params={"what": "Agua"}, language="es"),
         call("app_check"),

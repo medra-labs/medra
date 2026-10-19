@@ -87,6 +87,15 @@ async def ask(kind: str, body: dict[str, Any], seconds: float) -> Any:
     return answer
 
 
+async def record(type_: str, data: dict[str, Any]) -> bool:
+    """Puts one more event in the run's log (such as `plan_approved`, which the titler reads). False with no run."""
+    where = _where()
+    if where is None:
+        return False
+    await where[0](type_, json.dumps(data, ensure_ascii=False))
+    return True
+
+
 def recommended_mark(marks: dict[str, str], language: str) -> str:
     return marks.get(language) or marks.get("en") or "(Recommended)"
 

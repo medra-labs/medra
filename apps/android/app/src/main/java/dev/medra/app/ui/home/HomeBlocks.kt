@@ -1,5 +1,8 @@
 package dev.medra.app.ui.home
 
+import dev.medra.app.data.shownTitle
+import dev.medra.app.ui.motion.SoftText
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -84,12 +87,6 @@ internal fun blockIcon(kind: BlockKind): String = when (kind) {
   BlockKind.Away -> "history"
 }
 
-/** The words a conversation starts with, up to [words] of them, for the Recent block. */
-fun firstWords(conversation: Conversation, words: Int): String {
-  val said = conversation.turns.firstOrNull()?.said?.takeIf { it.isNotBlank() } ?: conversation.title
-  val parts = said.trim().split(Regex("\\s+"))
-  return if (parts.size <= words) parts.joinToString(" ") else parts.take(words.coerceAtLeast(1)).joinToString(" ") + "…"
-}
 
 /**
  * One of Medra's blocks, drawn to fill its cells. [editing] makes it inert (taps choose it instead), and the Ask bar does not
@@ -182,7 +179,7 @@ private fun AgentsBlock(agents: List<Agent>?, editing: Boolean, actions: BlockAc
   }
 }
 
-/** The latest conversations: the agent's avatar and the first words of each. A tap opens it. */
+/** The latest conversations: the agent's avatar and the title of each (its first words until it has one). A tap opens it. */
 @Composable
 private fun RecentBlock(recent: List<Conversation>, editing: Boolean, words: Int, actions: BlockActions) {
   val colors = MaterialTheme.colorScheme
@@ -202,7 +199,7 @@ private fun RecentBlock(recent: List<Conversation>, editing: Boolean, words: Int
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         AgentAvatar(c.agentId, c.icon, AvatarState.Idle, LocalAvatarSettings.current.lineDp.dp)
-        FadingText(firstWords(c, words), Modifier.weight(1f), MaterialTheme.typography.bodyMedium)
+        SoftText(c.shownTitle(words), MaterialTheme.typography.bodyMedium, Modifier.weight(1f))
       }
     }
   }

@@ -40,7 +40,40 @@ data class Conversation(
    * a conversation the server does not have yet: its first turn there brings the earlier ones.
    */
   val seq: Long = 0,
+  /**
+   * Who named the conversation on the server (docs/DECISIONS.md, titles): `model`, `fallback`, `app`, `plan` or `person`.
+   * Empty while the server has not named it: [title] is then only the start of the first message, kept by this phone.
+   */
+  val titleBy: String = "",
 )
+
+/** A conversation's title as the server has it, and who set it. */
+data class ServerTitle(val id: String, val title: String, val by: String)
+
+/**
+ * How a conversation is named on every screen: its title from the server (the titler's summary, an app's name, the
+ * person's own name), or until there is one, the first [words] words of its first message. Null for a conversation that
+ * has said nothing yet. The conversation's header, its list and the home's Recent block all go through this.
+ */
+fun titleFor(title: String?, firstSaid: String?, words: Int): String? =
+  title?.takeIf { it.isNotBlank() } ?: firstSaid?.takeIf { it.isNotBlank() }?.let { firstWordsOf(it, words) }
+
+fun Conversation.shownTitle(words: Int): String =
+  titleFor(title.takeIf { titleBy.isNotEmpty() }, turns.firstOrNull()?.said?.takeIf { it.isNotBlank() } ?: title, words).orEmpty()
+
+/** The first [words] words of [text], with "…" when there were more. */
+fun firstWordsOf(text: String, words: Int): String {
+  val parts = text.trim().split(Regex("\\s+"))
+  return if (parts.size <= words) parts.joinToString(" ") else parts.take(words.coerceAtLeast(1)).joinToString(" ") + "…"
+}
+
+/** The kept conversations whose title the server has changed, each with the server's title. */
+fun titlesChanged(local: List<Conversation>, server: List<ServerTitle>): List<Conversation> {
+  val byId = server.associateBy { it.id }
+  return local.mapNotNull { c ->
+    byId[c.id]?.takeIf { it.title.isNotBlank() && it.by.isNotBlank() && (it.title != c.title || it.by != c.titleBy) }?.let { c.copy(title = it.title, titleBy = it.by) }
+  }
+}
 
 /** Conversations as one JSON file each in the app's private storage, so they survive closing the app. */
 class ConversationStore(private val dir: File) {
@@ -62,4 +95,15 @@ class ConversationStore(private val dir: File) {
       .sortedByDescending { it.updated }
 
   fun delete(id: String) { File(dir, "$id.json").delete() }
+
+  /**
+   * Takes the server's titles into the kept conversations, each read again just before it is written, so a turn kept in
+   * the meantime is not lost. True when any changed.
+   */
+  @Synchronized
+  fun retitle(server: List<ServerTitle>): Boolean {
+    val changed = titlesChanged(all(), server)
+    changed.forEach { c -> load(c.id)?.let { save(it.copy(title = c.title, titleBy = c.titleBy)) } }
+    return changed.isNotEmpty()
+  }
 }

@@ -81,6 +81,8 @@ import dev.medra.app.ui.feedback.scrollIndicator
 import dev.medra.app.ui.motion.Stagger
 import dev.medra.app.ui.motion.WipeIn
 import dev.medra.app.ui.motion.WordsIn
+import dev.medra.app.ui.motion.LocalToasts
+import dev.medra.app.data.titleFor
 
 /** The person asks and the assistant answers with a screen that fills in as it is written. */
 @Composable
@@ -90,6 +92,9 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
   val turns by viewModel.turns.collectAsStateWithLifecycle()
   val myApps by viewModel.myApps.collectAsStateWithLifecycle()
   val face by viewModel.agent.collectAsStateWithLifecycle()
+  val title by viewModel.title.collectAsStateWithLifecycle()
+  var renaming by rememberSaveable { mutableStateOf(false) }
+  val toasts = LocalToasts.current
   val list = rememberLazyListState()
   val motion = LocalMotion.current
   val settings = LocalChatSettings.current
@@ -126,11 +131,20 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
         StickyHeader(scrolled = list.canScrollBackward, modifier = Modifier.waveIn(morph, 0)) {
           Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
-              ChatHeaderFace(face, turns, onBack = onExit)
+              ChatHeaderFace(
+                face,
+                turns,
+                onBack = onExit,
+                title = titleFor(title, turns.firstOrNull()?.said, settings.titleWords),
+                renaming = renaming,
+                onRename = { name -> viewModel.rename(name) { toasts?.show(context.getString(R.string.rename_failed)) } },
+                onRenameEnd = { renaming = false },
+              )
             }
             PopoverMenu(
               label = stringResource(R.string.more),
               items = listOf(
+                MenuItem(stringResource(R.string.rename_conversation), "pencil", enabled = turns.isNotEmpty() && viewModel.canRename()) { renaming = true },
                 MenuItem(stringResource(R.string.new_conversation), "square-pen") { onNew() },
                 MenuItem(stringResource(R.string.conversations), "messages-square") { onConversations() },
               ),

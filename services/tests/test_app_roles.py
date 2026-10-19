@@ -83,7 +83,7 @@ PLAN_NARUTO = "Sigue los episodios de Naruto y Shippuden.\nMarca los vistos y mu
 
 
 def plan(text, assumed=()):
-    return call("plan_write", name="App", plan=text, assumed=list(assumed), language="es")
+    return call("plan_write", name="App", subject="Una app de prueba", plan=text, assumed=list(assumed), language="es")
 
 
 BUILD_NEW = [call("app_new", template="tracker", params={"what": "Episodios"}, language="es"), call("app_check"), call("app_look"), call("app_deliver"), "Hecha."]
@@ -344,6 +344,9 @@ def test_build_builds_the_plan_as_the_person_edited_it(tmp_path, monkeypatch):
     edited = PLAN_WATER + "\nCon un widget pequeño."
     events, _, builder = plan_run(tmp_path, monkeypatch, [plan(PLAN_WATER), "Listo."], [{"choice": "build", "plan": edited}])
     assert edited in builder.calls[0][1]["content"]
+    # The approved plan names the conversation's subject, for its title (harness/titles.py).
+    approved = [json.loads(e["text"]) for e in events if e["type"] == "plan_approved"]
+    assert approved == [{"subject": "Una app de prueba", "name": "App"}]
     ends = [json.loads(e["text"]) for e in events if e["type"] == "work_end"]
     assert ends[-1]["role"] == "builder" and ends[-1]["steps"] is False
 

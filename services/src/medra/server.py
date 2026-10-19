@@ -21,6 +21,7 @@ from medra.harness.approvals import Approvals
 from medra.harness.manifest import NETWORK, AgentState, Permission, decide, decide_call, effect_of, network_tool
 from medra.harness.loop import Check, run_turn
 from medra.harness.runs import RunError, Runs
+from medra.harness.titles import Source, Titles
 from medra.images import RATIOS, ImageFinder, ImageFindError, RateLimited
 from medra.proactive import ProactiveError, prepare_day_card, run_schedule
 from medra.devices import PairingRefused
@@ -60,6 +61,10 @@ class RunRequest(BaseModel):
 class RecordRequest(BaseModel):
     type: Literal["offer_made", "offer_declined", "chose", "edited"]
     data: dict[str, Any] = {}
+
+
+class TitleRequest(BaseModel):
+    title: str
 
 
 class ChatRequest(BaseModel):
@@ -144,6 +149,8 @@ def create_app(
     finder = finder or (ImageFinder(settings) if settings.image_find_enabled else None)
     approvals = Approvals(settings.max_pending_approvals)
     runs = Runs(settings.conversations_dir, settings.prompts.server_error, settings.run_ping_seconds, approvals)
+    # Every conversation gets a title in the background from its first message (harness/titles.py).
+    titles = Titles(settings, runs, lambda model: provider_of(settings, settings.models[model].provider))
     releases = Releases(settings.app_release_apk, settings.app_release_info, settings.app_release_notes_dir, settings.app_release_notes_items)
     token = auth_token(settings)
     devices = devices_of(settings)
@@ -233,6 +240,8 @@ def create_app(
                 task.cancel()
 
     app = FastAPI(title="Medra", lifespan=lifespan)
+    app.state.runs = runs
+    app.state.titles = titles
 
     async def authorize(request: Request) -> None:
         """A paired device's token, or the admin token, lets a request in. Only a development server is open."""
@@ -608,6 +617,35 @@ def create_app(
         except RunError as error:
             raise HTTPException(error.status, str(error)) from error
         return {"seq": event["seq"]}
+
+    @app.get("/conversations", dependencies=[Depends(authorize)])
+    async def conversations(limit: int | None = None) -> dict[str, list[dict[str, Any]]]:
+        """The conversations kept here, the latest first, each with its title and who set it (docs/DECISIONS.md, titles)."""
+        top = settings.conversations_list_max if limit is None else max(1, min(limit, settings.conversations_list_max))
+        return {"conversations": titles.listing(top)}
+
+    @app.get("/conversations/{conversation}", dependencies=[Depends(authorize)])
+    async def conversation(conversation: str) -> dict[str, Any]:
+        """One conversation: its title, who set it, when it last changed and the number of its last event."""
+        try:
+            if not runs.exists(conversation):
+                raise HTTPException(404, "no such conversation")
+        except RunError as error:
+            raise HTTPException(error.status, str(error)) from error
+        return {**titles.row(conversation), "last": runs.events(conversation)[-1]["seq"], "running": runs.running(conversation) is not None}
+
+    @app.post("/conversations/{conversation}/title", dependencies=[Depends(authorize)])
+    async def rename(conversation: str, request: TitleRequest) -> dict[str, Any]:
+        """The person names the conversation. Their name wins: nothing generated replaces it later."""
+        try:
+            if not runs.exists(conversation):
+                raise HTTPException(404, "no such conversation")
+        except RunError as error:
+            raise HTTPException(error.status, str(error)) from error
+        kept = await titles.offer(conversation, request.title, Source.PERSON)
+        if kept is None:
+            raise HTTPException(422, "a name needs some words")
+        return {"id": conversation, "title": kept["title"], "by": kept["by"]}
 
     @app.post("/conversations/{conversation}/stop", dependencies=[Depends(authorize)])
     async def stop_run(conversation: str) -> dict[str, bool]:

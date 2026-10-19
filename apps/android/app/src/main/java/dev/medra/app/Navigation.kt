@@ -115,6 +115,7 @@ import dev.medra.app.ui.home.OtherWidgetsDialog
 import dev.medra.app.ui.home.WidgetOffer
 import dev.medra.app.data.AgentsClient
 import dev.medra.app.data.ConversationStore
+import dev.medra.app.data.AssistantClient
 import dev.medra.app.ui.home.BlockActions
 import dev.medra.app.ui.home.HomeItem
 import dev.medra.app.ui.home.HomeWallpaper
@@ -254,7 +255,9 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
     val routinesClient = RoutinesClient()
     HomeViewModel(
       PackageManagerApps(app), store = JsonHomeStore(app), minis = { appsClient.list()?.also { AppLocal.reconcile(app, it) } }, widgets = MedraWidgetHost, recovered = Connection.shared().recovered,
-      agents = { agentsClient.list() }, conversations = { conversations.all() }, appChanges = AppChanges.changes,
+      agents = { agentsClient.list() },
+      // The titles the server gave the conversations come with them (docs/DECISIONS.md, titles).
+      conversations = { AssistantClient().titles()?.let { conversations.retitle(it) }; conversations.all() }, appChanges = AppChanges.changes,
       // A routine's run that is still going is watched like one the phone started, so a question it asks becomes the same
       // notification (questions/QuestionWatch.kt).
       away = { routinesClient.away()?.also { wakes -> wakes.filter { it.outcome == "running" || it.waiting }.forEach { dev.medra.app.questions.QuestionWatch.watch(it.conversation, it.agentName ?: it.agent, 0) } } },

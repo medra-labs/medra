@@ -58,7 +58,7 @@ internal fun turnAfter(turn: ChatTurn, event: AssistantEvent): ChatTurn = when (
   }
   AssistantEvent.Stopped -> turn.settled()
   // A message starts the next turn, and a decision on an offer finds its own turn: the log's business (ChatLog).
-  is AssistantEvent.Message, is AssistantEvent.OfferMade, is AssistantEvent.OfferDeclined, is AssistantEvent.Chose, is AssistantEvent.Edited -> turn
+  is AssistantEvent.Message, is AssistantEvent.OfferMade, is AssistantEvent.OfferDeclined, is AssistantEvent.Chose, is AssistantEvent.Edited, is AssistantEvent.Title -> turn
 }
 
 /** The turns of a conversation as the server's log has them, up to its event number [seq]. */
@@ -81,6 +81,8 @@ internal fun ChatLog.after(seq: Long, event: AssistantEvent): ChatLog {
     // What the person chose in a screen, and the screen the model changed for it, belong to the turn of that screen.
     event is AssistantEvent.Chose -> turns.mapIndexed { i, t -> if (i == event.turn) t.copy(chosen = t.chosen + (event.group to event.label)) else t }
     event is AssistantEvent.Edited -> turns.mapIndexed { i, t -> if (i == event.turn) t.copy(text = event.text) else t }
+    // The conversation's title belongs to no turn: the header takes it (ChatViewModel.title).
+    event is AssistantEvent.Title -> turns
     last == null -> turns
     else -> turns.dropLast(1) + turnAfter(last, event)
   }

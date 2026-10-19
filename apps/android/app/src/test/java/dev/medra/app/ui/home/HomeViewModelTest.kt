@@ -2,6 +2,7 @@ package dev.medra.app.ui.home
 
 import dev.medra.app.R
 import dev.medra.app.data.AppEntry
+import dev.medra.app.data.shownTitle
 import dev.medra.app.data.AppsRepository
 import dev.medra.app.settings.HomeSettings
 import kotlinx.coroutines.flow.first
@@ -115,7 +116,9 @@ class HomeViewModelTest {
     testScheduler.runCurrent()
     assertEquals(listOf(agent), vm.feed.value.agents)
     assertEquals(listOf("c1", "c2", "c3"), vm.feed.value.recent.map { it.id })
-    assertEquals("hello number 1 how are…", firstWords(talks[0], 5))
+    assertEquals("hello number 1 how are…", talks[0].shownTitle(5))
+    // Once the server names a conversation, its title shows instead of the first words.
+    assertEquals("Saludos", talks[0].copy(title = "Saludos", titleBy = "model").shownTitle(5))
   }
 
   @Test

@@ -69,6 +69,11 @@ sealed interface AssistantEvent {
   data class Chose(val turn: Int, val group: String, val label: String) : AssistantEvent
   /** The screen of turn [turn] as the model changed it after a choice: its whole text. */
   data class Edited(val turn: Int, val text: String) : AssistantEvent
+  /**
+   * The conversation's title, as the server named it or as the person did ([by]: model, fallback, app, plan or person). It
+   * comes in the background, often after the answer, and a better one may replace it later.
+   */
+  data class Title(val title: String, val by: String) : AssistantEvent
   /** [message] is the backend's own, or null when the assistant could not be reached or did not answer. */
   data class Failed(val message: String?) : AssistantEvent
   /** The agent cannot answer: it is paused (409) or it is no longer the person's (404). */
@@ -187,6 +192,30 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
   suspend fun record(conversation: String, type: String, data: JsonObject): Boolean =
     connection.request("POST", "/conversations/$conversation/events", JsonObject(mapOf("type" to JsonPrimitive(type), "data" to data)).toString())?.code == 200
 
+  /** The titles of the conversations the server keeps, or null when it could not be asked. */
+  suspend fun titles(): List<ServerTitle>? {
+    val reply = connection.request("GET", "/conversations") ?: return null
+    if (reply.code != 200) return null
+    val rows = runCatching { Json.parseToJsonElement(reply.body).jsonObject["conversations"] as? JsonArray }.getOrNull() ?: return null
+    return rows.mapNotNull { row -> (row as? JsonObject)?.let(::serverTitle) }
+  }
+
+  /**
+   * The person names the conversation: their name wins over any the server gives it, now and later. The title as the
+   * server kept it, or null when it could not.
+   */
+  suspend fun rename(conversation: String, title: String): ServerTitle? {
+    val reply = connection.request("POST", "/conversations/$conversation/title", JsonObject(mapOf("title" to JsonPrimitive(title))).toString()) ?: return null
+    if (reply.code != 200) return null
+    return runCatching { Json.parseToJsonElement(reply.body).jsonObject }.getOrNull()?.let(::serverTitle)
+  }
+
+  private fun serverTitle(o: JsonObject): ServerTitle? {
+    val id = o["id"]?.jsonPrimitive?.contentOrNull ?: return null
+    val title = o["title"]?.jsonPrimitive?.contentOrNull ?: return null
+    return ServerTitle(id, title, o["by"]?.jsonPrimitive?.contentOrNull.orEmpty())
+  }
+
   /** Asks the server to stop the conversation's turn. Leaving the screen does not stop it. */
   suspend fun stop(conversation: String): Boolean = connection.request("POST", "/conversations/$conversation/stop", "{}")?.code == 200
 
@@ -243,6 +272,10 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
           val turn = o["turn"]?.jsonPrimitive?.intOrNull
           val edited = o["text"]?.jsonPrimitive?.contentOrNull
           if (turn == null || edited == null) null else AssistantEvent.Edited(turn, edited)
+        }
+        "title" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let { o ->
+          val title = o["title"]?.jsonPrimitive?.contentOrNull
+          if (title.isNullOrBlank()) null else AssistantEvent.Title(title, o["by"]?.jsonPrimitive?.contentOrNull.orEmpty())
         }
         "answered" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let {
           AssistantEvent.Answered(it["id"]?.jsonPrimitive?.contentOrNull.orEmpty(), it["allow"]?.jsonPrimitive?.booleanOrNull ?: false, it["answer"] as? JsonObject)

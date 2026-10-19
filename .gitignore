@@ -35,3 +35,4 @@ medra.toml
 .claude/worktrees/
 deploy/brainserver/data/
 deploy/brainserver/.env
+apps/android/.kotlin/
