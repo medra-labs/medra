@@ -3,6 +3,7 @@
   "name": "Countdown",
   "icon": "calendar-clock",
   "description": "Days left until a date, and how far along you are.",
+  "fits": ["countdown"],
   "view": "countdown",
   "title": "{what}",
   "params": [

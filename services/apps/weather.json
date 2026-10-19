@@ -4,6 +4,7 @@
   "icon": "sun",
   "kind": "live",
   "description": "The weather in a place: now, the day's temperature, today and tomorrow with their rain, and whether it will rain. It reads the forecast by itself and keeps no note.",
+  "fits": ["weather"],
   "view": "weather",
   "title": "Weather in {place}",
   "params": [

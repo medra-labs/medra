@@ -45,8 +45,8 @@
     <string name="offer_writes">Escribe en %1$s</string>
     <string name="offer_stays">Se queda aquí</string>
     <string name="offer_reaches_out">Sale a internet</string>
-    <string name="offer_runs_backend">Tu PC</string>
-    <string name="offer_runs_phone">Tu móvil</string>
+    <string name="offer_runs_backend">En tu Medra</string>
+    <string name="offer_runs_phone">En tu móvil</string>
     <string name="source_notes">tus notas</string>
     <string name="source_weather">el tiempo</string>
     <string name="source_web">la web</string>
@@ -196,4 +196,16 @@
     <string name="plan_build_steps">Hazla y enséñame cada paso</string>
     <string name="plan_replan">Sigue planeando</string>
     <string name="plan_replan_hint">¿Qué cambio?</string>
+    <string name="ask_next">Siguiente</string>
+    <string name="ask_summary">Resumen</string>
+    <string name="ask_unanswered">Sin responder</string>
+    <string name="ask_pick_many">Elige una o varias</string>
+    <string name="ask_recommended_line">Recomendado · %1$s</string>
+    <string name="ask_step_answered">Respondida</string>
+    <string name="ask_step_of">Pregunta %1$d de %2$d</string>
+    <string name="card_show_all">Ver todo</string>
+    <string name="card_show_less">Ver menos</string>
+    <string name="plan_look">Aspecto</string>
+    <string name="plan_edit">Editar el plan</string>
+    <string name="plan_edit_done">Listo</string>
 </resources>

@@ -1,11 +1,10 @@
 {
-  "title": "Tus agentes te pueden avisar",
+  "title": "Elige el modelo de cada parte de Medra",
   "items": [
-    {"icon": "bell", "text": "Un agente o una rutina puede mandarte un aviso: tu resumen está listo, algo que te importa ha pasado. Al tocarlo se abre la conversación, la app o el inicio."},
-    {"icon": "bell-off", "text": "Silencia a un agente desde su tarjeta cuando quieras."},
-    {"icon": "moon", "text": "Respetan las horas de silencio y un máximo de avisos al día por agente."},
-    {"icon": "scroll-text", "text": "Cada aviso, enviado o retenido, queda apuntado con su porqué."},
-    {"icon": "zap", "text": "Opcional: con tu propio ntfy, los avisos llegan al instante sin pasar por Google."}
+    {"icon": "cpu", "text": "En Ajustes de Medra, «Modelos»: elige qué modelo usa cada agente, las rutinas, el planificador y el constructor de apps, o el que pone los títulos."},
+    {"icon": "life-buoy", "text": "Si un modelo tarda o falla, Medra reintenta o responde con el siguiente de la lista, y te lo dice en una línea."},
+    {"icon": "feather", "text": "Las instrucciones de los agentes son más libres: unas guías ligeras en vez de reglas."},
+    {"icon": "wrench", "text": "Si una app no llega a construirse, te dice por qué y puedes volver a intentarlo. Los papeles de los agentes salen en español."}
   ],
-  "images": []
+  "images": ["models.jpg", "models-chosen.jpg"]
 }

@@ -1,9 +1,19 @@
 package dev.medra.app.ui.chat
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -14,30 +24,39 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
@@ -46,24 +65,33 @@ import dev.medra.app.data.CardAnswer
 import dev.medra.app.data.CardOption
 import dev.medra.app.data.CardQuestion
 import dev.medra.app.data.PlanChoice
-import dev.medra.app.data.QuestionAnswer
 import dev.medra.app.ui.actions.ButtonSize
 import dev.medra.app.ui.actions.ButtonVariant
+import dev.medra.app.ui.actions.Glyph
 import dev.medra.app.ui.actions.MedraButton
 import dev.medra.app.ui.actions.StatusText
 import dev.medra.app.ui.actions.actionSettings
 import dev.medra.app.ui.actions.disclosureIn
 import dev.medra.app.ui.actions.disclosureOut
+import dev.medra.app.ui.components.FadingText
 import dev.medra.app.ui.feedback.TimelineItem
+import dev.medra.app.ui.motion.Disclosure
+import dev.medra.app.ui.motion.EaseEmphasized
 import dev.medra.app.ui.motion.ElasticEase
+import dev.medra.app.ui.motion.LocalContainerMotion
 import dev.medra.app.ui.motion.LocalMotion
+import dev.medra.app.ui.motion.MedraEase
 import dev.medra.app.ui.motion.press
 import dev.medra.app.ui.motion.pressTone
+import dev.medra.app.ui.motion.tweenOrSnap
+import dev.medra.app.ui.render.lucide
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * A card a tool put to the person: a question card or a plan. While it waits it sits on a raised tone with its answers;
- * once answered it quiets into lines that say what was chosen, as a permission question does (Proposal), so the
- * conversation reads the same when it opens again.
+ * once answered it folds into one line that says what was chosen and opens again on a tap, so the conversation reads the
+ * same when it opens again.
  */
 @Composable
 fun ExchangeCard(exchange: Exchange, onAnswer: (CardAnswer) -> Unit, modifier: Modifier = Modifier) {
@@ -73,7 +101,7 @@ fun ExchangeCard(exchange: Exchange, onAnswer: (CardAnswer) -> Unit, modifier: M
   }
 }
 
-/** The card's ground: a raised tone while it waits, nothing once it is answered, so only its lines stay. */
+/** The card's ground: a raised tone while it waits, nothing once it is answered, so only its line stays. */
 @Composable
 private fun CardGround(waiting: Boolean, modifier: Modifier, content: @Composable () -> Unit) {
   val look = actionSettings()
@@ -85,126 +113,268 @@ private fun CardGround(waiting: Boolean, modifier: Modifier, content: @Composabl
   }
 }
 
-/** What the person has picked in one question while the card waits. */
-private class Picking {
-  val chosen = mutableStateListOf<String>()
-  var other by mutableStateOf(false)
-  var words by mutableStateOf("")
-  /** The option whose line shows under the chips: the last one tapped. */
-  var shown by mutableStateOf<String?>(null)
-
-  fun answered(): Boolean = chosen.isNotEmpty() || (other && words.isNotBlank())
+/**
+ * An answered card as one line (its end fades when it runs past), which opens to all of it on a tap (as the steps of an answer do). It starts folded, here
+ * and when the conversation opens again.
+ */
+@Composable
+private fun FoldedLine(line: String, key: String, quiet: Boolean = false, details: @Composable () -> Unit) {
+  val motion = LocalMotion.current
+  val colors = MaterialTheme.colorScheme
+  var open by rememberSaveable(key) { mutableStateOf(false) }
+  val turn by animateFloatAsState(if (open) 90f else 0f, motion.tweenOrSnap(LocalContainerMotion.current.disclosureOpenMillis, 0, EaseEmphasized), label = "fold chevron")
+  val more = stringResource(if (open) R.string.card_show_less else R.string.card_show_all)
+  Column {
+    Row(
+      Modifier.fillMaxWidth().heightIn(min = 40.dp).pressTone(RoundedCornerShape(10.dp), role = Role.Button) { open = !open }.semantics { stateDescription = more },
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+      FadingText(line, Modifier.weight(1f, fill = false), MaterialTheme.typography.bodyMedium, if (quiet) colors.outline else colors.onSurfaceVariant)
+      lucide("chevron-right")?.let { Icon(it, null, Modifier.size(14.dp).rotate(turn), tint = colors.outline) }
+    }
+    Disclosure(open) {
+      Column(Modifier.padding(top = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { details() }
+    }
+  }
 }
 
-/** The answer a card's picks make, question by question. */
-internal fun answerOf(questions: List<CardQuestion>, chosen: Map<String, List<String>>, words: Map<String, String>, yourWay: Boolean): CardAnswer.Questions =
-  CardAnswer.Questions(
-    questions.mapNotNull { q ->
-      val labels = chosen[q.header].orEmpty()
-      val own = words[q.header].orEmpty().trim()
-      if (labels.isEmpty() && own.isEmpty()) null else QuestionAnswer(q.header, labels, own)
-    },
-    yourWay,
-  )
+/**
+ * Up to four questions, one at a time (Claude Code's AskUserQuestion). The headers sit on top as steps that say which are
+ * answered; the question shows its options as chips that wrap, the recommended one with a quiet mark, and the line of the
+ * option last tapped (or of the recommended one) under them. Choosing in a question with one answer moves on by itself;
+ * with several, the chips take a check and Next moves on. "Other" opens a tray for the person's own words. The last step
+ * sums the answers up with Send. "Make it your way" is always there, quietly. Answered, the card is one line.
+ */
+@Composable
+fun QuestionCard(card: AskCard.Questions, exchange: Exchange, onAnswer: (CardAnswer) -> Unit, modifier: Modifier = Modifier) {
+  val waiting = exchange.pending
+  val flow = remember(exchange.id) { QuestionFlow(card.questions) }
+  CardGround(waiting, modifier) {
+    AnimatedVisibility(waiting, enter = disclosureIn(), exit = disclosureOut()) {
+      AskingFlow(card, flow, onAnswer)
+    }
+    if (!waiting) AnsweredQuestions(card, exchange)
+  }
+}
 
-/** A question's answer as one line: the labels chosen and the person's own words. */
-internal fun answerLine(answer: QuestionAnswer?): String = answer?.let { listOf(it.chosen.joinToString(", "), it.other).filter { s -> s.isNotBlank() }.joinToString(" · ") }.orEmpty()
+@Composable
+private fun AnsweredQuestions(card: AskCard.Questions, exchange: Exchange) {
+  val colors = MaterialTheme.colorScheme
+  val answer = exchange.answer as? CardAnswer.Questions
+  val yourWay = stringResource(R.string.ask_your_way)
+  val line = when {
+    answer != null -> listOf(answersLine(answer.answers), if (answer.yourWay) yourWay else "").filter { it.isNotBlank() }.joinToString(" · ")
+    else -> stringResource(R.string.ask_no_answer)
+  }
+  FoldedLine(line, exchange.id, quiet = answer == null) {
+    card.questions.forEach { q ->
+      val said = answerLine(answer?.answers?.firstOrNull { it.header == q.header })
+      Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(q.question, style = MaterialTheme.typography.bodySmall, color = colors.outline)
+        Text(
+          said.ifBlank { if (answer?.yourWay == true) yourWay else stringResource(R.string.ask_no_answer) },
+          style = MaterialTheme.typography.bodyMedium,
+          color = if (said.isBlank()) colors.outline else colors.onSurface,
+        )
+      }
+    }
+  }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AskingFlow(card: AskCard.Questions, flow: QuestionFlow, onAnswer: (CardAnswer) -> Unit) {
+  val motion = LocalMotion.current
+  val settings = LocalChatSettings.current
+  val scope = rememberCoroutineScope()
+  val mark = card.mark.ifBlank { stringResource(R.string.ask_recommended) }
+  Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    if (flow.hasSummary) Steps(flow)
+    AnimatedContent(
+      flow.step,
+      transitionSpec = {
+        if (motion.reduced) {
+          EnterTransition.None togetherWith ExitTransition.None
+        } else {
+          val way = if (targetState > initialState) 1 else -1
+          (slideInHorizontally(tween(motion.openMillis, easing = MedraEase)) { it / 8 * way } + fadeIn(tween(motion.openMillis / 2, motion.closeMillis / 2))) togetherWith
+            (slideOutHorizontally(tween(motion.closeMillis, easing = MedraEase)) { -it / 8 * way } + fadeOut(tween(motion.closeMillis / 2))) using
+            SizeTransform(clip = false) { _, _ -> tween(motion.openMillis, easing = MedraEase) }
+        }
+      },
+      label = "question step",
+    ) { step ->
+      if (flow.hasSummary && step == card.questions.size) {
+        Summary(card, flow)
+      } else {
+        QuestionStep(card.questions[step], step, flow, mark, card.previews) {
+          scope.launch {
+            delay(settings.askAdvanceMillis.toLong())
+            if (flow.step == step) flow.next()
+          }
+        }
+      }
+    }
+    FlowRow(
+      Modifier.fillMaxWidth().offset(x = (-8).dp),
+      horizontalArrangement = Arrangement.SpaceBetween,
+      verticalArrangement = Arrangement.spacedBy(4.dp),
+      itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+      Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (flow.step > 0) MedraButton({ flow.back() }, icon = "arrow-left", description = stringResource(R.string.ask_back), variant = ButtonVariant.Ghost, size = ButtonSize.Icon)
+        if (flow.step == flow.lastStep) {
+          MedraButton({ onAnswer(flow.answer(false)) }, label = stringResource(R.string.ask_send), variant = ButtonVariant.Solid, size = ButtonSize.Sm, enabled = flow.allAnswered)
+        } else {
+          MedraButton({ flow.next() }, label = stringResource(R.string.ask_next), variant = if (flow.answered(flow.step)) ButtonVariant.Solid else ButtonVariant.Ghost, size = ButtonSize.Sm)
+        }
+      }
+      QuietAction(stringResource(R.string.ask_your_way), "sparkles") { onAnswer(flow.answer(true)) }
+    }
+  }
+}
 
 /**
- * Up to four questions at once (Claude Code's AskUserQuestion). Each is its header, the question and its options as chips;
- * the recommended one comes first with its mark, a chosen chip takes the fill tone, and "Other" opens a tray for the
- * person's own words. Send is there once every question has an answer; "Make it your way" sends what was picked and
- * leaves the rest to the agent.
+ * The questions' headers as steps: the one shown takes a tone, the answered ones a check. Each one goes to its question.
+ * The summary has no step of its own: it comes after the last question, so the steps stay on one line.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun QuestionCard(card: AskCard.Questions, exchange: Exchange, onAnswer: (CardAnswer) -> Unit, modifier: Modifier = Modifier) {
-  val colors = MaterialTheme.colorScheme
-  val waiting = exchange.pending
-  val picks = remember(exchange.id) { card.questions.associate { it.header to Picking() } }
-  val answer = exchange.answer as? CardAnswer.Questions
-  val mark = card.mark.ifBlank { stringResource(R.string.ask_recommended) }
-  fun send(yourWay: Boolean) {
-    onAnswer(answerOf(card.questions, picks.mapValues { it.value.chosen.toList() }, picks.mapValues { if (it.value.other) it.value.words else "" }, yourWay))
-  }
-  CardGround(waiting, modifier) {
-    card.questions.forEach { q ->
-      val pick = picks.getValue(q.header)
-      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(q.header, style = MaterialTheme.typography.labelSmall, color = colors.outline)
-        Text(q.question, style = if (waiting) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium, color = if (waiting) colors.onSurface else colors.onSurfaceVariant)
-        AnimatedVisibility(waiting, enter = disclosureIn(), exit = disclosureOut()) {
-          Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-              q.options.forEach { option ->
-                Chip(option.label, if (option.recommended) mark else null, option.label in pick.chosen) {
-                  if (q.multiSelect) {
-                    if (option.label in pick.chosen) pick.chosen.remove(option.label) else pick.chosen.add(option.label)
-                  } else {
-                    pick.chosen.clear()
-                    pick.chosen.add(option.label)
-                    pick.other = false
-                  }
-                  pick.shown = option.label
-                }
-              }
-              Chip(stringResource(R.string.ask_other), null, pick.other) {
-                pick.other = !pick.other
-                if (pick.other && !q.multiSelect) pick.chosen.clear()
-                pick.shown = null
-              }
-            }
-            val shown = q.options.firstOrNull { it.label == pick.shown } ?: q.options.firstOrNull { it.recommended }.takeIf { pick.shown == null && !pick.other }
-            shown?.let { OptionLine(it, card.previews) }
-            AnimatedVisibility(pick.other, enter = disclosureIn(), exit = disclosureOut()) {
-              Tray(pick.words, { pick.words = it }, stringResource(R.string.ask_other_hint), singleLine = false)
-            }
-          }
-        }
-        if (!waiting) {
-          val line = answerLine(answer?.answers?.firstOrNull { it.header == q.header })
-          when {
-            line.isNotBlank() -> Text(line, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
-            answer?.yourWay == true -> Text(stringResource(R.string.ask_your_way), style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
-            exchange.unanswered -> Text(stringResource(R.string.ask_no_answer), style = MaterialTheme.typography.labelMedium, color = colors.outline)
-          }
-        }
-      }
-    }
-    AnimatedVisibility(waiting, enter = disclosureIn(), exit = disclosureOut()) {
-      FlowRow(Modifier.offset(x = (-8).dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        MedraButton({ send(false) }, label = stringResource(R.string.ask_send), variant = ButtonVariant.Solid, size = ButtonSize.Sm, enabled = picks.values.all { it.answered() })
-        MedraButton({ send(true) }, label = stringResource(R.string.ask_your_way), icon = "sparkles", variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
-      }
+private fun Steps(flow: QuestionFlow) {
+  val count = flow.questions.size
+  FlowRow(Modifier.offset(x = (-6).dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    flow.questions.forEachIndexed { i, q ->
+      val of = stringResource(R.string.ask_step_of, i + 1, count)
+      val done = stringResource(R.string.ask_step_answered)
+      Step(q.header, current = flow.step == i, answered = flow.answered(i), description = if (flow.answered(i)) "$of, $done" else of) { flow.goTo(i) }
     }
   }
 }
 
-/** One option a person can tap: chosen is the fill tone, not an outline (docs/DESIGN.md). */
 @Composable
-private fun Chip(label: String, mark: String?, chosen: Boolean, onClick: () -> Unit) {
+private fun Step(label: String, current: Boolean, answered: Boolean, description: String?, onClick: () -> Unit) {
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
-  val ground by animateColorAsState(if (chosen) colors.primary else colors.surfaceContainer, motion.press(), label = "chip tone")
-  val ink by animateColorAsState(if (chosen) colors.onPrimary else colors.onSurface, motion.press(), label = "chip ink")
-  val text = buildAnnotatedString {
-    append(label)
-    if (mark != null) withStyle(SpanStyle(color = ink.copy(alpha = 0.6f))) { append(" $mark") }
-  }
-  Text(
-    text,
-    style = MaterialTheme.typography.labelLarge,
-    color = ink,
-    modifier = Modifier.background(ground, CircleShape).semantics { selected = chosen }.pressTone(CircleShape, role = Role.Checkbox, onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp),
+  val shape = CircleShape
+  val ground by animateColorAsState(if (current) colors.surfaceContainer else colors.surfaceContainer.copy(alpha = 0f), motion.press(), label = "step tone")
+  val ink by animateColorAsState(
+    when {
+      current -> colors.onSurface
+      answered -> colors.onSurfaceVariant
+      else -> colors.outline
+    },
+    motion.press(),
+    label = "step ink",
   )
+  Row(
+    Modifier.clip(shape).background(ground).pressTone(shape, role = Role.Tab, onClick = onClick).semantics {
+      selected = current
+      if (description != null) stateDescription = description
+    }.heightIn(min = 32.dp).padding(horizontal = 9.dp, vertical = 6.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    if (answered) Glyph("check", ink, size = 12.dp)
+    Text(label, style = MaterialTheme.typography.labelMedium, color = ink)
+  }
 }
 
-/** The line of the option last tapped (or the recommended one), and its sketch when previews are on. */
+/** One question: its words, its options as chips, the line of the option in view, and a tray for "Other". */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun OptionLine(option: CardOption, previews: Boolean) {
+private fun QuestionStep(q: CardQuestion, i: Int, flow: QuestionFlow, mark: String, previews: Boolean, advance: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      if (!flow.hasSummary) Text(q.header, style = MaterialTheme.typography.labelSmall, color = colors.outline)
+      Text(q.question, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+      if (q.multiSelect) Text(stringResource(R.string.ask_pick_many), style = MaterialTheme.typography.labelSmall, color = colors.outline)
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      q.options.forEach { option ->
+        Chip(option.label, chosen = option.label in flow.chosen(i), check = q.multiSelect, recommended = option.recommended, mark = mark, description = option.description) {
+          if (flow.pick(i, option.label)) advance()
+        }
+      }
+      Chip(stringResource(R.string.ask_other), chosen = flow.other(i), check = q.multiSelect, recommended = false, mark = mark, description = "") { flow.toggleOther(i) }
+    }
+    val shown = q.options.firstOrNull { it.label == flow.shown(i) } ?: q.options.firstOrNull { it.recommended }.takeIf { flow.shown(i) == null && !flow.other(i) }
+    shown?.let { OptionLine(it, recommendedAtRest = flow.shown(i) == null, previews = previews) }
+    AnimatedVisibility(flow.other(i), enter = disclosureIn(), exit = disclosureOut()) {
+      Tray(flow.words(i), { flow.write(i, it) }, stringResource(R.string.ask_other_hint), singleLine = false)
+    }
+  }
+}
+
+/** The answers before they are sent, one line each; a tap goes back to that question. */
+@Composable
+private fun Summary(card: AskCard.Questions, flow: QuestionFlow) {
+  val colors = MaterialTheme.colorScheme
+  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Text(stringResource(R.string.ask_summary), Modifier.semantics { heading() }.padding(bottom = 4.dp), style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+    card.questions.forEachIndexed { i, q ->
+      val said = answerLine(flow.answer(false).answers.firstOrNull { it.header == q.header })
+      Column(
+        Modifier.fillMaxWidth().pressTone(RoundedCornerShape(10.dp), role = Role.Button) { flow.goTo(i) }.padding(vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+      ) {
+        Text(q.header, style = MaterialTheme.typography.labelSmall, color = colors.outline)
+        Text(said.ifBlank { stringResource(R.string.ask_unanswered) }, style = MaterialTheme.typography.bodyMedium, color = if (said.isBlank()) colors.outline else colors.onSurface)
+      }
+    }
+  }
+}
+
+/** An action that is always there but does not ask for the eye: small, in the quiet ink, with its icon. */
+@Composable
+private fun QuietAction(label: String, icon: String, onClick: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  Row(
+    Modifier.clip(CircleShape).pressTone(CircleShape, role = Role.Button, onClick = onClick).heightIn(min = 40.dp).padding(horizontal = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    Glyph(icon, colors.outline, size = 14.dp)
+    Text(label, style = MaterialTheme.typography.labelMedium, color = colors.outline)
+  }
+}
+
+/**
+ * One option a person can tap: chosen is the fill tone, not an outline (docs/DESIGN.md). With several answers a chosen
+ * chip also takes a check; the recommended one has a quiet mark. A long label wraps rather than being cut.
+ */
+@Composable
+private fun Chip(label: String, chosen: Boolean, check: Boolean, recommended: Boolean, mark: String, description: String, onClick: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  val motion = LocalMotion.current
+  val shape = RoundedCornerShape(18.dp)
+  val ground by animateColorAsState(if (chosen) colors.primary else colors.surfaceContainer, motion.press(), label = "chip tone")
+  val ink by animateColorAsState(if (chosen) colors.onPrimary else colors.onSurface, motion.press(), label = "chip ink")
+  val spoken = listOf(label, if (recommended) mark else "", description).filter { it.isNotBlank() }.joinToString(", ")
+  Row(
+    Modifier.clip(shape).background(ground).semantics(mergeDescendants = true) {
+      selected = chosen
+      contentDescription = spoken
+    }.pressTone(shape, role = if (check) Role.Checkbox else Role.RadioButton, onClick = onClick).heightIn(min = 40.dp).padding(horizontal = 14.dp, vertical = 9.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    AnimatedVisibility(check && chosen, enter = fadeIn(motion.press()), exit = fadeOut(motion.press())) { Glyph("check", ink, size = 14.dp) }
+    Text(label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge, color = ink)
+    if (recommended) Glyph("sparkle", ink.copy(alpha = 0.55f), size = 12.dp)
+  }
+}
+
+/** The line of the option last tapped, or of the recommended one at rest, and its sketch when previews are on. */
+@Composable
+private fun OptionLine(option: CardOption, recommendedAtRest: Boolean, previews: Boolean) {
   val colors = MaterialTheme.colorScheme
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    if (option.description.isNotBlank()) Text(option.description, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+    if (option.description.isNotBlank()) {
+      val line = if (recommendedAtRest) stringResource(R.string.ask_recommended_line, option.description) else option.description
+      Text(line, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+    }
     val sketch = option.preview
     if (previews && sketch != null) {
       Text(
@@ -230,7 +400,7 @@ private fun Tray(value: String, onChange: (String) -> Unit, hint: String, single
     BasicTextField(
       value,
       onChange,
-      Modifier.fillMaxWidth(),
+      Modifier.fillMaxWidth().semantics { contentDescription = hint },
       textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface),
       cursorBrush = SolidColor(colors.onSurface),
       singleLine = singleLine,
@@ -248,9 +418,10 @@ internal fun planAnswerLine(answer: CardAnswer.Plan): String = when (answer.choi
 }
 
 /**
- * The plan a planner wrote, before anything is built: its name, its lines (which the person may edit in place), the big
- * choices it made on its own, and three answers. "Keep planning" opens a tray for what to change and sends it back to the
- * planner. Answered, it quiets into the plan's lines and what was said to it.
+ * The plan a planner wrote, before anything is built, short enough to scan: the app's name, what it is for, its look and a
+ * few key points ([planDigest]). What it keeps, the decisions and what the planner chose on its own are under "Show all",
+ * where the plan can also be edited. Three answers: "Make it", "Make it and show me each step", and "Keep planning", which
+ * opens a tray for what to change. Answered, it is one line that opens to the plan.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -262,42 +433,131 @@ fun PlanCard(card: AskCard.Plan, exchange: Exchange, onAnswer: (CardAnswer) -> U
   var note by rememberSaveable(exchange.id) { mutableStateOf("") }
   val answer = exchange.answer as? CardAnswer.Plan
   CardGround(waiting, modifier) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-      Text(stringResource(R.string.plan_title), style = MaterialTheme.typography.labelSmall, color = colors.outline)
-      if (card.name.isNotBlank()) Text(card.name, style = if (waiting) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium, color = if (waiting) colors.onSurface else colors.onSurfaceVariant)
-    }
     if (waiting) {
-      Tray(text, { text = it }, card.plan, singleLine = false)
+      PlanBody(card.name, text, card.assumed, exchange.id, edit = { text = it })
+      AnimatedVisibility(!replanning, enter = disclosureIn(), exit = disclosureOut()) {
+        FlowRow(Modifier.offset(x = (-8).dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+          MedraButton({ onAnswer(CardAnswer.Plan(PlanChoice.Build, text)) }, label = stringResource(R.string.plan_build), variant = ButtonVariant.Solid, size = ButtonSize.Sm)
+          MedraButton({ onAnswer(CardAnswer.Plan(PlanChoice.BuildSteps, text)) }, label = stringResource(R.string.plan_build_steps), variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
+          MedraButton({ replanning = true }, label = stringResource(R.string.plan_replan), variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
+        }
+      }
+      AnimatedVisibility(replanning, enter = disclosureIn(), exit = disclosureOut()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Tray(note, { note = it }, stringResource(R.string.plan_replan_hint), singleLine = false)
+          Row(Modifier.offset(x = (-8).dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            MedraButton({ onAnswer(CardAnswer.Plan(PlanChoice.Replan, text, note.trim())) }, label = stringResource(R.string.ask_send), variant = ButtonVariant.Solid, size = ButtonSize.Sm, enabled = note.isNotBlank())
+            MedraButton({ replanning = false }, label = stringResource(R.string.ask_back), variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
+          }
+        }
+      }
     } else {
-      Text(answer?.plan ?: card.plan, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+      val said = answer?.let { planAnswerLine(it) } ?: stringResource(R.string.ask_no_answer)
+      val line = listOf(stringResource(R.string.plan_title), card.name, said).filter { it.isNotBlank() }.joinToString(" · ")
+      FoldedLine(line, exchange.id, quiet = answer == null) {
+        PlanBody(null, answer?.plan ?: card.plan, card.assumed, exchange.id + ":answered", edit = null)
+      }
     }
-    if (card.assumed.isNotEmpty() && waiting) {
+  }
+}
+
+/** The plan's short view and, under "Show all", all of it. [edit] is there while the plan can still change. */
+@Composable
+private fun PlanBody(name: String?, plan: String, assumed: List<String>, key: String, edit: ((String) -> Unit)?) {
+  val colors = MaterialTheme.colorScheme
+  val motion = LocalMotion.current
+  val chat = LocalChatSettings.current
+  val digest = remember(plan, chat.planPoints, chat.planSummaryChars) { planDigest(plan, chat.planPoints, chat.planSummaryChars) }
+  var all by rememberSaveable(key) { mutableStateOf(false) }
+  var editing by rememberSaveable(key) { mutableStateOf(false) }
+  Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    if (name != null) {
       Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(stringResource(R.string.plan_assumed), style = MaterialTheme.typography.labelSmall, color = colors.outline)
-        card.assumed.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
+        Text(stringResource(R.string.plan_title), style = MaterialTheme.typography.labelSmall, color = colors.outline)
+        if (name.isNotBlank()) Text(name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
       }
     }
-    AnimatedVisibility(waiting && !replanning, enter = disclosureIn(), exit = disclosureOut()) {
-      FlowRow(Modifier.offset(x = (-8).dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        MedraButton({ onAnswer(CardAnswer.Plan(PlanChoice.Build, text)) }, label = stringResource(R.string.plan_build), icon = "check", variant = ButtonVariant.Solid, size = ButtonSize.Sm)
-        MedraButton({ onAnswer(CardAnswer.Plan(PlanChoice.BuildSteps, text)) }, label = stringResource(R.string.plan_build_steps), icon = "eye", variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
-        MedraButton({ replanning = true }, label = stringResource(R.string.plan_replan), icon = "repeat", variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
+    if (digest.summary.isNotBlank()) Text(digest.summary, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
+    if (digest.look.isNotBlank()) {
+      Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(stringResource(R.string.plan_look), style = MaterialTheme.typography.labelSmall, color = colors.outline)
+        Text(digest.look, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
       }
     }
-    AnimatedVisibility(waiting && replanning, enter = disclosureIn(), exit = disclosureOut()) {
-      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Tray(note, { note = it }, stringResource(R.string.plan_replan_hint), singleLine = false)
-        Row(Modifier.offset(x = (-8).dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-          MedraButton({ onAnswer(CardAnswer.Plan(PlanChoice.Replan, text, note.trim())) }, label = stringResource(R.string.ask_send), variant = ButtonVariant.Solid, size = ButtonSize.Sm, enabled = note.isNotBlank())
-          MedraButton({ replanning = false }, label = stringResource(R.string.ask_back), variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
+    if (digest.points.isNotEmpty()) Points(digest.points)
+    if (digest.more || assumed.isNotEmpty() || edit != null) {
+      val turn by animateFloatAsState(if (all) 90f else 0f, motion.tweenOrSnap(LocalContainerMotion.current.disclosureOpenMillis, 0, EaseEmphasized), label = "plan chevron")
+      Column {
+        Row(
+          Modifier.offset(x = (-8).dp).clip(CircleShape).pressTone(CircleShape, role = Role.Button) { all = !all }.heightIn(min = 36.dp).padding(horizontal = 8.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          Text(stringResource(if (all) R.string.card_show_less else R.string.card_show_all), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+          lucide("chevron-right")?.let { Icon(it, null, Modifier.size(14.dp).rotate(turn), tint = colors.outline) }
+        }
+        Disclosure(all) {
+          Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (editing && edit != null) {
+              Tray(plan, edit, plan, singleLine = false)
+            } else {
+              digest.sections.forEach { Section(it) }
+            }
+            if (assumed.isNotEmpty()) {
+              Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.plan_assumed), style = MaterialTheme.typography.labelSmall, color = colors.outline)
+                assumed.forEach { Item(it) }
+              }
+            }
+            if (edit != null) {
+              Box(Modifier.offset(x = (-8).dp)) {
+                QuietAction(stringResource(if (editing) R.string.plan_edit_done else R.string.plan_edit), if (editing) "check" else "pencil") { editing = !editing }
+              }
+            }
+          }
         }
       }
     }
-    if (!waiting) {
-      val line = answer?.let { planAnswerLine(it) } ?: if (exchange.unanswered) stringResource(R.string.ask_no_answer) else null
-      line?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = colors.outline) }
+  }
+}
+
+/** The key points, each on its own lines with a small mark before it. */
+@Composable
+private fun Points(points: List<String>) {
+  val colors = MaterialTheme.colorScheme
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    points.forEach { point ->
+      Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.padding(top = 9.dp).size(4.dp).background(colors.outline, CircleShape))
+        Text(point, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+      }
     }
   }
+}
+
+/** A part of the plan as the planner wrote it, under its label. */
+@Composable
+private fun Section(section: PlanSection) {
+  val colors = MaterialTheme.colorScheme
+  Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    if (section.label.isNotBlank()) Text(section.label, style = MaterialTheme.typography.labelSmall, color = colors.outline)
+    if (section.text.isNotBlank()) Text(section.text.replaceFirstChar { it.titlecase() }, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+    section.items.forEach { Item(it) }
+  }
+}
+
+/** One item of a list in the plan, after a quiet dash. */
+@Composable
+private fun Item(text: String) {
+  val colors = MaterialTheme.colorScheme
+  Text(
+    buildAnnotatedString {
+      withStyle(SpanStyle(color = colors.outline, fontWeight = FontWeight.Medium)) { append("– ") }
+      append(text)
+    },
+    style = MaterialTheme.typography.bodySmall,
+    color = colors.onSurfaceVariant,
+  )
 }
 
 /**

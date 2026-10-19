@@ -27,8 +27,17 @@ import kotlinx.serialization.Serializable
 /** The log of every wake, of one agent or (null) all of them. */
 @Serializable data class WakeLog(val agent: String? = null) : NavKey
 
+/** What Medra knows about the person: the notes by group; with [agent], only the notes that agent used. */
+@Serializable data class Memory(val agent: String? = null) : NavKey
+
+/** One note of what Medra knows, opened at [line] when the chat's "Remembered" card opened it. */
+@Serializable data class MemoryNotePage(val name: String, val line: Int? = null) : NavKey
+
 /** Medra's own settings and about page: the server, the home's look, the scenarios walk-through and the version. */
 @Serializable data object MedraSettings : NavKey
+
+/** Which model each role uses, chosen from the server's models. */
+@Serializable data object Models : NavKey
 
 /** Connect with the person's own Medra server: pair, connect again, or forget it. [url] and [code] come from a pairing QR. */
 @Serializable data class Connect(val url: String? = null, val code: String? = null) : NavKey

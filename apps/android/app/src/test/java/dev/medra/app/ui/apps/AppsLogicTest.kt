@@ -31,6 +31,22 @@ class AppsLogicTest {
   }
 
   @Test
+  fun `a row says its template and figures, never the app's own name again`() {
+    // Jose's water app is named after its template: the row read "Agua · Agua".
+    val water = MedraApp("agua", "Agua", "droplet", "hydration", "Agua")
+    assertNull(rowSubline(AppRow(water)))
+    assertEquals("1 L / 2 L", rowSubline(AppRow(water, "1 L / 2 L")))
+    val habit = MedraApp("meditar", "Meditar", "repeat", "habit", "Hábito")
+    assertEquals("Hábito", rowSubline(AppRow(habit)))
+    assertEquals("Hábito · 1 / 1", rowSubline(AppRow(habit, "1 / 1")))
+    // A live app says its figure, or its template while it has none.
+    val live = MedraApp("tiempo", "Tiempo en Vigo", "sun", "weather", "Tiempo", templateKind = "live")
+    assertEquals("Tiempo", rowSubline(AppRow(live)))
+    assertEquals("14 °C", rowSubline(AppRow(live, "14 °C")))
+    assertNull(rowSubline(AppRow(MedraApp("x", "Pantalla viva", "sparkles", "live", " pantalla viva ", templateKind = "live"))))
+  }
+
+  @Test
   fun `the keys of a line are a setting`() {
     val settings = AppsSettings(summaryKeys = mapOf("tracker" to listOf("avg_text")))
     assertEquals("1 L", summaryLine("tracker", summary("""{"ring_sub": "1.5 L", "avg_text": "1 L"}"""), settings))

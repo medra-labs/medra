@@ -32,7 +32,7 @@ REPORT_ID = "__medra_report"
 # asks for and what goes wrong, taps what it is told to, and measures the page. It runs before bridge.js.
 HOST_JS = r"""
 (function () {
-  var CTX = __CTX__, TAPS = __TAPS__, WAIT = __WAIT__, GROUND = __GROUND__;
+  var CTX = __CTX__, TAPS = __TAPS__, WAIT = __WAIT__, GROUND = __GROUND__, IMAGES = __IMAGES__;
   var faults = [], calls = [];
   window.__medraFaults = faults; window.__medraCalls = calls;
   window.addEventListener("error", function (e) { faults.push("error: " + (e.message || "a script failed") + (e.lineno ? " (line " + e.lineno + ")" : "")); });
@@ -51,6 +51,12 @@ HOST_JS = r"""
     if (m.op === "tool") {
       if (a.name === "app_data") return answer(m.id, true, { context: CTX });
       return answer(m.id, false, { error: a.name + " is not reached while the app is tried" });
+    }
+    if (m.op === "image") {
+      // Pictures were found on the server before this render (maker/pictures.py); a query not seen yet is asked for by
+      // the next render, and one that found nothing stays empty, which the measure reports.
+      var key = String(a.find || "").trim().toLowerCase();
+      return answer(m.id, true, { value: Object.prototype.hasOwnProperty.call(IMAGES, key) ? IMAGES[key] : null });
     }
     if (m.op === "set") { CTX.vars = Object.assign({}, CTX.vars || {}); CTX.vars[a.name] = a.value; return answer(m.id, true, { context: CTX }); }
     return answer(m.id, true, { value: null });
@@ -78,10 +84,25 @@ HOST_JS = r"""
     }
     return "the host's ground";
   }
+  var PICTURE = /(photo|image|img|avatar|cover|thumb|poster|picture|portrait)/i;
+  // An image slot that shows no picture: an <img> with no source or one that did not load from inline data, an element
+  // whose data-find found nothing, or a box named as a picture with nothing in it (the grey box a placeholder leaves).
+  function emptyPicture(el, cs, r) {
+    if (el.hasAttribute("data-find-missing")) return "found no picture for \"" + el.getAttribute("data-find") + "\"";
+    if (el.tagName === "IMG") {
+      var src = el.getAttribute("src") || "";
+      if (!src.trim()) return el.hasAttribute("data-find") ? "is still waiting for \"" + el.getAttribute("data-find") + "\"" : "has no source";
+      if (/^(data|blob):/.test(src) && el.complete && !el.naturalWidth) return "did not load";
+      return null;
+    }
+    var name = (typeof el.className === "string" ? el.className : "") + " " + (el.id || "");
+    if (r.width >= 32 && r.height >= 32 && PICTURE.test(name) && cs.backgroundImage === "none" && !el.querySelector("img,svg,canvas,video") && !(el.textContent || "").trim()) return "is an empty picture box";
+    return null;
+  }
   function ownText(el) { for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.textContent.trim()) return true; return false; }
   window.__medraMeasure = function () {
     var W = window.innerWidth, H = window.innerHeight, de = document.documentElement;
-    var out = { width: W, height: Math.max(de.scrollHeight, document.body ? document.body.scrollHeight : 0), viewport: H, overflowX: de.scrollWidth > W + 1, wide: [], clipped: [], faint: [], palette: [], texts: 0, drawn: 0 };
+    var out = { width: W, height: Math.max(de.scrollHeight, document.body ? document.body.scrollHeight : 0), viewport: H, overflowX: de.scrollWidth > W + 1, wide: [], clipped: [], faint: [], palette: [], empty_pictures: [], texts: 0, drawn: 0 };
     var all = document.body ? document.body.querySelectorAll("*") : [];
     for (var i = 0; i < all.length; i++) {
       var el = all[i], tag = el.tagName;
@@ -89,6 +110,8 @@ HOST_JS = r"""
       var r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
       var cs = getComputedStyle(el); if (cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) === 0) continue;
       if (tag === "CANVAS" || tag === "svg" || tag === "SVG" || tag === "IMG" || tag === "IFRAME") out.drawn++;
+      var hole = emptyPicture(el, cs, r);
+      if (hole && out.empty_pictures.length < 8) out.empty_pictures.push(label(el) + (el.getAttribute("alt") ? " (" + el.getAttribute("alt").slice(0, 30) + ")" : "") + " " + hole);
       var right = r.right;
       for (var up = el.parentElement; up && up !== document.body; up = up.parentElement) {
         var ov = getComputedStyle(up).overflowX; if (ov !== "visible") right = Math.min(right, up.getBoundingClientRect().right);
@@ -168,12 +191,22 @@ class Render:
     error: str | None = None
 
 
-def shell(fragment: str, context: dict[str, Any], theme: str, tools: list[str], taps: list[str], wait: int, network: bool, top: bool) -> str:
+def host_js(context: dict[str, Any], taps: list[str], wait: int, theme: str, images: dict[str, str | None] | None = None) -> str:
+    return (
+        HOST_JS.replace("__CTX__", json.dumps(context, ensure_ascii=False))
+        .replace("__TAPS__", json.dumps(taps))
+        .replace("__WAIT__", str(wait))
+        .replace("__GROUND__", json.dumps(GROUNDS[theme]))
+        .replace("__IMAGES__", json.dumps({k.strip().lower(): v for k, v in (images or {}).items()}))
+    )
+
+
+def shell(fragment: str, context: dict[str, Any], theme: str, tools: list[str], taps: list[str], wait: int, network: bool, top: bool, images: dict[str, str | None] | None = None) -> str:
     """A free-form part in the real sandbox shell, with the stand-in host before the bridge."""
     template = (SANDBOX / "shell.html").read_text()
     hosts = [t[len("network:") :] for t in tools if t.startswith("network:")]
     allowed = " ".join(f"https://{h}" for h in hosts) if network else ""
-    host = HOST_JS.replace("__CTX__", json.dumps(context, ensure_ascii=False)).replace("__TAPS__", json.dumps(taps)).replace("__WAIT__", str(wait)).replace("__GROUND__", json.dumps(GROUNDS[theme]))
+    host = host_js(context, taps, wait, theme, images)
     head = ("window.__medraTop = true;" if top else "") + "window.__medraPart = true;"
     values = {
         "theme": theme,
@@ -194,7 +227,7 @@ def shell(fragment: str, context: dict[str, Any], theme: str, tools: list[str], 
 def page(body: str, theme: str, title: str, context: dict[str, Any], wait: int) -> str:
     """A page of catalogue pieces in Medra's tones, with the app's bar on top and the measuring host."""
     css = (SANDBOX / "medra.css").read_text()
-    host = "window.__medraTop = true;" + HOST_JS.replace("__CTX__", json.dumps(context, ensure_ascii=False)).replace("__TAPS__", "[]").replace("__WAIT__", str(wait)).replace("__GROUND__", json.dumps(GROUNDS[theme]))
+    host = "window.__medraTop = true;" + host_js(context, [], wait, theme)
     return (
         f'<!doctype html><html data-theme="{theme}" lang="{html.escape(str(context.get("lang") or "en"))}"><head><meta charset="utf-8">'
         f'<meta name="viewport" content="width=device-width, initial-scale=1"><title>{html.escape(title)}</title>'
@@ -209,10 +242,13 @@ def app_bar(name: str) -> str:
 class Renderer:
     """Renders one app's screen and widget, and runs its parts, with the browser found in the settings."""
 
-    def __init__(self, settings: Settings, folder: Path, browser: str | None = None):
+    def __init__(self, settings: Settings, folder: Path, browser: str | None = None, pictures: Any = None):
         self.settings = settings
         self.folder = folder
         self.browser = browser if browser is not None else find_browser(settings)
+        self.pictures = pictures  # maker/pictures.py: finds what a part asks medra.image for, between two renders
+        self.images: dict[str, str | None] = {}  # what a part asked for, by query, as data: addresses (None: nothing found)
+        self.found: dict[str, str | None] = {}  # what a catalogue piece's find shows, set before a render (tools.look)
 
     @property
     def available(self) -> bool:
@@ -261,12 +297,22 @@ class Renderer:
         except ValueError:
             return {"faults": ["the page's report could not be read"]}
 
-    async def shot(self, name: str, theme: str, document: str, width: int, height: int, grow: bool) -> Render:
-        """Measures [document], then takes its picture. [grow] makes the picture as tall as the page."""
+    async def shot(self, name: str, theme: str, document: Any, width: int, height: int, grow: bool) -> Render:
+        """Measures the page, then takes its picture. [document] is the page, or a call that builds it again with the
+        pictures known so far: when a part asked medra.image for one not found yet, it is found and the page measured
+        again. [grow] makes the picture as tall as the page."""
+        build = document if callable(document) else (lambda: document)
         file = self.folder / f"{name}-{theme}.html"
-        file.write_text(document)
+        file.write_text(build())
         try:
             report = self.report_of(await self._browser(file, width, height, None))
+            asked = [str((c.get("args") or {}).get("find") or "") for part in report.get("parts") or [] for c in part.get("calls") or [] if c.get("op") == "image"]
+            new = [q for q in dict.fromkeys(asked) if q.strip() and q.strip().lower() not in self.images]
+            if new and self.pictures is not None and callable(document):
+                for query, url in (await self.pictures.many(new)).items():
+                    self.images[query.strip().lower()] = url
+                file.write_text(build())
+                report = self.report_of(await self._browser(file, width, height, None))
             tall = height
             if grow:
                 tall = max(height, min(int((report.get("measure") or {}).get("height") or height) + 8, height * 4))
@@ -277,7 +323,7 @@ class Renderer:
             return Render(name, theme, None, {}, f"the browser failed: {type(error).__name__}")
 
     def part_frame(self, props: dict[str, Any], context: dict[str, Any], theme: str, tools: list[str], wait: int, height: int | None = None) -> str:
-        document = shell(str(props.get("html") or ""), context, theme, tools + list(props.get("tools") or []), [], wait, self.settings.app_maker_render_network, False)
+        document = shell(str(props.get("html") or ""), context, theme, tools + list(props.get("tools") or []), [], wait, self.settings.app_maker_render_network, False, self.images)
         size = height or int(props.get("height") or 240)
         style = f"height:{size}px" if (props.get("layout") or "box") != "background" else "position:fixed;inset:0;height:100%;z-index:-1"
         return f'<iframe title="{html.escape(str(props.get("title") or "part"))}" style="{style}" srcdoc="{html.escape(document, quote=True)}"></iframe>'
@@ -290,15 +336,18 @@ class Renderer:
         about: dict[str, Any] = {}
         for theme in ("light", "dark"):
             ctx = {**context, "theme": theme}
-            body, drawn, full = screen_body(tree, state, lambda p, n, ctx=ctx, theme=theme: self.part_frame(p, ctx, theme, tools, wait))
+
+            def build(ctx: dict[str, Any] = ctx, theme: str = theme) -> tuple[str, Any, Any]:
+                body, drawn, full = screen_body(tree, state, lambda p, n: self.part_frame(p, ctx, theme, tools, wait), self.found)
+                if full is not None:
+                    return page(app_bar(name) + self.part_frame(full, ctx, theme, tools, wait, height - 56), theme, name, ctx, wait), drawn, full
+                return page(app_bar(name) + f'<div class="page">{body}</div>', theme, name, ctx, wait), drawn, None
+
+            _, drawn, full = build()
+            renders.append(await self.shot("screen", theme, lambda build=build: build()[0], width, height, full is None))
             if full is not None:
-                inner = self.part_frame(full, ctx, theme, tools, wait, height - 56)
-                document = page(app_bar(name) + inner, theme, name, ctx, wait)
-                renders.append(await self.shot("screen", theme, document, width, height, False))
                 about = {"full_screen_part": True, "approximated": [], "boxed": []}
             else:
-                document = page(app_bar(name) + f'<div class="page">{body}</div>', theme, name, ctx, wait)
-                renders.append(await self.shot("screen", theme, document, width, height, True))
                 about = {"full_screen_part": False, "approximated": sorted(drawn.approximated), "boxed": sorted(drawn.boxed), "parts": drawn.parts}
         return renders, about
 
@@ -315,7 +364,7 @@ class Renderer:
     async def run_part(self, props: dict[str, Any], context: dict[str, Any], tools: list[str], taps: list[str]) -> dict[str, Any]:
         """Runs one free-form part on its own, taps what [taps] names, and gives back its faults and the calls it made."""
         s = self.settings
-        document = shell(str(props.get("html") or ""), {**context, "theme": "light"}, "light", tools + list(props.get("tools") or []), taps, s.app_maker_render_wait_ms, s.app_maker_render_network, True)
+        document = shell(str(props.get("html") or ""), {**context, "theme": "light"}, "light", tools + list(props.get("tools") or []), taps, s.app_maker_render_wait_ms, s.app_maker_render_network, True, self.images)
         file = self.folder / "try.html"
         file.write_text(document)
         height = s.app_maker_height_dp if props.get("layout") == "full" else int(props.get("height") or 240)

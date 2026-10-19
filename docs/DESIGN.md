@@ -70,11 +70,13 @@ A generated screen is something to look at before it is something to read. Text 
 
 ## Free-form parts
 
-A screen is catalogue pieces first. A `Sandbox` part is for what no piece can draw, and it follows the same rules:
-Medra's tones and the one curve by default (it gets them as CSS variables), violet only for an agent, motion that
-explains and stops when the person asks for less, and a `title` that says what it is for people who cannot see it. It
-may go further than the pieces (an animated sky, text that appears over time, its own drawing); the brand is the
-default, never a cap. See `docs/SANDBOX.md`.
+A chat answer is catalogue pieces first. An app is designed for what it is (2026-10-19): its main experience, the one
+interaction that makes it that app, is often a `Sandbox` part with its own layout and motion, and catalogue pieces serve
+the standard bits (a figure, a list, a field). A part follows the same rules: Medra's tones and the one curve by
+default (it gets them as CSS variables), violet only for an agent, motion that explains and stops when the person asks
+for less, and a `title` that says what it is for people who cannot see it. It may go further than the pieces (an
+animated sky, text that appears over time, its own drawing, a look that fits its subject); the brand is the default,
+never a cap. A real thing in it gets a real picture (`data-find`). See `docs/SANDBOX.md` and the app-maker skill.
 
 ## Type
 
@@ -98,7 +100,7 @@ The demo is where these rules are tried first, and the Android app follows the s
 
 ## Brand
 
-- **Shape.** The logo is two soft companions, a large one holding a small one, nearly round and with no eyes. That softness is the identity. Each agent's avatar is a variation of that soft shape, flat and with two dot eyes: its own silhouette, a tone of violet and one detail for what it does, such as a tab for a planner or a cap for study (`assets/identity/agents.html`). The avatar is the state: it breathes at rest, squints with a dot circling it while it works, greys with line eyes when it cannot go on, and so on, with no ring or badge beside it. A letter is never its face.
+- **Shape.** The logo is two soft companions, a large one holding a small one, nearly round and with no eyes. That softness is the identity. Each agent's avatar is made of the logo, flat and with two dot eyes: the head is the large violet companion (`#7c5cf0`) and the agent's detail is the small light one (`#c4b5fa`), with the head leaving a gap round it as in the logo. The same two colours for every agent. The detail is something the agent wears when that reads at once (a headset for the planner, a mortarboard for study, a chef's hat), or else an icon beside the head, such as a map pin for travel (`assets/identity/agents-logo.html`). An agent with no known detail carries Medra's own bubble. The avatar is the state: it breathes at rest, squints with a dot circling it while it works, greys with line eyes when it cannot go on, and so on, with no ring or badge beside it. A letter is never its face.
 - **Violet means an agent is here.** The violet of the logo, `#7c5cf0` and its light tint, marks where an agent is present: the logo, the agents' avatars, the aurora while something runs in the background, the point that says where the project stands and the highlight on a line of memory that changed. Whatever is violet has an agent behind it. Everything else stays neutral, so the violet is never decoration.
 - **No other accent.** There is no second brand colour. State colours (ok, warning, danger, local, remote) keep their own meaning and are not part of the brand.
 - **Motion.** The brand moves like the rest of the interface: a shape changes in place, with one curve and no bounce. A logo that animates by itself was tried on the landing and dropped, because it read as a gimmick.

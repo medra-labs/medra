@@ -45,6 +45,7 @@ class Planning:
     steps: bool = False
     rounds: int = 0
     answered: bool = False
+    design: dict[str, str] | None = None  # the plan's design idea (maker/planner.py, plan_write): kind, feel, interaction, life, structure
 
     @property
     def left(self) -> int:

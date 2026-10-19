@@ -82,8 +82,17 @@ PLAN_WATER = "Cuenta los vasos de agua del día.\nVasos de 250 ml.\nGuarda cada 
 PLAN_NARUTO = "Sigue los episodios de Naruto y Shippuden.\nMarca los vistos y muestra por cuál vas.\nGuarda cada episodio visto."
 
 
-def plan(text, assumed=()):
-    return call("plan_write", name="App", subject="Una app de prueba", plan=text, assumed=list(assumed), language="es")
+DESIGN = {
+    "kind": "tracker",
+    "feel": "Tranquila y clara, como un vaso de agua.",
+    "interaction": "Tocar el vaso para servir uno; se llena a la vista.",
+    "life": "El agua sube y se asienta; al llegar a la meta el vaso cambia de tono.",
+    "structure": "El vaso grande arriba y lo de hoy debajo.",
+}
+
+
+def plan(text, assumed=(), design=None):
+    return call("plan_write", name="App", subject="Una app de prueba", plan=text, assumed=list(assumed), design=design or DESIGN, language="es")
 
 
 BUILD_NEW = [call("app_new", template="tracker", params={"what": "Episodios"}, language="es"), call("app_check"), call("app_look"), call("app_deliver"), "Hecha."]

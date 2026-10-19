@@ -35,12 +35,15 @@ from medra.harness.loop import run_turn
 from medra.harness.manifest import AgentManifest, Effect
 from medra.harness.runs import CURRENT, Child
 from medra.harness.skills import load_skills
-from medra.maker.planner import load_planner, planner_message, run_planner
+from medra.maker.pictures import Pictures
+from medra.maker.planner import design_text, load_planner, planner_message, run_planner
 from medra.maker.render import Renderer
 from medra.maker.tools import maker_tools
 from medra.maker.workspace import Workspace
 from medra.providers.base import ModelProvider
-from medra.settings import Settings
+from medra.providers.failures import cause_of
+from medra.providers.fallback import route_for
+from medra.settings import Settings, provider_secrets
 from medra.tools.registry import Invalid, Told, ToolEntry, define
 
 log = logging.getLogger("medra")
@@ -59,6 +62,9 @@ class Job:
     calls: list[str] = field(default_factory=list)
     renders: list[Path] = field(default_factory=list)
     folder: Path | None = None
+    # Why nothing was delivered (prompts.app_maker_failed): "steps", "timeout", "error" or "not_delivered". None when it was.
+    why: str | None = None
+    cause: str = ""
 
 
 def load_maker(settings: Settings) -> AgentManifest:
@@ -115,20 +121,24 @@ async def run_job(
     renderer: Renderer | None = None,
     plan: str | None = None,
     doubt: Doubt | None = None,
+    design: dict[str, str] | None = None,
+    pictures: Pictures | None = None,
 ) -> Job:
     """One job of the builder, from the brief (and the approved [plan]) to the delivered app or a failure. [doubt] settles
     a doubt with the planner; without it the builder has no one to ask. Never raises for a job that fails."""
     agent = load_maker(settings)
     ref = settings.models[agent.model]
-    provider = provider_of(settings, ref.provider)
+    provider = route_for(settings, provider_of, "app_builder", agent.model)
     folder = settings.app_maker_dir / f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}"
     folder.mkdir(parents=True, exist_ok=True)
-    ws = Workspace(settings, book, folder, reader, known, app_id)
+    ws = Workspace(settings, book, folder, reader, known, app_id, (design or {}).get("kind"))
+    pictures = pictures or Pictures(settings)
     renderer = renderer or Renderer(settings, folder)
+    renderer.pictures = pictures
     skills = load_skills(settings.skills_dir)
     skill = skills.get(settings.app_maker_skill)
     catalogue = " ".join(t.for_model() for t in book.templates.values())
-    tools = maker_tools(ws, renderer, settings, ref.vision, skill, catalogue)
+    tools = maker_tools(ws, renderer, settings, ref.vision, skill, catalogue, pictures)
     tools["ask_planner"] = doubt_tool(settings, doubt)
     words = settings.prompts
     if app_id is None:
@@ -139,14 +149,20 @@ async def run_job(
     message = words.app_maker_job.format(kind="change an app" if app_id else "make an app", target=target, brief=brief, language=language)
     if plan:
         message += "\n\n" + words.app_builder_plan.format(plan=plan)
+    if design:
+        message += "\n\n" + words.app_builder_design.format(design=design_text(design))
     if skill is not None:
-        message += "\n\n" + words.app_maker_skill.format(skill=skill.read(), sectors=skill.read(settings.app_maker_sector_guide) or "")
+        message += "\n\n" + words.app_maker_skill.format(
+            skill=skill.read(), sectors=skill.read(settings.app_maker_sector_guide) or "", layouts=skill.read(settings.app_maker_layout_guide) or ""
+        )
     looks = settings.app_maker_look and renderer.available
     if looks and not ref.vision:
         message += "\n\n" + words.app_maker_blind
-    limited = settings.model_copy(update={"max_tool_rounds": settings.app_maker_max_steps, "language": None})
+    limited = settings.model_copy(update={"max_tool_rounds": settings.app_maker_max_steps, "steps_left_warning": settings.app_maker_steps_warning, "language": None})
     calls: list[str] = []
     report = ""
+    why: str | None = None
+    cause = ""
     names = {e.title_in(language): name for name, e in tools.items()}
 
     async def emit(text: str) -> None:
@@ -154,24 +170,31 @@ async def run_job(
             await child.emit("status", text)
 
     async def turn() -> None:
-        nonlocal report
+        nonlocal report, why
         async for event in run_turn(agent, limited, provider, [], message, None, language, False, tools, None):
             if event.type == "status":
                 calls.append(names.get(event.text, event.text))
                 await emit(event.text)
             elif event.type == "done":
                 report = event.text.strip()
+                why = "steps" if event.cause == "steps" else None
 
     try:
         async with asyncio.timeout(settings.app_maker_timeout_seconds):
             await turn()
     except TimeoutError:
-        report = (report + "\n" if report else "") + f"The app maker ran out of time ({settings.app_maker_timeout_seconds:.0f} s)."
-    except Exception:  # a job that fails says so to the calling agent; the cause stays in the log
+        why = "timeout"
+    except Exception as error:  # a job that fails says so to the calling agent, with its cause; the trace stays in the log
         log.exception("an app maker job failed")
-        report = (report + "\n" if report else "") + "The app maker failed on the server."
+        why, cause = "error", cause_of(error, provider_secrets(settings))
+    if ws.delivered is not None:
+        why = None
+    elif why is None:
+        why = "not_delivered"
+    if why:
+        log.warning("an app maker job delivered nothing: %s%s (%d tool calls)", why, f", {cause}" if cause else "", len(calls))
     prune(settings)
-    return Job(ws.delivered, report or "The app maker wrote no report.", calls, list(ws.renders), folder)
+    return Job(ws.delivered, report or "The app maker wrote no report.", calls, list(ws.renders), folder, why, cause)
 
 
 async def make_with_roles(
@@ -194,7 +217,7 @@ async def make_with_roles(
     said = ""
     if planning.mode != "never":
         planner = load_planner(settings)
-        provider = provider_of(settings, settings.models[planner.model].provider)
+        provider = route_for(settings, provider_of, "app_planner", planner.model)
         child = scope.child() if scope else None
         planned = await run_planner(settings, book, provider, planner, planning, planner_message(settings, book, request, language, app_id, planning), language, child)
         said = planned.report
@@ -219,12 +242,12 @@ async def make_with_roles(
     speaker = SPEAKER.set(child)
     current = PLANNING.set(planning)
     try:
-        job = await run_job(settings, book, provider_of, reader, known, request, language, app_id, child, renderer, plan=plan, doubt=doubt)
+        job = await run_job(settings, book, provider_of, reader, known, request, language, app_id, child, renderer, plan=plan, doubt=doubt, design=planning.design)
     finally:
         PLANNING.reset(current)
         SPEAKER.reset(speaker)
     if child is not None:
-        await child.emit("work_end", json.dumps({"ok": job.app is not None, "role": "builder", "app": job.app.get("id") if job.app else None, "steps": planning.steps}, ensure_ascii=False))
+        await child.emit("work_end", json.dumps({"ok": job.app is not None, "role": "builder", "app": job.app.get("id") if job.app else None, "steps": planning.steps, "why": job.why}, ensure_ascii=False))
     return planning, job, said
 
 
@@ -259,11 +282,11 @@ def delegate_tools(settings: Settings, book: AppBook, provider_of: ProviderOf, r
                 "Tell the person plainly in a sentence, and do not say the app exists."
             )
         if job.app is None:
-            return (
-                "The app maker could not finish, and nothing was saved"
-                + (" (the app stays as it was)" if app_id else "")
-                + f". Its report: {job.report}\nTell the person plainly, in a sentence or two, and do not say the app exists."
+            words = settings.prompts
+            why = words.app_maker_failed.get(job.why or "not_delivered", "").format(
+                steps=settings.app_maker_max_steps, seconds=f"{settings.app_maker_timeout_seconds:.0f}", cause=job.cause or "-"
             )
+            return words.app_maker_failed_tell.format(kept=" and the app stays as it was" if app_id else "", why=why, report=job.report)
         verb = "Made" if app_id is None else "Changed"
         approved = f"\nThe plan it built: {planning.plan}" if planning.plan else ""
         return Told(

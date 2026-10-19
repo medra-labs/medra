@@ -31,6 +31,7 @@ VIEWS = {**NOTE_VIEWS, **SECTOR_VIEWS}
 # One entry a person could log in each kind of app, as the phone or a model sends it.
 SAMPLES = {
     "tracker": {"value": 2, "date": "2026-10-18"},
+    "canvas": {"kind": "libro", "item": "Dune", "note": "leyendo", "date": "2026-10-18"},
     "counter": {"value": 1, "date": "2026-10-18"},
     "countdown": {"date": "2026-12-24"},
     "checklist": {"item": "Pan"},
@@ -383,7 +384,7 @@ async def test_a_turn_asks_or_refuses_by_the_apps_answer(tmp_path):
 def test_the_apps_agent_knows_its_app_and_has_only_its_data(tmp_path):
     b = book(tmp_path)
     b.create("tracker", {"what": "Correr", "unit": "km"}, lang="es")
-    agent = app_agent(b, "correr", general().model_copy(update={"model": "default"}), "es")
+    agent = app_agent(b, "correr", "default", "es")
     assert agent.tools == ["app_data"] and agent.role == "Agente de Correr" and agent.name == "Correr"
     assert "Correr" in agent.instructions and "value (number)" in agent.instructions and "unit = km" in agent.instructions
     assert instructions(b, "correr") == agent.instructions
@@ -391,20 +392,13 @@ def test_the_apps_agent_knows_its_app_and_has_only_its_data(tmp_path):
     assert "app" not in schema["properties"] and schema["additionalProperties"] is False
 
 
-def test_the_apps_agent_uses_the_general_agents_model_unless_set(tmp_path):
-    b = book(tmp_path)
-    b.create("counter", {"what": "Run"})
-    base = general().model_copy(update={"model": "fast"})
-    assert app_agent(b, "run", base).model == "fast"
-    assert app_agent(AppBook(settings(tmp_path, app_agent_model="other")), "run", base).model == "other"
-
 
 @pytest.mark.anyio
 async def test_the_apps_agent_cannot_touch_another_app(tmp_path):
     b = book(tmp_path)
     b.create("tracker", {"what": "Correr", "unit": "km"})
     b.create("tracker", {"what": "Agua"})
-    agent = app_agent(b, "correr", None)
+    agent = app_agent(b, "correr")
     tools = app_agent_tools(b, "correr")
     provider = Scripted(
         ToolCall("1", "app_data", json.dumps({"app": "agua", "action": "add", "values": {"value": 9}})),

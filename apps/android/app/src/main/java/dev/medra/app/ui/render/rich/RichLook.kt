@@ -4,7 +4,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** What the rich pieces need on top of the shared motion: how glass, dimmed cards, rings and dots look. All of it is a setting with a default. */
+/** What the rich pieces need on top of the shared motion: how glass, dimmed cards and dots look. All of it is a setting with a default. */
 data class RichLook(
   /** How opaque the glass under a caption over a photo is. The picture shows through the rest. */
   val glassVeil: Float = 0.74f,
@@ -12,9 +12,6 @@ data class RichLook(
   val dimmedAlpha: Float = 0.55f,
   /** A slot or a day that is taken: still there, but dimmed. */
   val takenAlpha: Float = 0.38f,
-  /** The ring around an agent that is working. */
-  val ringWidth: Dp = 2.5.dp,
-  val ringGap: Dp = 2.dp,
   val dotSize: Dp = 6.dp,
   /** The dot of the card in view stretches to this many dots wide. */
   val dotActiveStretch: Float = 2.6f,

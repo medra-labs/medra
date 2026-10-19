@@ -6,8 +6,9 @@ lines built from the app's name, what its template is, the fields of its entries
 which takes no app to name, so it cannot reach another app's data. It is part of the app, as the app's own screen is,
 so it reads and writes the app's data without asking, and it may not reach outside (no network, no other tools).
 
-It uses the model of `app_agent_from` (the general agent, as the person has it) unless `app_agent_model` names
-another. Its conversations are stored and titled like any other; the app remembers its latest one.
+Its model is the `app_agent` role's (roles.py): the person's choice on the phone, or else the model of `app_agent_from`
+(the general agent, as the person has it). Its conversations are stored and titled like any other; the app remembers
+its latest one.
 """
 
 from medra.apps.book import AppBook
@@ -25,11 +26,10 @@ def instructions(book: AppBook, app_id: str) -> str:
     return book.settings.app_agent_instructions.format(name=app.name, description=template.description, fields=fields, params=params)
 
 
-def app_agent(book: AppBook, app_id: str, base: AgentManifest | None, language: str | None = None) -> AgentManifest:
+def app_agent(book: AppBook, app_id: str, model: str = "default", language: str | None = None) -> AgentManifest:
     """The app's own agent as a manifest the turn loop runs: the app's name and icon, its instructions, and app_data only."""
     s = book.settings
     app = book.instance(app_id)
-    model = s.app_agent_model or (base.model if base is not None else "default")
     role = (in_language(s.app_agent_role, language) or "{name}").format(name=app.name)
     return AgentManifest(
         id=f"app-{app.id}",
