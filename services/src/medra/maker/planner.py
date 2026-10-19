@@ -27,6 +27,7 @@ from medra.harness.runs import CURRENT, Child
 from medra.providers.base import ModelProvider
 from medra.settings import Settings
 from medra.tools.ask import ask_tools
+from medra.memory.book import MemoryBook
 from medra.tools.notes import notes_tools
 from medra.tools.registry import ToolEntry, define
 
@@ -123,7 +124,7 @@ def planner_tools(settings: Settings, book: AppBook) -> dict[str, ToolEntry]:
         await record("plan_approved", {"subject": clean_text(args.get("subject") or name, 60), "name": name})
         return words.plan_approved.format(edited=words.plan_approved_edited if edited != text else "")
 
-    entries = [*notes_tools(settings.notes_dir, settings.max_note_bytes), *ask_tools(settings)]
+    entries = [*notes_tools(settings.notes_dir, settings.max_note_bytes, memory=MemoryBook.of(settings)), *ask_tools(settings)]
     entries += [
         define("apps_list", {"en": "Looking at your apps", "es": "Mirando tus apps"}, "List the person's apps: name, id, kind and what it is for.", {}, Effect.READ, apps_list),
         define(

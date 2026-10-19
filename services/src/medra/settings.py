@@ -84,6 +84,24 @@ def default_app_words() -> dict[str, AppWords]:
     }
 
 
+class MemoryGroup(Strict):
+    """A group of notes in what Medra knows about the person: an id agents write, its title by language and an icon."""
+
+    id: str = Field(pattern=r"^[a-z][a-z0-9_-]{0,31}$")
+    titles: dict[str, str] = Field(description="The title by language code; English is the fallback.")
+    icon: str = Field(default="notebook-text", description="A Lucide icon name.")
+
+
+def default_memory_groups() -> list[MemoryGroup]:
+    return [
+        MemoryGroup(id="about", titles={"en": "About you", "es": "Sobre ti"}, icon="user"),
+        MemoryGroup(id="preferences", titles={"en": "Preferences", "es": "Preferencias"}, icon="heart"),
+        MemoryGroup(id="people", titles={"en": "People", "es": "Personas"}, icon="users"),
+        MemoryGroup(id="routines", titles={"en": "Routines", "es": "Rutinas"}, icon="repeat"),
+        MemoryGroup(id="other", titles={"en": "Other notes", "es": "Otras notas"}, icon="notebook-text"),
+    ]
+
+
 class PromptTexts(Strict):
     """The words the harness adds to a prompt, so they can be changed without touching code."""
 
@@ -100,6 +118,15 @@ class PromptTexts(Strict):
     skills: str = (
         "You have skills: guides for a kind of task. Before such a task, read the one that fits with skill_read; "
         "it costs nothing until you read it.\n{skills}"
+    )
+    memory: str = (
+        "You can keep what you learn about the person in their notes with notes_add. Keep only what will help later, such as a "
+        "preference, a person, a routine or a date, and not what was said once in passing. When you keep something, say so in one "
+        "short line. The notes are theirs: what they wrote or changed there is right, even when it differs from what they told you before."
+    )
+    note_kept_out: str = (
+        "These lines were not written to {name}, because the person changed or deleted them there and their version stands: {lines}. "
+        "Follow the note as it is now."
     )
     tool_unknown: str = "There is no tool called {name}."
     tool_denied: str = "You may not use {name}. Tell the person you cannot do that."
@@ -270,6 +297,11 @@ class Settings(Strict):
     )
     report_max_chars: int = Field(default=200, ge=1, description="The last thing an agent said is kept as one line, cut to this many characters.")
     notes_dir: Path = ROOT / "data" / "notes"
+    memory_dir: Path | None = Field(default=None, description="Where Medra keeps what it knows about each note besides its text: its group, which agents read it and the log of changes. Unset, a `.memory` folder inside notes_dir.")
+    memory_groups: list[MemoryGroup] = Field(default_factory=default_memory_groups, description="The groups notes are shown in, in this order. Agents put a note in one when they make it.")
+    memory_default_group: str = Field(default="other", description="The group of a note that has none.")
+    memory_log_max: int = Field(default=500, ge=1, description="How many changes the log of one note keeps.")
+    memory_show_app_notes: bool = Field(default=False, description="Whether the notes apps keep their data in show among what Medra knows about the person.")
     approval_seconds: float = Field(default=120.0, gt=0, description="How long a question to the person waits for an answer before it counts as no.")
     conversations_dir: Path = Field(default=ROOT / "data" / "conversations", description="Where the conversations whose turns run on the server are kept: one folder each, with its log of events.")
     run_approval_seconds: float = Field(default=86_400.0, gt=0, description="How long a turn running on the server waits for the person's answer to a question. The phone may be away, so it waits long; no answer in time counts as no.")

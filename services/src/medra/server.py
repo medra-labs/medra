@@ -22,6 +22,8 @@ from medra.harness.manifest import NETWORK, AgentState, Permission, decide, deci
 from medra.harness.loop import Check, run_turn
 from medra.harness.runs import RunError, Runs
 from medra.harness.titles import Source, Titles
+from medra.memory.api import add_memory_routes
+from medra.memory.book import MemoryBook
 from medra.notify.api import add_notify_routes
 from medra.notify.book import NoticeBook
 from medra.notify.push import Pusher
@@ -159,8 +161,13 @@ def create_app(
         except RunError:
             return False
 
+    # What Medra knows about the person: the notes, with their groups, readers and log (medra/memory). An app's own note is
+    # its data, not memory, unless memory_show_app_notes.
+    hidden = (lambda: set()) if settings.memory_show_app_notes else (lambda: {str(r["note"]) for r in apps.listing() if r.get("note")})
+    memory = MemoryBook.of(settings, hidden)
+
     if tools is None:
-        tools = build_tools(settings, apps, signals, provider_of=provider_of, notices=notices, pusher=pusher, conversation_exists=conversation_exists)
+        tools = build_tools(settings, apps, signals, provider_of=provider_of, notices=notices, pusher=pusher, conversation_exists=conversation_exists, memory=memory)
     book = AgentBook(settings, tools=tools)
     finder = finder or (ImageFinder(settings) if settings.image_find_enabled else None)
     # Every conversation gets a title in the background from its first message (harness/titles.py).
@@ -290,6 +297,7 @@ def create_app(
 
     add_wake_routes(app, waker, routines, book, authorize)
     add_notify_routes(app, notices, book, routines, waker, authorize)
+    add_memory_routes(app, memory, book, settings, signals, authorize)
 
     @app.get("/health")
     async def health() -> dict[str, bool]:
