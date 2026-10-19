@@ -10,6 +10,8 @@ def agents_in_a_temporary_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(Settings.model_fields["apps_dir"], "default", tmp_path / "default-apps")
     monkeypatch.setattr(Settings.model_fields["notes_dir"], "default", tmp_path / "default-notes")
     monkeypatch.setattr(Settings.model_fields["devices_file"], "default", tmp_path / "devices.json")
+    monkeypatch.setattr(Settings.model_fields["wake_dir"], "default", tmp_path / "wakes")
+    monkeypatch.setattr(Settings.model_fields["conversations_dir"], "default", tmp_path / "conversations")
     monkeypatch.setattr(Settings.model_fields["pairing_file"], "default", tmp_path / "pairing.json")
     # Most tests talk to an open development server; the pairing tests turn the requirement back on.
     monkeypatch.setattr(Settings.model_fields["auth_required"], "default", False)

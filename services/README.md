@@ -45,6 +45,12 @@ A call is allowed, asked or denied by `decide` in `harness/manifest.py`. Asking 
 which is not built, so a tool that would ask does not run and the model is told. The notes are Markdown files in `data/notes`
 (ignored by git). The weather needs no key. The loop streams `status` events with what a tool is doing.
 
+A call's arguments are repaired before the tool runs (`providers/arguments.py`): a code fence, a trailing comma, single
+quotes, Python's `True` and `None`, bare keys and JSON cut off at the end become plain JSON. Every provider and the path
+that reads a call written as text (`providers/leaked_calls.py`) build their calls with `tool_call`, so the same repair
+applies to all. Arguments that cannot be read without guessing mark the call `broken`: the tool does not run and the
+model is told why (`prompts.tool_broken_arguments`), so it can call again.
+
 ## Searching the web
 
 Two tools look things up for the person, with pictures when a screen needs them:
@@ -116,6 +122,47 @@ and a run that fails leaves the previous card as it was.
 | `proactive_refresh_seconds` | `60` |
 | `proactive_schedule` | `false` |
 | `proactive_time` | `07:00` |
+
+## Routines
+
+A routine wakes an agent with nobody talking to it (docs/DECISIONS.md, "An agent can be woken in several ways"). It
+belongs to one agent, general or hired, and has a `name`, its own `prompt` (it runs without a conversation's context), and
+a `schedule`, `events` or both. The code is in `src/medra/wake`.
+
+- **Schedules.** `{"kind": "day", "at": "08:00"}`, `{"kind": "weekdays", "at": "07:30"}`,
+  `{"kind": "hours", "every": 2, "start": "08:00", "end": "20:00"}` or `{"kind": "cron", "cron": "*/15 9-17 * * 1-5"}`.
+  Every form becomes a cron expression (`cron_of`), read with [cronsim](https://github.com/cuu508/cronsim) in
+  `wake_timezone` (the server's own when unset).
+- **Events.** `note_written` (`notes_add` wrote a note; narrowed by `note`), `app_entry` (an entry was added in an app;
+  `app`), `conversation_ended` (a turn the person started ended; `agent`) and `live_app_refreshed` (`app`). A rule is
+  `{"kind": "app_entry", "match": {"app": "agua"}}`, or any event of its kind without `match`. `route` is the one function
+  every event goes through. What a routine's own run causes wakes no routine, so nothing wakes in a loop, and a burst of
+  events wakes a routine once per `wake_event_cooldown_seconds`.
+- **The run.** A wake is a run like `POST /runs`, in the routine's own conversation (`w_<agent>_<id>`), with the agent's
+  autonomy and permissions. The message is the prompt plus why it woke (`prompts.wake`). A question waits for the person
+  as any run's does, in the conversation's log, and is answered with `POST /approve`.
+- **The scheduler.** One task started with the app looks every `wake_tick_seconds`. It writes the slot a routine runs for
+  before starting it, so a restart never runs a slot twice; slots missed while the server was down run once, for the
+  latest of them, if it is at most `wake_catch_up_hours` old, and are logged as `missed` otherwise. A slot in
+  `wake_quiet_hours` waits and runs once when they end; an event in them wakes nobody. One agent is woken at most
+  `wake_max_per_day` times a day (`wake_max_per_day_by_agent` for one agent); waking by hand is not counted.
+- **The log.** Every wake, skipped ones included, is a line in `wake_dir/log.jsonl`: `{id, agent, routine, name, trigger,
+  at, conversation, run, outcome, reason, summary, did}`. `trigger` is `{"kind": "time", "slot", "missed"}`,
+  `{"kind": "event", "event", "detail"}` or `{"kind": "manual"}`. `outcome` is `running`, `waiting` (with `question`),
+  `done`, `error`, `stopped`, `interrupted` (the server stopped mid-run) or `skipped` with a `reason`: `quiet`, `cap`,
+  `agent_paused`, `still_running`, `busy`, `missed` or `off`.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /agents/{id}/routines` | The agent's routines, each with `cron`, `next` (its next slot after quiet hours) and `last` (its last wake). |
+| `POST /agents/{id}/routines` | Makes one. A mistake is a 400 that names the field. |
+| `POST /agents/{id}/routines/{rid}` | Changes the fields given; `{"paused": true}` pauses it. A new schedule counts from now. |
+| `DELETE /agents/{id}/routines/{rid}` | Deletes it. Its conversation and its log lines stay. Letting an agent go deletes its routines. |
+| `POST /agents/{id}/routines/{rid}/wake` | Wakes it now, by hand, past quiet hours and the cap. |
+| `GET /wakes?agent=&routine=&ran=&hours=&limit=` | The log, newest first. `ran=true` leaves out the skipped ones. |
+| `GET /wakes/away` | The runs of the last `wake_away_hours` (at most `wake_away_max`), with the agent's name and icon, for the home. |
+
+The day card stays a mechanism of its own (see docs/DECISIONS.md for why).
 
 ## Apps and widgets
 

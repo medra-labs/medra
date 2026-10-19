@@ -1,6 +1,7 @@
 """The person's notes: plain Markdown files in a folder. The model reads them and, once the person agrees, adds to them."""
 
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +12,9 @@ from medra.tools.registry import ToolEntry, define
 NAME = re.compile(r"^\w[\w .-]{0,99}$")
 
 
-def notes_tools(folder: Path, max_bytes: int = 200_000) -> list[ToolEntry]:
+def notes_tools(folder: Path, max_bytes: int = 200_000, on_write: Callable[[str], None] | None = None) -> list[ToolEntry]:
+    """[on_write] is told the name of a note after it was written."""
+
     def inside(path: Path) -> bool:
         """A regular file that really lives in the folder: a symlink out of it is not a note."""
         return not path.is_symlink() and path.resolve().parent == folder.resolve()
@@ -54,6 +57,8 @@ def notes_tools(folder: Path, max_bytes: int = 200_000) -> list[ToolEntry]:
         if len((existing + addition).encode()) > max_bytes:
             return f"The note {path.stem} would pass the size limit, so nothing was added."
         path.write_text(existing + addition, encoding="utf-8")
+        if on_write is not None:
+            on_write(path.stem)
         return f"Added to the note {path.stem}."
 
     return [

@@ -25,6 +25,13 @@ def load_templates(folder: Path = TEMPLATES) -> dict[str, AgentManifest]:
     return {a.id: a for a in found}
 
 
+def first_line(reply: str, max_chars: int) -> str:
+    """The first line of what an agent said in words, without the screen it drew, cut to [max_chars]. Empty when it said none."""
+    words = re.sub(r"```.*?(```|$)", "", reply, flags=re.S)
+    line = next((ln.strip().strip("\"“”") for ln in words.splitlines() if ln.strip() and not re.match(r"\w+ = ", ln.strip())), "")
+    return line[: max_chars - 1].rstrip() + "…" if len(line) > max_chars else line
+
+
 class AgentBook:
     def __init__(self, settings: Settings, templates: dict[str, AgentManifest] | None = None, today: date | None = None, tools: dict[str, ToolEntry] | None = None):
         self.settings = settings
@@ -128,12 +135,9 @@ class AgentBook:
 
     def remember(self, agent_id: str, reply: str) -> None:
         """Keeps the first line of what the agent said in words, leaving out the screen it drew. A reply with no words keeps what was there."""
-        words = re.sub(r"```.*?(```|$)", "", reply, flags=re.S)
-        line = next((ln.strip().strip("\"“”") for ln in words.splitlines() if ln.strip() and not re.match(r"\w+ = ", ln.strip())), "")
+        line = first_line(reply, self.settings.report_max_chars)
         if not line or (not self.is_core(agent_id) and self.get(agent_id) is None):
             return
-        if len(line) > self.settings.report_max_chars:
-            line = line[: self.settings.report_max_chars - 1].rstrip() + "…"
         self.settings.agents_dir.mkdir(parents=True, exist_ok=True)
         self._said_file(agent_id).write_text(line + "\n")
 
