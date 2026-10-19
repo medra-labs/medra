@@ -35,6 +35,12 @@ class MedraApplication : Application() {
     Updater.install(updater)
     // Runs that wait for the person while they are elsewhere become notifications (docs/ANDROID.md, "Questions while away").
     dev.medra.app.questions.QuestionWatch.start(this)
+    // What agents send is fetched by the same background passes, which keep coming while it is on (docs/ANDROID.md,
+    // "Notifications from agents").
+    val notices = dev.medra.app.notifications.AgentNotices.start(this)
+    if (notices.settings.show) {
+      dev.medra.app.questions.QuestionWatch.keepPassing(this, notices.settings.backgroundMinutes * 60L, dev.medra.app.questions.QuestionWatch.settings)
+    }
     // Whenever the server can be reached, the update check runs if it is due, and widgets that went stale read again.
     scope.launch { connection.state.filter { it == Reach.Reachable }.collect { updater.checkIfDue() } }
     scope.launch { connection.recovered.collect { WidgetRefresh.once(this@MedraApplication); updater.checkIfDue() } }

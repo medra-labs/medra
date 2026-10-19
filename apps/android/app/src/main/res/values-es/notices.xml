@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notices_channel">De tus agentes</string>
+    <string name="notices_channel_quiet">De tus agentes, sin sonido</string>
+    <string name="notice_title">%1$s · %2$s</string>
+    <string name="notices_mute">Silenciar avisos</string>
+    <string name="notices_unmute">Volver a activar los avisos</string>
+    <string name="notices_muted_label">Avisos silenciados</string>
+    <string name="source_notifications">tus avisos</string>
+    <string name="notice_card_sent">Enviado a tu móvil</string>
+    <string name="notice_card_held">No enviado</string>
+    <string name="notice_held_off">los avisos están apagados en tu servidor</string>
+    <string name="notice_held_not_granted">este agente no puede avisar</string>
+    <string name="notice_held_muted">silenciaste a este agente</string>
+    <string name="notice_held_quiet">horas de silencio</string>
+    <string name="notice_held_cap">límite de hoy alcanzado</string>
+    <string name="notice_held_no_agent">no lo envió ningún agente</string>
+</resources>

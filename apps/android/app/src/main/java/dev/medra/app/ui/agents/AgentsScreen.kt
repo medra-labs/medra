@@ -112,6 +112,7 @@ fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier, onRout
             onToggle = { viewModel.toggle(agent.id) },
             onTalk = { onTalk(agent.id) },
             onRoutines = { onRoutines(agent.id) },
+            onMute = { viewModel.mute(agent.id, !agent.muted) },
             onPause = { viewModel.pause(agent.id).await() },
             onResume = { viewModel.resume(agent.id).await() },
             onLetGo = { viewModel.release(agent.id).await() },
@@ -206,6 +207,7 @@ private fun sourceName(key: String): String =
     "notes" -> stringResource(R.string.source_notes)
     "weather" -> stringResource(R.string.source_weather)
     "web" -> stringResource(R.string.source_web)
+    "notifications" -> stringResource(R.string.source_notifications)
     else -> key
   }
 
@@ -238,6 +240,7 @@ private fun Subline(agent: Agent) {
   when {
     agent.working -> Text(stringResource(R.string.agent_working), style = MaterialTheme.typography.labelSmall, color = Violet)
     agent.paused -> Meta(listOfNotNull(agent.role.ifBlank { null }, stringResource(R.string.agent_paused_label)).joinToString(" · "))
+    agent.muted -> Meta(listOfNotNull(agent.role.ifBlank { null }, stringResource(R.string.notices_muted_label)).joinToString(" · "))
     agent.role.isNotBlank() -> Meta(agent.role)
   }
 }
@@ -255,6 +258,7 @@ private fun AgentCard(
   onToggle: () -> Unit,
   onTalk: () -> Unit,
   onRoutines: () -> Unit,
+  onMute: () -> Unit,
   onPause: suspend () -> Boolean,
   onResume: suspend () -> Boolean,
   onLetGo: suspend () -> Boolean,
@@ -286,6 +290,8 @@ private fun AgentCard(
         if (!agent.paused) CardIcon("message-circle", stringResource(R.string.talk), onTalk)
         // What wakes it with nobody talking to it: its routines and the log of its wakes.
         CardIcon("alarm-clock", stringResource(R.string.routines_open), onRoutines)
+        // Whether what it sends reaches the phone: the bell is struck through while it is muted.
+        CardIcon(if (agent.muted) "bell-off" else "bell", stringResource(if (agent.muted) R.string.notices_unmute else R.string.notices_mute), onMute)
         if (opens) CardIcon("sliders", stringResource(R.string.agent_terms), onToggle)
       }
       agent.said?.let { Text("“$it”", style = MaterialTheme.typography.bodyMedium) }

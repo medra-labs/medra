@@ -25,6 +25,9 @@ sealed interface ChatCard {
 
   /** A web search, with the pages its answer came from. */
   @Serializable @SerialName("search") data class Search(val query: String, val sources: List<Source>) : ChatCard
+
+  /** A notification the agent sent to the phone ([sent]), or one held, with why ([reason]: muted, quiet, cap...). */
+  @Serializable @SerialName("notification") data class Notice(val title: String, val line: String, val sent: Boolean, val reason: String? = null) : ChatCard
 }
 
 /** A page a search found: its title and its link. */
@@ -57,6 +60,10 @@ object ChatCards {
           if (title.isNullOrBlank() || url == null) null else Source(title, url)
         }.orEmpty()
         if (sources.isEmpty()) null else ChatCard.Search(text("query").orEmpty(), sources)
+      }
+      "notification" -> text("title")?.takeIf { it.isNotBlank() }?.let {
+        val sent = (o["sent"] as? JsonPrimitive)?.booleanOrNull ?: false
+        ChatCard.Notice(it, text("line").orEmpty(), sent, if (sent) null else text("reason"))
       }
       else -> null
     }

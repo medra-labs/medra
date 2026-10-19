@@ -28,6 +28,10 @@ import dev.medra.app.widgets.parseLaunch
 import dev.medra.app.widgets.WidgetLaunch
 import dev.medra.app.ui.apps.AppLaunch
 import dev.medra.app.questions.QuestionWatch
+import dev.medra.app.notifications.AgentNotices
+import dev.medra.app.notifications.Push
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
   private var open by mutableStateOf<androidx.navigation3.runtime.NavKey?>(null)
@@ -71,6 +75,9 @@ class MainActivity : ComponentActivity() {
     Connection.shared().recheck()
     // Runs watched for questions are read again, in case the reads stopped while Medra was in the background.
     QuestionWatch.resume()
+    // What agents sent is fetched now and every minute while Medra is in front, and the push follows what the server says.
+    AgentNotices.inFront(this, true)
+    lifecycleScope.launch { Push.follow(this@MainActivity) }
   }
 
   override fun onResume() {
@@ -81,6 +88,7 @@ class MainActivity : ComponentActivity() {
 
   override fun onStop() {
     super.onStop()
+    AgentNotices.inFront(this, false)
     MedraWidgetHost.stop()
   }
 

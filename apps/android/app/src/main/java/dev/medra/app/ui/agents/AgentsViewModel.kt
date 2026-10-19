@@ -15,6 +15,7 @@ import dev.medra.app.ui.apps.AppRow
 import dev.medra.app.ui.apps.appRows
 import dev.medra.app.ui.apps.rowsAfter
 import dev.medra.app.data.Connection
+import dev.medra.app.data.NotificationsClient
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +41,8 @@ data class AgentsState(
 
 class AgentsViewModel(
   private val client: AgentsClient = AgentsClient(),
+  /** Mutes an agent's notifications: the state the server keeps after it, or null when it was not reached. */
+  private val setMuted: suspend (String, Boolean) -> Boolean? = { id, muted -> NotificationsClient().mute(id, muted) },
   private val apps: MedraAppsClient = MedraAppsClient(),
   private val appsSettings: AppsSettings = AppsSettings(),
   /** Fires when the server can be reached again: the lists are read again then, with no tap. */
@@ -109,6 +112,9 @@ class AgentsViewModel(
   fun resume(id: String): Deferred<Boolean> = change(id) { client.resume(id) }
 
   fun release(id: String): Deferred<Boolean> = change(null) { client.release(id) }
+
+  /** Mutes or unmutes the agent's notifications; the card shows what the server says after it. */
+  fun mute(id: String, muted: Boolean): Deferred<Boolean> = change(_state.value.open) { if (setMuted(id, muted) == muted) Outcome.Done else Outcome.Unreachable }
 
   /** Makes the change and reads the list again, so the screen shows what the assistant says is true. */
   private fun change(open: String?, call: suspend () -> Outcome): Deferred<Boolean> =

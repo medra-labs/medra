@@ -97,6 +97,8 @@ fun RoutinesScreen(agentId: String, onBack: () -> Unit, onLog: () -> Unit, modif
     }
     Text(stringResource(R.string.routines_hint, name), Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
     val routines = state.routines
+    // A routine may notify while the person is away: the phone asks once for permission to post, here where it makes sense.
+    dev.medra.app.ui.chat.QuestionPermission(asking = !routines.isNullOrEmpty())
     if (routines == null && !state.loading) {
       EmptyState(stringResource(R.string.routines_unreachable), icon = "cloud-off")
     }

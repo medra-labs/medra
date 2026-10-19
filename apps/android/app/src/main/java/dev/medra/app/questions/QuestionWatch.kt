@@ -20,6 +20,7 @@ import dev.medra.app.MainActivity
 import dev.medra.app.R
 import dev.medra.app.data.AssistantClient
 import dev.medra.app.data.AssistantEvent
+import dev.medra.app.notifications.AgentNotices
 import dev.medra.app.reminders.Reminders
 import dev.medra.app.settings.QuestionSettings
 import java.util.concurrent.TimeUnit
@@ -283,19 +284,46 @@ object QuestionWatch : QuestionHooks {
     runCatching { WorkManager.getInstance(context).enqueueUniqueWork(WORK, if (after) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE, request) }
   }
 
+  /** Makes sure a background pass is waiting, without touching one that is (Medra started: what agents send is fetched in the background). */
+  fun keepPassing(context: Context, delaySeconds: Long, settings: QuestionSettings) {
+    val request = OneTimeWorkRequestBuilder<QuestionWorker>()
+      .setInitialDelay(delaySeconds, TimeUnit.SECONDS)
+      .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+      .build()
+    runCatching { WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.KEEP, request) }
+  }
+
   /** The conversation a notification's tap opens, or null for any other start. */
   fun conversationOf(intent: Intent?): String? = intent?.getStringExtra(EXTRA_CONVERSATION)?.takeIf { Regex("^[A-Za-z0-9_-]{1,64}$").matches(it) }
 }
 
-/** A background pass: follows the watched runs for a while, then hands over to the next pass or stops. */
+/**
+ * How long until the next background pass, in seconds, after one that left [left]: soon while a run works, now and then
+ * while a question waits, and every [noticeMinutes] for what agents send (null when that is off, so the passes stop).
+ */
+internal fun nextPassSeconds(left: Left, settings: QuestionSettings, noticeMinutes: Int?): Long? {
+  val notices = noticeMinutes?.let { it.coerceAtLeast(15) * 60L }
+  val questions = when (left) {
+    Left.Nothing -> null
+    Left.Working -> settings.nextPassSeconds.toLong()
+    Left.Waiting -> settings.answeredCheckMinutes * 60L
+  }
+  return listOfNotNull(questions, notices).minOrNull()
+}
+
+/**
+ * A background pass: fetches what agents sent (notifications/AgentNotices.kt), follows the watched runs for a while, then
+ * hands over to the next pass. It is the one background path for both, so there is one chain of work and not two.
+ */
 class QuestionWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
   override suspend fun doWork(): Result {
+    val notices = AgentNotices.start(applicationContext)
+    runCatching { notices.check() }
     val watch = QuestionWatch.start(applicationContext)
     val settings = watch.settings
-    when (watch.pass(settings.followMinutes * 60_000L)) {
-      Left.Nothing -> Unit
-      Left.Working -> QuestionWatch.schedule(applicationContext, settings.nextPassSeconds.toLong(), after = true, settings)
-      Left.Waiting -> QuestionWatch.schedule(applicationContext, settings.answeredCheckMinutes * 60L, after = true, settings)
+    val left = watch.pass(settings.followMinutes * 60_000L)
+    nextPassSeconds(left, settings, notices.settings.backgroundMinutes.takeIf { notices.settings.show })?.let {
+      QuestionWatch.schedule(applicationContext, it, after = true, settings)
     }
     return Result.success()
   }

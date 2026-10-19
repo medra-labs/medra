@@ -132,6 +132,14 @@
         <receiver
             android:name=".data.InstallResultReceiver"
             android:exported="false" />
+        <!-- The person's UnifiedPush distributor (such as ntfy) reaches Medra here: a new address, or "check now". -->
+        <service
+            android:name=".notifications.MedraPushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

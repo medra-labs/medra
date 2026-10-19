@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What agents send to the phone (docs/ANDROID.md, "Notifications from agents"). -->
+<resources>
+    <string name="notices_channel">From your agents</string>
+    <string name="notices_channel_quiet">From your agents, quietly</string>
+    <!-- The notification's title: the agent's name, then what it says. -->
+    <string name="notice_title">%1$s · %2$s</string>
+    <string name="notices_mute">Mute notifications</string>
+    <string name="notices_unmute">Turn notifications back on</string>
+    <string name="notices_muted_label">Notifications muted</string>
+    <string name="source_notifications">your notifications</string>
+    <string name="notice_card_sent">Sent to your phone</string>
+    <string name="notice_card_held">Not sent</string>
+    <string name="notice_held_off">notifications are off on your server</string>
+    <string name="notice_held_not_granted">this agent may not notify</string>
+    <string name="notice_held_muted">you muted this agent</string>
+    <string name="notice_held_quiet">quiet hours</string>
+    <string name="notice_held_cap">today\'s limit reached</string>
+    <string name="notice_held_no_agent">no agent sent it</string>
+</resources>

@@ -170,6 +170,9 @@ dependencies {
   // Scanning the pairing QR: Google's code scanner draws its own camera screen, so Medra needs no camera permission
   implementation(libs.play.services.code.scanner)
 
+  // Optional instant notifications through the person's own UnifiedPush distributor (ntfy). No Google service involved.
+  implementation(libs.unifiedpush.connector)
+
   // Navigation
   implementation(libs.androidx.navigation3.ui)
   implementation(libs.androidx.navigation3.runtime)

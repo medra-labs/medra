@@ -68,8 +68,32 @@ fun ChatCardView(card: ChatCard, modifier: Modifier = Modifier) {
     is ChatCard.Note -> NoteCard(card, modifier)
     is ChatCard.ReminderSet -> ReminderCard(card, modifier)
     is ChatCard.Search -> SearchCard(card, modifier)
+    is ChatCard.Notice -> NoticeCard(card, modifier)
   }
 }
+
+/** A notification the agent sent: its title and line, and whether it went to the phone or why it was held. */
+@Composable
+private fun NoticeCard(card: ChatCard.Notice, modifier: Modifier) {
+  val status = if (card.sent) stringResource(R.string.notice_card_sent) else listOfNotNull(stringResource(R.string.notice_card_held), heldWhy(card.reason)).joinToString(": ")
+  CardRow(modifier, onClick = null) {
+    IconTile(if (card.sent) "bell" else "bell-off")
+    TwoLines(card.title, listOf(status, card.line).filter { it.isNotBlank() }.joinToString(" · "), Modifier.weight(1f))
+  }
+}
+
+/** Why a notification was held, in the person's words; null for a reason this phone does not know. */
+@Composable
+private fun heldWhy(reason: String?): String? =
+  when (reason) {
+    "off" -> stringResource(R.string.notice_held_off)
+    "not_granted" -> stringResource(R.string.notice_held_not_granted)
+    "muted" -> stringResource(R.string.notice_held_muted)
+    "quiet" -> stringResource(R.string.notice_held_quiet)
+    "cap" -> stringResource(R.string.notice_held_cap)
+    "no_agent" -> stringResource(R.string.notice_held_no_agent)
+    else -> null
+  }
 
 private val cardShape = RoundedCornerShape(22.dp)
 

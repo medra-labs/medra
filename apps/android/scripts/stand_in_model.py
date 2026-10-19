@@ -3,7 +3,8 @@ a stream and plays a fixed script, slowly enough to see each status line.
 
 - A message with "app" in it asks for app_make (a water tracker), which the phone must allow, then answers.
 - A message with "abre" or "open" answers with a screen that holds a Shortcut to the app "agua".
-- A turn a routine woke reads the notes, or with "apunta" in its prompt writes to one (which asks), then says what it did.
+- A turn a routine woke reads the notes, or with "apunta" in its prompt writes to one (which asks), or with "avísame" or
+  "notify" sends a notification (services/src/medra/tools/notify.py), then says what it did.
 - Anything else reads the notes (notes_list, which needs no question) and answers in a few words.
 
 Run: python3 stand_in_model.py <port>. Point a backend at it with a provider whose base_url is http://127.0.0.1:<port>/v1.
@@ -39,12 +40,18 @@ def script(messages: list[dict]) -> list[bytes]:
     last = messages[-1]
     asked = next((m.get("content") or "" for m in reversed(messages) if m.get("role") == "user"), "").lower()
     routine = "your routine" in asked  # a turn a routine woke (services/src/medra/wake)
+    notifies = routine and ("avísame" in asked or "notify" in asked)
     if last.get("role") == "tool":
+        if notifies:
+            sent = "Sent to" in (last.get("content") or "")
+            return words("Te he avisado: hoy no tienes nada pendiente." if sent else "Hoy no tienes nada pendiente; no te he avisado.")
         if routine:
             return words("Apunté «pan» en tu lista de la compra." if "apunta" in asked else "Hoy no tienes nada pendiente en tus notas.")
         if "app" in asked:
             return words("Hecha: ya puedes apuntar tus vasos de agua.")
         return words("Tienes pocas notas por ahora. ¿Quieres que apunte algo?")
+    if notifies:
+        return tool_call("notify", {"title": "Tu resumen de la tarde", "line": "Hoy no tienes nada pendiente en tus notas."})
     if routine and "apunta" in asked:
         return tool_call("notes_add", {"name": "Compra", "text": "pan"})
     if routine:

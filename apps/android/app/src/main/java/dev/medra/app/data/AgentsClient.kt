@@ -32,6 +32,8 @@ data class Agent(
   val defaultDays: Int? = null,
   /** What an offer says of itself. Null for the agents that are already the person's. */
   val offer: Offer? = null,
+  /** The person muted its notifications: what it sends is held on the server and logged. */
+  val muted: Boolean = false,
 )
 
 /** What an agent reads, where it runs and what it keeps, as its tools say (never more). */
@@ -103,6 +105,7 @@ class AgentsClient(private val connection: Connection = Connection.shared()) {
         said = o["said"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
         defaultDays = o["default_days"]?.jsonPrimitive?.intOrNull,
         offer = (o["offer"] as? JsonObject)?.let { offer(it) },
+        muted = o["muted"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false,
       )
 
     private fun offer(o: JsonObject): Offer {
