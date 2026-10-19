@@ -28,8 +28,13 @@ def tools_for(tmp_path, **kw):
     return cfg, book, {e.tool.name: e for e in apps_tools(book)}
 
 
+# The template tools an agent can still be given; the shipped agents hand app work to the app maker (test_maker.py).
+APP_TOOLS = ["app_make", "app_update", "app_starter"]
+
+
 def general() -> AgentManifest:
-    return load_agents()["general"]
+    agent = load_agents()["general"]
+    return agent.model_copy(update={"tools": [*agent.tools, *APP_TOOLS]})
 
 
 def call(name, **args) -> ToolCall:
@@ -40,13 +45,12 @@ def lines(response) -> list[dict]:
     return [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
 
 
-def test_the_general_agent_has_both_tools_and_only_the_make_asks(tmp_path):
+def test_an_agent_with_both_tools_asks_only_to_make(tmp_path):
     _, _, tools = tools_for(tmp_path)
     agent = general()
-    assert {"app_offer", "app_make"} <= set(agent.tools)
     assert decide(agent, tools["app_offer"].tool) is Permission.ALLOW  # it reads and creates nothing
     assert decide(agent, tools["app_make"].tool) is Permission.ASK  # it writes, so it asks like other writes
-    assert "app_make" in agent.instructions and "app_offer" in agent.instructions
+    assert "app_offer" in agent.instructions
 
 
 def test_the_tools_tell_the_model_which_templates_there_are(tmp_path):

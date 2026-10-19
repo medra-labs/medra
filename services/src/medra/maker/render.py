@@ -80,12 +80,16 @@ HOST_JS = r"""
       var r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
       var cs = getComputedStyle(el); if (cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) === 0) continue;
       if (tag === "CANVAS" || tag === "svg" || tag === "SVG" || tag === "IMG" || tag === "IFRAME") out.drawn++;
-      if (r.right > W + 1 && out.wide.length < 8 && cs.position !== "fixed") out.wide.push(label(el) + " reaches " + Math.round(r.right) + " dp of " + W);
+      var right = r.right;
+      for (var up = el.parentElement; up && up !== document.body; up = up.parentElement) {
+        var ov = getComputedStyle(up).overflowX; if (ov !== "visible") right = Math.min(right, up.getBoundingClientRect().right);
+      }
+      if (right > W + 1 && out.wide.length < 8 && cs.position !== "fixed") out.wide.push(label(el) + " reaches " + Math.round(r.right) + " dp of " + W);
       if (ownText(el)) {
         out.texts++;
         var clips = cs.overflowX === "hidden" || cs.overflowX === "clip" || cs.textOverflow === "ellipsis";
         if (clips && el.scrollWidth > el.clientWidth + 1 && out.clipped.length < 8) out.clipped.push(label(el));
-        var fg = rgba(cs.color), bg = ground(el);
+        var fg = rgba(cs.color), bg = window.__medraTop && !window.__medraPart ? null : ground(el);
         if (fg && bg && fg[3] > 0.3) {
           var a = lum(fg), b = lum(bg), ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
           var big = parseFloat(cs.fontSize) >= 20;
@@ -156,7 +160,7 @@ def shell(fragment: str, context: dict[str, Any], theme: str, tools: list[str], 
     hosts = [t[len("network:") :] for t in tools if t.startswith("network:")]
     allowed = " ".join(f"https://{h}" for h in hosts) if network else ""
     host = HOST_JS.replace("__CTX__", json.dumps(context, ensure_ascii=False)).replace("__TAPS__", json.dumps(taps)).replace("__WAIT__", str(wait)).replace("__GROUND__", json.dumps(GROUNDS[theme]))
-    head = "window.__medraTop = true;" if top else ""
+    head = ("window.__medraTop = true;" if top else "") + "window.__medraPart = true;"
     values = {
         "theme": theme,
         "motion": "full",

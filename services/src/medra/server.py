@@ -130,7 +130,7 @@ def create_app(
     settings = settings or load_settings()
     check = check if check is not None else library_check(settings)
     apps = AppBook(settings)
-    tools = build_tools(settings, apps) if tools is None else tools
+    tools = build_tools(settings, apps, provider_of) if tools is None else tools
     book = AgentBook(settings, tools=tools)
     finder = finder or (ImageFinder(settings) if settings.image_find_enabled else None)
     approvals = Approvals(settings.max_pending_approvals)
