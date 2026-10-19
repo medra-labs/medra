@@ -21,7 +21,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
 import dev.medra.app.contract.Piece
@@ -72,8 +71,8 @@ fun AppCard(app: MedraApp, line: String, modifier: Modifier = Modifier) {
   ) {
     MiniAppIcon(app.icon, 40.dp, paused = app.paused, tone = colors.surface)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-      Text(app.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-      if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      FadingText(app.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = colors.onSurface)
+      if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
     }
     lucide("chevron-right")?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.outline) }
   }
