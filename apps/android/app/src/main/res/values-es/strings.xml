@@ -93,4 +93,25 @@
     <string name="app_refresh_wait">Espera %1$d s</string>
     <string name="app_refresh_failed">No se actualizó</string>
     <string name="app_refresh_unreachable">Sin conexión</string>
+    <string name="piece_add">Añadir %1$s</string>
+    <string name="breathe_in">Inspira</string>
+    <string name="breathe_hold">Mantén</string>
+    <string name="breathe_out">Espira</string>
+    <string name="breathe_rest">Pausa</string>
+    <string name="timer_start">Empezar</string>
+    <string name="timer_pause">Pausar</string>
+    <string name="timer_resume">Seguir</string>
+    <string name="timer_reset">Reiniciar</string>
+    <string name="timer_done">Hecho</string>
+    <string name="unit_minute_short">min</string>
+    <string name="unit_second_short">s</string>
+    <string name="unit_hour_short">h</string>
+    <string name="list_more">%1$d más</string>
+    <string name="list_fewer">Menos</string>
+    <string name="sets_last">La última vez: %1$s</string>
+    <string name="sets_weight">Peso</string>
+    <string name="sets_reps">Repeticiones</string>
+    <string name="sets_log">Anotar serie</string>
+    <string name="step_less">Menos %1$s</string>
+    <string name="step_more">Más %1$s</string>
 </resources>

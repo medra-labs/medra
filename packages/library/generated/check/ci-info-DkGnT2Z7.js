@@ -1,5 +1,5 @@
 import { t as __commonJSMin } from "./rolldown-runtime-CuZPuSbt.js";
-//#region ../../node_modules/.pnpm/ci-info@4.4.0/node_modules/ci-info/vendors.json
+//#region ../../../../../node_modules/.pnpm/ci-info@4.4.0/node_modules/ci-info/vendors.json
 var require_vendors = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	module.exports = [
 		{
@@ -327,7 +327,7 @@ var require_vendors = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	];
 }));
 //#endregion
-//#region ../../node_modules/.pnpm/ci-info@4.4.0/node_modules/ci-info/index.js
+//#region ../../../../../node_modules/.pnpm/ci-info@4.4.0/node_modules/ci-info/index.js
 var require_ci_info = /* @__PURE__ */ __commonJSMin(((exports) => {
 	const vendors = require_vendors();
 	const env = process.env;

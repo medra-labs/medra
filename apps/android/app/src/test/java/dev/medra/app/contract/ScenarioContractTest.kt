@@ -56,6 +56,30 @@ class ScenarioContractTest {
   }
 
   @Test
+  fun thePiecesAppsAreMadeOfParseFromTheSharedFixture() {
+    val page = Contract.json.decodeFromString(Page.serializer(), File("../../../packages/contract/fixtures/apps.json").readText())
+    val fill = page.blocks.filterIsInstance<Piece.Fill>()
+    assertEquals(Vessel.Glass, fill[0].vessel)
+    assertEquals(Vessel.Ring, fill[1].vessel)
+    assertEquals(listOf(250.0, 330.0, 500.0), page.blocks.filterIsInstance<Piece.Presets>().single().options.map { it.value })
+    val timer = page.blocks.filterIsInstance<Piece.Timer>()
+    assertEquals(listOf(60, 300, 600), timer[0].lengths)
+    assertEquals(6.0, timer[0].exhale)
+    assertEquals(null, timer[1].inhale)
+    val calendar = page.blocks.filterIsInstance<Piece.Calendar>().single()
+    assertEquals(31, calendar.values.size)
+    assertEquals(listOf(3, 4, 10, 11), calendar.off)
+    assertEquals(3, page.blocks.filterIsInstance<Piece.Faces>().single().selected)
+    assertEquals(listOf("Deporte"), page.blocks.filterIsInstance<Piece.Tags>().single().picked)
+    val lists = page.blocks.filterIsInstance<Piece.Lines>()
+    assertEquals("Deshacer", lists[0].undo)
+    assertTrue(lists[1].items.isEmpty())
+    val sets = page.blocks.filterIsInstance<Piece.Sets>().single()
+    assertEquals(62.5, sets.weight)
+    assertEquals("60 kg × 8, ayer", sets.exercises[0].last)
+  }
+
+  @Test
   fun anOldPhotoByNameStillParses() {
     val piece = Contract.json.decodeFromString(Piece.serializer(), """{"type":"photo","name":"glove1"}""") as Piece.Photo
     assertEquals("glove1", piece.name)

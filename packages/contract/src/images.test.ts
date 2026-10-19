@@ -2,6 +2,29 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ImageUrl, Page, Piece } from "./index.ts";
 
+describe("the pieces apps are made of", () => {
+  it("parses the shared fixture, which the Android tests read too", () => {
+    const raw = JSON.parse(readFileSync(new URL("../fixtures/apps.json", import.meta.url), "utf8"));
+    const result = Page.safeParse(raw);
+    expect(result.success ? [] : result.error.issues).toEqual([]);
+  });
+
+  it("keeps a calendar to one month and its values to shares", () => {
+    const days = (n: number) => Array.from({ length: n }, () => 0);
+    expect(Piece.safeParse({ type: "calendar", values: days(30), first: 0 }).success).toBe(true);
+    expect(Piece.safeParse({ type: "calendar", values: days(20), first: 0 }).success).toBe(false);
+    expect(Piece.safeParse({ type: "calendar", values: [...days(29), 2], first: 0 }).success).toBe(false);
+    expect(Piece.safeParse({ type: "calendar", values: days(30), first: 7 }).success).toBe(false);
+  });
+
+  it("needs a timer length and a preset to add", () => {
+    expect(Piece.safeParse({ type: "timer", lengths: [] }).success).toBe(false);
+    expect(Piece.safeParse({ type: "timer", lengths: [0] }).success).toBe(false);
+    expect(Piece.safeParse({ type: "presets", options: [] }).success).toBe(false);
+    expect(Piece.safeParse({ type: "fill", value: 1.5, label: "x" }).success).toBe(false);
+  });
+});
+
 describe("pictures from the web", () => {
   it("parses the shared fixture, which the Android tests read too", () => {
     const raw = JSON.parse(readFileSync(new URL("../fixtures/images.json", import.meta.url), "utf8"));

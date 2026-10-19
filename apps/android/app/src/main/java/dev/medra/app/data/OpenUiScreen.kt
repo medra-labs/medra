@@ -118,7 +118,7 @@ object OpenUiMapper {
   private fun bound(c: Component, prop: String, v: Any?): JsonElement =
     when (prop) {
       "selected" -> index(v, labels(c)).let { if (it == null) JsonNull else JsonPrimitive(it) }
-      "ticked" -> if (v is List<*>) JsonArray(v.filterNotNull().map { JsonPrimitive(text(it)) }) else JsonNull
+      "ticked", "picked" -> if (v is List<*>) JsonArray(v.filterNotNull().map { JsonPrimitive(text(it)) }) else JsonNull
       else -> value(v)
     }
 
@@ -130,6 +130,8 @@ object OpenUiMapper {
       "Carousel" -> of(c.props["items"], "title")
       "Choice" -> of(c.props["options"], "")
       "Days", "Slots" -> of(c.props["items"], "label")
+      "Faces", "Presets" -> of(c.props["options"], "label")
+      "Sets" -> of(c.props["exercises"], "name")
       else -> emptyList()
     }
   }

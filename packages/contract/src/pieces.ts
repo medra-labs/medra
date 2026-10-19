@@ -60,6 +60,14 @@ export type Piece =
   | { type: "days"; id?: string; items: { label: string; day: string; free: number; to?: number }[]; selected?: number; max?: number }
   | { type: "slots"; id?: string; items: { label: string; taken?: boolean; to?: number }[]; selected?: number }
   | { type: "map"; id?: string; image: string; pins: { x: number; y: number; label: string; to?: number }[]; selected?: number; title?: string; sub?: string }
+  | { type: "timer"; id?: string; lengths: number[]; label?: string; selected?: number; inhale?: number; hold?: number; exhale?: number; rest?: number; bell?: boolean }
+  | { type: "fill"; id?: string; value: number; label: string; sub?: string; vessel?: "glass" | "bottle" | "ring" }
+  | { type: "presets"; id?: string; options: { label: string; value: number }[]; selected?: number }
+  | { type: "calendar"; id?: string; values: number[]; first: number; label?: string; weekdays?: string[]; today?: number; scores?: number[]; off?: number[] }
+  | { type: "faces"; id?: string; options: { label: string; score: number }[]; selected?: number }
+  | { type: "tags"; id?: string; options: string[]; picked?: string[] }
+  | { type: "list"; id?: string; items: { title: string; text?: string; meta?: string; icon?: Icon }[]; empty?: string; undo?: string }
+  | { type: "sets"; id?: string; exercises: { name: string; weight: number; reps: number; last?: string }[]; unit?: string; selected?: number; weight?: number; reps?: number; log?: string }
   | { type: "card"; id?: string; title?: string; app?: App; children: Piece[] }
   | { type: "group"; id?: string; layout?: "column" | "row"; children: Piece[] }
   | { type: "detail"; id?: string; children: Piece[]; selected?: number };
@@ -244,6 +252,60 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
       selected: z.number().int().nonnegative().optional(),
       title: z.string().optional(),
       sub: z.string().optional(),
+    }),
+    z.object({
+      type: z.literal("timer"),
+      id,
+      lengths: z.array(z.number().int().positive()).min(1).max(8),
+      label: z.string().optional(),
+      selected: z.number().int().nonnegative().optional(),
+      inhale: z.number().min(0).max(60).optional(),
+      hold: z.number().min(0).max(60).optional(),
+      exhale: z.number().min(0).max(60).optional(),
+      rest: z.number().min(0).max(60).optional(),
+      bell: z.boolean().optional(),
+    }),
+    z.object({ type: z.literal("fill"), id, value: z.number().min(0).max(1), label: z.string(), sub: z.string().optional(), vessel: z.enum(["glass", "bottle", "ring"]).optional() }),
+    z.object({
+      type: z.literal("presets"),
+      id,
+      options: z.array(z.object({ label: z.string(), value: z.number() })).min(1).max(6),
+      selected: z.number().int().nonnegative().optional(),
+    }),
+    z.object({
+      type: z.literal("calendar"),
+      id,
+      values: z.array(z.number().min(0).max(1)).min(28).max(31),
+      first: z.number().int().min(0).max(6),
+      label: z.string().optional(),
+      weekdays: z.array(z.string()).length(7).optional(),
+      today: z.number().int().nonnegative().optional(),
+      scores: z.array(z.number().min(0).max(1)).optional(),
+      off: z.array(z.number().int().nonnegative()).optional(),
+    }),
+    z.object({
+      type: z.literal("faces"),
+      id,
+      options: z.array(z.object({ label: z.string(), score: z.number().min(0).max(1) })).min(2).max(7),
+      selected: z.number().int().nonnegative().optional(),
+    }),
+    z.object({ type: z.literal("tags"), id, options: z.array(z.string()).min(1), picked: z.array(z.string()).optional() }),
+    z.object({
+      type: z.literal("list"),
+      id,
+      items: z.array(z.object({ title: z.string(), text: z.string().optional(), meta: z.string().optional(), icon: Icon.optional() })),
+      empty: z.string().optional(),
+      undo: z.string().optional(),
+    }),
+    z.object({
+      type: z.literal("sets"),
+      id,
+      exercises: z.array(z.object({ name: z.string(), weight: z.number().min(0), reps: z.number().int().nonnegative(), last: z.string().optional() })).min(1),
+      unit: z.string().optional(),
+      selected: z.number().int().nonnegative().optional(),
+      weight: z.number().min(0).optional(),
+      reps: z.number().int().nonnegative().optional(),
+      log: z.string().optional(),
     }),
     z.object({ type: z.literal("card"), id, title: z.string().optional(), app: App.optional(), children: z.array(Piece) }),
     z.object({ type: z.literal("group"), id, layout: z.enum(["column", "row"]).optional(), children: z.array(Piece) }),

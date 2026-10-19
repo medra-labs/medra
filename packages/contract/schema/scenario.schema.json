@@ -57,7 +57,13 @@
         "hand-fist",
         "plane",
         "graduation-cap",
-        "search"
+        "search",
+        "droplet",
+        "wind",
+        "smile",
+        "dumbbell",
+        "flame",
+        "glass-water"
       ]
     },
     "summary": {
@@ -465,7 +471,13 @@
                 "hand-fist",
                 "plane",
                 "graduation-cap",
-                "search"
+                "search",
+                "droplet",
+                "wind",
+                "smile",
+                "dumbbell",
+                "flame",
+                "glass-water"
               ]
             },
             "photo": {
@@ -655,7 +667,13 @@
                       "hand-fist",
                       "plane",
                       "graduation-cap",
-                      "search"
+                      "search",
+                      "droplet",
+                      "wind",
+                      "smile",
+                      "dumbbell",
+                      "flame",
+                      "glass-water"
                     ]
                   }
                 },
@@ -731,7 +749,13 @@
                 "hand-fist",
                 "plane",
                 "graduation-cap",
-                "search"
+                "search",
+                "droplet",
+                "wind",
+                "smile",
+                "dumbbell",
+                "flame",
+                "glass-water"
               ]
             },
             "title": {
@@ -1124,7 +1148,13 @@
                       "hand-fist",
                       "plane",
                       "graduation-cap",
-                      "search"
+                      "search",
+                      "droplet",
+                      "wind",
+                      "smile",
+                      "dumbbell",
+                      "flame",
+                      "glass-water"
                     ]
                   },
                   "photo": {
@@ -1521,7 +1551,13 @@
                 "hand-fist",
                 "plane",
                 "graduation-cap",
-                "search"
+                "search",
+                "droplet",
+                "wind",
+                "smile",
+                "dumbbell",
+                "flame",
+                "glass-water"
               ]
             },
             "back": {
@@ -1593,7 +1629,13 @@
                       "hand-fist",
                       "plane",
                       "graduation-cap",
-                      "search"
+                      "search",
+                      "droplet",
+                      "wind",
+                      "smile",
+                      "dumbbell",
+                      "flame",
+                      "glass-water"
                     ]
                   },
                   "text": {
@@ -1659,7 +1701,13 @@
                       "hand-fist",
                       "plane",
                       "graduation-cap",
-                      "search"
+                      "search",
+                      "droplet",
+                      "wind",
+                      "smile",
+                      "dumbbell",
+                      "flame",
+                      "glass-water"
                     ]
                   },
                   "label": {
@@ -2035,7 +2083,13 @@
                       "hand-fist",
                       "plane",
                       "graduation-cap",
-                      "search"
+                      "search",
+                      "droplet",
+                      "wind",
+                      "smile",
+                      "dumbbell",
+                      "flame",
+                      "glass-water"
                     ]
                   },
                   "time": {
@@ -2303,6 +2357,459 @@
             "type",
             "image",
             "pins"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "timer"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "lengths": {
+              "minItems": 1,
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "label": {
+              "type": "string"
+            },
+            "selected": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "inhale": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 60
+            },
+            "hold": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 60
+            },
+            "exhale": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 60
+            },
+            "rest": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 60
+            },
+            "bell": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "lengths"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "fill"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "value": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "label": {
+              "type": "string"
+            },
+            "sub": {
+              "type": "string"
+            },
+            "vessel": {
+              "type": "string",
+              "enum": [
+                "glass",
+                "bottle",
+                "ring"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "value",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "presets"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "options": {
+              "minItems": 1,
+              "maxItems": 6,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "label",
+                  "value"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "selected": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "type",
+            "options"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "calendar"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "values": {
+              "minItems": 28,
+              "maxItems": 31,
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "first": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            },
+            "label": {
+              "type": "string"
+            },
+            "weekdays": {
+              "minItems": 7,
+              "maxItems": 7,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "today": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "scores": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "off": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            }
+          },
+          "required": [
+            "type",
+            "values",
+            "first"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "faces"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "options": {
+              "minItems": 2,
+              "maxItems": 7,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "score": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                },
+                "required": [
+                  "label",
+                  "score"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "selected": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "type",
+            "options"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "tags"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "options": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "picked": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "options"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "list"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "meta": {
+                    "type": "string"
+                  },
+                  "icon": {
+                    "type": "string",
+                    "enum": [
+                      "cloud-rain",
+                      "calendar-clock",
+                      "moon",
+                      "bell-ring",
+                      "repeat",
+                      "layout-grid",
+                      "user-plus",
+                      "notebook-text",
+                      "eye",
+                      "sun",
+                      "map-pin",
+                      "umbrella",
+                      "footprints",
+                      "clock",
+                      "check",
+                      "plug",
+                      "watch",
+                      "sliders",
+                      "file-text",
+                      "monitor",
+                      "lock",
+                      "pause",
+                      "play",
+                      "x",
+                      "user-minus",
+                      "undo",
+                      "smartphone",
+                      "bot",
+                      "zap",
+                      "cpu",
+                      "message-circle",
+                      "circle-help",
+                      "users",
+                      "compass",
+                      "arrow-up",
+                      "sparkles",
+                      "mic",
+                      "image",
+                      "git-branch",
+                      "list-filter",
+                      "arrow-left",
+                      "hand-fist",
+                      "plane",
+                      "graduation-cap",
+                      "search",
+                      "droplet",
+                      "wind",
+                      "smile",
+                      "dumbbell",
+                      "flame",
+                      "glass-water"
+                    ]
+                  }
+                },
+                "required": [
+                  "title"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "empty": {
+              "type": "string"
+            },
+            "undo": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "items"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "sets"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "exercises": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "weight": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "reps": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "last": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "weight",
+                  "reps"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "unit": {
+              "type": "string"
+            },
+            "selected": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "weight": {
+              "type": "number",
+              "minimum": 0
+            },
+            "reps": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "log": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "exercises"
           ],
           "additionalProperties": false
         },

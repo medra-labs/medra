@@ -1,0 +1,35 @@
+{
+  "type": "page",
+  "title": "Pieces the apps are made of",
+  "blocks": [
+    { "type": "fill", "id": "glass", "value": 0.62, "label": "1.250 ml", "sub": "de 2.000 ml", "vessel": "glass" },
+    { "type": "fill", "value": 1, "label": "Hecho", "vessel": "ring" },
+    { "type": "presets", "id": "add", "options": [{ "label": "250 ml", "value": 250 }, { "label": "330 ml", "value": 330 }, { "label": "500 ml", "value": 500 }], "selected": 0 },
+    { "type": "timer", "id": "sit", "lengths": [60, 300, 600], "label": "Meditar", "selected": 1, "inhale": 4, "hold": 0, "exhale": 6, "rest": 0, "bell": true },
+    { "type": "timer", "lengths": [1500] },
+    {
+      "type": "calendar",
+      "label": "Octubre",
+      "first": 2,
+      "weekdays": ["L", "M", "X", "J", "V", "S", "D"],
+      "today": 18,
+      "values": [1, 1, 0, 1, 1, 1, 0.5, 0, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "scores": [0.75, 1, 0, 0.5, 0.75, 1, 0.25, 0, 0, 0.5, 0.75, 1, 1, 0.75, 0.5, 0, 1, 0.75, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "off": [3, 4, 10, 11]
+    },
+    { "type": "faces", "id": "mood", "options": [{ "label": "Fatal", "score": 0 }, { "label": "Mal", "score": 0.25 }, { "label": "Normal", "score": 0.5 }, { "label": "Bien", "score": 0.75 }, { "label": "Genial", "score": 1 }], "selected": 3 },
+    { "type": "tags", "id": "acts", "options": ["Trabajo", "Deporte", "Amigos", "Leer"], "picked": ["Deporte"] },
+    { "type": "list", "id": "today", "items": [{ "title": "330 ml", "meta": "11:20", "icon": "glass-water" }, { "title": "250 ml", "meta": "09:05" }], "empty": "Nada hoy", "undo": "Deshacer" },
+    { "type": "list", "items": [], "empty": "Nada hoy" },
+    {
+      "type": "sets",
+      "id": "log",
+      "exercises": [{ "name": "Sentadilla", "weight": 60, "reps": 8, "last": "60 kg × 8, ayer" }, { "name": "Press banca", "weight": 40, "reps": 10 }],
+      "unit": "kg",
+      "selected": 0,
+      "weight": 62.5,
+      "reps": 8,
+      "log": "Anotar serie"
+    }
+  ]
+}

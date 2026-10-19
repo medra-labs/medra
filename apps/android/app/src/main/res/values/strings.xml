@@ -124,4 +124,25 @@
     <string name="app_refresh_wait">Wait %1$d s</string>
     <string name="app_refresh_failed">Not updated</string>
     <string name="app_refresh_unreachable">No connection</string>
+    <string name="piece_add">Add %1$s</string>
+    <string name="breathe_in">Breathe in</string>
+    <string name="breathe_hold">Hold</string>
+    <string name="breathe_out">Breathe out</string>
+    <string name="breathe_rest">Rest</string>
+    <string name="timer_start">Start</string>
+    <string name="timer_pause">Pause</string>
+    <string name="timer_resume">Resume</string>
+    <string name="timer_reset">Reset</string>
+    <string name="timer_done">Done</string>
+    <string name="unit_minute_short">min</string>
+    <string name="unit_second_short">s</string>
+    <string name="unit_hour_short">h</string>
+    <string name="list_more">%1$d more</string>
+    <string name="list_fewer">Fewer</string>
+    <string name="sets_last">Last time: %1$s</string>
+    <string name="sets_weight">Weight</string>
+    <string name="sets_reps">Reps</string>
+    <string name="sets_log">Log set</string>
+    <string name="step_less">Less %1$s</string>
+    <string name="step_more">More %1$s</string>
 </resources>

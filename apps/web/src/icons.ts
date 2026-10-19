@@ -1,12 +1,19 @@
 import {
   BellRing, CalendarClock, Check, Clock, CloudRain, Eye, Footprints, LayoutGrid, MapPin, Moon, NotebookText, Plug, Repeat, Sun, Umbrella, SlidersHorizontal, UserPlus, Watch,
   GitBranch, Image, ListFilter, Mic, ArrowLeft, ArrowUp, GraduationCap, HandFist, Plane, Search, Sparkles, Bot, CircleHelp, Compass, Cpu, MessageCircle, Users, Zap, FileText, Lock, Monitor, Pause, Play, X, UserMinus, Undo2, Smartphone,
+  Droplet, Wind, Smile, Dumbbell, Flame, GlassWater,
 } from "@lucide/vue";
 import type { Component } from "vue";
 import type { Icon } from "@medra/contract";
 
 export const icons: Record<Icon, Component> = {
   "cloud-rain": CloudRain,
+  droplet: Droplet,
+  wind: Wind,
+  smile: Smile,
+  dumbbell: Dumbbell,
+  flame: Flame,
+  "glass-water": GlassWater,
   "calendar-clock": CalendarClock,
   moon: Moon,
   "bell-ring": BellRing,
