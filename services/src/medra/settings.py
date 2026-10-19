@@ -129,9 +129,8 @@ class PromptTexts(Strict):
     )
     wake: str = (
         "{prompt}\n\n"
-        "(This turn is your routine \"{name}\", woken {why} at {time}. Nobody wrote this message: the person is not in this "
-        "conversation now. What you answer is shown on their home as a short card, so lead with what you did or found. A tool that "
-        "needs their permission waits until they answer.)"
+        "(This is your routine \"{name}\", woken {why} at {time}; the person is not here now. They will see your answer later as a short "
+        "card on their home, so start with what you did or found. Anything that needs their permission waits for them.)"
     )
     wake_by_time: str = "on its schedule, for {slot}"
     wake_by_hand: str = "by hand"
@@ -167,10 +166,9 @@ class PromptTexts(Strict):
         "only if the words around the screen must change, and then in one short sentence."
     )
     proactive_day: str = (
-        "Nobody has asked you anything. Prepare the card the person sees when their day starts, for {date}. "
-        "Read their notes and, if the plan depends on it, the weather. Say what matters today in a few plain lines: "
-        "what is due or open, and what the weather changes. If the notes say nothing about today, say that and stop. "
-        "Do not invent plans, and do not offer to do anything: you can only read, and this card is a single screen."
+        "Nobody has asked you anything: this is the card the person sees when their day starts, for {date}. Look at their notes, "
+        "and at the weather when it changes something, and tell them in a few lines what matters today. When nothing does, a short "
+        "line saying so is a good card. Keep to what you found: you can only read here, and the card is all they will see."
     )
     live_app: str = (
         "Nobody is waiting on this turn. You keep a small app on the person's phone up to date, and this is one refresh of it. "

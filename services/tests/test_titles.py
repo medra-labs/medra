@@ -166,7 +166,7 @@ def test_the_titler_is_told_the_language_and_the_word_limit(tmp_path):
         conversation = client.post("/runs", json={"message": "track water"}).json()["conversation"]
         titled(client, conversation)
     system = provider.titled[0][0]["content"]
-    assert "2 to 3 words" in system and "Write the title in Spanish." in system
+    assert "at most 3 words" in system and "Write the title in Spanish." in system
     assert provider.titled[0][1] == {"role": "user", "content": "track water"}
 
 
