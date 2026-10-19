@@ -14,6 +14,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import coil3.SingletonImageLoader
+import dev.medra.app.data.Connection
+import dev.medra.app.data.Updater
 import dev.medra.app.theme.MedraTheme
 import dev.medra.app.ui.render.LocalPictureFinder
 import dev.medra.app.ui.render.pictureLoader
@@ -45,6 +47,15 @@ class MainActivity : ComponentActivity() {
     // The widgets on Medra's own home are drawn while Medra is in front, and the background refresh follows how many widgets there are.
     MedraWidgetHost.start(this)
     WidgetRefresh.reconsider(applicationContext)
+    // Coming to the front asks the server for a newer build once it is due, and probes the server again.
+    Updater.shared()?.checkIfDue()
+    Connection.shared().recheck()
+  }
+
+  override fun onResume() {
+    super.onResume()
+    // Back from the setting that lets Medra install apps: the update goes on if it was allowed.
+    Updater.shared()?.permissionMaybeGiven()
   }
 
   override fun onStop() {

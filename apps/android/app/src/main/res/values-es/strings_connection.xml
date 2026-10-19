@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reach_no_network">Sin conexión a internet</string>
+    <string name="reach_no_vpn">Tailscale está apagado, y tu Medra está en tu red de Tailscale</string>
+    <string name="reach_no_answer">Tu Medra no responde</string>
+    <string name="reach_refused">Tu Medra ya no deja entrar a este móvil</string>
+    <string name="reach_open_tailscale">Abrir Tailscale</string>
+    <string name="reach_network_settings">Ajustes de red</string>
+    <string name="reach_connect_again">Vuelve a conectar</string>
+    <string name="reach_checking">Probando…</string>
+
+    <string name="update_ready">Hay una versión nueva</string>
+    <string name="update_action">Actualizar</string>
+    <string name="update_downloading">Descargando la versión nueva…</string>
+    <string name="update_needs_permission">Permite que Medra instale apps y vuelve</string>
+    <string name="update_allow">Permitir</string>
+    <string name="update_installing">Abriendo el instalador…</string>
+    <string name="update_mismatch">La descarga no coincide. Prueba otra vez</string>
+    <string name="update_failed">La actualización no terminó</string>
+
+    <string name="pair_title">Conecta con tu Medra</string>
+    <string name="pair_intro">Medra funciona con tu propio servidor. En él, ejecuta python -m medra.pair: escanea el código que muestra, o escribe aquí su dirección y su código.</string>
+    <string name="pair_scan">Escanear el código</string>
+    <string name="pair_address">Dirección</string>
+    <string name="pair_code">Código</string>
+    <string name="pair_connect">Conectar</string>
+    <string name="pair_connecting">Conectando…</string>
+    <string name="pair_bad_address">Esa dirección no le sirve a Medra</string>
+    <string name="pair_wrong_code">El servidor no aceptó ese código. Vale una vez, durante unos minutos</string>
+    <string name="pair_no_answer">No responde nada en esa dirección</string>
+    <string name="pair_done">Conectado</string>
+    <string name="pair_connected_to">Conectado a %1$s</string>
+    <string name="pair_dev_address">Usando el servidor de desarrollo en %1$s</string>
+    <string name="pair_forget">Desconectar</string>
+    <string name="pair_forget_confirm">¿Desconectar?</string>
+    <string name="pair_scan_failed">El escáner de la cámara no está disponible. Escribe la dirección y el código</string>
+    <string name="pair_link">Tu Medra</string>
+</resources>

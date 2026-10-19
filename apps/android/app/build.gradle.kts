@@ -6,6 +6,15 @@ plugins {
   alias(libs.plugins.kotlin.serialization)
 }
 
+// The version comes from git, so every build of a newer commit installs over the last one and the phone can tell it is
+// newer: versionCode is the commit count, versionName the commit's date and short hash. -PmedraVersionCode and
+// -PmedraVersionName override them (for a test build that must look newer).
+fun git(vararg args: String): Provider<String> =
+    providers.exec { commandLine("git", *args); isIgnoreExitValue = true }.standardOutput.asText.map { it.trim() }
+val medraVersionCode = providers.gradleProperty("medraVersionCode").orElse(git("rev-list", "--count", "HEAD")).map { it.toIntOrNull() ?: 1 }.get()
+val medraVersionName = providers.gradleProperty("medraVersionName")
+    .orElse(git("log", "-1", "--format=%cd-%h", "--date=format:%Y.%m.%d")).map { it.ifBlank { "dev" } }.get()
+
 android {
     namespace = "dev.medra.app"
     compileSdk = 36
@@ -13,14 +22,21 @@ android {
         applicationId = "dev.medra.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = medraVersionCode
+        versionName = medraVersionName
+        buildConfigField("String", "MEDRA_BACKEND", "\"\"")
     }
 
     buildTypes {
         // Parallel work on one emulator: -PmedraSuffix=.a installs next to the other copies instead of over them.
         debug {
             providers.gradleProperty("medraSuffix").orNull?.let { applicationIdSuffix = it }
+            // A debug build may start from a server address before any pairing: -PmedraBackend=http://10.0.2.2:8010.
+            // Without it the emulator uses the development backend on the computer and a real phone has none.
+            buildConfigField("String", "MEDRA_BACKEND", "\"${providers.gradleProperty("medraBackend").getOrElse("")}\"")
+            // Every debug build is signed with the same key, so an update installs over the last one: the computer's
+            // ~/.android/debug.keystore unless -PmedraDebugKeystore names another (with the usual debug passwords).
+            providers.gradleProperty("medraDebugKeystore").orNull?.let { signingConfigs.getByName("debug").storeFile = file(it) }
         }
         release {
             isMinifyEnabled = false
@@ -34,7 +50,7 @@ android {
     buildFeatures {
       compose = true
       aidl = false
-      buildConfig = false
+      buildConfig = true
       shaders = false
     }
 
@@ -135,6 +151,9 @@ dependencies {
   // Home screen widgets, drawn by Glance, and the periodic refresh that keeps their snapshot fresh
   implementation(libs.androidx.glance.appwidget)
   implementation(libs.androidx.work.runtime.ktx)
+
+  // Scanning the pairing QR: Google's code scanner draws its own camera screen, so Medra needs no camera permission
+  implementation(libs.play.services.code.scanner)
 
   // Navigation
   implementation(libs.androidx.navigation3.ui)

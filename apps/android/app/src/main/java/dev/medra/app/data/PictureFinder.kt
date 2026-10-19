@@ -1,14 +1,9 @@
 package dev.medra.app.data
 
-import dev.medra.app.settings.AssistantSettings
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -22,27 +17,12 @@ sealed interface Lookup {
 }
 
 /** Asks the assistant's backend for the picture a screen named with `find` (services/README.md). */
-class PictureLookupClient(private val settings: AssistantSettings = AssistantSettings()) {
-  suspend fun lookup(query: String, ratio: String?): Lookup =
-    withContext(Dispatchers.IO) {
-      try {
-        val url = "${settings.baseUrl()}/image?q=${URLEncoder.encode(query, "UTF-8")}" + (ratio?.let { "&ratio=${URLEncoder.encode(it, "UTF-8")}" } ?: "")
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-          connectTimeout = 10_000
-          readTimeout = 20_000
-        }
-        try {
-          val code = connection.responseCode
-          parse(code, if (code in 200..299) connection.inputStream.bufferedReader().use { it.readText() } else "")
-        } finally {
-          connection.disconnect()
-        }
-      } catch (e: CancellationException) {
-        throw e
-      } catch (e: Exception) {
-        Lookup.Failed
-      }
-    }
+class PictureLookupClient(private val connection: Connection = Connection.shared()) {
+  suspend fun lookup(query: String, ratio: String?): Lookup {
+    val path = "/image?q=${URLEncoder.encode(query, "UTF-8")}" + (ratio?.let { "&ratio=${URLEncoder.encode(it, "UTF-8")}" } ?: "")
+    val reply = connection.request("GET", path, readTimeoutMillis = 20_000) ?: return Lookup.Failed
+    return parse(reply.code, if (reply.code in 200..299) reply.body else "")
+  }
 
   companion object {
     /** 200 with a link is found, 404 is a miss, and anything else (a limit, a failing search, a bad body) is a failure. */

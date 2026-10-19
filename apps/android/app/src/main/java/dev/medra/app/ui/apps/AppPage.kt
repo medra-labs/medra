@@ -41,7 +41,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
+import dev.medra.app.data.Connection
 import dev.medra.app.data.MedraApp
+import dev.medra.app.data.Reach
 import dev.medra.app.data.RefreshOutcome
 import dev.medra.app.ui.actions.ActionButtonFace
 import dev.medra.app.ui.actions.ActionLabels
@@ -87,6 +89,7 @@ fun MedraAppPage(id: String, reveal: () -> Float, onClose: () -> Unit, onHome: B
   val look = LocalAppsSettings.current
   val viewModel: AppViewModel = viewModel(key = "app-$id") { AppViewModel(context.applicationContext, id, look) }
   val state by viewModel.state.collectAsStateWithLifecycle()
+  val reach by remember { Connection.shared().state }.collectAsStateWithLifecycle()
   val motion = LocalMotion.current
   val scroll = rememberScrollState()
   val detail = state.detail
@@ -162,7 +165,8 @@ fun MedraAppPage(id: String, reveal: () -> Float, onClose: () -> Unit, onHome: B
             ProvideLive(state.screen?.live) { ProvideTap(viewModel::tap) { ScreenIn(piece, animate = true, stagger = stagger) } }
           }
         }
-        state.unreachable -> EmptyState(stringResource(R.string.app_unreachable), Modifier.pressTone { viewModel.load() }, icon = "cloud-off", description = stringResource(R.string.agents_unreachable_hint))
+        // Without a connection the line at the top says so and the page is read again by itself; this is a server that failed.
+        state.unreachable -> if (reach !is Reach.Unreachable) EmptyState(stringResource(R.string.app_unreachable), Modifier.pressTone { viewModel.load() }, icon = "cloud-off", description = stringResource(R.string.agents_unreachable_hint))
         else -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
           AppSkeleton()
           // A first live screen is made before it can be shown; a read that is quick says nothing.

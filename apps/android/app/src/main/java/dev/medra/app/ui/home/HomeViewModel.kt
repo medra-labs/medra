@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -34,6 +35,8 @@ class HomeViewModel(
   private val minis: (suspend () -> List<MedraApp>?)? = null,
   /** The widgets the home hosts: which ids the system still knows, and giving one back when it leaves the home. */
   private val widgets: HostedWidgets = NoHostedWidgets,
+  /** Fires when the server can be reached again: the Medra apps are read again then. */
+  private val recovered: Flow<Unit> = emptyFlow(),
 ) : ViewModel() {
   private val scope: CoroutineScope get() = ownScope ?: viewModelScope
 
@@ -60,6 +63,7 @@ class HomeViewModel(
   init {
     refresh()
     scope.launch { apps.changes().collect { refresh() } }
+    scope.launch { recovered.collect { refreshMinis() } }
   }
 
   /** Reads what is installed again and puts the layout in line with it. */

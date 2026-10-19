@@ -1,0 +1,311 @@
+package dev.medra.app.data
+
+import dev.medra.app.settings.ConnectionSettings
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URL
+import kotlin.math.min
+import kotlin.math.pow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** Why the server cannot be reached now. */
+enum class Reason {
+  /** The phone has no network at all. */
+  NoNetwork,
+  /** The server's address is a private one (a tailnet) and no VPN is on. */
+  NoVpn,
+  /** There is a network, and the server does not answer. */
+  NoAnswer,
+  /** The server answers and no longer lets this device in: it has to pair again. */
+  Refused,
+}
+
+/** Whether the app can talk to the person's server. */
+sealed interface Reach {
+  /** The first probe has not answered yet. Nothing is said about it. */
+  data object Checking : Reach
+  /** The app has no server yet: it has to pair. */
+  data object NotPaired : Reach
+  data object Reachable : Reach
+  data class Unreachable(val reason: Reason) : Reach
+}
+
+/** What the phone's network looks like now. */
+data class NetworkView(val online: Boolean, val vpn: Boolean)
+
+/** The person's server and this device's token for it. */
+data class Server(val url: String, val token: String?)
+
+/**
+ * Where the server and the token come from. Today pairing fills it (kept encrypted on the phone); a sign-in could fill it
+ * the same way later, and nothing else in the app would change.
+ */
+interface Credentials {
+  fun server(): Server?
+  fun save(server: Server?)
+}
+
+class MemoryCredentials(private var current: Server? = null) : Credentials {
+  override fun server(): Server? = current
+  override fun save(server: Server?) { current = server }
+}
+
+/** What a probe of the server came to. */
+enum class Probe { Answered, Refused, Failed }
+
+/** A response: its status, its body as text, and its `Retry-After` in seconds when it has one. */
+data class Reply(val code: Int, val body: String, val retryAfter: Int? = null)
+
+/** How long to wait before the next try after [attempt] tries failed in a row. */
+fun backoffMillis(attempt: Int, settings: ConnectionSettings): Long {
+  val wait = settings.firstRetryMillis * settings.retryFactor.pow(attempt.coerceAtLeast(0).coerceAtMost(30))
+  return min(wait, settings.maxRetryMillis.toDouble()).toLong()
+}
+
+/** Why a server that did not answer could not be reached, from what the network looks like. */
+fun reasonFor(network: NetworkView, privateAddress: Boolean): Reason =
+  when {
+    !network.online -> Reason.NoNetwork
+    privateAddress && !network.vpn -> Reason.NoVpn
+    else -> Reason.NoAnswer
+  }
+
+/** Whether [url] only works inside a private network: a host with one of the suffixes, or an IPv4 address in one of the ranges. */
+fun isPrivateAddress(url: String, settings: ConnectionSettings): Boolean {
+  val host = runCatching { URI(url.trim()).host }.getOrNull()?.lowercase()?.trimEnd('.') ?: return false
+  if (settings.privateHostSuffixes.any { host.endsWith(it.lowercase()) }) return true
+  val ip = ipv4(host) ?: return false
+  return settings.privateRanges.any { range ->
+    val (base, bits) = range.split('/').let { it[0] to (it.getOrNull(1)?.toIntOrNull() ?: 32) }
+    val start = ipv4(base) ?: return@any false
+    val mask = if (bits == 0) 0L else (0xFFFFFFFFL shl (32 - bits)) and 0xFFFFFFFFL
+    (ip and mask) == (start and mask)
+  }
+}
+
+private fun ipv4(text: String): Long? {
+  val parts = text.split('.')
+  if (parts.size != 4) return null
+  return parts.fold(0L) { acc, p -> val n = p.toIntOrNull()?.takeIf { it in 0..255 } ?: return null; (acc shl 8) or n.toLong() }
+}
+
+/** The address as the person typed it, made into one the app can call: a scheme, and no slash at the end. */
+fun cleanAddress(text: String): String? {
+  val t = text.trim().trimEnd('/')
+  if (t.isEmpty() || t.any { it.isWhitespace() }) return null
+  val withScheme = if (t.startsWith("http://") || t.startsWith("https://")) t else "https://$t"
+  return withScheme.takeIf { runCatching { URI(it).host }.getOrNull()?.isNotBlank() == true }
+}
+
+/**
+ * The one way the app reaches the person's server. Every client asks it for the address and the token, and tells it
+ * how each call went. It keeps [state]: it probes the server, says why it cannot be reached (no network, no VPN for a
+ * private address, no answer, a token that is refused), probes again when the network changes and, while the server
+ * cannot be reached, with a growing wait. When it turns reachable again, [recovered] fires and screens read again what
+ * they need. While nobody watches [state], it does not probe on its own.
+ */
+class Connection(
+  val settings: ConnectionSettings,
+  private val credentials: Credentials,
+  private val network: () -> NetworkView,
+  private val scope: CoroutineScope,
+  private val probe: suspend (Server, ConnectionSettings) -> Probe = ::httpProbe,
+) {
+  private val _state = MutableStateFlow<Reach>(Reach.Checking)
+  val state: StateFlow<Reach> = _state.asStateFlow()
+
+  private val _recovered = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+  /** Fires each time the server can be reached again after it could not. */
+  val recovered: SharedFlow<Unit> = _recovered
+
+  private val kicks = Channel<Unit>(Channel.CONFLATED)
+  private var attempt = 0
+  private var loop: Job? = null
+
+  /** The server the app talks to now: the paired one or, in a debug build, the built-in address. */
+  fun server(): Server? = credentials.server() ?: settings.defaultAddress?.let { Server(it.trimEnd('/'), null) }
+
+  /** Whether the app has paired, as opposed to using the built-in development address. */
+  fun paired(): Boolean = credentials.server() != null
+
+  fun start() {
+    if (loop?.isActive == true) return
+    loop = scope.launch { run() }
+  }
+
+  private suspend fun run() {
+    while (true) {
+      val reach = check()
+      if (reach is Reach.Unreachable && reach.reason != Reason.Refused) {
+        val wait = backoffMillis(attempt++, settings)
+        val kicked = withTimeoutOrNull(wait) { kicks.receive() } != null
+        // Nobody is looking: the next probe waits for someone to look, or for a kick.
+        if (!kicked && _state.subscriptionCount.value == 0) merge(kicks.receiveAsFlow(), _state.subscriptionCount.filter { it > 0 }.map { }).first()
+      } else {
+        attempt = 0
+        kicks.receive()
+      }
+    }
+  }
+
+  /** Probes now and says what came of it. */
+  suspend fun check(): Reach {
+    val server = server() ?: return Reach.NotPaired.also { publish(it) }
+    val reach = when (probe(server, settings)) {
+      Probe.Answered -> Reach.Reachable
+      Probe.Refused -> Reach.Unreachable(Reason.Refused)
+      Probe.Failed -> Reach.Unreachable(reasonFor(network(), isPrivateAddress(server.url, settings)))
+    }
+    publish(reach)
+    return reach
+  }
+
+  private fun publish(reach: Reach) {
+    val before = _state.value
+    _state.value = reach
+    if (reach == Reach.Reachable && before != Reach.Reachable && before != Reach.Checking) _recovered.tryEmit(Unit)
+  }
+
+  /** Probe again now: the person asked, or something suggests the state changed. */
+  fun recheck() { kicks.trySend(Unit) }
+
+  /** The network changed: the wait starts over and the server is probed at once. */
+  fun networkChanged() {
+    attempt = 0
+    recheck()
+  }
+
+  /** A call got an answer: the server is there. */
+  fun answered() { if (_state.value !is Reach.Reachable && _state.value != Reach.NotPaired) publish(Reach.Reachable) }
+
+  /** A call could not reach the server. */
+  fun failed() = recheck()
+
+  /** The server refused this device's token. */
+  fun refused() = publish(Reach.Unreachable(Reason.Refused))
+
+  /** Pairing worked: from now on the app talks to [server] with its token. */
+  fun pair(server: Server) {
+    credentials.save(server)
+    networkChanged()
+  }
+
+  /** Forgets the server and the token. */
+  fun unpair() {
+    credentials.save(null)
+    networkChanged()
+  }
+
+  /** Opens a call to [path] on the server, with the token. Null when there is no server. The caller reports how it went. */
+  fun open(path: String, method: String = "GET", readTimeoutMillis: Int = 10_000, connectTimeoutMillis: Int = settings.connectTimeoutMillis): HttpURLConnection? {
+    val server = server() ?: return null
+    return (URL("${server.url}$path").openConnection() as HttpURLConnection).apply {
+      requestMethod = method
+      connectTimeout = connectTimeoutMillis
+      readTimeout = readTimeoutMillis
+      server.token?.let { setRequestProperty("authorization", "Bearer $it") }
+    }
+  }
+
+  /** Reads the status of an opened call and tells the connection: any answer is the server, 401 is a refused token. */
+  fun status(connection: HttpURLConnection): Int = connection.responseCode.also { if (it == 401) refused() else answered() }
+
+  /**
+   * One call with a JSON body or none. Null when the server could not be reached (and the connection knows why); any
+   * answer, even an error, is a [Reply].
+   */
+  suspend fun request(method: String, path: String, body: String? = null, readTimeoutMillis: Int = 10_000, connectTimeoutMillis: Int = settings.connectTimeoutMillis): Reply? =
+    withContext(Dispatchers.IO) {
+      val connection = open(path, method, readTimeoutMillis, connectTimeoutMillis) ?: return@withContext null
+      try {
+        if (body != null) {
+          connection.doOutput = true
+          connection.setRequestProperty("content-type", "application/json")
+          connection.outputStream.use { it.write(body.toByteArray()) }
+        }
+        val code = status(connection)
+        val text = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+        Reply(code, text, connection.getHeaderField("Retry-After")?.trim()?.toIntOrNull())
+      } catch (e: Exception) {
+        if (e is CancellationException) throw e
+        if (e is IOException) failed()
+        null
+      } finally {
+        connection.disconnect()
+      }
+    }
+
+  /** Saves what [path] answers into [into]. False when it could not, and nothing is left behind. */
+  suspend fun download(path: String, into: File, readTimeoutMillis: Int, progress: (Long) -> Unit = {}): Boolean =
+    withContext(Dispatchers.IO) {
+      val connection = open(path, readTimeoutMillis = readTimeoutMillis) ?: return@withContext false
+      try {
+        if (status(connection) != 200) return@withContext false
+        into.parentFile?.mkdirs()
+        var read = 0L
+        connection.inputStream.use { input ->
+          into.outputStream().use { output ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+              val n = input.read(buffer)
+              if (n < 0) break
+              output.write(buffer, 0, n)
+              read += n
+              progress(read)
+            }
+          }
+        }
+        true
+      } catch (e: Exception) {
+        into.delete()
+        if (e is CancellationException) throw e
+        if (e is IOException) failed()
+        false
+      } finally {
+        connection.disconnect()
+      }
+    }
+
+  companion object {
+    @Volatile private var shared: Connection? = null
+
+    /** The app's one connection, made when the app starts (MedraApplication). */
+    fun shared(): Connection = shared ?: error("The connection is made when the app starts")
+
+    fun install(connection: Connection) {
+      shared = connection
+    }
+  }
+}
+
+/** Asks the server for [ConnectionSettings.probePath]: any status is an answer, 401 is a refused token. */
+suspend fun httpProbe(server: Server, settings: ConnectionSettings): Probe =
+  withContext(Dispatchers.IO) {
+    runCatching {
+      (URL("${server.url}${settings.probePath}").openConnection() as HttpURLConnection).run {
+        connectTimeout = settings.probeTimeoutMillis
+        readTimeout = settings.probeTimeoutMillis
+        server.token?.let { setRequestProperty("authorization", "Bearer $it") }
+        try { if (responseCode == 401) Probe.Refused else Probe.Answered } finally { disconnect() }
+      }
+    }.getOrDefault(Probe.Failed)
+  }

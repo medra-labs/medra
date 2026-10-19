@@ -1,15 +1,12 @@
 package dev.medra.app.data
 
 import dev.medra.app.settings.AssistantSettings
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -43,7 +40,7 @@ sealed interface AssistantEvent {
 data class Turn(val role: String, val content: String)
 
 /** Asks the backend and gives back its server-sent events as they arrive. */
-class AssistantClient(private val settings: AssistantSettings = AssistantSettings()) {
+class AssistantClient(private val connection: Connection = Connection.shared(), private val settings: AssistantSettings = AssistantSettings()) {
   /** [edit] says the person acted on a screen, and the assistant should answer with a patch of it. */
   fun chat(message: String, history: List<Turn>, edit: Boolean = false, agent: String = settings.agent): Flow<AssistantEvent> =
     flow {
@@ -57,54 +54,38 @@ class AssistantClient(private val settings: AssistantSettings = AssistantSetting
           "history" to JsonArray(history.map { JsonObject(mapOf("role" to JsonPrimitive(it.role), "content" to JsonPrimitive(it.content))) }),
         ),
       ).toString()
-      val connection = (URL("${settings.baseUrl()}/chat").openConnection() as HttpURLConnection).apply {
-        requestMethod = "POST"
-        doOutput = true
-        setRequestProperty("content-type", "application/json")
-        setRequestProperty("accept", "text/event-stream")
-        connectTimeout = 10_000
-        readTimeout = 120_000
+      val call = connection.open("/chat", "POST", readTimeoutMillis = settings.chatReadTimeoutMillis)
+      if (call == null) {
+        emit(AssistantEvent.Failed(null))
+        return@flow
       }
+      call.doOutput = true
+      call.setRequestProperty("content-type", "application/json")
+      call.setRequestProperty("accept", "text/event-stream")
       try {
-        connection.outputStream.use { it.write(body.toByteArray()) }
+        call.outputStream.use { it.write(body.toByteArray()) }
         // Stopping the answer closes the connection, which ends the read that waits for the next line.
-        currentCoroutineContext()[Job]?.invokeOnCompletion { connection.disconnect() }
-        val code = connection.responseCode
+        currentCoroutineContext()[Job]?.invokeOnCompletion { call.disconnect() }
+        val code = connection.status(call)
         if (code != 200) {
           emit(if (code == 409 || code == 404) AssistantEvent.Unavailable(paused = code == 409) else AssistantEvent.Failed(null))
           return@flow
         }
-        connection.inputStream.bufferedReader().useLines { lines ->
+        call.inputStream.bufferedReader().useLines { lines ->
           for (line in lines) event(line)?.let { emit(it) }
         }
       } catch (e: java.io.IOException) {
+        connection.failed()
         emit(AssistantEvent.Failed(null))
       } finally {
-        connection.disconnect()
+        call.disconnect()
       }
     }.flowOn(Dispatchers.IO)
 
   /** The person's answer to an [AssistantEvent.Ask]. */
   suspend fun answer(id: String, allow: Boolean) {
-    withContext(Dispatchers.IO) {
-      try {
-        val connection = (URL("${settings.baseUrl()}/approve").openConnection() as HttpURLConnection).apply {
-          requestMethod = "POST"
-          doOutput = true
-          setRequestProperty("content-type", "application/json")
-          connectTimeout = 10_000
-          readTimeout = 10_000
-        }
-        try {
-          connection.outputStream.use { it.write(JsonObject(mapOf("id" to JsonPrimitive(id), "allow" to JsonPrimitive(allow))).toString().toByteArray()) }
-          connection.responseCode
-        } finally {
-          connection.disconnect()
-        }
-      } catch (e: java.io.IOException) {
-        // The turn waiting for the answer times out and counts it as a no.
-      }
-    }
+    // When it does not arrive, the turn waiting for the answer times out and counts it as a no.
+    connection.request("POST", "/approve", JsonObject(mapOf("id" to JsonPrimitive(id), "allow" to JsonPrimitive(allow))).toString())
   }
 
   companion object {

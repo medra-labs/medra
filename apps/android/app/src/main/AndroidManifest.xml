@@ -5,6 +5,9 @@
     <!-- Lets Medra ask the system to uninstall an app (the system still asks the person). Without it, from Android 9 on,
          the uninstaller closes at once and nothing happens. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Lets Medra hand a newer build of itself, downloaded from the person's server, to the system installer. The first
+         time, Android asks the person to allow installs from Medra. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Lets Medra see which apps can be opened, to show them on the home screen. -->
     <queries>
@@ -12,9 +15,12 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- "Open Tailscale", when the server's address is a tailnet one. -->
+        <package android:name="com.tailscale.ipn" />
     </queries>
 
     <application
+        android:name=".MedraApplication"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -37,7 +43,8 @@
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <!-- Where a widget's tap lands: medra://chat, medra://today, medra://app/<id>. They only open a page. -->
+            <!-- Where a widget's tap lands: medra://chat, medra://today, medra://app/<id>. They only open a page.
+                 medra://pair?url=...&code=... (the server's pairing QR) opens the pairing screen filled in; it never pairs on its own. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -93,6 +100,10 @@
         <!-- Hears that a widget Medra asked the launcher to pin was placed. Only Medra's own pending intent reaches it. -->
         <receiver
             android:name=".widgets.PinnedReceiver"
+            android:exported="false" />
+        <!-- Hears how the system installer did with an update. Only the session's own pending intent reaches it. -->
+        <receiver
+            android:name=".data.InstallResultReceiver"
             android:exported="false" />
     </application>
 

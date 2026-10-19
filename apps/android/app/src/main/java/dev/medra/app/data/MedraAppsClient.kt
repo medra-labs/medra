@@ -1,11 +1,6 @@
 package dev.medra.app.data
 
 import dev.medra.app.settings.AppsSettings
-import dev.medra.app.settings.AssistantSettings
-import java.net.HttpURLConnection
-import java.net.URL
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -79,8 +74,6 @@ sealed interface RefreshOutcome {
   data object Unreachable : RefreshOutcome
 }
 
-/** An answer from the backend: its status, its body and its `Retry-After`, in seconds, when it sent one. */
-data class Reply(val code: Int, val body: String, val retryAfter: Int? = null)
 
 /**
  * What an agent offers at the end of an answer: an app made from [template] with [params] already checked and complete.
@@ -112,7 +105,7 @@ sealed interface EntryOutcome {
 
 /** Reads and changes the apps the person has. Every call is null or false when the backend cannot be reached. */
 class MedraAppsClient(
-  private val settings: AssistantSettings = AssistantSettings(),
+  private val connection: Connection = Connection.shared(),
   private val options: AppsSettings = AppsSettings(),
 ) {
   suspend fun list(): List<MedraApp>? = call("GET", "/apps")?.takeIf { it.first == 200 }?.let { runCatching { apps(it.second) }.getOrNull() }
@@ -156,29 +149,7 @@ class MedraAppsClient(
     request(method, path, body, readTimeout)?.let { it.code to it.body }
 
   private suspend fun request(method: String, path: String, body: String?, readTimeout: Int): Reply? =
-    withContext(Dispatchers.IO) {
-      try {
-        val connection = (URL("${settings.baseUrl()}$path").openConnection() as HttpURLConnection).apply {
-          requestMethod = method
-          connectTimeout = options.connectTimeoutMillis
-          this.readTimeout = readTimeout
-          if (body != null) {
-            doOutput = true
-            setRequestProperty("content-type", "application/json")
-          }
-        }
-        try {
-          if (body != null) connection.outputStream.use { it.write(body.toByteArray()) }
-          val code = connection.responseCode
-          val text = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-          Reply(code, text, connection.getHeaderField("Retry-After")?.trim()?.toIntOrNull())
-        } finally {
-          connection.disconnect()
-        }
-      } catch (e: java.io.IOException) {
-        null
-      }
-    }
+    connection.request(method, path, body, readTimeout, options.connectTimeoutMillis)
 
   companion object {
     private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull

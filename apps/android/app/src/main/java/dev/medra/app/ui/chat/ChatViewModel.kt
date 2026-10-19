@@ -8,7 +8,10 @@ import dev.medra.app.data.Agent
 import dev.medra.app.data.AgentsClient
 import dev.medra.app.data.AssistantClient
 import dev.medra.app.data.AssistantEvent
+import dev.medra.app.data.Connection
 import dev.medra.app.data.Conversation
+import dev.medra.app.data.Reach
+import dev.medra.app.ui.connection.reasonText
 import dev.medra.app.data.ConversationStore
 import dev.medra.app.data.MedraApp
 import dev.medra.app.data.MedraAppsClient
@@ -75,6 +78,7 @@ class ChatViewModel(
   /** A message to send as soon as the conversation opens, and the screen it is about, which the model is shown first. */
   private val opening: String? = null,
   private val about: String? = null,
+  private val connection: Connection = Connection.shared(),
 ) : ViewModel() {
   /** What came before the first exchange: the screen the assistant made on its own, as if it had been asked for. */
   private val background: List<Turn> =
@@ -109,6 +113,8 @@ class ChatViewModel(
       // The header shows the agent of THIS conversation. If it was let go, the saved name and icon stay.
       agents.get(agentId)?.let { _agent.value = it }
     }
+    // A header read while the server was away is read again when it is back.
+    viewModelScope.launch { connection.recovered.collect { agents.get(agentId)?.let { _agent.value = it } } }
     // Opened from a card: the person's words are sent at once, without waiting for the header.
     if (conversationId == null) opening?.let { send(it) }
   }
@@ -156,7 +162,7 @@ class ChatViewModel(
               if (made.isNotEmpty()) change(index) { it.copy(made = made) }
             }
           }
-          is AssistantEvent.Failed -> change(index) { it.settled(failed = true).copy(failure = event.message ?: context.getString(R.string.no_answer), retry = true) }
+          is AssistantEvent.Failed -> { val why = event.message ?: failureWords(); change(index) { it.settled(failed = true).copy(failure = why, retry = true) } }
           is AssistantEvent.Unavailable -> change(index) { it.settled(failed = true).copy(failure = unavailable(event)) }
         }
       }
@@ -164,6 +170,16 @@ class ChatViewModel(
     }
     return true
   }
+
+  /**
+   * The words for a message that could not be sent: the same reason the line at the top gives (no network, the server
+   * not answering), found with a fresh probe; when the server is there, it simply did not answer.
+   */
+  private suspend fun failureWords(): String =
+    when (val reach = connection.check()) {
+      is Reach.Unreachable -> context.getString(reasonText(reach.reason))
+      else -> context.getString(R.string.no_answer)
+    }
 
   private fun unavailable(event: AssistantEvent.Unavailable) = context.getString(if (event.paused) R.string.agent_paused else R.string.agent_gone)
 
@@ -229,7 +245,7 @@ class ChatViewModel(
           is AssistantEvent.Done -> answer = event.text
           is AssistantEvent.Status -> change(index) { it.copy(status = event.text, asking = null, steps = stepsAfterStatus(it.steps, event.text)) }
           is AssistantEvent.Ask -> change(index) { it.copy(asking = event) }
-          is AssistantEvent.Failed -> change(index) { it.copy(failure = event.message ?: context.getString(R.string.no_answer)) }
+          is AssistantEvent.Failed -> { val why = event.message ?: failureWords(); change(index) { it.copy(failure = why) } }
           is AssistantEvent.Unavailable -> change(index) { it.copy(failure = unavailable(event)) }
           else -> Unit
         }

@@ -38,7 +38,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
+import dev.medra.app.data.Connection
 import dev.medra.app.data.MedraApp
+import dev.medra.app.data.Reach
+import dev.medra.app.ui.connection.ConnectionLine
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.medra.app.data.MedraAppsClient
 import dev.medra.app.theme.MedraTheme
 import dev.medra.app.ui.actions.StatusText
@@ -126,7 +130,10 @@ class WidgetConfigActivity : ComponentActivity() {
             var failed by remember { mutableStateOf(false) }
             var attempt by remember { mutableIntStateOf(0) }
             var saving by remember { mutableStateOf(false) }
+            val reach by remember { Connection.shared().state }.collectAsStateWithLifecycle()
             val scope = rememberCoroutineScope()
+            // The server came back: the list is read again with no tap.
+            LaunchedEffect(Unit) { Connection.shared().recovered.collect { attempt++ } }
             LaunchedEffect(attempt) {
               failed = false
               val list = client.list()
@@ -134,9 +141,10 @@ class WidgetConfigActivity : ComponentActivity() {
             }
             Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
               Text(stringResource(R.string.widget_pick_title), style = MaterialTheme.typography.titleLarge)
+              ConnectionLine(onConnectAgain = { startActivity(android.content.Intent(this@WidgetConfigActivity, dev.medra.app.MainActivity::class.java)) })
               val list = apps
               when {
-                failed -> EmptyState(stringResource(R.string.app_unreachable), Modifier.pressTone { attempt++ }, icon = "cloud-off", description = stringResource(R.string.agents_unreachable_hint))
+                failed -> if (reach !is Reach.Unreachable) EmptyState(stringResource(R.string.app_unreachable), Modifier.pressTone { attempt++ }, icon = "cloud-off", description = stringResource(R.string.agents_unreachable_hint))
                 list == null -> StatusText(stringResource(R.string.widget_pick_loading), working = true)
                 list.isEmpty() -> EmptyState(stringResource(R.string.widget_pick_none), icon = "layout-grid", description = stringResource(R.string.widget_pick_none_hint))
                 else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {

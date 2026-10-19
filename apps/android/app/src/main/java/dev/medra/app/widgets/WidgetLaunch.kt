@@ -10,6 +10,9 @@ sealed interface WidgetLaunch {
   data object Today : WidgetLaunch
 
   data class App(val id: String) : WidgetLaunch
+
+  /** The server's pairing QR, read by the phone's camera: the pairing screen opens filled in. */
+  data class Pair(val invite: dev.medra.app.data.PairInvite) : WidgetLaunch
 }
 
 /** One arrival of a link: the same link twice is two arrivals, so a second tap on the widget still opens it. */
@@ -27,6 +30,7 @@ fun parseLaunch(link: String?): WidgetLaunch? {
   return when (uri.host) {
     "chat" -> WidgetLaunch.Chat
     "today" -> WidgetLaunch.Today
+    "pair" -> dev.medra.app.data.Pairing.invite(link)?.let { WidgetLaunch.Pair(it) }
     "app" -> uri.rawPath?.trim('/')?.let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrNull() }?.takeIf(::validAppId)?.let { WidgetLaunch.App(it) }
     else -> null
   }

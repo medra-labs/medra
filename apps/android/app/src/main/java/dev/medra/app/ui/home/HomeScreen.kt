@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -146,6 +147,7 @@ fun HomeScreen(
   onScenarios: () -> Unit,
   onConversations: () -> Unit = {},
   onAgents: () -> Unit = {},
+  onServer: () -> Unit = {},
   modifier: Modifier = Modifier,
   dayCard: (@Composable (Modifier) -> Unit)? = null,
   dayCardPlace: DayCardPlace = DayCardPlace.UnderGreeting,
@@ -297,7 +299,7 @@ fun HomeScreen(
       key = { if (it == 0) "today" else "page-$it" },
     ) { page ->
       if (page == 0) {
-        TodayPage(wipe, todayScroll, onAsk, onScenarios, onConversations, onAgents, dayCard, dayCardPlace, onAskPlaced = { host.askBottom = it }, onLongPress = { actions.onSelect(null); actions.onEditing(true) })
+        TodayPage(wipe, todayScroll, onAsk, onScenarios, onConversations, onAgents, onServer, dayCard, dayCardPlace, onAskPlaced = { host.askBottom = it }, onLongPress = { actions.onSelect(null); actions.onEditing(true) })
       } else {
         AppPage(
           index = page,
@@ -387,6 +389,7 @@ private fun TodayPage(
   onScenarios: () -> Unit,
   onConversations: () -> Unit,
   onAgents: () -> Unit,
+  onServer: () -> Unit,
   dayCard: (@Composable (Modifier) -> Unit)?,
   dayCardPlace: DayCardPlace,
   onAskPlaced: (Float) -> Unit,
@@ -403,10 +406,11 @@ private fun TodayPage(
     AskTray(Modifier.sharedAskBar().askBarOrigin(26.dp).onGloballyPositioned { onAskPlaced(it.boundsInRoot().bottom) }, onClick = onAsk)
     if (dayCardPlace == DayCardPlace.UnderAsk) dayCard?.invoke(Modifier.wiped(wipe))
     // The scenarios of the contract can be walked through from here.
-    Row(Modifier.wiped(wipe), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+    FlowRow(Modifier.wiped(wipe), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
       Text(stringResource(R.string.conversations), Modifier.clickable(onClick = onConversations).padding(vertical = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
       Text(stringResource(R.string.agents_and_apps), Modifier.clickable(onClick = onAgents).padding(vertical = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
       Text(stringResource(R.string.scenarios), Modifier.clickable(onClick = onScenarios).padding(vertical = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Text(stringResource(R.string.pair_link), Modifier.clickable(onClick = onServer).padding(vertical = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
   }
 }

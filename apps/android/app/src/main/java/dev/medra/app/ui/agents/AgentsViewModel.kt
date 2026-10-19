@@ -14,6 +14,8 @@ import dev.medra.app.ui.apps.AppChanges
 import dev.medra.app.ui.apps.AppRow
 import dev.medra.app.ui.apps.appRows
 import dev.medra.app.ui.apps.rowsAfter
+import dev.medra.app.data.Connection
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -40,12 +42,15 @@ class AgentsViewModel(
   private val client: AgentsClient = AgentsClient(),
   private val apps: MedraAppsClient = MedraAppsClient(),
   private val appsSettings: AppsSettings = AppsSettings(),
+  /** Fires when the server can be reached again: the lists are read again then, with no tap. */
+  recovered: Flow<Unit> = Connection.shared().recovered,
 ) : ViewModel() {
   private val _state = MutableStateFlow(AgentsState())
   val state: StateFlow<AgentsState> = _state
 
   init {
     load()
+    viewModelScope.launch { recovered.collect { load() } }
     // An app changed in its page (an entry, paused, deleted): its row follows without reading every app again.
     viewModelScope.launch {
       AppChanges.changes.collect { change ->
@@ -65,13 +70,9 @@ class AgentsViewModel(
   }
 
   /** The apps and, for each, its page, which holds the figures its line is made of. They are read side by side. */
-  private var appsMissing = false
-
   fun loadApps() {
     viewModelScope.launch {
-      val listed = apps.list()
-      appsMissing = listed == null
-      if (listed == null) return@launch
+      val listed = apps.list() ?: return@launch
       _state.update { it.copy(apps = appRows(listed, emptyMap(), appsSettings)) }
       val details = listed.map { app -> async { apps.get(app.id) } }.awaitAll().filterNotNull().associateBy { it.app.id }
       _state.update { it.copy(apps = appRows(listed, details, appsSettings)) }
@@ -86,8 +87,6 @@ class AgentsViewModel(
     viewModelScope.launch {
       val agents = client.list() ?: return@launch
       _state.update { it.copy(agents = agents) }
-      // The apps were not read when the screen opened without a connection: read them once it answers again.
-      if (appsMissing) loadApps()
     }
   }
 

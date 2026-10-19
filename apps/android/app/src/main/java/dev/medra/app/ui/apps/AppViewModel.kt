@@ -21,6 +21,8 @@ import dev.openui.lang.Session
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import dev.medra.app.data.Connection
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -68,6 +70,7 @@ class AppViewModel(
   val id: String,
   private val settings: AppsSettings = AppsSettings(),
   private val client: MedraAppsClient = MedraAppsClient(options = settings),
+  recovered: Flow<Unit> = Connection.shared().recovered,
 ) : ViewModel() {
   private val _state = MutableStateFlow(AppPageState())
   val state: StateFlow<AppPageState> = _state
@@ -75,7 +78,11 @@ class AppViewModel(
   private var library: Library? = null
   private var session: Session? = null
 
-  init { load() }
+  init {
+    load()
+    // The server can be reached again: a page that could not be read is read now, with no tap.
+    viewModelScope.launch { recovered.collect { if (_state.value.unreachable || _state.value.detail == null) load() } }
+  }
 
   fun load() {
     viewModelScope.launch {
