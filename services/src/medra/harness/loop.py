@@ -141,8 +141,13 @@ async def run_turn(
             # Whatever was written before the call is dropped: the answer comes after the tool has run.
             yield Event("retry")
             tool_rounds += 1
-            messages.append({"role": "assistant", "content": text or None, "tool_calls": [{"id": c.id, "type": "function", "function": {"name": c.name, "arguments": c.arguments}} for c in calls]})
+            # A call whose arguments could not be read goes back as an empty object: the history stays valid JSON for the provider.
+            messages.append({"role": "assistant", "content": text or None, "tool_calls": [{"id": c.id, "type": "function", "function": {"name": c.name, "arguments": "{}" if c.broken else c.arguments}} for c in calls]})
             for call in calls:
+                if call.broken:
+                    # The tool does not run with arguments nobody could read: the model is told why and calls again.
+                    messages.append({"role": "tool", "tool_call_id": call.id, "content": settings.prompts.tool_broken_arguments.format(name=call.name, error=call.broken)})
+                    continue
                 entry = available.get(call.name)
                 label = entry.tool.title or call.name if entry else call.name
                 allowed = False

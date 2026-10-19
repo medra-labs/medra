@@ -7,6 +7,7 @@ import json
 import re
 from dataclasses import dataclass, field
 
+from medra.providers.arguments import repair_json, tool_call
 from medra.providers.base import ToolCall
 
 # The tag of DeepSeek's markup: "<" and two bars (full-width or plain) around DSML, closing tags with "/".
@@ -59,11 +60,11 @@ def parse(markup: str) -> list[ToolCall]:
         args: dict[str, object] = {}
         for pname, is_string, value in _PARAM.findall(body):
             if is_string == "false":
-                try:
-                    args[pname] = json.loads(value)
+                # A value meant as JSON goes through the same repair as every call's arguments; one that cannot be read stays text.
+                found = repair_json(value)
+                if found.error is None:
+                    args[pname] = found.value
                     continue
-                except json.JSONDecodeError:
-                    pass
             args[pname] = value
-        calls.append(ToolCall(f"text_call_{i}", name, json.dumps(args, ensure_ascii=False)))
+        calls.append(tool_call(f"text_call_{i}", name, json.dumps(args, ensure_ascii=False)))
     return calls

@@ -3,7 +3,8 @@ from typing import Any
 
 from openai import AsyncOpenAI
 
-from medra.providers.base import Message, StreamItem, ToolCall
+from medra.providers.arguments import tool_call
+from medra.providers.base import Message, StreamItem
 from medra.providers.leaked_calls import LeakedCalls
 from medra.settings import Provider, Settings, secret
 
@@ -51,7 +52,8 @@ class OpenAICompatible:
             yield rest
         for index in sorted(calls):
             call = calls[index]
-            yield ToolCall(call["id"] or f"call_{index}", call["name"], call["arguments"] or "{}")
+            # Arguments that arrive broken are repaired here, or the call is marked so the model is told (arguments.py).
+            yield tool_call(call["id"] or f"call_{index}", call["name"], call["arguments"])
         for call in written:
             yield call
 

@@ -108,6 +108,10 @@ class PromptTexts(Strict):
         "do not offer it another way, and do not point to anything below your answer: there is nothing there."
     )
     tool_bad_arguments: str = "The arguments for {name} were not valid: {error}. Call it again with valid ones."
+    tool_broken_arguments: str = (
+        "Your call to {name} did not run: its arguments could not be read, because {error}. "
+        "Call it again with the arguments as one plain JSON object, with nothing around it."
+    )
     tool_failed: str = "{name} failed ({error}). Tell the person it did not work, and answer without it."
     server_error: str = "Something went wrong on the server. Try again in a moment."
     screen_marker: str = "[a screen was shown here]"
