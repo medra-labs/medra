@@ -14,7 +14,7 @@ from medra.harness.approvals import Approval, Approvals
 from medra.harness.cards import card_of
 from medra.harness.manifest import AgentManifest, Permission, decide_call
 from medra.harness.skills import listing, load_skills
-from medra.providers.base import Message, ModelProvider, ToolCall
+from medra.providers.base import Message, ModelProvider, Reasoning, ToolCall
 from medra.settings import Settings
 from medra.tools.registry import Invalid, ToolEntry, for_model, language_code, scope_of
 
@@ -151,9 +151,12 @@ async def run_turn(
     while True:
         text = ""
         calls: list[ToolCall] = []
+        thought = ""
         async for item in provider.stream(messages, model=ref.model, temperature=ref.temperature, tools=offered if tool_rounds < settings.max_tool_rounds else None):
             if isinstance(item, ToolCall):
                 calls.append(item)
+            elif isinstance(item, Reasoning):
+                thought += item.text
             else:
                 text += item
                 yield Event("delta", item)
@@ -161,7 +164,10 @@ async def run_turn(
             # Whatever was written before the call is dropped: the answer comes after the tool has run.
             yield Event("retry")
             tool_rounds += 1
-            messages.append({"role": "assistant", "content": text or None, "tool_calls": [{"id": c.id, "type": "function", "function": {"name": c.name, "arguments": c.arguments}} for c in calls]})
+            asked: Message = {"role": "assistant", "content": text or None, "tool_calls": [{"id": c.id, "type": "function", "function": {"name": c.name, "arguments": c.arguments}} for c in calls]}
+            if thought:
+                asked["reasoning_content"] = thought  # a thinking model wants its reasoning back with the tool results
+            messages.append(asked)
             pictures: list[dict] = []  # pictures a tool wants the model to look at (a render): they follow the tool results
             for call in calls:
                 entry = available.get(call.name)

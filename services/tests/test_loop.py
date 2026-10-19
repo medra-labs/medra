@@ -122,3 +122,23 @@ def test_only_the_latest_screens_travel_in_full():
     assert "[a screen was shown here]" in kept[1]["content"] and "Here." in kept[1]["content"] and "Done." in kept[1]["content"]
     assert "root = Reply" not in kept[1]["content"] and "root = Reply" in kept[3]["content"]
     assert "root = Reply" in trim_screens(history, Settings(keep_screens=2))[1]["content"]
+
+
+@pytest.mark.anyio
+async def test_a_thinking_models_reasoning_goes_back_with_its_tool_round_and_is_never_shown():
+    from medra.providers.base import Reasoning
+
+    class Thinking(Scripted):
+        async def stream(self, messages, *, model, temperature=None, tools=None):
+            self.calls.append(list(messages))
+            if len(self.calls) == 1:
+                yield Reasoning("I should look at the notes.")
+                yield ToolCall("1", "notes_list", "{}")
+            else:
+                yield "Hecho."
+
+    provider = Thinking()
+    events = [e async for e in run_turn(agent(), Settings(), provider, [], "hi", tools={})]
+    assert events[-1].text == "Hecho." and all("look at the notes" not in e.text for e in events)
+    asked = next(m for m in provider.calls[1] if m.get("tool_calls"))
+    assert asked["reasoning_content"] == "I should look at the notes."
