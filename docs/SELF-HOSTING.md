@@ -90,3 +90,43 @@ new" and opens a page with the notes and the Update button; after the update, th
 of `MEDRA_NOTES=<file>`, `deploy/notes/<version code>.json` and `deploy/notes/latest.json` that exists. The file is the
 `whats_new` object above, and its pictures are in `deploy/notes/images/`. `deploy/notes/example.json` shows the shape.
 Without a file the version has no page, only the line.
+
+## 5. Instant notifications (optional)
+
+Agents and routines can send notifications. The phone fetches them on its own: every minute while Medra is open and
+about every 15 minutes in the background, which Android may stretch while the phone sleeps. To get them at once, give
+the server a push server of your own. Medra uses [UnifiedPush](https://unifiedpush.org), and
+[ntfy](https://ntfy.sh) is a server and phone app for it that you can host yourself. Nothing goes through Google.
+
+What travels through ntfy is only `{"medra":"check"}`: no title, no words. The phone then asks your Medra server for the
+notification with its own token, as it does when it fetches on its own.
+
+1. **Run ntfy** next to Medra, behind HTTPS like the server itself (step 2). With Docker:
+
+   ```yaml
+   services:
+     ntfy:
+       image: binwiederhier/ntfy:v2.11.0
+       command: serve
+       environment:
+         NTFY_BASE_URL: https://ntfy.example.org
+       ports: ["127.0.0.1:8090:80"]
+       volumes: ["./ntfy:/var/cache/ntfy"]
+       restart: unless-stopped
+   ```
+
+   If you lock ntfy down with `auth-default-access: deny-all`, let UnifiedPush addresses in:
+   `ntfy access everyone 'up*' write-only`.
+2. **Tell Medra about it** in `medra.toml`:
+
+   ```toml
+   notify_push_server = "https://ntfy.example.org"
+   ```
+
+   The server takes only phone addresses on that server, and posts to them only when a notification is sent.
+3. **On the phone**, install the ntfy app (from F-Droid or the Play Store), open its settings and set the default server
+   to `https://ntfy.example.org`. Open Medra: it finds ntfy, registers with it and gives the server its address. ntfy
+   then lists Medra under its subscriptions.
+
+Without step 2, or without ntfy on the phone, nothing changes: the phone keeps fetching on its own. Muting an agent, quiet
+hours and the daily cap are on the server (`services/README.md`, "Notifications"), so they hold with or without the push.

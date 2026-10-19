@@ -77,12 +77,41 @@ that conversation, and for good once the question is answered anywhere (this pho
   question already shown, a pass comes every `answeredCheckMinutes` (15) to see whether it was answered. All of it is in
   `QuestionSettings`. Android freezes Medra soon after it goes to the background, so a question answered on another
   device while Medra is away goes from this phone at the next pass (up to 15 minutes), or at once when Medra comes to the
-  front, which reads every watched run again. A server push (UnifiedPush or FCM) would replace the passes; it is not built.
+  front, which reads every watched run again. The same passes fetch agents' notifications (next section); the optional
+  UnifiedPush push wakes those, not questions yet.
 - **Permission.** On Android 13 and later the phone asks for notifications once, with the system's dialog, the first time
   an agent asks something in a conversation. Without the permission nothing is posted, and the question stays in the
   conversation as always.
 - **Checking it on the emulator.** Start a turn that asks (the stand-in model's app script), go to the home before
   answering, and the notification shows; open it, or answer from another conversation screen, and it goes.
+
+## Notifications from agents
+
+An agent, or a routine's run, can send the person a notification (`notify` on the server, `services/README.md`,
+"Notifications"). `notifications/AgentNotices.kt` shows them.
+
+- **Fetching.** `NoticeInbox.check` asks `GET /notifications/pending` over the one connection, posts what this phone has
+  not shown, remembers the ids (`medra_notices`, the last `rememberShown`) and tells the server with
+  `POST /notifications/delivered`, so a notification is shown once on each phone even when the server did not hear the
+  first time. While Medra is in front it asks every `foregroundSeconds` (60). In the background the same WorkManager pass
+  that follows questions (`QuestionWorker`) fetches first and then comes again every `backgroundMinutes` (15), sooner while
+  a run works; `nextPassSeconds` picks the sooner of the two. All of it is in `NoticeSettings`.
+- **What shows.** "Agent · title" with the line under it, Medra's icon, on the channel "From your agents" or, for a quiet
+  one, "From your agents, quietly" (no sound). A tap goes through `tapOf`, one function over every kind: a conversation
+  opens in the chat (the same extra a question uses), an app in its own task (`AppLaunch.intent`) and anything else the
+  home (`medra://today`).
+- **Permission.** Without permission to post nothing is fetched as shown: it waits on the server, for up to
+  `notify_deliver_hours`, until the person allows it. The phone asks once, the first time an agent asks something in a
+  conversation or the first time an agent's routines are opened.
+- **Muting.** The bell on an agent's card in Agents & apps mutes it (`POST /agents/{id}/notifications`); the bell is
+  struck through and the card says "Notifications muted". A muted agent's notifications are held and logged on the
+  server, and a conversation shows "Not sent: you muted this agent" on the card for the call.
+- **Instant, optional.** When the server has a push server (`GET /notifications/push`) and a UnifiedPush distributor such
+  as ntfy is installed, Medra registers with it when it comes to the front (`notifications/Push.kt`, the
+  `org.unifiedpush.android:connector` library) and gives the server its address. A push carries no words; it only makes
+  the phone fetch at once (`MedraPushService`). With no push server or no distributor nothing changes.
+- **Tests.** `AgentNoticesTest`: every kind of tap, each notification once, nothing taken without permission, the two
+  channels and their intents, the next pass, and the server's JSON.
 
 ## Medra as the home screen
 

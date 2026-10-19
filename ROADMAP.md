@@ -23,6 +23,7 @@ Provisional. Each step should leave something that works on its own. Decisions a
    - After that: each app's data in its own store instead of a note, and agents inside apps.
 6. **Waking agents.** An agent can be woken in several ways.
    - In progress: crons and server events, with a log of every wake and its reason, and a "while you were away" block on the home.
+   - Done: agents and routines send notifications (`notify`), held by the grant, a mute per agent, quiet hours and a daily cap, each logged with its reason; the phone fetches them, and with a self-hosted ntfy gets them at once through UnifiedPush.
    - Later: small specific models that wake an agent on a signal or keep watching (the watcher in `VISION.md`), first on the server, then on the phone for what should not leave it; signals from the phone (a notification, a place, charging) and from connectors.
 7. **Specialists and teams.** Hired agents with a term and autonomy exist. Later: the general agent as the one front door that hands work to specialists in a conversation everyone can see, and agents talking to each other.
 8. **The system makes things.** It starts with what the person asks for in words (apps, widgets, agents), which works today. Later: skills the agents learn from experience and keep on the person's server, reviewed now and then (unused ones archived, never deleted; the ones the person pins left alone); and offers from what the person repeats by hand.
@@ -33,7 +34,7 @@ Provisional. Each step should leave something that works on its own. Decisions a
 
 - The skill "making apps and widgets" and widget templates per sector (small, medium, large; left-aligned, nothing cut).
 - Chat: a tapped choice shows it was chosen; a notification when a question waits; cards for notes, reminders and searches; tool titles in the person's language; "what's new" inside the app for each update.
-- Waking agents by crons and server events, and repairing tool calls that arrive broken.
+- Waking agents by crons and server events, notifications from agents and routines, and repairing tool calls that arrive broken.
 
 ## Later, without a fixed place
 

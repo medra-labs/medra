@@ -192,6 +192,45 @@ a `schedule`, `events` or both. The code is in `src/medra/wake`.
 
 The day card stays a mechanism of its own (see docs/DECISIONS.md for why).
 
+## Notifications
+
+An agent sends the person a notification with the `notify` tool (docs/DECISIONS.md, "Agents and routines can send
+notifications"). The code is in `src/medra/notify` and `src/medra/tools/notify.py`.
+
+- **The tool.** `notify(title, line, opens, target, importance)`. `opens` is `conversation` (the default: the one the call
+  comes from, or another by its id in `target`), `app` (an app's id in `target`) or `home`; `importance` is `normal` or
+  `quiet`. What a tap opens is checked before anything is sent, so a tap never lands on nothing. A turn with no
+  conversation on the server opens the home. Its effect is `write`, so it follows the agent's grant and autonomy like any
+  tool; the shipped agents are granted it (`allow`). A routine's run has it when its agent has it. Titles and lines are
+  cut at a word to `notify_title_max_chars` and `notify_line_max_chars`.
+- **Whether it goes out.** One function, `decide_notice` in `notify/book.py`, in this order: `notify_enabled`, an agent
+  behind the call, the agent's grant (a call that asked goes out only after a yes), the person's mute for the agent, the
+  waking quiet hours (`wake_quiet_hours`, in `wake_timezone`) and `notify_max_per_day` per agent
+  (`notify_max_per_day_by_agent` for one agent). A held one is not sent later; the model is told why
+  (`prompts.notify_why`) and says it in its answer.
+- **The log.** Every notification, sent or held, is a line in `notify_dir/log.jsonl`: `{id, at, agent, title, line,
+  opens, importance, conversation, run, routine, outcome, reason, delivered}`. `outcome` is `sent` or `held`; `reason` is
+  `sent`, `off`, `no_agent`, `not_granted`, `muted`, `quiet` or `cap`; `delivered` maps each phone to when it showed it.
+  The conversation shows a card for the call (`kind: notification`), sent or held with its reason.
+- **Delivery.** Nothing is pushed by a third party. Each phone asks `GET /notifications/pending` for what it has not shown,
+  and says what it showed with `POST /notifications/delivered`, so each paired phone shows each notification once. A
+  phone gets only what was sent in the last `notify_deliver_hours` and after it was paired, at most `notify_fetch_max` at
+  a time. The admin token and an open development server share one key, `open`.
+- **The push, optional.** With `notify_push_server` set to the person's own ntfy (or another UnifiedPush server), a phone
+  with a distributor gives its address on that server (`POST /notifications/push`), and each notification sent posts a
+  small `{"medra":"check"}` there, with no words of the notification, so the phone fetches at once. Only addresses on
+  that server are taken. See `docs/SELF-HOSTING.md`, "Instant notifications".
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /notifications?agent=&limit=` | The log, newest first, with the agent's name and icon, the routine's name and what woke it (`trigger`). |
+| `GET /notifications/pending` | What this phone has not shown yet, oldest first. |
+| `POST /notifications/delivered` | `{"ids": [...]}`: this phone showed them. |
+| `GET /agents/{id}/notifications` | Whether the agent is muted, and how many it sent today of its cap. |
+| `POST /agents/{id}/notifications` | `{"muted": true}` mutes the agent, `false` lets its notifications out again. `GET /agents` says `muted` too. |
+| `GET /notifications/push` | Whether a push server is set up and this phone gave it an address. |
+| `POST /notifications/push`, `DELETE /notifications/push` | This phone's UnifiedPush address, or none. |
+
 ## Apps and widgets
 
 An app is a small screen made from a template, with its data in a note the person can read. An agent makes it when the person asks ("hazme una app para...") or offers it when it sees a habit. A widget is a smaller screen of the same app. Nothing is made from nothing: the model picks a template and names its params, and the screen is the template's own program.
