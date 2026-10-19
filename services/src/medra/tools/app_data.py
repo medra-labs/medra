@@ -1,9 +1,10 @@
-"""An app's own data as tools: read it, log an entry, undo the latest, change a param, set the reminder.
+"""One tool for the data of the person's apps: read it, log an entry, undo the latest, change a param, set the reminder.
 
-They are tools like any other, in the one registry: an agent can use them ("apunta un vaso de agua") with the person's
-approval for writes, and an app's free-form part uses them through `window.medra`, where the backend fixes `app` to the
-app itself, so an app only ever touches its own data. Each answers with the app's figures as JSON, which is what the
-model reads and what the part redraws from.
+Apps are not tools: an app is something the person has, and this one tool reaches its data, with a grant per app
+(`app:<id>`). An agent uses it ("apunta un vaso de agua") and is asked first unless the person granted that app; an app's
+own free-form part uses it through `window.medra`, where the backend fixes `app` to the app itself and grants it, so an
+app only ever touches its own data. Every answer is the app's figures as JSON, which the model reads and the part
+redraws from.
 """
 
 import json
@@ -14,7 +15,7 @@ from medra.apps.template import AppError
 from medra.harness.manifest import Effect
 from medra.tools.registry import ToolEntry, define
 
-OWN_TOOLS = ["app_data", "app_add", "app_undo", "app_params", "app_reminder"]
+ACTIONS = ["read", "add", "undo", "params", "reminder"]
 
 
 def figures(app: dict[str, Any]) -> str:
@@ -25,86 +26,60 @@ def figures(app: dict[str, Any]) -> str:
 
 
 def app_data_tools(book: AppBook) -> list[ToolEntry]:
-    app_schema = {"type": "string", "maxLength": 80, "description": "The app's name or id."}
-
-    def target(args: dict[str, Any]) -> str:
-        return book.match(str(args.get("app", ""))[:80]).id
-
-    async def read(args: dict[str, Any]) -> str:
+    def scope(args: dict[str, Any]) -> str | None:
+        """The grant a call needs: the app it names, as app:<id>. An app that does not exist needs none; the call says so."""
         try:
-            return figures(book.get(target(args)))
-        except AppError as error:
-            return f"{error}."
+            return "app:" + book.match(str(args.get("app", ""))[:80]).id
+        except AppError:
+            return None
 
-    async def add(args: dict[str, Any]) -> str:
-        values = args.get("values")
-        if not isinstance(values, dict):
-            return "values must be an object with the entry's fields, such as {\"value\": 250}."
+    async def run(args: dict[str, Any]) -> str:
+        action = args.get("action", "read")
         try:
-            return figures(book.append(target(args), values))
-        except AppError as error:
-            return f"{error}. Nothing was logged."
-
-    async def undo(args: dict[str, Any]) -> str:
-        try:
-            return figures(book.append(target(args), {"undo": True}))
-        except AppError as error:
-            return f"{error}."
-
-    async def params(args: dict[str, Any]) -> str:
-        given = args.get("params")
-        if not isinstance(given, dict) or not given:
-            return "params must name at least one param to change."
-        try:
-            return figures(book.update(target(args), given, strict=True))
+            app = book.match(str(args.get("app", ""))[:80]).id
+            if action == "read":
+                return figures(book.get(app))
+            if action == "add":
+                values = args.get("values")
+                if not isinstance(values, dict) or not values:
+                    return "values must be an object with the entry's fields, such as {\"value\": 250}. Nothing was logged."
+                return figures(book.append(app, values))
+            if action == "undo":
+                return figures(book.append(app, {"undo": True}))
+            if action == "params":
+                given = args.get("params")
+                if not isinstance(given, dict) or not given:
+                    return "params must name at least one param to change. Nothing was changed."
+                return figures(book.update(app, given, strict=True))
+            if action == "reminder":
+                return figures(book.set_reminder(app, args.get("reminder") or {}))
         except AppError as error:
             return f"{error}. Nothing was changed."
+        return "action is one of " + ", ".join(ACTIONS) + "."
 
-    async def reminder(args: dict[str, Any]) -> str:
-        try:
-            return figures(book.set_reminder(target(args), args))
-        except AppError as error:
-            return f"{error}. The reminder stays as it was."
-
-    def describe_add(args: dict[str, Any]) -> tuple[str, str]:
-        return ("Log in an app", f"{args.get('app', '')}: {json.dumps(args.get('values', {}), ensure_ascii=False)}")
+    def describe(args: dict[str, Any]) -> tuple[str, str]:
+        action = args.get("action", "read")
+        detail = {"add": args.get("values"), "params": args.get("params"), "reminder": args.get("reminder")}.get(action)
+        return (f"{action.capitalize()} in an app", f"{args.get('app', '')}" + (f": {json.dumps(detail, ensure_ascii=False)}" if detail else ""))
 
     return [
-        define("app_data", "Reading an app", "Read an app's figures, params and latest entries.", {"app": app_schema}, Effect.READ, read, ["app"]),
         define(
-            "app_add",
-            "Logging in an app",
-            "Log an entry in one of the person's apps, with the fields its line takes (water: {\"value\": 250}; a mood: {\"mood\": \"Bien\", \"activities\": [\"Deporte\"]}).",
-            {"app": app_schema, "values": {"type": "object", "description": "The entry's fields."}},
-            Effect.WRITE,
-            add,
-            ["app", "values"],
-            describe=describe_add,
-        ),
-        define("app_undo", "Undoing in an app", "Take the latest entry out of an app's note.", {"app": app_schema}, Effect.WRITE, undo, ["app"]),
-        define(
-            "app_params",
-            "Changing an app",
-            "Change some params of an app (a goal, the cups, the phrases).",
-            {"app": app_schema, "params": {"type": "object", "description": "Only the params that change."}},
-            Effect.WRITE,
-            params,
-            ["app", "params"],
-        ),
-        define(
-            "app_reminder",
-            "Setting an app's reminder",
-            "Turn an app's reminder on or off, or move it: one time a day (at) or every few hours between two times (every, start, end).",
+            "app_data",
+            "Using an app's data",
+            "Read or change the data of one of the person's apps. action read gives its figures, params and latest entries; add logs an entry with "
+            "the fields its line takes (water {\"value\": 250}, a mood {\"mood\": \"Bien\", \"activities\": [\"Deporte\"]}, a set {\"exercise\": \"Sentadilla\", \"weight\": 60, \"reps\": 8}); "
+            "undo takes the latest out; params changes some params; reminder turns its reminder on or off or moves it ({\"on\": true, \"at\": \"08:00\"} or every, start, end).",
             {
-                "app": app_schema,
-                "on": {"type": "boolean"},
-                "at": {"type": "string", "maxLength": 8, "description": "HH:MM"},
-                "every": {"type": "number", "minimum": 0.25, "maximum": 24, "description": "Hours between reminders."},
-                "start": {"type": "string", "maxLength": 8, "description": "HH:MM"},
-                "end": {"type": "string", "maxLength": 8, "description": "HH:MM"},
+                "app": {"type": "string", "maxLength": 80, "description": "The app's name or id."},
+                "action": {"type": "string", "enum": ACTIONS},
+                "values": {"type": "object"},
+                "params": {"type": "object"},
+                "reminder": {"type": "object"},
             },
             Effect.WRITE,
-            reminder,
-            ["app"],
+            run,
+            ["app", "action"],
+            describe=describe,
+            scope=scope,
         ),
     ]

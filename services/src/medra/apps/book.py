@@ -301,11 +301,12 @@ class AppBook:
         template = self.templates.get(app.template)
         return list(dict.fromkeys([*(template.tools if template else []), *app.tools]))
 
-    def caller(self, app_id: str, own: list[str]) -> AppCaller:
-        """The app as a caller of tools: its own data ([own]) is granted to it, the rest is what the person said."""
+    def caller(self, app_id: str) -> AppCaller:
+        """The app as a caller of tools: its own data (app_data, scoped app:<id>) is granted to it, the rest is what the person said."""
         app = self._instance(app_id)
-        grants = [Grant(tool=t, permission=Permission.ALLOW) for t in own] + [g for g in app.grants if g.tool not in own]
-        return AppCaller(id=app.id, tools=[*own, *self.declared(app)], grants=grants)
+        own = f"app:{app.id}"
+        grants = [Grant(tool=own, permission=Permission.ALLOW)] + [g for g in app.grants if g.tool != own]
+        return AppCaller(id=app.id, tools=["app_data", *self.declared(app)], grants=grants)
 
     def grant(self, app_id: str, tool: str, permission: str | None) -> dict[str, Any]:
         """Remembers the person's answer for one tool of an app; None forgets it, so the next call asks again."""

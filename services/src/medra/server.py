@@ -18,7 +18,7 @@ from medra.apps.template import AppError as AppsError
 from medra.check import library_check
 from medra.harness.agents import AgentBook, AgentError, load_templates
 from medra.harness.approvals import Approvals
-from medra.harness.manifest import NETWORK, AgentState, Permission, decide, effect_of, network_tool
+from medra.harness.manifest import NETWORK, AgentState, Permission, decide, decide_call, effect_of, network_tool
 from medra.harness.loop import Check, run_turn
 from medra.images import RATIOS, ImageFinder, ImageFindError, RateLimited
 from medra.proactive import ProactiveError, prepare_day_card, run_schedule
@@ -28,10 +28,8 @@ from medra.release import ReleaseMissing, Releases
 from medra.providers.base import Message, ModelProvider
 from medra.providers.openai_compatible import provider_for
 from medra.settings import Settings, auth_token, load_settings
-from medra.tools.app_data import OWN_TOOLS
 from medra.tools.catalogue import build_tools
-from medra.tools.net import host_of
-from medra.tools.registry import ToolEntry
+from medra.tools.registry import ToolEntry, scope_of
 from medra.tools.weather import Forecast, forecaster
 
 log = logging.getLogger("medra")
@@ -359,30 +357,28 @@ def create_app(
         entry = tools.get(name)
         if entry is None or name.startswith(NETWORK):
             raise HTTPException(404, f"there is no tool called {name}")
-        caller = apps.caller(app_id, OWN_TOOLS)
-        asked = entry.tool
-        if name == "net_fetch":
-            host = host_of(str(args.get("url", "")))
-            if host is None:
-                raise HTTPException(400, "net_fetch takes an https address with no port and no credentials")
-            asked = network_tool(host)
-        if name in OWN_TOOLS:
+        caller = apps.caller(app_id)
+        if name == "app_data":
             args = {**args, "app": app_id}  # an app only ever touches its own data
-        return entry, asked, decide(caller, asked), args
+        key = scope_of(entry, args)
+        if entry.scope is not None and key is None:
+            raise HTTPException(400, f"{name} cannot tell what this call reaches; check its arguments")
+        asked = network_tool(key[len(NETWORK) :]) if key and key.startswith(NETWORK) else entry.tool
+        return entry, asked, key or name, decide_call(caller, entry.tool, key), args
 
     @app.get("/apps/{app_id}/tools", dependencies=[Depends(authorize)])
     async def app_tools(app_id: str) -> list[dict[str, Any]]:
         """The tools an app may use, with the permission each call gets now: its own data, then what its parts declare."""
         require_apps()
         try:
-            caller = apps.caller(app_id, OWN_TOOLS)
+            caller = apps.caller(app_id)
         except AppsError as error:
             raise app_failed(error) from error
         out = []
         for name in caller.tools:
             tool = network_tool(name[len(NETWORK) :]) if name.startswith(NETWORK) else (tools[name].tool if name in tools else None)
             if tool is not None:
-                out.append({"name": name, "title": tool.title or name, "effect": effect_of(tool).value, "permission": decide(caller, tool).value})
+                out.append({"name": name, "title": tool.title or name, "effect": effect_of(tool).value, "permission": decide_call(caller, tool, f"app:{app_id}" if name == "app_data" else None).value})
         return out
 
     @app.post("/apps/{app_id}/tools/{name}", dependencies=[Depends(authorize)])
@@ -391,12 +387,12 @@ def create_app(
         403 that says what to ask the person (`permission: ask`); refused: a 403 with `permission: deny`."""
         require_apps()
         try:
-            entry, asked, permission, args = app_tool(app_id, name, request.args)
+            entry, asked, wanted, permission, args = app_tool(app_id, name, request.args)
         except AppsError as error:
             raise app_failed(error) from error
         if permission is not Permission.ALLOW:
             detail = entry.describe(args) if entry.describe and permission is Permission.ASK else None
-            raise HTTPException(403, {"permission": permission.value, "tool": asked.name, "title": asked.title or asked.name, "effect": effect_of(asked).value, "detail": detail[1] if detail else None})
+            raise HTTPException(403, {"permission": permission.value, "tool": wanted, "title": asked.title or asked.name, "effect": effect_of(asked).value, "detail": detail[1] if detail else None})
         result = await entry.run(args)
         try:
             now = apps.get(app_id)

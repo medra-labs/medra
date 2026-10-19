@@ -144,6 +144,20 @@ def decide(agent: Caller, tool: Tool) -> Permission:
     return agent.autonomy.for_effect(effect_of(tool))
 
 
+def decide_call(caller: Caller, tool: Tool, key: str | None = None) -> Permission:
+    """The permission one call needs when its tool is granted per scope ([key], such as network:<host> or app:<id>): the
+    caller must have the tool or that scope, a grant for the scope comes first, then one for the tool, then autonomy."""
+    if key is None:
+        return decide(caller, tool)
+    if tool.name not in caller.tools and key not in caller.tools:
+        return Permission.DENY
+    for wanted in (key, tool.name):
+        for grant in caller.grants:
+            if grant.tool == wanted:
+                return grant.permission
+    return caller.autonomy.for_effect(effect_of(tool))
+
+
 def agent_card(agent: AgentManifest, url: str) -> AgentCard:
     """The agent as an A2A Agent Card, so other agents can find it. Skills are added once they are described."""
     return AgentCard(

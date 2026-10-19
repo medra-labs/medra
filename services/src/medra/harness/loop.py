@@ -11,10 +11,10 @@ from typing import Literal
 import jsonschema
 
 from medra.harness.approvals import Approval, Approvals
-from medra.harness.manifest import AgentManifest, Permission, decide
+from medra.harness.manifest import AgentManifest, Permission, decide_call
 from medra.providers.base import Message, ModelProvider, ToolCall
 from medra.settings import Settings
-from medra.tools.registry import Invalid, ToolEntry, for_model
+from medra.tools.registry import Invalid, ToolEntry, for_model, scope_of
 
 log = logging.getLogger("medra")
 
@@ -144,7 +144,7 @@ async def run_turn(
                 entry = available.get(call.name)
                 label = entry.tool.title or call.name if entry else call.name
                 allowed = False
-                if entry and approvals and decide(agent, entry.tool) is Permission.ASK:
+                if entry and approvals and decide_call(agent, entry.tool, scope_of(entry, call.arguments)) is Permission.ASK:
                     try:
                         title, detail = question_for(entry, label, call.arguments, settings)
                     except Invalid as error:
@@ -184,7 +184,7 @@ async def run_tool(agent: AgentManifest, entry: ToolEntry | None, call: ToolCall
     words = settings.prompts
     if entry is None:
         return words.tool_unknown.format(name=call.name)
-    permission = decide(agent, entry.tool)
+    permission = decide_call(agent, entry.tool, scope_of(entry, call.arguments))
     if permission is Permission.DENY:
         return words.tool_denied.format(name=call.name)
     if permission is Permission.ASK and not approved:

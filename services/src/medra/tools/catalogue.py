@@ -12,7 +12,7 @@ from medra.tools.web import web_tools
 def build_tools(settings: Settings, apps: AppBook | None = None) -> dict[str, ToolEntry]:
     """Every tool this backend can run, by name: one registry for agents and apps. Each has only the ones it lists, as the person grants them."""
     entries = [*notes_tools(settings.notes_dir, settings.max_note_bytes), *weather_tools(settings.tool_timeout_seconds)]
-    entries += net_tools(settings.sandbox_fetch_timeout_seconds, settings.sandbox_fetch_max_bytes)
+    entries += net_tools(settings.sandbox_fetch_timeout_seconds, settings.sandbox_fetch_max_bytes, secrets=settings.network_secrets)
     if settings.web_enabled:
         entries += web_tools(settings)
     if settings.apps_enabled:

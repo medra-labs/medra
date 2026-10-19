@@ -172,6 +172,7 @@ class Settings(Strict):
     sandbox_max_chars: int = Field(default=120_000, ge=1000, description="A free-form part (a Sandbox piece) may have this many characters of HTML, CSS and JS.")
     sandbox_max_domains: int = Field(default=8, ge=0, description="How many https hosts a free-form part may declare. The person allows each one on the phone.")
     sandbox_fetch_timeout_seconds: float = Field(default=10.0, gt=0, description="How long medra.fetch, a part's request through the server, may take.")
+    network_secrets: dict[str, dict[str, str]] = Field(default_factory=dict, description="Headers the network tool adds for a host, such as an API key: {\"api.example.com\": {\"X-Api-Key\": \"...\"}}. Never shown to the model or to an app.")
     sandbox_fetch_max_bytes: int = Field(default=1_000_000, ge=1000, description="The most a part's request through the server may bring back.")
     repair_attempts: int = Field(default=2, ge=0, description="How many times the model is asked to correct a screen the reader found faults in.")
     keep_screens: int = Field(default=1, ge=0, description="How many of the latest screens in the history are sent in full. Older ones become a marker, so the model does not copy them.")

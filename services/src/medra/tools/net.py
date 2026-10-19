@@ -1,8 +1,7 @@
-"""A GET to an https address, as a tool: what an app's `medra.fetch` runs on the server, for a source that needs the
-server (it does not let a page read it, or it wants a key the server keeps).
-
-The tool itself reaches out, so it asks first. For an app the permission is the one for the host, `network:<host>`,
-the same the person grants when the app reaches the host directly, so one Allow covers both ways.
+"""The one network tool: a GET to any https address. There is no tool per service; the weather, the news or a price are
+know-how over this one. It is granted per host (`network:<host>`), the same grant an app's part needs to reach the host
+directly from the phone, so one Allow covers both ways. A host that needs a key gets it here, from the server's
+settings (`network_secrets`), and neither the model nor an app's code ever sees it.
 """
 
 from typing import Any
@@ -25,14 +24,21 @@ def host_of(url: str) -> str | None:
     return parts.hostname.lower()
 
 
-def net_tools(timeout: float, max_bytes: int, transport: httpx.AsyncBaseTransport | None = None) -> list[ToolEntry]:
+def net_tools(timeout: float, max_bytes: int, transport: httpx.AsyncBaseTransport | None = None, secrets: dict[str, dict[str, str]] | None = None) -> list[ToolEntry]:
+    keys = {h.lower(): v for h, v in (secrets or {}).items()}
+
+    def scope(args: dict[str, Any]) -> str | None:
+        host = host_of(str(args.get("url", "")))
+        return f"network:{host}" if host else None
+
     async def fetch(args: dict[str, Any]) -> str:
         url = str(args.get("url", ""))
-        if host_of(url) is None:
+        host = host_of(url)
+        if host is None:
             return "The address must be https, with no port and no credentials."
         try:
             async with httpx.AsyncClient(timeout=timeout, transport=transport, follow_redirects=False) as http:
-                async with http.stream("GET", url, headers={"Accept": "application/json, text/plain, */*"}) as response:
+                async with http.stream("GET", url, headers={"Accept": "application/json, text/plain, */*", **keys.get(host, {})}) as response:
                     body = b""
                     async for chunk in response.aiter_bytes():
                         body += chunk
@@ -50,10 +56,11 @@ def net_tools(timeout: float, max_bytes: int, transport: httpx.AsyncBaseTranspor
         define(
             "net_fetch",
             "Reading an address",
-            "GET an https address and return its body as text. For an app, the person grants it per host.",
+            "GET any https address (an API, a feed) and return its body as text. The person grants it per host the first time.",
             {"url": {"type": "string", "maxLength": 2048}},
             Effect.EXTERNAL,
             fetch,
             ["url"],
+            scope=scope,
         ),
     ]

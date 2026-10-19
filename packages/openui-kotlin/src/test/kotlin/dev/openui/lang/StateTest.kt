@@ -38,6 +38,20 @@ class StateTest {
   }
 
   @Test
+  fun aHostSetsADeclaredVariableByNameAndNothingElse() {
+    val s = session(gloves)
+    var notices = 0
+    s.onChange = { notices++ }
+    assertTrue(s.set("pick", 1.0))
+    assertEquals(1.0, s.state["${'$'}pick"])
+    assertTrue(s.set("${'$'}pick", 2.0))
+    assertEquals(2.0, s.state["${'$'}pick"])
+    assertEquals(2, notices)
+    assertFalse(s.set("nope", 1.0))
+    assertFalse("${'$'}nope" in s.state)
+  }
+
+  @Test
   fun writingASelectionChangesTheVariableAndTellsTheHostOnce() {
     val s = session(gloves)
     var notices = 0

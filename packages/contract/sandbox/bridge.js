@@ -52,7 +52,7 @@
   window.addEventListener("message", function (e) { if (e.source === window.parent) receive(e.data); });
 
   // Everything a part can do outside its frame is a tool from the one registry agents use too (docs/SANDBOX.md). The
-  // app's own data (app_data, app_add, app_undo, app_params, app_reminder) is granted to it; anything else it declared
+  // app's own data (app_data) is granted to it; the network (net_fetch, granted per host) and anything else it declared
   // in its Sandbox's tools is asked of the person the first time. A tool's answer resolves the call; a refusal rejects it.
   var tools = Object.freeze({
     /** The tools this part may use, each { name, title, effect, permission }. */
@@ -69,11 +69,11 @@
     on: function (event, cb) { if (event === "change") listeners.push(cb); },
     tools: tools,
     /** Shorthands for the app's own tools. */
-    add: function (values) { return tools.call("app_add", { values: values || {} }); },
-    undo: function () { return tools.call("app_undo", {}); },
-    setParams: function (params) { return tools.call("app_params", { params: params || {} }); },
-    setReminder: function (reminder) { return tools.call("app_reminder", reminder || {}); },
-    /** A GET through the server, for a source that needs its key or does not allow a page to read it. Granted as network:<host>. */
+    add: function (values) { return tools.call("app_data", { action: "add", values: values || {} }); },
+    undo: function () { return tools.call("app_data", { action: "undo" }); },
+    setParams: function (params) { return tools.call("app_data", { action: "params", params: params || {} }); },
+    setReminder: function (reminder) { return tools.call("app_data", { action: "reminder", reminder: reminder || {} }); },
+    /** A GET through the server's network tool, for a source that needs its key or does not let a page read it. Granted per host. */
     fetch: function (url) { return tools.call("net_fetch", { url: String(url) }); },
     /** A $variable of the screen the part sits in. set() changes the native pieces that read it. */
     get: function (name) { return context && context.vars ? context.vars[name] : undefined; },

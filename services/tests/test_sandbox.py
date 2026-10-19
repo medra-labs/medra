@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from medra.apps.book import AppBook
 from medra.apps.sandbox import sandbox_faults
 from medra.apps.template import load_templates
-from medra.harness.manifest import AppCaller, Grant, Permission, decide, network_tool
+from medra.harness.manifest import AppCaller, Grant, Permission, decide, decide_call, network_tool
 from medra.server import create_app
 from medra.settings import Settings
 from medra.tools.net import host_of, net_tools
@@ -69,10 +69,11 @@ def test_every_part_of_every_template_passes_and_has_a_design_brief():
 
 
 def test_an_app_has_its_own_data_and_must_be_granted_the_rest():
-    own = define("app_add", "Log", "x", {}, Effect.WRITE, lambda a: None)
+    own = define("app_data", "Data", "x", {}, Effect.WRITE, lambda a: None)
     weather = define("weather", "Weather", "x", {}, Effect.READ, lambda a: None)
-    caller = AppCaller(id="agua", tools=["app_add", "weather", "network:api.open-meteo.com"], grants=[Grant(tool="app_add", permission=Permission.ALLOW)])
-    assert decide(caller, own.tool) is Permission.ALLOW
+    caller = AppCaller(id="agua", tools=["app_data", "weather", "network:api.open-meteo.com"], grants=[Grant(tool="app:agua", permission=Permission.ALLOW)])
+    assert decide_call(caller, own.tool, "app:agua") is Permission.ALLOW
+    assert decide_call(caller, own.tool, "app:otra") is Permission.ASK  # another app's data is not its own
     assert decide(caller, weather.tool) is Permission.ASK  # even a read: an app with a network could send what it reads
     assert decide(caller, network_tool("api.open-meteo.com")) is Permission.ASK
     assert decide(caller, network_tool("elsewhere.com")) is Permission.DENY  # not declared, so not its tool
@@ -102,9 +103,9 @@ def test_an_app_calls_its_own_tools_and_is_asked_about_the_rest(tmp_path):
         made = c.post("/apps", json={"template": "hydration", "params": {"what": "Agua"}, "language": "es"}).json()
         app = made["id"]
         # Its own data: granted, and the app comes back with the new figures. The app arg is always the app itself.
-        done = c.post(f"/apps/{app}/tools/app_add", json={"args": {"values": {"value": 250}, "app": "someone-else"}})
+        done = c.post(f"/apps/{app}/tools/app_data", json={"args": {"action": "add", "values": {"value": 250}, "app": "someone-else"}})
         assert done.status_code == 200 and done.json()["app"]["data"]["summary"]["today"] == 250
-        assert c.post(f"/apps/{app}/tools/app_undo", json={"args": {}}).json()["app"]["data"]["summary"]["today"] == 0
+        assert c.post(f"/apps/{app}/tools/app_data", json={"args": {"action": "undo"}}).json()["app"]["data"]["summary"]["today"] == 0
         # A tool it does not declare is refused; a tool that does not exist is a 404.
         refused = c.post(f"/apps/{app}/tools/notes_read", json={"args": {}})
         assert refused.status_code in (403, 404)
@@ -113,7 +114,7 @@ def test_an_app_calls_its_own_tools_and_is_asked_about_the_rest(tmp_path):
         denied = c.post(f"/apps/{app}/tools/net_fetch", json={"args": {"url": "https://example.com/"}})
         assert denied.status_code == 403 and denied.json()["detail"]["permission"] == "deny"
         listed = {t["name"]: t["permission"] for t in c.get(f"/apps/{app}/tools").json()}
-        assert listed["app_add"] == "allow" and listed["app_data"] == "allow"
+        assert listed == {"app_data": "allow"}
 
 
 def test_a_declared_host_asks_first_then_follows_the_persons_answer(tmp_path):
@@ -128,6 +129,29 @@ def test_a_declared_host_asks_first_then_follows_the_persons_answer(tmp_path):
         assert c.post(f"/apps/{made['id']}/tools/net_fetch", json={"args": {"url": "https://api.open-meteo.com/v1/x"}}).json()["detail"]["permission"] == "deny"
         assert c.post(f"/apps/{made['id']}/grants", json={"tool": "network:api.open-meteo.com"}).json()["grants"] == []
         assert c.post(f"/apps/{made['id']}/grants", json={"tool": "network:not-declared.com", "permission": "allow"}).status_code == 400
+
+
+@pytest.mark.anyio
+async def test_the_network_tool_adds_a_hosts_key_that_nobody_else_sees():
+    seen = {}
+
+    def answer(request):
+        seen.update(request.headers)
+        return httpx.Response(200, text="ok")
+
+    fetch = net_tools(5, 1000, httpx.MockTransport(answer), secrets={"api.example.com": {"X-Api-Key": "s3cret"}})[0]
+    assert await fetch.run({"url": "https://api.example.com/x"}) == "ok"
+    assert seen["x-api-key"] == "s3cret"
+    assert fetch.scope({"url": "https://api.example.com/x"}) == "network:api.example.com"
+
+
+def test_an_agent_is_asked_per_host_and_per_app():
+    from medra.harness.manifest import AgentManifest
+
+    agent = AgentManifest(id="a", name="A", icon="bot", description="x", tools=["net_fetch", "app_data"], grants=[Grant(tool="network:api.open-meteo.com", permission=Permission.ALLOW)])
+    fetch = net_tools(5, 1000)[0]
+    assert decide_call(agent, fetch.tool, "network:api.open-meteo.com") is Permission.ALLOW
+    assert decide_call(agent, fetch.tool, "network:elsewhere.com") is Permission.ASK
 
 
 def test_every_tool_says_where_it_comes_from():

@@ -111,6 +111,20 @@ class Session(
     return true
   }
 
+  /**
+   * Sets a state variable by its name (`mood` or `$mood`), as a host that is not a component does: a free-form part of the
+   * page that the person changed. Only a variable the program declares can be set; false, with nothing done, otherwise.
+   */
+  fun set(name: String, value: Any?): Boolean {
+    val key = if (name.startsWith("$")) name else "$$name"
+    if (key !in program.stateNames) return false
+    val before = LinkedHashMap(runtime.state)
+    runtime.state[key] = value
+    refreshQueries(program)
+    changed(before)
+    return true
+  }
+
   /** Whether [key] of the component at [address] is bound to a `$variable`. */
   fun binds(address: String, key: String): Boolean = variableOf(address, key) != null
 
