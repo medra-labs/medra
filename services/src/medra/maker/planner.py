@@ -200,7 +200,7 @@ async def run_planner(
     speaker = SPEAKER.set(child)
     current = PLANNING.set(planning)
     try:
-        async for event in run_turn(agent, limited, provider, [], message, None, language, False, tools, None):
+        async for event in run_turn(agent, limited, provider, [], message, None, language, False, tools, None, role="app_planner"):
             if event.type == "status":
                 calls.append(names.get(event.text, event.text))
                 if child is not None:

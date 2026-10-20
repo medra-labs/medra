@@ -36,6 +36,7 @@ from medra.pair import devices_of
 from medra.release import ReleaseMissing, Releases, notes_image
 from medra.providers.base import Message, ModelProvider
 from medra.providers.openai_compatible import provider_for
+from medra.profile import Profile, ProfileError, profile_prompt
 from medra.roles import ModelRoles
 from medra.settings import Settings, auth_token, load_settings, provider_secrets
 from medra.tools.catalogue import build_tools
@@ -147,6 +148,11 @@ class TermsRequest(BaseModel):
     autonomy: str | None = None
 
 
+class PreferenceChange(BaseModel):
+    # null or empty forgets the person's value: what was learned, or the default, counts again.
+    value: str | None = None
+
+
 class ModelChoice(BaseModel):
     # null goes back to the role's default.
     model: str | None = None
@@ -237,7 +243,7 @@ def create_app(
 
         async def turn(history: list[Message], _: str):
             # The model is told why it woke; the log keeps the routine's own words, which the person sees as the message.
-            async for event in run_turn(agent, patient, provider, history, message, check, None, False, tools, approvals):
+            async for event in run_turn(agent, patient, provider, history, message, check, None, False, tools, approvals, role="routines"):
                 if event.type == "done":
                     book.remember(agent.id, event.text)
                 yield event.type, event.text
@@ -378,6 +384,41 @@ def create_app(
             raise HTTPException(404, "no such role") from None
         except ValueError:
             raise HTTPException(400, "no such model") from None
+
+    profile = Profile(settings)
+
+    def told() -> str:
+        """What the agents read of the profile now: the core agent's part of the prompt, from the one function."""
+        return profile_prompt(settings, f"agent:{settings.core_agent}")
+
+    def profile_failed(error: ProfileError) -> HTTPException:
+        return HTTPException(error.status, str(error))
+
+    @app.get("/profile", dependencies=[Depends(authorize)])
+    async def get_profile() -> dict[str, object]:
+        """The person's profile: each preference with its value, where it came from (`person`, `learned`, `default`), how
+        sure and when it changed; what is proposed to them; and `prompt`, what the agents read of it."""
+        return {"preferences": profile.rows(), "proposals": profile.proposals(), "prompt": told()}
+
+    @app.post("/profile/preferences/{pref_id}", dependencies=[Depends(authorize)])
+    async def set_preference(pref_id: str, request: PreferenceChange) -> dict[str, object]:
+        """The person's value for one preference, or null to forget it. Answers with it as the server read it back."""
+        try:
+            row = profile.set(pref_id, request.value)
+        except ProfileError as error:
+            raise profile_failed(error) from None
+        return {"preference": row, "prompt": told()}
+
+    @app.post("/profile/proposals/{proposal_id}/{answer}", dependencies=[Depends(authorize)])
+    async def decide_proposal(proposal_id: str, answer: str) -> dict[str, object]:
+        """The person accepts or dismisses something learned about them before it applies."""
+        if answer not in ("accept", "dismiss"):
+            raise HTTPException(404, "no such answer")
+        try:
+            decided = profile.decide(proposal_id, answer == "accept")
+        except ProfileError as error:
+            raise profile_failed(error) from None
+        return {**decided, "prompt": told()}
 
     @app.get("/agents", dependencies=[Depends(authorize)])
     async def list_agents(lang: str | None = None) -> list[dict[str, object]]:

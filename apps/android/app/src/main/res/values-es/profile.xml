@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_title">Tu perfil</string>
+    <string name="profile_hint">Cómo quieres que te hablen tus agentes. Todos lo leen antes de responder, y lo cambias cuando quieras.</string>
+    <string name="profile_unreachable">Tu Medra no responde, así que no se puede leer tu perfil.</string>
+    <string name="profile_group_you">Sobre ti</string>
+    <string name="profile_group_answers">Cómo te gustan las respuestas</string>
+    <string name="profile_unsaid">Sin decir</string>
+    <string name="profile_learned">Aprendido · %1$s</string>
+    <string name="profile_none">Sin preferencia</string>
+    <string name="profile_save">Guardar</string>
+    <string name="profile_saving">Guardando</string>
+    <string name="profile_saved">Guardado</string>
+    <string name="profile_not_saved">No se pudo guardar. Prueba otra vez.</string>
+    <string name="profile_told">Lo que leen tus agentes</string>
+    <string name="profile_told_empty">Aún no les has contado nada, así que responden como de costumbre.</string>
+    <string name="profile_name">Nombre</string>
+    <string name="profile_name_hint">El nombre que usan tus agentes.</string>
+    <string name="profile_address">Cómo dirigirse a ti</string>
+    <string name="profile_address_hint">Por ejemplo: «Jose, de tú» o «por tu nombre».</string>
+    <string name="profile_language">Idioma</string>
+    <string name="profile_language_hint">El que usan salvo que les escribas en otro.</string>
+    <string name="profile_tone">Tono</string>
+    <string name="profile_tone_warm">Cercano</string>
+    <string name="profile_tone_calm">Tranquilo</string>
+    <string name="profile_tone_playful">Con algo de humor</string>
+    <string name="profile_tone_formal">Formal</string>
+    <string name="profile_length">Extensión</string>
+    <string name="profile_length_short">Cortas</string>
+    <string name="profile_length_medium">Medias</string>
+    <string name="profile_length_long">Largas, con detalle</string>
+    <string name="profile_visual">Lo visual</string>
+    <string name="profile_visual_words">Sobre todo palabras</string>
+    <string name="profile_visual_mixed">Una imagen o una cifra si ayuda</string>
+    <string name="profile_visual_visual">Más mostrar que contar</string>
+    <string name="profile_directness">Lo directo</string>
+    <string name="profile_directness_direct">Al grano</string>
+    <string name="profile_directness_balanced">Al grano, con el porqué</string>
+    <string name="profile_directness_gentle">Con algo de contexto antes</string>
+    <string name="profile_more">Algo más</string>
+    <string name="profile_more_hint">Algo que tus agentes deban tener en cuenta, con tus palabras.</string>
+</resources>

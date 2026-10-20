@@ -15,6 +15,7 @@ from medra.harness.approvals import Approval, Approvals
 from medra.harness.cards import card_of
 from medra.harness.manifest import AgentManifest, Permission
 from medra.harness.skills import listing, load_skills
+from medra.profile import profile_prompt
 from medra.providers.base import Message, ModelProvider, Reasoning, ToolCall
 from medra.providers.fallback import Failure, Restart, Retrying, Route, Switched, next_step, single
 from medra.settings import Settings
@@ -132,14 +133,18 @@ def memory_prompt(agent: AgentManifest, settings: Settings) -> str:
     return settings.prompts.memory if "notes_add" in agent.tools else ""
 
 
-def system_prompt(agent: AgentManifest, settings: Settings, locale: str | None = None, edit: bool = False) -> str:
+def system_prompt(agent: AgentManifest, settings: Settings, locale: str | None = None, edit: bool = False, role: str | None = None) -> str:
+    """Every turn's prompt, for every role (an agent the person talks to, a routine, the day card, a live app, the app
+    planner and builder). [role] is the role the turn runs as (roles.py), `agent:<id>` when it is the agent's own; the
+    person's profile comes in through profile_prompt for it."""
     words = settings.prompts
     if settings.language:
         language = words.fixed_language.format(language=settings.language)
     else:
         language = words.follow_language + (" " + words.phone_language.format(locale=locale) if locale else "")
     now = date.today()
-    parts = (settings.library_prompt.read_text().strip(), agent.instructions.strip(), memory_prompt(agent, settings), skills_prompt(agent, settings), language, words.today.format(weekday=now.strftime("%A"), date=now.isoformat()), words.edit if edit else "")
+    profile = profile_prompt(settings, role or f"agent:{agent.id}")
+    parts = (settings.library_prompt.read_text().strip(), agent.instructions.strip(), profile, memory_prompt(agent, settings), skills_prompt(agent, settings), language, words.today.format(weekday=now.strftime("%A"), date=now.isoformat()), words.edit if edit else "")
     return "\n\n".join(p for p in parts if p)
 
 
@@ -154,12 +159,13 @@ async def run_turn(
     edit: bool = False,
     tools: dict[str, ToolEntry] | None = None,
     approvals: Approvals | None = None,
+    role: str | None = None,
 ) -> AsyncIterator[Event]:
     # A route tries the role's models in order (providers/fallback.py); a plain provider is a route of one model that only retries.
     route = provider if isinstance(provider, Route) else single(settings, agent.model, provider)
     available = {name: tools[name] for name in agent.tools if tools and name in tools}
     offered = for_model(list(available.values())) or None
-    messages: list[Message] = [{"role": "system", "content": system_prompt(agent, settings, locale, edit)}]
+    messages: list[Message] = [{"role": "system", "content": system_prompt(agent, settings, locale, edit, role)}]
     messages += trim_screens(history[-settings.history_turns * 2 :], settings)
     messages.append({"role": "user", "content": message})
     repairs = tool_rounds = 0

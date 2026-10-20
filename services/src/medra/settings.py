@@ -112,6 +112,51 @@ def default_memory_groups() -> list[MemoryGroup]:
     ]
 
 
+class ProfilePreference(Strict):
+    """One preference of the person's profile (medra/profile.py): what it is, its default and how an agent's prompt says it.
+
+    A `text` preference is the person's own words, up to `max_chars`; a `choice` is one of `choices`, each with the words
+    the prompt uses for it. `words` says a text preference in the prompt, with `{value}`. Preferences with the same `group`
+    are said together in one sentence (`prompts.profile_groups`)."""
+
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")
+    kind: Literal["text", "choice"]
+    default: str | None = Field(default=None, description="The value when the person has said nothing. None says nothing in the prompt.")
+    words: str = Field(default="{value}", description="How the prompt says a text preference, with {value}.")
+    choices: dict[str, str] = Field(default_factory=dict, description="For a choice: each choice's id and the words the prompt uses for it.")
+    max_chars: int = Field(default=80, ge=1, le=4000, description="The longest text the person may give.")
+    multiline: bool = Field(default=False, description="Whether a text keeps its line breaks.")
+    group: str | None = None
+
+
+def default_profile_preferences() -> list[ProfilePreference]:
+    return [
+        ProfilePreference(id="name", kind="text", words="Their name is {value}.", max_chars=60),
+        ProfilePreference(id="address", kind="text", words="They like to be addressed as {value}.", max_chars=80),
+        ProfilePreference(id="language", kind="text", words="They speak {value}: use it unless they write to you in another language.", max_chars=40),
+        ProfilePreference(
+            id="tone",
+            kind="choice",
+            group="answers",
+            choices={"warm": "warm and close", "calm": "calm and neutral", "playful": "light, with some humour", "formal": "formal"},
+        ),
+        ProfilePreference(id="length", kind="choice", group="answers", choices={"short": "short", "medium": "of a middle length", "long": "full, with the detail"}),
+        ProfilePreference(
+            id="visual",
+            kind="choice",
+            group="answers",
+            choices={"words": "mostly in words", "mixed": "with a picture or a figure where it helps", "visual": "shown more than told"},
+        ),
+        ProfilePreference(
+            id="directness",
+            kind="choice",
+            group="answers",
+            choices={"direct": "straight to the point", "balanced": "to the point, with the reason", "gentle": "gentle, with some context first"},
+        ),
+        ProfilePreference(id="more", kind="text", words="They also told you: {value}", max_chars=500, multiline=True),
+    ]
+
+
 class PromptTexts(Strict):
     """The words the harness adds to a prompt, so they can be changed without touching code."""
 
@@ -138,6 +183,15 @@ class PromptTexts(Strict):
         "These lines were not written to {name}, because the person changed or deleted them there and their version stands: {lines}. "
         "Follow the note as it is now."
     )
+    profile: str = Field(
+        default="From the profile the person keeps for you: {about} Take it as how they like things, not as rules; what they ask now comes first.",
+        description="How the person's profile enters every agent's prompt. {about} is what it says, a few sentences.",
+    )
+    profile_groups: dict[str, str] = Field(
+        default_factory=lambda: {"answers": "They like their answers {items}."},
+        description="The sentence that says the preferences of one group together, by group. {items} is their words, joined.",
+    )
+    profile_and: str = Field(default=" and ", description="The word before the last of a group's items.")
     tool_unknown: str = "There is no tool called {name}."
     tool_denied: str = "You may not use {name}. Tell the person you cannot do that."
     tool_needs_approval: str = (
@@ -392,6 +446,13 @@ class Settings(Strict):
     max_concurrent_turns: int = Field(default=8, ge=0, description="How many turns may run at once. 0 means no limit. Over it, a request is refused with 429.")
     provider_timeout_seconds: float = Field(default=60.0, gt=0, description="How long a call to a model provider may wait for a reply before it fails.")
     model_choices_file: Path = Field(default=ROOT / "data" / "models.json", description="The model the person chose for each role on the phone's Models screen. A choice wins over the role's setting and the agent's manifest.")
+    profile_file: Path = Field(default=ROOT / "data" / "profile.json", description="The person's profile: each preference with its value, where it came from, how sure, and when it changed, and what is proposed to them (medra/profile.py).")
+    profile_preferences: list[ProfilePreference] = Field(default_factory=default_profile_preferences, description="The preferences the profile has, in the order the phone shows them and the prompt says them.")
+    profile_roles: dict[str, list[str]] = Field(
+        default_factory=lambda: {"titler": ["language"]},
+        description="Which preferences a role's prompt takes, by role id (`agent:study`) or kind (`agent`, `titler`). A role not here takes every one. "
+        "The titler takes only the language: a title names what a conversation is about, so the person's name or how they like answers has no place in it.",
+    )
     model_fallbacks: dict[str, list[str]] = Field(
         default_factory=lambda: {"*": ["default"]},
         description="The models a role moves to, in order, when its own keeps failing, by role id (`agent:general`, `titler`, `app_builder`...) or `*` for every role without its own list. A name not in `models`, or the role's own model, is skipped, so a server with one model never falls back.",

@@ -36,6 +36,9 @@ import kotlinx.serialization.Serializable
 /** Medra's own settings and about page: the server, the home's look, the scenarios walk-through and the version. */
 @Serializable data object MedraSettings : NavKey
 
+/** The person's profile: who they are and how they like answers, read by every agent. */
+@Serializable data object Profile : NavKey
+
 /** Which model each role uses, chosen from the server's models. */
 @Serializable data object Models : NavKey
 

@@ -16,6 +16,7 @@ def agents_in_a_temporary_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(Settings.model_fields["conversations_dir"], "default", tmp_path / "conversations")
     monkeypatch.setattr(Settings.model_fields["pairing_file"], "default", tmp_path / "pairing.json")
     monkeypatch.setattr(Settings.model_fields["model_choices_file"], "default", tmp_path / "models.json")
+    monkeypatch.setattr(Settings.model_fields["profile_file"], "default", tmp_path / "profile.json")
     # Most tests talk to an open development server; the pairing tests turn the requirement back on.
     monkeypatch.setattr(Settings.model_fields["auth_required"], "default", False)
     # The titler would ask the tests' scripted providers for a title and take their answers; the title tests turn it on.
