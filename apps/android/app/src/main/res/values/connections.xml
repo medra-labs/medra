@@ -21,6 +21,7 @@
     <string name="connector_tool_asks">Asks first</string>
     <string name="connector_no_tools">Its tools show once it connects.</string>
     <string name="connector_agents">Who can use it</string>
+    <string name="connector_used_by">Can use it: %1$s</string>
     <string name="connector_agents_none">None of your agents can use it yet.</string>
     <string name="connector_missing">Missing on the server: %1$s</string>
     <string name="connector_retry">Try again</string>

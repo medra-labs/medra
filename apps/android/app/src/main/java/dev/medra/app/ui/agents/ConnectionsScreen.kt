@@ -110,6 +110,7 @@ fun ConnectionsScreen(agentId: String?, onBack: () -> Unit, modifier: Modifier =
       ConnectorCard(
         connector,
         agents = state.agents,
+        forAgent = agent,
         open = state.open == connector.name,
         onToggle = { viewModel.toggle(connector.name) },
         onEnabled = { viewModel.setEnabled(connector.name, it) },
@@ -138,6 +139,7 @@ private fun stateLine(connector: Connector): Pair<String, androidx.compose.ui.gr
 private fun ConnectorCard(
   connector: Connector,
   agents: List<Agent>,
+  forAgent: Agent?,
   open: Boolean,
   onToggle: () -> Unit,
   onEnabled: (Boolean) -> Unit,
@@ -161,13 +163,23 @@ private fun ConnectorCard(
         val count = if (connector.tools.isNotEmpty()) " · " + pluralStringResource(R.plurals.connector_tool_count, connector.tools.size, connector.tools.size) else ""
         Meta(said + count, color = tone)
       }
-      MedraSwitch(connector.enabled, onEnabled, Modifier.testTag("connector-switch-${connector.name}").semantics { contentDescription = connector.title })
+      // From an agent's card the switch says whether that agent may use it; from settings, whether it is on at all.
+      val given = forAgent != null && connector.enabled && forAgent.id in connector.agents
+      MedraSwitch(
+        if (forAgent != null) given else connector.enabled,
+        { on -> if (forAgent != null) { if (on && !connector.enabled) onEnabled(true); onAgent(forAgent.id, on) } else onEnabled(on) },
+        Modifier.testTag("connector-switch-${connector.name}").semantics { contentDescription = connector.title },
+      )
     }
-    if (connector.enabled && connector.failed) connector.error?.let { Meta(it, Modifier.padding(horizontal = 4.dp), color = toneColor(Tone.Danger)) }
-    if (connector.missing.isNotEmpty()) Meta(stringResource(R.string.connector_missing, connector.missing.joinToString(", ")), Modifier.padding(horizontal = 4.dp), color = toneColor(Tone.Warn))
+    // Why it does not connect, once: a secret the server lacks is said in the person's words, anything else as the server said it.
+    if (connector.enabled && connector.missing.isNotEmpty()) {
+      Meta(stringResource(R.string.connector_missing, connector.missing.joinToString(", ")), Modifier.padding(horizontal = 4.dp), color = toneColor(Tone.Danger))
+    } else if (connector.enabled && connector.failed) {
+      connector.error?.let { Meta(it, Modifier.padding(horizontal = 4.dp), color = toneColor(Tone.Danger)) }
+    }
     if (!open) {
       val names = agents.filter { it.id in connector.agents }.map { it.name }
-      Meta(if (names.isEmpty()) stringResource(R.string.connector_agents_none) else names.joinToString(", "), Modifier.padding(horizontal = 4.dp))
+      Meta(if (names.isEmpty()) stringResource(R.string.connector_agents_none) else stringResource(R.string.connector_used_by, names.joinToString(", ")), Modifier.padding(horizontal = 4.dp))
     }
     AnimatedVisibility(open, enter = fadeIn(tween(t.contentOpen, t.contentDelay, MedraEase)), exit = fadeOut(tween(t.contentLeave, easing = MedraEase))) {
       Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -187,6 +199,7 @@ private fun ConnectorCard(
             agents.forEach { agent -> AgentChip(agent.name, agent.id in connector.agents) { onAgent(agent.id, it) } }
           }
         }
+        if (forAgent != null) MedraSwitch(connector.enabled, onEnabled, label = stringResource(R.string.connector_on), modifier = Modifier.testTag("connector-on-${connector.name}"))
         if (connector.enabled && connector.failed) {
           ActionButton(
             label = stringResource(R.string.connector_retry),

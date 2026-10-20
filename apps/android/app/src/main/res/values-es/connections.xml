@@ -20,6 +20,7 @@
     <string name="connector_tool_asks">Pregunta antes</string>
     <string name="connector_no_tools">Sus herramientas aparecen cuando conecta.</string>
     <string name="connector_agents">Quién puede usarla</string>
+    <string name="connector_used_by">Pueden usarla: %1$s</string>
     <string name="connector_agents_none">Ninguno de tus agentes puede usarla aún.</string>
     <string name="connector_missing">Falta en el servidor: %1$s</string>
     <string name="connector_retry">Reintentar</string>

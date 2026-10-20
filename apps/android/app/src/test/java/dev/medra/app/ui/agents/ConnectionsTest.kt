@@ -155,6 +155,26 @@ class ConnectionsScreenUiTest {
   }
 
   @Test
+  fun `opened from an agent, the switch gives that agent the connector and the failure is said once`() {
+    val server = FakeConnectors(calendar, home)
+    // The agent's avatar breathes forever; with less motion it stands still, so the test can wait for the screen to settle.
+    rule.setContent {
+      androidx.compose.runtime.CompositionLocalProvider(dev.medra.app.ui.motion.LocalMotion provides dev.medra.app.settings.MotionSettings().reducedIf(true)) {
+        MaterialTheme { ConnectionsScreen(agentId = "planner", onBack = {}, api = server) }
+      }
+    }
+    rule.waitUntil(3_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Turn a connection on for Planner and it can use its tools. A tool that changes something still asks first.")).fetchSemanticsNodes().isNotEmpty() }
+    rule.onNodeWithText("Can use it: Medra").assertExists()
+    // A secret the server lacks is the one reason shown, not the server's own words beside it.
+    rule.onNodeWithText("Missing on the server: MEDRA_HA_TOKEN").assertExists()
+    assertEquals(0, rule.onAllNodes(androidx.compose.ui.test.hasText("MEDRA_HA_TOKEN is not set on the server")).fetchSemanticsNodes().size)
+    rule.onNodeWithTag("connector-switch-calendar").assertIsOff().performClick()
+    rule.waitUntil(3_000) { server.changes.isNotEmpty() }
+    assertEquals(Triple("calendar", null, listOf("general", "planner")), server.changes.single())
+    rule.onNodeWithTag("connector-switch-calendar").assertIsOn()
+  }
+
+  @Test
   fun `with no connectors the screen says where they are set up`() {
     rule.setContent { MaterialTheme { ConnectionsScreen(agentId = null, onBack = {}, api = FakeConnectors()) } }
     rule.waitUntil(3_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("No connections yet")).fetchSemanticsNodes().isNotEmpty() }
