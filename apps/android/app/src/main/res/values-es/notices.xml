@@ -11,8 +11,26 @@
     <string name="notice_card_held">No enviado</string>
     <string name="notice_held_off">los avisos están apagados en tu servidor</string>
     <string name="notice_held_not_granted">este agente no puede avisar</string>
-    <string name="notice_held_muted">silenciaste a este agente</string>
+    <string name="notice_held_muted">lo silenciaste</string>
     <string name="notice_held_quiet">horas de silencio</string>
     <string name="notice_held_cap">límite de hoy alcanzado</string>
     <string name="notice_held_no_agent">no lo envió ningún agente</string>
+    <string name="sources_title">Notificaciones</string>
+    <string name="sources_hint">Todo lo que puede enviarte un aviso. Apágalo aquí o con «Silenciar esto» en el propio aviso.</string>
+    <string name="sources_group_app">Recordatorios de apps</string>
+    <string name="sources_group_routine">Rutinas</string>
+    <string name="sources_group_agent">Agentes</string>
+    <string name="sources_group_phone">Solo en este móvil</string>
+    <string name="sources_phone_why">Su app ya no está en tu servidor, así que solo este móvil guarda el recordatorio.</string>
+    <string name="sources_phone_when">Cada día a las %1$s</string>
+    <string name="sources_empty">Ahora mismo nada puede avisarte</string>
+    <string name="sources_unreachable">No se pudo conectar con tu servidor</string>
+    <string name="sources_change_failed">No llegó a tu servidor. No ha cambiado nada.</string>
+    <string name="sources_gone">Ya no estaba en tu servidor.</string>
+    <string name="sources_by">De %1$s</string>
+    <string name="silence_this">Silenciar esto</string>
+    <string name="silenced_title">Silenciado: %1$s</string>
+    <string name="silenced_text">No volverá a avisarte. Puedes activarlo de nuevo en Ajustes de Medra, Notificaciones.</string>
+    <string name="silence_failed_title">No se pudo silenciar</string>
+    <string name="silence_failed_text">No se pudo conectar con tu servidor. Prueba desde Ajustes de Medra, Notificaciones.</string>
 </resources>

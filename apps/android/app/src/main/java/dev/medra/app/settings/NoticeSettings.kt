@@ -16,4 +16,6 @@ data class NoticeSettings(
   val rememberShown: Int = 300,
   /** Whether the phone registers with a UnifiedPush distributor (such as ntfy) when the server has a push server set up. */
   val usePush: Boolean = true,
+  /** How long the line that says "Silenced" stays after "Silenciar esto" was tapped. One that could not silence stays until dismissed. */
+  val silencedSeconds: Int = 8,
 )

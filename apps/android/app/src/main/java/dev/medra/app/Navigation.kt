@@ -590,10 +590,12 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                   onMemory = { backStack.add(Memory()) },
                   onModels = { backStack.add(Models) },
                   onProfile = { backStack.add(Profile) },
+                  onNotifications = { backStack.add(NotificationSources) },
                   onCustomize = { while (backStack.pop()) Unit; homeModel.openCustomize() },
                   modifier = Modifier.safeDrawingPadding(),
                 )
               }
+              entry<NotificationSources> { dev.medra.app.ui.notifications.NotificationsScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Models> { ModelsScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Profile> { ProfileScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<WhatsNewPage> { key -> WhatsNewScreen(key.installed, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }

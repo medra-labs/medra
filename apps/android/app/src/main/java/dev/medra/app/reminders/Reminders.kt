@@ -116,6 +116,7 @@ object Reminders {
         .setContentIntent(open)
         .setAutoCancel(true)
         .setCategory(NotificationCompat.CATEGORY_REMINDER)
+        .addAction(dev.medra.app.notifications.Silence.action(context, "app:$app", null, app.hashCode(), CHANNEL, kept.title))
         .build()
       runCatching { NotificationManagerCompat.from(context).notify(app.hashCode(), note) }
     }
