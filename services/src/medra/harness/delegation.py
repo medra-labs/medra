@@ -29,7 +29,8 @@ from medra.tools.registry import CALLING, ToolEntry, Told, define
 
 log = logging.getLogger("medra")
 
-ProviderOf = Callable[[Settings, str], ModelProvider]
+# The models an agent runs on, as its role says (roles.py): its own route, so a handed task keeps the agent's model choice and fallback.
+RouteOf = Callable[[AgentManifest], ModelProvider]
 
 TOOL = "delegate"
 
@@ -109,7 +110,7 @@ async def hand_over(
     settings: Settings,
     book: AgentBook,
     tools: dict[str, ToolEntry],
-    provider_of: ProviderOf,
+    route_of: RouteOf,
     caller: AgentManifest,
     target: AgentManifest,
     task: str,
@@ -138,7 +139,7 @@ async def hand_over(
     agent = with_team(target, book, settings)
     book.started(target.id)
     try:
-        provider = provider_of(settings, settings.models[agent.model].provider)
+        provider = route_of(agent)
         async with asyncio.timeout(words.timeout_seconds):
             async for event in run_turn(agent, limited, provider, [], message, None, language, False, tools, approvals):
                 if event.type == "done":
@@ -163,7 +164,7 @@ async def hand_over(
     return Told(words.result.format(name=target.name, answer=answer))
 
 
-def delegation_tools(settings: Settings, book: AgentBook, tools: dict[str, ToolEntry], provider_of: ProviderOf) -> list[ToolEntry]:
+def delegation_tools(settings: Settings, book: AgentBook, tools: dict[str, ToolEntry], route_of: RouteOf) -> list[ToolEntry]:
     """delegate: what an agent calls to hand a task to another of the person's agents. [tools] is the whole registry, which
     the other agent's own list picks from; it may include this tool, so agents can ask each other in turn."""
 
@@ -181,7 +182,7 @@ def delegation_tools(settings: Settings, book: AgentBook, tools: dict[str, ToolE
         if agent is None:  # refusal has checked it; kept for a type checker
             return settings.delegation.refused["unknown"].format(target=target, agents="none")
         task = " ".join(str(args.get("task", "")).split())[: settings.delegation.task_chars]
-        return await hand_over(settings, book, tools, provider_of, caller, agent, task, args.get("language"))
+        return await hand_over(settings, book, tools, route_of, caller, agent, task, args.get("language"))
 
     return [
         define(

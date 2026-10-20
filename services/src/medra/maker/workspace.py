@@ -1,6 +1,6 @@
 """One app as the app maker works on it: a scratch copy of the app and its data, its files, and what has been checked.
 
-The maker never works on the person's app. A change starts from a copy of the app's file, its note and its live
+The maker never works on the person's app. A change starts from a copy of the app's file, its data and its live
 snapshot in the job's own folder, read through an AppBook of its own; a new app is made there first. Everything the
 maker writes, tries or renders happens on that copy. Only `deliver` touches the person's apps, and only the one app
 of the job, through the same verified calls the other tools use (create, update, set_screen, set_widget).
@@ -21,6 +21,7 @@ from medra.apps.book import AppBook, Instance, shows
 from medra.apps.sandbox import sandbox_faults
 from medra.apps.template import AppError, literal
 from medra.check import Reader, faults_in
+from medra.maker.design import fingerprint, fitting, generic_faults, picture_faults, template_fits
 from medra.maker.pieces import widget_body
 from medra.settings import Settings
 
@@ -35,8 +36,9 @@ class Refused(Exception):
 
 
 class Workspace:
-    def __init__(self, settings: Settings, real: AppBook, folder: Path, reader: Reader | None, known_tools: set[str], app_id: str | None = None):
+    def __init__(self, settings: Settings, real: AppBook, folder: Path, reader: Reader | None, known_tools: set[str], app_id: str | None = None, kind: str | None = None):
         self.settings = settings
+        self.kind = kind  # the kind of app the plan's design names (app_kinds), or None without a planner
         self.real = real
         self.folder = folder
         self.reader = reader
@@ -51,6 +53,8 @@ class Workspace:
         self.tools: list[str] = []
         self.given: dict[str, Any] = {}  # params named in this job
         self.widget_on: bool | None = None
+        self.agent_on: bool | None = None  # the app's own agent, when the plan says
+        self.fields: list[dict[str, Any]] | None = None  # fields its records add to the template's
         self.screen_written = self.widget_written = False
         self.version = 0
         self.checked = -1
@@ -58,24 +62,17 @@ class Workspace:
         self.delivered: dict[str, Any] | None = None
         self.renders: list[Path] = []  # every picture the maker looked at, in order
         self.look_faults: list[str] = []  # what the last look found that stops delivery (tools.blocking)
+        self.notes: list[str] = []  # what the last check points out without stopping delivery (a setting set to warn)
+        self._others: dict[str, list[str]] | None = None
         if app_id is not None:
             self._copy(app_id)
 
     # --- starting ---------------------------------------------------------------------------------------------
 
     def _copy(self, app_id: str) -> None:
-        """Copies the person's app, its note and its live snapshot into the job's folder."""
+        """Copies the person's app, its data and its live snapshot into the job's folder."""
         app = self.real.instance(app_id)
-        s, scratch = self.settings, self.book.settings
-        scratch.apps_dir.mkdir(parents=True, exist_ok=True)
-        scratch.notes_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(s.apps_dir / f"{app.id}.json", scratch.apps_dir / f"{app.id}.json")
-        if app.note and (s.notes_dir / f"{app.note}.md").is_file():
-            shutil.copyfile(s.notes_dir / f"{app.note}.md", scratch.notes_dir / f"{app.note}.md")
-        live = s.apps_dir / "live" / f"{app.id}.json"
-        if live.is_file():
-            (scratch.apps_dir / "live").mkdir(exist_ok=True)
-            shutil.copyfile(live, scratch.apps_dir / "live" / f"{app.id}.json")
+        self.real.copy_into(app.id, self.book)
         self.app = app.id
         self._load(self.book.instance(app.id))
 
@@ -90,6 +87,13 @@ class Workspace:
         """Starts the new app in the scratch copy from a template. Starting again throws the earlier start away."""
         if self.target is not None:
             raise Refused("this job changes an app that exists; it cannot start a new one")
+        found = self.real.templates.get(template)
+        if found is not None and not template_fits(found, self.kind):
+            bases = ", ".join(fitting(self.real.templates, self.kind))
+            raise Refused(
+                f"the {template} template is a base for {', '.join(found.fits) or 'its own kind'} apps, and this app is a {self.kind} app. "
+                f"Start it from one made for it ({bases}): canvas is a blank start for a design of its own. Nothing was started"
+            )
         if self.app is not None:
             shutil.rmtree(self.folder / "apps", ignore_errors=True)
             shutil.rmtree(self.folder / "notes", ignore_errors=True)
@@ -170,18 +174,25 @@ class Workspace:
             raise Refused(f"the text to find appears {count} times in the {target}; it must appear exactly once. Give more of the text around it")
         return self.write(target, current.replace(find, replace, 1), name)
 
-    def set_params(self, params: dict[str, Any], widget: bool | None) -> str:
+    def set_params(self, params: dict[str, Any], widget: bool | None, agent: bool | None = None, fields: list[dict[str, Any]] | None = None) -> str:
+        """The app's params, its widget, its own agent ("Ask this app") and the fields its records add to the template's."""
         app_id = self.need()
         try:
             if params:
                 self.book.update(app_id, params, strict=True)
-            if widget is not None:
-                self.book.set_state(app_id, widget=widget)
-        except AppError as error:
+            if widget is not None or agent is not None:
+                self.book.set_state(app_id, widget=widget, agent=agent)
+            if fields is not None:
+                self.book.set_fields(app_id, fields)
+        except (AppError, ValueError) as error:
             raise Refused(f"{error}. Nothing was changed") from error
         self.given.update(params)
         if widget is not None:
             self.widget_on = widget
+        if agent is not None:
+            self.agent_on = agent
+        if fields is not None:
+            self.fields = fields
         self.bump()
         return "Changed. " + self.read("app")
 
@@ -241,9 +252,49 @@ class Workspace:
             else:
                 faults += [f"widget: {f}" for f in faults_in(widget, s.sandbox_max_chars, s.sandbox_max_domains)]
                 faults += widget_faults(widget.get("tree"), widget.get("state") or {}, s.app_maker_widget_sizes)
+        faults += self.design_faults(screen.get("tree"))
         if not faults:
             self.checked = self.version
         return faults
+
+    def others(self) -> dict[str, list[str]]:
+        """The structure of each of the person's other apps' screens, by name, read once per job."""
+        if self._others is None:
+            self._others = {}
+            for row in self.real.listing():
+                if row["id"] == self.target or self.reader is None:
+                    continue
+                try:
+                    verdict = self.reader(self.real.get(row["id"])["program"]) or {}
+                except AppError:
+                    continue
+                self._others[row["name"]] = fingerprint(verdict.get("tree"))
+        return self._others
+
+    def design_faults(self, tree: Any) -> list[str]:
+        """What the screen this job wrote owes its design: a screen of its own on the blank template, no image slot left
+        empty, and a structure that is not the generic skeleton or another app's. A setting at warn puts a fault in
+        [notes] instead; off leaves it out. A screen the job did not write (a change of params) is not judged."""
+        s = self.settings
+        out: list[str] = []
+        self.notes = []
+        app = self.book.instance(self.need())
+        if self.target is None and self.book.template(app.template).view == "canvas" and not self.screen_written:
+            out.append("design: the canvas template has no screen of its own; write the app's screen from the plan's design idea")
+        if not self.screen_written:
+            return out
+
+        def put(rule: str, found: list[str]) -> None:
+            if rule == "block":
+                out.extend(found)
+            elif rule == "warn":
+                self.notes.extend(found)
+
+        put(s.app_pictures_check, picture_faults(self.parts, s.app_picture_placeholders))
+        if s.app_generic_check != "off":
+            others = self.others() if s.app_generic_compare_apps else {}
+            put(s.app_generic_check, generic_faults(fingerprint(tree), others, s.app_generic_skeletons, s.app_generic_threshold))
+        return out
 
     def context(self, shown: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
         """What window.medra.ready gives a part of this app, from the scratch data."""
@@ -293,6 +344,10 @@ class Workspace:
                     self.real.update(app_id, self.given, strict=True)
                 if self.widget_on is not None:
                     self.real.set_state(app_id, widget=self.widget_on)
+            if self.agent_on is not None:
+                self.real.set_state(app_id, agent=self.agent_on)
+            if self.fields is not None:
+                self.real.set_fields(app_id, self.fields)
             if self.screen_written:
                 self.real.set_screen(app_id, self.program(), self.tools)
             if self.widget_written:
@@ -305,11 +360,8 @@ class Workspace:
         return self.delivered
 
     def _undo_new(self, app_id: str) -> None:
-        """A new app that could not be saved whole leaves nothing behind, not even its empty note."""
-        note = self.real.instance(app_id).note
-        self.real.delete(app_id)
-        if note:
-            (self.settings.notes_dir / f"{note}.md").unlink(missing_ok=True)
+        """A new app that could not be saved whole leaves nothing behind, not even its empty data."""
+        self.real.delete(app_id, keep_data=False)
 
 
 def split_parts(program: str, parts: dict[str, str]) -> tuple[str, dict[str, str]]:

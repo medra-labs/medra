@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Literal
 
 from dotenv import dotenv_values
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from medra.harness.manifest import Autonomy, Permission
 
@@ -30,11 +30,58 @@ class Provider(Strict):
     api_key_env: str
 
 
+class ModelCost(Strict):
+    """What a model costs, roughly, as its provider lists it. Shown to the person beside the model; nothing is computed from it."""
+
+    input: float = Field(ge=0, description="Per million tokens read.")
+    output: float = Field(ge=0, description="Per million tokens written.")
+    currency: str = "USD"
+
+
 class ModelRef(Strict):
     provider: str
     model: str
     temperature: float | None = None
     vision: bool = Field(default=False, description="Whether this model can look at pictures. An agent that renders what it made (the app maker) shows it the pictures only when it can; otherwise it reads a description of them.")
+    label: str | None = Field(default=None, description="The name the phone shows for it. Unset, the name it has in `models`.")
+    cost: ModelCost | None = Field(default=None, description="Its rough price, when known, shown beside it on the phone's Models screen.")
+
+
+class Connector(Strict):
+    """An outside service that brings tools over MCP (a calendar, Home Assistant), as the person sets it up on the server.
+
+    Values in `env` and `headers` may name a secret as `${NAME}`: it is read from the environment or from `.env` when the
+    connector starts, and never shown to the model, to the phone or in the log. What the phone changes (whether it is on,
+    which agents may use it) is kept apart in `connectors_dir`, over these defaults."""
+
+    name: str = Field(pattern=r"^[a-z][a-z0-9_]{0,23}$", description="Short and unique: its tools are named `<name>__<tool>`.")
+    title: str | None = Field(default=None, description="The name the person sees, such as \"Google Calendar\". Unset, the name.")
+    kind: str = Field(default="other", description="What it is, for the phone's short guide to connecting it: google_calendar, home_assistant or other.")
+    transport: Literal["stdio", "http"]
+    command: str | None = Field(default=None, description="For stdio: the program that runs the MCP server.")
+    args: list[str] = Field(default_factory=list)
+    cwd: Path | None = None
+    url: str | None = Field(default=None, description="For http: the MCP endpoint (Streamable HTTP).")
+    env: dict[str, str] = Field(default_factory=dict, description="Variables for a stdio server. A value may be `${NAME}`, a secret.")
+    headers: dict[str, str] = Field(default_factory=dict, description="Headers for an http server, such as `Authorization = \"Bearer ${HA_TOKEN}\"`.")
+    enabled: bool = True
+    agents: list[str] = Field(default_factory=lambda: ["general"], description="The agents that may use its tools, each under its own permissions.")
+    effects: dict[str, Literal["read", "write"]] = Field(
+        default_factory=dict,
+        description="What a tool does, by its name on the server, over what Medra infers. Only a tool that says it only reads counts as read; set one here to trust it or to be stricter.",
+    )
+    call_timeout_seconds: float | None = Field(default=None, gt=0, description="How long one call may take, over connector_call_timeout_seconds.")
+
+    @model_validator(mode="after")
+    def _reachable(self) -> "Connector":
+        if self.transport == "stdio" and not self.command:
+            raise ValueError(f"the connector {self.name} runs over stdio and needs a command")
+        if self.transport == "http" and not self.url:
+            raise ValueError(f"the connector {self.name} runs over http and needs a url")
+        return self
+
+    def shown_name(self) -> str:
+        return self.title or self.name
 
 
 class AppWords(Strict):
@@ -84,6 +131,69 @@ def default_app_words() -> dict[str, AppWords]:
     }
 
 
+class MemoryGroup(Strict):
+    """A group of notes in what Medra knows about the person: an id agents write, its title by language and an icon."""
+
+    id: str = Field(pattern=r"^[a-z][a-z0-9_-]{0,31}$")
+    titles: dict[str, str] = Field(description="The title by language code; English is the fallback.")
+    icon: str = Field(default="notebook-text", description="A Lucide icon name.")
+
+
+def default_memory_groups() -> list[MemoryGroup]:
+    return [
+        MemoryGroup(id="about", titles={"en": "About you", "es": "Sobre ti"}, icon="user"),
+        MemoryGroup(id="preferences", titles={"en": "Preferences", "es": "Preferencias"}, icon="heart"),
+        MemoryGroup(id="people", titles={"en": "People", "es": "Personas"}, icon="users"),
+        MemoryGroup(id="routines", titles={"en": "Routines", "es": "Rutinas"}, icon="repeat"),
+        MemoryGroup(id="other", titles={"en": "Other notes", "es": "Otras notas"}, icon="notebook-text"),
+    ]
+
+
+class ProfilePreference(Strict):
+    """One preference of the person's profile (medra/profile.py): what it is, its default and how an agent's prompt says it.
+
+    A `text` preference is the person's own words, up to `max_chars`; a `choice` is one of `choices`, each with the words
+    the prompt uses for it. `words` says a text preference in the prompt, with `{value}`. Preferences with the same `group`
+    are said together in one sentence (`prompts.profile_groups`)."""
+
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")
+    kind: Literal["text", "choice"]
+    default: str | None = Field(default=None, description="The value when the person has said nothing. None says nothing in the prompt.")
+    words: str = Field(default="{value}", description="How the prompt says a text preference, with {value}.")
+    choices: dict[str, str] = Field(default_factory=dict, description="For a choice: each choice's id and the words the prompt uses for it.")
+    max_chars: int = Field(default=80, ge=1, le=4000, description="The longest text the person may give.")
+    multiline: bool = Field(default=False, description="Whether a text keeps its line breaks.")
+    group: str | None = None
+
+
+def default_profile_preferences() -> list[ProfilePreference]:
+    return [
+        ProfilePreference(id="name", kind="text", words="Their name is {value}.", max_chars=60),
+        ProfilePreference(id="address", kind="text", words="They like to be addressed as {value}.", max_chars=80),
+        ProfilePreference(id="language", kind="text", words="They speak {value}: use it unless they write to you in another language.", max_chars=40),
+        ProfilePreference(
+            id="tone",
+            kind="choice",
+            group="answers",
+            choices={"warm": "warm and close", "calm": "calm and neutral", "playful": "light, with some humour", "formal": "formal"},
+        ),
+        ProfilePreference(id="length", kind="choice", group="answers", choices={"short": "short", "medium": "of a middle length", "long": "full, with the detail"}),
+        ProfilePreference(
+            id="visual",
+            kind="choice",
+            group="answers",
+            choices={"words": "mostly in words", "mixed": "with a picture or a figure where it helps", "visual": "shown more than told"},
+        ),
+        ProfilePreference(
+            id="directness",
+            kind="choice",
+            group="answers",
+            choices={"direct": "straight to the point", "balanced": "to the point, with the reason", "gentle": "gentle, with some context first"},
+        ),
+        ProfilePreference(id="more", kind="text", words="They also told you: {value}", max_chars=500, multiline=True),
+    ]
+
+
 class PromptTexts(Strict):
     """The words the harness adds to a prompt, so they can be changed without touching code."""
 
@@ -101,6 +211,24 @@ class PromptTexts(Strict):
         "You have skills: guides for a kind of task. Before such a task, read the one that fits with skill_read; "
         "it costs nothing until you read it.\n{skills}"
     )
+    memory: str = (
+        "You can keep what you learn about the person in their notes with notes_add. Keep only what will help later, such as a "
+        "preference, a person, a routine or a date, and not what was said once in passing. When you keep something, say so in one "
+        "short line. The notes are theirs: what they wrote or changed there is right, even when it differs from what they told you before."
+    )
+    note_kept_out: str = (
+        "These lines were not written to {name}, because the person changed or deleted them there and their version stands: {lines}. "
+        "Follow the note as it is now."
+    )
+    profile: str = Field(
+        default="From the profile the person keeps for you: {about} Take it as how they like things, not as rules; what they ask now comes first.",
+        description="How the person's profile enters every agent's prompt. {about} is what it says, a few sentences.",
+    )
+    profile_groups: dict[str, str] = Field(
+        default_factory=lambda: {"answers": "They like their answers {items}."},
+        description="The sentence that says the preferences of one group together, by group. {items} is their words, joined.",
+    )
+    profile_and: str = Field(default=" and ", description="The word before the last of a group's items.")
     tool_unknown: str = "There is no tool called {name}."
     tool_denied: str = "You may not use {name}. Tell the person you cannot do that."
     tool_needs_approval: str = (
@@ -119,9 +247,8 @@ class PromptTexts(Strict):
     )
     wake: str = (
         "{prompt}\n\n"
-        "(This turn is your routine \"{name}\", woken {why} at {time}. Nobody wrote this message: the person is not in this "
-        "conversation now. What you answer is shown on their home as a short card, so lead with what you did or found. A tool that "
-        "needs their permission waits until they answer.)"
+        "(This is your routine \"{name}\", woken {why} at {time}; the person is not here now. They will see your answer later as a short "
+        "card on their home, so start with what you did or found. Anything that needs their permission waits for them.)"
     )
     wake_by_time: str = "on its schedule, for {slot}"
     wake_by_hand: str = "by hand"
@@ -147,8 +274,38 @@ class PromptTexts(Strict):
         },
         description="Why a notification was held, by reason, as the model is told.",
     )
+    connectors: str = "Some of your tools come from services the person connected: {services}. They work like your other tools; use them when they help."
+    connector_error: str = "{connector} answered with an error: {error}"
+    connector_timeout: str = "{connector} did not answer within {seconds} seconds, so the call did not finish. Say so; do not assume it was done."
+    connector_unreachable: str = "{connector} cannot be reached right now. Say so; do not assume it was done."
     tool_failed: str = "{name} failed ({error}). Tell the person it did not work, and answer without it."
     server_error: str = "Something went wrong on the server. Try again in a moment."
+    steps_left: str = (
+        "You have {left} more tool steps in this job, then you must answer without tools. Use them to finish: "
+        "what is not saved or delivered by then is lost."
+    )
+    app_maker_failed: dict[str, str] = Field(
+        default_factory=lambda: {
+            "steps": "the builder used all its {steps} steps before it delivered the app",
+            "timeout": "the builder ran out of time ({seconds} s) before it delivered the app",
+            "error": "the builder failed on the server ({cause})",
+            "not_delivered": "the builder stopped without delivering the app",
+        },
+        description="What failed in a build, by reason, as the calling agent is told. {steps}, {seconds} and {cause} are filled in.",
+    )
+    app_maker_failed_tell: str = (
+        "Nothing was saved{kept}: {why}. The builder's report: {report}\n"
+        "Tell the person plainly in a sentence or two what failed, in everyday words and without the names of tools, and offer to try again. "
+        "Do not call make_app or change_app again unless they say yes, and do not say the app exists."
+    )
+    retry_status: dict[str, str] = Field(
+        default_factory=lambda: {"en": "The model did not answer, trying again", "es": "El modelo no respondió, lo intento otra vez"},
+        description="The quiet line the person sees when a call to the model failed in passing and is made again, by language code.",
+    )
+    repair_status: dict[str, str] = Field(
+        default_factory=lambda: {"en": "Fixing the screen", "es": "Corrigiendo la pantalla"},
+        description="The quiet line the person sees when the reader found faults in a screen and the model writes it again, by language code.",
+    )
     screen_marker: str = "[a screen was shown here]"
     edit: str = (
         "The person has acted on the screen above, and their message says what they chose. Do not write the screen again. "
@@ -157,10 +314,9 @@ class PromptTexts(Strict):
         "only if the words around the screen must change, and then in one short sentence."
     )
     proactive_day: str = (
-        "Nobody has asked you anything. Prepare the card the person sees when their day starts, for {date}. "
-        "Read their notes and, if the plan depends on it, the weather. Say what matters today in a few plain lines: "
-        "what is due or open, and what the weather changes. If the notes say nothing about today, say that and stop. "
-        "Do not invent plans, and do not offer to do anything: you can only read, and this card is a single screen."
+        "Nobody has asked you anything: this is the card the person sees when their day starts, for {date}. Look at their notes, "
+        "and at the weather when it changes something, and tell them in a few lines what matters today. When nothing does, a short "
+        "line saying so is a good card. Keep to what you found: you can only read here, and the card is all they will see."
     )
     live_app: str = (
         "Nobody is waiting on this turn. You keep a small app on the person's phone up to date, and this is one refresh of it. "
@@ -180,15 +336,21 @@ class PromptTexts(Strict):
         "answer with a short report for the agent that called you: what you made or changed, what you checked, what the "
         "renders show, and anything you could not verify."
     )
-    app_maker_new: str = "Make a new app. Start it with app_new from the template that fits; nothing exists yet."
+    app_maker_new: str = (
+        "Make a new app; nothing exists yet. Start it with app_new from a template made for this kind of app, or from canvas, the blank start, "
+        "when none is or when its shape would get in the way of the design. A template is only a starting point: change or replace its screen freely."
+    )
     app_maker_change: str = "Change the app {name} (id {id}, template {template}). It is already open in your workspace as a scratch copy; its real data is never touched while you work."
     app_maker_blind: str = (
         "Your model cannot see pictures, so app_look describes each render in words (what overflows, what is clipped, text that is hard to read, "
-        "how much of the screen is empty) instead of showing it. Say in your report that you checked the renders from that description."
+        "how much of the screen is empty, its structure, the pictures found) instead of showing it. Say in your report that you checked the renders from that description."
     )
     title_follow_language: str = "Write the title in the language of the message."
     title_fixed_language: str = "Write the title in {language}."
-    app_maker_skill: str = "The guide you work by, loaded for this job:\n\n{skill}\n\nThe guide for each sector:\n\n{sectors}"
+    app_maker_skill: str = (
+        "The guide you work by, loaded for this job:\n\n{skill}\n\nWhat the best apps of each sector do:\n\n{sectors}\n\n"
+        "Layouts that work, for inspiration only:\n\n{layouts}"
+    )
     app_planner_job: str = (
         "Job: plan {kind} for the person, before anyone builds it.\n{target}\nWhat the person asked, in the words of the agent "
         "they talk to:\n{request}\n\nWhat was said in this conversation before, newest last:\n{history}\n\n"
@@ -216,6 +378,10 @@ class PromptTexts(Strict):
     app_builder_plan: str = (
         "The plan the person approved. Build exactly this; where it says nothing, follow the guide. Never ask the person: a doubt that "
         "would change the app goes to ask_planner.\n\n{plan}"
+    )
+    app_builder_design: str = (
+        "The planner's design idea for this app. Make it real: the interaction it names is the heart of the screen, the app has the life it "
+        "describes, and its look fits its subject. Where you see a better way to get the same feeling, take it.\n\n{design}"
     )
     ask_nobody: str = (
         "Nobody can be asked now: this turn is not one the person follows. Decide with the recommended options, and say in your answer what you chose."
@@ -333,10 +499,21 @@ class Settings(Strict):
     )
     report_max_chars: int = Field(default=200, ge=1, description="The last thing an agent said is kept as one line, cut to this many characters.")
     notes_dir: Path = ROOT / "data" / "notes"
+    memory_dir: Path | None = Field(default=None, description="Where Medra keeps what it knows about each note besides its text: its group, which agents read it and the log of changes. Unset, a `.memory` folder inside notes_dir.")
+    memory_groups: list[MemoryGroup] = Field(default_factory=default_memory_groups, description="The groups notes are shown in, in this order. Agents put a note in one when they make it.")
+    memory_default_group: str = Field(default="other", description="The group of a note that has none.")
+    memory_log_max: int = Field(default=500, ge=1, description="How many changes the log of one note keeps.")
+    memory_show_app_notes: bool = Field(default=False, description="Whether the notes apps keep their data in show among what Medra knows about the person.")
     approval_seconds: float = Field(default=120.0, gt=0, description="How long a question to the person waits for an answer before it counts as no.")
     conversations_dir: Path = Field(default=ROOT / "data" / "conversations", description="Where the conversations whose turns run on the server are kept: one folder each, with its log of events.")
     run_approval_seconds: float = Field(default=86_400.0, gt=0, description="How long a turn running on the server waits for the person's answer to a question. The phone may be away, so it waits long; no answer in time counts as no.")
     run_ping_seconds: float = Field(default=15.0, gt=0, description="How often a client following a turn hears a ping while nothing else happens, so the connection stays open.")
+    steps_left_warning: int = Field(
+        default=0,
+        ge=0,
+        description="When this many tool rounds are left in a turn, the model is told so once (prompts.steps_left). 0 never tells it. "
+        "The app builder has its own (app_maker_steps_warning).",
+    )
     max_tool_rounds: int = Field(default=4, ge=0, description="How many times in one turn the model may ask for tools before it has to answer.")
     library_prompt: Path = ROOT / "packages/library/generated/prompt.txt"
     skills_dir: Path = Field(default=ROOT / "services" / "skills", description="The skills agents can load, one folder each with a SKILL.md (see harness/skills.py).")
@@ -360,6 +537,21 @@ class Settings(Strict):
         description="An admin token. When set (or when the variable named by auth_token_env is), it is let in as `Authorization: Bearer <token>` besides the paired devices, and the server is never open.",
     )
     auth_token_env: str = Field(default="MEDRA_AUTH_TOKEN", description="The variable that holds the admin token, read from the environment or from `.env`, so it need not live in medra.toml.")
+    connectors: list[Connector] = Field(default_factory=list, description="Outside services that bring tools over MCP. See docs/SELF-HOSTING.md, \"Connectors\".")
+    connectors_dir: Path = Field(default=ROOT / "data" / "connectors", description="What the person changed about each connector from the phone, and each stdio server's own log.")
+    connector_start_timeout_seconds: float = Field(default=30.0, gt=0, description="How long a connector may take to start and list its tools before it counts as failed.")
+    connector_call_timeout_seconds: float = Field(default=60.0, gt=0, description="How long one call to a connector's tool may take.")
+    connector_ping_seconds: float = Field(default=60.0, gt=0, description="How often a connected connector is asked for its tools again, so one that went away shows as failed and is started again, and one that changed its tools has them changed.")
+    connector_retry_seconds: float = Field(default=15.0, gt=0, description="How long a connector that failed waits before it is tried again. The wait doubles each time.")
+    connector_retry_max_seconds: float = Field(default=600.0, gt=0, description="The longest wait between two tries of a connector that keeps failing.")
+    connector_titles: dict[str, str] = Field(
+        default_factory=lambda: {"en": "Using {connector}", "es": "Usando {connector}"},
+        description="What the status line says for a connector's tool that has no title of its own, by language.",
+    )
+    connector_question: dict[str, str] = Field(
+        default_factory=lambda: {"en": "{connector}: {tool}", "es": "{connector}: {tool}"},
+        description="The title of the question when a connector's tool asks first, by language. {tool} is the tool's title, or its name in words.",
+    )
     public_url: str | None = Field(default=None, description="The address phones reach this server at, put in the pairing QR. Unset, `medra.pair` needs --url.")
     devices_file: Path = Field(default=ROOT / "data" / "devices.json", description="The paired devices, with a SHA-256 of each token (never the token).")
     pairing_file: Path = Field(default=ROOT / "data" / "pairing.json", description="The one pairing code waiting to be used, as a SHA-256.")
@@ -372,6 +564,25 @@ class Settings(Strict):
     max_history_chars: int = Field(default=400_000, ge=0, description="The most text all earlier messages of a request may hold together.")
     max_concurrent_turns: int = Field(default=8, ge=0, description="How many turns may run at once. 0 means no limit. Over it, a request is refused with 429.")
     provider_timeout_seconds: float = Field(default=60.0, gt=0, description="How long a call to a model provider may wait for a reply before it fails.")
+    model_choices_file: Path = Field(default=ROOT / "data" / "models.json", description="The model the person chose for each role on the phone's Models screen. A choice wins over the role's setting and the agent's manifest.")
+    profile_file: Path = Field(default=ROOT / "data" / "profile.json", description="The person's profile: each preference with its value, where it came from, how sure, and when it changed, and what is proposed to them (medra/profile.py).")
+    profile_preferences: list[ProfilePreference] = Field(default_factory=default_profile_preferences, description="The preferences the profile has, in the order the phone shows them and the prompt says them.")
+    profile_roles: dict[str, list[str]] = Field(
+        default_factory=lambda: {"titler": ["language"]},
+        description="Which preferences a role's prompt takes, by role id (`agent:study`) or kind (`agent`, `titler`). A role not here takes every one. "
+        "The titler takes only the language: a title names what a conversation is about, so the person's name or how they like answers has no place in it.",
+    )
+    model_fallbacks: dict[str, list[str]] = Field(
+        default_factory=lambda: {"*": ["default"]},
+        description="The models a role moves to, in order, when its own keeps failing, by role id (`agent:general`, `titler`, `app_builder`...) or `*` for every role without its own list. A name not in `models`, or the role's own model, is skipped, so a server with one model never falls back.",
+    )
+    model_retries: dict[str, int] = Field(
+        default_factory=lambda: {"timeout": 1, "connection": 2, "rate_limit": 2, "server": 1, "auth": 0, "missing": 0, "refused": 0, "leaked_markup": 1, "invalid_calls": 0},
+        description="How many times a failed call is made again on the same model before the role moves to its next one, by kind of failure (providers/fallback.py). A kind not listed is not retried.",
+    )
+    model_retry_wait_seconds: float = Field(default=1.0, ge=0, description="How long to wait before calling a model again, times the number of the try.")
+    model_invalid_calls_limit: int = Field(default=2, ge=1, description="How many tool rounds in a row in which every call could not run (broken arguments, a tool that does not exist) count as a failure of the model.")
+    model_fallback_notice: bool = Field(default=True, description="Whether a conversation shows one quiet line when its answer goes on with another model than the one chosen. Retries on the same model are never shown.")
     tool_timeout_seconds: float = Field(default=10.0, gt=0, description="How long a tool that reaches the web may wait.")
     web_enabled: bool = Field(default=True, description="Whether the web and image search tools exist at all. An agent still needs them in its `tools`, and by default a call asks first.")
     web_provider: Literal["ddgs"] = Field(default="ddgs", description="The service the web and image search use.")
@@ -444,7 +655,24 @@ class Settings(Strict):
     apps_enabled: bool = Field(default=True, description="Whether apps and widgets exist: the endpoints and the tools that offer and make them.")
     app_templates_dir: Path = Field(default=ROOT / "services" / "apps", description="The templates an app is made from, one JSON file each.")
     apps_dir: Path = Field(default=ROOT / "data" / "apps", description="Where the person's apps are kept, one JSON file each, plus `declined.json`.")
-    app_note_pattern: str = Field(default="App - {name}", description="The name of the note an app keeps its data in. {name} is the app's name; a note that already exists gets a number.")
+    app_store_max_bytes: int = Field(default=2_000_000, ge=1000, description="The most one app's own data may hold (its store, `apps_dir/data`).")
+    app_migrate_notes: bool = Field(default=True, description="Whether the server moves each app that still keeps its data in a note into its own store when it starts (and an app the first time it is read). A copy of the note and of the app's file is kept in `apps_dir/migrated/<id>`.")
+    app_migrated_notes: Literal["move", "keep"] = Field(default="move", description="What happens to an app's old note once its data is in the store: move takes it out of the notes (the copy in `apps_dir/migrated` stays), keep leaves it where it was.")
+    app_keep_deleted_data: bool = Field(default=True, description="Whether a deleted app's data is kept in `apps_dir/deleted`, so it can be brought back by hand.")
+    app_agent_access: Literal["allow", "ask", "deny"] = Field(default="ask", description="Whether an agent may read or write an app's data when the person has not said for that app: allow, ask each time, or never. Each app can set its own in its menu.")
+    app_agent_enabled: bool = Field(default=True, description="Whether an app has its own agent (\"Ask this app\") when it has not been set for that app. Each app can turn it on or off in its menu.")
+    app_agent_from: str = Field(default="general", description="The agent whose model an app's own agent uses, as the person has it.")
+    app_agent_instructions: str = Field(
+        default=(
+            "You live inside the person's app {name}. {description} You talk about this app and act on it, through app_data, which reaches "
+            "this app only. Look at its data before you say how they are doing, and log what they tell you they did. An entry has: {fields}. "
+            "The app is set up with: {params}. Keep answers short and plain, as a few words in a small sheet over the app."
+        ),
+        description="What an app's own agent is told, made from the app: {name}, {description}, {fields} and {params}.",
+    )
+    app_agent_max_rounds: int = Field(default=4, ge=1, description="How many times an app's own agent may ask for tools in one answer.")
+    app_data_entries_told: int = Field(default=20, ge=0, description="How many of an app's latest entries the app-data tool tells the model with its figures.")
+    app_agent_role: dict[str, str] = Field(default_factory=lambda: {"en": "Agent of {name}", "es": "Agente de {name}"}, description="What an app's own agent is called in its conversation's header, by language.")
     app_default_language: str = Field(default="en", description="The language of an app's fixed words when none is asked for and the template has it. Falls back to English.")
     app_words: dict[str, AppWords] = Field(default_factory=default_app_words, description="The words apps share, by language (figures, dates, the question card). English is the fallback.")
     max_apps: int = Field(default=50, ge=0, description="The most apps the person may have at once. 0 means no limit.")
@@ -477,6 +705,11 @@ class Settings(Strict):
     app_maker_agent: Path = Field(default=ROOT / "services" / "agents" / "sub" / "app-maker.json", description="The app maker's manifest: its instructions, its tools and its autonomy. Sub-agents live apart from the agents a person can hire.")
     app_maker_model: str = Field(default="default", description="The model the app maker uses, by its name in `models`.")
     app_maker_max_steps: int = Field(default=30, ge=1, description="How many times the app maker may ask for tools in one job before it has to answer.")
+    app_maker_steps_warning: int = Field(
+        default=5,
+        ge=0,
+        description="When this many of its steps are left, the app builder is told so, so it delivers what works before they run out. 0 never tells it.",
+    )
     app_maker_timeout_seconds: float = Field(default=900.0, gt=0, description="How long one job of the app maker may take in all.")
     app_maker_look: bool = Field(default=True, description="Whether the app maker renders the app to pictures (light and dark, the screen at app_maker_width_dp and each widget size) and looks at them. Off, it checks the layout from the program alone.")
     app_maker_skill: str = Field(default="app-maker", description="The skill the app maker loads before it starts.")
@@ -525,6 +758,51 @@ class Settings(Strict):
     app_maker_render_wait_ms: int = Field(default=1500, ge=0, description="How long a render lets the page's scripts and animations run before the picture is taken, in the browser's virtual time.")
     app_maker_render_timeout_seconds: float = Field(default=30.0, gt=0, description="How long one render may take before it counts as failed.")
     app_maker_render_network: bool = Field(default=False, description="Whether a render may reach the hosts a part declares. Off, renders are offline, so a part must show something sensible when its source does not answer.")
+    app_maker_layout_guide: str = Field(default="references/layouts.md", description="The reference of the app-maker skill with strong layouts by kind of app, loaded with it as inspiration (never as templates).")
+    app_kinds: dict[str, str] = Field(
+        default_factory=lambda: {
+            "tracker": "a figure logged over time: pages, weight, money, steps",
+            "habit": "something done on certain days, kept as a streak",
+            "hydration": "water or another drink through the day",
+            "mood": "how the person feels, day by day",
+            "workout": "training: exercises, sets, a routine",
+            "session": "a timed session: meditation, breathing, focus, a timer",
+            "list": "items to tick off: shopping, packing, to-dos",
+            "countdown": "the days until a date",
+            "weather": "the weather of a place",
+            "live": "a figure or a feed read from a source on a schedule: a price, the news",
+            "guide": "a reference to browse: characters, styles, places, recipes, an encyclopedia of something",
+            "learning": "learning or practising a topic: lessons, cards, a quiz",
+            "media": "things to watch, read or listen to, as a feed or a shelf",
+            "collection": "things the person keeps: books read, films seen, a wishlist",
+            "other": "none of these",
+        },
+        description="The kinds of app the planner names in a plan's design. A template says which kinds it is a base for (`fits`), and the builder may not start an app of another kind from it.",
+    )
+    app_generic_check: Literal["block", "warn", "off"] = Field(
+        default="block",
+        description="What a screen too close to the default skeleton, or to one of the person's other apps, does: stops delivery until the builder makes it its own, is pointed out, or is not checked (maker/design.py).",
+    )
+    app_generic_threshold: float = Field(default=0.75, gt=0, le=1, description="How similar two screens' structures (their sequence of piece kinds and part layouts) may be before one counts as a copy: 1 is the same structure.")
+    app_generic_skeletons: list[list[str]] = Field(
+        default_factory=lambda: [
+            ["Heading", "Row", "Carousel", "Stat", "Bars", "Calendar"],
+            ["Text", "Row", "Carousel", "Stat", "Bars", "Calendar"],
+            ["Heading", "Row", "Stat", "Bars", "Calendar"],
+            ["Heading", "Stat", "Bars", "Calendar", "Row"],
+        ],
+        description="Structures that read as generic, as sequences of piece kinds: the skeleton every app fell into (2026-10-19). A screen too close to one is a fault.",
+    )
+    app_generic_compare_apps: bool = Field(default=True, description="Whether a new screen is compared with the person's other apps too, not only with the skeletons.")
+    app_pictures_check: Literal["block", "warn", "off"] = Field(
+        default="block",
+        description="What an image slot with no picture does (an <img> with no source, a find that found nothing, a grey box where a photo should be): stops delivery, is pointed out, or is not checked.",
+    )
+    app_picture_max_bytes: int = Field(default=600_000, ge=10_000, description="The largest picture a part is given through medra.image or data-find, in bytes. A larger one counts as not found.")
+    app_picture_placeholders: list[str] = Field(
+        default_factory=lambda: ["placeholder.com", "via.placeholder.com", "placehold.co", "placehold.it", "dummyimage.com", "picsum.photos", "fakeimg.pl", "placekitten.com", "loremflickr.com", "placeimg.com"],
+        description="Hosts of stand-in pictures. A part that uses one ships a placeholder, so it is a fault.",
+    )
     title_enabled: bool = Field(default=True, description="Whether a conversation gets a title by itself: a small model sums up the first message in the background, and the answer never waits for it.")
     title_agent: Path = Field(default=ROOT / "services" / "agents" / "sub" / "titler.json", description="The titler's manifest: its instructions. It has no tools.")
     title_model: str = Field(default="default", description="The model the titler uses, by its name in `models`. The shipped `default` is the cheapest model configured; a title needs no stronger one.")
@@ -540,6 +818,11 @@ class Settings(Strict):
     title_replace_on: list[Literal["app_made", "plan_approved"]] = Field(
         default_factory=lambda: ["app_made", "plan_approved"],
         description="The moments a generated title gives way to a better one: an app made in the conversation (its name) or a plan approved (its subject). A title the person gave is never replaced.",
+    )
+    title_backfill: bool = Field(
+        default=True,
+        description="Whether the server names, once at startup, each conversation kept from before titles existed (one with no title.json), "
+        "with the same titler and fallback and the app or plan it already had; a title the person gave is never touched.",
     )
     title_person_max_chars: int = Field(default=80, ge=1, description="The longest name the person may give a conversation.")
     conversations_list_max: int = Field(default=200, ge=1, description="How many conversations GET /conversations returns at most, the latest first.")
@@ -559,3 +842,8 @@ def auth_token(settings: Settings) -> str | None:
 
 def secret(name: str) -> str | None:
     return os.environ.get(name) or dotenv_values(ROOT / ".env").get(name) or None
+
+
+def provider_secrets(settings: Settings) -> list[str]:
+    """The keys of the configured providers, so a cause kept in a log can mask them by value (providers/failures.py)."""
+    return [key for config in settings.providers.values() if (key := secret(config.api_key_env))]

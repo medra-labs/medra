@@ -9,28 +9,34 @@ Provisional. Each step should leave something that works on its own. Decisions a
 3. **Client.** Compose in the elastic-ui language. Done and growing:
    - A home that is a free grid like an iPhone's: apps, folders, widgets, stacks and Medra's blocks, edited in place, with a live Customize panel (light or dark, icon styles, shader wallpapers).
    - Conversations that keep every screen, app card and question, drawn again when reopened.
-   - Agents with avatars that show their state.
+   - Agents with avatars that show their state, drawn from the logo: a violet head with eyes and one light bubble for what each does, the same in every screen that shows an agent.
 4. **Server and first agent.** A Python harness of our own: an agent loop, tools with scoped permissions, memory as Markdown notes, a model behind an interface (DeepSeek today). Done:
    - Self-hosted by each person, paired with the phone, one connection, updates of the app from the server.
    - Turns run on the server like Claude Code; the phone watches the log, so leaving or losing the network loses nothing.
    - Tools, connectors and skills are separate, as in Claude Code; one network tool with permission per host.
+   - Connectors (MCP) over stdio and HTTP, whose tools join the same registry under the same grants, with a "Conexiones" screen on the phone; Google Calendar and Home Assistant documented. Done.
 5. **Apps and widgets made by agents.** Done in a first form:
    - Apps from templates or written from scratch, combining catalogue pieces with free-form parts in a locked-down WebView, with their own task in recents.
    - Widgets on Medra's home and the phone's launcher; reminders as notifications.
    - In progress: the skill "making apps and widgets" and widget templates per sector done by hand.
    - The app maker, a sub-agent the general agent hands app work to (`make_app`, `change_app`). It writes the app on a scratch copy, checks it, renders it to pictures in light and dark at 360 dp and at each widget size, tries it with sample data through the bridge, and delivers it only once the checks pass and it has looked; its steps show nested in the conversation. Done.
    - Making an app is two roles, each on its own model: a planner that reads what Medra knows, asks only what is the person's to decide (a question card, as Claude Code's AskUserQuestion) and shows a plan to approve when it asked or guessed something big, and the builder above, which builds the approved plan and never asks. Done.
-   - After that: each app's data in its own store instead of a note, and agents inside apps.
+   - Apps designed first: the plan carries a design idea (feel, interaction, life, structure), the builder works from a guide of principles and layouts instead of a skeleton, templates must fit the kind of app (`canvas` is the blank start), parts get real pictures (`data-find`, `medra.image`), and an empty picture or a generic structure stops delivery. Done; showing the design idea on the plan card is open.
+   - A build that fails says what failed and offers to try again; the builder is told before its steps run out.
+   - Each app's data in its own store instead of a note (old notes moved in safely and reversibly), a grant per app for what agents may do with it, and an agent inside each app ("Ask this app"). Done.
 6. **Waking agents.** An agent can be woken in several ways.
    - In progress: crons and server events, with a log of every wake and its reason, and a "while you were away" block on the home.
    - Done: agents and routines send notifications (`notify`), held by the grant, a mute per agent, quiet hours and a daily cap, each logged with its reason; the phone fetches them, and with a self-hosted ntfy gets them at once through UnifiedPush.
    - Later: small specific models that wake an agent on a signal or keep watching (the watcher in `VISION.md`), first on the server, then on the phone for what should not leave it; signals from the phone (a notification, a place, charging) and from connectors.
 7. **Specialists and teams.** Hired agents with a term and autonomy exist. Later: the general agent as the one front door that hands work to specialists in a conversation everyone can see, and agents talking to each other.
 8. **The system makes things.** It starts with what the person asks for in words (apps, widgets, agents), which works today. Later: skills the agents learn from experience and keep on the person's server, reviewed now and then (unused ones archived, never deleted; the ones the person pins left alone); and offers from what the person repeats by hand.
-9. **Knowing the person.** Later, and on purpose: it is the hardest part. A model of the person that learns what to show and when, how it should look and how much it may do alone, always readable and editable. Until then the system knows only what the notes, the apps' data and the person's answers say.
+9. **Knowing the person.** Done in a first form: "Lo que Medra sabe de ti" shows the notes agents use by group, who read each one and its log, and the person changes any line, which wins over what an agent writes later; an agent says in one line when it kept something, with a card that opens the note there. Later, and on purpose: it is the hardest part. A model of the person that learns what to show and when, how it should look and how much it may do alone, always readable and editable. Until then the system knows only what the notes, the apps' data and the person's answers say. The first layer of that model is built: a profile the person sets on the phone (name, how to address them, language, how they like answers), which every agent, routine and app role reads through one function, with room for learned preferences proposed before they apply (`docs/USER_MODEL.md`).
 10. **Deeper system access.** Only if the home screen mode turns out not to be enough.
 
 ## In progress now
+
+- Models per role chosen on the phone, and a fallback model when one fails or misbehaves: built (`docs/DECISIONS.md`).
+- The person's profile, the first layer of the user model: built (`docs/USER_MODEL.md`).
 
 - The skill "making apps and widgets" and widget templates per sector (small, medium, large; left-aligned, nothing cut).
 - Chat: a tapped choice shows it was chosen; a notification when a question waits; cards for notes, reminders and searches; tool titles in the person's language; "what's new" inside the app for each update.
@@ -38,8 +44,7 @@ Provisional. Each step should leave something that works on its own. Decisions a
 
 ## Later, without a fixed place
 
-- Connectors (MCP): calendar, mail, Home Assistant, the school portal, each turned on by the person.
-- A fallback model when the main one fails or misbehaves.
+- More connectors (mail, the school portal), and entering a connector's token from the phone through the server.
 - Backups of the server's data; apps that work without a connection; battery and smoothness measured on a real phone; TalkBack checked.
 - A first run for someone else: install the server, pair the phone, choose the model.
 - Each app as its own APK, then a place to share apps, and agents shared as recipes without the person's data.

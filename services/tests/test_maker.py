@@ -50,6 +50,8 @@ class StubRenderer:
         return {"faults": [], "calls": [{"op": "hello", "args": {}}, {"op": "tool", "args": {"name": "app_data", "args": {"action": "add", "values": {"value": 250}}}}]}
 
 
+WATER = {"kind": "hydration", "feel": "Fresca.", "interaction": "Tocar un vaso para servirlo.", "life": "El agua sube y se asienta.", "structure": "Un vaso grande y los vasos de la persona."}
+
 FEED = "<style>.f{height:100vh;height:100dvh;overflow-y:auto;scroll-snap-type:y mandatory}</style><div class=f id=f></div><script>medra.ready.then(c=>{document.getElementById('f').textContent=c.app.name})</script>"
 
 
@@ -169,7 +171,7 @@ async def test_its_tools_cannot_touch_another_app_or_the_persons_data_while_test
     book, agua = existing(cfg, "hydration", {"what": "Agua"})
     book.append(agua, {"value": 500})
     other = book.create("counter", {"what": "Leer"}, False, "es")["id"]
-    files = {p: p.read_bytes() for p in [*cfg.apps_dir.glob("*.json"), *cfg.notes_dir.glob("*.md")]}
+    files = {p: p.read_bytes() for p in [*cfg.apps_dir.glob("*.json"), *cfg.apps_dir.glob("data/*.json")]}
     provider = Scripted(
         call("app_try", calls=[{"action": "add", "values": {"value": 750}}, {"action": "undo"}, {"action": "add", "values": {"value": 250}, "app": other}]),
         call("app_params", params={"goal": 3000}),
@@ -179,12 +181,12 @@ async def test_its_tools_cannot_touch_another_app_or_the_persons_data_while_test
 
     job = await run_job(cfg, book, lambda s, n: provider, library_reader(cfg), set(), "brief", "es", agua, renderer=StubRenderer())
     assert job.app is None  # never delivered
-    assert {p: p.read_bytes() for p in files} == files  # the person's apps and notes are as they were
-    assert book.get(agua)["data"]["summary"] == AppBook(cfg).get(agua)["data"]["summary"]
+    assert {p: p.read_bytes() for p in files} == files  # the person's apps and their data are as they were
+    assert book.get(agua)["data"]["summary"] == AppBook(cfg, today=date(2026, 10, 19)).get(agua)["data"]["summary"]
     # The scratch copy took the sample entries, the part's tap through the bridge, and the new goal.
     told = [m["content"] for m in provider.calls[-1] if m["role"] == "tool"]
     assert "through the bridge: add: done" in told[0]
-    assert (job.folder / "notes").is_dir() and any(job.folder.glob("notes/*.md"))
+    assert any(job.folder.glob("apps/data/*.json"))
     # No tool of the maker takes an app to work on: they reach only the job's own app.
     assert maker_tools  # imported for the schema check below
     for entry in build_maker_tools(cfg, book, tmp_path).values():
@@ -205,7 +207,7 @@ async def test_the_calling_agent_gets_the_app_and_the_conversation_shows_its_car
     book = AppBook(cfg, today=date(2026, 10, 19))
     provider = Scripted(
         call("make_app", request="una app para el agua, vasos de 250 y 750", language="es"),
-        call("plan_write", name="Agua", subject="Vasos de agua", plan="Cuenta los vasos de agua del día con vasos de 250 y 750.", assumed=[], language="es"),
+        call("plan_write", name="Agua", subject="Vasos de agua", plan="Cuenta los vasos de agua del día con vasos de 250 y 750.", assumed=[], design=WATER, language="es"),
         "Plan listo.",
         call("app_new", template="hydration", params={"what": "Agua"}, language="es"),
         call("app_check"),
@@ -243,7 +245,7 @@ def test_the_general_agent_hands_apps_to_the_maker_and_the_registry_has_it():
 async def test_a_failed_job_is_told_plainly_and_nothing_exists(tmp_path):
     cfg = settings(tmp_path, app_maker_max_steps=1)
     book = AppBook(cfg, today=date(2026, 10, 19))
-    provider = Scripted(call("plan_write", name="X", subject="Prueba", plan="Una app de prueba que no llega a entregarse.", assumed=[], language="es"), "Plan listo.", call("app_deliver"), "No pude.")
+    provider = Scripted(call("plan_write", name="X", subject="Prueba", plan="Una app de prueba que no llega a entregarse.", assumed=[], design=WATER, language="es"), "Plan listo.", call("app_deliver"), "No pude.")
     from medra.maker import agent as maker_agent
 
     real = maker_agent.Renderer
@@ -253,7 +255,7 @@ async def test_a_failed_job_is_told_plainly_and_nothing_exists(tmp_path):
         told = await make.run({"request": "x", "language": "es"})
     finally:
         maker_agent.Renderer = real
-    assert "could not finish" in told and "No pude." in told and getattr(told, "facts", None) is None
+    assert "Nothing was saved" in told and "No pude." in told and getattr(told, "facts", None) is None
     assert book.listing() == []
 
 
@@ -297,7 +299,7 @@ def test_on_the_server_the_job_is_a_nested_run_in_the_conversation(tmp_path, mon
     monkeypatch.setattr(maker_agent, "Renderer", lambda s, f: StubRenderer())
     provider = Scripted(
         call("make_app", request="una app para el agua", language="es"),
-        call("plan_write", name="Agua", subject="Vasos de agua", plan="Cuenta los vasos de agua del día con vasos de 250 y 750.", assumed=[], language="es"),
+        call("plan_write", name="Agua", subject="Vasos de agua", plan="Cuenta los vasos de agua del día con vasos de 250 y 750.", assumed=[], design=WATER, language="es"),
         "Plan listo.",
         call("app_new", template="hydration", params={"what": "Agua"}, language="es"),
         call("app_check"),
@@ -319,7 +321,7 @@ def test_on_the_server_the_job_is_a_nested_run_in_the_conversation(tmp_path, mon
     assert run not in (planner, builder) and not any(e["type"] == "ask" for e in events)
     ends = [json.loads(e["text"]) for e in nested if e["type"] == "work_end"]
     assert ends[0]["role"] == "planner" and ends[0]["ok"] and not ends[0]["shown"]
-    assert ends[1] == {"ok": True, "role": "builder", "app": "agua", "steps": False}
+    assert ends[1] == {"ok": True, "role": "builder", "app": "agua", "steps": False, "why": None}
     own = [e["type"] for e in events if not e.get("parent")]
     assert own[-1] == "done" and "app" in own
     assert events[-1]["text"] == "Ya la tienes."

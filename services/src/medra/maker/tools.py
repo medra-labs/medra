@@ -13,6 +13,7 @@ from typing import Any
 from medra.apps.template import AppError
 from medra.harness.manifest import Effect
 from medra.harness.skills import Skill
+from medra.maker.design import find_faults, finds_in, fingerprint
 from medra.maker.render import Render, Renderer, data_url
 from medra.maker.workspace import Refused, Workspace
 from medra.settings import Settings
@@ -62,6 +63,7 @@ def said(render: Render) -> list[str]:
         out += [f"part {title!r} past its edge: {w}" for w in pm.get("wide") or []]
         out += [f"part {title!r} clipped: {c}" for c in pm.get("clipped") or []]
         out += [f"part {title!r} hard to read: {c}" for c in pm.get("faint") or []]
+        out += [f"part {title!r} shows no picture: {c}" for c in pm.get("empty_pictures") or []]
         if pm and not pm.get("texts") and not pm.get("drawn"):
             out.append(f"part {title!r} shows nothing")
     widget = r.get("widget") or {}
@@ -70,10 +72,10 @@ def said(render: Render) -> list[str]:
     return out
 
 
-def blocking(renders: list[Render], theme_blocks: bool = True) -> list[str]:
+def blocking(renders: list[Render], theme_blocks: bool = True, pictures_block: bool = True) -> list[str]:
     """What the renders show that stops delivery: text in a part too faint to read, a part's script error, a page that
-    scrolls sideways, and, when [theme_blocks], a part that looks the same in light and dark. The rest is for the maker
-    to judge."""
+    scrolls sideways, when [pictures_block] an image slot that shows no picture, and, when [theme_blocks], a part that
+    looks the same in light and dark. The rest is for the maker to judge."""
     out: list[str] = [] + (ignored_theme(renders) if theme_blocks else [])
     for render in renders:
         r, m = render.report, render.report.get("measure") or {}
@@ -83,6 +85,11 @@ def blocking(renders: list[Render], theme_blocks: bool = True) -> list[str]:
             title = part.get("title") or "part"
             out += [f"part {title!r} ({render.theme}): {f}" for f in part.get("faults") or []]
             out += [f"part {title!r} ({render.theme}) has text too faint to read: {f}" for f in (part.get("measure") or {}).get("faint") or []]
+            if pictures_block and render.theme == "light":
+                out += [
+                    f"part {title!r} shows no picture where one should be: {f}. Name what it shows in data-find (or medra.image) so a picture is found, or take the slot out"
+                    for f in (part.get("measure") or {}).get("empty_pictures") or []
+                ]
     return out
 
 
@@ -107,7 +114,7 @@ def ignored_theme(renders: list[Render]) -> list[str]:
     return out
 
 
-def maker_tools(ws: Workspace, renderer: Renderer, settings: Settings, vision: bool, skill: Skill | None, catalogue: str) -> dict[str, ToolEntry]:
+def maker_tools(ws: Workspace, renderer: Renderer, settings: Settings, vision: bool, skill: Skill | None, catalogue: str, pictures: Any = None) -> dict[str, ToolEntry]:
     look_on = settings.app_maker_look and renderer.available
 
     def guarded(run: Callable[[dict[str, Any]], Awaitable[str]]) -> Callable[[dict[str, Any]], Awaitable[str]]:
@@ -133,16 +140,17 @@ def maker_tools(ws: Workspace, renderer: Renderer, settings: Settings, vision: b
         return ws.patch(str(args.get("target")), str(args.get("find") or ""), str(args.get("replace") or ""), args.get("name"))
 
     async def params(args: dict[str, Any]) -> str:
-        return ws.set_params(args.get("params") or {}, args.get("widget"))
+        return ws.set_params(args.get("params") or {}, args.get("widget"), args.get("agent"), args.get("fields"))
 
     async def tools_(args: dict[str, Any]) -> str:
         return ws.set_tools(list(args.get("tools") or []))
 
     async def check(_: dict[str, Any]) -> str:
         faults = ws.check()
+        notes = ("\nWorth a look, it does not stop delivery:\n- " + "\n- ".join(ws.notes[:8])) if ws.notes else ""
         if faults:
-            return f"Version {ws.version} has {len(faults)} faults; fix each and check again:\n- " + "\n- ".join(faults[:30])
-        return f"Version {ws.version} passes every check (the reader, the parts' walls, the tools, the widget's plan). Look at it with app_look before you deliver."
+            return f"Version {ws.version} has {len(faults)} faults; fix each and check again:\n- " + "\n- ".join(faults[:30]) + notes
+        return f"Version {ws.version} passes every check (the reader, the parts' walls, the tools, the widget's plan, the design). Look at it with app_look before you deliver." + notes
 
     async def look(_: dict[str, Any]) -> str:
         shown = ws.sync()
@@ -156,12 +164,19 @@ def maker_tools(ws: Workspace, renderer: Renderer, settings: Settings, vision: b
         renderer.folder = folder
         verdict = ws.reader(shown["program"]) or {}
         context = ws.context(shown, verdict.get("state") or {})
+        finds = finds_in(verdict.get("tree"))
+        found = await pictures.many([f["find"] for f in finds]) if finds and pictures is not None else {}
+        renderer.found = found
+        missing = find_faults(finds, found) if pictures is not None else []
         renders, about = await renderer.screen(verdict.get("tree"), verdict.get("state") or {}, context, ws.tools, shown["name"])
         if shown.get("widget_program"):
             widget = ws.reader(shown["widget_program"]) or {}
             renders += await renderer.widget(widget.get("tree"), widget.get("state") or {}, shown["name"], shown.get("lang") or "en")
         ws.looked = ws.version
         lines = [f"Rendered version {ws.version} at {settings.app_maker_width_dp} dp wide, light and dark. "]
+        lines.append("Its structure, top to bottom: " + (" > ".join(fingerprint(verdict.get("tree"))) or "nothing"))
+        if finds:
+            lines.append(f"Pictures named with find: {sum(1 for f in finds if found.get(f['find']))} of {len(finds)} found.")
         if about.get("full_screen_part"):
             lines.append("The screen is one full-screen part, run as itself in the real sandbox shell with your scratch data.")
         else:
@@ -179,7 +194,11 @@ def maker_tools(ws: Workspace, renderer: Renderer, settings: Settings, vision: b
             size = f"{m.get('width')}x{m.get('height')} dp" if m else ""
             lines.append(f"- {render.name} ({render.theme}) {size}: " + ("; ".join(issues) if issues else "nothing past an edge, nothing clipped, no script errors"))
         rule = settings.app_maker_theme_ignored
-        ws.look_faults = blocking(renders, theme_blocks=rule == "block")
+        ws.look_faults = blocking(renders, theme_blocks=rule == "block", pictures_block=settings.app_pictures_check == "block")
+        if settings.app_pictures_check == "block":
+            ws.look_faults += missing
+        elif settings.app_pictures_check == "warn" and missing:
+            lines.append("Pictures that found nothing (they do not stop delivery):\n- " + "\n- ".join(missing[:8]))
         if ws.look_faults:
             lines.append("These stop delivery until they are fixed:\n- " + "\n- ".join(ws.look_faults[:12]))
         if rule == "warn" and (theme := ignored_theme(renders)):
@@ -265,8 +284,11 @@ def maker_tools(ws: Workspace, renderer: Renderer, settings: Settings, vision: b
                {"target": {"type": "string", "enum": ["screen", "part", "widget"]}, "name": {"type": "string", "maxLength": 60}, "find": {"type": "string", "maxLength": 50000}, "replace": {"type": "string", "maxLength": 200000}},
                Effect.WRITE, guarded(patch), ["target", "find", "replace"]),
         define("app_params", {"en": "Setting the app up", "es": "Ajustando la app"},
-               "Change the app's params by the template's names (a goal, a unit, its cups), and turn its widget on or off.",
-               {"params": {"type": "object"}, "widget": {"type": "boolean"}}, Effect.WRITE, guarded(params)),
+               "Change the app's params by the template's names (a goal, a unit, its cups), turn its widget on or off, turn its own agent "
+               "(\"Ask this app\", a short conversation inside the app that reads and logs its data) on or off when the plan says, and declare "
+               "fields its entries keep beyond the template's ({\"name\": \"rounds\", \"kind\": \"number\"}; kinds date, number, text, check, time).",
+               {"params": {"type": "object"}, "widget": {"type": "boolean"}, "agent": {"type": "boolean"},
+                "fields": {"type": "array", "maxItems": 12, "items": {"type": "object"}}}, Effect.WRITE, guarded(params)),
         define("app_tools", {"en": "Choosing what the app reaches", "es": "Eligiendo a qué llega la app"},
                "Set the tools the app's parts use beyond its own data: network:<host> for each https host they fetch. The person allows each one on the phone.",
                {"tools": {"type": "array", "items": {"type": "string", "maxLength": 300}, "maxItems": 16}}, Effect.WRITE, guarded(tools_), ["tools"]),

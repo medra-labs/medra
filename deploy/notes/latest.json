@@ -1,11 +1,10 @@
 {
-  "title": "Tus agentes te pueden avisar",
+  "title": "Cada app con su agente, y conexiones",
   "items": [
-    {"icon": "bell", "text": "Un agente o una rutina puede mandarte un aviso: tu resumen está listo, algo que te importa ha pasado. Al tocarlo se abre la conversación, la app o el inicio."},
-    {"icon": "bell-off", "text": "Silencia a un agente desde su tarjeta cuando quieras."},
-    {"icon": "moon", "text": "Respetan las horas de silencio y un máximo de avisos al día por agente."},
-    {"icon": "scroll-text", "text": "Cada aviso, enviado o retenido, queda apuntado con su porqué."},
-    {"icon": "zap", "text": "Opcional: con tu propio ntfy, los avisos llegan al instante sin pasar por Google."}
+    {"icon": "message-circle", "text": "Cada app tiene su agente: toca su cara arriba y dile «apunta 250 ml». Solo toca los datos de esa app."},
+    {"icon": "database", "text": "Los datos de cada app viven aparte, no en una nota. Los tuyos se han pasado solos y se guarda una copia."},
+    {"icon": "shield", "text": "En el menú «…» de cada app decides si tus agentes pueden leer o cambiar sus datos: sí, preguntar o nunca."},
+    {"icon": "plug", "text": "«Conexiones»: Google Calendar, Home Assistant y otros servicios, para los agentes que tú elijas. Lo que cambia algo sigue preguntando antes."}
   ],
-  "images": []
+  "images": ["app-agent.jpg", "connections.jpg"]
 }

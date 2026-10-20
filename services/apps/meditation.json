@@ -3,6 +3,7 @@
   "name": "Meditation",
   "icon": "wind",
   "description": "Meditate or breathe: a session timer on the phone with a breathing circle paced in, hold and out, length chips, a bell at the end, total minutes, a streak calendar, a log of sessions and a daily reminder.",
+  "fits": ["session"],
   "view": "meditation",
   "title": "{what}",
   "params": [
@@ -135,7 +136,7 @@
     }
   ],
   "reads": [
-    "Its own note"
+    "Its own data"
   ],
   "keeps": [
     "Stays here"
@@ -246,7 +247,7 @@
     "es": {
       "name": "Meditación",
       "reads": [
-        "Su propia nota"
+        "Sus propios datos"
       ],
       "keeps": [
         "Se queda aquí"

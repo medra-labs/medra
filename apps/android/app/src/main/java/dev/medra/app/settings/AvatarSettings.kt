@@ -1,16 +1,13 @@
 package dev.medra.app.settings
 
-/** The one thing an avatar carries for what its agent does (`assets/identity/agents.html`). */
-enum class AvatarDetail { Companion, Tab, Cap, Band, Coin, Sprout }
+/**
+ * The one thing an avatar wears or carries for what its agent does, as the logo's small bubble
+ * (`assets/identity/agents-logo.html`). [General] is the logo itself, Medra's own and every agent's with no known detail.
+ */
+enum class AvatarDetail { General, Headset, Mortarboard, Headband, Monocle, ChefHat, Pin, Beret }
 
 /** What an avatar shows its agent is doing. Each state is a pose the avatar eases into. */
 enum class AvatarState { Idle, Thinking, Working, Waiting, Blocked, Done }
-
-/**
- * An agent's silhouette and tone: a superellipse of [roundness] (2 is an ellipse, higher is squarer), stretched by [width]
- * and [height], leaned by [lean], in a violet of [hue] (degrees) and [light] (percent).
- */
-data class AvatarShape(val hue: Float, val light: Float, val roundness: Float, val width: Float, val height: Float, val lean: Float)
 
 /**
  * Where a state takes the avatar. [breath] is how much it swells and [breathSpeed] how fast; [sway] rocks it, [hop] makes it
@@ -34,23 +31,19 @@ data class AvatarPose(
   val happy: Float = 0f,
 )
 
-/** Colours as hue-saturation-lightness offsets from an agent's [AvatarShape.light]. */
-data class AvatarTones(
-  val bodySaturation: Float = 70f,
-  /** The detail drawn lighter than the body (a band, a coin, the small companion). */
-  val softSaturation: Float = 82f,
-  val softLift: Float = 17f,
-  val softMax: Float = 92f,
-  /** The detail drawn darker than the body (a tab, a cap). */
-  val deepSaturation: Float = 45f,
-  val deepDrop: Float = 30f,
-  val deepMin: Float = 26f,
-  /** The orbiting dot and the halo. */
-  val markSaturation: Float = 62f,
-  val markDrop: Float = 8f,
-  /** The eyes, the same on light and dark. */
+/** The logo's two colours, the same for every agent and on light and dark, and the eyes. */
+data class AvatarColors(
+  val head: Long = 0xFF7C5CF0,
+  val bubble: Long = 0xFFC4B5FA,
   val eye: Long = 0xFF1C1830,
 )
+
+/**
+ * How the head makes room for its bubble and how both are softened, as in the reference page: the bubble, drawn with a
+ * stroke of [gap] units, is cut out of the head, and each layer is blurred by [blur] units and cut back to a hard edge with
+ * the alpha `scale * a + offset`. Below Android 12 nothing is blurred and the cut keeps its round joins.
+ */
+data class AvatarSoftening(val gap: Float = 9f, val blur: Float = 2.2f, val scale: Float = 22f, val offset: Float = -10f)
 
 /** How fast each loop runs, in radians per second unless named otherwise, and how the avatar eases between states. */
 data class AvatarMotion(
@@ -74,59 +67,59 @@ data class AvatarMotion(
 )
 
 /**
- * Everything about the agents' avatars that someone could want to change, each with its default: the ranges a new agent's
- * variation is taken from, the hand-made ones for known agents, which detail goes with what, the six poses, the motion and
- * the sizes. The defaults are the ones of direction B in `assets/identity/agents.html`.
+ * Everything about the agents' avatars that someone could want to change, each with its default: which detail goes with
+ * which agent or icon, what each detail looks like, the colours, the softening, the six poses, the motion and the sizes.
+ * The defaults are the ones of `assets/identity/agents-logo.html`.
  */
 data class AvatarSettings(
-  val hues: ClosedFloatingPointRange<Float> = 240f..274f,
-  val lights: ClosedFloatingPointRange<Float> = 56f..76f,
-  val roundness: ClosedFloatingPointRange<Float> = 2.2f..3.2f,
-  val widths: ClosedFloatingPointRange<Float> = 0.94f..1.08f,
-  val heights: ClosedFloatingPointRange<Float> = 0.94f..1.05f,
-  val leans: ClosedFloatingPointRange<Float> = -0.07f..0.07f,
-  /** Agents (by id or template) with a variation chosen by hand. Any other agent gets one derived from its id. */
-  val shapes: Map<String, AvatarShape> = mapOf(
-    "general" to AvatarShape(258f, 70f, 2.4f, 1f, 1f, 0f),
-    "planner" to AvatarShape(246f, 64f, 3.2f, 1.03f, 0.95f, 0f),
-    "study" to AvatarShape(268f, 60f, 2.2f, 0.94f, 1.05f, 0.06f),
-    "fitness" to AvatarShape(240f, 68f, 2.8f, 1.06f, 0.96f, 0f),
-    "money" to AvatarShape(274f, 56f, 2.5f, 1f, 1f, -0.07f),
-    "cooking" to AvatarShape(252f, 76f, 2.3f, 1.08f, 0.94f, 0f),
-  ),
   /**
-   * The detail for what an agent does, looked up by its id first and then by its icon. The general agent carries the small
-   * companion, as in the logo.
+   * The detail for what an agent does, looked up by its id first and then by its icon. An agent with neither known gets
+   * [fallback].
    */
   val details: Map<String, AvatarDetail> = mapOf(
-    "general" to AvatarDetail.Companion,
-    "planner" to AvatarDetail.Tab,
-    "study" to AvatarDetail.Cap,
-    "fitness" to AvatarDetail.Band,
-    "money" to AvatarDetail.Coin,
-    "cooking" to AvatarDetail.Sprout,
-    "sparkles" to AvatarDetail.Companion,
-    "calendar" to AvatarDetail.Tab,
-    "calendar-clock" to AvatarDetail.Tab,
-    "graduation-cap" to AvatarDetail.Cap,
-    "book-open" to AvatarDetail.Cap,
-    "dumbbell" to AvatarDetail.Band,
-    "wallet" to AvatarDetail.Coin,
-    "coins" to AvatarDetail.Coin,
-    "piggy-bank" to AvatarDetail.Coin,
-    "chef-hat" to AvatarDetail.Sprout,
-    "utensils" to AvatarDetail.Sprout,
-    "salad" to AvatarDetail.Sprout,
+    "general" to AvatarDetail.General,
+    "planner" to AvatarDetail.Headset,
+    "study" to AvatarDetail.Mortarboard,
+    "fitness" to AvatarDetail.Headband,
+    "money" to AvatarDetail.Monocle,
+    "cooking" to AvatarDetail.ChefHat,
+    "travel" to AvatarDetail.Pin,
+    "reading" to AvatarDetail.Beret,
+    "sparkles" to AvatarDetail.General,
+    "bot" to AvatarDetail.General,
+    "calendar" to AvatarDetail.Headset,
+    "calendar-clock" to AvatarDetail.Headset,
+    "calendar-days" to AvatarDetail.Headset,
+    "graduation-cap" to AvatarDetail.Mortarboard,
+    "school" to AvatarDetail.Mortarboard,
+    "dumbbell" to AvatarDetail.Headband,
+    "activity" to AvatarDetail.Headband,
+    "wallet" to AvatarDetail.Monocle,
+    "coins" to AvatarDetail.Monocle,
+    "piggy-bank" to AvatarDetail.Monocle,
+    "chef-hat" to AvatarDetail.ChefHat,
+    "utensils" to AvatarDetail.ChefHat,
+    "salad" to AvatarDetail.ChefHat,
+    "plane" to AvatarDetail.Pin,
+    "map-pin" to AvatarDetail.Pin,
+    "map" to AvatarDetail.Pin,
+    "luggage" to AvatarDetail.Pin,
+    "book" to AvatarDetail.Beret,
+    "book-open" to AvatarDetail.Beret,
+    "library" to AvatarDetail.Beret,
   ),
-  /** What an agent with no known detail gets, picked by its id. The companion is left out: it is Medra's own. */
-  val pickable: List<AvatarDetail> = listOf(AvatarDetail.Tab, AvatarDetail.Cap, AvatarDetail.Band, AvatarDetail.Coin, AvatarDetail.Sprout),
+  val fallback: AvatarDetail = AvatarDetail.General,
+  /** What each detail looks like, in the reference page's 100-unit box. */
+  val figures: Map<AvatarDetail, AvatarFigure> = AvatarFigures.defaults,
+  val colors: AvatarColors = AvatarColors(),
+  val softening: AvatarSoftening = AvatarSoftening(),
   val poses: Map<AvatarState, AvatarPose> = mapOf(
-    AvatarState.Idle to AvatarPose(breath = 0.022f, breathSpeed = 0.9f),
-    AvatarState.Thinking to AvatarPose(breath = 0.018f, breathSpeed = 0.7f, sway = 1f, tilt = 3f, lookX = -0.7f, lookY = -0.8f, open = 0.85f),
-    AvatarState.Working to AvatarPose(breath = 0.035f, breathSpeed = 3f, lookX = 0.35f, lookY = 0.3f, open = 0.62f, orbit = 1f),
+    AvatarState.Idle to AvatarPose(breath = 0.025f, breathSpeed = 0.7f),
+    AvatarState.Thinking to AvatarPose(breath = 0.02f, breathSpeed = 0.6f, sway = 1f, tilt = 3f, lookX = -0.7f, lookY = -0.8f, open = 0.85f),
+    AvatarState.Working to AvatarPose(breath = 0.04f, breathSpeed = 2.4f, lookX = 0.35f, lookY = 0.3f, open = 0.62f, orbit = 1f),
     AvatarState.Waiting to AvatarPose(breath = 0.02f, breathSpeed = 1.2f, hop = 1f, lookY = 0.15f, open = 1.12f, halo = 1f),
-    AvatarState.Blocked to AvatarPose(breath = 0.008f, breathSpeed = 0.5f, tilt = -8f, shake = 1f, lookY = 0.5f, open = 0.15f, grey = 0.65f),
-    AvatarState.Done to AvatarPose(breath = 0.012f, breathSpeed = 0.6f, happy = 1f),
+    AvatarState.Blocked to AvatarPose(breath = 0.01f, breathSpeed = 0.5f, tilt = -8f, shake = 1f, lookY = 0.5f, open = 0.15f, grey = 0.65f),
+    AvatarState.Done to AvatarPose(breath = 0.015f, breathSpeed = 0.6f, happy = 1f),
   ),
   /** Eyes less open than this are drawn as two lines. */
   val linesBelow: Float = 0.25f,
@@ -139,9 +132,6 @@ data class AvatarSettings(
   val pausedAs: AvatarState = AvatarState.Blocked,
   /** How long a conversation's avatar smiles after an answer is done before it rests again. Zero keeps it smiling. */
   val doneHoldMillis: Int = 4000,
-  /** Points round the outline before it is smoothed into curves. */
-  val outlinePoints: Int = 36,
-  val tones: AvatarTones = AvatarTones(),
   val motion: AvatarMotion = AvatarMotion(),
   /** The avatar in a card on the agents screen, in a conversation's header and in a row of conversations. */
   val cardDp: Int = 48,
@@ -149,6 +139,8 @@ data class AvatarSettings(
   val rowDp: Int = 48,
   /** The avatar beside one line of text, as in the home's recent conversations. */
   val lineDp: Int = 24,
+  /** The name tag above a helper's words in a generated chat. */
+  val tagDp: Int = 24,
   /** The largest an avatar gets in the home's agents block, and the smallest it is allowed to shrink to. */
   val homeMaxDp: Int = 48,
   val homeMinDp: Int = 30,

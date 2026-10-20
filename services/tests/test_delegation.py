@@ -12,13 +12,13 @@ from fastapi.testclient import TestClient
 
 from medra.harness.agents import AgentBook
 from medra.harness.delegation import refusal, with_team
-from medra.harness.manifest import AgentManifest
+from medra.harness.manifest import AgentManifest, Effect
 from medra.providers.base import ToolCall
 from medra.server import create_app
 from medra.settings import Delegation, Settings
 from medra.tools.catalogue import build_tools
 
-MEDRA = "You are the person's assistant"
+MEDRA = "You are Medra, the person's assistant"
 PLANNER = "You plan the person's days"
 STUDY = "You help the person study"
 
@@ -137,6 +137,47 @@ def test_medra_hands_a_task_to_each_kind_of_hired_agent_and_answers_with_what_it
     # Its answer went back to Medra, who answered the person.
     assert any(f"{name} answered" in t and "lunes estudio" in t for t in told(provider.by(MEDRA)[-1]))
     assert events[-1]["type"] == "done" and events[-1]["run"] == started["run"] and name in events[-1]["text"]
+
+
+def test_the_agent_handed_a_task_keeps_its_own_connectors_profile_and_grants(tmp_path):
+    """Planner works on a handed task as when the person talks to it: a connector the person gave Planner (and not Medra)
+    is among its tools, the person's profile is in its prompt, and its own grants decide its calls."""
+    from dataclasses import replace
+
+    from medra.profile import Profile
+    from medra.tools.registry import define
+
+    s = settings(tmp_path)
+    Profile(s).set("name", "Jose")
+    tools = build_tools(s)
+
+    async def events(_: dict) -> str:
+        return "Martes 10:00, dentista."
+
+    calendar = replace(
+        define("cal_events", "Reading the calendar", "The person's calendar.", {}, Effect.READ, events),
+        scope=lambda _: "mcp:cal",
+        given_to=lambda agent: agent == "planner",
+    )
+    tools["cal_events"] = calendar
+    offered: list[list[str]] = []
+
+    class Seeing(Script):
+        async def stream(self, messages, *, model, temperature=None, tools=None):
+            offered.append([t["function"]["name"] for t in tools or []])
+            async for piece in super().stream(messages, model=model, temperature=temperature, tools=tools):
+                yield piece
+
+    provider = Seeing(call("delegate", agent="planner", task="La semana"), call("cal_events"), "Martes dentista; el resto libre.", "Tu semana.")
+    with TestClient(create_app(s, provider_of=lambda _, n: provider, tools=tools)) as client:
+        client.post("/agents/hire", json={"template": "planner"})
+        conversation = client.post("/runs", json={"message": "la semana"}).json()["conversation"]
+        events_ = until(client, conversation, "done")
+    # Medra was not given the calendar; Planner was, and used it without asking (a read, by Planner's own autonomy).
+    assert "cal_events" not in offered[0] and "cal_events" in offered[1]
+    assert not any(e["type"] == "ask" for e in events_)
+    assert any("dentista" in t for t in told(provider.by(PLANNER)[-1]))
+    assert "Jose" in provider.by(PLANNER)[0][0]["content"]
 
 
 def test_a_hired_agent_asks_another_and_its_run_nests_one_level_deeper(tmp_path):

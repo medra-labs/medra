@@ -17,8 +17,11 @@ The model answers in plain text, and when a screen helps it puts it in a fenced 
 `GET /agents` lists the person's agents and the ones they could hire. A hire has `ends`, `autonomy` (a name from the `autonomy_modes` setting, or `custom`), `working` (a turn is running now) and `said` (the first line of its last reply). An offer has `offer: {reads, writes, runs, keeps}`, worked out from its tools. `POST /agents/{id}/terms` takes `{ "days": 14 | null, "autonomy": "ask" | "act" }` and changes a hire in place; leaving `days` out keeps the term, and `null` removes its end.
 
 `POST /chat` takes `{ "message": "...", "agent": "general", "history": [] }` and answers with server-sent events:
-`delta` for each piece of text, `retry` when the screen is discarded for a corrected one, `done` with the whole text,
-`error` if the stream fails. Agents are the manifests in `agents/`. The phone uses it only for an edit (a person acting
+`delta` for each piece of text, `retry` when the text so far is discarded (only when there was some; its text is JSON with
+the `cause`: `tool` when a tool call followed it, `faults` with the reader's `faults` when the screen is written again,
+`provider` with the `error` when a stream broke and the step is made again), `done` with the whole text, `error` if the
+stream fails. A screen written again and a call to the model made again after a passing failure (`model_retries` per kind of failure,
+`model_retry_wait_seconds`, decided in `providers/fallback.py`) also send a `status` with a quiet line (`prompts.repair_status`, `prompts.retry_status`). Agents are the manifests in `agents/`. The phone uses it only for an edit (a person acting
 on a screen); a message is a run.
 
 **Runs.** A turn runs on the server, whether or not anyone is watching (docs/DECISIONS.md). `POST /runs` takes
@@ -46,14 +49,17 @@ once (`title_replace_on`). The title is written into the log as a `title` event,
 arrives on the same stream. `GET /conversations` lists the conversations, the latest first, as `{id, title, by,
 updated}`; `GET /conversations/{id}` gives one, with `last` (its last `seq`) and `running`. `POST
 /conversations/{id}/title` takes `{title}`: the person's name, which nothing generated replaces. `title_enabled = false`
-turns the titler off, and the lists then show the first words.
+turns the titler off, and the lists then show the first words. Conversations kept from before titles existed (no `title.json`) are named once
+when the server starts, in the background, the same way, and then by the app made or the plan approved in them; their
+place in the list stays (`title_backfill`).
 
 The `app` event says an app was made (`app_make`), changed (`app_update`, or a param through `app_data`) or had an entry
 logged or undone (`app_data`) in the turn, as soon as it was: `{"type": "app", "text": "<JSON>"}` with the app's row of
 `GET /apps` and `action` (`made`, `changed` or `logged`). The phone shows it as a card that opens the app. The `card`
 event is anything else a tool did: a note written (`kind: note`, its `name`, first `line` and whether it was `made`), a
 reminder set (`kind: reminder`, the `app`, `on`, `times` and `days`) and a web search (`kind: search`, the `query` and its
-`sources`). A tool says what it did as `facts` read back from what it changed, and `card_of` in `harness/cards.py` is the
+`sources`). A turn that went on with another model than its role's own shows `kind: model` with `from`, `to`,
+`reason` (a failure kind of `providers/fallback.py`) and `role`; it is the loop's, not a tool's. A tool says what it did as `facts` read back from what it changed, and `card_of` in `harness/cards.py` is the
 one place that turns them into a card; `test_cards.py` runs every tool that changes something through it.
 
 The reader that finds faults in a screen lives in the clients, so the repair loop runs only when a `check` is given
@@ -78,6 +84,27 @@ quotes, Python's `True` and `None`, bare keys and JSON cut off at the end become
 that reads a call written as text (`providers/leaked_calls.py`) build their calls with `tool_call`, so the same repair
 applies to all. Arguments that cannot be read without guessing mark the call `broken`: the tool does not run and the
 model is told why (`prompts.tool_broken_arguments`), so it can call again.
+
+## Memory
+
+What Medra knows about the person is the notes (`notes_dir`), as plain Markdown, and the notes are the source.
+`medra/memory/book.py` keeps beside each one, in `memory_dir` (unset: `<notes_dir>/.memory`), its group, the agents that
+read or wrote it with the time, and a log of each change to a line. Every notes tool goes through it, and so do these
+endpoints:
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /memory?agent=&lang=` | The notes by group, in the order of `memory_groups`, newest change first; `agent` narrows to the notes it used |
+| `GET /memory/notes/{name}` | The note's lines, group, last change (`person`, `agent`, `outside`), who used it, and its log newest first |
+| `GET /memory/notes/{name}/log` | Only the log |
+| `POST /memory/notes/{name}/lines` | `{"op": "edit"\|"delete"\|"add", "at", "text", "was"}`; a stale `was` is a 409 with the note as it is |
+| `POST /memory/notes` | A note the person starts: `{"name", "group", "text"}` |
+| `POST /memory/notes/{name}/group` | Moves it to another group |
+
+The person's edit wins: a line they changed or deleted is not written back by an agent (`notes_add` leaves it out and tells
+the model, `prompts.note_kept_out`). An app's own note is left out of the listing unless `memory_show_app_notes`.
+`notes_add` takes an optional `group` and its card carries `added` and `at`, so the phone opens the note at that line.
+Settings: `memory_dir`, `memory_groups`, `memory_default_group`, `memory_log_max`, `memory_show_app_notes`, `prompts.memory`.
 
 ## Searching the web
 
@@ -231,69 +258,95 @@ notifications"). The code is in `src/medra/notify` and `src/medra/tools/notify.p
 | `GET /notifications/push` | Whether a push server is set up and this phone gave it an address. |
 | `POST /notifications/push`, `DELETE /notifications/push` | This phone's UnifiedPush address, or none. |
 
+## Connectors
+
+A connector is an outside service whose tools come over MCP (docs/DECISIONS.md, "Tools, connectors and skills are
+separate"). The code is in `src/medra/connectors.py` and `src/medra/connectors_api.py`; setup is in
+`docs/SELF-HOSTING.md`, "Connectors".
+
+- **Data.** `Settings.connectors` holds each one: `name`, `title`, `kind`, `transport` (`stdio` with `command`, `args`,
+  `env`, or `http` with `url`, `headers`), `enabled`, `agents`, `effects` and `call_timeout_seconds`. A `${NAME}` in
+  `env` or `headers` is a secret read from the environment or `.env` when it starts; it is scrubbed from every error. The
+  phone's changes are kept in `connectors_dir/choices.json`.
+- **Life.** Each one runs in its own task with the official MCP SDK (`mcp` 2.3): it connects within
+  `connector_start_timeout_seconds`, lists its tools, and reads them again every `connector_ping_seconds`. A failure is
+  kept with its reason and tried again after `connector_retry_seconds`, doubling up to `connector_retry_max_seconds`. It
+  never stops the server.
+- **Tools.** Each tool joins the registry as `<connector>__<tool>`, with `source: mcp:<connector>`. Its effect is `read`
+  only when the server says `readOnlyHint` or `effects` says so; otherwise `write`. Its scope is `mcp:<connector>`, so a
+  grant may name the whole connector. `with_bundles` (`tools/registry.py`) adds `mcp:<connector>` to an agent's tools when
+  the person gave it the connector, once per turn, and `decide_call` decides every call as for any tool. The question
+  card's title is `connector_question` ("Google Calendar: Create event"); a tool with no title says `connector_titles`
+  on the status line ("Usando Google Calendar"). A timeout, an error from the server or a lost connection is told to the
+  model in words (`prompts.connector_*`); a lost connection also starts the connector again.
+- **Prompt.** An agent that has a connector's tools is told the names of the services in one line (`prompts.connectors`).
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /connectors` | Each connector: `name, title, kind, transport, enabled, state` (`off`, `connecting`, `connected`, `failed`), `error, since, agents, tools [{name, title, effect}], secrets [{name, set}]`. Never a secret, a command or an address. |
+| `POST /connectors/{name}` | `{"enabled": bool, "agents": [...]}`, either or both; answers with the connector as it is after the change. |
+| `POST /connectors/{name}/reconnect` | Starts it again now. |
+
 ## Apps and widgets
 
-An app is a small screen made from a template, with its data in a note the person can read. An agent makes it when the person asks ("hazme una app para...") or offers it when it sees a habit. A widget is a smaller screen of the same app. Nothing is made from nothing: the model picks a template and names its params, and the screen is the template's own program.
+An app is a small screen made from a template, with its data in its own store on the server. An agent makes it when the person asks ("hazme una app para...") or offers it when it sees a habit. A widget is a smaller screen of the same app. Nothing is made from nothing: the model picks a template and names its params, and the screen is the template's own program.
 
-**Templates** are the JSON files in `apps/`. Four keep their data in a note: `tracker` (a value with a date: water, weight, mood), `checklist` (items to tick), `counter` (the habit: today's count and a streak) and `countdown` (days to a date). Two are live and read their data by themselves (see [Live apps](#live-apps)): `weather` and `live`. A template holds:
+**Templates** are the JSON files in `apps/`. The ones that keep records are `tracker` (a value with a date: water, weight, mood), `checklist` (items to tick), `counter` (the habit: today's count and a streak) and `countdown` (days to a date). Two are live and read their data by themselves (see [Live apps](#live-apps)): `weather` and `live`. A template holds:
 
 - `params`, what the person names: each has a `label`, a `kind` (`text`, `number`, `choice` or `date`), a `default` and a `hint` that tells the model what goes in it. The first param is what the app is about, and it becomes the app's name, capitalised and without a leading article ("la lista de la compra" is "Lista de la compra"). A tracker has a plural `unit` and a singular `unit_one`; a param with `singular_of` is worked out from the plural when nobody named it ("vasos" gives "vaso").
-- `reads`, `keeps` and `unlocks`: the chips and lines an offer shows ("Its own note", "Stays here", "Your streak").
-- `entry`, the line an entry has in the note, such as `- {date}: {value}`. The same pattern writes a line and reads it back.
-- `screen` and `widget`, OpenUI Lang programs with placeholders: `{{param.x}}` for what the person named, `{{data.x}}` for the figures worked out from the note, `{{text.x}}` for the fixed words (English and Spanish, chosen by the app's `language`), `{{app.name}}` and `{{app.id}}`. Each placeholder is written as a literal, so a name with quotes in it cannot break the program. A title on screen is `{{app.name}}`, never a bare param. A widget's program says what it means and the phone lays it out with the widget template of the app's sector: the first Ring or Stat is the key figure, a Text the line under it, a Stat after it a second figure, Bars or Line the week, a Checklist the next items and a Button the quick log (`services/skills/app-maker/references/widgets.md`).
+- `reads`, `keeps` and `unlocks`: the chips and lines an offer shows ("Its own data", "Stays here", "Your streak").
+- `entry`, the typed fields of the app's records (`date`, `number`, `text`, `check`, `time`), and the line those records had in a note before the store, such as `- {date}: {value}`. The line is used only to move an old note in and to write one back (see below).
+- `screen` and `widget`, OpenUI Lang programs with placeholders: `{{param.x}}` for what the person named, `{{data.x}}` for the figures worked out from the records, `{{text.x}}` for the fixed words (English and Spanish, chosen by the app's `language`), `{{app.name}}` and `{{app.id}}`. Each placeholder is written as a literal, so a name with quotes in it cannot break the program. A title on screen is `{{app.name}}`, never a bare param. A widget's program says what it means and the phone lays it out with the widget template of the app's sector: the first Ring or Stat is the key figure, a Text the line under it, a Stat after it a second figure, Bars or Line the week, a Checklist the next items and a Button the quick log (`services/skills/app-maker/references/widgets.md`).
 - `variants`, other programs by name, picked by the view: a tracker with no goal uses `no_goal`, which shows the day's figure instead of an empty ring.
 - `locales`, the template's words outside the screen in another language: its name, the offer's chips, the labels of the question card and the form, and text defaults ("Agua" for "Water").
 - `view`, the name of the code in `src/medra/apps/views.py` that turns entries into figures (sums, streaks, days left). A live template's view is `weather` (`src/medra/apps/weather.py`) or `live`, and it has no `entry` or `inputs`.
 
 A screen shows a number as a shape (a ring, bars, a stat). Figures agree with their number ("1 vaso", "2 vasos", "1 semana y 1 día"), decimals and dates follow the language ("1,5", "18 oct", "hoy"), with the words in the `app_words` setting (`src/medra/apps/words.py`). A test fills every template and every variant with its defaults, with data and with awkward names, and reads each program with the library's own reader. A new template is a new file there; a new kind of figure is a new view.
 
-**The note.** An app keeps its data in `notes_dir`, in a note called after `app_note_pattern` (`App - Water`). It starts with a title and a line saying what the note is, then one entry per line:
+**The store.** Each app keeps its records in its own file, `apps_dir/data/<store>.json` (`src/medra/apps/store.py`): the fields it declares and its records, oldest first, as typed values (a date, a number, a text, a check, a time). The file is written whole to a temporary file and renamed, one write at a time per app. A value that is not its field's kind is refused with words the model can correct its call from. The fields are the template's entry plus any the app's own screen adds (`fields` on the app, always optional, set by the app maker with `app_params`); a field the template has cannot be declared again. `app_store_max_bytes` caps one store, and a full one refuses more and keeps what it has. Each app ever made gets its own store key, so an app made again under the same id never reads the old one's data.
 
-```
-# Water
+**The one data API.** `AppBook` (`src/medra/apps/book.py`) is the only way to an app's data: the phone's form (`POST /apps/{id}/entries`), a part's bridge (`POST /apps/{id}/tools/app_data`), the general agent's `app_data`, the app's own agent, widgets, summaries and the app maker's scratch copy all go through `get`, `append`, `records` and `copy_into`. A test runs every way in and out over every template, with and without an agent-made screen and fields.
 
-Medra keeps this note for the app. One line per entry...
+**Moving old notes in.** Apps made before the store kept their records as lines in a Markdown note (`App - Water`). When the server starts (and the first time such an app is read), `src/medra/apps/migrate.py` moves each one: a copy of the app's file and its note goes to `apps_dir/migrated/<id>/`, the note's lines are read as the app always read them (forgiving: headings, sentences and broken lines are skipped and counted in `migration.json`), a new store is written and read back, and only when it holds the same records does the app's file name it. Any failure takes the new store away and leaves the app on its note, which the next start tries again; a read meanwhile is a 503. Then, with `app_migrated_notes = "move"`, the note leaves the notes, and only if it is byte for byte the copy. The app keeps its note's name (`note` in the row), so the phone sees the same app. `python -m medra.apps.migrate revert [app]` writes each store back into a note in the old line format and the app's file in the shape the server before the store reads; `run` moves them by hand.
 
-- 2026-10-18: 1.5
-- 2026-10-18: 0.5
-```
+**The book** keeps one small file per app in `apps_dir` (`data/apps`): its template, params, language, whether it has a widget, whether it is paused, its store, what agents may do with its data and whether it has its own agent. Pausing keeps everything and refuses new entries. Deleting an app moves its store to `apps_dir/deleted` (`app_keep_deleted_data`); notes stay, since they are the person's.
 
-A checklist reads `- [ ] Milk` and `- [x] Milk`, and the last line about an item says whether it is done. A habit reads `- 2026-10-18: +1`. A countdown reads `- Date: 2026-12-24`, and the last one is the day it counts to.
+**Agents and an app's data.** Whether Medra's agents may read or write an app's data is the person's answer for that app: `allow`, `ask` (each time) or `deny` (never), from the app's "…" menu (`POST /apps/{id}/access`), or `app_agent_access` when they have not said. It is decided in one place for every caller (`registry.decide_entry`, the tool's `owner`): an agent without `app_data` never gets it, then the app's answer comes before the agent's own grants and autonomy. The app itself (its parts, through the bridge) and its own agent are part of the app and are not asked.
 
-Reading is forgiving, because the person may edit the note. Headings and sentences are skipped; so are lines with a date that does not exist or a value that is not a number. A bullet written with `*`, a comma for a decimal point and extra spaces all still read. Bad bytes become a replacement mark. Only the first `max_note_bytes` of a note are read, and only the latest `app_max_entries` entries count. `GET /apps/{id}` says how many bullet lines it skipped (`ignored_lines`). A note that was deleted starts again at the next entry, and a note that is a symlink is refused.
-
-**The book** (`src/medra/apps/book.py`) keeps one small file per app in `apps_dir` (`data/apps`): its template, params, language, whether it has a widget and whether it is paused. Pausing keeps everything and refuses new entries. Deleting an app leaves its note where it is, because the note is the person's.
+**The app's own agent.** An app that keeps records has an agent of its own ("Ask this app", on by default with `app_agent_enabled`, per app with `POST /apps/{id}/state {agent}`). `POST /apps/{id}/agent {message, locale, conversation?, new?}` runs a turn like `POST /runs`, in the app's latest conversation (kept on the app, `agent.conversation` in `GET /apps/{id}`), titled like any other; `new` starts another. It is made from the app each time (`src/medra/apps/agent.py`): a few lines from its name, template, fields and params (`app_agent_instructions`), and one tool, `app_data` bound to the app, with no `app` to name, so it cannot reach another app. Its model is the `app_agent` role's (`roles.py`): the person's choice, or the model of `app_agent_from` (the general agent). `app_agent_max_rounds` caps its tool calls.
 
 **Endpoints.** All need the token when one is set, as `/chat` does. They answer 404 with `apps_enabled` off.
 
 | Call | What it does |
 | --- | --- |
 | `GET /app-templates?language=es` | The templates: `id`, `name`, `icon`, `description`, `params` (with `options` for a choice), `reads`, `keeps`, `unlocks`, `languages`; names, labels and chips in `language` where the template has them. |
-| `GET /apps` | The person's apps, each with `kind: "app"` so a client can show them in one list with agents and skills: `id`, `name`, `icon`, `template`, `template_name`, `description`, `state` (`active` or `paused`), `widget`, `note`, `created`. |
+| `GET /apps` | The person's apps, each with `kind: "app"` so a client can show them in one list with agents and skills: `id`, `name`, `icon`, `template`, `template_name`, `description`, `state` (`active` or `paused`), `widget`, `note` (the note it kept its data in before the store, or empty), `store`, `created`. |
 | `POST /apps` | `{template, params, widget, language}` makes one and returns it as `GET /apps/{id}` does. 400 for an unknown template or a param that cannot be what it should; 409 past `max_apps`. |
-| `GET /apps/{id}` | The listing row plus `params`, `lang`, `inputs`, `program`, `widget_program` and `data`. |
-| `POST /apps/{id}/params` | `{params}` changes only the params named (a goal, a unit), checked as when the app is made; a name the template does not have is a 400 that lists the ones it has. The id, the note and the data stay; a new subject renames the app. |
+| `GET /apps/{id}` | The listing row plus `params`, `lang`, `inputs`, `fields`, `program`, `widget_program`, `data`, `agent_access` and `agent` (`{on, conversation}`). |
+| `POST /apps/{id}/params` | `{params}` changes only the params named (a goal, a unit), checked as when the app is made; a name the template does not have is a 400 that lists the ones it has. The id and the data stay; a new subject renames the app. |
 | `POST /apps/{id}/entries` | `{values}` writes what the person logged and returns the app as it is now. The values by template: tracker `{value, date?}`, habit `{value?, date?}` (one by default), countdown `{date}`, checklist `{item}` and/or `{ticked: [texts]}` (only the items whose state changed are written). 409 when paused. |
 | `POST /apps/{id}/refresh` | A live app's screen made again now (see Live apps). A note app comes back as it is. |
-| `POST /apps/{id}/state` | `{paused?, widget?}` pauses or resumes, adds or removes the widget. |
-| `DELETE /apps/{id}` | Deletes the app and keeps its note. |
+| `POST /apps/{id}/state` | `{paused?, widget?, agent?}` pauses or resumes, adds or removes the widget, turns the app's own agent on or off. |
+| `POST /apps/{id}/access` | `{permission}`: `allow`, `ask`, `deny`, or null for the default. Answers with the app as read back. |
+| `POST /apps/{id}/agent` | A message to the app's own agent; answers `{conversation, run, after}` to follow as `POST /runs` does. 409 when the app has none. |
+| `DELETE /apps/{id}` | Deletes the app; its data goes to `apps_dir/deleted`. |
 | `POST /apps/offers/decline` | `{template, params}`: the person said Not now to an offer. It is remembered. |
 
-`program` and `widget_program` are filled OpenUI Lang, ready to draw, and they are worked out again on every read, so they show the note as it is now. `data` is `{entries, ignored_lines, summary}`: `entries` are the latest `app_entries_returned` as parsed (`date` as `YYYY-MM-DD`), and `summary` holds the figures the program uses. `inputs` lists what to ask the person when they log (`name`, `label`, `kind`, `default`) for a client that draws its own form.
+`program` and `widget_program` are filled OpenUI Lang, ready to draw, and they are worked out again on every read, so they show the data as it is now. `data` is `{entries, ignored_lines, summary}`: `entries` are the latest `app_entries_returned` records (`date` as `YYYY-MM-DD`), and `summary` holds the figures the program uses. `inputs` lists what to ask the person when they log (`name`, `label`, `kind`, `default`) for a client that draws its own form.
 
 OpenUI Lang has no action that calls an endpoint, so a screen's button is `@ToAssistant(message, {app: "<id>", entry: {...}})`: the message plus a context that names the app and the entry. A client that knows the app should post that `entry` as `{values: ...}` to `/apps/{id}/entries` and redraw from the answer, and not send the message to the model. A client that does not will send it to the model, which sees the message and the context.
 
 **Tools.** The general agent has three. Their descriptions list every param of every template with its hint and options, and a goal is set only when the person said one. They tell the model to pick a note template when the person logs something, `weather` for the weather of a place and `live` for anything else, so a request for an app or a widget never ends in "I cannot". A call that breaks the schema, names a param the template does not have or gives a choice a value it does not take goes back to the model with what it can use, before the person is asked, so a corrected call asks once.
 
 - `app_offer(template, params, why, language)` is a read, so it needs no approval. It creates nothing. It validates the params, and if the person already has an app about the same thing, or turned the offer down, it tells the model and shows nothing. Otherwise the turn ends with an `offer` event, just before `done`, with its chips in the person's language and `why` as its own sentence. The model is told not to mention the card, so the words around it still read right once it is closed. Two identical offers in a turn show once.
-- `app_make(template, params, language, widget?)` is a write, so it asks first like any write (`approval_seconds`). The question is in the person's language: "Crear una app" and "Plantilla: Seguimiento · Qué: Agua · Unidad: vasos". It makes the app, unless one about the same thing exists, and tells the model where its note is. A No is remembered as a declined offer. `widget` is for "ponme un widget de X": the app is made with its widget, and if the person already has that app, its widget is turned on and nothing else is made or asked. The phone puts the widget on the home screen from the app's page.
+- `app_make(template, params, language, widget?)` is a write, so it asks first like any write (`approval_seconds`). The question is in the person's language: "Crear una app" and "Plantilla: Seguimiento · Qué: Agua · Unidad: vasos". It makes the app, unless one about the same thing exists, and tells the model what it made. A No is remembered as a declined offer. `widget` is for "ponme un widget de X": the app is made with its widget, and if the person already has that app, its widget is turned on and nothing else is made or asked. The phone puts the widget on the home screen from the app's page.
 - `app_update(app, params)` changes an app the person has, by its name or id ("cambia la meta a 10"). It asks first, with the change: "Agua · Meta al día: 8 vasos → 10 vasos".
 
 The `offer` event is a server-sent event shaped like `ask`: `{"type": "offer", "text": "<JSON>"}`, where the JSON is
 
 ```
 {"type": "offer", "id": "offer-tracker-agua", "kind": "app", "title": "Seguimiento: Agua", "name": "Agua",
- "reads": ["Su propia nota"], "keeps": ["Se queda aquí"], "unlocks": ["Cuánto llevas hoy, y tu meta si la pones", ...],
+ "reads": ["Sus propios datos"], "keeps": ["Se queda aquí"], "unlocks": ["Cuánto llevas hoy, y tu meta si la pones", ...],
  "template": "tracker", "params": {"what": "Agua", "unit": "vasos", "unit_one": "vaso", "goal": 0, "mode": "total"},
  "why": "You count your water most days.", "language": "es"}
 ```
@@ -305,7 +358,10 @@ The `offer` event is a server-sent event shaped like `ask`: `{"type": "offer", "
 | `apps_enabled` | `true` |
 | `app_templates_dir` | `services/apps` |
 | `apps_dir` | `data/apps` |
-| `app_note_pattern` | `App - {name}` |
+| `app_store_max_bytes`, `app_keep_deleted_data` | `2000000`, `true` |
+| `app_migrate_notes`, `app_migrated_notes` | `true`, `move` |
+| `app_agent_access`, `app_agent_enabled`, `app_agent_from` | `ask`, `true`, `general` |
+| `app_agent_instructions`, `app_agent_role`, `app_agent_max_rounds`, `app_data_entries_told` | short guidance, `Agent of {name}` by language, `4`, `20` |
 | `app_default_language` | `en` (the app's words fall back to English) |
 | `app_words` | per language: decimal point, month names, date patterns, "today" and "yesterday", the question card's words, the articles dropped from a name (`en` and `es`) |
 | `max_apps` | `50` (0 is no limit) |
@@ -366,7 +422,7 @@ to decide with the recommended options. Inside a job the events carry `parent`, 
 
 ## The app maker (the builder)
 
-A job works on a scratch copy of its one app in `app_maker_dir/<job>/` (the app's file, its note and its live snapshot),
+A job works on a scratch copy of its one app in `app_maker_dir/<job>/` (the app's file, its data and its live snapshot),
 read through an `AppBook` of its own, so nothing it tries reaches the person's data or another app. Its tools take no app:
 
 | Tool | What it does |
@@ -395,8 +451,11 @@ prints (`tree` and `state` in its verdict). Renders are offline unless `app_make
 
 When the calling turn is a run, each role's work is a run inside it: its `status` events go into the conversation's log
 with their own `run` and `parent` set to the calling run, and a `work_end` event closes it (`{ok, role: "planner", shown,
-asked}` and `{ok, role: "builder", app, steps}`, where `steps` says the person asked to see each step). A client that does not
-know `parent` shows them as plain steps.
+asked}` and `{ok, role: "builder", app, steps, why}`, where `steps` says the person asked to see each step and `why` is
+`null` for an app delivered, or what stopped it: `steps`, `timeout`, `error` or `not_delivered`). A client that does not
+know `parent` shows them as plain steps. When `app_maker_steps_warning` steps are left the builder is told, so it delivers
+what works before they run out, and a build that delivers nothing tells the calling agent what failed
+(`prompts.app_maker_failed`) and to offer to try again rather than try again on its own.
 
 | Setting | Default |
 | --- | --- |
@@ -404,6 +463,7 @@ know `parent` shows them as plain steps.
 | `app_maker_agent` | `services/agents/sub/app-maker.json` |
 | `app_maker_model` | `default` |
 | `app_maker_max_steps` | `30` |
+| `app_maker_steps_warning` | `5` |
 | `app_maker_timeout_seconds` | `900` |
 | `app_maker_look` | `true` |
 | `app_maker_skill`, `app_maker_sector_guide` | `app-maker`, `references/sectors.md` |
@@ -498,10 +558,38 @@ No file means 404, and `app_release_enabled = false` turns both off. `deploy/bra
 - Limits are settings with defaults: `max_message_chars`, `max_history_messages`, `max_history_chars`, `max_concurrent_turns`,
   `max_pending_approvals`, `provider_timeout_seconds`, `tool_timeout_seconds`, `max_note_bytes`, `max_tool_result_chars`.
   There is no per-client rate limit; put a reverse proxy in front if the server is public.
-- Errors reach the client as one generic line (`prompts.server_error`). The cause goes to the server log, which holds no messages or keys.
+- Errors reach the client as one generic line (`prompts.server_error`). The trace goes to the server log, which holds no messages or keys.
+  A run's `error` event also keeps a short `cause` (`providers/failures.py`): the kind of failure, and for a provider's error
+  its status, code and the start of its message, with keys and anything shaped like a token masked.
 
 What the permission model protects: a tool that writes or reaches out asks the person first, also when the model was told
 to call it by text inside a note or a forecast. What it does not protect: reads are allowed, so text the model reads can be
 repeated to the person; the question shows what the model asked for, not why; and anyone who holds the token is the owner.
 Notes are plain `.md` files inside `notes_dir`; symlinks and odd names are ignored.
 Settings come from `medra.toml` or the file `MEDRA_SETTINGS` names: both belong to the operator, never to the client.
+
+## Models and roles
+
+Which model each job uses is `roles.py`: `GET /models` lists the configured models (name, `label`, `provider`, `model`,
+`vision`, `cost`) and each role (`id`, `kind`, `agent`, `name`, `model`, `default`, `chosen`, `fallbacks`); `POST
+/models/roles/{role}` with `{"model": "<name>" | null}` keeps or clears the person's choice in `model_choices_file`. A turn
+runs through a route of the role's model and its `model_fallbacks`; retries per kind of failure are `model_retries`
+(`providers/fallback.py`).
+
+## The person's profile
+
+The first layer of the user model (`docs/USER_MODEL.md`), in `profile.py`. The preferences are a setting
+(`profile_preferences`: name, how to address them, language, tone, length, how visual, how direct, and a free "anything
+else"), each a text or a choice with a default. They are kept in `profile_file` in layers: the person's value, and later a
+learned one, which counts only where the person said nothing. `GET /profile` gives each preference (`id`, `kind`, `value`,
+`source`: `person`, `learned` or `default`, `confidence`, `changed`, `default`, `choices`, `max_chars`, `multiline`), the
+open proposals and `prompt`, what the agents read of it. `POST /profile/preferences/{id}` with `{"value": "..." | null}`
+keeps or forgets the person's value and answers with it as read back from disk (400 for a value it does not take, 404 for
+no such preference). Something learned is proposed before it applies (`Profile.propose`, nothing calls it yet), and `POST
+/profile/proposals/{id}/accept` or `/dismiss` answers it; accepted, it becomes the person's value.
+
+`profile_prompt(settings, role)` is the one function that turns the profile into a few sentences of every prompt
+(`prompts.profile`, `prompts.profile_groups`); an empty profile adds nothing. Every turn takes it in `system_prompt`, with
+the role it runs as (`agent:<id>`, `routines`, `day_card`, `app_live`, `app_planner`, `app_builder`), and the titler
+calls it for `titler`. `profile_roles` says which preferences a role takes; the titler takes only the language.
+`tests/test_profile.py` runs every kind of role in `roles.py` on its real path and finds the profile in what the model was told.

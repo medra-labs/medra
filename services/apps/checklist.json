@@ -3,6 +3,7 @@
   "name": "Checklist",
   "icon": "check",
   "description": "Items to tick off, kept in a note.",
+  "fits": ["list"],
   "view": "checklist",
   "title": "{what}",
   "params": [
@@ -24,7 +25,7 @@
     }
   ],
   "reads": [
-    "Its own note"
+    "Its own data"
   ],
   "keeps": [
     "Stays here"
@@ -81,7 +82,7 @@
     "es": {
       "name": "Lista",
       "reads": [
-        "Su propia nota"
+        "Sus propios datos"
       ],
       "keeps": [
         "Se queda aquí"

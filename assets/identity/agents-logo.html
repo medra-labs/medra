@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentes del logo</title>
+<style>
+  :root { --bg:#f3f3f7; --card:#ffffff; --tray:#ececf2; --text:#1d1b26; --sub:#5d5a6d; --mute:#9895a8; --head:#7C5CF0; --bubble:#C4B5FA; --eye:#1c1830; --ease:cubic-bezier(0.32,0.72,0,1); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#0f0f16; --card:#1a1a24; --tray:#262633; --text:#ecebf4; --sub:#a9a6bb; --mute:#6f6c82; } }
+  :root[data-theme="dark"] { --bg:#0f0f16; --card:#1a1a24; --tray:#262633; --text:#ecebf4; --sub:#a9a6bb; --mute:#6f6c82; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:var(--bg); color:var(--text); font:15px/1.5 Inter, system-ui, sans-serif; padding:28px 16px 80px; }
+  main { max-width:1040px; margin:0 auto; }
+  h1 { font-size:28px; font-weight:600; letter-spacing:-.02em; }
+  .lead { color:var(--sub); max-width:66ch; margin:6px 0 18px; }
+  h2 { font-size:17px; font-weight:600; margin:30px 0 4px; }
+  .why { color:var(--sub); font-size:14px; max-width:68ch; margin-bottom:12px; }
+  .bar { display:flex; gap:8px; margin-bottom:6px; }
+  .chip { border:0; background:var(--tray); color:var(--text); padding:7px 14px; border-radius:999px; font:inherit; font-size:13.5px; cursor:pointer; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:10px; }
+  .card { background:var(--card); border-radius:24px; padding:16px 12px 14px; text-align:center; }
+  .card svg { width:112px; height:112px; display:block; margin:0 auto 8px; overflow:visible; }
+  .card b { display:block; font-weight:600; font-size:15px; }
+  .card span { display:block; color:var(--sub); font-size:12.5px; }
+  .row { display:flex; gap:22px; align-items:center; flex-wrap:wrap; background:var(--card); border-radius:24px; padding:16px 18px; }
+  .row div { text-align:center; font-size:12px; color:var(--sub); }
+  .row svg { display:block; margin:0 auto 4px; overflow:visible; }
+  .logo { display:flex; gap:24px; align-items:center; background:var(--card); border-radius:24px; padding:18px; }
+  .logo svg { width:120px; height:120px; }
+  .logo p { color:var(--sub); font-size:14px; max-width:52ch; }
+  .foot { color:var(--mute); font-size:12.5px; margin-top:34px; }
+  @media (prefers-reduced-motion: reduce) { .breathe { animation:none !important; } }
+  .breathe { transform-box:fill-box; transform-origin:50% 90%; animation:br 4.5s ease-in-out infinite; }
+  @keyframes br { 50% { transform:scale(1.025, .985); } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Agentes hechos del logo</h1>
+  <p class="lead">Cada agente es el logo de Medra: la cabeza es la forma morada grande y su detalle (sombrero, pestaña, moneda…) es la burbuja clara. Como en el logo, la cabeza deja un hueco alrededor de su burbuja, así que todos se leen como la misma familia y como Medra.</p>
+  <div class="bar"><button class="chip" id="theme">Claro / oscuro</button></div>
+
+  <h2>El logo, el punto de partida</h2>
+  <div class="logo">
+    <svg viewBox="0 0 512 512"><path fill="#7C5CF0" d="M192.5 458.3A212.0 212.0 0 1 1 446.9 163.7A44.0 44.0 0 0 1 390.1 223.4A118.0 118.0 0 0 0 243.2 393.4A44.0 44.0 0 0 1 192.5 458.3Z"/><path fill="#C4B5FA" d="M252.7 361.7A96 90 -18 1 1 435.3 302.3A96 90 -18 1 1 252.7 361.7Z"/></svg>
+    <p>Dos compañeros: uno grande que sostiene a uno pequeño, con un hueco entre ellos. En los agentes, el grande es la cabeza con sus ojos y el pequeño se transforma en lo que distingue a cada uno.</p>
+  </div>
+
+  <h2>La familia</h2>
+  <p class="why">Mismos dos colores para todos. La burbuja es algo que el agente lleva puesto cuando se entiende a la primera (un gorro, unos auriculares); si no, un icono a su lado (el pin de Viajes). La cabeza siempre le hace sitio.</p>
+  <div class="grid" id="family"></div>
+
+  <h2>En el inicio y en el chat</h2>
+  <p class="why">A tamaño pequeño, lo que se reconoce es la silueta de la burbuja.</p>
+  <div class="row" id="sizes"></div>
+
+  <p class="foot">Prueba de identidad, octubre de 2026. Los colores son los del logo (#7C5CF0 y #C4B5FA); el violeta sigue significando «agente».</p>
+</main>
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const el = (n, a = {}, kids = []) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); kids.forEach(c => e.append(c)); return e; };
+
+// Each agent: where its eyes sit, and its bubble as SVG shapes (in a 100x100 box, head centred at 48,56 with r 33).
+const AGENTS = [
+  { name:'Medra', role:'el general', eyes:[[37,50],[53,50]], bubble:() => [el('ellipse', { cx:73, cy:76, rx:17, ry:15.5, transform:'rotate(-18 73 76)' })] },
+  { name:'Planner', role:'tu semana', eyes:[[38,60],[54,60]], bubble:() => [el('path', { d:'M17 50 A31 31 0 0 1 79 50', fill:'none', 'stroke-width':5, stroke:'currentColor', 'stroke-linecap':'round' }), el('rect', { x:73, y:44, width:12, height:18, rx:5 }), el('path', { d:'M79 62 q0 12 -14 14', fill:'none', 'stroke-width':4, stroke:'currentColor', 'stroke-linecap':'round' }), el('circle', { cx:63, cy:76, r:4 })] },
+  { name:'Study', role:'exámenes', eyes:[[39,62],[55,62]], bubble:() => [
+      el('path', { d:'M48 6 L84 19 L48 32 L12 19 Z', 'stroke-linejoin':'round', 'stroke-width':7, stroke:'currentColor' }),
+      el('circle', { cx:80, cy:37, r:5 }) ] },
+  { name:'Entreno', role:'fuerza, 3 días', eyes:[[39,62],[55,62]], bubble:() => [el('path', { d:'M6 47 Q48 25 90 47 L90 55 Q48 33 6 55 Z', 'stroke-linejoin':'round', 'stroke-width':3, stroke:'currentColor' })], clip:true },
+  { name:'Cuentas', role:'gastos del mes', eyes:[[38,58],[56,58]], bubble:() => [el('circle', { cx:56, cy:58, r:11.5 }), el('path', { d:'M65 66 q8 10 4 22', fill:'none', 'stroke-width':3.5, stroke:'currentColor', 'stroke-linecap':'round' })], hole:() => [el('circle', { cx:56, cy:58, r:7.5 })], onFace:true },
+  { name:'Cocina', role:'cenas', eyes:[[39,64],[55,64]], bubble:() => [el('circle', { cx:34, cy:20, r:11 }), el('circle', { cx:48, cy:15, r:13 }), el('circle', { cx:62, cy:20, r:11 }), el('rect', { x:28, y:20, width:40, height:14, rx:5 })] },
+  { name:'Viajes', role:'Lisboa en mayo', eyes:[[36,60],[52,60]], bubble:() => [el('path', { d:'M76 8 a13 13 0 0 1 13 13 c0 10 -13 22 -13 22 s-13 -12 -13 -22 a13 13 0 0 1 13 -13z' })], hole:() => [el('circle', { cx:76, cy:21, r:5 })] },
+  { name:'Lectura', role:'un libro al mes', eyes:[[38,62],[54,62]], bubble:() => [el('ellipse', { cx:44, cy:28, rx:30, ry:12, transform:'rotate(-12 44 28)' }), el('rect', { x:40, y:11, width:6, height:7, rx:3 })] },
+];
+
+let uid = 0;
+function avatar(ag, px) {
+  const id = 'a' + uid++;
+  const svg = el('svg', { viewBox:'0 0 100 100', width:px, height:px });
+  // The head makes room for its bubble: the bubble, drawn wider, is cut out of the head, then the cut is softened.
+  const cut = el('g', { fill:'black', stroke:'black', 'stroke-width':9, 'stroke-linejoin':'round', color:'black' }, ag.bubble());
+  const mask = el('mask', { id:id + 'm', maskUnits:'userSpaceOnUse', x:-20, y:-20, width:140, height:140 }, [el('rect', { x:-20, y:-20, width:140, height:140, fill:'white' }), cut]);
+  const goo = el('filter', { id:id + 'g', x:'-20%', y:'-20%', width:'140%', height:'140%' }, [
+    el('feGaussianBlur', { in:'SourceGraphic', stdDeviation:2.2, result:'b' }),
+    el('feColorMatrix', { in:'b', mode:'matrix', values:'1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10' }),
+  ]);
+  const holeMask = ag.hole ? el('mask', { id:id + 'h', maskUnits:'userSpaceOnUse', x:-20, y:-20, width:140, height:140 }, [el('rect', { x:-20, y:-20, width:140, height:140, fill:'white' }), el('g', { fill:'black' }, ag.hole())]) : null;
+  svg.append(el('defs', {}, [mask, goo, holeMask, el('clipPath', { id:id + 'c' }, [el('circle', { cx:48, cy:56, r:33 })])].filter(Boolean)));
+  const body = el('g', { class:'breathe' });
+  // Something worn on the face (glasses) lies on the head; everything else gets its gap, as in the logo.
+  body.append(el('g', { filter:`url(#${id}g)` }, [el('g', ag.onFace ? {} : { mask:`url(#${id}m)` }, [el('circle', { cx:48, cy:56, r:33, fill:'var(--head)' })])]));
+  const bubble = el('g', { fill:'var(--bubble)', color:'var(--bubble)', mask: holeMask ? `url(#${id}h)` : null, 'clip-path': ag.clip ? `url(#${id}c)` : null }, ag.bubble());
+  if (!ag.clip) bubble.removeAttribute('clip-path');
+  if (!holeMask) bubble.removeAttribute('mask');
+  body.append(el('g', { filter:`url(#${id}g)` }, [bubble]));
+  ag.eyes.forEach(([x, y]) => body.append(el('ellipse', { cx:x, cy:y, rx:3.6, ry:4.8, fill:'var(--eye)', class:'eye' })));
+  svg.append(body);
+  return svg;
+}
+
+const fam = document.getElementById('family');
+AGENTS.forEach(ag => { const c = document.createElement('div'); c.className = 'card'; c.append(avatar(ag, 112)); c.insertAdjacentHTML('beforeend', `<b>${ag.name}</b><span>${ag.role}</span>`); fam.append(c); });
+const sizes = document.getElementById('sizes');
+AGENTS.forEach(ag => { const d = document.createElement('div'); d.append(avatar(ag, 40)); d.append(ag.name); sizes.append(d); });
+[20, 28].forEach(px => { const d = document.createElement('div'); AGENTS.slice(0, 4).forEach(ag => d.append(avatar(ag, px))); d.style.display = 'flex'; d.style.gap = '8px'; sizes.append(d); });
+
+// Blink now and then.
+setInterval(() => { document.querySelectorAll('.eye').forEach(e => { if (Math.random() < .25) { e.setAttribute('ry', .6); setTimeout(() => e.setAttribute('ry', 4.8), 140); } }); }, 1800);
+document.getElementById('theme').onclick = () => { const r = document.documentElement; const cur = r.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); r.dataset.theme = cur === 'dark' ? 'light' : 'dark'; };
+</script>
+</body>
+</html>

@@ -67,7 +67,7 @@ async def test_an_offer_creates_nothing_and_comes_as_one_event_just_before_done(
     cfg, book, tools = tools_for(tmp_path)
     provider = Scripted(call("app_offer", template="tracker", params={"what": "agua", "unit": "L", "goal": 2}, why="Te he oído contar el agua tres veces.", language="es"), "Si quieres, te llevo la cuenta.")
     events = [e async for e in run_turn(general(), cfg, provider, [], "hoy he bebido 1 litro", tools=tools)]
-    assert [e.type for e in events if e.type != "delta"] == ["retry", "status", "offer", "done"]
+    assert [e.type for e in events if e.type != "delta"] == ["status", "offer", "done"]
     card = json.loads(next(e for e in events if e.type == "offer").text)
     assert card == {
         "type": "offer",
@@ -75,7 +75,7 @@ async def test_an_offer_creates_nothing_and_comes_as_one_event_just_before_done(
         "kind": "app",
         "title": "Seguimiento: Agua",
         "name": "Agua",
-        "reads": ["Su propia nota"],
+        "reads": ["Sus propios datos"],
         "keeps": ["Se queda aquí"],
         "unlocks": ["Cuánto llevas hoy, y tu meta si la pones", "Tus últimos días en barras", "Tu media", "Tus registros, con deshacer"],
         "template": "tracker",
@@ -154,7 +154,7 @@ async def test_making_an_app_asks_first_and_makes_it_when_allowed(tmp_path):
     book, events, provider, ask = await make_with_answer(tmp_path, True, template="tracker", params={"what": "Agua", "unit": "L", "goal": 2}, language="es")
     assert ask["title"] == "Crear una app" and ask["detail"] == "Plantilla: Seguimiento · Qué: Agua · Unidad: L · Meta al día: 2 L"
     assert [r["id"] for r in book.listing()] == ["agua"]
-    assert book.get("agua")["params"]["goal"] == 2 and book.listing()[0]["note"] == "App - Agua"
+    assert book.get("agua")["params"]["goal"] == 2 and book.listing()[0]["store"].startswith("agua-")
     assert "Made the app Agua (id agua)" in provider.calls[1][-1]["content"]
     assert "offer" not in [e.type for e in events]
 

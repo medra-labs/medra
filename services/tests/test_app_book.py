@@ -14,11 +14,11 @@ def book(tmp_path, today=TODAY, **kw) -> AppBook:
     return AppBook(Settings(apps_dir=tmp_path / "apps", notes_dir=tmp_path / "notes", **kw), today=today)
 
 
-def note_of(tmp_path, made) -> str:
-    return (tmp_path / "notes" / f"{made['note']}.md").read_text()
+def records_of(b, app_id) -> list:
+    return b.records(app_id)
 
 
-def test_an_app_is_made_listed_read_and_deleted_and_its_note_stays(tmp_path):
+def test_an_app_is_made_listed_read_and_deleted_and_its_data_goes_aside(tmp_path):
     b = book(tmp_path)
     made = b.create("tracker", {"what": "Agua", "unit": "L", "goal": 2.5}, widget=True, lang="es")
     assert made["id"] == "agua" and made["name"] == "Agua" and made["kind"] == "app" and made["state"] == "active"
@@ -26,12 +26,13 @@ def test_an_app_is_made_listed_read_and_deleted_and_its_note_stays(tmp_path):
     assert made["program"].startswith("root = Reply(") and "{{" not in made["program"]
     assert made["params"] == {"what": "Agua", "unit": "L", "unit_one": "L", "goal": 2.5, "mode": "total"}
     assert [i["name"] for i in made["inputs"]] == ["value", "date"]
+    assert [f["name"] for f in made["fields"]] == ["date", "value"]
     assert [r["id"] for r in b.listing()] == ["agua"]
     assert b.get("agua")["data"]["summary"]["entries"] == 0
-    note = tmp_path / "notes" / "App - Agua.md"
-    assert note.read_text().startswith("# Agua\n\nMedra guarda esta nota")
+    store = tmp_path / "apps" / "data" / f"{made['store']}.json"
+    assert store.is_file() and made["note"] == "" and not (tmp_path / "notes").exists()  # no note is written for an app any more
     b.delete("agua")
-    assert b.listing() == [] and note.exists()
+    assert b.listing() == [] and not store.exists() and (tmp_path / "apps" / "deleted" / store.name).is_file()
     with pytest.raises(AppError) as error:
         b.get("agua")
     assert error.value.status == 404
@@ -44,39 +45,57 @@ def test_no_widget_unless_asked(tmp_path):
     assert b.set_state("read", widget=False)["widget_program"] is None
 
 
-def test_two_apps_about_the_same_thing_get_their_own_id_and_note(tmp_path):
+def test_two_apps_about_the_same_thing_get_their_own_id_and_store(tmp_path):
     b = book(tmp_path)
     first, second = b.create("tracker", {"what": "Agua"}), b.create("tracker", {"what": "Agua"})
     assert (first["id"], second["id"]) == ("agua", "agua-2")
-    assert (first["note"], second["note"]) == ("App - Agua", "App - Agua 2")
+    assert first["store"] != second["store"]
+    b.append("agua", {"value": 1})
+    assert len(records_of(b, "agua")) == 1 and records_of(b, "agua-2") == []
 
 
-def test_a_note_the_person_already_has_is_never_taken_over(tmp_path):
-    (tmp_path / "notes").mkdir()
-    (tmp_path / "notes" / "App - Agua.md").write_text("mine\n")
-    made = book(tmp_path).create("tracker", {"what": "Agua"})
-    assert made["note"] == "App - Agua 2"
-    assert (tmp_path / "notes" / "App - Agua.md").read_text() == "mine\n"
+def test_an_app_made_again_under_the_same_id_never_reads_the_old_ones_data(tmp_path):
+    b = book(tmp_path)
+    first = b.create("counter", {"what": "Run"})
+    b.append("run", {})
+    b.delete("run")
+    again = b.create("counter", {"what": "Run"})
+    assert again["id"] == "run" and again["store"] != first["store"] and records_of(b, "run") == []
 
 
-def test_a_name_with_odd_characters_still_makes_a_valid_note(tmp_path):
+def test_a_name_with_odd_characters_still_makes_a_valid_store(tmp_path):
     made = book(tmp_path).create("tracker", {"what": "../../etc/passwd: \"x\" ñandú"})
-    assert (tmp_path / "notes" / f"{made['note']}.md").is_file() and ".." not in made["note"] and "/" not in made["note"]
-    assert made["id"] == "etc-passwd-x-nandu"
+    assert made["id"] == "etc-passwd-x-nandu" and made["store"].startswith("etc-passwd-x-nandu-")
+    assert (tmp_path / "apps" / "data" / f"{made['store']}.json").is_file()
 
 
-def test_a_log_becomes_a_line_in_the_note_and_is_read_back(tmp_path):
+def test_a_log_becomes_a_typed_record_and_is_read_back(tmp_path):
     b = book(tmp_path)
     b.create("tracker", {"what": "Water", "goal": 2})
     b.append("water", {"value": "1,5"})
     after = b.append("water", {"value": 0.5, "date": "2026-10-17"})
-    assert note_of(tmp_path, after).endswith("- 2026-10-18: 1.5\n- 2026-10-17: 0.5\n")
+    assert records_of(b, "water") == [{"date": "2026-10-18", "value": 1.5}, {"date": "2026-10-17", "value": 0.5}]
     assert after["data"]["entries"] == [{"date": "2026-10-18", "value": 1.5}, {"date": "2026-10-17", "value": 0.5}]
     summary = after["data"]["summary"]
     assert summary["current"] == 1.5 and summary["progress"] == 0.75 and summary["week"][-2:] == [0.5, 1.5]
     assert summary["avg_text"] == "1 L" and summary["latest_text"] == "0.5 L"
     with pytest.raises(AppError):
         b.append("water", {"value": "a lot"})
+    assert len(records_of(b, "water")) == 2
+
+
+def test_undo_takes_the_latest_record_out_and_nothing_else(tmp_path):
+    b = book(tmp_path)
+    b.create("counter", {"what": "Run"})
+    b.append("run", {"date": "2026-10-17"})
+    b.append("run", {})
+    assert [r["date"] for r in records_of(b, "run")] == ["2026-10-17", "2026-10-18"]
+    b.append("run", {"undo": True})
+    assert [r["date"] for r in records_of(b, "run")] == ["2026-10-17"]
+    b.append("run", {"undo": True})
+    with pytest.raises(AppError) as error:
+        b.append("run", {"undo": True})
+    assert error.value.status == 409
 
 
 def test_the_latest_mode_keeps_the_last_value_of_a_day_not_the_sum(tmp_path):
@@ -114,7 +133,7 @@ def test_a_habit_counts_the_day_and_the_streak(tmp_path):
 def test_a_countdown_counts_days_and_the_date_can_move(tmp_path):
     b = book(tmp_path)
     made = b.create("countdown", {"what": "Trip", "date": "2026-10-28"})
-    assert note_of(tmp_path, made).endswith("- Date: 2026-10-28\n")
+    assert records_of(b, "trip") == [{"date": "2026-10-28"}]
     s = made["data"]["summary"]
     assert (s["days_left"], s["days_text"], s["state_text"], s["progress"]) == (10, "10", "days left", 0)
     assert s["weeks_text"] == "1 week and 3 days" and s["target"] == "Oct 28" and s["target_date"] == "2026-10-28"
@@ -127,81 +146,52 @@ def test_a_countdown_counts_days_and_the_date_can_move(tmp_path):
     assert later["days_left"] == -13 and later["days_text"] == "13"
 
 
-def test_a_checklist_keeps_items_and_ticks_in_the_note(tmp_path):
+def test_a_checklist_keeps_items_and_ticks_as_records(tmp_path):
     b = book(tmp_path)
     made = b.create("checklist", {"what": "Compra", "items": "Leche, Pan\nHuevos"})
-    assert note_of(tmp_path, made).endswith("- [ ] Leche\n- [ ] Pan\n- [ ] Huevos\n")
+    assert records_of(b, "compra") == [{"done": False, "item": "Leche"}, {"done": False, "item": "Pan"}, {"done": False, "item": "Huevos"}]
     assert made["data"]["summary"]["items"][0] == {"text": "Leche", "done": False}
     b.append("compra", {"item": "Café"})
     with pytest.raises(AppError):
         b.append("compra", {"item": "Café"})  # an item already there is not added twice
-    assert note_of(tmp_path, made).count("Café") == 1
+    assert [r["item"] for r in records_of(b, "compra")].count("Café") == 1
     got = b.append("compra", {"ticked": ["Pan", "Café"]})
-    assert note_of(tmp_path, got).endswith("- [x] Pan\n- [x] Café\n")
+    assert records_of(b, "compra")[-2:] == [{"done": True, "item": "Pan"}, {"done": True, "item": "Café"}]
     s = got["data"]["summary"]
     assert s["ticked"] == ["Pan", "Café"] and s["total"] == 4 and s["done_count"] == 2 and s["left_text"] == "2 left" and s["progress"] == 0.5
-    got = b.append("compra", {"ticked": ["Café"]})  # Pan was unticked on the phone: the last line about it wins
-    assert got["data"]["summary"]["ticked"] == ["Café"] and note_of(tmp_path, got).endswith("- [ ] Pan\n")
+    got = b.append("compra", {"ticked": ["Café"]})  # Pan was unticked on the phone: the last record about it wins
+    assert got["data"]["summary"]["ticked"] == ["Café"] and records_of(b, "compra")[-1] == {"done": False, "item": "Pan"}
     with pytest.raises(AppError):
         b.append("compra", {"ticked": ["Café"]})  # nothing changed: nothing to write
 
 
-def test_a_note_edited_by_hand_never_breaks_the_app(tmp_path):
-    b = book(tmp_path)
-    b.create("tracker", {"what": "Peso", "unit": "kg"})
-    path = tmp_path / "notes" / "App - Peso.md"
-    path.write_bytes(
-        "# Peso, a mi manera\n\nHoy pesé mucho.\n"
-        "* 2026-10-16:   70,5   \n"
-        "- 2026-10-17: 71\n"
-        "- 2026-13-45: 99\n"  # a date that does not exist
-        "- 2026-10-17: lots\n"
-        "-2026-10-18:72\n"
-        "- \n"
-        "  - 2026-10-18: 72.25 kg?\n"
-        "random line\n".encode()
-        + b"- 2026-10-18: \xff\xfe broken bytes\n"
-    )
-    got = b.get("peso")
-    assert [e["value"] for e in got["data"]["entries"]] == [70.5, 71, 72]
-    assert got["data"]["ignored_lines"] == 5
-    assert b.append("peso", {"value": 73})["data"]["entries"][-1] == {"date": "2026-10-18", "value": 73}
-
-
-def test_an_empty_missing_or_enormous_note_is_fine(tmp_path):
-    b = book(tmp_path, max_note_bytes=300)
+def test_a_full_store_refuses_more_and_keeps_what_it_has(tmp_path):
+    b = book(tmp_path, app_store_max_bytes=1000)
     b.create("tracker", {"what": "Peso"})
-    path = tmp_path / "notes" / "App - Peso.md"
-    path.write_text("")
-    assert b.get("peso")["data"]["entries"] == []
-    path.unlink()
-    assert b.get("peso")["data"]["summary"]["entries"] == 0
-    path.write_text("- 2026-10-17: 1\n" * 1000)
-    assert len(b.get("peso")["data"]["entries"]) < 30  # only as much as max_note_bytes is read
     with pytest.raises(AppError) as error:
-        b.append("peso", {"value": 1})
+        for _ in range(100):
+            b.append("peso", {"value": 1})
     assert error.value.status == 409
+    kept = records_of(b, "peso")
+    assert 0 < len(kept) < 100 and b.get("peso")["data"]["summary"]["entries"] == len(kept)
 
 
-def test_appending_to_a_note_that_was_deleted_starts_it_again(tmp_path):
+def test_a_store_removed_by_hand_reads_empty_and_starts_again(tmp_path):
     b = book(tmp_path)
-    b.create("counter", {"what": "Run"})
-    (tmp_path / "notes" / "App - Run.md").unlink()
-    got = b.append("run", {})
-    assert note_of(tmp_path, got).startswith("# Run\n\n") and got["data"]["summary"]["today"] == 1
+    made = b.create("counter", {"what": "Run"})
+    (tmp_path / "apps" / "data" / f"{made['store']}.json").unlink()
+    assert b.get("run")["data"]["entries"] == []
+    assert b.append("run", {})["data"]["summary"]["today"] == 1
 
 
-def test_a_symlinked_note_is_refused(tmp_path):
+def test_a_broken_store_is_a_plain_error_and_is_not_overwritten(tmp_path):
     b = book(tmp_path)
-    b.create("counter", {"what": "Run"})
-    target = tmp_path / "outside.md"
-    target.write_text("- 2026-10-18: +1\n")
-    path = tmp_path / "notes" / "App - Run.md"
-    path.unlink()
-    path.symlink_to(target)
-    with pytest.raises(AppError):
+    made = b.create("counter", {"what": "Run"})
+    path = tmp_path / "apps" / "data" / f"{made['store']}.json"
+    path.write_text("{not json")
+    with pytest.raises(AppError) as error:
         b.append("run", {})
-    assert target.read_text() == "- 2026-10-18: +1\n"
+    assert error.value.status == 500 and path.read_text() == "{not json"
 
 
 def test_a_paused_app_takes_no_entries_until_it_resumes(tmp_path):

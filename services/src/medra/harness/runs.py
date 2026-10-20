@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from medra.providers.base import Message
+from medra.providers.failures import cause_of
 
 log = logging.getLogger("medra")
 
@@ -98,8 +99,10 @@ Turn = Callable[[list[Message], str], AsyncIterator[tuple[str, str]]]
 class Runs:
     """The conversations kept on this server and the runs going on in them, at most one per conversation."""
 
-    def __init__(self, folder: Path, error_text: str = "Something went wrong.", ping_seconds: float = 15.0, approvals: Any = None) -> None:
+    def __init__(self, folder: Path, error_text: str = "Something went wrong.", ping_seconds: float = 15.0, approvals: Any = None, secrets: list[str] | None = None) -> None:
         self.folder = folder
+        # What a failure's cause must never show (the providers' keys): it is masked before the cause goes into a log.
+        self.secrets = secrets or []
         # Where a question a run puts in its log waits for the person's answer (harness/approvals.py, harness/asking.py).
         self.approvals = approvals
         self.error_text = error_text
@@ -163,13 +166,16 @@ class Runs:
         """Whether work beside the turn (Runs.side) still goes on in the conversation."""
         return any(not t.done() for t in self._side.get(conversation, ()))
 
-    async def append(self, conversation: str, type_: str, text: str = "", run: str | None = None, parent: str | None = None) -> dict[str, Any]:
+    async def append(self, conversation: str, type_: str, text: str = "", run: str | None = None, parent: str | None = None, cause: str | None = None) -> dict[str, Any]:
         """Adds one event to the log, on disk first, and wakes whoever reads it. [parent] is set for an event of a run
-        started inside another one (Scope.child)."""
+        started inside another one (Scope.child). [cause] says what failed, for an `error`: the text stays the words the
+        person reads, and the cause is for whoever looks into it (providers/failures.py keeps it free of secrets)."""
         log_ = self._log(conversation)
         event = {"seq": log_.last + 1, "type": type_, "text": text, "run": run}
         if parent:
             event["parent"] = parent
+        if cause:
+            event["cause"] = cause
         log_.path.parent.mkdir(parents=True, exist_ok=True)
         with log_.path.open("a") as out:
             out.write(json.dumps(event, ensure_ascii=False) + "\n")
@@ -245,9 +251,9 @@ class Runs:
             except asyncio.CancelledError:
                 await asyncio.shield(self.append(conversation, "stopped", "", run.id))
                 ended = True
-            except Exception:  # a run that fails says so in the log; the cause stays in the server's log
+            except Exception as error:  # a run that fails says so in the log, with its cause; the trace stays in the server's log
                 log.exception("a run failed")
-                await self.append(conversation, "error", self.error_text, run.id)
+                await self.append(conversation, "error", self.error_text, run.id, cause=cause_of(error, self.secrets))
                 ended = True
             finally:
                 if not ended:

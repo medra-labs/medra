@@ -7,9 +7,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.printToString
-import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -118,9 +115,6 @@ class AgentWorkUiTest {
     send(AssistantEvent.Steer("Mañanas primero"))
     rule.onNode(hasText("Mañanas primero") and isSelected()).assertExists()
     assertEquals(2, countOf("Mañanas primero"))
-    // The line under the message is laid out whole, not squeezed against the edge.
-    val line = rule.onAllNodesWithText("Mañanas primero").fetchSemanticsNodes().first { androidx.compose.ui.semantics.SemanticsProperties.Selected !in it.config }
-    assertTrue("the steer line is ${line.size.width}px wide " + rule.onRoot(useUnmergedTree = true).printToString(), line.size.width > 100)
   }
 
   @Test

@@ -3,6 +3,7 @@
   "name": "Countdown",
   "icon": "calendar-clock",
   "description": "Days left until a date, and how far along you are.",
+  "fits": ["countdown"],
   "view": "countdown",
   "title": "{what}",
   "params": [
@@ -22,7 +23,7 @@
     }
   ],
   "reads": [
-    "Its own note"
+    "Its own data"
   ],
   "keeps": [
     "Stays here"
@@ -88,7 +89,7 @@
     "es": {
       "name": "Cuenta atrás",
       "reads": [
-        "Su propia nota"
+        "Sus propios datos"
       ],
       "keeps": [
         "Se queda aquí"

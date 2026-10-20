@@ -3,6 +3,7 @@
   "name": "Tracker",
   "icon": "notebook-text",
   "description": "Log a value with its date, such as weight, water or mood, and see the week.",
+  "fits": ["tracker"],
   "view": "tracker",
   "title": "{what}",
   "params": [
@@ -58,7 +59,7 @@
     }
   ],
   "reads": [
-    "Its own note"
+    "Its own data"
   ],
   "keeps": [
     "Stays here"
@@ -132,7 +133,7 @@
     "es": {
       "name": "Seguimiento",
       "reads": [
-        "Su propia nota"
+        "Sus propios datos"
       ],
       "keeps": [
         "Se queda aquí"

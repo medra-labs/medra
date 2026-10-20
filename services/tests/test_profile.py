@@ -1,0 +1,308 @@
+"""The person's profile (docs/USER_MODEL.md): kept in layers where the person's value wins, read back after every change,
+and said in every agent's prompt through one function, profile_prompt. The table at the end runs every kind of role in
+roles.py through its own real path and finds the profile in what its model was told."""
+
+import json
+import time
+from datetime import date
+
+import pytest
+from fastapi.testclient import TestClient
+
+from medra.apps.book import AppBook
+from medra.check import library_reader
+from medra.harness.asking import Planning
+from medra.harness.titles import Titles
+from medra.harness.runs import Runs
+from medra.maker.agent import run_job
+from medra.maker.planner import load_planner, run_planner
+from medra.proactive import prepare_day_card
+from medra.profile import Profile, ProfileError, profile_prompt
+from medra.roles import KINDS
+from medra.server import create_app, load_agents
+from medra.settings import Settings
+from tests.test_maker import StubRenderer
+
+JOSE = {"name": "José", "address": "Jose, de tú", "language": "español", "tone": "warm", "length": "short", "visual": "mixed", "directness": "direct", "more": "Estudio DAW y entreno por las mañanas."}
+
+
+def config(tmp_path, **kw) -> Settings:
+    return Settings(
+        profile_file=tmp_path / "profile.json",
+        agents_dir=tmp_path / "agents",
+        apps_dir=tmp_path / "apps",
+        notes_dir=tmp_path / "notes",
+        conversations_dir=tmp_path / "conversations",
+        app_maker_dir=tmp_path / "maker",
+        wake_dir=tmp_path / "wakes",
+        proactive_dir=tmp_path / "cards",
+        check_enabled=False,
+        run_ping_seconds=0.2,
+        wake_quiet_hours=None,
+        **kw,
+    )
+
+
+def seeded(tmp_path, **kw) -> Settings:
+    s = config(tmp_path, **kw)
+    profile = Profile(s)
+    for key, value in JOSE.items():
+        profile.set(key, value)
+    return s
+
+
+# --- the store ------------------------------------------------------------------------------------------------
+
+
+def test_an_empty_profile_has_every_preference_at_its_default_and_says_nothing(tmp_path):
+    s = config(tmp_path)
+    rows = Profile(s).rows()
+    assert [r["id"] for r in rows] == [p.id for p in s.profile_preferences]
+    assert all(r["value"] is None and r["source"] == "default" and r["confidence"] is None for r in rows)
+    assert profile_prompt(s, "agent:general") == ""
+
+
+def test_a_value_the_person_sets_is_kept_on_disk_and_read_back(tmp_path):
+    s = config(tmp_path)
+    row = Profile(s).set("name", "  José  ")
+    assert row["value"] == "José" and row["source"] == "person" and row["confidence"] == 1.0 and row["changed"]
+    # Another reader of the same file (a server started again) sees the same.
+    assert Profile(s).row("name")["value"] == "José"
+    assert Profile(s).set("name", "")["source"] == "default"
+
+
+@pytest.mark.parametrize(
+    ("pref", "value", "status"),
+    [("tone", "angry", 400), ("name", "x" * 61, 400), ("nobody", "x", 404), ("name", 3, 400)],
+)
+def test_a_value_the_preference_does_not_take_is_refused(tmp_path, pref, value, status):
+    with pytest.raises(ProfileError) as error:
+        Profile(config(tmp_path)).set(pref, value)
+    assert error.value.status == status
+
+
+def test_a_single_line_preference_keeps_one_line_and_the_free_text_keeps_its_lines(tmp_path):
+    profile = Profile(config(tmp_path))
+    assert profile.set("address", "Jose\n de  tú")["value"] == "Jose de tú"
+    assert profile.set("more", "Uno.\n\nDos.")["value"] == "Uno.\n\nDos."
+
+
+def test_the_persons_value_wins_over_a_learned_one_which_wins_over_the_default(tmp_path):
+    s = config(tmp_path, profile_preferences=[p.model_copy(update={"default": "calm"}) if p.id == "tone" else p for p in Settings().profile_preferences])
+    profile = Profile(s)
+    assert profile.row("tone")["source"] == "default" and profile.row("tone")["value"] == "calm"
+    learned = profile.learn("tone", "playful", 0.6)
+    assert (learned["value"], learned["source"], learned["confidence"]) == ("playful", "learned", 0.6)
+    assert profile.set("tone", "formal")["value"] == "formal"
+    profile.learn("tone", "warm", 0.9)  # learned later, still under what the person said
+    assert profile.row("tone")["value"] == "formal" and profile.row("tone")["source"] == "person"
+    assert profile.set("tone", None)["value"] == "warm"  # forgetting theirs lets the learned one count again
+
+
+def test_a_proposal_waits_for_the_person_and_applies_only_when_accepted(tmp_path):
+    s = config(tmp_path)
+    profile = Profile(s)
+    made = profile.propose("length", "short", 0.7, "You cut most long answers short.")
+    assert profile.propose("length", "short", 0.8, "again") == made  # the same open proposal is not made twice
+    assert profile.row("length")["value"] is None and profile_prompt(s, "agent:general") == ""
+    assert [p["id"] for p in profile.proposals()] == [made["id"]]
+    decided = profile.decide(made["id"], accept=True)
+    assert decided["proposal"]["state"] == "accepted"
+    assert (decided["preference"]["value"], decided["preference"]["source"]) == ("short", "person")
+    assert "short" in profile_prompt(s, "agent:general") and profile.proposals() == []
+    with pytest.raises(ProfileError) as error:
+        profile.decide(made["id"], accept=False)
+    assert error.value.status == 409
+    other = profile.propose("tone", "formal", 0.4, "x")
+    assert profile.decide(other["id"], accept=False)["preference"]["value"] is None
+
+
+def test_a_broken_file_is_read_as_an_empty_profile(tmp_path):
+    s = config(tmp_path)
+    s.profile_file.write_text("{not json")
+    assert Profile(s).row("name")["source"] == "default" and profile_prompt(s, "agent:general") == ""
+
+
+# --- what the agents read ---------------------------------------------------------------------------------------
+
+
+def test_the_prompt_is_a_few_sentences_of_guidance_not_a_list_of_rules(tmp_path):
+    told = profile_prompt(seeded(tmp_path), "agent:general")
+    assert "Their name is José." in told and "They like to be addressed as Jose, de tú." in told
+    assert "They speak español" in told
+    assert "They like their answers warm and close, short, with a picture or a figure where it helps and straight to the point." in told
+    assert "They also told you: Estudio DAW y entreno por las mañanas." in told
+    assert "not as rules" in told
+    assert "\n-" not in told and "\n" not in told.strip() and len(told) < 700
+
+
+def test_only_what_the_person_said_is_told(tmp_path):
+    s = config(tmp_path)
+    Profile(s).set("length", "long")
+    assert profile_prompt(s, "agent:general") == s.prompts.profile.replace("{about}", "They like their answers full, with the detail.")
+
+
+def test_the_words_and_which_role_takes_what_are_settings(tmp_path):
+    s = seeded(tmp_path, profile_roles={"titler": ["language"], "agent:study": ["name"]})
+    assert "José" not in profile_prompt(s, "titler") and "español" in profile_prompt(s, "titler")
+    assert "José" in profile_prompt(s, "agent:study") and "español" not in profile_prompt(s, "agent:study")
+    s.prompts.profile = "Sobre la persona: {about}"
+    assert profile_prompt(s, "agent:general").startswith("Sobre la persona: Their name is José.")
+
+
+# --- the endpoints ----------------------------------------------------------------------------------------------
+
+
+def test_the_endpoints_read_the_profile_and_answer_a_change_with_what_was_stored(tmp_path):
+    s = config(tmp_path)
+    with TestClient(create_app(s)) as client:
+        read = client.get("/profile").json()
+        assert [r["id"] for r in read["preferences"]][:3] == ["name", "address", "language"] and read["prompt"] == "" and read["proposals"] == []
+        tone = next(r for r in read["preferences"] if r["id"] == "tone")
+        assert tone["choices"] == ["warm", "calm", "playful", "formal"] and tone["max_chars"] is None
+        changed = client.post("/profile/preferences/name", json={"value": " José "}).json()
+        assert changed["preference"]["value"] == "José" and changed["preference"]["source"] == "person"
+        assert "Their name is José." in changed["prompt"]
+        assert client.post("/profile/preferences/tone", json={"value": "angry"}).status_code == 400
+        assert client.post("/profile/preferences/nobody", json={"value": "x"}).status_code == 404
+        assert client.post("/profile/preferences/name", json={"value": None}).json()["preference"]["value"] is None
+        proposal = Profile(s).propose("visual", "visual", 0.5, "You open pictures often.")
+        assert client.get("/profile").json()["proposals"][0]["id"] == proposal["id"]
+        accepted = client.post(f"/profile/proposals/{proposal['id']}/accept").json()
+        assert accepted["preference"]["value"] == "visual" and "shown more than told" in accepted["prompt"]
+        assert client.post(f"/profile/proposals/{proposal['id']}/dismiss").status_code == 409
+        assert client.post("/profile/proposals/nope/accept").status_code == 404
+
+
+# --- every kind of role takes the profile through the one function ----------------------------------------------
+
+
+class Recorder:
+    """A model that writes [answer] and keeps every system message it was given."""
+
+    def __init__(self, answer="Hecho."):
+        self.answer = answer
+        self.systems: list[str] = []
+
+    async def stream(self, messages, *, model, temperature=None, tools=None):
+        self.systems.append(messages[0]["content"])
+        yield self.answer
+
+
+def chat_as(agent: str):
+    def drive(s: Settings, model: Recorder) -> None:
+        with TestClient(create_app(s, provider_of=lambda _, name: model, check=lambda text: [])) as client:
+            if agent != "general":
+                assert client.post("/agents/hire", json={"template": agent}).status_code == 200
+            with client.stream("POST", "/chat", json={"message": "hola", "agent": agent}) as response:
+                list(response.iter_lines())
+
+    return drive
+
+
+def routine(s: Settings, model: Recorder) -> None:
+    with TestClient(create_app(s, provider_of=lambda _, name: model, check=lambda text: [])) as client:
+        made = client.post("/agents/general/routines", json={"name": "Agua", "prompt": "Recuérdame beber agua.", "schedule": {"kind": "weekdays", "at": "08:00"}}).json()
+        client.post(f"/agents/general/routines/{made['id']}/wake")
+        end = time.monotonic() + 5
+        while time.monotonic() < end and not model.systems:
+            time.sleep(0.02)
+
+
+def titler(s: Settings, model: Recorder) -> None:
+    import asyncio
+
+    titles = Titles(s.model_copy(update={"title_enabled": True}), Runs(s.conversations_dir, "error", 1.0), lambda name: model)
+    asyncio.run(titles.generate("quiero beber más agua"))
+
+
+def day_card(s: Settings, model: Recorder) -> None:
+    import asyncio
+
+    asyncio.run(prepare_day_card(s, load_agents()["planner"], model, date(2026, 10, 20)))
+
+
+def live_app(s: Settings, model: Recorder) -> None:
+    import asyncio
+
+    from medra.apps.live import LiveApps
+    from tests.test_live_apps import FakeWeather
+
+    model.answer = "```openui-lang\nroot = Reply([])\n```\n```openui-lang\nroot = Reply([])\n```"
+    book = AppBook(s)
+    live = LiveApps(s, book, FakeWeather(), lambda: load_agents()["general"], lambda agent: model, {}, None)
+    made = book.create("live", {"what": "Entrenos", "instruction": "mis entrenos"}, lang="es")
+    asyncio.run(live.refresh(made["id"], force=True))
+
+
+def app_agent(s: Settings, model: Recorder) -> None:
+    """The agent inside an app ("Ask this app"), through POST /apps/{id}/agent."""
+    AppBook(s).create("counter", {"what": "Correr"}, lang="es")
+    with TestClient(create_app(s, provider_of=lambda _, name: model, check=lambda text: [])) as client:
+        assert client.post("/apps/correr/agent", json={"message": "¿cómo voy?"}).status_code == 200
+        end = time.monotonic() + 5
+        while time.monotonic() < end and not model.systems:
+            time.sleep(0.02)
+
+
+def planner(s: Settings, model: Recorder) -> None:
+    import asyncio
+
+    asyncio.run(run_planner(s, AppBook(s), model, load_planner(s), Planning("never", 0), "una app para el agua", "es", None))
+
+
+def builder(s: Settings, model: Recorder) -> None:
+    import asyncio
+
+    asyncio.run(run_job(s, AppBook(s, today=date(2026, 10, 20)), lambda _, name: model, library_reader(s), set(), "una app para el agua", "es", renderer=StubRenderer()))
+
+
+# Every kind of role in roles.py, with the real path its prompt is made on. A new kind fails the first test until it is here.
+PATHS = {
+    "agent": [("agent:general", chat_as("general")), ("agent:planner", chat_as("planner"))],
+    "routines": [("routines", routine)],
+    "day_card": [("day_card", day_card)],
+    "app_live": [("app_live", live_app)],
+    "app_agent": [("app_agent", app_agent)],
+    "app_planner": [("app_planner", planner)],
+    "app_builder": [("app_builder", builder)],
+    "titler": [("titler", titler)],
+}
+
+
+def test_the_table_has_every_kind_of_role():
+    assert set(PATHS) == {"agent", *KINDS}
+
+
+@pytest.mark.parametrize(("role", "drive"), [row for rows in PATHS.values() for row in rows], ids=lambda v: v if isinstance(v, str) else "")
+def test_every_role_is_told_the_profile_through_the_one_function(tmp_path, role, drive):
+    s = seeded(tmp_path)
+    model = Recorder()
+    drive(s, model)
+    expected = profile_prompt(s, role)
+    assert expected and model.systems, role
+    assert all(expected in system for system in model.systems), (role, model.systems[0][-1500:])
+    if role == "titler":
+        assert "José" not in model.systems[0]  # a title is about the conversation, not about the person
+    else:
+        assert "Their name is José." in expected
+
+
+def test_an_empty_profile_adds_nothing_to_any_prompt(tmp_path):
+    s = config(tmp_path)
+    model = Recorder()
+    chat_as("general")(s, model)
+    assert "From the profile" not in model.systems[0]
+    titler(s, model)
+    assert "From the profile" not in model.systems[-1]
+
+
+def test_a_change_on_the_phone_reaches_the_next_turn(tmp_path):
+    s = config(tmp_path)
+    model = Recorder()
+    with TestClient(create_app(s, provider_of=lambda _, name: model, check=lambda text: [])) as client:
+        client.post("/profile/preferences/address", json={"value": "Jose"})
+        with client.stream("POST", "/chat", json={"message": "hola"}) as response:
+            list(response.iter_lines())
+    assert "They like to be addressed as Jose." in model.systems[0]
+    assert json.loads(s.profile_file.read_text())["preferences"]["address"]["person"]["value"] == "Jose"

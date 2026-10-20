@@ -5,6 +5,7 @@ from openai import AsyncOpenAI
 
 from medra.providers.arguments import tool_call
 from medra.providers.base import Message, Reasoning, StreamItem
+from medra.providers.fallback import Failure, ModelFailure
 from medra.providers.leaked_calls import LeakedCalls
 from medra.settings import Provider, Settings, secret
 
@@ -13,7 +14,8 @@ class OpenAICompatible:
     """Any service with the OpenAI chat format, DeepSeek included, reached through the official client."""
 
     def __init__(self, base_url: str, api_key: str, timeout: float = 60.0):
-        self.client = AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=timeout)
+        # The client's own retries are off: whether a failed call is made again is a setting (providers/fallback.py).
+        self.client = AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=timeout, max_retries=0)
 
     async def stream(
         self,
@@ -51,6 +53,9 @@ class OpenAICompatible:
                     call["name"] += piece.function.name or ""
                     call["arguments"] += piece.function.arguments or ""
         rest, written = leaked.finish()
+        if leaked.unreadable:
+            # The model wrote a call in its own markup and nothing could be read back: a failure of the model, not an answer.
+            raise ModelFailure(Failure.LEAKED_MARKUP, "a tool call written as markup could not be read")
         if rest:
             yield rest
         for index in sorted(calls):
@@ -65,5 +70,5 @@ def provider_for(settings: Settings, name: str) -> OpenAICompatible:
     config: Provider = settings.providers[name]
     key = secret(config.api_key_env)
     if key is None:
-        raise RuntimeError(f"{config.api_key_env} is not set: put it in the environment or in .env")
+        raise ModelFailure(Failure.AUTH, f"{config.api_key_env} is not set: put it in the environment or in .env")
     return OpenAICompatible(config.base_url, key, settings.provider_timeout_seconds)

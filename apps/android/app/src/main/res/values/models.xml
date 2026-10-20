@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="models_title">Models</string>
+    <string name="models_hint">Which model does each job. You choose from the models set up on your server.</string>
+    <string name="models_unreachable">Your Medra is not answering, so the models cannot be read.</string>
+    <string name="models_group_talk">Agents you talk to</string>
+    <string name="models_group_background">In the background</string>
+    <string name="models_group_apps">Apps</string>
+    <string name="models_role_routines">Routines</string>
+    <string name="models_role_day_card">Day card</string>
+    <string name="models_role_app_live">Live apps</string>
+    <string name="models_role_app_agent">The agent inside each app</string>
+    <string name="models_role_app_planner">App planner</string>
+    <string name="models_role_app_builder">App builder</string>
+    <string name="models_role_titler">Conversation titles</string>
+    <string name="models_each_agent">Each agent\'s own</string>
+    <string name="models_default">Default</string>
+    <string name="models_default_is">%1$s, as set on the server</string>
+    <string name="models_sees_images">sees images</string>
+    <string name="models_cost">≈ %1$s per million tokens</string>
+    <string name="models_fallbacks">If it fails: %1$s</string>
+    <string name="models_not_saved">It could not be saved. Try again.</string>
+    <string name="model_switched">Answered with %1$s: %2$s %3$s.</string>
+    <string name="model_why_timeout">took too long</string>
+    <string name="model_why_connection">could not be reached</string>
+    <string name="model_why_rate_limit">was busy</string>
+    <string name="model_why_failed">failed</string>
+    <string name="model_why_auth">has no valid key</string>
+    <string name="model_why_misbehaved">kept giving broken answers</string>
+</resources>

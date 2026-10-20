@@ -58,7 +58,7 @@ class ToolMeta(Strict):
     effect: Effect
     connections: list[str] = Field(default_factory=list, description="Connections the tool reads or acts through.")
     undoable: bool = False
-    origin: str = Field(default="builtin", alias="source", description="Where the tool comes from: builtin for the ones this backend ships, network for a host an app reaches. Tools from a connector would join the same registry under the same grants.")
+    origin: str = Field(default="builtin", alias="source", description="Where the tool comes from: builtin for the ones this backend ships, network for a host an app reaches. mcp:<name> for a connector's, which joins the same registry under the same grants.")
 
 
 class Autonomy(Strict):
@@ -82,6 +82,7 @@ class AgentManifest(Strict):
     name: str = Field(min_length=1)
     icon: str = Field(description="One of the contract's icons: what the agent does, as a picture.")
     role: str = Field(default="Agent", description="What it is, in a few words, as the conversation's header shows it.")
+    roles: dict[str, str] = Field(default_factory=dict, description="The role in other languages, by language code (es). One that is missing is said as `role`.")
     description: str
     instructions: str = Field(default="", description="What the agent is told about its job, added after the screen language.")
     version: str = "0.1.0"

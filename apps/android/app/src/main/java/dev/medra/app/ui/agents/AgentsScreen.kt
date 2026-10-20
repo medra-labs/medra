@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -63,6 +64,7 @@ import dev.medra.app.ui.apps.LocalAppsSettings
 import dev.medra.app.ui.apps.LocalOpenApp
 import dev.medra.app.ui.apps.MiniAppIcon
 import dev.medra.app.ui.apps.appOriginKey
+import dev.medra.app.ui.apps.rowSubline
 import dev.medra.app.ui.motion.opensFrom
 import dev.medra.app.ui.render.lucide
 import dev.medra.app.ui.render.rich.EmptyState
@@ -74,7 +76,7 @@ import kotlinx.coroutines.delay
 
 /** What is running for you, then what could be. A card opens in place with its terms and what can be done to it. */
 @Composable
-fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier, onRoutines: (String) -> Unit = {}) {
+fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier, onRoutines: (String) -> Unit = {}, onMemory: (String) -> Unit = {}, onConnections: (String) -> Unit = {}) {
   val viewModel: AgentsViewModel = viewModel { AgentsViewModel() }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val scroll = rememberScrollState()
@@ -112,6 +114,8 @@ fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier, onRout
             onToggle = { viewModel.toggle(agent.id) },
             onTalk = { onTalk(agent.id) },
             onRoutines = { onRoutines(agent.id) },
+            onMemory = { onMemory(agent.id) },
+            onConnections = { onConnections(agent.id) },
             onMute = { viewModel.mute(agent.id, !agent.muted) },
             onPause = { viewModel.pause(agent.id).await() },
             onResume = { viewModel.resume(agent.id).await() },
@@ -155,8 +159,8 @@ private fun AppRows(rows: List<AppRow>) {
         MiniAppIcon(app.icon, 40.dp, paused = app.paused, tone = colors.surface)
         Column(Modifier.weight(1f).alpha(if (app.paused) look.pausedAlpha else 1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
           FadingText(app.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
-          // A live app says its figure and when it is from; a note app its template and its figures.
-          Meta(if (app.live) row.line ?: app.templateName else listOfNotNull(app.templateName, row.line).joinToString(" · "))
+          // A live app says its figure and when it is from; a note app its template and its figures (rowSubline).
+          rowSubline(row)?.let { Meta(it) }
         }
         if (app.paused) Meta(stringResource(R.string.app_paused_label))
       }
@@ -226,6 +230,21 @@ private fun Facts(facts: List<Fact>, agent: Agent? = null) {
   }
 }
 
+/** A quiet link on an agent's card to a page of its own: the notes it used ("What it knows"), or its connections. */
+@Composable
+private fun CardLink(icon: String, label: String, onClick: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  Row(
+    Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(12.dp)).pressTone(RoundedCornerShape(12.dp), role = Role.Button, onClick = onClick).padding(horizontal = 6.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    lucide(icon)?.let { Icon(it, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }
+    Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    lucide("chevron-right")?.let { Icon(it, null, Modifier.size(14.dp), tint = colors.outline) }
+  }
+}
+
 /** A round icon button on a card, the size and tone of the scenario's profile actions. */
 @Composable
 private fun CardIcon(icon: String, description: String, onClick: () -> Unit) {
@@ -258,6 +277,8 @@ private fun AgentCard(
   onToggle: () -> Unit,
   onTalk: () -> Unit,
   onRoutines: () -> Unit,
+  onMemory: () -> Unit,
+  onConnections: () -> Unit,
   onMute: () -> Unit,
   onPause: suspend () -> Boolean,
   onResume: suspend () -> Boolean,
@@ -295,6 +316,11 @@ private fun AgentCard(
         if (opens) CardIcon("sliders", stringResource(R.string.agent_terms), onToggle)
       }
       agent.said?.let { Text("“$it”", style = MaterialTheme.typography.bodyMedium) }
+      // What it knows about the person (the notes it read or wrote), and the outside services whose tools it may use.
+      FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        CardLink("notebook-text", stringResource(R.string.memory_open_agent), onMemory)
+        CardLink("plug", stringResource(R.string.connections), onConnections)
+      }
       if (!open) Facts(termFacts(agent), agent)
     }
     // The size is the card's to animate, so the controls only fade: after the card on opening, before it on closing.

@@ -1,12 +1,18 @@
-"""The apps a person has. Each is made from a template, keeps its data in one Markdown note, and can be paused or deleted.
+"""The apps a person has. Each is made from a template, keeps its data in its own store, and can be paused or deleted.
 
 An app is a small file in `apps_dir` (which template, the params, whether it has a widget, paused or not). What it
-knows lives in the note, which is the person's: deleting the app leaves the note where it is, and a note edited by
-hand is read as it stands. Offers the person turned down are remembered in `declined.json` next to the apps.
+knows lives in its store (`apps/store.py`), a file of typed records in `apps_dir/data`: the app's own, as in any
+app. Apps made before the store kept their data in a Markdown note; the first time such an app is read, or when the
+server starts, its note is moved into a store (`apps/migrate.py`). Offers the person turned down are remembered in
+`declined.json` next to the apps.
+
+This book is the one data API: the phone's bridge, the app-data tool, the in-app agent, widgets, summaries and the
+app maker all read and write an app's data through it, and whether an agent may is decided by [agent_access].
 """
 
 import json
 import re
+import secrets
 import unicodedata
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
@@ -15,9 +21,9 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from medra.apps.note import parse, render
+from medra.apps.store import AppStore, write_atomic
 from medra.harness.manifest import AppCaller, Grant, Permission
-from medra.apps.template import AppError, AppTemplate, clean_text, fill, load_templates, resolve_params, title_of
+from medra.apps.template import AppError, AppTemplate, Piece, clean_text, fill, load_templates, resolve_params, title_of
 from medra.apps.sectors import SECTOR_VIEWS, due_days
 from medra.apps.views import VIEWS as NOTE_VIEWS
 from medra.apps.views import Context
@@ -44,7 +50,12 @@ class Instance(BaseModel):
     lang: str = "en"
     state: str = "active"
     created: date
-    note: str = ""  # a live app keeps no note
+    note: str = ""  # the note an app made before the store kept its data in; kept as part of what tells two apps apart
+    store: str = ""  # its own store's key in apps_dir/data; empty for a live app and for one whose note is not moved yet
+    fields: list[Piece] = Field(default_factory=list)  # fields its own screen adds to its template's entry; always optional
+    agents: Permission | None = None  # whether agents may read or write its data; None follows app_agent_access
+    agent: bool | None = None  # whether it has its own agent; None follows app_agent_enabled
+    conversation: str | None = None  # its own agent's latest conversation
     screen: str | None = None  # a screen the agent wrote for this app instead of the template's, with the same placeholders
     widget_screen: str | None = None  # likewise for its widget
     tools: list[str] = Field(default_factory=list)  # the tools its parts declare beyond its own data
@@ -80,6 +91,7 @@ class AppBook:
         self.clock = clock
         # Told when the person or an agent adds an entry (medra/wake/signals.py); none in a book on its own.
         self.signals = None
+        self.store = AppStore(settings.apps_dir / "data", settings.app_store_max_bytes)
 
     def _today(self) -> date:
         return self.today or (self.clock().date() if self.clock else date.today())
@@ -122,8 +134,7 @@ class AppBook:
         return app.model_copy(update={"params": {**defaults, **app.params}})
 
     def _save(self, app: Instance) -> None:
-        self.settings.apps_dir.mkdir(parents=True, exist_ok=True)
-        self._file(app.id).write_text(app.model_dump_json(indent=2) + "\n")
+        write_atomic(self._file(app.id), app.model_dump_json(indent=2) + "\n")
 
     def template(self, template_id: str) -> AppTemplate:
         found = self.templates.get(template_id)
@@ -171,6 +182,7 @@ class AppBook:
             "state": app.state,
             "widget": app.widget,
             "note": app.note,
+            "store": app.store,
             "created": app.created.isoformat(),
         }
 
@@ -182,9 +194,10 @@ class AppBook:
         same = (lambda a, b: slug(a) == slug(b)) if template.kind == "live" else same_subject
         return next((a for a in self._all() if a.template == template_id and same(subject, str(a.params.get(template.params[0].name, "")))), None)
 
-    # --- the note --------------------------------------------------------------------------------------------
+    # --- the store --------------------------------------------------------------------------------------------
 
-    def _note_path(self, name: str) -> Path:
+    def note_path(self, name: str) -> Path:
+        """The note an app made before the store kept its data in. Only moving it into a store reads it."""
         if not NAME.match(name) or ".." in name:
             raise AppError("that is not a valid note name")
         folder = self.settings.notes_dir
@@ -193,31 +206,26 @@ class AppBook:
             raise AppError("that note cannot be used", 409)
         return path
 
-    def _note_name(self, title: str) -> str:
-        plain = re.sub(r"\.{2,}", ".", re.sub(r"[^\w .-]+", " ", self.settings.app_note_pattern.format(name=title)))
-        base = re.sub(r"\s+", " ", plain).strip(" .-")[:90] or "App"
-        name, n = base, 1
-        taken = {a.note for a in self._all()}
-        while name in taken or self._note_path(name).exists():
-            n += 1
-            name = f"{base} {n}"
-        return name
+    def new_store_key(self, app_id: str) -> str:
+        """A store of its own for each app ever made, so an app made again under the same id never reads the old one's data."""
+        while True:
+            key = f"{Path(app_id).name}-{secrets.token_hex(3)}"
+            if not self.store.exists(key):
+                return key
 
-    def _read(self, path: Path) -> str:
-        if not path.is_file():
-            return ""
-        with path.open("rb") as handle:
-            return handle.read(self.settings.max_note_bytes).decode("utf-8", errors="replace")
+    def fields_of(self, app: Instance, template: AppTemplate) -> list[Piece]:
+        """The fields an app's records have: its template's entry, then the ones its own screen adds."""
+        base = list(template.entry.fields) if template.entry else []
+        names = {f.name for f in base}
+        return base + [f.model_copy(update={"optional": True}) for f in app.fields if f.name not in names]
 
-    def _append(self, path: Path, lines: list[str], header: str = "") -> None:
-        existing = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
-        if not existing:
-            existing = header
-        addition = ("\n" if existing and not existing.endswith("\n") else "") + "".join(line + "\n" for line in lines)
-        if len((existing + addition).encode()) > self.settings.max_note_bytes:
-            raise AppError("the note is full, so nothing was added", 409)
-        self.settings.notes_dir.mkdir(parents=True, exist_ok=True)
-        path.write_text(existing + addition, encoding="utf-8")
+    def _stored(self, app: Instance, template: AppTemplate) -> Instance:
+        """The app with its data in its store: one whose data is still in a note is moved first (apps/migrate.py)."""
+        if template.kind != "note" or app.store:
+            return app
+        from medra.apps.migrate import migrate_app
+
+        return migrate_app(self, app)
 
     # --- making, reading, changing ---------------------------------------------------------------------------
 
@@ -242,16 +250,25 @@ class AppBook:
         if template.kind == "live":
             self._save(Instance(id=app_id, template=template.id, name=title, icon=template.icon, params=resolved, widget=widget, lang=language, created=self._today()))
             return self.get(app_id)
-        app = Instance(id=app_id, template=template.id, name=title, icon=template.icon, params=resolved, widget=widget, lang=language, created=self._today(), note=self._note_name(title))
+        app = Instance(id=app_id, template=template.id, name=title, icon=template.icon, params=resolved, widget=widget, lang=language, created=self._today(), store=self.new_store_key(app_id))
         ctx = self._context(app, template)
-        seed = [render(e, template.entry, ctx.max_text) for e in VIEWS[template.view].seed(resolved, ctx)]
-        header = f"# {title}\n\n{ctx.words['note_intro']}\n\n"
-        self._append(self._note_path(app.note), seed, header)
-        self._save(app)
+        self.store.create(app.store, self.fields_of(app, template), VIEWS[template.view].seed(resolved, ctx), ctx.max_text)
+        try:
+            self._save(app)
+        except OSError:
+            self.store.discard(app.store, None)
+            raise
         return self.get(app.id)
 
-    def _entries(self, app: Instance, template: AppTemplate) -> tuple[list[dict[str, Any]], int]:
-        return parse(self._read(self._note_path(app.note)), template.entry, self.settings.app_max_entries)
+    def _entries(self, app: Instance, template: AppTemplate) -> list[dict[str, Any]]:
+        return self.store.records(app.store, self.fields_of(app, template), self.settings.app_max_entries)
+
+    def records(self, app_id: str) -> list[dict[str, Any]]:
+        """Every record of an app, oldest first, as JSON keeps them."""
+        app = self._instance(app_id)
+        template = self.template(app.template)
+        app = self._stored(app, template)
+        return [{k: v.isoformat() if isinstance(v, date) else v for k, v in e.items()} for e in self._entries(app, template)] if app.store else []
 
     def get(self, app_id: str) -> dict[str, Any]:
         app = self._instance(app_id)
@@ -259,7 +276,8 @@ class AppBook:
         ctx = self._context(app, template)
         if template.kind == "live":
             return self._get_live(app, template, ctx)
-        entries, ignored = self._entries(app, template)
+        app = self._stored(app, template)
+        entries = self._entries(app, template)
         summary = VIEWS[template.view].summary(entries, app.params, ctx)
         parts = {"params": app.params, "data": summary, "words": ctx.words, "app": {"id": app.id, "name": app.name}, "parts": template.part_html}
         programs = template.program(summary.get("variant"))
@@ -272,11 +290,13 @@ class AppBook:
             "inputs": [{**i.model_dump(exclude_none=True), "label": template.input_label(i.name, app.lang)} for i in template.inputs],
             "program": fill(shown_screen, **parts),
             "widget_program": fill(self._shown(app, programs.widget, widget=True), **parts) if app.widget else None,
-            "data": {"entries": [{k: v.isoformat() if isinstance(v, date) else v for k, v in e.items()} for e in shown], "ignored_lines": ignored, "summary": summary},
+            "data": {"entries": [{k: v.isoformat() if isinstance(v, date) else v for k, v in e.items()} for e in shown], "ignored_lines": 0, "summary": summary},
+            "fields": [f.model_dump() for f in self.fields_of(app, template)],
             "reminder": reminder_of(template, app, ctx),
             "words": ctx.words,
             "tools": self.declared(app),
             "grants": [g.model_dump() for g in app.grants],
+            **self._agent_facts(app),
         }
 
     def append(self, app_id: str, values: dict[str, Any]) -> dict[str, Any]:
@@ -287,30 +307,19 @@ class AppBook:
             raise AppError("a live app has no entries: it reads its data by itself. Refresh it instead (POST /apps/{id}/refresh)", 409)
         if app.state == "paused":
             raise AppError("that app is paused", 409)
+        app = self._stored(app, template)
         if values.get("undo") is True:
-            self._undo(app, template)
+            self.store.remove_last(app.store)
             return self.get(app_id)
         ctx = self._context(app, template)
-        entries, _ = self._entries(app, template)
+        entries = self._entries(app, template)
         made = VIEWS[template.view].entries(values, app.params, entries, ctx)
-        header = f"# {app.name}\n\n{ctx.words['note_intro']}\n\n"
-        self._append(self._note_path(app.note), [render(e, template.entry, ctx.max_text) for e in made], header)
+        own = {f.name for f in self.fields_of(app, template)} - {f.name for f in (template.entry.fields if template.entry else [])}
+        extra = {k: v for k, v in values.items() if k in own}  # the fields its own screen adds go with each record it makes
+        self.store.add(app.store, self.fields_of(app, template), [{**extra, **e} for e in made], ctx.max_text)
         if self.signals is not None:
             self.signals.emit("app_entry", app=app.id)
         return self.get(app_id)
-
-    def _undo(self, app: Instance, template: AppTemplate) -> None:
-        """Takes the note's last entry line out, as the undo beside the latest entry asks. Every other line stays as it was."""
-        path = self._note_path(app.note)
-        text = self._read(path)
-        lines = text.splitlines(keepends=True)
-        if template.entry is None:
-            raise AppError("a live app has no entries to undo", 409)
-        for i in range(len(lines) - 1, -1, -1):
-            if parse(lines[i], template.entry, 1)[0]:
-                path.write_text("".join(lines[:i] + lines[i + 1 :]), encoding="utf-8")
-                return
-        raise AppError("there is nothing to undo", 409)
 
     # --- what the app may do: its tools and the person's grants ----------------------------------------------
 
@@ -452,21 +461,95 @@ class AppBook:
         listed = ", ".join(f"{a.id} ({a.name})" for a in apps) or "none"
         raise AppError(f"there is no app called {name}; the person's apps are: {listed}", 404)
 
-    def set_state(self, app_id: str, paused: bool | None = None, widget: bool | None = None) -> dict[str, Any]:
+    def set_state(self, app_id: str, paused: bool | None = None, widget: bool | None = None, agent: bool | None = None) -> dict[str, Any]:
         app = self._instance(app_id)
         change: dict[str, Any] = {}
         if paused is not None:
             change["state"] = "paused" if paused else "active"
         if widget is not None:
             change["widget"] = widget
+        if agent is not None:
+            if agent and not self.is_note(app):
+                raise AppError("a live app has no agent of its own")
+            change["agent"] = agent
         self._save(app.model_copy(update=change))
         return self.get(app_id)
 
-    def delete(self, app_id: str) -> None:
-        """Removes the app. Its note stays: it is the person's."""
-        self._instance(app_id)
+    def delete(self, app_id: str, keep_data: bool | None = None) -> None:
+        """Removes the app and its data, which goes to `apps_dir/deleted` when app_keep_deleted_data is on (or [keep_data]
+        says so). Notes stay, including one the app kept its data in before the store: notes are the person's."""
+        app = self._instance(app_id)
         self._file(app_id).unlink(missing_ok=True)
         self._live_file(app_id).unlink(missing_ok=True)
+        keep = self.settings.app_keep_deleted_data if keep_data is None else keep_data
+        if app.store:
+            self.store.discard(app.store, self.settings.apps_dir / "deleted" if keep else None)
+
+    def copy_into(self, app_id: str, other: "AppBook") -> None:
+        """Copies an app, its data and its live snapshot into another book (the app maker's scratch copy)."""
+        app = self._instance(app_id)
+        template = self.templates.get(app.template)
+        if template is not None:
+            app = self._stored(app, template)
+        other._save(app)
+        if app.store and self.store.exists(app.store):
+            write_atomic(other.store.path(app.store), self.store.path(app.store).read_text(encoding="utf-8"))
+        snap = self.snapshot(app.id)
+        if snap is not None:
+            other.save_snapshot(app.id, snap)
+
+    # --- agents and this app's data -----------------------------------------------------------------------------
+
+    def agent_access(self, app_id: str) -> Permission:
+        """Whether an agent may read or write this app's data: the person's answer for this app, or app_agent_access."""
+        app = self._instance(app_id)
+        return app.agents or Permission(self.settings.app_agent_access)
+
+    def set_agent_access(self, app_id: str, permission: str | None) -> dict[str, Any]:
+        """The person's answer for agents and this app's data (allow, ask or deny), or None to follow app_agent_access.
+        It reads the app back and fails unless the app now shows that answer."""
+        app = self._instance(app_id)
+        if permission is not None and permission not in {p.value for p in Permission}:
+            raise AppError("permission is allow, ask or deny")
+        self._save(app.model_copy(update={"agents": Permission(permission) if permission else None}))
+        shown = self.get(app_id)
+        if shown["agent_access"] != (permission or self.settings.app_agent_access):
+            raise AppError("the answer was saved but the app does not show it", 500)
+        return shown
+
+    def has_agent(self, app: Instance) -> bool:
+        """Whether an app has its own agent: a live app does not, since its data is not records."""
+        return self.is_note(app) and (app.agent if app.agent is not None else self.settings.app_agent_enabled)
+
+    def is_note(self, app: Instance) -> bool:
+        template = self.templates.get(app.template)
+        return template is not None and template.kind == "note"
+
+    def _agent_facts(self, app: Instance) -> dict[str, Any]:
+        return {
+            "agent_access": (app.agents or Permission(self.settings.app_agent_access)).value,
+            "agent": {"on": self.has_agent(app), "conversation": app.conversation},
+        }
+
+    def set_conversation(self, app_id: str, conversation: str | None) -> None:
+        """Remembers the app's own agent's latest conversation, so the app opens it again."""
+        app = self._instance(app_id)
+        self._save(app.model_copy(update={"conversation": conversation}))
+
+    def set_fields(self, app_id: str, fields: list[dict[str, Any]]) -> dict[str, Any]:
+        """Declares the fields an app's own screen adds to its template's entry (a boxing app's rounds). They are always
+        optional, so the records it already has stay valid. A field its template already has cannot be declared again."""
+        app = self._instance(app_id)
+        template = self.template(app.template)
+        if template.kind != "note":
+            raise AppError("a live app has no records")
+        given = [Piece.model_validate(f) for f in fields]
+        taken = {f.name for f in template.entry.fields} if template.entry else set()
+        clash = [f.name for f in given if f.name in taken]
+        if clash:
+            raise AppError(f"{', '.join(clash)} is already one of the template's fields")
+        self._save(app.model_copy(update={"fields": [f.model_copy(update={"optional": True}) for f in given]}))
+        return self.get(app_id)
 
     # --- live apps: what their source last gave ---------------------------------------------------------------
 

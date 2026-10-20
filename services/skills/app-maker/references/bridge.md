@@ -32,6 +32,11 @@ CSS variables, light and dark (`<html data-theme="light|dark">`):
 - `medra.fetch(url)`: a GET through the server's network tool, under the same per-host grant.
 - `medra.get(name)`, `medra.set(name, value)`: the screen's `$variables`.
 - `medra.haptic("tick" | "success" | "heavy")`, `medra.bell()`, `medra.keepAwake(on)`.
+- `medra.image(find, ratio)`: the picture of a thing, found by what it shows ("Kakashi Hatake anime"), as an address an
+  `<img>` can show, or null when nothing was found. `ratio` is "wide", "square" or "cover". No host has to be allowed.
+- `data-find="..."` (and `data-ratio`) on an element: an `<img>` gets the picture as its source, anything else as its
+  background, including elements the part adds later. One that finds nothing gets `data-find-missing`, and the
+  builder's look refuses delivery while it shows.
 
 ## A full-screen part, the skeleton
 

@@ -12,10 +12,14 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
+from medra.apps.agent import app_agent, app_agent_tools
 from medra.apps.book import AppBook
+from medra.apps.migrate import migrate_all
 from medra.apps.live import LiveApps, run_live_schedule
 from medra.apps.template import AppError as AppsError
 from medra.check import library_check
+from medra.connectors import Connectors
+from medra.connectors_api import add_connector_routes
 from medra.harness.agents import AgentBook, AgentError, load_templates
 from medra.harness.approvals import Approvals
 from medra.harness.delegation import TOOL as DELEGATE, delegation_tools, with_team
@@ -24,6 +28,8 @@ from medra.harness.manifest import NETWORK, AgentState, Permission, decide, deci
 from medra.harness.loop import Check, run_turn
 from medra.harness.runs import RunError, Runs
 from medra.harness.titles import Source, Titles
+from medra.memory.api import add_memory_routes
+from medra.memory.book import MemoryBook
 from medra.notify.api import add_notify_routes
 from medra.notify.book import NoticeBook
 from medra.notify.push import Pusher
@@ -34,9 +40,11 @@ from medra.pair import devices_of
 from medra.release import ReleaseMissing, Releases, notes_image
 from medra.providers.base import Message, ModelProvider
 from medra.providers.openai_compatible import provider_for
-from medra.settings import Settings, auth_token, load_settings
+from medra.profile import Profile, ProfileError, profile_prompt
+from medra.roles import ModelRoles
+from medra.settings import Settings, auth_token, load_settings, provider_secrets
 from medra.tools.catalogue import build_tools
-from medra.tools.registry import ToolEntry, scope_of
+from medra.tools.registry import ToolEntry, decide_entry, scope_of
 from medra.tools.weather import Forecast, forecaster
 from medra.wake.api import add_wake_routes
 from medra.wake.routines import Routine, RoutineBook
@@ -122,6 +130,19 @@ class GrantRequest(BaseModel):
 class AppStateRequest(BaseModel):
     paused: bool | None = None
     widget: bool | None = None
+    agent: bool | None = None  # the app's own agent on or off
+
+
+class AccessRequest(BaseModel):
+    permission: Literal["allow", "ask", "deny"] | None = None  # None follows app_agent_access
+
+
+class AppAgentRequest(BaseModel):
+    message: str
+    locale: str | None = None
+    # The conversation to continue; none continues the app's latest, and `new` starts another.
+    conversation: str | None = None
+    new: bool = False
 
 
 class DeclineRequest(BaseModel):
@@ -133,6 +154,16 @@ class TermsRequest(BaseModel):
     # Present with `days: null` means no end; left out means the term stays as it is.
     days: int | None = None
     autonomy: str | None = None
+
+
+class PreferenceChange(BaseModel):
+    # null or empty forgets the person's value: what was learned, or the default, counts again.
+    value: str | None = None
+
+
+class ModelChoice(BaseModel):
+    # null goes back to the role's default.
+    model: str | None = None
 
 
 # Kept for the evals and scripts that read the shipped agents.
@@ -150,11 +181,15 @@ def create_app(
     settings = settings or load_settings()
     check = check if check is not None else library_check(settings)
     apps = AppBook(settings)
+    if settings.apps_enabled and settings.app_migrate_notes:
+        # Apps made before each kept its own store had their data in a note: it is moved now, once (apps/migrate.py).
+        for moved in migrate_all(apps):
+            log.info("app data moved into its store: %s", moved)
     # What happens on the server that can wake an agent: the waker listens once it exists (medra/wake).
     signals = Signals()
     apps.signals = signals
     approvals = Approvals(settings.max_pending_approvals)
-    runs = Runs(settings.conversations_dir, settings.prompts.server_error, settings.run_ping_seconds, approvals)
+    runs = Runs(settings.conversations_dir, settings.prompts.server_error, settings.run_ping_seconds, approvals, provider_secrets(settings))
     # What agents send to the phone, and the optional push that tells it at once (medra/notify).
     notices = NoticeBook(settings)
     pusher = Pusher(settings)
@@ -165,15 +200,25 @@ def create_app(
         except RunError:
             return False
 
+    # What Medra knows about the person: the notes, with their groups, readers and log (medra/memory). An app's own note is
+    # its data, not memory, unless memory_show_app_notes.
+    hidden = (lambda: set()) if settings.memory_show_app_notes else (lambda: {str(r["note"]) for r in apps.listing() if r.get("note")})
+    memory = MemoryBook.of(settings, hidden)
+
     if tools is None:
-        tools = build_tools(settings, apps, signals, provider_of=provider_of, notices=notices, pusher=pusher, conversation_exists=conversation_exists)
+        tools = build_tools(settings, apps, signals, provider_of=provider_of, notices=notices, pusher=pusher, conversation_exists=conversation_exists, memory=memory)
     book = AgentBook(settings, tools=tools)
+    # Outside services that bring tools over MCP: they join the same registry once they connect (medra/connectors.py).
+    connectors = Connectors(settings, tools)
+    # Which model each role uses: the person's choice, or the role's default (roles.py). A turn gets a route of models.
+    roles = ModelRoles(settings, book.get, lambda: [a for a in book.templates if book.get(a) is not None])
     if DELEGATE not in tools:
-        # Agents hand tasks to each other through the same registry, so an agent asked for help has its own tools (harness/delegation.py).
-        tools.update({e.tool.name: e for e in delegation_tools(settings, book, tools, provider_of)})
+        # Agents hand tasks to each other through the same registry, so an agent asked for help works with its own tools,
+        # grants, connectors, profile and model route, as when the person talks to it (harness/delegation.py).
+        tools.update({e.tool.name: e for e in delegation_tools(settings, book, tools, lambda agent: roles.route(provider_of, f"agent:{agent.id}", agent))})
     finder = finder or (ImageFinder(settings) if settings.image_find_enabled else None)
     # Every conversation gets a title in the background from its first message (harness/titles.py).
-    titles = Titles(settings, runs, lambda model: provider_of(settings, settings.models[model].provider))
+    titles = Titles(settings, runs, lambda model: roles.route(provider_of, "titler"))
     releases = Releases(settings.app_release_apk, settings.app_release_info, settings.app_release_notes_dir, settings.app_release_notes_items)
     token = auth_token(settings)
     devices = devices_of(settings)
@@ -187,7 +232,7 @@ def create_app(
         apps,
         forecast or forecaster(settings.tool_timeout_seconds),
         lambda: book.get(settings.app_live_agent),
-        lambda agent: provider_of(settings, settings.models[agent.model].provider),
+        lambda agent: roles.route(provider_of, "app_live", agent),
         tools,
         check,
         signals,
@@ -208,12 +253,12 @@ def create_app(
         agent = with_team(agent, book, settings)
         if settings.max_concurrent_turns and running + runs.count() >= settings.max_concurrent_turns:
             raise RunError("too many conversations at once", 429)
-        provider = provider_of(settings, settings.models[agent.model].provider)
+        provider = roles.route(provider_of, "routines", agent)
         patient = settings.model_copy(update={"approval_seconds": settings.run_approval_seconds})
 
         async def turn(history: list[Message], _: str):
             # The model is told why it woke; the log keeps the routine's own words, which the person sees as the message.
-            async for event in run_turn(agent, patient, provider, history, message, check, None, False, tools, approvals):
+            async for event in run_turn(agent, patient, provider, history, message, check, None, False, tools, approvals, role="routines"):
                 if event.type == "done":
                     book.remember(agent.id, event.text)
                 yield event.type, event.text
@@ -239,7 +284,7 @@ def create_app(
         if agent is None:
             raise HTTPException(404, f"no agent named {settings.proactive_agent}")
         async with proactive_lock:
-            provider = provider_of(settings, settings.models[agent.model].provider)
+            provider = roles.route(provider_of, "day_card", agent)
             try:
                 return await prepare_day_card(settings, agent, provider, day, tools, check, force=fresh)
             except ProactiveError as error:
@@ -257,17 +302,22 @@ def create_app(
             tasks.append(asyncio.create_task(run_live_schedule(settings, live)))
         if settings.wake_enabled:
             tasks.append(asyncio.create_task(waker.run()))
+        # Conversations from before titles existed are named once, in the background, so startup never waits for the titler.
+        tasks.append(asyncio.create_task(titles.backfill()))
+        await connectors.start()
         try:
             yield
         finally:
             for task in tasks:
                 task.cancel()
+            await connectors.stop()
 
     app = FastAPI(title="Medra", lifespan=lifespan)
     app.state.runs = runs
     app.state.titles = titles
     app.state.notices = notices
     app.state.pusher = pusher
+    app.state.connectors = connectors
 
     async def authorize(request: Request) -> None:
         """A paired device's token, or the admin token, lets a request in. Only a development server is open."""
@@ -300,6 +350,8 @@ def create_app(
 
     add_wake_routes(app, waker, routines, book, authorize)
     add_notify_routes(app, notices, book, routines, waker, authorize)
+    add_connector_routes(app, connectors, book, authorize)
+    add_memory_routes(app, memory, book, settings, signals, authorize)
 
     @app.get("/health")
     async def health() -> dict[str, bool]:
@@ -337,11 +389,62 @@ def create_app(
             raise HTTPException(404, "no such device")
         return {"ok": True}
 
+    @app.get("/models", dependencies=[Depends(authorize)])
+    async def list_models() -> dict[str, object]:
+        """The models configured here (never a key) and each role with the model it uses, its default and its fallbacks."""
+        return {"models": roles.models(), "roles": roles.rows()}
+
+    @app.post("/models/roles/{role}", dependencies=[Depends(authorize)])
+    async def choose_model(role: str, request: ModelChoice) -> dict[str, object]:
+        """The person's model for one role, or null to go back to its default. Answers with the role as the server now reads it."""
+        try:
+            return roles.choose(role, request.model)
+        except KeyError:
+            raise HTTPException(404, "no such role") from None
+        except ValueError:
+            raise HTTPException(400, "no such model") from None
+
+    profile = Profile(settings)
+
+    def told() -> str:
+        """What the agents read of the profile now: the core agent's part of the prompt, from the one function."""
+        return profile_prompt(settings, f"agent:{settings.core_agent}")
+
+    def profile_failed(error: ProfileError) -> HTTPException:
+        return HTTPException(error.status, str(error))
+
+    @app.get("/profile", dependencies=[Depends(authorize)])
+    async def get_profile() -> dict[str, object]:
+        """The person's profile: each preference with its value, where it came from (`person`, `learned`, `default`), how
+        sure and when it changed; what is proposed to them; and `prompt`, what the agents read of it."""
+        return {"preferences": profile.rows(), "proposals": profile.proposals(), "prompt": told()}
+
+    @app.post("/profile/preferences/{pref_id}", dependencies=[Depends(authorize)])
+    async def set_preference(pref_id: str, request: PreferenceChange) -> dict[str, object]:
+        """The person's value for one preference, or null to forget it. Answers with it as the server read it back."""
+        try:
+            row = profile.set(pref_id, request.value)
+        except ProfileError as error:
+            raise profile_failed(error) from None
+        return {"preference": row, "prompt": told()}
+
+    @app.post("/profile/proposals/{proposal_id}/{answer}", dependencies=[Depends(authorize)])
+    async def decide_proposal(proposal_id: str, answer: str) -> dict[str, object]:
+        """The person accepts or dismisses something learned about them before it applies."""
+        if answer not in ("accept", "dismiss"):
+            raise HTTPException(404, "no such answer")
+        try:
+            decided = profile.decide(proposal_id, answer == "accept")
+        except ProfileError as error:
+            raise profile_failed(error) from None
+        return {**decided, "prompt": told()}
+
     @app.get("/agents", dependencies=[Depends(authorize)])
-    async def list_agents() -> list[dict[str, object]]:
-        """The agents the person has, and the ones they could hire, each with whether the person muted its notifications."""
+    async def list_agents(lang: str | None = None) -> list[dict[str, object]]:
+        """The agents the person has, and the ones they could hire, each with whether the person muted its notifications.
+        `lang` is the phone's language, for the words of each role."""
         muted = notices.muted_agents()
-        return [{**row, "muted": row["id"] in muted} for row in book.listing()]
+        return [{**row, "muted": row["id"] in muted} for row in book.listing(lang)]
 
     @app.post("/agents/hire", dependencies=[Depends(authorize)])
     async def hire(request: HireRequest) -> dict[str, object]:
@@ -374,12 +477,12 @@ def create_app(
         return {"ok": True}
 
     @app.get("/agents/{agent_id}", dependencies=[Depends(authorize)])
-    async def agent_card(agent_id: str) -> dict[str, str | None]:
+    async def agent_card(agent_id: str, lang: str | None = None) -> dict[str, str | None]:
         """What a client shows of an agent: its name, icon and role. Never its instructions."""
         agent = book.get(agent_id)
         if agent is None:
             raise HTTPException(404, f"no agent named {agent_id}")
-        return {"id": agent.id, "name": agent.name, "icon": agent.icon, "role": agent.role, "state": agent.state.value, "ends": agent.ends.isoformat() if agent.ends else None}
+        return {"id": agent.id, "name": agent.name, "icon": agent.icon, "role": book.role(agent, lang), "state": agent.state.value, "ends": agent.ends.isoformat() if agent.ends else None}
 
     def require_apps() -> None:
         if not settings.apps_enabled:
@@ -473,7 +576,7 @@ def create_app(
         if entry.scope is not None and key is None:
             raise HTTPException(400, f"{name} cannot tell what this call reaches; check its arguments")
         asked = network_tool(key[len(NETWORK) :]) if key and key.startswith(NETWORK) else entry.tool
-        return entry, asked, key or name, decide_call(caller, entry.tool, key), args
+        return entry, asked, key or name, decide_entry(caller, entry, args), args
 
     @app.get("/apps/{app_id}/tools", dependencies=[Depends(authorize)])
     async def app_tools(app_id: str) -> list[dict[str, Any]]:
@@ -529,9 +632,59 @@ def create_app(
         """Pauses or resumes an app (`paused`), or adds or removes its widget (`widget`). A POST, because the phone's HTTP client has no PATCH."""
         require_apps()
         try:
-            return apps.set_state(app_id, request.paused, request.widget)
+            return apps.set_state(app_id, request.paused, request.widget, request.agent)
         except AppsError as error:
             raise app_failed(error) from error
+
+    @app.post("/apps/{app_id}/access", dependencies=[Depends(authorize)])
+    async def app_access(app_id: str, request: AccessRequest) -> dict[str, Any]:
+        """Whether agents may read or write this app's data: allow, ask each time, or deny (never); null follows the default."""
+        require_apps()
+        try:
+            return apps.set_agent_access(app_id, request.permission)
+        except AppsError as error:
+            raise app_failed(error) from error
+
+    @app.post("/apps/{app_id}/agent", dependencies=[Depends(authorize)])
+    async def ask_app(app_id: str, request: AppAgentRequest) -> dict[str, object]:
+        """A message to the app's own agent ("Ask this app"). It runs like any turn (POST /runs), in the app's conversation,
+        and says where to follow it."""
+        require_apps()
+        try:
+            instance = apps.instance(app_id)
+            if not apps.has_agent(instance):
+                raise HTTPException(409, "this app has no agent of its own")
+            base = book.get(settings.app_agent_from)
+            agent = app_agent(apps, app_id, roles.model_for("app_agent", base) or "default", request.locale)
+        except AppsError as error:
+            raise app_failed(error) from error
+        if agent.model not in settings.models:
+            raise HTTPException(503, f"the app's agent uses a model that is not set up: {agent.model}")
+        if not request.message.strip() or len(request.message) > settings.max_message_chars:
+            raise HTTPException(413, "the message is empty or too large")
+        if settings.max_concurrent_turns and running + runs.count() >= settings.max_concurrent_turns:
+            raise HTTPException(429, "too many conversations at once")
+        conversation = None if request.new else (request.conversation or instance.conversation)
+        if conversation and not conversation_exists(conversation):
+            conversation = None
+        conversation = conversation or runs.new_id()
+        provider = roles.route(provider_of, "app_agent", base)
+        own = settings.model_copy(update={"approval_seconds": settings.run_approval_seconds, "max_tool_rounds": settings.app_agent_max_rounds})
+        bound = app_agent_tools(apps, app_id)
+
+        async def turn(history: list[Message], message: str):
+            async for event in run_turn(agent, own, provider, history, message, None, request.locale, False, bound, approvals, role="app_agent"):
+                yield event.type, event.text
+
+        def ended() -> None:
+            signals.emit("conversation_ended", agent=agent.id, conversation=conversation)
+
+        try:
+            run, before = await runs.start(conversation, request.message, turn, on_end=ended)
+        except RunError as error:
+            raise HTTPException(error.status, str(error)) from error
+        apps.set_conversation(app_id, conversation)
+        return {"conversation": conversation, "run": run.id, "after": before}
 
     @app.delete("/apps/{app_id}", dependencies=[Depends(authorize)])
     async def delete_app(app_id: str) -> dict[str, bool]:
@@ -560,7 +713,7 @@ def create_app(
         nonlocal running
         if settings.max_concurrent_turns and running >= settings.max_concurrent_turns:
             raise HTTPException(429, "too many conversations at once")
-        provider = provider_of(settings, settings.models[agent.model].provider)
+        provider = roles.route(provider_of, f"agent:{agent.id}", agent)
         running += 1
         book.started(agent.id)
 
@@ -599,7 +752,7 @@ def create_app(
         if settings.max_concurrent_turns and running + runs.count() >= settings.max_concurrent_turns:
             raise HTTPException(429, "too many conversations at once")
         conversation = request.conversation or runs.new_id()
-        provider = provider_of(settings, settings.models[agent.model].provider)
+        provider = roles.route(provider_of, f"agent:{agent.id}", agent)
         # The person may be away when the turn asks: it waits for them far longer than a turn tied to a request.
         patient = settings.model_copy(update={"approval_seconds": settings.run_approval_seconds})
 

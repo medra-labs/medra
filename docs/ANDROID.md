@@ -29,6 +29,8 @@ android emulator stop medium_phone
 
 The app builds with Gradle (`./gradlew assembleDebug` inside `apps/android`), which makes the APK for `android run`. The Gradle project is not part of pnpm.
 
+To compare the agents' avatars with `assets/identity/agents-logo.html`, build with `-PmedraAvatarGallery` and open `dev.medra.app.gallery.AvatarGalleryActivity` (`--ez dark true`, `--ez still true`, `--ei page 1`): every agent at 112, 40, 28 and 20 dp on the page's card colours, and Medra in each state.
+
 ## The server: developing, deploying, updating
 
 The app talks to one server, the person's own (`docs/SELF-HOSTING.md`), through one component, `data/Connection.kt`.

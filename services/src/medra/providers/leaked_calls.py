@@ -46,12 +46,17 @@ class LeakedCalls:
             return text[:cut]
         return text
 
+    unreadable: bool = False
+
     def finish(self) -> tuple[str, list[ToolCall]]:
-        """What was still held back, and the calls the markup held (none when there was no markup)."""
+        """What was still held back, and the calls the markup held (none when there was no markup). When there was markup
+        and no call could be read from it, `unreadable` is set: the stream failed, and nothing it held reaches the person."""
         rest, self._held = self._held, ""
         if not self._inside:
             return rest, []
-        return "", parse("".join(self._markup))
+        calls = parse("".join(self._markup))
+        self.unreadable = not calls
+        return "", calls
 
 
 def parse(markup: str) -> list[ToolCall]:

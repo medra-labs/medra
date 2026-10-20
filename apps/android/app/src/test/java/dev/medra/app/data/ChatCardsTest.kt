@@ -26,6 +26,8 @@ class ChatCardsTest {
   /** Each kind the server sends, and the card it is. */
   private val table = listOf(
     """{"type": "card", "kind": "note", "name": "Compra", "line": "Leche", "made": true}""" to ChatCard.Note("Compra", "Leche", made = true),
+    """{"type": "card", "kind": "note", "name": "study", "line": "Study", "made": false, "added": "Exam on 12 January", "at": 4}""" to
+      ChatCard.Note("study", "Study", made = false, added = "Exam on 12 January", at = 4),
     """{"type": "card", "kind": "reminder", "app": $agua, "on": true, "times": ["09:00", "11:00"], "days": [1, 3], "reminder": {}}""" to
       ChatCard.ReminderSet(StoredApp("agua", "Agua", "glass-water", "Hidratación"), on = true, times = listOf("09:00", "11:00"), days = listOf(1, 3)),
     """{"type": "card", "kind": "search", "query": "tiempo en Vigo", "sources": [{"title": "Vigo", "url": "https://example.org/vigo"}]}""" to

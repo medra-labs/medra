@@ -3,6 +3,7 @@ stand in when it fails, an app made gives a generated title a better one, and a 
 
 import asyncio
 import json
+import os
 import threading
 import time
 
@@ -166,7 +167,7 @@ def test_the_titler_is_told_the_language_and_the_word_limit(tmp_path):
         conversation = client.post("/runs", json={"message": "track water"}).json()["conversation"]
         titled(client, conversation)
     system = provider.titled[0][0]["content"]
-    assert "2 to 3 words" in system and "Write the title in Spanish." in system
+    assert "at most 3 words" in system and "Write the title in Spanish." in system
     assert provider.titled[0][1] == {"role": "user", "content": "track water"}
 
 
@@ -216,3 +217,74 @@ def test_first_words_leave_out_code_and_links():
     assert first_words("```python\nprint(1)\n```\nexplica este código por favor ya", 5, 60) == "Explica este código por favor"
     assert first_words("mira https://example.com/a/b esto", 5, 60) == "Mira esto"
     assert first_words("x" * 200, 5, 60) == "X" + "x" * 59
+
+
+def old_log(folder, conversation: str, events: list[tuple[str, str]], title: dict | None = None):
+    """A conversation as one made before titles existed: a log with no title.json, last changed a day ago."""
+    path = folder / conversation / "events.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps({"seq": i + 1, "type": t, "text": text, "run": "r1"}, ensure_ascii=False) + "\n" for i, (t, text) in enumerate(events)))
+    if title is not None:
+        (path.parent / "title.json").write_text(json.dumps(title, ensure_ascii=False))
+    stamp = time.time() - 86_400
+    os.utime(path, (stamp, stamp))
+    return path
+
+
+def kept(folder, conversation: str, seconds=5.0) -> dict:
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        try:
+            return json.loads((folder / conversation / "title.json").read_text())
+        except (OSError, json.JSONDecodeError):
+            time.sleep(0.02)
+    raise AssertionError(f"{conversation} got no title")
+
+
+def test_conversations_made_before_titles_are_named_once_at_startup(tmp_path):
+    folder = tmp_path / "conversations"
+    plain = old_log(folder, "c1", [("message", "¿Qué tiempo hará en Lisboa este finde?"), ("done", "Sol.")])
+    with_app = old_log(folder, "c2", [("message", "hazme una app para el agua"), ("app", app_event("Agua")), ("done", "Hecha.")])
+    named = old_log(folder, "c3", [("message", "hola"), ("done", "Hola.")], {"title": "Mi charla", "by": "person", "at": 1})
+    empty = folder / "c4"
+    empty.mkdir()
+    (empty / "events.jsonl").write_text("")
+    before = {p: p.stat().st_mtime for p in (plain, with_app, named)}
+    provider = Scripted("Tiempo en Lisboa")
+    with TestClient(create_app(settings(tmp_path), provider_of=lambda s, name: provider)) as client:
+        assert kept(folder, "c1")["title"] == "Tiempo en Lisboa"
+        # An app made in it names it, as it would have when the app was made.
+        end = time.monotonic() + 5
+        while kept(folder, "c2")["by"] != "app" and time.monotonic() < end:
+            time.sleep(0.02)
+        rows = {r["id"]: r for r in client.get("/conversations").json()["conversations"]}
+        assert (rows["c1"]["title"], rows["c1"]["by"]) == ("Tiempo en Lisboa", "model")
+        assert (rows["c2"]["title"], rows["c2"]["by"]) == ("Agua", "app")
+        # The phone sees it as any title: an event in the log.
+        assert json.loads(read(client, "c1")[-1]["text"]) == {"title": "Tiempo en Lisboa", "by": "model"}
+        # A name the person gave is not touched, and a log with no message gets nothing.
+        assert (rows["c3"]["title"], rows["c3"]["by"]) == ("Mi charla", "person")
+        assert not (empty / "title.json").exists()
+    # The titler was asked once for each conversation that had none, and none moved up the list by being named.
+    assert len(provider.titled) == 2
+    assert {p: p.stat().st_mtime for p in before} == before
+    # Once named, a restart asks nothing again.
+    again = Scripted("Otro")
+    with TestClient(create_app(settings(tmp_path), provider_of=lambda s, name: again)) as client:
+        time.sleep(0.3)
+        assert client.get("/conversations/c1").json()["title"] == "Tiempo en Lisboa"
+    assert again.titled == []
+
+
+def test_a_titler_that_fails_while_backfilling_leaves_the_first_words(tmp_path):
+    old_log(tmp_path / "conversations", "c1", [("message", "¿Qué tiempo hará en Lisboa este finde?"), ("done", "Sol.")])
+    with TestClient(create_app(settings(tmp_path), provider_of=lambda s, name: Scripted(RuntimeError("down")))):
+        assert kept(tmp_path / "conversations", "c1") | {"at": 0} == {"title": "Qué tiempo hará en Lisboa", "by": "fallback", "at": 0}
+
+
+def test_the_backfill_is_a_setting(tmp_path):
+    old_log(tmp_path / "conversations", "c1", [("message", "hola"), ("done", "Hola.")])
+    provider = Scripted("Saludo")
+    with TestClient(create_app(settings(tmp_path, title_backfill=False), provider_of=lambda s, name: provider)):
+        time.sleep(0.3)
+    assert provider.titled == [] and not (tmp_path / "conversations" / "c1" / "title.json").exists()
