@@ -13,8 +13,28 @@
     <string name="notice_card_held">Not sent</string>
     <string name="notice_held_off">notifications are off on your server</string>
     <string name="notice_held_not_granted">this agent may not notify</string>
-    <string name="notice_held_muted">you muted this agent</string>
+    <string name="notice_held_muted">you silenced it</string>
     <string name="notice_held_quiet">quiet hours</string>
     <string name="notice_held_cap">today\'s limit reached</string>
     <string name="notice_held_no_agent">no agent sent it</string>
+    <!-- The Notificaciones screen in Medra settings: everything that can notify the person, by kind, each with a switch. -->
+    <string name="sources_title">Notifications</string>
+    <string name="sources_hint">Everything that can send you a notification. Turn one off here, or with \"Silence this\" on the notification itself.</string>
+    <string name="sources_group_app">App reminders</string>
+    <string name="sources_group_routine">Routines</string>
+    <string name="sources_group_agent">Agents</string>
+    <string name="sources_group_phone">Only on this phone</string>
+    <string name="sources_phone_why">Its app is no longer on your server, so only this phone keeps the reminder.</string>
+    <string name="sources_phone_when">Every day at %1$s</string>
+    <string name="sources_empty">Nothing can notify you right now</string>
+    <string name="sources_unreachable">Your server could not be reached</string>
+    <string name="sources_change_failed">That did not reach your server. Nothing changed.</string>
+    <string name="sources_gone">It was no longer on your server.</string>
+    <string name="sources_by">By %1$s</string>
+    <!-- The action on every notification Medra posts, and what it says once done. -->
+    <string name="silence_this">Silence this</string>
+    <string name="silenced_title">Silenced: %1$s</string>
+    <string name="silenced_text">It will not notify you again. Turn it back on in Medra settings, Notifications.</string>
+    <string name="silence_failed_title">Could not silence it</string>
+    <string name="silence_failed_text">Your server could not be reached. Try again from Medra settings, Notifications.</string>
 </resources>

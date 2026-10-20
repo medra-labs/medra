@@ -32,12 +32,17 @@ sealed interface AssistantEvent {
   /**
    * Another of the person's agents starts on a task the turn's agent (or one working for it) handed over: its run [run],
    * nested under [parent], with who it is. Its steps follow as nested statuses of [run] (services/src/medra/harness/delegation.py).
+   * [title] is what the person reads above its work: the short title the caller gave the task (a log from before titles has the task).
    */
-  data class WorkStart(val run: String, val parent: String?, val helper: Helper, val task: String = "") : AssistantEvent
+  data class WorkStart(val run: String, val parent: String?, val helper: Helper, val title: String = "") : AssistantEvent
   /** A nested run ended: [ok] when it gave an answer, and its first line ([said]). The app maker's roles end the same way. */
   data class WorkEnd(val run: String, val ok: Boolean, val said: String = "") : AssistantEvent
-  /** The person steered the running turn with [text], without a new message. */
-  data class Steer(val text: String) : AssistantEvent
+  /** The person wrote [text] while the turn worked: it waits, as [id], until an agent reads it at its next step. */
+  data class Steer(val text: String, val id: String? = null) : AssistantEvent
+  /** An agent read the waiting lines [ids]. */
+  data class SteerRead(val ids: List<String>) : AssistantEvent
+  /** The person took back the waiting line [id] before any agent read it. */
+  data class SteerRemoved(val id: String) : AssistantEvent
   /** Directions the working agent offers, for the person to steer it with a tap. */
   data class Nudges(val options: List<String>) : AssistantEvent
   /**
@@ -235,11 +240,17 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
   }
 
   /**
-   * Steers the conversation's running turn with [text]: the server keeps it in the log and the agent reads it at its next
-   * step. False when it was not taken (nothing runs, or the turn was steered as often as it may).
+   * Gives the conversation's running turn [text], written while it works: the server keeps it in the log and the agent
+   * reads it at its next step. Its id on the server, or null when it was not taken (nothing runs any more, or the turn
+   * took as many as it may): then it waits on the phone for the next message.
    */
-  suspend fun steer(conversation: String, text: String): Boolean =
-    connection.request("POST", "/conversations/$conversation/steer", JsonObject(mapOf("text" to JsonPrimitive(text))).toString())?.code == 200
+  suspend fun steer(conversation: String, text: String): String? =
+    connection.request("POST", "/conversations/$conversation/steer", JsonObject(mapOf("text" to JsonPrimitive(text))).toString())
+      ?.takeIf { it.code == 200 }?.let { runCatching { Json.parseToJsonElement(it.body).jsonObject["id"]?.jsonPrimitive?.contentOrNull }.getOrNull() }
+
+  /** Takes back a waiting line. True when it was taken back; false when an agent had already read it, or the server was not reached. */
+  suspend fun unsteer(conversation: String, id: String): Boolean =
+    connection.request("DELETE", "/conversations/$conversation/steer/$id")?.code == 200
 
   /** Asks the server to stop the conversation's turn. Leaving the screen does not stop it. */
   suspend fun stop(conversation: String): Boolean = connection.request("POST", "/conversations/$conversation/stop", "{}")?.code == 200
@@ -285,15 +296,19 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
             run,
             o["parent"]?.jsonPrimitive?.contentOrNull,
             Helper(id, d["name"]?.jsonPrimitive?.contentOrNull ?: id, d["icon"]?.jsonPrimitive?.contentOrNull),
-            d["task"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            (d["title"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: d["task"]?.jsonPrimitive?.contentOrNull).orEmpty(),
           )
         }
         "work_end" -> o["run"]?.jsonPrimitive?.contentOrNull?.let { run ->
           val d = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()
           AssistantEvent.WorkEnd(run, d?.get("ok")?.jsonPrimitive?.booleanOrNull ?: false, d?.get("said")?.jsonPrimitive?.contentOrNull.orEmpty())
         }
-        "steer" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.get("text")?.jsonPrimitive?.contentOrNull
-          ?.takeIf { it.isNotBlank() }?.let { AssistantEvent.Steer(it) }
+        "steer" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let { d ->
+          d["text"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { AssistantEvent.Steer(it, d["id"]?.jsonPrimitive?.contentOrNull) }
+        }
+        "steer_read" -> runCatching { Json.parseToJsonElement(text).jsonObject["ids"] as? JsonArray }.getOrNull()
+          ?.mapNotNull { it.jsonPrimitive.contentOrNull }?.let { AssistantEvent.SteerRead(it) }
+        "steer_removed" -> runCatching { Json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.contentOrNull }.getOrNull()?.let { AssistantEvent.SteerRemoved(it) }
         "nudges" -> runCatching { Json.parseToJsonElement(text).jsonObject["options"] as? JsonArray }.getOrNull()
           ?.mapNotNull { it.jsonPrimitive.contentOrNull?.takeIf(String::isNotBlank) }?.let { AssistantEvent.Nudges(it) }
         "ask" -> Json.parseToJsonElement(text).jsonObject.let {

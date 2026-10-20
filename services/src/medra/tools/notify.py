@@ -53,7 +53,7 @@ def notify_tools(
             has_agent=agent is not None,
             permission=decide(agent, entry.tool) if agent is not None else Permission.DENY,
             approved=bool(calling and calling.approved),
-            muted=book.muted(agent_id) if agent_id else False,
+            muted=(book.muted(agent_id) or book.routine_muted(agent_id, current_routine.get())) if agent_id else False,
             now=book.now(),
             quiet_hours=settings.wake_quiet_hours,
             sent_today=book.sent_today(agent_id) if agent_id else 0,

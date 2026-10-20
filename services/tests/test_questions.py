@@ -30,7 +30,7 @@ SAMPLES = {
     "app_update": {"app": "agua", "params": {"goal": 2500}},
     "make_app": {"request": "Una app para los libros que leo", "language": "es"},
     "change_app": {"app": "agua", "request": "ponle una gráfica de 8 semanas"},
-    "delegate": {"agent": "planner", "task": "Planifica mi semana", "language": "es"},
+    "delegate": {"agent": "planner", "title": "Planear tu semana", "task": "Planifica mi semana", "language": "es"},
     "ask_person": {"questions": [{"header": "Día", "question": "¿Qué día prefieres?", "options": [{"label": "Lunes", "description": "Al empezar"}, {"label": "Viernes", "description": "Al acabar"}], "multiSelect": False}], "language": "es"},
     "notify": {"title": "Ya está tu plan", "line": "Lo tienes en Planner", "opens": "conversation", "importance": "normal"},
     "net_fetch": {"url": "https://api.open-meteo.com/v1/forecast?latitude=42.2"},

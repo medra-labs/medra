@@ -13,7 +13,6 @@
     <string name="copied">Copiado</string>
     <string name="steps_taken">%1$d pasos dados</string>
     <string name="step_failed">no funcionó</string>
-    <string name="steps_nested">%1$d dentro</string>
     <string name="make_it">Hacerlo</string>
     <string name="offer_reads">Lee %1$s</string>
     <string name="offer_unlocks">Permite %1$s</string>
@@ -195,11 +194,6 @@
     <string name="plan_build_steps">Hazla y enséñame cada paso</string>
     <string name="plan_replan">Sigue planeando</string>
     <string name="plan_replan_hint">¿Qué cambio?</string>
-    <string name="steer">Reconducir</string>
-    <string name="steer_hint">Dile hacia dónde ir</string>
-    <string name="steer_send">Enviar</string>
-    <string name="steer_cancel">Cerrar</string>
-    <string name="steer_failed">Ya había terminado, así que no le llegó.</string>
     <string name="ask_next">Siguiente</string>
     <string name="ask_summary">Resumen</string>
     <string name="ask_unanswered">Sin responder</string>
@@ -231,4 +225,13 @@
     </plurals>
     <string name="ask_once">Solo esta vez</string>
     <string name="ask_no">No</string>
+    <!-- Beside a step or an agent's block that opens: how many steps it took, said plainly. -->
+    <plurals name="steps_nested">
+        <item quantity="one">%d paso</item>
+        <item quantity="other">%d pasos</item>
+    </plurals>
+    <string name="ask_while_working">Escribe sin esperar</string>
+    <string name="queued_hint">Lo leerá en su próximo paso. Toca para cambiarlo.</string>
+    <string name="queued_edit">Cambiar lo que espera</string>
+    <string name="queued_already_read">Eso ya lo había leído.</string>
 </resources>

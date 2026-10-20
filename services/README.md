@@ -259,8 +259,18 @@ notifications"). The code is in `src/medra/notify` and `src/medra/tools/notify.p
   small `{"medra":"check"}` there, with no words of the notification, so the phone fetches at once. Only addresses on
   that server are taken. See `docs/SELF-HOSTING.md`, "Instant notifications".
 
+- **Everything that can notify, in one list.** `notify/sources.py` lists every source: an app's reminder, a routine of an
+  agent that may notify, and each such agent (`READERS`, one reader per kind, with a test over every kind). Each entry is
+  `{id, kind, name, icon, owner, when, schedule, why, on, note}`; `when` and `why` are words in the `lang` asked for
+  (`notify_sources.words`), `schedule` the same as data, and an app's entry carries its `reminder` for the phone to follow.
+  Turning one off (`WRITERS`) sets an app's reminder switch off, holds a routine's notifications while it keeps running
+  (`routine_mutes.json`, reason `muted`), or mutes an agent. A source id is `app:<app>`, `routine:<agent>:<routine>` or
+  `agent:<agent>`; each notification carries the `source` that sent it, which is what the phone's "Silenciar esto" turns off.
+
 | Endpoint | What it does |
 | --- | --- |
+| `GET /notifications/sources?lang=` | Everything that can notify the person, by kind, with when it fires and why, and whether it is on. |
+| `POST /notifications/sources` | `{"id": source, "on": false}` turns one off (true on) and answers with it as the list reads it after. A source the list does not have is a 404. |
 | `GET /notifications?agent=&limit=` | The log, newest first, with the agent's name and icon, the routine's name and what woke it (`trigger`). |
 | `GET /notifications/pending` | What this phone has not shown yet, oldest first. |
 | `POST /notifications/delivered` | `{"ids": [...]}`: this phone showed them. |
@@ -572,15 +582,19 @@ No file means 404, and `app_release_enabled = false` turns both off. `deploy/bra
 
 `delegate(agent, task, language?)` hands a task to another of the person's agents (`harness/delegation.py`). It works as
 itself (its own model route `agent:<id>`, tools, grants, autonomy, connectors, profile and memory) in a run nested in the
-turn: `work_start` (`{agent, name, icon, by, task}`), its steps and questions with `parent` set, and `work_end`
+turn: `work_start` (`{agent, name, icon, by, title, task}`; `title` is the few words the caller gave the task for the person to
+read, `delegation.title_chars` at most), its steps and questions with `parent` set, and `work_end`
 (`{agent, ok, said}`); the caller gets its answer (`delegation.result`) or why there is none. `refusal` is the one rule
 for every target (off, not hired, a sub-agent, paused, itself, a loop, deeper than `delegation.max_depth`). Every turn's
 agent with the tool is told who it can ask (`with_team`, `delegation.team`). Limits: `delegation.max_steps`,
 `timeout_seconds`, `task_chars`.
 
-`POST /conversations/{id}/steer` with `{"text": "..."}` steers the running turn: a `steer` event (`{text}`) under the
-run, read by every loop working for it at its next step as `steering.note` (`harness/steering.py`). Nothing running is a
-409, an empty line a 422, more than `steering.max_per_run` a 429. With `steering.rewrite_answer`, an answer being written
+`POST /conversations/{id}/steer` with `{"text": "..."}` gives the running turn a line the person wrote while it works,
+and answers with its `id`: a `steer` event (`{id, text}`) under the run, read by every loop working for it at its next step
+as `steering.note` (`harness/steering.py`); the first loop to read it logs `steer_read` (`{ids}`). Until then
+`DELETE /conversations/{id}/steer/{steer}` takes it back (`steer_removed`); once read it is a 409. A line still waiting when
+the turn ends is left so in the log, and the phone sends it as the next message. Nothing running is a 409, an empty line a
+422, more than `steering.max_per_run` a 429. With `steering.rewrite_answer`, an answer being written
 when the line came is written again. `offer_nudges(options)` puts a `nudges` event (`{options}`) in the log, at most
 `steering.nudges_max` of `steering.nudge_chars` each.
 

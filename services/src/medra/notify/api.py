@@ -6,9 +6,11 @@ from typing import Any
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Request
 
+from medra.apps.book import AppBook
 from medra.harness.agents import AgentBook
 from medra.notify.book import NO_DEVICE, NoticeBook
 from medra.notify.push import accepted
+from medra.notify.sources import SourceError, Sources, set_source, source_of_notice, sources
 from medra.wake.routines import RoutineBook
 from medra.wake.waker import Waker
 
@@ -19,9 +21,10 @@ def device_of(request: Request) -> tuple[str, float | None]:
     return (device.id, device.created) if device is not None else (NO_DEVICE, None)
 
 
-def add_notify_routes(app: FastAPI, notices: NoticeBook, book: AgentBook, routines: RoutineBook, waker: Waker, authorize: Callable[..., Any]) -> None:
+def add_notify_routes(app: FastAPI, notices: NoticeBook, book: AgentBook, routines: RoutineBook, waker: Waker, apps: AppBook, authorize: Callable[..., Any]) -> None:
     """Registered before the agent routes that take any action name, so /agents/{id}/notifications is not read as one."""
     settings = notices.settings
+    world = Sources(settings, apps, routines, book, notices)
 
     def shown(rows: list[dict[str, Any]], full: bool) -> list[dict[str, Any]]:
         """Each notification with its agent's name and icon; [full] adds why it was sent: its routine and what woke it."""
@@ -33,6 +36,8 @@ def add_notify_routes(app: FastAPI, notices: NoticeBook, book: AgentBook, routin
             item = {k: v for k, v in row.items() if k != "delivered"} if not full else dict(row)
             item["agent_name"] = agent.name if agent else (row.get("agent") or "")
             item["agent_icon"] = agent.icon if agent else "bot"
+            # What "Silenciar esto" turns off: the source as the list of sources names it.
+            item["source"] = source_of_notice(row)
             if full and row.get("routine"):
                 item["routine_name"] = names.get(row["routine"])
                 wake = wakes.get(row.get("run"))
@@ -46,6 +51,22 @@ def add_notify_routes(app: FastAPI, notices: NoticeBook, book: AgentBook, routin
         """Every notification, newest first, sent or held: which agent, from which routine (and what woke it) or
         conversation, what a tap opens, `outcome` (`sent` or `held`) and `reason`, and the phones that showed it."""
         return shown(notices.rows(agent, max(1, min(limit, 500))), full=True)
+
+    @app.get("/notifications/sources", dependencies=[Depends(authorize)])
+    async def list_sources(lang: str | None = None) -> list[dict[str, Any]]:
+        """Everything that can notify the person: app reminders, routines and agents, each with when it fires (in words in
+        [lang] and as data), why it exists and whether it is on (notify/sources.py)."""
+        return sources(world, lang)
+
+    @app.post("/notifications/sources", dependencies=[Depends(authorize)])
+    async def switch_source(body: dict[str, Any] = Body(...), lang: str | None = None) -> dict[str, Any]:
+        """`{"id": source id, "on": false}` turns one source off (true on) and answers with it as read back after the change."""
+        if not isinstance(body.get("id"), str) or not isinstance(body.get("on"), bool):
+            raise HTTPException(400, "id is a source id and on is true or false")
+        try:
+            return set_source(world, body["id"], body["on"], lang)
+        except SourceError as error:
+            raise HTTPException(error.status, str(error)) from error
 
     @app.get("/notifications/pending", dependencies=[Depends(authorize)])
     async def pending(request: Request) -> list[dict[str, Any]]:

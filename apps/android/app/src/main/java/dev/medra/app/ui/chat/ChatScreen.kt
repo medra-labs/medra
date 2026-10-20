@@ -94,6 +94,9 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
   val myApps by viewModel.myApps.collectAsStateWithLifecycle()
   val face by viewModel.agent.collectAsStateWithLifecycle()
   val title by viewModel.title.collectAsStateWithLifecycle()
+  val queued by viewModel.queued.collectAsStateWithLifecycle()
+  // What the waiting lines hand back to the bar when the person taps them.
+  var refill by remember { mutableStateOf<Refill?>(null) }
   var renaming by rememberSaveable { mutableStateOf(false) }
   val toasts = LocalToasts.current
   val list = rememberLazyListState()
@@ -165,16 +168,21 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
             onOffer = { id, make -> viewModel.decideOffer(i, id, make) },
             onRetry = viewModel::retry,
             onPress = { group, label, act -> viewModel.press(i, group, label, act) },
-            // Only the turn that works now can be steered.
-            onSteer = if (i == turns.lastIndex) { line -> viewModel.steer(line) { toasts?.show(context.getString(R.string.steer_failed)) } } else null,
+            // Only the turn that works now can be steered; a nudge goes as if it were written in the bar.
+            onSteer = if (i == turns.lastIndex) { line -> viewModel.queue(line) } else null,
           )
         }
+        val working = turns.any { it.working }
+        // Written while agents work, a message waits above the bar until one reads it at its next step (as Claude Code
+        // queues it); a tap on it takes it back into the bar. The button stays Stop, and stopping sends what waits.
+        QueuedLines(queued, onEdit = { viewModel.pullBack(back = { refill = Refill(System.nanoTime(), it) }, read = { toasts?.show(context.getString(R.string.queued_already_read)) }) }, Modifier.waveIn(morph, 2).padding(horizontal = 20.dp))
         Composer(
-          working = turns.any { it.working },
-          // Written while a turn works, a message steers it (as typing does in Claude Code mid-task); the button stays Stop.
-          onSend = { line -> if (turns.lastOrNull()?.working == true) viewModel.steer(line) { toasts?.show(context.getString(R.string.steer_failed)) } else viewModel.send(line) },
+          working = working,
+          onSend = viewModel::say,
           onStop = viewModel::stop,
           modifier = Modifier.sharedAskBar().waveIn(morph, 2).padding(horizontal = 20.dp, vertical = 12.dp),
+          hint = stringResource(if (working) R.string.ask_while_working else R.string.ask),
+          refill = refill,
         )
       }
     }
@@ -203,7 +211,7 @@ internal fun TurnView(
   /** The person answered a card of the turn (a question card or a plan): its id and the answer. */
   onCard: (String, CardAnswer) -> Unit = { _, _ -> },
   modifier: Modifier = Modifier,
-  /** The person steers the turn while it works (a nudge, or a line they wrote); null where it cannot be steered. */
+  /** The person steers the turn while it works with a nudge the agent offered; null where it cannot be steered. */
   onSteer: ((String) -> Unit)? = null,
 ) {
   val motion = LocalMotion.current
@@ -216,8 +224,8 @@ internal fun TurnView(
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
       SentBubble(turn.said)
     }
-    // What the person said to steer the turn while it worked stays on their side, under their message.
-    SteerLines(turn.steers, Modifier.align(Alignment.End))
+    // What the person wrote while the turn worked, once an agent read it, stays on their side, under their message.
+    SteerLines(turn.steers.filter { it.read }.map { it.text }, Modifier.align(Alignment.End))
     // What the answer did on the way sits in one line above its words once it is done; while it works only the shimmering status line says so.
     StepsCompartment(progress.steps)
     // The other agents that worked on it, each in its own block with its avatar and name, nested in the turn.
@@ -242,8 +250,8 @@ internal fun TurnView(
     FailureLine(turn.failure, turn.working, canRetry = turn.retry && canRetry, onRetry = onRetry)
     val line = (progress.line ?: if (progress.makingAnswer) stringResource(R.string.making_answer) else null)?.takeUnless { eachStep }
     if (line != null) WipeIn(true, null) { StatusText(line, working = true, style = MaterialTheme.typography.labelMedium) }
-    // By the working line, a quiet way to steer it, and the directions the agent offers.
-    if (onSteer != null && turn.working && !turn.pending && turn.asking == null) SteerControl(turn.nudges, turn.steers, onSteer)
+    // By the working line, the directions the agent offers, if it offered any. Writing in the bar is the way to steer it.
+    if (onSteer != null && turn.working && !turn.pending && turn.asking == null) SteerControl(turn.nudges, turn.steers.map { it.text }, onSteer)
   }
 }
 

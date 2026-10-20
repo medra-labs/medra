@@ -96,11 +96,9 @@ class AgentWorkUiTest {
     rule.onNodeWithText("Aquí tienes tu semana.").assertExists()
     // Its two steps open under it.
     assertEquals(0, countOf("Leyendo una nota"))
-    rule.onNodeWithText("2 inside").performClick()
+    rule.onNodeWithText("2 steps").performClick()
     settle()
     assertEquals(1, countOf("Leyendo una nota"))
-    // Done, nothing can be steered.
-    assertEquals(0, countOf("Steer"))
   }
 
   @Test
@@ -118,23 +116,10 @@ class AgentWorkUiTest {
   }
 
   @Test
-  fun steerOpensATrayInPlaceAndSendsTheLine() {
-    show()
-    handOver()
-    rule.onNodeWithContentDescription("Steer").performClick()
-    settle()
-    rule.onNodeWithTag("steer-field").performTextInput("deja las mañanas libres")
-    rule.onNodeWithContentDescription("Send").performClick()
-    settle()
-    assertEquals(listOf("deja las mañanas libres"), steered)
-    // The tray folds back into the quiet control.
-    rule.onNodeWithContentDescription("Steer").assertExists()
-  }
-
-  @Test
-  fun aTurnThatCannotBeSteeredHasNoControl() {
+  fun aTurnThatCannotBeSteeredShowsNoNudges() {
     show(steerable = false)
     handOver()
-    assertEquals(0, countOf("Steer"))
+    send(AssistantEvent.Nudges(listOf("Mañanas primero")))
+    assertEquals(0, countOf("Mañanas primero"))
   }
 }

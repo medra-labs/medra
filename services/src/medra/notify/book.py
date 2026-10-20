@@ -214,6 +214,22 @@ class NoticeBook:
         self._save("mutes.json", sorted(now))
         return self.muted(agent)
 
+    def muted_routines(self) -> set[str]:
+        """The routines whose notifications the person turned off, as `agent:routine`. The routine itself keeps running."""
+        found = self._read("routine_mutes.json", [])
+        return {str(r) for r in found} if isinstance(found, list) else set()
+
+    def routine_muted(self, agent: str, routine: str | None) -> bool:
+        return bool(routine) and f"{agent}:{routine}" in self.muted_routines()
+
+    def mute_routine(self, agent: str, routine: str, muted: bool) -> bool:
+        """Mutes or unmutes one routine's notifications and returns whether they are muted now, as read back."""
+        key = f"{agent}:{routine}"
+        now = self.muted_routines()
+        now = now | {key} if muted else now - {key}
+        self._save("routine_mutes.json", sorted(now))
+        return self.routine_muted(agent, routine)
+
     # --- push addresses ----------------------------------------------------------------------------------------------
 
     def endpoints(self) -> dict[str, str]:

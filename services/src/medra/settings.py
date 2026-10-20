@@ -411,6 +411,11 @@ class Delegation(Strict):
     max_steps: int = Field(default=6, ge=0, description="How many times an agent working on a handed task may ask for tools before it has to answer.")
     timeout_seconds: float = Field(default=300.0, gt=0, description="How long an agent may work on a handed task. Time waiting for the person's answer counts too.")
     task_chars: int = Field(default=2000, ge=50, description="The longest task one agent may hand another.")
+    title_chars: int = Field(default=60, ge=10, description="The longest title of a handed task, the words the person reads above the other agent's work.")
+    title: str = Field(
+        default="A few words for the person, in their language, naming what you ask, as a heading they read in the chat (such as 'Plan your week'). Not the task itself.",
+        description="How the delegate tool asks for the short title the person sees instead of the task as the agent wrote it.",
+    )
     team: str = Field(
         default=(
             "Other agents the person has, whom you can hand a task with delegate: {agents}. "
@@ -464,6 +469,71 @@ class Steering(Strict):
     nudge_chars: int = Field(default=32, ge=4, description="The longest suggested nudge.")
 
 
+def _source_words() -> dict[str, dict[str, Any]]:
+    return {
+        "en": {
+            "every": "Every {every} h, from {start} to {end}",
+            "at": "Every day at {at}",
+            "weekdays": "Monday to Friday at {at}",
+            "cron": "On its own schedule ({cron})",
+            "days": "only {days}",
+            "day_names": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+            "event": "When {what}",
+            "events": {
+                "note_written": "a note changes",
+                "note_written_named": "the note {note} changes",
+                "app_entry": "you log something in an app",
+                "app_entry_named": "you log something in {app}",
+                "conversation_ended": "a conversation ends",
+                "live_app_refreshed": "a live app refreshes",
+                "live_app_refreshed_named": "{app} refreshes",
+            },
+            "agent": "When it has something to tell you",
+            "cap": "at most {cap} a day",
+            "quiet": "never from {start} to {end}",
+            "app_why": "The reminder of your app {app}",
+            "routine_why": "A routine of {agent}: {prompt}",
+            "agent_muted": "{agent} is silenced, so this does not notify either",
+            "join": " · ",
+        },
+        "es": {
+            "every": "Cada {every} h, de {start} a {end}",
+            "at": "Cada día a las {at}",
+            "weekdays": "De lunes a viernes a las {at}",
+            "cron": "Con su propio horario ({cron})",
+            "days": "solo {days}",
+            "day_names": ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"],
+            "event": "Cuando {what}",
+            "events": {
+                "note_written": "cambia una nota",
+                "note_written_named": "cambia la nota {note}",
+                "app_entry": "apuntas algo en una app",
+                "app_entry_named": "apuntas algo en {app}",
+                "conversation_ended": "acaba una conversación",
+                "live_app_refreshed": "se actualiza una app en vivo",
+                "live_app_refreshed_named": "se actualiza {app}",
+            },
+            "agent": "Cuando tiene algo que contarte",
+            "cap": "como mucho {cap} al día",
+            "quiet": "nunca de {start} a {end}",
+            "app_why": "El recordatorio de tu app {app}",
+            "routine_why": "Una rutina de {agent}: {prompt}",
+            "agent_muted": "{agent} está en silencio, así que esto tampoco avisa",
+            "join": " · ",
+        },
+    }
+
+
+class NotifySources(Strict):
+    """Everything that can notify the person, in one list (notify/sources.py): app reminders, routines and agents."""
+
+    words: dict[str, dict[str, Any]] = Field(
+        default_factory=_source_words,
+        description="How a source says when it fires and why it exists, by language code; English is the fallback. Each is a value, not a code path.",
+    )
+    why_chars: int = Field(default=120, ge=20, description="The longest 'why' a source shows; a routine's prompt is cut at a word to it.")
+
+
 class Settings(Strict):
     @model_validator(mode="before")
     @classmethod
@@ -478,6 +548,7 @@ class Settings(Strict):
         return data
 
     delegation: Delegation = Field(default_factory=Delegation)
+    notify_sources: NotifySources = Field(default_factory=NotifySources)
     steering: Steering = Field(default_factory=Steering)
     providers: dict[str, Provider] = Field(
         default_factory=lambda: {"deepseek": Provider(base_url="https://api.deepseek.com", api_key_env="DEEPSEEK_API_KEY")}

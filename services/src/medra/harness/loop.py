@@ -213,7 +213,10 @@ async def run_turn(
     offers: list[dict] = []  # cards a tool wants the person to see: they come at the end of the answer, just before `done`
     steered = steer_reader(settings)  # what the person says to the run while this loop works (harness/steering.py)
     while True:
-        messages += steered()
+        fresh = steered()
+        if fresh:
+            messages += fresh
+            yield Event("steer_read", json.dumps({"ids": steered.read}))
         text = ""
         calls: list[ToolCall] = []
         thought = ""
@@ -329,6 +332,7 @@ async def run_turn(
         if late:
             # The person steered while this answer was written: it is written again with what they said.
             yield Event("retry")
+            yield Event("steer_read", json.dumps({"ids": steered.read}))
             messages += [{"role": "assistant", "content": text}, *late]
             continue
         if not faults or repairs >= settings.repair_attempts:

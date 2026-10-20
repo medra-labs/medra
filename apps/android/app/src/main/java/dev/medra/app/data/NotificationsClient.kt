@@ -27,7 +27,45 @@ data class AgentNotice(
   val importance: String = "normal",
   val opens: NoticeOpens = NoticeOpens(),
   val at: String = "",
+  /** What sent it, as the list of sources names it: what "Silenciar esto" turns off. */
+  val source: String? = null,
 )
+
+/** Who a source belongs to: the app whose reminder it is, or the agent. */
+@Serializable
+data class SourceOwner(val kind: String = "agent", val id: String = "", val name: String = "", val icon: String? = null)
+
+/**
+ * One thing that can notify the person, as `GET /notifications/sources` gives it: an app's reminder, a routine or an agent
+ * ([kind]), when it fires in words ([whenWords]), why it exists, and whether it is on. An app's carries its [reminder], so
+ * the phone can follow what the server holds.
+ */
+@Serializable
+data class NoticeSource(
+  val id: String,
+  val kind: String,
+  val name: String,
+  val icon: String? = null,
+  val owner: SourceOwner = SourceOwner(),
+  @SerialName("when") val whenWords: String = "",
+  val why: String? = null,
+  val on: Boolean = false,
+  val note: String? = null,
+  val reminder: JsonObject? = null,
+) {
+  /** The app's reminder to schedule on the phone, for an app's source. */
+  fun appReminder(): Reminder? = if (kind == "app") Reminder.of(reminder, owner.id) else null
+}
+
+/** What the server answered when a source was switched. */
+sealed interface SourceAnswer {
+  /** The source as read back after the change. */
+  data class Done(val source: NoticeSource) : SourceAnswer
+  /** The server has no such source (a deleted app, an agent let go). */
+  data object Gone : SourceAnswer
+  /** The server could not be reached, or did not take it. */
+  data object Failed : SourceAnswer
+}
 
 /** Whether the person set up a push server, and whether this phone gave it an address. */
 @Serializable
@@ -49,6 +87,16 @@ class NotificationsClient(private val connection: Connection = Connection.shared
       ?.takeIf { it.code in 200..299 }
       ?.let { runCatching { Json.parseToJsonElement(it.body).jsonObject["muted"]?.jsonPrimitive?.booleanOrNull }.getOrNull() }
 
+  /** Everything that can notify the person, with its words in [lang]; null when the server cannot be reached. */
+  suspend fun sources(lang: String): List<NoticeSource>? =
+    connection.request("GET", "/notifications/sources?lang=$lang")?.takeIf { it.code == 200 }?.let { runCatching { json.decodeFromString<List<NoticeSource>>(it.body) }.getOrNull() }
+
+  /** Turns one source off or on. The answer holds the source as the server reads it after the change. */
+  suspend fun setSource(id: String, on: Boolean, lang: String): SourceAnswer {
+    val reply = connection.request("POST", "/notifications/sources?lang=$lang", JsonObject(mapOf("id" to JsonPrimitive(id), "on" to JsonPrimitive(on))).toString())
+    return sourceAnswer(reply?.code, reply?.body)
+  }
+
   suspend fun pushState(): PushState? =
     connection.request("GET", "/notifications/push")?.takeIf { it.code == 200 }?.let { runCatching { json.decodeFromString<PushState>(it.body) }.getOrNull() }
 
@@ -65,5 +113,14 @@ class NotificationsClient(private val connection: Connection = Connection.shared
     fun deliveredBody(ids: List<String>): String = JsonObject(mapOf("ids" to JsonArray(ids.map { JsonPrimitive(it) }))).toString()
 
     fun notices(text: String): List<AgentNotice> = json.decodeFromString(text)
+
+    fun sources(text: String): List<NoticeSource> = json.decodeFromString(text)
+
+    /** A reply to a switch, read: 404 is a source the server no longer has; anything unreadable is a failure. */
+    fun sourceAnswer(code: Int?, body: String?): SourceAnswer = when {
+      code == 404 -> SourceAnswer.Gone
+      code != null && code in 200..299 && body != null -> runCatching { SourceAnswer.Done(json.decodeFromString<NoticeSource>(body)) }.getOrDefault(SourceAnswer.Failed)
+      else -> SourceAnswer.Failed
+    }
   }
 }

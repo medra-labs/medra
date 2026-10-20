@@ -21,6 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +48,8 @@ import dev.medra.app.ui.chat.ChatTurn
 import dev.medra.app.ui.chat.ChatViewModel
 import dev.medra.app.ui.chat.Composer
 import dev.medra.app.ui.chat.QuestionPermission
+import dev.medra.app.ui.chat.QueuedLines
+import dev.medra.app.ui.chat.Refill
 import dev.medra.app.ui.chat.ThreadFollow
 import dev.medra.app.ui.chat.TurnView
 import dev.medra.app.ui.chat.chatAvatarState
@@ -146,15 +150,21 @@ fun AppMedraSheet(
             onOffer = { id, make -> chat.decideOffer(i, id, make) },
             onRetry = chat::retry,
             onPress = { group, label, act -> chat.press(i, group, label, act) },
-            onSteer = if (i == turns.lastIndex) { line -> chat.steer(line) { toasts?.show(context.getString(R.string.steer_failed)) } } else null,
+            onSteer = if (i == turns.lastIndex) { line -> chat.queue(line) } else null,
           )
         }
       }
     }
+    // Written while Medra works, a line waits above the bar until it reads it, as in the chat (docs/DECISIONS.md, "Writing while agents work").
+    val queued by chat.queued.collectAsStateWithLifecycle()
+    var refill by remember { mutableStateOf<Refill?>(null) }
+    QueuedLines(queued, onEdit = { chat.pullBack(back = { refill = Refill(System.nanoTime(), it) }, read = { toasts?.show(context.getString(R.string.queued_already_read)) }) })
     Composer(
       working = working,
-      onSend = { line -> if (turns.lastOrNull()?.working == true) chat.steer(line) { toasts?.show(context.getString(R.string.steer_failed)) } else chat.send(line) },
+      onSend = chat::say,
       onStop = chat::stop,
+      hint = stringResource(if (working) R.string.ask_while_working else R.string.ask),
+      refill = refill,
     )
   }
 }

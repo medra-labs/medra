@@ -354,7 +354,7 @@ def create_app(
         return HTTPException(status, str(error))
 
     add_wake_routes(app, waker, routines, book, authorize)
-    add_notify_routes(app, notices, book, routines, waker, authorize)
+    add_notify_routes(app, notices, book, routines, waker, apps, authorize)
     add_connector_routes(app, connectors, book, authorize)
     add_memory_routes(app, memory, book, settings, signals, authorize)
 
@@ -825,7 +825,7 @@ def create_app(
         return {"id": conversation, "title": kept["title"], "by": kept["by"]}
 
     @app.post("/conversations/{conversation}/steer", dependencies=[Depends(authorize)])
-    async def steer_run(conversation: str, request: SteerRequest) -> dict[str, int]:
+    async def steer_run(conversation: str, request: SteerRequest) -> dict[str, Any]:
         """The person nudges the turn running in the conversation without a new message (harness/steering.py). The line is
         kept in the log and reaches the agent at its next step. Nothing running is a 409."""
         if not settings.steering.enabled:
@@ -839,7 +839,16 @@ def create_app(
             event = await runs.steer(conversation, text)
         except RunError as error:
             raise HTTPException(error.status, str(error)) from error
-        return {"seq": event["seq"]}
+        return {"seq": event["seq"], "id": event["id"]}
+
+    @app.delete("/conversations/{conversation}/steer/{steer_id}", dependencies=[Depends(authorize)])
+    async def unsteer_run(conversation: str, steer_id: str) -> dict[str, bool]:
+        """Takes back a steering line the agent has not read yet. One it already read is a 409."""
+        try:
+            await runs.unsteer(conversation, steer_id)
+        except RunError as error:
+            raise HTTPException(error.status, str(error)) from error
+        return {"removed": True}
 
     @app.post("/conversations/{conversation}/stop", dependencies=[Depends(authorize)])
     async def stop_run(conversation: str) -> dict[str, bool]:

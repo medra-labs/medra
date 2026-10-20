@@ -1,8 +1,10 @@
 """Steering: the person nudges an agent while it works, without starting a new message (Claude Code's input mid-task).
 
-The phone sends a line to the run going on in a conversation (`POST /conversations/{id}/steer`). It is kept in the log as
-a `steer` event under the run, and every loop working for that run, the agent the person talks to and any agent it handed
-a task to, reads the lines that came since it started at its next step, as a short note from the person. An answer that
+The person writes in the bar while a turn works and the phone sends the line to the run (`POST /conversations/{id}/steer`).
+It is kept in the log as a `steer` event under the run, with an id, and waits: every loop working for that run (the agent
+the person talks to, and any agent it handed a task to) reads it at its next step as a short note from the person, and
+the first to read it says so with `steer_read`. Until then the person may take it back (`DELETE /conversations/{id}/steer/{steer}`). A line no
+loop read before the turn ended is still waiting in the log, and the phone sends it as the next message, so it is never lost. An answer that
 was being written when a line came is written again with it (`steering.rewrite_answer`). Stopping stays as it is.
 
 An agent may also offer a few likely nudges with `offer_nudges`: the phone shows them as chips by the working line, and a
@@ -20,22 +22,34 @@ from medra.settings import Settings
 from medra.tools.registry import ToolEntry, define, says
 
 
-def steer_reader(settings: Settings) -> Callable[[], list[Message]]:
+class SteerReader:
     """What one loop reads of the steering at each step: the lines that came since it started (or since it last read), as
-    messages for the model. Outside a run, or with steering off, it never has any."""
-    scope = CURRENT.get()
-    if scope is None or not settings.steering.enabled:
-        return lambda: []
-    runs, conversation = scope.runs, scope.conversation
-    seen = len(runs.steers(conversation))
+    messages for the model. Each line read is marked read, and its id is in [read] until the next call, so the loop can say
+    so in the log (`steer_read`): the phone then stops showing it as waiting. Outside a run, or with steering off, it has none."""
 
-    def fresh() -> list[Message]:
-        nonlocal seen
-        lines = runs.steers(conversation)
-        new, seen = lines[seen:], len(lines)
-        return [{"role": "user", "content": settings.steering.note.format(text=line)} for line in new]
+    def __init__(self, settings: Settings):
+        self.settings = settings
+        self.read: list[str] = []
+        scope = CURRENT.get()
+        self.scope = scope if scope is not None and settings.steering.enabled else None
+        self.seen = {line["id"] for line in self.scope.runs.steers(self.scope.conversation)} if self.scope else set()
 
-    return fresh
+    def __call__(self) -> list[Message]:
+        self.read = []
+        if self.scope is None:
+            return []
+        runs, conversation = self.scope.runs, self.scope.conversation
+        new = [line for line in runs.steers(conversation) if line["id"] not in self.seen]
+        if not new:
+            return []
+        self.read = [line["id"] for line in new]
+        self.seen |= set(self.read)
+        runs.mark_read(conversation, self.read)
+        return [{"role": "user", "content": self.settings.steering.note.format(text=line["text"])} for line in new]
+
+
+def steer_reader(settings: Settings) -> SteerReader:
+    return SteerReader(settings)
 
 
 def clean_line(text: str, settings: Settings) -> str:

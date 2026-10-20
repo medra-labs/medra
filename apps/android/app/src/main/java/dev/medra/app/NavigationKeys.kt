@@ -42,6 +42,9 @@ import kotlinx.serialization.Serializable
 /** The person's profile: who they are and how they like answers, read by every agent. */
 @Serializable data object Profile : NavKey
 
+/** Everything that can notify the person, each with a switch: app reminders, routines and agents. */
+@Serializable data object NotificationSources : NavKey
+
 /** Which model each role uses, chosen from the server's models. */
 @Serializable data object Models : NavKey
 

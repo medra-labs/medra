@@ -164,7 +164,8 @@ class AndroidNoticePoster(private val app: Context) : NoticePoster {
     val code = notice.id.hashCode()
     val open = PendingIntent.getActivity(app, code, AgentNotices.intentFor(app, tapOf(notice.opens)), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     val title = if (notice.agentName.isBlank()) notice.title else app.getString(R.string.notice_title, notice.agentName, notice.title)
-    val built = NotificationCompat.Builder(app, if (quiet) AgentNotices.CHANNEL_QUIET else AgentNotices.CHANNEL)
+    val channel = if (quiet) AgentNotices.CHANNEL_QUIET else AgentNotices.CHANNEL
+    val built = NotificationCompat.Builder(app, channel)
       .setSmallIcon(R.drawable.ic_stat_medra)
       .setContentTitle(title)
       .setContentText(notice.line)
@@ -173,6 +174,8 @@ class AndroidNoticePoster(private val app: Context) : NoticePoster {
       .setAutoCancel(true)
       .setPriority(if (quiet) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_DEFAULT)
       .setSilent(quiet)
+      // Every notification carries a way to turn off what sent it (docs/DECISIONS.md, "One place for everything that notifies the person").
+      .apply { notice.source?.let { addAction(Silence.action(app, it, AgentNotices.TAG, code, channel, notice.agentName)) } }
       .build()
     return runCatching { NotificationManagerCompat.from(app).notify(AgentNotices.TAG, code, built) }.isSuccess
   }

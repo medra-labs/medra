@@ -53,6 +53,8 @@ class ChatRunTest {
   @Volatile private var running = false
   @Volatile private var closed = false
   private val reads = ArrayList<Long>()
+  /** The steers an agent read, which can no longer be taken back. */
+  private val readSteers = HashSet<String>()
   /** What the stand-in's /chat answers when the person acts on a screen: the model's patch of it. */
   @Volatile private var edit = ""
   private lateinit var http: HttpServer
@@ -120,6 +122,26 @@ class ChatRunTest {
         }
       }
     }
+    // A line written while the turn works waits as a steer with an id; one not read yet can be taken back (harness/steering.py).
+    http.createContext("/conversations/c1/steer") { exchange ->
+      val id = exchange.requestURI.path.removePrefix("/conversations/c1/steer").trim('/')
+      val (code, reply) = synchronized(log) {
+        when {
+          exchange.requestMethod == "POST" && running -> {
+            val text = Json.parseToJsonElement(exchange.requestBody.readBytes().decodeToString()).jsonObject.getValue("text").jsonPrimitive.content
+            val steer = "s${log.size + 1}"
+            event("steer", buildJsonObject { put("id", steer); put("text", text) }.toString())
+            200 to buildJsonObject { put("seq", log.size); put("id", steer) }.toString()
+          }
+          exchange.requestMethod == "DELETE" && id !in readSteers -> { event("steer_removed", buildJsonObject { put("id", id) }.toString()); 200 to "{}" }
+          else -> 409 to "{}"
+        }
+      }
+      val bytes = reply.toByteArray()
+      exchange.responseHeaders.add("connection", "close")
+      exchange.sendResponseHeaders(code, bytes.size.toLong())
+      exchange.responseBody.use { it.write(bytes) }
+    }
     http.createContext("/") { exchange ->
       val reply = if (exchange.requestURI.path == "/apps") "[]".toByteArray() else ByteArray(0)
       exchange.responseHeaders.add("connection", "close")
@@ -157,6 +179,52 @@ class ChatRunTest {
       Thread.sleep(20)
     }
     throw AssertionError("timed out waiting for $what; log $log; reads $reads; files ${dir.listFiles()?.map { it.name + ':' + it.readText().take(400) }}")
+  }
+
+  private fun messages(): List<String> = synchronized(log) {
+    log.map { Json.parseToJsonElement(it).jsonObject }.filter { it.getValue("type").jsonPrimitive.content == "message" }.map { it.getValue("text").jsonPrimitive.content }
+  }
+
+  @Test
+  fun aLineWrittenWhileItWorksWaitsAndGoesAsTheNextMessageWhenNoAgentReadIt() {
+    val (_, chat) = open(null)
+    chat.send("organiza mi semana")
+    until("the message in the log") { synchronized(log) { log.isNotEmpty() } }
+    event("status", "Looking at your notes")
+    until("the status") { chat.turns.value.lastOrNull()?.status != null }
+    assertTrue(chat.say("deja las mañanas libres"))
+    until("the line waiting") { chat.queued.value.map { it.text } == listOf("deja las mañanas libres") && chat.queued.value.single().id != null }
+    // The turn ends before any agent read it: it goes as the next message, once, and nothing waits any more.
+    event("done", "Tu semana.")
+    until("the next message") { messages() == listOf("organiza mi semana", "deja las mañanas libres") }
+    until("nothing waiting") { chat.queued.value.isEmpty() }
+    event("done", "Con las mañanas libres.")
+    until("the second answer") { chat.turns.value.size == 2 && chat.turns.value.last().complete }
+    assertEquals(listOf("organiza mi semana", "deja las mañanas libres"), messages())
+  }
+
+  @Test
+  fun aLineReadByTheAgentMovesUnderTheMessageAndOneTakenBackGoesToTheBar() {
+    val (_, chat) = open(null)
+    chat.send("organiza mi semana")
+    until("the message in the log") { synchronized(log) { log.isNotEmpty() } }
+    event("status", "Looking at your notes")
+    until("the status") { chat.turns.value.lastOrNull()?.status != null }
+    chat.say("mañanas libres")
+    until("the first line on the server") { chat.queued.value.singleOrNull()?.id != null }
+    val read = chat.queued.value.single().id!!
+    synchronized(log) { readSteers += read }
+    event("steer_read", buildJsonObject { put("ids", kotlinx.serialization.json.JsonArray(listOf(JsonPrimitive(read)))) }.toString())
+    until("the read line under the message") { chat.queued.value.isEmpty() && chat.turns.value.last().steers.single().read }
+    chat.say("en inglés")
+    until("the second line on the server") { chat.queued.value.singleOrNull()?.id != null }
+    var back: String? = null
+    chat.pullBack(back = { back = it })
+    until("the line back in the bar") { back == "en inglés" && chat.queued.value.isEmpty() }
+    event("done", "Tu semana.")
+    until("the answer") { chat.turns.value.last().complete }
+    // Taken back, it is not sent.
+    assertEquals(listOf("organiza mi semana"), messages())
   }
 
   @Test
