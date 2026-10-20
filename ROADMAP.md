@@ -1,6 +1,6 @@
 # Roadmap
 
-Provisional. Each step should leave something that works on its own. Decisions and their reasons are in `docs/DECISIONS.md`; this file only says where each part stands. Last updated 2026-10-19.
+Provisional. Each step should leave something that works on its own. Decisions and their reasons are in `docs/DECISIONS.md`; this file only says where each part stands. Last updated 2026-10-20.
 
 ## Where it stands
 
@@ -42,6 +42,7 @@ Provisional. Each step should leave something that works on its own. Decisions a
 
 - Models per role chosen on the phone, and a fallback model when one fails or misbehaves: built (`docs/DECISIONS.md`).
 - The person's profile, the first layer of the user model: built (`docs/USER_MODEL.md`).
+- Pieces with variations the model chooses, colour from the piece: built for Table (column kinds number, bar, more and less; a highlighted row; cards; a fold) and Compare (paired bars on the better-or-worse scale, a verdict, a fold), on the phone and the web demo. Next: the same for other pieces where a variation says more.
 
 - The skill "making apps and widgets" and widget templates per sector (small, medium, large; left-aligned, nothing cut).
 - Chat: a tapped choice shows it was chosen; a notification when a question waits; cards for notes, reminders and searches; tool titles in the person's language; "what's new" inside the app for each update.
