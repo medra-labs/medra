@@ -36,7 +36,12 @@ internal fun StoredApp.app(): MedraApp = MedraApp(id, name, icon, template = "",
 internal fun turnAfter(turn: ChatTurn, event: AssistantEvent): ChatTurn = when (event) {
   is AssistantEvent.Delta -> turn.copy(text = turn.text + event.text)
   AssistantEvent.Retry -> turn.copy(text = "")
-  is AssistantEvent.Status -> turn.copy(status = event.text, asking = null, steps = if (event.nested) stepsAfterNested(turn.steps, event.text) else stepsAfterStatus(turn.steps, event.text))
+  is AssistantEvent.Status -> turn.copy(status = event.text, asking = null, steps = if (event.nested) stepsAfterRunStatus(turn.steps, event.run, event.text) else stepsAfterStatus(turn.steps, event.text))
+  is AssistantEvent.WorkStart -> turn.copy(steps = stepsAfterWorkStart(turn.steps, event.run, event.parent, event.helper, event.task))
+  is AssistantEvent.WorkEnd -> turn.copy(steps = stepsAfterWorkEnd(turn.steps, event.run, event.ok, event.said))
+  is AssistantEvent.Steer -> turn.copy(steers = turn.steers + event.text)
+  // The latest offer replaces the one before; they go once the turn is done.
+  is AssistantEvent.Nudges -> if (turn.working) turn.copy(nudges = event.options) else turn
   // A card is asked by a tool while it runs (the planner inside make_app), so the step that runs it goes on.
   is AssistantEvent.Ask -> if (event.card != null) {
     turn.copy(exchanges = exchangesWith(turn.exchanges, Exchange(event.id, event.card)), status = null)
@@ -110,16 +115,23 @@ data class TurnProgress(
   val proposalRunning: Boolean,
   /** The steps in the compartment above the words. */
   val steps: List<ChatStep>,
+  /**
+   * The blocks of the other agents that worked in the turn, in order: each with its avatar, its name and what it is doing
+   * or said. They show while the turn works too, and the one working says what runs in place of the status line.
+   */
+  val helpers: List<ChatStep> = emptyList(),
 )
 
 internal fun progressOf(turn: ChatTurn): TurnProgress {
   val allowed = turn.answered?.takeIf { it.allowed }?.title
   val waiting = turn.working && turn.asking == null && turn.exchanges.none { it.pending }
   val proposalRunning = waiting && allowed != null && (turn.status == null || turn.status == allowed)
-  val status = turn.status?.takeIf { waiting && !proposalRunning && it != allowed }
-  val making = waiting && !proposalRunning && status == null && turn.exchanges.isEmpty() && turn.before.isEmpty() && turn.screen.piece == null && turn.after.isEmpty()
-  val steps = if (turn.working) emptyList() else finishedSteps(turn.steps).filterNot { it.label == allowed && it.state == StepState.Done }
-  return TurnProgress(status, making, proposalRunning, steps)
+  // While another agent works, its block says what runs: the line under the answer would say it twice.
+  val inBlock = speaking(turn.steps) != null
+  val status = turn.status?.takeIf { waiting && !proposalRunning && it != allowed && !inBlock }
+  val making = waiting && !proposalRunning && !inBlock && status == null && turn.exchanges.isEmpty() && turn.before.isEmpty() && turn.screen.piece == null && turn.after.isEmpty()
+  val steps = if (turn.working) emptyList() else finishedSteps(turn.steps).filterNot { (it.label == allowed && it.state == StepState.Done) || it.helper != null }
+  return TurnProgress(status, making, proposalRunning, steps, turn.steps.filter { it.helper != null })
 }
 
 /**

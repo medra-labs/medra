@@ -163,6 +163,8 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
             onOffer = { id, make -> viewModel.decideOffer(i, id, make) },
             onRetry = viewModel::retry,
             onPress = { group, label, act -> viewModel.press(i, group, label, act) },
+            // Only the turn that works now can be steered.
+            onSteer = if (i == turns.lastIndex) { line -> viewModel.steer(line) { toasts?.show(context.getString(R.string.steer_failed)) } } else null,
           )
         }
         Composer(
@@ -196,6 +198,8 @@ internal fun TurnView(
   /** The person answered a card of the turn (a question card or a plan): its id and the answer. */
   onCard: (String, CardAnswer) -> Unit = { _, _ -> },
   modifier: Modifier = Modifier,
+  /** The person steers the turn while it works (a nudge, or a line they wrote); null where it cannot be steered. */
+  onSteer: ((String) -> Unit)? = null,
 ) {
   val motion = LocalMotion.current
   val settings = LocalChatSettings.current
@@ -207,8 +211,12 @@ internal fun TurnView(
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
       SentBubble(turn.said)
     }
+    // What the person said to steer the turn while it worked stays on their side, under their message.
+    SteerLines(turn.steers, Modifier.align(Alignment.End))
     // What the answer did on the way sits in one line above its words once it is done; while it works only the shimmering status line says so.
     StepsCompartment(progress.steps)
+    // The other agents that worked on it, each in its own block with its avatar and name, nested in the turn.
+    progress.helpers.forEach { HelperBlock(it) }
     // The cards a tool put to the person (a question card, a plan) come in the order they were asked, before the answer's words.
     turn.exchanges.forEach { exchange -> ExchangeCard(exchange, { onCard(exchange.id, it) }) }
     // Asked to see each step, the builder's steps stay open under the plan while it works.
@@ -229,6 +237,8 @@ internal fun TurnView(
     FailureLine(turn.failure, turn.working, canRetry = turn.retry && canRetry, onRetry = onRetry)
     val line = (progress.line ?: if (progress.makingAnswer) stringResource(R.string.making_answer) else null)?.takeUnless { eachStep }
     if (line != null) WipeIn(true, null) { StatusText(line, working = true, style = MaterialTheme.typography.labelMedium) }
+    // By the working line, a quiet way to steer it, and the directions the agent offers.
+    if (onSteer != null && turn.working && !turn.pending && turn.asking == null) SteerControl(turn.nudges, turn.steers, onSteer)
   }
 }
 

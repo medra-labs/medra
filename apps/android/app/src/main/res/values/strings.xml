@@ -205,4 +205,9 @@
     <string name="plan_build_steps">Make it and show me each step</string>
     <string name="plan_replan">Keep planning</string>
     <string name="plan_replan_hint">What should change?</string>
+    <string name="steer">Steer</string>
+    <string name="steer_hint">Point it somewhere else</string>
+    <string name="steer_send">Send</string>
+    <string name="steer_cancel">Close</string>
+    <string name="steer_failed">It had already finished, so it did not get that.</string>
 </resources>

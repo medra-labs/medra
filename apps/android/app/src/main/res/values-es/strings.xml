@@ -196,4 +196,9 @@
     <string name="plan_build_steps">Hazla y enséñame cada paso</string>
     <string name="plan_replan">Sigue planeando</string>
     <string name="plan_replan_hint">¿Qué cambio?</string>
+    <string name="steer">Reconducir</string>
+    <string name="steer_hint">Dile hacia dónde ir</string>
+    <string name="steer_send">Enviar</string>
+    <string name="steer_cancel">Cerrar</string>
+    <string name="steer_failed">Ya había terminado, así que no le llegó.</string>
 </resources>

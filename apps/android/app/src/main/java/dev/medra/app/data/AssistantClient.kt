@@ -28,7 +28,18 @@ sealed interface AssistantEvent {
    * [nested] is a step of a sub-agent's run inside this turn (the app maker, which the agent handed a job to): the
    * backend sets the event's `parent`, and the phone shows it under the step that started it.
    */
-  data class Status(val text: String, val nested: Boolean = false) : AssistantEvent
+  data class Status(val text: String, val nested: Boolean = false, val run: String? = null) : AssistantEvent
+  /**
+   * Another of the person's agents starts on a task the turn's agent (or one working for it) handed over: its run [run],
+   * nested under [parent], with who it is. Its steps follow as nested statuses of [run] (services/src/medra/harness/delegation.py).
+   */
+  data class WorkStart(val run: String, val parent: String?, val helper: Helper, val task: String = "") : AssistantEvent
+  /** A nested run ended: [ok] when it gave an answer, and its first line ([said]). The app maker's roles end the same way. */
+  data class WorkEnd(val run: String, val ok: Boolean, val said: String = "") : AssistantEvent
+  /** The person steered the running turn with [text], without a new message. */
+  data class Steer(val text: String) : AssistantEvent
+  /** Directions the working agent offers, for the person to steer it with a tap. */
+  data class Nudges(val options: List<String>) : AssistantEvent
   /**
    * The assistant wants to use something that needs the person's yes, and waits for it. [effect] (read, write or external)
    * and [undoable] say what the call does to the world when the backend tells; a question that does not say asks once.
@@ -81,6 +92,9 @@ sealed interface AssistantEvent {
 }
 
 data class Turn(val role: String, val content: String)
+
+/** Another of the person's agents working inside a turn: who it is, as its block shows it. */
+data class Helper(val id: String, val name: String, val icon: String?)
 
 /** A turn started on the server: its conversation, and the number of the log's event just before the person's message. */
 data class Started(val conversation: String, val run: String, val after: Long)
@@ -216,6 +230,13 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
     return ServerTitle(id, title, o["by"]?.jsonPrimitive?.contentOrNull.orEmpty())
   }
 
+  /**
+   * Steers the conversation's running turn with [text]: the server keeps it in the log and the agent reads it at its next
+   * step. False when it was not taken (nothing runs, or the turn was steered as often as it may).
+   */
+  suspend fun steer(conversation: String, text: String): Boolean =
+    connection.request("POST", "/conversations/$conversation/steer", JsonObject(mapOf("text" to JsonPrimitive(text))).toString())?.code == 200
+
   /** Asks the server to stop the conversation's turn. Leaving the screen does not stop it. */
   suspend fun stop(conversation: String): Boolean = connection.request("POST", "/conversations/$conversation/stop", "{}")?.code == 200
 
@@ -245,7 +266,29 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
       return when (o["type"]?.jsonPrimitive?.content) {
         "delta" -> AssistantEvent.Delta(text)
         "retry" -> AssistantEvent.Retry
-        "status" -> AssistantEvent.Status(text, nested = o["parent"]?.jsonPrimitive?.contentOrNull != null)
+        "status" -> {
+          val parent = o["parent"]?.jsonPrimitive?.contentOrNull
+          AssistantEvent.Status(text, nested = parent != null, run = if (parent != null) o["run"]?.jsonPrimitive?.contentOrNull else null)
+        }
+        "work_start" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let { d ->
+          val run = o["run"]?.jsonPrimitive?.contentOrNull
+          val id = d["agent"]?.jsonPrimitive?.contentOrNull
+          if (run == null || id == null) null
+          else AssistantEvent.WorkStart(
+            run,
+            o["parent"]?.jsonPrimitive?.contentOrNull,
+            Helper(id, d["name"]?.jsonPrimitive?.contentOrNull ?: id, d["icon"]?.jsonPrimitive?.contentOrNull),
+            d["task"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+          )
+        }
+        "work_end" -> o["run"]?.jsonPrimitive?.contentOrNull?.let { run ->
+          val d = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()
+          AssistantEvent.WorkEnd(run, d?.get("ok")?.jsonPrimitive?.booleanOrNull ?: false, d?.get("said")?.jsonPrimitive?.contentOrNull.orEmpty())
+        }
+        "steer" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.get("text")?.jsonPrimitive?.contentOrNull
+          ?.takeIf { it.isNotBlank() }?.let { AssistantEvent.Steer(it) }
+        "nudges" -> runCatching { Json.parseToJsonElement(text).jsonObject["options"] as? JsonArray }.getOrNull()
+          ?.mapNotNull { it.jsonPrimitive.contentOrNull?.takeIf(String::isNotBlank) }?.let { AssistantEvent.Nudges(it) }
         "ask" -> Json.parseToJsonElement(text).jsonObject.let {
           AssistantEvent.Ask(it.getValue("id").jsonPrimitive.content, it["title"]?.jsonPrimitive?.contentOrNull.orEmpty(), it["detail"]?.jsonPrimitive?.contentOrNull.orEmpty(), it["effect"]?.jsonPrimitive?.contentOrNull, it["undoable"]?.jsonPrimitive?.booleanOrNull, AskCards.card(it))
         }

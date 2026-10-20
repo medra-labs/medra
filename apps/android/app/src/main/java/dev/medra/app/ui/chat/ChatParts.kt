@@ -92,7 +92,7 @@ fun StepsCompartment(steps: List<ChatStep>, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun StepLine(step: ChatStep, modifier: Modifier = Modifier) {
+internal fun StepLine(step: ChatStep, modifier: Modifier = Modifier) {
   val colors = MaterialTheme.colorScheme
   Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     FadingText(step.label, Modifier.weight(1f, fill = false), MaterialTheme.typography.bodyMedium, if (step.state == StepState.Error) colors.error else colors.onSurfaceVariant)
