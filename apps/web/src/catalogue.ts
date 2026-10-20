@@ -49,7 +49,13 @@ export const examples: { [K in Piece["type"]]: Extract<Piece, { type: K }> } = {
   },
   bars: { type: "bars", label: "Study hours", values: [2, 3, 3, 4, 3, 0, 0], labels: ["M", "T", "W", "T", "F", "S", "S"], highlight: 4 },
   line: { type: "line", label: "Hours slept", values: [6.8, 7.1, 6.2, 5.9, 7.4, 7, 7.6], labels: ["1 Oct", "7 Oct"], unit: " h" },
-  table: { type: "table", columns: ["Subject", "Day", "Room"], rows: [["Databases", "Mon", "4"], ["Web design", "Tue", "12"]] },
+  table: {
+    type: "table",
+    columns: ["Subject", "Hours", "Grade"],
+    rows: [["Databases", "42 h", "7.5"], ["Web design", "30 h", "8.9"], ["Networks", "18 h", "6.1"]],
+    kinds: ["text", "bar", "more"],
+    highlight: 1,
+  },
   tabs: { type: "tabs", options: [{ label: "Mon", selected: true }, { label: "Tue" }, { label: "Wed" }] },
   carousel: {
     type: "carousel",
@@ -64,9 +70,11 @@ export const examples: { [K in Piece["type"]]: Extract<Piece, { type: K }> } = {
     type: "compare",
     columns: ["Air 13", "Pro 14"],
     rows: [
-      { label: "Price", values: ["€1,090", "€1,250"], best: 0 },
-      { label: "Battery", values: ["15 h", "18 h"], best: 1 },
+      { label: "Price", values: ["€1,090", "€1,250"], better: "less" },
+      { label: "Battery", values: ["15 h", "18 h"], better: "more" },
+      { label: "Screen", values: ["Bright enough", "Brighter, 120 Hz"], best: 1 },
     ],
+    verdict: ["if it goes everywhere with you", "if you edit video"],
   },
   form: {
     type: "form",

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Piece } from "@medra/contract";
+import { barShares, columnKinds, compareBars, scaleShares, type Piece } from "@medra/contract";
 import AppLogo from "./AppLogo.vue";
 import RemoteImage from "./RemoteImage.vue";
 import AppPiece from "./AppPiece.vue";
@@ -42,6 +42,30 @@ function scaleColor(t: number) {
   return `color-mix(in oklab, var(--s${i + 1}) ${Math.round((1 - (x - i)) * 100)}%, var(--s${i + 2}))`;
 }
 const RING = 2 * Math.PI * 48;
+// A table and a comparison read the figures in their cells with the contract's rules (figures.ts), as the phone does.
+// Their look lives here as named values: the phone keeps the same ones in TableLook.
+const TABLE = { cardsFrom: 3, charWidth: 7.4, room: 300, foldMinHidden: 2, compareFold: 5, compareFloor: 0.4, faintest: 0.45, scaleTint: 28, winnerTint: 26 };
+const unfolded = ref(false);
+const shownRows = (count: number, fold?: number) => (fold === undefined || fold < 1 || count - fold < TABLE.foldMinHidden ? count : fold);
+type TablePiece = Extract<Piece, { type: "table" }>;
+type ComparePiece = Extract<Piece, { type: "compare" }>;
+function tableLook(t: TablePiece) {
+  const kinds = columnKinds(t.columns.length, t.rows, t.kinds);
+  const shares = kinds.map((k, j) => {
+    const cells = t.rows.map((r) => r[j] ?? "");
+    return k === "bar" ? barShares(cells) : k === "more" || k === "less" ? scaleShares(cells, k) : null;
+  });
+  // The phone measures the text; the demo estimates it from the longest cell of each column.
+  const natural = t.columns.map((c, j) => Math.max(c.length, ...t.rows.map((r) => (r[j] ?? "").length)) * TABLE.charWidth + 16);
+  const cards = t.cards ?? (kinds.filter((k) => k === "text").length >= TABLE.cardsFrom && natural.reduce((a, b) => a + b, 0) > TABLE.room);
+  const shown = unfolded.value ? t.rows.length : shownRows(t.rows.length, t.fold);
+  return { kinds, shares, cards, shown, scale: kinds.some((k) => k === "more" || k === "less") };
+}
+function compareLook(c: ComparePiece) {
+  const bars = c.rows.map((r) => (r.better ? compareBars(r.values, r.better, TABLE.compareFloor) : null));
+  const shown = unfolded.value ? c.rows.length : shownRows(c.rows.length, c.fold ?? TABLE.compareFold);
+  return { bars, shown, words: bars.some((b) => b === null), scale: bars.some((b) => b !== null) };
+}
 const emit = defineEmits<{ go: [step: number] }>();
 // A photo card that is tapped lends its photo to the page that opens, which grows from it.
 function tapCard(e: MouseEvent, to: number, photo: boolean) {
@@ -207,10 +231,36 @@ const vFade = {
     <span v-if="piece.tags" class="tags"><i v-for="tag in piece.tags" :key="tag">{{ tag }}</i></span>
   </div>
 
-  <div v-else-if="piece.type === 'table'" class="tbl">
-    <span v-if="piece.caption" class="meta">{{ piece.caption }}</span>
-    <div class="tr th"><span v-for="c in piece.columns" :key="c" class="meta">{{ c }}</span></div>
-    <div v-for="(r, i) in piece.rows" :key="i" class="tr"><span v-for="(c, j) in r" :key="j" :class="{ first: j === 0 }">{{ c }}</span></div>
+  <div v-else-if="piece.type === 'table'" class="tblwrap">
+    <span v-if="piece.caption" class="meta cap">{{ piece.caption }}</span>
+    <div v-if="tableLook(piece).cards" class="tcards">
+      <div v-for="(r, i) in piece.rows.slice(0, tableLook(piece).shown)" :key="i" class="tcard" :class="{ hl: piece.highlight === i }">
+        <b>{{ r[0] }}</b>
+        <div class="tkv">
+          <template v-for="(c, j) in piece.columns.slice(1)" :key="j"><span class="meta">{{ c }}</span><span>{{ r[j + 1] }}</span></template>
+        </div>
+      </div>
+    </div>
+    <table v-else class="tbl">
+      <thead><tr><th v-for="(c, j) in piece.columns" :key="j" class="meta" :class="{ num: tableLook(piece).kinds[j] !== 'text' }">{{ c }}</th></tr></thead>
+      <tbody>
+        <tr v-for="(r, i) in piece.rows.slice(0, tableLook(piece).shown)" :key="i" :class="{ alt: i % 2 === 0, hl: piece.highlight === i }">
+          <td v-for="(c, j) in r" :key="j" :class="{ first: j === 0, num: tableLook(piece).kinds[j] !== 'text' }">
+            <span v-if="tableLook(piece).kinds[j] === 'bar'" class="tbar">
+              <span class="mini"><i :style="{ width: (tableLook(piece).shares[j]?.[i] ?? 0) * 100 + '%', opacity: TABLE.faintest + (1 - TABLE.faintest) * (tableLook(piece).shares[j]?.[i] ?? 0) }" /></span>{{ c }}
+            </span>
+            <span
+              v-else-if="tableLook(piece).shares[j]?.[i] != null"
+              class="tscale"
+              :style="{ background: `color-mix(in oklab, ${scaleColor(tableLook(piece).shares[j]![i]!)} ${TABLE.scaleTint}%, transparent)` }"
+            >{{ c }}</span>
+            <template v-else>{{ c }}</template>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <button v-if="tableLook(piece).shown < piece.rows.length" class="more meta" @click="unfolded = true">Show {{ piece.rows.length - tableLook(piece).shown }} more</button>
+    <span v-if="tableLook(piece).scale" class="legend meta"><span>worse</span><i /><span>better</span></span>
   </div>
 
   <div v-else-if="piece.type === 'line'" class="lchart">
@@ -265,13 +315,28 @@ const vFade = {
     </div>
   </div>
 
-  <div v-else-if="piece.type === 'compare'" class="compare" :style="{ gridTemplateColumns: `64px repeat(${piece.columns.length}, 1fr)` }">
-    <span />
-    <b v-for="c in piece.columns" :key="c" class="chead">{{ c }}</b>
-    <template v-for="r in piece.rows" :key="r.label">
-      <span class="meta rl">{{ r.label }}</span>
-      <span v-for="(v, i) in r.values" :key="i" class="cv" :class="{ best: r.best === i }">{{ v }}</span>
+  <div v-else-if="piece.type === 'compare'" class="compare">
+    <div v-if="compareLook(piece).words" class="cmprow"><b v-for="c in piece.columns" :key="c" class="chead">{{ c }}</b></div>
+    <template v-for="(r, ri) in piece.rows.slice(0, compareLook(piece).shown)" :key="r.label">
+      <div v-if="compareLook(piece).bars[ri]" class="cbars">
+        <div class="cbh"><b>{{ r.label }}</b><span v-if="r.better === 'less'" class="meta">less is better</span></div>
+        <div v-for="(v, i) in r.values" :key="i" class="pair">
+          <span class="meta">{{ piece.columns[i] }}</span>
+          <span class="cbar"><i :style="{ width: compareLook(piece).bars[ri]![i]!.width * 100 + '%', background: scaleColor(compareLook(piece).bars[ri]![i]!.score) }" /></span>
+          <span class="meta pv">{{ v }}</span>
+        </div>
+      </div>
+      <div v-else class="cwords">
+        <span class="meta rl">{{ r.label }}</span>
+        <div class="cmprow"><span v-for="(v, i) in r.values" :key="i" class="cv" :class="{ best: r.best === i }">{{ v }}</span></div>
+      </div>
     </template>
+    <button v-if="compareLook(piece).shown < piece.rows.length" class="more meta" @click="unfolded = true">Show {{ piece.rows.length - compareLook(piece).shown }} more</button>
+    <span v-if="compareLook(piece).scale" class="legend meta"><span>worse</span><i /><span>better</span></span>
+    <p v-if="piece.verdict?.length === 1" class="text">{{ piece.verdict[0] }}</p>
+    <div v-else-if="piece.verdict" class="cmprow verdict">
+      <span v-for="(v, i) in piece.verdict" :key="i" class="vd"><b v-if="piece.verdict.length === piece.columns.length">{{ piece.columns[i] }}</b><span class="meta">{{ v }}</span></span>
+    </div>
   </div>
 
   <div v-else-if="piece.type === 'form'" class="form">
@@ -494,11 +559,30 @@ const vFade = {
 .stat b { font-size: 28px; line-height: 1.1; letter-spacing: -0.02em; font-weight: 600; }
 .delta { font-style: normal; font-size: 12px; font-weight: 500; color: var(--ok); margin-left: 8px; letter-spacing: 0; }
 
-.tbl { display: flex; flex-direction: column; padding: 10px 16px; border-radius: 22px; background: var(--surface); }
-.tr { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; padding: 7px 0; font-size: 14px; font-variant-numeric: tabular-nums; }
-.tr + .tr { border-top: 1px solid var(--line); }
-.tr.th { padding-top: 2px; }
-.tr .first { font-weight: 500; }
+.tblwrap { display: flex; flex-direction: column; gap: 6px; }
+.cap { padding: 0 4px; }
+.tbl { width: 100%; border-collapse: separate; border-spacing: 0; padding: 6px; border-radius: 18px; background: var(--surface); font-size: 14px; }
+.tbl th { text-align: left; font-weight: 400; padding: 4px 8px 2px; }
+.tbl td { padding: 7px 8px; }
+.tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
+.tbl tr.alt td { background: var(--raised); }
+.tbl tr.hl td { background: var(--fill); color: var(--fill-ink); }
+.tbl td:first-child { border-radius: 10px 0 0 10px; }
+.tbl td:last-child { border-radius: 0 10px 10px 0; }
+.tbl .first { font-weight: 600; }
+.tbar { display: flex; align-items: center; gap: 8px; justify-content: flex-end; white-space: nowrap; }
+.mini { flex: 1; min-width: 40px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.mini i { display: block; height: 100%; border-radius: 3px; background: var(--data); }
+.tscale { padding: 1px 6px; border-radius: 8px; white-space: nowrap; }
+.tcards { display: flex; flex-direction: column; gap: 8px; }
+.tcard { background: var(--surface); border-radius: 16px; padding: 10px 12px; font-size: 14px; }
+.tcard.hl { background: var(--fill); color: var(--fill-ink); }
+.tcard b { display: block; font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+.tkv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
+.tkv .meta { padding-top: 2px; }
+.more { align-self: flex-start; padding: 6px 8px; }
+.legend { display: flex; align-items: center; gap: 8px; padding: 0 4px; }
+.legend i { flex: 1; height: 4px; border-radius: 2px; background: linear-gradient(in oklab 90deg, var(--s1), var(--s2), var(--s3), var(--s4)); }
 
 .lchart { display: flex; flex-direction: column; gap: 6px; }
 .lsvg { width: 100%; height: 72px; overflow: visible; }
@@ -532,11 +616,23 @@ const vFade = {
 .citemrow.done .box { background: var(--fill); box-shadow: none; }
 .citemrow.done > span:last-child { color: var(--muted); text-decoration: line-through; }
 
-.compare { display: grid; gap: 6px 10px; align-items: center; }
-.chead { font-size: 14px; font-weight: 600; }
-.rl { padding-right: 4px; }
-.cv { font-size: 14px; font-variant-numeric: tabular-nums; padding: 6px 8px; border-radius: 10px; }
-.cv.best { background: var(--raised); font-weight: 600; }
+.compare { display: flex; flex-direction: column; gap: 2px; }
+.cmprow { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.chead { font-size: 14px; font-weight: 600; padding: 0 8px; }
+.cwords { display: flex; flex-direction: column; gap: 2px; padding-top: 10px; }
+.rl { padding: 0 8px; }
+.cv { font-size: 14px; font-variant-numeric: tabular-nums; padding: 6px 8px; border-radius: 12px; color: var(--fg2); }
+.cv.best { background: color-mix(in oklab, var(--s4) 26%, var(--ground)); color: var(--fg); font-weight: 600; }
+.cbars { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; }
+.cbh { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; }
+.cbh b { font-weight: 600; }
+.pair { display: grid; grid-template-columns: minmax(0, 72px) 1fr auto; gap: 8px; align-items: center; }
+.pair .meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pair .pv { color: var(--fg); text-align: right; }
+.cbar { height: 8px; border-radius: 4px; background: var(--raised); overflow: hidden; }
+.cbar i { display: block; height: 100%; border-radius: 4px; }
+.verdict { margin-top: 10px; gap: 8px; }
+.vd { display: flex; flex-direction: column; gap: 2px; background: var(--surface); border-radius: 16px; padding: 12px; font-size: 14px; }
 
 .form { display: flex; flex-direction: column; gap: 12px; }
 .field { display: flex; flex-direction: column; gap: 4px; }
