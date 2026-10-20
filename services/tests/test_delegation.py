@@ -319,7 +319,7 @@ def test_a_steer_while_the_answer_is_written_rewrites_it_and_is_kept_in_the_log(
         again = read(client, conversation)
     kinds = [e["type"] for e in events]
     steer = events[kinds.index("steer")]
-    assert data(steer) == {"text": "deja las mañanas libres"} and steer["seq"] == steered.json()["seq"]
+    assert data(steer) == {"id": steered.json()["id"], "text": "deja las mañanas libres"} and steer["seq"] == steered.json()["seq"]
     assert "retry" in kinds[kinds.index("steer") :]
     assert events[-1]["text"].startswith("Tu semana, con las mañanas libres")
     # The model was given the line, after what it had written.
@@ -367,6 +367,42 @@ def test_steering_needs_a_running_turn_some_words_and_has_a_limit(tmp_path):
         until(client, conversation, "done")
         assert client.post(f"/conversations/{conversation}/steer", json={"text": "tarde"}).status_code == 409
         assert client.post("/conversations/nope/steer", json={"text": "x"}).status_code == 409
+
+
+def test_a_waiting_line_is_said_read_once_an_agent_reads_it_and_can_be_taken_back_only_before(tmp_path):
+    held = Hold("Primera respuesta.")
+    provider = Script(call("notes_list"), held, "Hecho, con lo que dijiste.")
+    with TestClient(create_app(settings(tmp_path), provider_of=lambda s, n: provider)) as client:
+        conversation = client.post("/runs", json={"message": "hola"}).json()["conversation"]
+        assert held.reached.wait(5)
+        kept = client.post(f"/conversations/{conversation}/steer", json={"text": "mañanas libres"}).json()
+        dropped = client.post(f"/conversations/{conversation}/steer", json={"text": "en inglés"}).json()
+        assert client.delete(f"/conversations/{conversation}/steer/{dropped['id']}").status_code == 200
+        assert client.delete(f"/conversations/{conversation}/steer/{dropped['id']}").status_code == 404
+        held.gate.set()
+        events = until(client, conversation, "done")
+        # Read: it reached the agent, so it cannot be taken back.
+        assert client.delete(f"/conversations/{conversation}/steer/{kept['id']}").status_code == 409
+    kinds = [e["type"] for e in events]
+    assert [data(e) for e in events if e["type"] == "steer_removed"] == [{"id": dropped["id"]}]
+    assert [data(e)["ids"] for e in events if e["type"] == "steer_read"] == [[kept["id"]]]
+    assert kinds.index("steer_read") < kinds.index("done")
+    told_model = json.dumps(provider.calls[-1], ensure_ascii=False)
+    assert "mañanas libres" in told_model and "en inglés" not in told_model
+
+
+def test_a_line_that_came_too_late_is_left_waiting_in_the_log(tmp_path):
+    """A line no loop read before the turn ended has no steer_read: the phone sends it as the next message."""
+    held = Hold("Respuesta.")
+    provider = Script(held)
+    with TestClient(create_app(settings(tmp_path, steering={"rewrite_answer": False}), provider_of=lambda s, n: provider)) as client:
+        conversation = client.post("/runs", json={"message": "hola"}).json()["conversation"]
+        assert held.reached.wait(5)
+        line = client.post(f"/conversations/{conversation}/steer", json={"text": "otra cosa"}).json()
+        held.gate.set()
+        events = until(client, conversation, "done")
+    assert any(e["type"] == "steer" and data(e)["id"] == line["id"] for e in events)
+    assert not any(e["type"] == "steer_read" for e in events)
 
 
 def test_an_agent_offers_nudges_that_the_log_keeps(tmp_path):

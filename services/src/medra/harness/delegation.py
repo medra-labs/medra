@@ -145,7 +145,7 @@ async def hand_over(
             async for event in run_turn(agent, limited, provider, [], message, None, language, False, tools, approvals):
                 if event.type == "done":
                     answer = event.text.strip()
-                elif event.type in ("status", "ask", "answered", "app", "card", "offer") and child is not None:
+                elif event.type in ("status", "ask", "answered", "app", "card", "offer", "steer_read") and child is not None:
                     await child.emit(event.type, event.text)
     except TimeoutError:
         why = f"it ran out of time ({words.timeout_seconds:.0f} s)"
