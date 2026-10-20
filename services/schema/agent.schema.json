@@ -1,5 +1,42 @@
 {
   "$defs": {
+    "AgentState": {
+      "enum": [
+        "active",
+        "paused"
+      ],
+      "title": "AgentState",
+      "type": "string"
+    },
+    "AppAccess": {
+      "additionalProperties": false,
+      "description": "An agent's level in each of the person's apps: the ones the person set ([levels], by app id), and [others] for\nevery other app, including apps made later.",
+      "properties": {
+        "levels": {
+          "additionalProperties": {
+            "$ref": "#/$defs/AppLevel"
+          },
+          "title": "Levels",
+          "type": "object"
+        },
+        "others": {
+          "$ref": "#/$defs/AppLevel",
+          "default": "none"
+        }
+      },
+      "title": "AppAccess",
+      "type": "object"
+    },
+    "AppLevel": {
+      "description": "What an agent may do in one of the person's apps without asking: nothing (it does not see the app), read its\nfigures and records, or read and change its data. Ordered: each level holds the ones before it.",
+      "enum": [
+        "none",
+        "read",
+        "change"
+      ],
+      "title": "AppLevel",
+      "type": "string"
+    },
     "Autonomy": {
       "additionalProperties": false,
       "description": "The permission a call gets when the agent has no grant for that tool, by what the call does.",
@@ -80,6 +117,14 @@
       "title": "Role",
       "type": "string"
     },
+    "roles": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "The role in other languages, by language code (es). One that is missing is said as `role`.",
+      "title": "Roles",
+      "type": "object"
+    },
     "description": {
       "title": "Description",
       "type": "string"
@@ -126,9 +171,38 @@
       "title": "Grants",
       "type": "array"
     },
+    "access": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AppAccess"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The agent's level in each of the person's apps (apps/reach.py). Kept apart by the agent book (apps/access.py), which sets it on every agent it hands out; None for an agent that is not the person's (a sub-agent), whose own grants decide."
+    },
     "status": {
       "$ref": "#/$defs/Status",
       "default": "idle"
+    },
+    "state": {
+      "$ref": "#/$defs/AgentState",
+      "default": "active"
+    },
+    "ends": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Ends"
     }
   },
   "required": [

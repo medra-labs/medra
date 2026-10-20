@@ -29,7 +29,6 @@ from typing import Any
 from medra.apps.book import AppBook
 from medra.apps.reach import AppAction, app_permission
 from medra.apps.template import AppError, clean_text
-from medra.apps.words import app_words
 from medra.check import Reader
 from medra.harness.asking import PLANNING, SPEAKER, Planning
 from medra.harness.loop import run_turn
@@ -45,7 +44,7 @@ from medra.providers.base import ModelProvider
 from medra.providers.failures import cause_of
 from medra.providers.fallback import route_for
 from medra.settings import Settings, provider_secrets
-from medra.tools.registry import Invalid, Told, ToolEntry, define
+from medra.tools.registry import Invalid, Said, Told, ToolEntry, define
 
 log = logging.getLogger("medra")
 
@@ -259,9 +258,8 @@ def delegate_tools(settings: Settings, book: AppBook, provider_of: ProviderOf, r
     def language_of(args: dict[str, Any], fallback: str | None) -> str:
         return book.language(args.get("language") or fallback)
 
-    def describe_make(args: dict[str, Any], language: str | None = None) -> tuple[str, str]:
-        words = app_words(settings, language_of(args, language))
-        return words.make_title, clean_text(args.get("request", ""), 400)
+    def describe_make(args: dict[str, Any], language: str | None = None) -> Said:
+        return Said("make_app", {}, [clean_text(args.get("request", ""), 400)], language_of(args, language))
 
     def target(args: dict[str, Any]):
         try:
@@ -269,10 +267,9 @@ def delegate_tools(settings: Settings, book: AppBook, provider_of: ProviderOf, r
         except AppError as error:
             raise Invalid(f"{error}. Nothing was changed; call it again with one of those.") from error
 
-    def describe_change(args: dict[str, Any], language: str | None = None) -> tuple[str, str]:
+    def describe_change(args: dict[str, Any], language: str | None = None) -> Said:
         app = target(args)
-        words = app_words(settings, app.lang)
-        return words.update_title, words.separator.join([app.name, clean_text(args.get("request", ""), 400)])
+        return Said("change_app", {"app": app.name}, [clean_text(args.get("request", ""), 400)], app.lang)
 
     async def hand_over(request: str, language: str, app_id: str | None) -> str:
         planning, job, said = await make_with_roles(settings, book, provider_of, reader, known, request, language, app_id)
@@ -300,12 +297,13 @@ def delegate_tools(settings: Settings, book: AppBook, provider_of: ProviderOf, r
         return await hand_over(clean_text(args.get("request", ""), 4000), language_of(args, None), None)
 
     def owner(caller: Any, args: dict[str, Any]) -> Permission | None:
-        """The one rule for a caller and an app (apps/reach.py): an agent changes only an app it reaches."""
+        """The one rule for a caller and an app (apps/reach.py): an app never rebuilds another; for an agent, its own
+        grants decide, since the plan card is where the person sees what will be built."""
         try:
             found = book.match(clean_text(args.get("app", ""), 80)).id
         except AppError:
             return None
-        return app_permission(caller, found, AppAction.REBUILD, book.data_changes(found))
+        return app_permission(caller, found, AppAction.REBUILD)
 
     async def change(args: dict[str, Any]) -> str:
         try:

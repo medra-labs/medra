@@ -20,7 +20,7 @@ from medra.harness.asking import (
 )
 from medra.harness.manifest import Effect
 from medra.settings import Settings
-from medra.tools.registry import ToolEntry, define, language_code
+from medra.tools.registry import Said, ToolEntry, define, language_code
 
 # Labels that stand for the person's own words: the phone adds that option, so the model must not.
 OTHERS = ("other", "otro", "otra", "something else", "otra cosa")
@@ -119,5 +119,6 @@ def ask_tools(settings: Settings) -> list[ToolEntry]:
             Effect.READ,
             run,
             ["questions", "language"],
+            describe=lambda args, language=None: Said("ask_person", {}, [str(q.get("question", "")) for q in args.get("questions") or [] if isinstance(q, dict)]),
         )
     ]

@@ -3,8 +3,8 @@
 Templates ship with the backend (`services/agents`). Hiring copies one into the person's own folder with an end date,
 so what the person changes about a hire never touches the template. Pausing keeps everything; letting go removes the hire.
 
-Which of the person's apps each agent reaches is kept apart, in `agents_dir/apps/<id>.json`, for the agent that is always
-there as for a hire, and set on every agent this book hands out (`AgentManifest.apps`; the rule is apps/reach.py).
+The level each agent has in each of the person's apps is kept apart (apps/access.py), for the agent that is always there
+as for a hire, and set on every agent this book hands out (`AgentManifest.access`; the rule is apps/reach.py).
 """
 
 import json
@@ -12,7 +12,8 @@ import re
 from datetime import date, timedelta
 from pathlib import Path
 
-from medra.harness.manifest import AgentManifest, AgentState, Effect, Runs, tool_meta
+from medra.apps.access import AccessBook, AccessError
+from medra.harness.manifest import AgentManifest, AgentState, AppAccess, AppLevel, Effect, Runs, tool_meta
 from medra.settings import Settings
 from medra.tools.registry import ToolEntry, language_code
 
@@ -42,6 +43,7 @@ class AgentBook:
         self._working: dict[str, int] = {}
         self.templates = load_templates() if templates is None else templates
         self.today = today
+        self.access = AccessBook(settings)
 
     def _today(self) -> date:
         return self.today or date.today()
@@ -54,36 +56,28 @@ class AgentBook:
         found = [AgentManifest.model_validate_json(f.read_text()) for f in sorted(folder.glob("*.json"))] if folder.exists() else []
         return {a.id: a for a in found}
 
-    def _apps_file(self, agent_id: str) -> Path:
-        return self.settings.agents_dir / "apps" / f"{Path(agent_id).name}.json"
+    def access_of(self, agent_id: str) -> AppAccess:
+        """The agent's level in each app: the person's choice, or the default for the core agent or a hire."""
+        return self.access.of(agent_id)
 
-    def apps_of(self, agent_id: str) -> list[str] | None:
-        """The ids of the apps the agent reaches, or None for all of them: the person's choice, or else the default for
-        the core agent (core_agent_apps) or a hire (hired_agent_apps)."""
-        try:
-            kept = json.loads(self._apps_file(agent_id).read_text())
-        except (OSError, ValueError):
-            kept = None
-        if isinstance(kept, dict) and "apps" in kept and (kept["apps"] is None or isinstance(kept["apps"], list)):
-            return None if kept["apps"] is None else [str(a) for a in kept["apps"]]
-        default = self.settings.core_agent_apps if self.is_core(agent_id) else self.settings.hired_agent_apps
-        return None if default == "all" else []
-
-    def set_apps(self, agent_id: str, apps: list[str] | None) -> AgentManifest:
-        """Keeps which apps the agent reaches ([apps], or None for all) and returns the agent as it is read back."""
+    def set_level(self, agent_id: str, app_id: str, level: str) -> AgentManifest:
+        """Keeps the agent's level in one app and returns the agent as it is read back."""
         if self.get(agent_id) is None:
             raise AgentError("that agent is not yours")
-        file = self._apps_file(agent_id)
-        file.parent.mkdir(parents=True, exist_ok=True)
-        fresh = file.with_suffix(".tmp")
-        fresh.write_text(json.dumps({"apps": None if apps is None else list(dict.fromkeys(apps))}, ensure_ascii=False) + "\n")
-        fresh.replace(file)
+        try:
+            self.access.set_level(agent_id, app_id, level)
+        except AccessError as error:
+            raise AgentError(str(error)) from error
         agent = self.get(agent_id)
         assert agent is not None
         return agent
 
+    def mine(self) -> list[str]:
+        """The ids of the person's agents, the one that is always there first, then every hire on file."""
+        return [self.settings.core_agent, *[a for a in self._hired() if a != self.settings.core_agent]]
+
     def _reaching(self, agent: AgentManifest) -> AgentManifest:
-        return agent.model_copy(update={"apps": self.apps_of(agent.id)})
+        return agent.model_copy(update={"access": self.access_of(agent.id)})
 
     def is_core(self, agent_id: str) -> bool:
         return agent_id == self.settings.core_agent
@@ -126,7 +120,7 @@ class AgentBook:
                     "autonomy": self.mode(mine) if mine else None,
                     "working": self.is_working(shown.id) if mine else False,
                     "said": self.said(shown.id) if mine else None,
-                    "apps": self.apps_of(shown.id) if mine else None,
+                    "access": self.access_of(shown.id).model_dump(mode="json") if mine else None,
                     "default_days": self.settings.default_hire_days,
                     **({} if mine else {"offer": self.facts(shown)}),
                 }
@@ -187,9 +181,9 @@ class AgentBook:
         self.settings.agents_dir.mkdir(parents=True, exist_ok=True)
         self._said_file(agent_id).write_text(line + "\n")
 
-    def hire(self, template_id: str, days: int | None = None, apps: list[str] | None = None) -> AgentManifest:
-        """Hires [template_id] for [days] (the default term when None), reaching the [apps] chosen as it is hired, or the
-        default for a hire (hired_agent_apps) when none were chosen."""
+    def hire(self, template_id: str, days: int | None = None, apps: dict[str, str] | None = None) -> AgentManifest:
+        """Hires [template_id] for [days] (the default term when None), with the level in each app chosen as it is hired
+        ([apps], by app id); every other app takes the default for a hire (hired_agent_apps)."""
         template = self.templates.get(template_id)
         if template is None:
             raise AgentError("there is no such agent to hire")
@@ -199,9 +193,15 @@ class AgentBook:
         autonomy = self.settings.autonomy_modes[self.settings.default_autonomy_mode]
         hired = template.model_copy(update={"state": AgentState.ACTIVE, "autonomy": autonomy, "ends": self._today() + timedelta(days=term) if term else None})
         self.settings.agents_dir.mkdir(parents=True, exist_ok=True)
-        self._file(template_id).write_text(json.dumps(json.loads(hired.model_dump_json(exclude={"apps"})), indent=2, ensure_ascii=False) + "\n")
-        self._apps_file(template_id).unlink(missing_ok=True)
-        return self.set_apps(template_id, apps) if apps is not None else self._reaching(hired)
+        try:
+            levels = {app: AppLevel(level) for app, level in (apps or {}).items()}
+        except ValueError as error:
+            raise AgentError("a level is none, read or change") from error
+        self._file(template_id).write_text(json.dumps(json.loads(hired.model_dump_json(exclude={"access"})), indent=2, ensure_ascii=False) + "\n")
+        self.access.forget(template_id)
+        if levels:
+            self.access.set_all(template_id, levels)
+        return self._reaching(hired)
 
     def _change(self, agent_id: str, state: AgentState) -> AgentManifest:
         agent = self.get(agent_id)
@@ -210,7 +210,7 @@ class AgentBook:
         if agent is None:
             raise AgentError("that agent is not yours")
         changed = agent.model_copy(update={"state": state})
-        self._file(agent_id).write_text(json.dumps(json.loads(changed.model_dump_json(exclude={"apps"})), indent=2, ensure_ascii=False) + "\n")
+        self._file(agent_id).write_text(json.dumps(json.loads(changed.model_dump_json(exclude={"access"})), indent=2, ensure_ascii=False) + "\n")
         return changed
 
     def terms(self, agent_id: str, days: int | None = None, autonomy: str | None = None, change_term: bool = True) -> AgentManifest:
@@ -230,7 +230,7 @@ class AgentBook:
                 raise AgentError("a term is at least a day")
             change["ends"] = self._today() + timedelta(days=days) if days else None
         changed = agent.model_copy(update=change)
-        self._file(agent_id).write_text(json.dumps(json.loads(changed.model_dump_json(exclude={"apps"})), indent=2, ensure_ascii=False) + "\n")
+        self._file(agent_id).write_text(json.dumps(json.loads(changed.model_dump_json(exclude={"access"})), indent=2, ensure_ascii=False) + "\n")
         return changed
 
     def pause(self, agent_id: str) -> AgentManifest:
@@ -247,4 +247,4 @@ class AgentBook:
             raise AgentError("that agent is not yours")
         self._file(agent_id).unlink(missing_ok=True)
         self._said_file(agent_id).unlink(missing_ok=True)
-        self._apps_file(agent_id).unlink(missing_ok=True)
+        self.access.forget(agent_id)

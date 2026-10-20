@@ -135,7 +135,8 @@ async def test_a_tool_that_asks_waits_for_the_person_and_runs_when_allowed(tmp_p
             seen.append(json.loads(e.text)["id"])
     await task
     ask = next(e for e in events if e.type == "ask")
-    assert "text: Friday 18:00" in json.loads(ask.text)["detail"]
+    assert json.loads(ask.text)["detail"] == "Friday 18:00"
+    assert json.loads(ask.text)["title"].endswith("wants to keep this in gym")
     assert (tmp_path / "gym.md").read_text() == "Friday 18:00\n"
     assert events[-1].text == "Saved."
 

@@ -277,7 +277,7 @@ async def test_a_write_tool_asks_with_the_connectors_name_and_the_prompt_names_t
                 seen.append(json.loads(e.text)["id"])
         await task
         ask = json.loads(next(e for e in events if e.type == "ask").text)
-        assert ask["title"] == "Calendario: Create an event" and ask["detail"] == "title: Gym"
+        assert ask["title"] == "general quiere usar Calendario: create an event" and ask["detail"] == "Title: Gym"
         assert "Calendario" in provider.calls[0][0]["content"]
         assert provider.calls[1][-1] == {"role": "tool", "tool_call_id": "1", "content": "Created Gym"}
         assert events[-1].text == "Done."

@@ -12,7 +12,7 @@ import asyncio
 import httpx
 
 from medra.harness.manifest import Effect
-from medra.tools.registry import ToolEntry, define
+from medra.tools.registry import ToolEntry, define, says
 
 GEOCODING = "https://geocoding-api.open-meteo.com/v1/search"
 FORECAST = "https://api.open-meteo.com/v1/forecast"
@@ -98,5 +98,6 @@ def weather_tools(timeout: float = 10.0, transport: httpx.AsyncBaseTransport | N
             forecast,
             ["place"],
             ["open-meteo"],
+            describe=says("weather_forecast", {"place": "place"}),
         )
     ]

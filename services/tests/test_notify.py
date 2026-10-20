@@ -120,7 +120,7 @@ class Answering:
     def new_id(self):
         return "ask_1"
 
-    async def wait(self, approval, seconds):
+    async def wait_answer(self, question_id, seconds):
         return self.allow
 
 

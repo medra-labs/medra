@@ -14,7 +14,7 @@ from medra.apps.book import AppBook
 from medra.apps.template import AppError, AppTemplate, clean_text, date_of, title_of
 from medra.apps.words import app_words, counted, number, short_date
 from medra.harness.manifest import Effect
-from medra.tools.registry import Invalid, Told, ToolEntry, define
+from medra.tools.registry import Invalid, Said, Told, ToolEntry, define
 
 
 # The person sees the app as a card under the answer that opens it, so the words need not point to it.
@@ -65,8 +65,8 @@ def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, k
             return counted(float(value), one, unit, words) if unit else number(float(value), words)
         return str(value)
 
-    def card(template: AppTemplate, params: dict[str, Any], given: dict[str, Any], lang: str, extra: list[str] | None = None) -> str:
-        """The question card's detail: the template and what the person named, as "Label: value" pieces."""
+    def card(template: AppTemplate, params: dict[str, Any], given: dict[str, Any], lang: str, extra: list[str] | None = None) -> list[str]:
+        """The question card's detail: the template and what the person named, as "Label: value" lines."""
         words = app_words(settings, lang)
         parts = [f"{words.template}: {template.name_in(lang)}"]
         for param in template.params:
@@ -76,7 +76,7 @@ def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, k
             if value == "" or (param.hide_when is not None and value == param.hide_when):
                 continue
             parts.append(f"{template.param_label(param.name, lang)}: {value_text(template, param.name, params, lang)}")
-        return words.separator.join(parts + (extra or []))
+        return parts + (extra or [])
 
     def checked(args: dict[str, Any]) -> tuple[AppTemplate, dict[str, Any], dict[str, Any], str]:
         """The template, the params as given, the params resolved and the language, or Invalid with what to correct."""
@@ -137,10 +137,21 @@ def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, k
             raise Invalid(f"The person already has an app for this: {existing.name}. Nothing was made; tell them it is already in their list.")
         return template, given, resolved, lang
 
-    def describe_make(args: dict[str, Any], language: str | None = None) -> tuple[str, str]:
+    def describe_make(args: dict[str, Any], language: str | None = None) -> Said:
         template, given, resolved, lang = to_make(args)
         words = app_words(settings, lang)
-        return words.make_title, card(template, resolved, given, lang, [words.own_screen] if args.get("screen") else None)
+        return Said("app_make", {"name": title_of(template, resolved, lang)}, card(template, resolved, given, lang, [words.own_screen] if args.get("screen") else None), lang)
+
+    def describe_offer(args: dict[str, Any], language: str | None = None) -> Said:
+        template, _, resolved, lang = checked(args)
+        return Said("app_offer", {"name": title_of(template, resolved, lang)}, [clean_text(args.get("why", ""), 300)], lang)
+
+    def describe_starter(args: dict[str, Any], language: str | None = None) -> Said:
+        try:
+            template = book.template(str(args.get("template", "")))
+        except AppError as error:
+            raise Invalid(f"{error}.") from error
+        return Said("app_starter", {"name": template.name_in(book.language(args.get("language") or language))})
 
     def own_screen(app_id: str, screen: Any, tools: Any) -> str:
         """Gives a made app the screen the model wrote for this person. Empty when it went in; otherwise what to correct."""
@@ -206,7 +217,7 @@ def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, k
             raise Invalid("Name at least one param to change, or give a screen. Nothing was changed.")
         return app, template, given, resolved
 
-    def describe_update(args: dict[str, Any], language: str | None = None) -> tuple[str, str]:
+    def describe_update(args: dict[str, Any], language: str | None = None) -> Said:
         app, template, given, resolved = target(args)
         words = app_words(settings, app.lang)
         changes = []
@@ -219,7 +230,7 @@ def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, k
             changes.append(f"{template.param_label(name, app.lang)}: {before} → {after}")
         if args.get("screen"):
             changes.append(words.own_screen)
-        return words.update_title, words.separator.join([app.name, *changes])
+        return Said("app_update", {"app": app.name}, changes, app.lang)
 
     async def update(args: dict[str, Any]) -> str:
         try:
@@ -257,6 +268,7 @@ def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, k
             Effect.READ,
             offer,
             ["template", "why", "language"],
+            describe=describe_offer,
         ),
         define(
             "app_make",
@@ -302,6 +314,7 @@ def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, k
             Effect.READ,
             starter,
             ["template"],
+            describe=describe_starter,
         ),
         define(
             "app_update",

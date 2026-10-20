@@ -32,7 +32,7 @@ from mcp.types import REQUEST_TIMEOUT, Tool
 
 from medra.harness.manifest import META_KEY, Effect, Runs
 from medra.settings import Connector, Settings, secret
-from medra.tools.registry import ToolEntry, Words, in_language
+from medra.tools.registry import Said, ToolEntry, Words, in_language, plain_line
 
 log = logging.getLogger("medra")
 
@@ -353,10 +353,9 @@ class Connectors:
         async def run(arguments: dict[str, Any]) -> str:
             return await self.call(connector, tool.name, arguments)
 
-        def describe(values: dict[str, Any], language: str | None = None) -> tuple[str, str]:
-            title = (in_language(self.settings.connector_question, language) or "{connector}: {tool}").format(connector=service, tool=what)
-            detail = "\n".join(f"{key}: {value}" for key, value in values.items())
-            return title, detail
+        def describe(values: dict[str, Any], language: str | None = None) -> Said:
+            # The server's own words for what the call does are not known, so its arguments are said as plain words.
+            return Said("connector", {"connector": service, "tool": what[:1].lower() + what[1:]}, [plain_line(key, value) for key, value in values.items()])
 
         return ToolEntry(
             registered,

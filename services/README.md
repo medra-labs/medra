@@ -14,7 +14,7 @@ repository overrides any of it. A new provider that speaks the OpenAI chat forma
 
 The model answers in plain text, and when a screen helps it puts it in a fenced `openui-lang` block that starts with `root = Reply([...])`. The words around the block are chat text. `GET /agents/{id}` gives a client what a conversation's header shows (name, icon, role).
 
-`GET /agents` lists the person's agents and the ones they could hire. A hire has `ends`, `autonomy` (a name from the `autonomy_modes` setting, or `custom`), `working` (a turn is running now) and `said` (the first line of its last reply). An offer has `offer: {reads, writes, runs, keeps}`, worked out from its tools. `apps` is the ids of the person's apps the agent reaches, or null for all of them; `POST /agents/{id}/apps {apps}` sets it and answers with what the server keeps, and `POST /agents/hire` takes the `apps` chosen as it is hired. `POST /agents/{id}/terms` takes `{ "days": 14 | null, "autonomy": "ask" | "act" }` and changes a hire in place; leaving `days` out keeps the term, and `null` removes its end.
+`GET /agents` lists the person's agents and the ones they could hire. A hire has `ends`, `autonomy` (a name from the `autonomy_modes` setting, or `custom`), `working` (a turn is running now) and `said` (the first line of its last reply). An offer has `offer: {reads, writes, runs, keeps}`, worked out from its tools. `access` is the agent's level in the person's apps, `{levels: {app: "none" | "read" | "change"}, others}` (`others` for every app not listed); `POST /agents/{id}/apps {app, level}` sets one and answers with the levels as the server reads them back, and `POST /agents/hire` takes the `apps` given as it is hired, as `{app: level}` or a list of ids. `POST /agents/{id}/terms` takes `{ "days": 14 | null, "autonomy": "ask" | "act" }` and changes a hire in place; leaving `days` out keeps the term, and `null` removes its end.
 
 `POST /chat` takes `{ "message": "...", "agent": "general", "history": [] }` and answers with server-sent events:
 `delta` for each piece of text, `retry` when the text so far is discarded (only when there was some; its text is JSON with
@@ -74,8 +74,16 @@ which is not built, so a tool that would ask does not run and the model is told.
 (ignored by git). The weather needs no key. The loop streams `status` events with what a tool is doing: the tool's title,
 which `define` takes by language (`{"en": "Looking at your notes", "es": "Mirando tus notas"}`, English always there). The
 title is chosen by the conversation's language, which is `language` when it is a code and otherwise the phone's locale, and a
-language a tool has no title in gets the English one. A question card's title (`describe`) is chosen the same way.
-`test_tool_titles.py` fails when a tool has no Spanish title.
+language a tool has no title in gets the English one. `test_tool_titles.py` fails when a tool has no Spanish title.
+
+**Question cards.** A call that asks first is put to the person as an `ask` event `{id, title, detail, always?}`, worded in
+one place, `question_for` in `harness/loop.py`: each tool's `describe` says what its call would do as a `Said` (the key of
+its words, the fields that fill them, a few plain lines of detail), the words come from `tool_questions` by language, and
+the title is `ask_title`: "Medra quiere apuntar 250 ml en Agua", "Planner quiere usar Google Calendar: create event". The
+call's raw arguments are never shown; `tests/test_questions.py` runs every tool an agent can be asked about and fails on
+JSON marks or an argument's name in a card. `always` is there when the answer can be kept for what the call reaches
+("Siempre en Agua", see "Agents and an app"); `POST /approve {id, allow: true, always: true}` keeps it, and the `answered`
+event says `always: true`.
 
 Skills live in `services/skills`: a folder each, with a `SKILL.md` whose front matter gives its `name` and a one-line
 `description`, and more files under `references/`. An agent that lists a skill in its manifest (`skills`) and has the
@@ -279,7 +287,8 @@ separate"). The code is in `src/medra/connectors.py` and `src/medra/connectors_a
   only when the server says `readOnlyHint` or `effects` says so; otherwise `write`. Its scope is `mcp:<connector>`, so a
   grant may name the whole connector. `with_bundles` (`tools/registry.py`) adds `mcp:<connector>` to an agent's tools when
   the person gave it the connector, once per turn, and `decide_call` decides every call as for any tool. The question
-  card's title is `connector_question` ("Google Calendar: Create event"); a tool with no title says `connector_titles`
+  card says "Planner quiere usar Google Calendar: create event" with the call's arguments in plain words under it (see
+  "Question cards"); a tool with no title says `connector_titles`
   on the status line ("Usando Google Calendar"). A timeout, an error from the server or a lost connection is told to the
   model in words (`prompts.connector_*`); a lost connection also starts the connector again.
 - **Prompt.** An agent that has a connector's tools is told the names of the services in one line (`prompts.connectors`).
@@ -312,11 +321,11 @@ A screen shows a number as a shape (a ring, bars, a stat). Figures agree with th
 
 **Moving old notes in.** Apps made before the store kept their records as lines in a Markdown note (`App - Water`). When the server starts (and the first time such an app is read), `src/medra/apps/migrate.py` moves each one: a copy of the app's file and its note goes to `apps_dir/migrated/<id>/`, the note's lines are read as the app always read them (forgiving: headings, sentences and broken lines are skipped and counted in `migration.json`), a new store is written and read back, and only when it holds the same records does the app's file name it. Any failure takes the new store away and leaves the app on its note, which the next start tries again; a read meanwhile is a 503. Then, with `app_migrated_notes = "move"`, the note leaves the notes, and only if it is byte for byte the copy. The app keeps its note's name (`note` in the row), so the phone sees the same app. `python -m medra.apps.migrate revert [app]` writes each store back into a note in the old line format and the app's file in the shape the server before the store reads; `run` moves them by hand.
 
-**The book** keeps one small file per app in `apps_dir` (`data/apps`): its template, params, language, whether it has a widget, whether it is paused, its store, whether agents ask before changing its data, and its latest conversation with Medra. Pausing keeps everything and refuses new entries. Deleting an app moves its store to `apps_dir/deleted` (`app_keep_deleted_data`); notes stay, since they are the person's.
+**The book** keeps one small file per app in `apps_dir` (`data/apps`): its template, params, language, whether it has a widget, whether it is paused, its store, and its latest conversation with Medra. Pausing keeps everything and refuses new entries. Deleting an app moves its store to `apps_dir/deleted` (`app_keep_deleted_data`); notes stay, since they are the person's.
 
-**Agents and an app.** One rule decides every call that reaches an app, for every caller (`src/medra/apps/reach.py`, called through each tool's `owner` from `registry.decide_entry`). First, reach: each agent reaches all of the person's apps or only the ones chosen for it, kept per agent (`AgentBook.apps_of`, `agents_dir/apps/<id>.json`); Medra reaches all by default (`core_agent_apps`) and a hire the ones chosen when it was hired (`hired_agent_apps`, `none`, when none were). An app outside its reach is refused whatever else the agent was granted. Then, for an app it reaches: reading is free; changing its data (an entry, undo, params, the reminder) is free or asks each time, as the person said in the app's "…" menu (`POST /apps/{id}/access`, `allow` or `ask`, `app_data_changes` until they do); and changing the app itself (`change_app`) follows the agent's own grants, since its plan card is where the person decides. An app's own part reaches only its own data, under its own grants. A file from before keeps working: "never" reads as `ask`, and the old switch for an app's own agent is dropped.
+**Agents and an app.** Each of the person's agents has a level in each app: `none` (it does not see the app), `read`, or `change` (read and change its data: an entry, undo, params, the reminder). One rule decides every call that reaches an app, for every caller (`src/medra/apps/reach.py`, called through each tool's `owner` from `registry.decide_entry`), with a table test over every kind of caller, level and action: with the level the call needs, the agent acts without asking; without it, the call asks with the normal question card, which offers "just this time", "always in Agua" (`ask_always`, which raises the agent's level in that app and keeps it) and "no". Medra has `change` on every app (`core_agent_apps`); a hire has the apps given when it was hired (`hired_agent_given_level` for a list of ids) and `none` on the rest (`hired_agent_apps`). The levels are kept per agent in `agents_dir/apps/<id>.json` (`src/medra/apps/access.py`): the ones the person set, and the default for every other app, including apps made later. Changing the app itself (`change_app`) is not a level: its plan card is where the person sees what will be built, so the agent's own grants decide it. An app's own part reaches only its own data, under its own grants; an agent that is not the person's (the app maker's helpers) follows its own grants. Data from before levels is moved once when the server starts: an app an agent reached is `change` where the app's menu said "go ahead" and `read` where it said ask, an app it did not reach is `none`, and Medra keeps the new default where the person had said nothing.
 
-**Medra inside an app.** An app has no agent of its own. The face in its top bar opens Medra (the person's general agent, with its profile, memory, connectors and grants) in an ordinary conversation over the app: `POST /runs {app}`. `with_app` adds a few lines to its instructions (`app_context`, with `app_context_can`): the app's name and id, what it is, its figures as `app_data` reads them, and what Medra can do there (read and log with `app_data`, change it with `change_app`), or that it does not reach the app.
+**Medra inside an app.** An app has no agent of its own. The face in its top bar opens Medra (the person's general agent, with its profile, memory, connectors and grants) in an ordinary conversation over the app: `POST /runs {app}`. `with_app` adds a few lines to its instructions (`app_context`, with `app_context_can`): the app's name and id, what it is, its figures as `app_data` reads them, and what Medra can do there at its level (read and log with `app_data`, only read, change it with `change_app`), or, with no access, no figures and a line saying that reading asks first.
 
 **Endpoints.** All need the token when one is set, as `/chat` does. They answer 404 with `apps_enabled` off.
 
@@ -325,12 +334,11 @@ A screen shows a number as a shape (a ring, bars, a stat). Figures agree with th
 | `GET /app-templates?language=es` | The templates: `id`, `name`, `icon`, `description`, `params` (with `options` for a choice), `reads`, `keeps`, `unlocks`, `languages`; names, labels and chips in `language` where the template has them. |
 | `GET /apps` | The person's apps, each with `kind: "app"` so a client can show them in one list with agents and skills: `id`, `name`, `icon`, `template`, `template_name`, `description`, `state` (`active` or `paused`), `widget`, `note` (the note it kept its data in before the store, or empty), `store`, `created`. |
 | `POST /apps` | `{template, params, widget, language}` makes one and returns it as `GET /apps/{id}` does. 400 for an unknown template or a param that cannot be what it should; 409 past `max_apps`. |
-| `GET /apps/{id}` | The listing row plus `params`, `lang`, `inputs`, `fields`, `program`, `widget_program`, `data`, `agent_access` and `agent` (`{on, conversation}`). |
+| `GET /apps/{id}` | The listing row plus `params`, `lang`, `inputs`, `fields`, `program`, `widget_program`, `data` and `conversation` (the latest conversation with Medra opened from inside it). |
 | `POST /apps/{id}/params` | `{params}` changes only the params named (a goal, a unit), checked as when the app is made; a name the template does not have is a 400 that lists the ones it has. The id and the data stay; a new subject renames the app. |
 | `POST /apps/{id}/entries` | `{values}` writes what the person logged and returns the app as it is now. The values by template: tracker `{value, date?}`, habit `{value?, date?}` (one by default), countdown `{date}`, checklist `{item}` and/or `{ticked: [texts]}` (only the items whose state changed are written). 409 when paused. |
 | `POST /apps/{id}/refresh` | A live app's screen made again now (see Live apps). A note app comes back as it is. |
 | `POST /apps/{id}/state` | `{paused?, widget?}` pauses or resumes, adds or removes the widget. |
-| `POST /apps/{id}/access` | `{permission}`: whether agents that reach the app change its data freely (`allow`) or ask (`ask`), or null for the default. Answers with the app as read back (`data_changes`). |
 | `DELETE /apps/{id}` | Deletes the app; its data goes to `apps_dir/deleted`. |
 | `POST /apps/offers/decline` | `{template, params}`: the person said Not now to an offer. It is remembered. |
 
@@ -362,7 +370,7 @@ The `offer` event is a server-sent event shaped like `ask`: `{"type": "offer", "
 | `apps_dir` | `data/apps` |
 | `app_store_max_bytes`, `app_keep_deleted_data` | `2000000`, `true` |
 | `app_migrate_notes`, `app_migrated_notes` | `true`, `move` |
-| `app_data_changes`, `core_agent_apps`, `hired_agent_apps` | `ask`, `all`, `none` |
+| `core_agent_apps`, `hired_agent_apps`, `hired_agent_given_level` | `change`, `none`, `change` (`"all"` from before reads as `change`) |
 | `app_context`, `app_context_can`, `app_data_entries_told` | short guidance about the app Medra was opened from, `20` |
 | `app_default_language` | `en` (the app's words fall back to English) |
 | `app_words` | per language: decimal point, month names, date patterns, "today" and "yesterday", the question card's words, the articles dropped from a name (`en` and `es`) |
@@ -440,7 +448,13 @@ read through an `AppBook` of its own, so nothing it tries reaches the person's d
 
 What stops delivery from a look (`maker/tools.py`, `blocking`): a part that paints the same colours in light and dark (it
 ignores the theme), text in a part below 4.5:1 contrast (3:1 from 20 px) once its own alpha and its ancestors' opacity are
-counted, a script error in a part, and a page that scrolls sideways at 360 dp.
+counted, a script error in a part, a page that scrolls sideways at 360 dp, and, with `app_maker_text_cut = "block"` (the
+default), text in a part that is cut or drawn over other text. Cut means the glyphs of a text reach past the part's own
+height (the phone gives a box part exactly the height it asks for and does not scroll it) or past a box with `overflow:
+hidden` or `clip` above it; a box that scrolls does not cut. Drawn over means two texts, neither inside the other, whose
+glyph boxes cover more than a quarter of the smaller one. The case that brought it: after a change, Agua's week chart
+kept a part height of 124 dp, too short for its bars and day letters, and the letters lost their bottom on the phone
+and in the builder's own renders, while nothing measured it (`tests/fixtures/agua_week_part.html`).
 
 Renders use a headless Chromium found by `app_maker_browsers` (the system's or Playwright's), run as a command. The
 image in `deploy/Dockerfile` installs Debian's `chromium` with `fonts-dejavu-core` and a `medra-chromium` wrapper that

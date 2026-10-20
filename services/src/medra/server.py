@@ -21,7 +21,7 @@ from medra.check import library_check
 from medra.connectors import Connectors
 from medra.connectors_api import add_connector_routes
 from medra.harness.agents import AgentBook, AgentError, load_templates
-from medra.harness.approvals import Approvals
+from medra.harness.approvals import ALWAYS, Approvals
 from medra.harness.delegation import TOOL as DELEGATE, delegation_tools, with_team
 from medra.harness.steering import clean_line
 from medra.harness.manifest import NETWORK, AgentState, Permission, decide, decide_call, effect_of, network_tool
@@ -57,6 +57,8 @@ log = logging.getLogger("medra")
 class ApproveRequest(BaseModel):
     id: str
     allow: bool = True
+    # A yes kept for what the call reaches ("Siempre en Agua"), when the question offered it.
+    always: bool = False
     # The answer to a question with answers of its own (an ask_person card, a plan): see harness/asking.py.
     answer: dict[str, Any] | None = None
 
@@ -104,13 +106,15 @@ class PairRequest(BaseModel):
 class HireRequest(BaseModel):
     template: str
     days: int | None = None
-    # The apps it reaches, chosen as it is hired; left out, hired_agent_apps decides.
-    apps: list[str] | None = None
+    # The apps given to it as it is hired: by id with a level (none, read or change), or a list of ids that start at
+    # hired_agent_given_level. Every other app takes hired_agent_apps.
+    apps: dict[str, Literal["none", "read", "change"]] | list[str] | None = None
 
 
-class AgentAppsRequest(BaseModel):
-    # The ids of the apps the agent reaches, or null for all of them.
-    apps: list[str] | None
+class AgentAppRequest(BaseModel):
+    # The app, and the agent's level in it: none (it does not see it), read, or read and change.
+    app: str
+    level: Literal["none", "read", "change"]
 
 
 class AppRequest(BaseModel):
@@ -140,10 +144,6 @@ class GrantRequest(BaseModel):
 class AppStateRequest(BaseModel):
     paused: bool | None = None
     widget: bool | None = None
-
-
-class AccessRequest(BaseModel):
-    permission: Literal["allow", "ask"] | None = None  # None follows app_data_changes
 
 
 class DeclineRequest(BaseModel):
@@ -209,6 +209,10 @@ def create_app(
     if tools is None:
         tools = build_tools(settings, apps, signals, provider_of=provider_of, notices=notices, pusher=pusher, conversation_exists=conversation_exists, memory=memory)
     book = AgentBook(settings, tools=tools)
+    if settings.apps_enabled:
+        # Reach and the apps' answers for changes from before levels become each agent's level in each app, once.
+        if book.access.migrate(book.mine(), apps):
+            log.info("moved access to apps into levels per agent")
     # Outside services that bring tools over MCP: they join the same registry once they connect (medra/connectors.py).
     connectors = Connectors(settings, tools)
     # Which model each role uses: the person's choice, or the role's default (roles.py). A turn gets a route of models.
@@ -464,28 +468,32 @@ def create_app(
             raise refuse(error) from error
         return {"id": changed.id, "ends": changed.ends.isoformat() if changed.ends else None, "autonomy": book.mode(changed)}
 
-    def known_apps(wanted: list[str] | None) -> list[str] | None:
-        """[wanted] as app ids, each one the person has; None stays None (all of them). An unknown app is a 404."""
+    def known_apps(wanted: dict[str, str] | list[str] | None) -> dict[str, str] | None:
+        """[wanted] as levels by app id, each app one the person has; a list of ids starts at hired_agent_given_level.
+        An unknown app is a 404."""
         if wanted is None:
             return None
+        given = {a: settings.hired_agent_given_level for a in wanted} if isinstance(wanted, list) else dict(wanted)
         try:
-            return [apps.instance(a).id for a in wanted]
+            return {apps.instance(a).id: level for a, level in given.items()}
         except AppsError as error:
             raise app_failed(error) from error
 
     @app.post("/agents/{agent_id}/apps", dependencies=[Depends(authorize)])
-    async def agent_apps(agent_id: str, request: AgentAppsRequest) -> dict[str, object]:
-        """Which of the person's apps the agent reaches: all of them (null) or the ones listed. Answers with what the
-        agent reaches as it is read back, so the phone shows what the server will use."""
-        chosen = known_apps(request.apps)
+    async def agent_app(agent_id: str, request: AgentAppRequest) -> dict[str, object]:
+        """The agent's level in one app. Answers with the agent's levels as they are read back, so the phone shows what
+        the server will use."""
+        known = known_apps([request.app])
+        assert known is not None
+        app_id = next(iter(known))
         try:
-            book.set_apps(agent_id, chosen)
+            agent = book.set_level(agent_id, app_id, request.level)
         except AgentError as error:
             raise refuse(error) from error
-        kept = book.apps_of(agent_id)
-        if kept != (None if chosen is None else list(dict.fromkeys(chosen))):
-            raise HTTPException(500, "the choice was saved but the agent does not reach those apps")
-        return {"id": agent_id, "apps": kept}
+        access = agent.access
+        if access is None or access.level(app_id).value != request.level:
+            raise HTTPException(500, "the level was saved but the agent does not show it")
+        return {"id": agent_id, "app": app_id, "level": access.level(app_id).value, "access": access.model_dump(mode="json")}
 
     @app.post("/agents/{agent_id}/{action}", dependencies=[Depends(authorize)])
     async def change_agent(agent_id: str, action: str) -> dict[str, bool]:
@@ -660,16 +668,6 @@ def create_app(
         except AppsError as error:
             raise app_failed(error) from error
 
-    @app.post("/apps/{app_id}/access", dependencies=[Depends(authorize)])
-    async def app_access(app_id: str, request: AccessRequest) -> dict[str, Any]:
-        """Whether an agent that reaches this app changes its data freely (allow) or asks each time (ask); null follows the
-        default. Which agents reach it is chosen per agent (POST /agents/{id}/apps)."""
-        require_apps()
-        try:
-            return apps.set_data_changes(app_id, request.permission)
-        except AppsError as error:
-            raise app_failed(error) from error
-
     @app.delete("/apps/{app_id}", dependencies=[Depends(authorize)])
     async def delete_app(app_id: str) -> dict[str, bool]:
         """Deletes the app. Its note stays: it is the person's."""
@@ -683,7 +681,8 @@ def create_app(
     @app.post("/approve", dependencies=[Depends(authorize)])
     async def approve(request: ApproveRequest) -> dict[str, bool]:
         """The person's answer to a question a turn is waiting on: a yes or no, or the answer to a question card or a plan."""
-        return {"accepted": approvals.answer(request.id, request.answer if request.answer is not None else request.allow)}
+        said: bool | str | dict[str, Any] = request.answer if request.answer is not None else ALWAYS if request.allow and request.always else request.allow
+        return {"accepted": approvals.answer(request.id, said)}
 
     @app.post("/chat", dependencies=[Depends(authorize)])
     async def chat(request: ChatRequest) -> StreamingResponse:

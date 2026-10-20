@@ -152,7 +152,7 @@ async def make_with_answer(tmp_path, allow: bool, **args):
 @pytest.mark.anyio
 async def test_making_an_app_asks_first_and_makes_it_when_allowed(tmp_path):
     book, events, provider, ask = await make_with_answer(tmp_path, True, template="tracker", params={"what": "Agua", "unit": "L", "goal": 2}, language="es")
-    assert ask["title"] == "Crear una app" and ask["detail"] == "Plantilla: Seguimiento · Qué: Agua · Unidad: L · Meta al día: 2 L"
+    assert ask["title"] == "Medra quiere crear la app Agua" and ask["detail"] == "Plantilla: Seguimiento\nQué: Agua\nUnidad: L\nMeta al día: 2 L"
     assert [r["id"] for r in book.listing()] == ["agua"]
     assert book.get("agua")["params"]["goal"] == 2 and book.listing()[0]["store"].startswith("agua-")
     assert "Made the app Agua (id agua)" in provider.calls[1][-1]["content"]

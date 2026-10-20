@@ -77,6 +77,30 @@ class Grant(Strict):
     permission: Permission
 
 
+class AppLevel(StrEnum):
+    """What an agent may do in one of the person's apps without asking: nothing (it does not see the app), read its
+    figures and records, or read and change its data. Ordered: each level holds the ones before it."""
+
+    NONE = "none"
+    READ = "read"
+    CHANGE = "change"
+
+    @property
+    def rank(self) -> int:
+        return list(AppLevel).index(self)
+
+
+class AppAccess(Strict):
+    """An agent's level in each of the person's apps: the ones the person set ([levels], by app id), and [others] for
+    every other app, including apps made later."""
+
+    levels: dict[str, AppLevel] = Field(default_factory=dict)
+    others: AppLevel = AppLevel.NONE
+
+    def level(self, app_id: str) -> AppLevel:
+        return self.levels.get(app_id, self.others)
+
+
 class AgentManifest(Strict):
     id: str = Field(min_length=1)
     name: str = Field(min_length=1)
@@ -91,7 +115,7 @@ class AgentManifest(Strict):
     skills: list[str] = Field(default_factory=list)
     autonomy: Autonomy = Field(default_factory=Autonomy)
     grants: list[Grant] = Field(default_factory=list)
-    apps: list[str] | None = Field(default=None, description="The ids of the person's apps the agent reaches, or None for all of them. The person's choice is kept by the agent book (AgentBook.apps_of), which sets it on every agent it hands out.")
+    access: AppAccess | None = Field(default=None, description="The agent's level in each of the person's apps (apps/reach.py). Kept apart by the agent book (apps/access.py), which sets it on every agent it hands out; None for an agent that is not the person's (a sub-agent), whose own grants decide.")
     status: Status = Status.IDLE
     # Set when the person hires the agent: it works until `ends`, and pausing keeps everything it made.
     state: AgentState = AgentState.ACTIVE

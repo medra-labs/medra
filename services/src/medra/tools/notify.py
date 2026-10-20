@@ -8,7 +8,7 @@ from medra.harness.runs import CURRENT, ID
 from medra.notify.book import NoticeBook, clip, decide_notice
 from medra.notify.push import Pusher
 from medra.settings import Settings
-from medra.tools.registry import CALLING, Told, ToolEntry, define
+from medra.tools.registry import CALLING, Told, ToolEntry, define, says
 from medra.wake.waker import current_routine
 
 OPENS = ("conversation", "app", "home")
@@ -98,6 +98,7 @@ def notify_tools(
         Effect.WRITE,
         notify,
         ["title"],
+        describe=says("notify", {}, ["title", "line"]),
     )
     return [entry]
 

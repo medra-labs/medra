@@ -9,6 +9,10 @@ from dataclasses import dataclass
 from typing import Any
 
 
+# The answer to a permission that keeps the yes for what the call reaches ("Siempre en Agua"): see ToolEntry.always.
+ALWAYS = "always"
+
+
 @dataclass(frozen=True)
 class Approval:
     id: str

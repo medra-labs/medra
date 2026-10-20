@@ -7,8 +7,8 @@ server starts, its note is moved into a store (`apps/migrate.py`). Offers the pe
 `declined.json` next to the apps.
 
 This book is the one data API: the phone's bridge, the app-data tool, widgets, summaries and the app maker all read
-and write an app's data through it. Whether an agent may is decided by apps/reach.py, with the person's answer for
-changes to this app's data kept here ([data_changes]).
+and write an app's data through it. Whether an agent may is decided by apps/reach.py, from the level the person gave
+that agent in the app (apps/access.py).
 """
 
 import json
@@ -54,7 +54,7 @@ class Instance(BaseModel):
     note: str = ""  # the note an app made before the store kept its data in; kept as part of what tells two apps apart
     store: str = ""  # its own store's key in apps_dir/data; empty for a live app and for one whose note is not moved yet
     fields: list[Piece] = Field(default_factory=list)  # fields its own screen adds to its template's entry; always optional
-    agents: Permission | None = None  # whether agents that reach it change its data freely or ask; None follows app_data_changes
+    agents: Permission | None = None  # from before levels per agent: the person's answer for changes by agents, read once by apps/access.py
     conversation: str | None = None  # the latest conversation with Medra opened from inside it, taken up again when it opens
     screen: str | None = None  # a screen the agent wrote for this app instead of the template's, with the same placeholders
     widget_screen: str | None = None  # likewise for its widget
@@ -65,7 +65,7 @@ class Instance(BaseModel):
     @classmethod
     def _older(cls, data: Any) -> Any:
         """A file from before access was set per agent: its own agent's switch goes, and "never" for agents and its data
-        reads as asking before each change (which agents reach the app at all is now chosen per agent)."""
+        reads as asking before each change. What is left in `agents` is moved into each agent's level by apps/access.py."""
         if isinstance(data, dict):
             data = {k: v for k, v in data.items() if k != "agent"}
             if data.get("agents") == "deny":
@@ -507,32 +507,24 @@ class AppBook:
 
     # --- agents and this app's data -----------------------------------------------------------------------------
 
-    def data_changes(self, app_id: str) -> Permission:
-        """Whether an agent that reaches this app changes its data freely (allow) or asks each time (ask): the person's
-        answer for this app, or app_data_changes."""
-        return self._changes(self._instance(app_id))
+    def ids(self) -> list[str]:
+        return [app.id for app in self._all()]
 
-    def _changes(self, app: Instance) -> Permission:
-        return app.agents or Permission(self.settings.app_data_changes)
+    def legacy_changes(self) -> dict[str, Permission]:
+        """The answers for changes by agents kept in apps from before levels per agent (apps/access.py moves them)."""
+        return {app.id: app.agents for app in self._all() if app.agents is not None}
 
-    def set_data_changes(self, app_id: str, permission: str | None) -> dict[str, Any]:
-        """The person's answer for changes to this app's data (allow or ask), or None to follow app_data_changes. It reads
-        the app back and fails unless the app now shows that answer."""
-        app = self._instance(app_id)
-        if permission not in (None, Permission.ALLOW.value, Permission.ASK.value):
-            raise AppError("permission is allow or ask")
-        self._save(app.model_copy(update={"agents": Permission(permission) if permission else None}))
-        shown = self.get(app_id)
-        if shown["data_changes"] != (permission or self.settings.app_data_changes):
-            raise AppError("the answer was saved but the app does not show it", 500)
-        return shown
+    def forget_legacy_changes(self) -> None:
+        for app in self._all():
+            if app.agents is not None:
+                self._save(app.model_copy(update={"agents": None}))
 
     def is_note(self, app: Instance) -> bool:
         template = self.templates.get(app.template)
         return template is not None and template.kind == "note"
 
     def _agent_facts(self, app: Instance) -> dict[str, Any]:
-        return {"data_changes": self._changes(app).value, "conversation": app.conversation}
+        return {"conversation": app.conversation}
 
     def set_conversation(self, app_id: str, conversation: str | None) -> None:
         """Remembers the latest conversation with Medra opened from inside the app, so the app takes it up again."""

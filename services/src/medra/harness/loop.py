@@ -11,7 +11,7 @@ from typing import Literal
 
 import jsonschema
 
-from medra.harness.approvals import Approval, Approvals
+from medra.harness.approvals import ALWAYS, Approval, Approvals
 from medra.harness.cards import card_of
 from medra.harness.manifest import AgentManifest, Permission
 from medra.harness.skills import listing, load_skills
@@ -20,7 +20,9 @@ from medra.profile import profile_prompt
 from medra.providers.base import Message, ModelProvider, Reasoning, ToolCall
 from medra.providers.fallback import Failure, Restart, Retrying, Route, Switched, next_step, single
 from medra.settings import Settings
-from medra.tools.registry import CALLING, Calling, Invalid, ToolEntry, available_to, decide_entry, for_model, language_code, scope_of, with_bundles
+from medra.tools.registry import CALLING, Calling, Invalid, Said, ToolEntry, available_to, decide_entry, for_model, language_code, plain, plain_line, scope_of, with_bundles
+from medra.tools.registry import in_language as in_lang
+from medra.tools.registry import name_in_words as in_words
 
 log = logging.getLogger("medra")
 
@@ -53,15 +55,6 @@ def in_language(words: dict[str, str], language: str) -> str:
     return words.get(language) or words.get("en") or next(iter(words.values()), "")
 
 
-def describe(arguments: str) -> str:
-    """What a call would do, in the person's terms: its arguments, one per line."""
-    try:
-        values = json.loads(arguments)
-    except json.JSONDecodeError:
-        return arguments
-    return "\n".join(f"{key}: {value}" for key, value in values.items()) if isinstance(values, dict) else str(values)
-
-
 def conversation_language(settings: Settings, locale: str | None) -> str:
     """The language the person's side of the turn is in, as a code: the fixed one when it is set, or else the phone's.
     It picks the words the turn shows besides the model's own (a tool's title on the status line)."""
@@ -70,8 +63,10 @@ def conversation_language(settings: Settings, locale: str | None) -> str:
     return fixed if 2 <= len(fixed) <= 3 else language_code(locale) or "en"
 
 
-def question_for(entry: ToolEntry, label: str, arguments: str, settings: Settings, language: str | None = None) -> tuple[str, str]:
-    """The title and detail of the card that asks the person. A tool that describes itself says it in their words.
+def question_for(entry: ToolEntry, arguments: str, settings: Settings, language: str | None = None, agent: str = "Medra") -> tuple[str, str]:
+    """The title and detail of the card that asks the person, in their words: "{agent} quiere apuntar 250 ml en Agua",
+    and a few plain lines under it. This is the one place a question card is worded: each tool says what its call would
+    do (`ToolEntry.describe`, a Said), and its words come from `tool_questions`. A call is never shown as its arguments.
 
     A call that cannot work is not put to the person: Invalid carries what the model is told instead, so a call the
     model has to correct does not ask twice."""
@@ -80,17 +75,51 @@ def question_for(entry: ToolEntry, label: str, arguments: str, settings: Setting
         jsonschema.validate(values, entry.tool.input_schema)
     except (json.JSONDecodeError, jsonschema.ValidationError) as error:
         raise Invalid(settings.prompts.tool_bad_arguments.format(name=entry.tool.name, error=getattr(error, "message", str(error)))) from error
+    said: Said | None = None
     if entry.describe:
         try:
-            told = entry.describe(values, language)
+            said = entry.describe(values, language)
         except Invalid:
             raise
-        except Exception:  # a description that fails falls back to the arguments
+        except Exception:  # a description that fails falls back to the tool's name in words
             log.exception("describing %s failed", entry.tool.name)
-            told = None
-        if told:
-            return told
-    return label, describe(arguments)
+    if said is None:
+        said = Said("tool", {"tool": in_words(entry.tool.name)}, [plain_line(k, v) for k, v in values.items()] if isinstance(values, dict) else [])
+    return ask_words(settings, said, said.language or language, agent)
+
+
+def ask_words(settings: Settings, said: Said, language: str | None, agent: str) -> tuple[str, str]:
+    """The card's title and detail from what a tool said: its action in the person's language after ask_title."""
+    words = settings.tool_questions.get(said.what) or settings.tool_questions["tool"]
+    fields = {k: plain(v) for k, v in said.fields.items()}
+    try:
+        action = (in_lang(words, language) or "").format(**fields)
+    except (KeyError, IndexError):
+        action = (in_lang(settings.tool_questions["tool"], language) or "{tool}").format(tool=said.what)
+    title = (in_lang(settings.ask_title, language) or "{agent}: {action}").format(agent=agent, action=action)
+    return title, "\n".join(line for line in said.detail if line and line.strip())
+
+
+def offer_always(entry: ToolEntry, agent: AgentManifest, arguments: str, language: str | None) -> str | None:
+    """The words of the answer that keeps a yes for what the call reaches ("Siempre en Agua"), or None when it has none."""
+    if entry.always is None:
+        return None
+    try:
+        values = json.loads(arguments)
+        return entry.always.offer(agent, values, language) if isinstance(values, dict) else None
+    except Exception:
+        log.exception("offering to keep a yes for %s failed", entry.tool.name)
+        return None
+
+
+def keep_always(entry: ToolEntry, agent: AgentManifest, arguments: str) -> AgentManifest:
+    """Keeps the yes for what the call reaches and gives back the agent as it is now. A failure keeps the one yes only."""
+    assert entry.always is not None
+    try:
+        return entry.always.keep(agent, json.loads(arguments))
+    except Exception:
+        log.exception("keeping a yes for %s failed", entry.tool.name)
+        return agent
 
 
 def tell_refused(entry: ToolEntry, arguments: str) -> None:
@@ -250,16 +279,21 @@ async def run_turn(
                 allowed = False
                 if entry and approvals and decide_entry(agent, entry, call.arguments) is Permission.ASK:
                     try:
-                        title, detail = question_for(entry, label, call.arguments, settings, language)
+                        title, detail = question_for(entry, call.arguments, settings, language, agent.name)
                     except Invalid as error:
                         messages.append({"role": "tool", "tool_call_id": call.id, "content": str(error)})
                         continue
+                    always = offer_always(entry, agent, call.arguments, language)
                     request = Approval(approvals.new_id(), call.name, title, detail)
-                    label = title  # the status line says it in the same words as the question
-                    yield Event("ask", json.dumps({"id": request.id, "title": request.title, "detail": request.detail}))
-                    allowed = await approvals.wait(request, settings.approval_seconds)
+                    yield Event("ask", json.dumps({"id": request.id, "title": request.title, "detail": request.detail, **({"always": always} if always else {})}, ensure_ascii=False))
+                    answer = await approvals.wait_answer(request.id, settings.approval_seconds)
+                    allowed = answer is True or answer == ALWAYS
+                    kept = bool(always) and answer == ALWAYS
+                    if kept:
+                        # "Always in Agua": the yes is kept for that app, and the rest of the turn knows it.
+                        agent = keep_always(entry, agent, call.arguments)
                     # The answer is part of the turn, so a client that reads the turn later knows the question was answered.
-                    yield Event("answered", json.dumps({"id": request.id, "allow": allowed}))
+                    yield Event("answered", json.dumps({"id": request.id, "allow": allowed, **({"always": True} if kept else {})}))
                     if not allowed:
                         tell_refused(entry, call.arguments)
                         messages.append({"role": "tool", "tool_call_id": call.id, "content": settings.prompts.tool_refused.format(name=call.name)})

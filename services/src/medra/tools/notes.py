@@ -12,7 +12,7 @@ from typing import Any
 from medra.harness.manifest import Effect
 from medra.memory.book import NAME, MemoryBook, NoteError
 from medra.settings import PromptTexts
-from medra.tools.registry import CALLING, Told, ToolEntry, define
+from medra.tools.registry import CALLING, Told, ToolEntry, define, says
 
 __all__ = ["NAME", "first_line", "notes_tools"]
 
@@ -91,8 +91,9 @@ def notes_tools(folder: Path, max_bytes: int = 200_000, on_write: Callable[[str]
             Effect.WRITE,
             add_to_note,
             ["name", "text"],
+            describe=says("notes_add", {"note": "name"}, ["text"]),
         ),
-        define("notes_list", {"en": "Looking at your notes", "es": "Mirando tus notas"}, "List the names of the person's notes.", {}, Effect.READ, list_notes),
-        define("notes_read", {"en": "Reading a note", "es": "Leyendo una nota"}, "Read one of the person's notes by its name.", {"name": {"type": "string", "maxLength": 100}}, Effect.READ, read_note, ["name"]),
-        define("notes_search", {"en": "Searching your notes", "es": "Buscando en tus notas"}, "Find the lines of the person's notes that mention a word or phrase.", {"query": {"type": "string", "maxLength": 200}}, Effect.READ, search_notes, ["query"]),
+        define("notes_list", {"en": "Looking at your notes", "es": "Mirando tus notas"}, "List the names of the person's notes.", {}, Effect.READ, list_notes, describe=says("notes_list")),
+        define("notes_read", {"en": "Reading a note", "es": "Leyendo una nota"}, "Read one of the person's notes by its name.", {"name": {"type": "string", "maxLength": 100}}, Effect.READ, read_note, ["name"], describe=says("notes_read", {"note": "name"})),
+        define("notes_search", {"en": "Searching your notes", "es": "Buscando en tus notas"}, "Find the lines of the person's notes that mention a word or phrase.", {"query": {"type": "string", "maxLength": 200}}, Effect.READ, search_notes, ["query"], describe=says("notes_search", {"query": "query"})),
     ]

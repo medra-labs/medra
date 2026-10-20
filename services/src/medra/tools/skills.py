@@ -4,7 +4,7 @@ from typing import Any
 
 from medra.harness.manifest import Effect
 from medra.harness.skills import Skill
-from medra.tools.registry import ToolEntry, define
+from medra.tools.registry import ToolEntry, define, says
 
 
 def skill_tools(skills: dict[str, Skill]) -> list[ToolEntry]:
@@ -31,5 +31,6 @@ def skill_tools(skills: dict[str, Skill]) -> list[ToolEntry]:
             Effect.READ,
             read,
             ["name"],
+            describe=says("skill_read", {"name": "name"}),
         )
     ]

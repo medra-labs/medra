@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 from medra.harness.manifest import Effect
 from medra.settings import Settings
-from medra.tools.registry import Told, ToolEntry, define
+from medra.tools.registry import Told, ToolEntry, define, says
 
 SPACES = re.compile(r"\s+")
 PRICE = re.compile(r"(?:[$€£]\s?\d[\d.,]*|\d[\d.,]*\s?(?:€|£|\$|USD|EUR|GBP))")
@@ -155,6 +155,7 @@ def web_tools(settings: Settings, provider: SearchProvider | None = None) -> lis
             web_search,
             ["query"],
             [settings.web_provider],
+            describe=says("web_search", {"query": "query"}),
         ),
         define(
             "image_search",
@@ -167,5 +168,6 @@ def web_tools(settings: Settings, provider: SearchProvider | None = None) -> lis
             image_search,
             ["query"],
             [settings.web_provider],
+            describe=says("image_search", {"query": "query"}),
         ),
     ]

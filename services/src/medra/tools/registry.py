@@ -2,18 +2,83 @@
 
 import contextvars
 import json
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, NamedTuple
 
 from mcp.types import Tool
 
 from medra.harness.manifest import META_KEY, Effect, Permission, Runs, decide_call
 
 Run = Callable[[dict[str, Any]], Awaitable[str]]
-# What a call would do, in the person's words: a title and a detail for the question card, given the call's arguments and
-# the conversation's language (a code such as "es"). None falls back to the arguments.
-Describe = Callable[..., tuple[str, str] | None]
+
+
+class Said(NamedTuple):
+    """What a call would do, in the person's words, for the question card: [what] names its words in the settings
+    (`tool_questions`, "app_data.add"), which [fields] fill ("apuntar {what} en {app}"), and [detail] is a few plain lines
+    under it (the text of a note, the address it opens). harness/loop.py `question_for` is the one place that words a card
+    from it: "{agent} quiere {action}". Never the call's raw arguments."""
+
+    what: str
+    fields: dict[str, Any] = {}
+    detail: list[str] = []
+    # The language the detail is written in, when it is not the conversation's (an app's words are in the app's
+    # language): the card then says all of it in that language.
+    language: str | None = None
+
+
+def plain(value: Any) -> str:
+    """A value as plain words for a person: a list is its items with commas, an object its values, a yes/no a word-free
+    mark, and never brackets, braces or quotes."""
+    if isinstance(value, bool):
+        return "✓" if value else "✗"
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    if isinstance(value, dict):
+        return ", ".join(plain(v) for v in value.values() if v not in (None, "", [], {}))
+    if isinstance(value, (list, tuple)):
+        return ", ".join(plain(v) for v in value if v not in (None, "", [], {}))
+    return " ".join(str(value).split()) if value is not None else ""
+
+
+def name_in_words(name: str) -> str:
+    """A name as words, for one with no title: `list_events` is "List events"."""
+    words = re.sub(r"([a-z])([A-Z])", r"\1 \2", name).replace("_", " ").replace("-", " ").replace(".", " ").split()
+    text = " ".join(words).lower()
+    return text[:1].upper() + text[1:]
+
+
+def plain_line(key: str, value: Any) -> str:
+    """One detail of a call whose tool has no words of its own: its name in words and its value in plain words."""
+    shown = plain(value)
+    return f"{name_in_words(key)}: {shown}" if shown else ""
+
+
+# What a call would do, given the call's arguments and the conversation's language (a code such as "es"). Every tool an
+# agent can be asked about has one (tests/test_questions.py).
+Describe = Callable[..., Said | None]
+
+
+def says(what: str, fields: dict[str, str] | None = None, detail: list[str] | None = None) -> Describe:
+    """A describe for a tool whose words take the call's arguments as they are: [fields] fills the action's words from
+    the arguments they name ({"note": "name"}), and [detail] lists the arguments shown under it, in plain words."""
+
+    def describe(args: dict[str, Any], language: str | None = None) -> Said:
+        filled = {key: plain(args.get(name, "")) for key, name in (fields or {}).items()}
+        return Said(what, filled, [plain(args[name]) for name in detail or [] if args.get(name) not in (None, "", [], {})])
+
+    return describe
+
+
+@dataclass(frozen=True)
+class Always:
+    """For a call whose permission the thing it reaches sets (an app): the words of the answer that keeps a yes for it
+    ("Siempre en Agua"), or None when there is none to keep, and what keeping it does. [keep] saves the yes and gives
+    back the caller as it is now, so the rest of the turn does not ask again."""
+
+    offer: Callable[[Any, dict[str, Any], str | None], str | None]
+    keep: Callable[[Any, dict[str, Any]], Any]
 # A text in several languages, by code. English is always there and is the fallback.
 Words = dict[str, str]
 # The grant a call needs beyond the tool's own, from its arguments: "network:api.open-meteo.com" for one host, "app:agua" for one app.
@@ -69,6 +134,7 @@ class ToolEntry:
     given_to: Callable[[str], bool] | None = None
     # The service it comes from as the person names it ("Google Calendar"), for a connector's tool.
     service: str | None = None
+    always: Always | None = None
 
     def title_in(self, language: str | None) -> str:
         """The title in [language] (a code such as "es" or "es-ES"), or in English when the tool has none in it."""
@@ -99,6 +165,7 @@ def define(
     origin: str = "builtin",
     scope: Scope | None = None,
     owner: Owner | None = None,
+    always: Always | None = None,
 ) -> ToolEntry:
     """A tool that runs on the backend. Its effect says what a call does, which is what its permission is decided by.
 
@@ -108,7 +175,7 @@ def define(
         raise ValueError(f"the tool {name} needs an English title")
     meta = {"runs": Runs.BACKEND.value, "effect": effect.value, "connections": connections or [], "undoable": False, "source": origin}
     schema = {"type": "object", "properties": params, "required": required or [], "additionalProperties": False}
-    return ToolEntry(Tool(name=name, title=title["en"], description=description, input_schema=schema, meta={META_KEY: meta}), run, describe, refused, scope, dict(title), owner)
+    return ToolEntry(Tool(name=name, title=title["en"], description=description, input_schema=schema, meta={META_KEY: meta}), run, describe, refused, scope, dict(title), owner, always=always)
 
 
 def scope_of(entry: ToolEntry, arguments: str | dict[str, Any]) -> str | None:

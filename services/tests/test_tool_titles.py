@@ -7,7 +7,7 @@ import pytest
 from medra.harness.loop import conversation_language, run_turn
 from medra.providers.base import ToolCall
 from medra.settings import Settings
-from medra.tools.app_data import ACTION_TITLES, ACTIONS
+from medra.tools.app_data import ACTIONS
 from medra.tools.catalogue import build_tools
 
 from tests.test_loop import Scripted
@@ -35,9 +35,13 @@ def test_a_title_is_picked_by_the_code_of_the_language_and_falls_back_to_english
     assert notes.title_in("fr") == notes.title_in(None) == "Looking at your notes"
 
 
-def test_every_question_about_an_app_s_data_has_its_title_in_each_language():
+def test_every_question_has_its_words_in_each_language():
+    words = Settings().tool_questions
+    assert {f"app_data.{a}" for a in ACTIONS} <= set(words)
+    for key, by_language in words.items():
+        assert set(LANGUAGES) <= set(by_language), key
     for language in LANGUAGES:
-        assert set(ACTION_TITLES[language]) == set(ACTIONS)
+        assert language in Settings().ask_title and language in Settings().ask_always
 
 
 def test_the_conversation_s_language_is_the_fixed_one_or_the_phone_s():

@@ -9,7 +9,7 @@ import pytest
 
 from medra.apps.book import AppBook
 from medra.check import library_reader
-from medra.harness.loop import run_turn
+from medra.harness.loop import question_for, run_turn
 from medra.maker.agent import delegate_tools, run_job
 from medra.maker.render import Render
 from medra.providers.base import ToolCall
@@ -263,8 +263,8 @@ def test_the_question_says_what_will_be_made_in_the_persons_words(tmp_path):
     cfg = settings(tmp_path)
     book, _ = existing(cfg, "hydration", {"what": "Agua"})
     tools = {e.tool.name: e for e in delegate_tools(cfg, book, lambda s, n: None, None, set())}
-    assert tools["make_app"].describe({"request": "Una app de filosofía", "language": "es"}, "es") == ("Crear una app", "Una app de filosofía")
-    assert tools["change_app"].describe({"app": "agua", "request": "vasos de 750"}, "es") == ("Cambiar una app", "Agua · vasos de 750")
+    assert question_for(tools["make_app"], json.dumps({"request": "Una app de filosofía", "language": "es"}), cfg, "es") == ("Medra quiere hacer una app", "Una app de filosofía")
+    assert question_for(tools["change_app"], json.dumps({"app": "agua", "request": "vasos de 750"}), cfg, "es") == ("Medra quiere cambiar Agua", "vasos de 750")
 
 
 @pytest.mark.anyio

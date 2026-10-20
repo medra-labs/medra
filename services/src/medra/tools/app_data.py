@@ -2,29 +2,25 @@
 
 Apps are not tools: an app is something the person has, and this one tool reaches its data through the app book (the
 one data API). Whether a caller may use it on an app is decided by the one rule in apps/reach.py (`owner`, called from
-`registry.decide_entry`): the agent must reach the app, reading is then free, and changing its data is free or asks as
-the person said for that app. An app's own free-form part uses it through `window.medra`, where the backend fixes `app`
+`registry.decide_entry`): with the level a call needs in that app, the agent acts without asking; without it, the call
+asks, and the person can keep the yes for that app (`always`), which raises the agent's level there (apps/access.py). An app's own free-form part uses it through `window.medra`, where the backend fixes `app`
 to the app itself, so an app only ever touches its own data. Every answer is the app's figures as JSON, which the model
 reads and the part redraws from.
 """
 
 import json
+import re
 from typing import Any
 
-from medra.apps.book import AppBook
+from medra.apps.access import AccessBook
+from medra.apps.book import AppBook, Instance
+from medra.apps.reach import AppAction, access_of, app_permission, raised
 from medra.apps.template import AppError
-from medra.apps.reach import AppAction, app_permission
-from medra.harness.manifest import Effect, Permission
-from medra.tools.registry import Told, ToolEntry, define, in_language
+from medra.harness.manifest import AppCaller, Effect, Permission
+from medra.tools.registry import Always, Said, Told, ToolEntry, define, in_language, plain
 
 ACTIONS = ["read", "add", "undo", "params", "reminder"]
 NAME = "app_data"
-
-# The question card's title for each action, by language: what the person is asked to allow.
-ACTION_TITLES = {
-    "en": {"read": "Read an app's data", "add": "Log in an app", "undo": "Undo an app's last entry", "params": "Change an app", "reminder": "Set an app's reminder"},
-    "es": {"read": "Leer los datos de una app", "add": "Apuntar en una app", "undo": "Deshacer lo último de una app", "params": "Cambiar una app", "reminder": "Poner el recordatorio de una app"},
-}
 
 TITLE = {"en": "Using an app's data", "es": "Usando los datos de una app"}
 DESCRIPTION = (
@@ -84,14 +80,76 @@ def runner(book: AppBook):
     return run
 
 
-def describe_for():
-    def describe(args: dict[str, Any], language: str | None = None) -> tuple[str, str]:
+TOKEN = re.compile(r"\{(\w+)\}")
+
+
+def entry_words(book: AppBook, app: Instance, values: dict[str, Any]) -> str:
+    """An entry as the person would say it, from the line its template writes: "250 ml", "Sentadilla · 60 x 8",
+    "Bien · Deporte". A bare number takes the app's unit. Fields the line does not name follow it."""
+    try:
+        template = book.template(app.template)
+        line = template.entry.line if template.entry else ""
+    except AppError:
+        line = ""
+    # What follows the date and time of the line is the entry itself.
+    shown = line.split(": ", 1)[1] if ": " in line else line.lstrip("- ")
+    used = set(TOKEN.findall(shown))
+    text = TOKEN.sub(lambda m: plain(values.get(m.group(1), "")), shown)
+    text = re.sub(r"\s*\|\s*", " · ", text)
+    text = re.sub(r"\[\s*✓?\s*\]|\[|\]", "", text)
+    rest = [plain(v) for k, v in values.items() if k not in used and k not in ("date", "time", "undo")]
+    parts = [p.strip(" ·") for p in [text, *rest] if p and p.strip(" ·")]
+    said = " · ".join(parts)
+    unit = str(app.params.get("unit") or "").strip()
+    if unit and re.fullmatch(r"[+-]?[\d.,]+", said):
+        said = f"{said} {unit}"
+    return said
+
+
+def describe_for(book: AppBook, settings: Any):
+    def words(key: str, language: str | None, **fields: Any) -> str:
+        return (in_language(settings.tool_questions.get(key) or {}, language) or "").format(**fields)
+
+    def describe(args: dict[str, Any], language: str | None = None) -> Said:
         action = args.get("action", "read")
-        detail = {"add": args.get("values"), "params": args.get("params"), "reminder": args.get("reminder")}.get(action)
-        titles = {lang: words.get(action, words["read"]) for lang, words in ACTION_TITLES.items()}
-        return (in_language(titles, language) or str(action), f"{args.get('app', '')}" + (f": {json.dumps(detail, ensure_ascii=False)}" if detail else ""))
+        try:
+            app = book.match(str(args.get("app", ""))[:80])
+            name = app.name
+        except AppError:
+            app, name = None, str(args.get("app", ""))
+        if action == "add" and app is not None:
+            values = args.get("values") or {}
+            day = values.get("date")
+            return Said("app_data.add", {"what": entry_words(book, app, values), "app": name}, [words("app_data.on", language, date=day)] if day else [])
+        if action == "params" and app is not None:
+            given = args.get("params") or {}
+            try:
+                template = book.template(app.template)
+                lines = [f"{template.param_label(k, app.lang)}: {plain(v)}" for k, v in given.items()]
+            except Exception:
+                lines = [plain(v) for v in given.values()]
+            return Said("app_data.params", {"app": name}, lines)
+        if action == "reminder":
+            given = args.get("reminder") or {}
+            if given.get("on") is False:
+                return Said("app_data.reminder_off", {"app": name})
+            lines = []
+            if given.get("at"):
+                lines.append(words("app_data.at", language, at=given["at"]))
+            if given.get("every"):
+                lines.append(words("app_data.every", language, every=plain(given["every"])))
+            if given.get("start") and given.get("end"):
+                lines.append(words("app_data.between", language, start=given["start"], end=given["end"]))
+            return Said("app_data.reminder", {"app": name}, [" · ".join(lines)] if lines else [])
+        if action == "undo":
+            return Said("app_data.undo", {"app": name})
+        return Said("app_data.read", {"app": name})
 
     return describe
+
+
+def action_of(args: dict[str, Any]) -> AppAction:
+    return AppAction.READ if args.get("action", "read") == "read" else AppAction.CHANGE
 
 
 SCHEMA = {
@@ -115,12 +173,31 @@ def app_data_tools(book: AppBook) -> list[ToolEntry]:
         return "app:" + found if found else None
 
     def owner(caller: Any, args: dict[str, Any]) -> Permission | None:
-        """The one rule for a caller and an app (apps/reach.py): reach, then free reading, then the app's answer for changes."""
+        """The one rule for a caller and an app (apps/reach.py): the agent's level there against what the call needs."""
         found = matched(args)
         if found is None:
             return None
-        action = AppAction.READ if args.get("action", "read") == "read" else AppAction.CHANGE
-        return app_permission(caller, found, action, book.data_changes(found))
+        return app_permission(caller, found, action_of(args))
+
+    def offer(caller: Any, args: dict[str, Any], language: str | None) -> str | None:
+        """"Siempre en Agua": offered to one of the person's agents for an app it has not got the level for."""
+        found = matched(args)
+        if found is None or isinstance(caller, AppCaller) or access_of(caller) is None:
+            return None
+        if app_permission(caller, found, action_of(args)) is not Permission.ASK:
+            return None
+        return (in_language(book.settings.ask_always, language) or "{app}").format(app=book.instance(found).name)
+
+    def keep(caller: Any, args: dict[str, Any]) -> Any:
+        """Raises the agent's level in the app to what the call needs, kept for every later call, and gives it back."""
+        found = matched(args)
+        access = access_of(caller)
+        if found is None or access is None:
+            return caller
+        now = raised(access, found, action_of(args))
+        if now is not access:
+            AccessBook(book.settings).set_level(caller.id, found, now.level(found))
+        return caller.model_copy(update={"access": now})
 
     return [
         define(
@@ -131,9 +208,10 @@ def app_data_tools(book: AppBook) -> list[ToolEntry]:
             Effect.WRITE,
             runner(book),
             ["app", "action"],
-            describe=describe_for(),
+            describe=describe_for(book, book.settings),
             scope=scope,
             owner=owner,
+            always=Always(offer, keep),
         ),
     ]
 

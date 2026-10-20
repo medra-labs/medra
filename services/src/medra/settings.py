@@ -8,7 +8,7 @@ holds its key, read from the environment or from the repository's `.env`.
 import os
 import tomllib
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from dotenv import dotenv_values
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -96,8 +96,6 @@ class AppWords(Strict):
     long_date: str = Field(default="{month} {day}, {year}", description="A date in another year.")
     today: str = "today"
     yesterday: str = "yesterday"
-    make_title: str = "Make an app"
-    update_title: str = "Change an app"
     template: str = "Template"
     separator: str = " · "
     own_screen: str = Field(default="A screen made for you", description="The question card's line when an agent writes an app's own screen.")
@@ -120,8 +118,6 @@ def default_app_words() -> dict[str, AppWords]:
             long_date="{day} {month} {year}",
             today="hoy",
             yesterday="ayer",
-            make_title="Crear una app",
-            update_title="Cambiar una app",
             template="Plantilla",
             own_screen="Una pantalla hecha para ti",
             updated_today="Actualizado a las {time}",
@@ -469,6 +465,18 @@ class Steering(Strict):
 
 
 class Settings(Strict):
+    @model_validator(mode="before")
+    @classmethod
+    def _older(cls, data: Any) -> Any:
+        """Settings written before access to apps had levels: "all" reads as change, and the per-app answer for changes
+        (app_data_changes) is gone, since the level each agent has in each app says it now."""
+        if isinstance(data, dict):
+            data = {k: v for k, v in data.items() if k not in ("app_data_changes", "connector_question")}
+            for key in ("core_agent_apps", "hired_agent_apps"):
+                if data.get(key) == "all":
+                    data[key] = "change"
+        return data
+
     delegation: Delegation = Field(default_factory=Delegation)
     steering: Steering = Field(default_factory=Steering)
     providers: dict[str, Provider] = Field(
@@ -548,9 +556,50 @@ class Settings(Strict):
         default_factory=lambda: {"en": "Using {connector}", "es": "Usando {connector}"},
         description="What the status line says for a connector's tool that has no title of its own, by language.",
     )
-    connector_question: dict[str, str] = Field(
-        default_factory=lambda: {"en": "{connector}: {tool}", "es": "{connector}: {tool}"},
-        description="The title of the question when a connector's tool asks first, by language. {tool} is the tool's title, or its name in words.",
+    ask_title: dict[str, str] = Field(
+        default_factory=lambda: {"en": "{agent} wants to {action}", "es": "{agent} quiere {action}"},
+        description="The question card's title when a call asks first, by language: {agent} is the agent's name and {action} what the call would do, from tool_questions.",
+    )
+    ask_always: dict[str, str] = Field(
+        default_factory=lambda: {"en": "Always in {app}", "es": "Siempre en {app}"},
+        description="The question card's answer that keeps a yes for one app (it raises the agent's level there), by language.",
+    )
+    tool_questions: dict[str, dict[str, str]] = Field(
+        default_factory=lambda: {
+            "app_data.read": {"en": "look at {app}", "es": "mirar {app}"},
+            "app_data.add": {"en": "log {what} in {app}", "es": "apuntar {what} en {app}"},
+            "app_data.undo": {"en": "undo the last entry in {app}", "es": "deshacer lo último de {app}"},
+            "app_data.params": {"en": "change {app}", "es": "cambiar {app}"},
+            "app_data.reminder": {"en": "set {app}'s reminder", "es": "poner el recordatorio de {app}"},
+            "app_data.reminder_off": {"en": "turn off {app}'s reminder", "es": "apagar el recordatorio de {app}"},
+            "app_data.at": {"en": "at {at}", "es": "a las {at}"},
+            "app_data.every": {"en": "every {every} h", "es": "cada {every} h"},
+            "app_data.between": {"en": "from {start} to {end}", "es": "de {start} a {end}"},
+            "app_data.on": {"en": "on {date}", "es": "el {date}"},
+            "notes_add": {"en": "keep this in {note}", "es": "guardar esto en {note}"},
+            "notes_list": {"en": "look at your notes", "es": "ver tus notas"},
+            "notes_read": {"en": "read your note {note}", "es": "leer tu nota {note}"},
+            "notes_search": {"en": "search your notes for “{query}”", "es": "buscar «{query}» en tus notas"},
+            "weather_forecast": {"en": "check the weather in {place}", "es": "mirar el tiempo en {place}"},
+            "skill_read": {"en": "read its guide {name}", "es": "leer su guía {name}"},
+            "net_fetch": {"en": "open {host}", "es": "abrir {host}"},
+            "web_search": {"en": "search the web for “{query}”", "es": "buscar «{query}» en internet"},
+            "image_search": {"en": "look for pictures of “{query}”", "es": "buscar fotos de «{query}»"},
+            "app_offer": {"en": "offer you an app: {name}", "es": "ofrecerte una app: {name}"},
+            "app_starter": {"en": "look at how {name} starts", "es": "mirar cómo empieza {name}"},
+            "app_make": {"en": "make the app {name}", "es": "crear la app {name}"},
+            "app_update": {"en": "change {app}", "es": "cambiar {app}"},
+            "make_app": {"en": "make an app", "es": "hacer una app"},
+            "change_app": {"en": "change {app}", "es": "cambiar {app}"},
+            "ask_person": {"en": "ask you something", "es": "preguntarte algo"},
+            "offer_nudges": {"en": "suggest a few directions", "es": "proponerte unos rumbos"},
+            "notify": {"en": "send you a notification", "es": "enviarte un aviso"},
+            "delegate": {"en": "hand this to {agent}", "es": "pasarle esto a {agent}"},
+            "connector": {"en": "use {connector}: {tool}", "es": "usar {connector}: {tool}"},
+            "tool": {"en": "use {tool}", "es": "usar {tool}"},
+        },
+        description="What a call would do, by tool (or tool.action) and language, as the question card says it after ask_title: the action and a few words for its details. "
+        "Each tool fills the fields it names (tools/registry.py Said); `tool` is for a tool with no words of its own.",
     )
     public_url: str | None = Field(default=None, description="The address phones reach this server at, put in the pairing QR. Unset, `medra.pair` needs --url.")
     devices_file: Path = Field(default=ROOT / "data" / "devices.json", description="The paired devices, with a SHA-256 of each token (never the token).")
@@ -659,9 +708,18 @@ class Settings(Strict):
     app_migrate_notes: bool = Field(default=True, description="Whether the server moves each app that still keeps its data in a note into its own store when it starts (and an app the first time it is read). A copy of the note and of the app's file is kept in `apps_dir/migrated/<id>`.")
     app_migrated_notes: Literal["move", "keep"] = Field(default="move", description="What happens to an app's old note once its data is in the store: move takes it out of the notes (the copy in `apps_dir/migrated` stays), keep leaves it where it was.")
     app_keep_deleted_data: bool = Field(default=True, description="Whether a deleted app's data is kept in `apps_dir/deleted`, so it can be brought back by hand.")
-    app_data_changes: Literal["allow", "ask"] = Field(default="ask", description="Whether an agent that reaches an app changes its data freely (allow) or asks the person each time (ask), when the person has not said for that app. Reading is free for an agent that reaches the app. Each app can set its own in its menu.")
-    core_agent_apps: Literal["all", "none"] = Field(default="all", description="Which of the person's apps the core agent (Medra) reaches until the person chooses: all of them, or none.")
-    hired_agent_apps: Literal["all", "none"] = Field(default="none", description="Which apps a hired agent reaches when none were chosen as it was hired: all of them, or none. The person chooses per agent in its card.")
+    core_agent_apps: Literal["none", "read", "change"] = Field(
+        default="change",
+        description="The core agent's (Medra's) level in every app the person has not set for it: none (it does not see the app), read, or read and change. Jose (2026-10-20): Medra reads and changes every app. A stored \"all\" from before reads as change.",
+    )
+    hired_agent_apps: Literal["none", "read", "change"] = Field(
+        default="none",
+        description="A hired agent's level in every app the person did not give it when hiring or set later on its card. Jose (2026-10-20): a hire has only the apps given when hired and asks for the rest. A stored \"all\" from before reads as change.",
+    )
+    hired_agent_given_level: Literal["read", "change"] = Field(
+        default="change",
+        description="The level an app given to an agent as it is hired starts at, when the hire names apps without levels.",
+    )
     app_context: str = Field(
         default=(
             "The person is talking to you from inside their app {name} (id {id}). {description} Unless they say otherwise, what they say is "
@@ -672,10 +730,11 @@ class Settings(Strict):
     app_context_can: dict[str, str] = Field(
         default_factory=lambda: {
             "data": "Read it and log in it with app_data.",
+            "read": "Read it with app_data; logging or changing its data asks the person first.",
             "change": "Change how it looks or works with change_app.",
-            "none": "You cannot reach this app's data: the person left it out of the apps you reach. Say so if they ask you to read or log in it.",
+            "none": "You have no access to this app yet: reading or logging in it with app_data asks the person first.",
         },
-        description="The pieces of {can} in app_context: data when the agent reaches the app with app_data, change when it has change_app, none when it does not reach the app.",
+        description="The pieces of {can} in app_context: data when the agent reads and changes the app's data with app_data, read when it only reads it, change when it has change_app, none when it has no access to the app.",
     )
     app_data_entries_told: int = Field(default=20, ge=0, description="How many of an app's latest entries the app-data tool tells the model with its figures.")
     app_default_language: str = Field(default="en", description="The language of an app's fixed words when none is asked for and the template has it. Falls back to English.")

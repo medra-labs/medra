@@ -17,7 +17,7 @@ from medra.harness.manifest import Effect
 from medra.harness.runs import CURRENT
 from medra.providers.base import Message
 from medra.settings import Settings
-from medra.tools.registry import ToolEntry, define
+from medra.tools.registry import ToolEntry, define, says
 
 
 def steer_reader(settings: Settings) -> Callable[[], list[Message]]:
@@ -71,5 +71,6 @@ def nudge_tools(settings: Settings) -> list[ToolEntry]:
             Effect.READ,
             offer,
             ["options"],
+            describe=says("offer_nudges", {}, ["options"]),
         )
     ]

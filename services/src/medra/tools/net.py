@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from medra.harness.manifest import Effect
-from medra.tools.registry import ToolEntry, define
+from medra.tools.registry import Said, ToolEntry, define
 
 
 def host_of(url: str) -> str | None:
@@ -62,5 +62,6 @@ def net_tools(timeout: float, max_bytes: int, transport: httpx.AsyncBaseTranspor
             fetch,
             ["url"],
             scope=scope,
+            describe=lambda args, language=None: Said("net_fetch", {"host": urlsplit(str(args.get("url", ""))).hostname or str(args.get("url", ""))}, [str(args.get("url", ""))]),
         ),
     ]

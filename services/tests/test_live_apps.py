@@ -14,6 +14,7 @@ from medra.apps.views import Context
 from medra.apps.weather import weather_summary
 from medra.apps.words import app_words
 from medra.check import library_check
+from medra.harness.loop import question_for
 from medra.harness.manifest import Effect
 from medra.providers.base import ToolCall
 from medra.server import create_app, load_agents
@@ -446,8 +447,8 @@ async def test_app_make_for_a_live_screen_needs_its_instruction_and_says_it_keep
 
 def test_the_question_card_of_a_weather_app_is_in_the_persons_words(tmp_path):
     _, tools = app_tools(tmp_path)
-    title, detail = tools["app_make"].describe({"template": "weather", "params": {"place": "Vigo"}, "language": "es"})
-    assert title == "Crear una app" and detail == "Plantilla: Tiempo · Sitio: Vigo"
+    title, detail = question_for(tools["app_make"], json.dumps({"template": "weather", "params": {"place": "Vigo"}, "language": "es"}), Settings())
+    assert title == "Medra quiere crear la app Tiempo en Vigo" and detail == "Plantilla: Tiempo\nSitio: Vigo"
 
 
 def test_the_general_agent_knows_an_app_can_be_made_of_almost_anything_and_hands_it_to_make_app():

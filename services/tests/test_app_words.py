@@ -237,7 +237,7 @@ async def test_a_wrong_param_is_corrected_by_the_model_and_the_person_is_asked_o
         "Hecha.",
     )
     b, _, asks = await answered(tmp_path, provider)
-    assert len(asks) == 1 and asks[0]["title"] == "Crear una app" and asks[0]["detail"] == "Plantilla: Seguimiento · Qué: Agua · Unidad: vasos"
+    assert len(asks) == 1 and asks[0]["title"] == "Medra quiere crear la app Agua" and asks[0]["detail"] == "Plantilla: Seguimiento\nQué: Agua\nUnidad: vasos"
     told = provider.calls[1][-1]["content"]
     assert "mode cannot be 'daily'" in told and "the person was not asked" in told
     assert [a["id"] for a in b.listing()] == ["agua"] and b.get("agua")["params"]["goal"] == 0
@@ -258,7 +258,7 @@ async def test_app_update_asks_with_the_change_in_the_persons_words_and_changes_
 
     provider = Scripted(call("app_update", app="agua", params={"goal": 10}), "Listo.")
     b, _, asks = await answered(tmp_path, provider, setup=setup)
-    assert asks[0]["title"] == "Cambiar una app" and asks[0]["detail"] == "Agua · Meta al día: 8 vasos → 10 vasos"
+    assert asks[0]["title"] == "Medra quiere cambiar Agua" and asks[0]["detail"] == "Meta al día: 8 vasos → 10 vasos"
     assert b.get("agua")["params"]["goal"] == 10 and "Changed the app Agua" in provider.calls[1][-1]["content"]
 
 
@@ -269,8 +269,8 @@ async def test_no_goal_reads_as_a_dash_and_the_status_line_follows_the_question(
 
     provider = Scripted(call("app_update", app="Agua", params={"goal": 10}), "Listo.")
     _, events, asks = await answered(tmp_path, provider, setup=setup)
-    assert asks[0]["detail"] == "Agua · Meta al día: — → 10 vasos"
-    assert [e.text for e in events if e.type == "status"] == ["Cambiar una app"]
+    assert asks[0]["detail"] == "Meta al día: — → 10 vasos"
+    assert [e.text for e in events if e.type == "status"] == ["Changing an app"]
 
 
 @pytest.mark.anyio

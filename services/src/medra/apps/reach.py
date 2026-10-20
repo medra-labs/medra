@@ -1,17 +1,15 @@
-"""Which of the person's apps a caller reaches, and what it may do there: the one rule for every caller and every way in.
+"""What a caller may do in one of the person's apps without asking: the one rule for every caller and every way in.
 
-Two answers make it, each kept where the person gives it:
+Each of the person's agents has a level in each app (`AgentManifest.access`, kept by apps/access.py): nothing (it does
+not see the app), read (its figures and records), or read and change (its data: an entry, undo, its params, its
+reminder). With the level a call needs, the agent acts without asking, since it acts because the person asked or gave it
+the task. Without it, the call asks the person with the normal question card, which also offers to keep the answer for
+that app ("always in Agua", which raises the agent's level there). Medra has read and change on every app by default
+(`core_agent_apps`); a hire has the apps given when it was hired and asks for the rest (`hired_agent_apps`).
 
-- **Reach, per agent.** Each agent reaches all of the person's apps or only the ones chosen for it (`AgentManifest.apps`,
-  kept by `AgentBook.apps_of`). Medra reaches all of them by default (`core_agent_apps`); a hired agent reaches the ones
-  chosen when it was hired (`hired_agent_apps` when none were). An app the agent does not reach is never read or changed
-  by it, whatever else it was granted.
-- **Changes, per app.** For an agent that reaches the app, reading it is free, and changing its data (logging, undoing,
-  its params, its reminder) is free or asks each time, as the person said in the app's menu (`app_data_changes` until
-  they do). Changing the app itself (`change_app`) follows the agent's own grants, since its plan card is where the
-  person decides.
-
-An app's own free-form part is not an agent: it reaches its own data only, under its own grants.
+Changing the app itself (`change_app`) is not decided here: its plan card is where the person sees what will be built,
+so the agent's own grants decide it. An app's own free-form part is not an agent: it reaches its own data only, under
+its own grants. An agent that is not the person's (a sub-agent, with no access set) follows its own grants too.
 
 `app_permission` is called by every tool that reaches an app (through `ToolEntry.owner`, in `registry.decide_entry`), so
 the turn loop, a routine, the bridge and the phone's question cards all get the same answer.
@@ -20,7 +18,7 @@ the turn loop, a routine, the bridge and the phone's question cards all get the 
 from enum import StrEnum
 from typing import Any
 
-from medra.harness.manifest import AppCaller, Permission
+from medra.harness.manifest import AppAccess, AppCaller, AppLevel, Permission
 
 
 class AppAction(StrEnum):
@@ -29,23 +27,45 @@ class AppAction(StrEnum):
     REBUILD = "rebuild"  # the app itself, through change_app
 
 
-def reaches(caller: Any, app_id: str) -> bool:
-    """Whether [caller] reaches the app at all: an app only itself, an agent the apps chosen for it (None is all)."""
+# The level each action needs; the app itself needs none here (its plan card decides).
+NEEDS: dict[AppAction, AppLevel | None] = {AppAction.READ: AppLevel.READ, AppAction.CHANGE: AppLevel.CHANGE, AppAction.REBUILD: None}
+
+
+def access_of(caller: Any) -> AppAccess | None:
+    access = getattr(caller, "access", None)
+    return access if isinstance(access, AppAccess) else None
+
+
+def level_of(caller: Any, app_id: str) -> AppLevel | None:
+    """[caller]'s level in the app: an app has every level in itself and none in another; an agent has the one the person
+    set. None for a caller whose own grants decide (an agent with no access set)."""
     if isinstance(caller, AppCaller):
-        return caller.id == app_id
-    chosen = getattr(caller, "apps", None)
-    return chosen is None or app_id in chosen
+        return AppLevel.CHANGE if caller.id == app_id else AppLevel.NONE
+    access = access_of(caller)
+    return access.level(app_id) if access is not None else None
 
 
-def app_permission(caller: Any, app_id: str, action: AppAction, changes: Permission) -> Permission | None:
-    """The permission a call by [caller] on app [app_id] gets for [action], where [changes] is the person's answer for
-    changes to that app's data (allow or ask). None means the caller's own grants and autonomy decide (registry.decide_call)."""
-    if isinstance(caller, AppCaller) and caller.id == app_id:
+def sees(caller: Any, app_id: str) -> bool:
+    """Whether [caller] is told about the app on its own (its figures in context): any level above nothing."""
+    level = level_of(caller, app_id)
+    return level is None or level is not AppLevel.NONE
+
+
+def app_permission(caller: Any, app_id: str, action: AppAction) -> Permission | None:
+    """The permission a call by [caller] on app [app_id] gets for [action]: allow with the level it needs, ask without
+    it. An app never reaches another app. None means the caller's own grants and autonomy decide (registry.decide_call)."""
+    if isinstance(caller, AppCaller):
+        return None if caller.id == app_id else Permission.DENY
+    needed = NEEDS[action]
+    level = level_of(caller, app_id)
+    if needed is None or level is None:
         return None
-    if not reaches(caller, app_id):
-        return Permission.DENY
-    if action is AppAction.READ:
-        return Permission.ALLOW
-    if action is AppAction.CHANGE:
-        return Permission.ALLOW if changes is Permission.ALLOW else Permission.ASK
-    return None
+    return Permission.ALLOW if level.rank >= needed.rank else Permission.ASK
+
+
+def raised(access: AppAccess, app_id: str, action: AppAction) -> AppAccess:
+    """[access] after the person said "always" to [action] in the app: its level there is at least what the action needs."""
+    needed = NEEDS[action]
+    if needed is None or access.level(app_id).rank >= needed.rank:
+        return access
+    return access.model_copy(update={"levels": {**access.levels, app_id: needed}})

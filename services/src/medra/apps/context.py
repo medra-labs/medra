@@ -13,9 +13,9 @@ import json
 from pathlib import Path
 
 from medra.apps.book import AppBook
-from medra.apps.reach import reaches
+from medra.apps.reach import level_of
 from medra.apps.template import AppError
-from medra.harness.manifest import AgentManifest
+from medra.harness.manifest import AgentManifest, AppLevel
 from medra.tools.app_data import NAME as APP_DATA
 from medra.tools.app_data import figures
 
@@ -53,11 +53,16 @@ def app_context(agent: AgentManifest, book: AppBook, app_id: str) -> str:
     app = book.instance(app_id)
     template = book.template(app.template)
     can = s.app_context_can
-    if not reaches(agent, app.id):
-        told, ways = "-", [can.get("none", "")]
+    level = level_of(agent, app.id)
+    data = APP_DATA in agent.tools
+    if level is AppLevel.NONE:
+        # It does not see the app: no figures, and reading or logging asks the person first.
+        told, ways = "-", [can.get("none", "") if data else ""]
     else:
         told = figures(book.get(app.id), s.app_data_entries_told)
-        ways = [can.get("data", "") if APP_DATA in agent.tools else "", can.get("change", "") if CHANGE_APP in agent.tools else ""]
+        reading = level is AppLevel.READ
+        ways = [can.get("read" if reading else "data", "") if data else ""]
+    ways.append(can.get("change", "") if CHANGE_APP in agent.tools else "")
     return s.app_context.format(name=app.name, id=app.id, description=template.description, figures=told, can=" ".join(w for w in ways if w)).strip()
 
 

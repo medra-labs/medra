@@ -25,7 +25,7 @@ from medra.harness.manifest import AgentManifest, AgentState, Effect
 from medra.harness.runs import CURRENT, Scope
 from medra.providers.base import ModelProvider
 from medra.settings import Settings
-from medra.tools.registry import CALLING, ToolEntry, Told, define
+from medra.tools.registry import CALLING, Said, ToolEntry, Told, define
 
 log = logging.getLogger("medra")
 
@@ -184,6 +184,11 @@ def delegation_tools(settings: Settings, book: AgentBook, tools: dict[str, ToolE
         task = " ".join(str(args.get("task", "")).split())[: settings.delegation.task_chars]
         return await hand_over(settings, book, tools, route_of, caller, agent, task, args.get("language"))
 
+    def describe(args: dict[str, Any], language: str | None = None) -> Said:
+        target = str(args.get("agent", ""))
+        agent = find(book, target)
+        return Said("delegate", {"agent": agent.name if agent else target}, [" ".join(str(args.get("task", "")).split())])
+
     return [
         define(
             TOOL,
@@ -198,5 +203,6 @@ def delegation_tools(settings: Settings, book: AgentBook, tools: dict[str, ToolE
             Effect.READ,
             run,
             ["agent", "task"],
+            describe=describe,
         )
     ]
