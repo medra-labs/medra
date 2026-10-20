@@ -654,7 +654,7 @@ def create_app(
         bound = app_agent_tools(apps, app_id)
 
         async def turn(history: list[Message], message: str):
-            async for event in run_turn(agent, own, provider, history, message, None, request.locale, False, bound, approvals):
+            async for event in run_turn(agent, own, provider, history, message, None, request.locale, False, bound, approvals, role="app_agent"):
                 yield event.type, event.text
 
         def ended() -> None:

@@ -235,6 +235,16 @@ def live_app(s: Settings, model: Recorder) -> None:
     asyncio.run(live.refresh(made["id"], force=True))
 
 
+def app_agent(s: Settings, model: Recorder) -> None:
+    """The agent inside an app ("Ask this app"), through POST /apps/{id}/agent."""
+    AppBook(s).create("counter", {"what": "Correr"}, lang="es")
+    with TestClient(create_app(s, provider_of=lambda _, name: model, check=lambda text: [])) as client:
+        assert client.post("/apps/correr/agent", json={"message": "¿cómo voy?"}).status_code == 200
+        end = time.monotonic() + 5
+        while time.monotonic() < end and not model.systems:
+            time.sleep(0.02)
+
+
 def planner(s: Settings, model: Recorder) -> None:
     import asyncio
 
@@ -253,6 +263,7 @@ PATHS = {
     "routines": [("routines", routine)],
     "day_card": [("day_card", day_card)],
     "app_live": [("app_live", live_app)],
+    "app_agent": [("app_agent", app_agent)],
     "app_planner": [("app_planner", planner)],
     "app_builder": [("app_builder", builder)],
     "titler": [("titler", titler)],
