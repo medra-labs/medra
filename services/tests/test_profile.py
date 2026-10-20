@@ -235,11 +235,11 @@ def live_app(s: Settings, model: Recorder) -> None:
     asyncio.run(live.refresh(made["id"], force=True))
 
 
-def app_agent(s: Settings, model: Recorder) -> None:
-    """The agent inside an app ("Ask this app"), through POST /apps/{id}/agent."""
+def in_app(s: Settings, model: Recorder) -> None:
+    """Medra opened from inside an app (the face in its top bar), through POST /runs with the app in context."""
     AppBook(s).create("counter", {"what": "Correr"}, lang="es")
     with TestClient(create_app(s, provider_of=lambda _, name: model, check=lambda text: [])) as client:
-        assert client.post("/apps/correr/agent", json={"message": "¿cómo voy?"}).status_code == 200
+        assert client.post("/runs", json={"message": "¿cómo voy?", "app": "correr"}).status_code == 200
         end = time.monotonic() + 5
         while time.monotonic() < end and not model.systems:
             time.sleep(0.02)
@@ -259,11 +259,10 @@ def builder(s: Settings, model: Recorder) -> None:
 
 # Every kind of role in roles.py, with the real path its prompt is made on. A new kind fails the first test until it is here.
 PATHS = {
-    "agent": [("agent:general", chat_as("general")), ("agent:planner", chat_as("planner"))],
+    "agent": [("agent:general", chat_as("general")), ("agent:planner", chat_as("planner")), ("agent:general", in_app)],
     "routines": [("routines", routine)],
     "day_card": [("day_card", day_card)],
     "app_live": [("app_live", live_app)],
-    "app_agent": [("app_agent", app_agent)],
     "app_planner": [("app_planner", planner)],
     "app_builder": [("app_builder", builder)],
     "titler": [("titler", titler)],

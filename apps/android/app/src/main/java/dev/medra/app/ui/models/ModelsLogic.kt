@@ -12,7 +12,7 @@ enum class RoleGroup { Talk, Background, Apps }
 fun groupOf(role: ModelRole): RoleGroup =
   when (role.kind) {
     "agent" -> RoleGroup.Talk
-    "app_planner", "app_builder", "app_live", "app_agent" -> RoleGroup.Apps
+    "app_planner", "app_builder", "app_live" -> RoleGroup.Apps
     else -> RoleGroup.Background
   }
 

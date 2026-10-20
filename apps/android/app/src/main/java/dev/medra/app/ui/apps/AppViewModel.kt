@@ -325,12 +325,9 @@ class AppViewModel(
 
   fun clearNotice() = _state.update { it.copy(notice = null) }
 
-  /** The screen library, for what the app's own agent answers with a screen. */
-  suspend fun library(): Library = env.library()
-
   /**
-   * The app's own agent logged or changed something: the app is read again and its figures change where they are, and
-   * its widget and the lists that show it follow.
+   * Medra, opened from the app, logged or changed something: the app is read again and its figures (or its new screen)
+   * change where they are, and its widget and the lists that show it follow.
    */
   fun agentChanged() {
     viewModelScope.launch {
@@ -341,24 +338,14 @@ class AppViewModel(
   }
 
   /**
-   * Whether Medra's agents may use this app's data (allow, ask or deny). The panel shows the answer the server read back,
-   * and says so when it could not be saved.
+   * Whether an agent that reaches this app changes its data freely (allow) or asks first (ask). The panel shows the
+   * answer the server read back, and says so when it could not be saved.
    */
   fun setAccess(permission: String) {
     viewModelScope.launch {
       val detail = source.access(id, permission)
       if (detail != null) show(detail, fresh = false)
       _state.update { it.copy(notice = if (detail != null) AppNotice(env.text(R.string.app_access_saved)) else AppNotice(env.text(R.string.app_unreachable), error = true)) }
-    }
-  }
-
-  /** Turns the app's own agent on or off; the page is read again so the button comes or goes. */
-  fun setAgent(on: Boolean) {
-    viewModelScope.launch {
-      val ok = source.setAgent(id, on)
-      val detail = if (ok) source.get(id) else null
-      if (detail != null) show(detail, fresh = false)
-      else _state.update { it.copy(notice = AppNotice(env.text(R.string.app_unreachable), error = true)) }
     }
   }
 

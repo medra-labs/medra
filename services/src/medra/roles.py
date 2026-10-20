@@ -20,7 +20,7 @@ from medra.settings import Settings
 
 log = logging.getLogger("medra")
 
-Kind = Literal["agent", "routines", "day_card", "app_live", "app_agent", "app_planner", "app_builder", "titler"]
+Kind = Literal["agent", "routines", "day_card", "app_live", "app_planner", "app_builder", "titler"]
 
 
 @dataclass(frozen=True)
@@ -40,7 +40,6 @@ KINDS: dict[str, RoleKind] = {
     "routines": RoleKind("routines", each_agent=True),
     "day_card": RoleKind("day_card", runs_as="proactive_agent"),
     "app_live": RoleKind("app_live", runs_as="app_live_agent"),
-    "app_agent": RoleKind("app_agent", runs_as="app_agent_from"),  # the agent inside each app ("Ask this app")
     "app_planner": RoleKind("app_planner", setting="app_planner_model"),
     "app_builder": RoleKind("app_builder", setting="app_maker_model"),
     "titler": RoleKind("titler", setting="title_model"),

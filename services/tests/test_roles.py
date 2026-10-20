@@ -30,7 +30,6 @@ DEFAULTS = [
     ("agent:planner", "default"),
     ("day_card", "default"),
     ("app_live", "default"),
-    ("app_agent", "default"),
     ("app_planner", "default"),
     ("app_builder", "default"),
     ("titler", "default"),
@@ -81,7 +80,6 @@ def test_the_day_card_and_live_apps_follow_the_agent_they_run_as(tmp_path):
     roles.choose("agent:general", "eyes")
     assert roles.model_for("day_card") == "strong"  # proactive_agent is the planner
     assert roles.model_for("app_live") == "eyes"  # app_live_agent is the general agent
-    assert roles.model_for("app_agent") == "eyes"  # the agent inside each app uses the general agent's model too
 
 
 def test_a_choice_of_a_model_no_longer_configured_is_ignored(tmp_path):

@@ -1,11 +1,11 @@
 """One tool for the data of the person's apps: read it, log an entry, undo the latest, change a param, set the reminder.
 
 Apps are not tools: an app is something the person has, and this one tool reaches its data through the app book (the
-one data API). Whether an agent may use it on an app is the person's answer for that app (allow, ask each time or
-never), which comes before the agent's own autonomy (`owner`, decided in `registry.decide_entry`). An app's own
-free-form part uses it through `window.medra`, where the backend fixes `app` to the app itself, so an app only ever
-touches its own data. An app's own agent gets [bound_app_data]: the same tool with the app fixed and no `app` to name,
-so it cannot reach another app. Every answer is the app's figures as JSON, which the model reads and the part redraws from.
+one data API). Whether a caller may use it on an app is decided by the one rule in apps/reach.py (`owner`, called from
+`registry.decide_entry`): the agent must reach the app, reading is then free, and changing its data is free or asks as
+the person said for that app. An app's own free-form part uses it through `window.medra`, where the backend fixes `app`
+to the app itself, so an app only ever touches its own data. Every answer is the app's figures as JSON, which the model
+reads and the part redraws from.
 """
 
 import json
@@ -13,7 +13,8 @@ from typing import Any
 
 from medra.apps.book import AppBook
 from medra.apps.template import AppError
-from medra.harness.manifest import AppCaller, Effect, Permission
+from medra.apps.reach import AppAction, app_permission
+from medra.harness.manifest import Effect, Permission
 from medra.tools.registry import Told, ToolEntry, define, in_language
 
 ACTIONS = ["read", "add", "undo", "params", "reminder"]
@@ -49,8 +50,8 @@ def figures(app: dict[str, Any], entries: int) -> str:
     return json.dumps(keep, ensure_ascii=False, default=str)
 
 
-def runner(book: AppBook, fixed: str | None = None):
-    """The tool's body: for the app the call names, or always [fixed] (an app's own agent)."""
+def runner(book: AppBook):
+    """The tool's body, for the app the call names."""
 
     def told(app_id: str, now: dict[str, Any]) -> Told:
         """The app's figures for the model, and for the conversation's card the app and its reminder as they are now."""
@@ -59,7 +60,7 @@ def runner(book: AppBook, fixed: str | None = None):
     async def run(args: dict[str, Any]) -> str:
         action = args.get("action", "read")
         try:
-            app = fixed or book.match(str(args.get("app", ""))[:80]).id
+            app = book.match(str(args.get("app", ""))[:80]).id
             if action == "read":
                 return told(app, book.get(app))
             if action == "add":
@@ -83,12 +84,12 @@ def runner(book: AppBook, fixed: str | None = None):
     return run
 
 
-def describe_for(fixed: str | None = None):
+def describe_for():
     def describe(args: dict[str, Any], language: str | None = None) -> tuple[str, str]:
         action = args.get("action", "read")
         detail = {"add": args.get("values"), "params": args.get("params"), "reminder": args.get("reminder")}.get(action)
         titles = {lang: words.get(action, words["read"]) for lang, words in ACTION_TITLES.items()}
-        return (in_language(titles, language) or str(action), f"{fixed or args.get('app', '')}" + (f": {json.dumps(detail, ensure_ascii=False)}" if detail else ""))
+        return (in_language(titles, language) or str(action), f"{args.get('app', '')}" + (f": {json.dumps(detail, ensure_ascii=False)}" if detail else ""))
 
     return describe
 
@@ -114,11 +115,12 @@ def app_data_tools(book: AppBook) -> list[ToolEntry]:
         return "app:" + found if found else None
 
     def owner(caller: Any, args: dict[str, Any]) -> Permission | None:
-        """The person's answer for agents and this app's data. The app itself (its parts, through the bridge) is not an agent."""
+        """The one rule for a caller and an app (apps/reach.py): reach, then free reading, then the app's answer for changes."""
         found = matched(args)
-        if found is None or (isinstance(caller, AppCaller) and caller.id == found):
+        if found is None:
             return None
-        return book.agent_access(found)
+        action = AppAction.READ if args.get("action", "read") == "read" else AppAction.CHANGE
+        return app_permission(caller, found, action, book.data_changes(found))
 
     return [
         define(
@@ -135,7 +137,3 @@ def app_data_tools(book: AppBook) -> list[ToolEntry]:
         ),
     ]
 
-
-def bound_app_data(book: AppBook, app_id: str) -> ToolEntry:
-    """app_data for one app only, for that app's own agent: it takes no app, so a call cannot name another one."""
-    return define(NAME, TITLE, DESCRIPTION.format(which="this app"), SCHEMA, Effect.WRITE, runner(book, app_id), ["action"], describe=describe_for(app_id))

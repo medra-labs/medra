@@ -30,6 +30,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
 import dev.medra.app.data.Agent
+import dev.medra.app.data.MedraApp
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import dev.medra.app.ui.render.lucide
 import dev.medra.app.ui.actions.ActionButton
 import dev.medra.app.ui.actions.ActionVariant
 import dev.medra.app.ui.actions.ConfirmButton
@@ -56,6 +63,9 @@ fun AgentControls(
   onLetGo: suspend () -> Boolean,
   onTerms: (autonomy: String?, days: Int?, changeTerm: Boolean) -> Unit,
   modifier: Modifier = Modifier,
+  /** The person's apps, to choose the ones the agent reaches, and where the choice goes (null for all of them). */
+  apps: List<MedraApp> = emptyList(),
+  onApps: (List<String>?) -> Unit = {},
 ) {
   var busy by remember { mutableStateOf(false) }
   var asking by remember { mutableStateOf(false) }
@@ -63,15 +73,20 @@ fun AgentControls(
   var paused by remember { mutableStateOf(agent.paused) }
   LaunchedEffect(agent.paused, busy) { if (!busy) paused = agent.paused }
   Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    // The terms open in the same card: how long the hire lasts, and how much it does without asking.
-    ToneChoice(
-      stringResource(R.string.agent_term_label),
-      termOptions(agent).map { o -> termLabel(o, agent) to o.selected },
-    ) { i -> termOptions(agent)[i].let { if (termChange(it)) onTerms(null, it.days, true) } }
-    ToneChoice(
-      stringResource(R.string.agent_autonomy_label),
-      settings.autonomyModes.map { autonomyLabel(it) to (it == agent.autonomy) },
-    ) { i -> settings.autonomyModes[i].let { if (it != agent.autonomy) onTerms(it, null, false) } }
+    // The terms open in the same card: how long the hire lasts, and how much it does without asking. The agent that is
+    // always there has no terms.
+    if (!agent.core) {
+      ToneChoice(
+        stringResource(R.string.agent_term_label),
+        termOptions(agent).map { o -> termLabel(o, agent) to o.selected },
+      ) { i -> termOptions(agent)[i].let { if (termChange(it)) onTerms(null, it.days, true) } }
+      ToneChoice(
+        stringResource(R.string.agent_autonomy_label),
+        settings.autonomyModes.map { autonomyLabel(it) to (it == agent.autonomy) },
+      ) { i -> settings.autonomyModes[i].let { if (it != agent.autonomy) onTerms(it, null, false) } }
+    }
+    // Which of the person's apps it reaches: all, or only the ones picked. It shows what the server keeps.
+    AppsChoice(agent.apps, apps, onApps)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       if (!agent.core) {
         if (paused) {
@@ -142,6 +157,49 @@ fun ToneChoice(label: String, options: List<Pair<String, Boolean>>, modifier: Mo
         }
       }
     }
+  }
+}
+
+/**
+ * Which apps an agent reaches, as the server has it ([reach], null for all): All, or Only these with the person's apps as
+ * pills to pick. Going from All to Only these starts with every app picked, so nothing changes until one is taken out.
+ */
+@Composable
+fun AppsChoice(reach: List<String>?, apps: List<MedraApp>, onApps: (List<String>?) -> Unit, modifier: Modifier = Modifier) {
+  val all = reach == null
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    ToneChoice(
+      stringResource(R.string.agent_apps_label),
+      listOf(stringResource(R.string.agent_apps_all) to all, stringResource(R.string.agent_apps_chosen) to !all),
+    ) { i -> if (i == 0 && !all) onApps(null) else if (i == 1 && all) onApps(apps.map { it.id }) }
+    if (!all) {
+      if (apps.isEmpty()) Meta(stringResource(R.string.agent_apps_none))
+      FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (app in apps) {
+          val picked = app.id in reach.orEmpty()
+          AppPill(app, picked) { onApps(appsAfter(reach.orEmpty(), app.id, picked)) }
+        }
+      }
+    }
+  }
+}
+
+/** The apps an agent reaches after the person taps [app]: out when it was [picked], in at the end when it was not. */
+fun appsAfter(reach: List<String>, app: String, picked: Boolean): List<String> = if (picked) reach - app else reach + app
+
+/** One app to pick, as a pill with its icon: the picked ones take the strong tone, as in [ToneChoice]. */
+@Composable
+private fun AppPill(app: MedraApp, picked: Boolean, onToggle: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  val fill by animateColorAsState(if (picked) colors.primary else colors.surfaceContainer, LocalMotion.current.open(), label = "appPick")
+  val ink by animateColorAsState(if (picked) colors.onPrimary else colors.onSurfaceVariant, LocalMotion.current.open(), label = "appPickInk")
+  Row(
+    Modifier.height(34.dp).clip(CircleShape).background(fill).pressTone(CircleShape, role = Role.Checkbox, onClick = onToggle).semantics { selected = picked }.padding(horizontal = 12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    lucide(app.icon)?.let { Icon(it, null, Modifier.size(16.dp), tint = ink) }
+    Text(app.name, style = MaterialTheme.typography.labelLarge, color = ink)
   }
 }
 

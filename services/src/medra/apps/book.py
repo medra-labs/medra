@@ -6,8 +6,9 @@ app. Apps made before the store kept their data in a Markdown note; the first ti
 server starts, its note is moved into a store (`apps/migrate.py`). Offers the person turned down are remembered in
 `declined.json` next to the apps.
 
-This book is the one data API: the phone's bridge, the app-data tool, the in-app agent, widgets, summaries and the
-app maker all read and write an app's data through it, and whether an agent may is decided by [agent_access].
+This book is the one data API: the phone's bridge, the app-data tool, widgets, summaries and the app maker all read
+and write an app's data through it. Whether an agent may is decided by apps/reach.py, with the person's answer for
+changes to this app's data kept here ([data_changes]).
 """
 
 import json
@@ -19,7 +20,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from medra.apps.store import AppStore, write_atomic
 from medra.harness.manifest import AppCaller, Grant, Permission
@@ -53,13 +54,23 @@ class Instance(BaseModel):
     note: str = ""  # the note an app made before the store kept its data in; kept as part of what tells two apps apart
     store: str = ""  # its own store's key in apps_dir/data; empty for a live app and for one whose note is not moved yet
     fields: list[Piece] = Field(default_factory=list)  # fields its own screen adds to its template's entry; always optional
-    agents: Permission | None = None  # whether agents may read or write its data; None follows app_agent_access
-    agent: bool | None = None  # whether it has its own agent; None follows app_agent_enabled
-    conversation: str | None = None  # its own agent's latest conversation
+    agents: Permission | None = None  # whether agents that reach it change its data freely or ask; None follows app_data_changes
+    conversation: str | None = None  # the latest conversation with Medra opened from inside it, taken up again when it opens
     screen: str | None = None  # a screen the agent wrote for this app instead of the template's, with the same placeholders
     widget_screen: str | None = None  # likewise for its widget
     tools: list[str] = Field(default_factory=list)  # the tools its parts declare beyond its own data
     grants: list[Grant] = Field(default_factory=list)  # the person's answers, per tool
+
+    @model_validator(mode="before")
+    @classmethod
+    def _older(cls, data: Any) -> Any:
+        """A file from before access was set per agent: its own agent's switch goes, and "never" for agents and its data
+        reads as asking before each change (which agents reach the app at all is now chosen per agent)."""
+        if isinstance(data, dict):
+            data = {k: v for k, v in data.items() if k != "agent"}
+            if data.get("agents") == "deny":
+                data["agents"] = "ask"
+        return data
 
 
 def slug(text: str) -> str:
@@ -469,17 +480,13 @@ class AppBook:
         listed = ", ".join(f"{a.id} ({a.name})" for a in apps) or "none"
         raise AppError(f"there is no app called {name}; the person's apps are: {listed}", 404)
 
-    def set_state(self, app_id: str, paused: bool | None = None, widget: bool | None = None, agent: bool | None = None) -> dict[str, Any]:
+    def set_state(self, app_id: str, paused: bool | None = None, widget: bool | None = None) -> dict[str, Any]:
         app = self._instance(app_id)
         change: dict[str, Any] = {}
         if paused is not None:
             change["state"] = "paused" if paused else "active"
         if widget is not None:
             change["widget"] = widget
-        if agent is not None:
-            if agent and not self.is_note(app):
-                raise AppError("a live app has no agent of its own")
-            change["agent"] = agent
         self._save(app.model_copy(update=change))
         return self.get(app_id)
 
@@ -508,41 +515,38 @@ class AppBook:
 
     # --- agents and this app's data -----------------------------------------------------------------------------
 
-    def agent_access(self, app_id: str) -> Permission:
-        """Whether an agent may read or write this app's data: the person's answer for this app, or app_agent_access."""
-        app = self._instance(app_id)
-        return app.agents or Permission(self.settings.app_agent_access)
+    def data_changes(self, app_id: str) -> Permission:
+        """Whether an agent that reaches this app changes its data freely (allow) or asks each time (ask): the person's
+        answer for this app, or app_data_changes."""
+        return self._changes(self._instance(app_id))
 
-    def set_agent_access(self, app_id: str, permission: str | None) -> dict[str, Any]:
-        """The person's answer for agents and this app's data (allow, ask or deny), or None to follow app_agent_access.
-        It reads the app back and fails unless the app now shows that answer."""
+    def _changes(self, app: Instance) -> Permission:
+        return app.agents or Permission(self.settings.app_data_changes)
+
+    def set_data_changes(self, app_id: str, permission: str | None) -> dict[str, Any]:
+        """The person's answer for changes to this app's data (allow or ask), or None to follow app_data_changes. It reads
+        the app back and fails unless the app now shows that answer."""
         app = self._instance(app_id)
-        if permission is not None and permission not in {p.value for p in Permission}:
-            raise AppError("permission is allow, ask or deny")
+        if permission not in (None, Permission.ALLOW.value, Permission.ASK.value):
+            raise AppError("permission is allow or ask")
         self._save(app.model_copy(update={"agents": Permission(permission) if permission else None}))
         shown = self.get(app_id)
-        if shown["agent_access"] != (permission or self.settings.app_agent_access):
+        if shown["data_changes"] != (permission or self.settings.app_data_changes):
             raise AppError("the answer was saved but the app does not show it", 500)
         return shown
-
-    def has_agent(self, app: Instance) -> bool:
-        """Whether an app has its own agent: a live app does not, since its data is not records."""
-        return self.is_note(app) and (app.agent if app.agent is not None else self.settings.app_agent_enabled)
 
     def is_note(self, app: Instance) -> bool:
         template = self.templates.get(app.template)
         return template is not None and template.kind == "note"
 
     def _agent_facts(self, app: Instance) -> dict[str, Any]:
-        return {
-            "agent_access": (app.agents or Permission(self.settings.app_agent_access)).value,
-            "agent": {"on": self.has_agent(app), "conversation": app.conversation},
-        }
+        return {"data_changes": self._changes(app).value, "conversation": app.conversation}
 
     def set_conversation(self, app_id: str, conversation: str | None) -> None:
-        """Remembers the app's own agent's latest conversation, so the app opens it again."""
+        """Remembers the latest conversation with Medra opened from inside the app, so the app takes it up again."""
         app = self._instance(app_id)
-        self._save(app.model_copy(update={"conversation": conversation}))
+        if app.conversation != conversation:
+            self._save(app.model_copy(update={"conversation": conversation}))
 
     def set_fields(self, app_id: str, fields: list[dict[str, Any]]) -> dict[str, Any]:
         """Declares the fields an app's own screen adds to its template's entry (a boxing app's rounds). They are always

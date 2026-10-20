@@ -730,20 +730,25 @@ class Settings(Strict):
     app_migrate_notes: bool = Field(default=True, description="Whether the server moves each app that still keeps its data in a note into its own store when it starts (and an app the first time it is read). A copy of the note and of the app's file is kept in `apps_dir/migrated/<id>`.")
     app_migrated_notes: Literal["move", "keep"] = Field(default="move", description="What happens to an app's old note once its data is in the store: move takes it out of the notes (the copy in `apps_dir/migrated` stays), keep leaves it where it was.")
     app_keep_deleted_data: bool = Field(default=True, description="Whether a deleted app's data is kept in `apps_dir/deleted`, so it can be brought back by hand.")
-    app_agent_access: Literal["allow", "ask", "deny"] = Field(default="ask", description="Whether an agent may read or write an app's data when the person has not said for that app: allow, ask each time, or never. Each app can set its own in its menu.")
-    app_agent_enabled: bool = Field(default=True, description="Whether an app has its own agent (\"Ask this app\") when it has not been set for that app. Each app can turn it on or off in its menu.")
-    app_agent_from: str = Field(default="general", description="The agent whose model an app's own agent uses, as the person has it.")
-    app_agent_instructions: str = Field(
+    app_data_changes: Literal["allow", "ask"] = Field(default="ask", description="Whether an agent that reaches an app changes its data freely (allow) or asks the person each time (ask), when the person has not said for that app. Reading is free for an agent that reaches the app. Each app can set its own in its menu.")
+    core_agent_apps: Literal["all", "none"] = Field(default="all", description="Which of the person's apps the core agent (Medra) reaches until the person chooses: all of them, or none.")
+    hired_agent_apps: Literal["all", "none"] = Field(default="none", description="Which apps a hired agent reaches when none were chosen as it was hired: all of them, or none. The person chooses per agent in its card.")
+    app_context: str = Field(
         default=(
-            "You live inside the person's app {name}. {description} You talk about this app and act on it, through app_data, which reaches "
-            "this app only. Look at its data before you say how they are doing, and log what they tell you they did. An entry has: {fields}. "
-            "The app is set up with: {params}. Keep answers short and plain, as a few words in a small sheet over the app."
+            "The person is talking to you from inside their app {name} (id {id}). {description} Unless they say otherwise, what they say is "
+            "about this app. How it is now: {figures}. {can} Answer in a few plain words: they read you in a small sheet over the app."
         ),
-        description="What an app's own agent is told, made from the app: {name}, {description}, {fields} and {params}.",
+        description="What an agent opened from inside an app is told about it: {name}, {id}, {description}, {figures} and {can}.",
     )
-    app_agent_max_rounds: int = Field(default=4, ge=1, description="How many times an app's own agent may ask for tools in one answer.")
+    app_context_can: dict[str, str] = Field(
+        default_factory=lambda: {
+            "data": "Read it and log in it with app_data.",
+            "change": "Change how it looks or works with change_app.",
+            "none": "You cannot reach this app's data: the person left it out of the apps you reach. Say so if they ask you to read or log in it.",
+        },
+        description="The pieces of {can} in app_context: data when the agent reaches the app with app_data, change when it has change_app, none when it does not reach the app.",
+    )
     app_data_entries_told: int = Field(default=20, ge=0, description="How many of an app's latest entries the app-data tool tells the model with its figures.")
-    app_agent_role: dict[str, str] = Field(default_factory=lambda: {"en": "Agent of {name}", "es": "Agente de {name}"}, description="What an app's own agent is called in its conversation's header, by language.")
     app_default_language: str = Field(default="en", description="The language of an app's fixed words when none is asked for and the template has it. Falls back to English.")
     app_words: dict[str, AppWords] = Field(default_factory=default_app_words, description="The words apps share, by language (figures, dates, the question card). English is the fallback.")
     max_apps: int = Field(default=50, ge=0, description="The most apps the person may have at once. 0 means no limit.")

@@ -124,8 +124,8 @@ def scope_of(entry: ToolEntry, arguments: str | dict[str, Any]) -> str | None:
 
 
 def decide_entry(caller: Any, entry: ToolEntry, arguments: str | dict[str, Any]) -> Permission:
-    """The one rule for the permission a call needs, for every caller (an agent, an app, an app's own agent): the caller
-    must have the tool; then what the thing it reaches says for it (an app's answer for agents) comes first; then the
+    """The one rule for the permission a call needs, for every caller (an agent or an app): the caller
+    must have the tool; then what the thing it reaches says for it (for an app, apps/reach.py) comes first; then the
     caller's grants and autonomy (decide_call)."""
     key = scope_of(entry, arguments)
     permission = decide_call(caller, entry.tool, key)

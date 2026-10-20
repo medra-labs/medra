@@ -75,12 +75,11 @@ data class MedraAppDetail(
   /** The app as the backend sent it, for what a free-form part reads (its params, data, words, reminder and grants). */
   val raw: JsonObject = JsonObject(emptyMap()),
 ) {
-  /** Whether agents may read or write this app's data: `allow`, `ask` (each time) or `deny` (never). */
-  val agentAccess: String get() = (raw["agent_access"] as? JsonPrimitive)?.contentOrNull ?: "ask"
+  /** Whether an agent that reaches this app changes its data freely (`allow`) or asks before each change (`ask`). */
+  val dataChanges: String get() = (raw["data_changes"] as? JsonPrimitive)?.contentOrNull?.takeIf { it == "allow" } ?: "ask"
 
-  /** Whether the app has its own agent ("Ask this app"), and its latest conversation. */
-  val agentOn: Boolean get() = ((raw["agent"] as? JsonObject)?.get("on") as? JsonPrimitive)?.booleanOrNull ?: false
-  val agentConversation: String? get() = ((raw["agent"] as? JsonObject)?.get("conversation") as? JsonPrimitive)?.contentOrNull
+  /** The latest conversation with Medra opened from inside the app, taken up again when the face is tapped. */
+  val conversation: String? get() = (raw["conversation"] as? JsonPrimitive)?.contentOrNull
 
   /** The reminder the phone schedules, when the app has one. */
   val reminder: Reminder? get() = Reminder.of(raw["reminder"] as? JsonObject, app.id)
@@ -137,10 +136,8 @@ interface AppPageSource {
   suspend fun grant(id: String, tool: String, permission: String?): MedraAppDetail?
   suspend fun setPaused(id: String, paused: Boolean): Boolean
   suspend fun delete(id: String): Boolean
-  /** Whether agents may use the app's data: allow, ask or deny. The app as it is after, or null when it was not saved. */
+  /** Whether agents that reach the app change its data freely or ask: allow or ask. The app as it is after, or null when it was not saved. */
   suspend fun access(id: String, permission: String): MedraAppDetail? = null
-  /** Turns the app's own agent on or off. */
-  suspend fun setAgent(id: String, on: Boolean): Boolean = false
 }
 
 /** What came of asking a live app for a new screen now. */
@@ -243,11 +240,7 @@ class MedraAppsClient(
     call("POST", "/apps/$id/access", JsonObject(mapOf("permission" to JsonPrimitive(permission))).toString())
       ?.takeIf { it.first in 200..299 }?.let { runCatching { detail(it.second) }.getOrNull() }
       // The server reads the app back; the phone checks the answer is the one it sent before it says it is done.
-      ?.takeIf { it.agentAccess == permission }
-
-  override suspend fun setAgent(id: String, on: Boolean): Boolean =
-    call("POST", "/apps/$id/state", JsonObject(mapOf("agent" to JsonPrimitive(on))).toString())
-      ?.takeIf { it.first in 200..299 }?.let { runCatching { detail(it.second).agentOn == on }.getOrNull() } ?: false
+      ?.takeIf { it.dataChanges == permission }
 
   /** Deletes the app and its data (the server keeps a copy aside). Notes stay. */
   override suspend fun delete(id: String): Boolean = call("DELETE", "/apps/$id")?.first.let { it != null && it in 200..299 }

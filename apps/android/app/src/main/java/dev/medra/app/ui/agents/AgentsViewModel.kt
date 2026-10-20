@@ -98,6 +98,9 @@ class AgentsViewModel(
   /** Changes the term (days from today, null for no end) or the autonomy of a hire where it is, and keeps its card open. */
   fun terms(id: String, autonomy: String? = null, days: Int? = null, changeTerm: Boolean = false): Deferred<Boolean> = change(id) { client.terms(id, autonomy, days, changeTerm) }
 
+  /** Which apps the agent reaches (null for all); the card shows what the server keeps, read again after the change. */
+  fun setApps(id: String, apps: List<String>?): Deferred<Boolean> = change(id) { client.setApps(id, apps) }
+
   /** Opens the row in place, or closes it when it is the open one. Only one is open at a time. */
   fun toggle(id: String) = _state.update { it.copy(open = if (it.open == id) null else id, failed = false) }
 
