@@ -36,7 +36,8 @@ Remix: change the vessel's path, the cups' look, or pour other drinks with their
   .cup svg path { fill: color-mix(in srgb, var(--data) 70%, transparent); }
   .cup svg .glass { fill: none; stroke: var(--fg2); stroke-width: 1.4; }
   .cup span { font-size: var(--t14); font-weight: 500; font-variant-numeric: tabular-nums; }
-  .splash { animation: splash 650ms var(--ease); transform-origin: 50% 100%; }
+  /* The splash moves an inner layer: an animation on #water would replace the level's translate while it runs. */
+  .splash { animation: splash 650ms var(--ease); transform-box: fill-box; transform-origin: 50% 100%; }
   @keyframes splash { 0% { transform: scaleY(1); } 30% { transform: scaleY(1.06); } 100% { transform: scaleY(1); } }
 </style>
 <div class="wrap">
@@ -45,13 +46,13 @@ Remix: change the vessel's path, the cups' look, or pour other drinks with their
       <defs><clipPath id="clip"><path id="clipPath"/></clipPath></defs>
       <path class="shape" id="shape"/>
       <g clip-path="url(#clip)">
-        <g class="water" id="water">
+        <g class="water" id="water"><g id="surface">
           <path class="wave2" d="M0 10 Q21 0 42 10 T84 10 T126 10 T168 10 T210 10 T252 10 T294 10 T336 10 V260 H0 Z"/>
           <path class="wave1" d="M0 12 Q21 4 42 12 T84 12 T126 12 T168 12 T210 12 T252 12 T294 12 T336 12 V260 H0 Z"/>
           <circle class="bubble" cx="50" cy="210" r="3" style="animation-delay:0s"/>
           <circle class="bubble" cx="96" cy="215" r="2" style="animation-delay:1.3s"/>
           <circle class="bubble" cx="122" cy="212" r="2.5" style="animation-delay:2.4s"/>
-        </g>
+        </g></g>
       </g>
       <path class="rim" id="rim"/>
     </svg>
@@ -88,7 +89,7 @@ Remix: change the vessel's path, the cups' look, or pour other drinks with their
     $("of").textContent = s.goal_sub || "";
     $("left").textContent = s.left_text || "";
     if (shown !== null && level > shown) {
-      $("water").classList.remove("splash"); void $("water").offsetWidth; $("water").classList.add("splash");
+      $("surface").classList.remove("splash"); void $("surface").getBoundingClientRect(); $("surface").classList.add("splash");
     }
     shown = level;
     const cups = s.cups || [];
