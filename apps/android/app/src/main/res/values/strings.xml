@@ -238,7 +238,7 @@
         <item quantity="other">%d steps</item>
     </plurals>
     <!-- Writing while agents work: the bar's hint, and what waits above it until an agent reads it. -->
-    <string name="ask_while_working">You can write while it works</string>
+    <string name="ask_while_working">Write without waiting</string>
     <string name="queued_hint">Waiting for its next step. Tap to change it.</string>
     <string name="queued_edit">Change what waits</string>
     <string name="queued_already_read">It had already read that.</string>

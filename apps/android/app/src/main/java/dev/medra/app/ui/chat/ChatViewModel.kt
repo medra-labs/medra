@@ -580,6 +580,9 @@ class ChatViewModel(
   private suspend fun library(): Library =
     library ?: withContext(Dispatchers.IO) { Library.parse(context.assets.open("openui/library.json").bufferedReader().use { it.readText() }) }.also { library = it }
 
+  /** What the bar sends: a message, or, while a turn works, a line that waits for it. Decided here, on the turns as they are now. */
+  fun say(text: String): Boolean = if (_turns.value.any { it.working }) queue(text) else send(text)
+
   /**
    * The person wrote [text] while agents work (docs/DECISIONS.md, "Writing while agents work"), as one queues a message in
    * Claude Code: it waits above the bar and reaches whichever agent works at its next step, in the same turn. Given to the

@@ -228,7 +228,7 @@
         <item quantity="one">%d paso</item>
         <item quantity="other">%d pasos</item>
     </plurals>
-    <string name="ask_while_working">Puedes escribir mientras trabaja</string>
+    <string name="ask_while_working">Escribe sin esperar</string>
     <string name="queued_hint">Lo leerá en su próximo paso. Toca para cambiarlo.</string>
     <string name="queued_edit">Cambiar lo que espera</string>
     <string name="queued_already_read">Eso ya lo había leído.</string>
