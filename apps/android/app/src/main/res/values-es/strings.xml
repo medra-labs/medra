@@ -234,4 +234,5 @@
     <string name="queued_hint">Lo leerá en su próximo paso. Toca para cambiarlo.</string>
     <string name="queued_edit">Cambiar lo que espera</string>
     <string name="queued_already_read">Eso ya lo había leído.</string>
+    <string name="no_conversations_match">Ninguna conversación habla de «%1$s».</string>
 </resources>

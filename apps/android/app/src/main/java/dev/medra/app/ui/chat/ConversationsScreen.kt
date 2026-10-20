@@ -28,6 +28,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
+import dev.medra.app.ui.render.lucide
+import dev.medra.app.ui.motion.pressTone
+import dev.medra.app.ui.fields.SearchMorph
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.Box
 import dev.medra.app.contract.Thread
 import dev.medra.app.data.Conversation
 import dev.medra.app.data.ConversationStore
@@ -77,14 +87,23 @@ fun ConversationsScreen(onOpen: (String) -> Unit, onNew: () -> Unit, modifier: M
     if (withContext(Dispatchers.IO) { store.retitle(titles) }) conversations = withContext(Dispatchers.IO) { store.all() }
   }
   val scroll = rememberScrollState()
-  Column(modifier.fillMaxSize().padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-    Text(stringResource(R.string.conversations), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 24.dp))
-    Text(stringResource(R.string.new_conversation), Modifier.background(MaterialTheme.colorScheme.primary, CircleShape).clickable(onClick = onNew).padding(horizontal = 18.dp, vertical = 11.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary)
+  var query by rememberSaveable { mutableStateOf("") }
+  Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+      Text(stringResource(R.string.conversations), Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
+      val label = stringResource(R.string.new_conversation)
+      Box(
+        Modifier.size(48.dp).background(MaterialTheme.colorScheme.primary, CircleShape).pressTone(CircleShape, onClick = onNew).semantics { contentDescription = label; role = Role.Button },
+        contentAlignment = Alignment.Center,
+      ) { lucide("square-pen")?.let { Icon(it, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onPrimary) } }
+    }
+    SearchMorph(query, { query = it }, Modifier.padding(horizontal = 24.dp), label = stringResource(R.string.search_conversations))
     val saved = conversations
-    // The list scrolls on its own, under the title and the button.
-    Column(Modifier.weight(1f).scrollIndicator(scroll).verticalScroll(scroll)) {
+    // The list scrolls on its own, under the title and the search, across the whole width so its indicator sits at the
+    // screen's edge and never over a row; the rows keep the page's margin inside it.
+    Column(Modifier.weight(1f).fillMaxWidth().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 24.dp)) {
       FirstLoad(loading = saved == null, placeholder = { ConversationsSkeleton() }) {
-        val all = saved.orEmpty()
+        val all = saved.orEmpty().filter { matches(it, query) }
         // The agent's name is in the preview only when the conversations are with different agents.
         val several = all.map { it.agentId }.distinct().size > 1
         AnimatedList(
@@ -92,7 +111,8 @@ fun ConversationsScreen(onOpen: (String) -> Unit, onNew: () -> Unit, modifier: M
           key = { it.id },
           spacing = 4.dp,
           empty = {
-            EmptyState(
+            if (query.isNotBlank()) Text(stringResource(R.string.no_conversations_match, query.trim()), Modifier.padding(top = 16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else EmptyState(
               stringResource(R.string.no_conversations),
               icon = "messages-square",
               description = stringResource(R.string.no_conversations_hint),
@@ -177,3 +197,15 @@ private fun ConversationRow(t: Thread, agentId: String, onLongClick: () -> Unit,
     }
   }
 }
+
+/** Whether a conversation answers a search: every word of [query] is in its title, its app or anything said in it,
+ * ignoring case and accents. An empty query keeps them all. */
+internal fun matches(c: Conversation, query: String): Boolean {
+  val words = fold(query).split(' ').filter { it.isNotBlank() }
+  if (words.isEmpty()) return true
+  val text = fold(listOf(c.title, c.appName, c.agent).plus(c.turns.flatMap { listOf(it.said, it.text) }).joinToString(" "))
+  return words.all { it in text }
+}
+
+private fun fold(text: String): String =
+  java.text.Normalizer.normalize(text.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")

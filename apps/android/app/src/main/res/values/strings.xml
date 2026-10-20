@@ -243,4 +243,5 @@
     <string name="queued_hint">Waiting for its next step. Tap to change it.</string>
     <string name="queued_edit">Change what waits</string>
     <string name="queued_already_read">It had already read that.</string>
+    <string name="no_conversations_match">No conversation mentions “%1$s”.</string>
 </resources>
