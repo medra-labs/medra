@@ -1,0 +1,150 @@
+<!--
+Design brief: esta semana, en azul océano. The seven last days, one bar each, in the same family as the glass.
+- Bars from the base, staggered on the first paint, today in the solid water tone and breathing slowly, the other
+  days a step lighter. A day with nothing logged stays a thin line, never a bar of zero.
+- The daily goal is a dashed line across, in the deep tone at low opacity, so it reads as a reference and stays
+  distinct from the bars; the caption says it in words ("meta 2000 ml").
+- The figure above each bar is in the neutral grey normally and in the deep ocean of the family for today.
+Remix: the numbers keep coming from summary.week / week_labels / goal_line / highlight.
+-->
+<style>
+  :root {
+    --ow-deep: #0a3f5b;
+    --ow-water: #0e5a84;
+    --ow-wave: #2f8cbb;
+    --ow-line: #cfe2ee;
+    --ow-goal: rgba(10, 63, 91, 0.45);
+  }
+  html[data-theme="dark"] {
+    --ow-deep: #a9d8ee;
+    --ow-water: #3f97c6;
+    --ow-wave: #6cbde2;
+    --ow-line: #27556a;
+    --ow-goal: rgba(169, 216, 238, 0.35);
+  }
+  .wrap { display: flex; flex-direction: column; gap: 8px; padding: 2px 2px 0; }
+  .cap { display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    font-size: var(--t12); color: var(--fg2); }
+  .cap b { font-weight: 600; color: var(--ow-deep); font-variant-numeric: tabular-nums; }
+  .cap span { white-space: nowrap; }
+  .plot { position: relative; }
+  .bars { display: flex; align-items: flex-end; gap: 6px; height: 74px; }
+  .col { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px;
+    height: 100%; padding: 0; margin: 0; border: 0; background: none; font: inherit; color: inherit; }
+  .val { font-size: var(--t12); line-height: 1.1; color: var(--fg2); font-variant-numeric: tabular-nums;
+    white-space: nowrap; letter-spacing: -0.01em; }
+  .col.now .val { color: var(--ow-deep); font-weight: 600; }
+  .box { height: 56px; width: 100%; display: flex; align-items: flex-end; justify-content: center; }
+  .bar { display: block; width: 13px; border-radius: 6.5px; height: 0;
+    background: color-mix(in srgb, var(--ow-water) 45%, transparent);
+    transition: height var(--open) var(--ease), background var(--close) var(--ease); }
+  .col.now .bar { background: var(--ow-water); animation: beat 3.6s ease-in-out infinite; }
+  .col.empty .bar { height: 3px !important; border-radius: 2px; background: var(--line); animation: none; }
+  @keyframes beat { 0%, 100% { opacity: 1; } 50% { opacity: 0.72; } }
+  .goal { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed var(--ow-goal);
+    pointer-events: none; transition: bottom var(--open) var(--ease); }
+  .axis { display: flex; gap: 6px; margin-top: 4px; }
+  .axis span { flex: 1 1 0; text-align: center; font-size: var(--t12); color: var(--fg2);
+    font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .axis span.now { color: var(--ow-deep); font-weight: 600; }
+  html[data-motion="reduced"] .bar,
+  html[data-motion="reduced"] .goal { transition: none !important; animation: none !important; }
+</style>
+<div class="wrap">
+  <div class="cap" id="cap"></div>
+  <div class="plot" id="plot">
+    <div class="goal" id="goal"></div>
+    <div class="bars" id="bars"></div>
+  </div>
+  <div class="axis" id="axis" aria-hidden="true"></div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const NAMES = { L: "Lunes", M: "Martes", X: "Miércoles", J: "Jueves", V: "Viernes", S: "Sábado", D: "Domingo" };
+  let built = false, painted = false, cols = [], bars = [], vals = [], labs = [];
+
+  function build(n) {
+    const box = $("bars"), axis = $("axis");
+    box.innerHTML = ""; axis.innerHTML = "";
+    cols = []; bars = []; vals = []; labs = [];
+    for (let i = 0; i < n; i++) {
+      const col = document.createElement("div");
+      col.className = "col";
+      const val = document.createElement("span");
+      val.className = "val";
+      const box2 = document.createElement("span");
+      box2.className = "box";
+      const bar = document.createElement("span");
+      bar.className = "bar";
+      box2.appendChild(bar);
+      col.appendChild(val); col.appendChild(box2);
+      box.appendChild(col);
+      const lab = document.createElement("span");
+      axis.appendChild(lab);
+      cols.push(col); bars.push(bar); vals.push(val); labs.push(lab);
+    }
+    built = true;
+  }
+
+  function render(ctx) {
+    ctx = ctx || {};
+    const s = (ctx.data && ctx.data.summary) || {};
+    const week = Array.isArray(s.week) ? s.week : [];
+    const labels = Array.isArray(s.week_labels) ? s.week_labels : [];
+    const n = Math.max(week.length, 1);
+    if (!built || cols.length !== n) build(n);
+
+    const unit = (ctx.params || {}).unit === "oz" ? "oz" : "ml";
+    const fmt = (v) => Math.round(v).toLocaleString(ctx.locale || "es");
+    const goal = Number(s.goal_line || (ctx.params || {}).goal || 0) || 0;
+    const top = Math.max(1, Number(s.week_max) || 0, ...week.map((v) => Number(v) || 0));
+    const hi = Number(s.highlight);
+
+    $("cap").innerHTML = "<span>" + (s.week_label || "") + "</span>" +
+      (goal > 0 ? "<span>meta " + fmt(goal) + " " + unit + "</span>" : "");
+
+    const heights = [];
+    week.forEach((raw, i) => {
+      const v = Number(raw) || 0;
+      const pct = v > 0 ? Math.min(100, (v / top) * 100) : 0;
+      heights.push(v > 0 ? pct.toFixed(2) + "%" : "");
+      cols[i].classList.toggle("empty", v <= 0);
+      cols[i].classList.toggle("now", i === hi);
+      vals[i].textContent = v > 0 ? fmt(v) : "";
+      const letter = labels[i] || "";
+      labs[i].textContent = letter;
+      labs[i].classList.toggle("now", i === hi);
+      cols[i].setAttribute("aria-label",
+        (NAMES[letter] || letter) + ": " + (v > 0 ? fmt(v) + " " + unit : "sin apuntar") +
+        (i === hi ? ", hoy" : ""));
+    });
+
+    const goalEl = $("goal");
+    const boxEl = cols[0] ? cols[0].querySelector(".box") : null;
+    if (goal > 0 && boxEl) {
+      const plot = $("plot").getBoundingClientRect();
+      const base = boxEl.getBoundingClientRect();
+      goalEl.style.display = "";
+      goalEl.style.bottom =
+        ((plot.bottom - base.bottom) + base.height * Math.min(1, goal / top)).toFixed(1) + "px";
+    } else {
+      goalEl.style.display = "none";
+    }
+
+    if (!painted) {
+      painted = true;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        bars.forEach((b, i) => {
+          b.style.transitionDelay = (i * 60) + "ms";
+          b.style.height = heights[i];
+        });
+        setTimeout(() => bars.forEach((b) => { b.style.transitionDelay = "0ms"; }), 7 * 60 + 640);
+      }));
+    } else {
+      bars.forEach((b, i) => { b.style.height = heights[i]; });
+    }
+  }
+
+  medra.ready.then(render);
+  medra.on("change", render);
+</script>

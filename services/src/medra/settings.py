@@ -756,6 +756,10 @@ class Settings(Strict):
         default="warn",
         description="What a part that looks the same in light and dark does: stops delivery, is pointed out to the maker, or is not checked. Jose (2026-10-19): an app dark on purpose is fine, so it only warns.",
     )
+    app_maker_text_cut: Literal["block", "warn", "off"] = Field(
+        default="block",
+        description="What text in a part that is cut (by the part's own height or by a box that hides what overflows it) or drawn over other text does: stops delivery, is pointed out to the maker, or is not checked. Agua's week chart lost the bottom of its day letters to a part height that was too short, and only a picture showed it.",
+    )
     app_maker_widget_sizes: dict[str, list[int]] = Field(
         default_factory=lambda: {"small": [170, 170], "medium": [350, 170], "large": [350, 350]},
         description="The widget sizes it renders, width and height in dp: 2 by 2, 4 by 2 and 4 by 4 cells on a 360 dp phone.",

@@ -62,6 +62,7 @@ def said(render: Render) -> list[str]:
         out += [f"part {title!r}: {f}" for f in part.get("faults") or []]
         out += [f"part {title!r} past its edge: {w}" for w in pm.get("wide") or []]
         out += [f"part {title!r} clipped: {c}" for c in pm.get("clipped") or []]
+        out += [f"part {title!r} {c}" for c in text_cut(pm)]
         out += [f"part {title!r} hard to read: {c}" for c in pm.get("faint") or []]
         out += [f"part {title!r} shows no picture: {c}" for c in pm.get("empty_pictures") or []]
         if pm and not pm.get("texts") and not pm.get("drawn"):
@@ -72,10 +73,21 @@ def said(render: Render) -> list[str]:
     return out
 
 
-def blocking(renders: list[Render], theme_blocks: bool = True, pictures_block: bool = True) -> list[str]:
+def text_cut(measure: dict[str, Any]) -> list[str]:
+    """Text in a part that does not show whole: cut by the part's height or a box that hides what overflows it, or drawn
+    over other text. Both are easy to miss when the rest of the screen looks right."""
+    def told(kind: str, found: list[str]) -> list[str]:
+        # A row of labels cut the same way is one fault: the first says how, the count says how many.
+        return [f"{kind}: {found[0]}" + (f" (and {len(found) - 1} more like it)" if len(found) > 1 else "")] if found else []
+
+    return told("has text cut", measure.get("cut") or []) + told("has text drawn over other text", measure.get("overlap") or [])
+
+
+def blocking(renders: list[Render], theme_blocks: bool = True, pictures_block: bool = True, cut_blocks: bool = True) -> list[str]:
     """What the renders show that stops delivery: text in a part too faint to read, a part's script error, a page that
-    scrolls sideways, when [pictures_block] an image slot that shows no picture, and, when [theme_blocks], a part that
-    looks the same in light and dark. The rest is for the maker to judge."""
+    scrolls sideways, when [cut_blocks] text in a part that is cut or drawn over other text, when [pictures_block] an
+    image slot that shows no picture, and, when [theme_blocks], a part that looks the same in light and dark. The rest is
+    for the maker to judge."""
     out: list[str] = [] + (ignored_theme(renders) if theme_blocks else [])
     for render in renders:
         r, m = render.report, render.report.get("measure") or {}
@@ -85,6 +97,11 @@ def blocking(renders: list[Render], theme_blocks: bool = True, pictures_block: b
             title = part.get("title") or "part"
             out += [f"part {title!r} ({render.theme}): {f}" for f in part.get("faults") or []]
             out += [f"part {title!r} ({render.theme}) has text too faint to read: {f}" for f in (part.get("measure") or {}).get("faint") or []]
+            if cut_blocks:
+                out += [
+                    f"part {title!r} ({render.theme}) {c}. Give the part the height its content needs (its last argument), or lay it out to fit"
+                    for c in text_cut(part.get("measure") or {})
+                ]
             if pictures_block and render.theme == "light":
                 out += [
                     f"part {title!r} shows no picture where one should be: {f}. Name what it shows in data-find (or medra.image) so a picture is found, or take the slot out"
@@ -194,7 +211,9 @@ def maker_tools(ws: Workspace, renderer: Renderer, settings: Settings, vision: b
             size = f"{m.get('width')}x{m.get('height')} dp" if m else ""
             lines.append(f"- {render.name} ({render.theme}) {size}: " + ("; ".join(issues) if issues else "nothing past an edge, nothing clipped, no script errors"))
         rule = settings.app_maker_theme_ignored
-        ws.look_faults = blocking(renders, theme_blocks=rule == "block", pictures_block=settings.app_pictures_check == "block")
+        ws.look_faults = blocking(
+            renders, theme_blocks=rule == "block", pictures_block=settings.app_pictures_check == "block", cut_blocks=settings.app_maker_text_cut == "block"
+        )
         if settings.app_pictures_check == "block":
             ws.look_faults += missing
         elif settings.app_pictures_check == "warn" and missing:
@@ -295,7 +314,7 @@ def maker_tools(ws: Workspace, renderer: Renderer, settings: Settings, vision: b
                "Check the current version: the library's reader on the screen and the widget, the walls on each part, the tools, and whether the widget's plan fits.",
                {}, Effect.READ, guarded(check)),
         define("app_look", {"en": "Looking at the app", "es": "Mirando la app"},
-               "Render the current version to pictures, light and dark, the screen at 360 dp and each widget size, and say what was measured on them: what reaches past the edge, what is clipped, script errors, text that is hard to read.",
+               "Render the current version to pictures, light and dark, the screen at 360 dp and each widget size, and say what was measured on them: what reaches past the edge, what is clipped, text cut by a part's height or drawn over other text, script errors, text that is hard to read.",
                {}, Effect.READ, guarded(look)),
         define("app_try", {"en": "Trying the app", "es": "Probando la app"},
                "Use the app with sample data, on the scratch copy only: calls are app_data calls as a part makes them ({action: add, values: {...}}, undo, params, reminder); taps are CSS selectors clicked in each free-form part, in order, after it starts. Gives the faults and what each part sent through the bridge.",

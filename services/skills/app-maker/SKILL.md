@@ -91,7 +91,10 @@ A character, a place, a book cover, a dish, a glove: show the real thing.
   the viewport with `100vh` then `100dvh`, never `height: 100%`. A feed scrolls inside the part (`overflow-y: auto`,
   `scroll-snap-type: y mandatory` for one card per swipe).
 - `layout: "box"` sits in the screen with a height in dp; `layout: "background"` sits behind the other pieces. A part
-  says what it is in `title`, for people who cannot see it.
+  says what it is in `title`, for people who cannot see it. The phone gives a box exactly that height and does not
+  scroll it, so its content must fit, labels under a chart included. When a change makes a part taller (a bigger
+  figure, a line of labels, another row), raise its height too. Text a part's height cuts, text a box with
+  `overflow: hidden` cuts, and text drawn over other text stop delivery (`app_look` names them).
 - **Its data**, kept by the backend in the shape its template gives (canvas: a kind, an item and a note per entry).
   The screen reads it through placeholders (`{{data.x}}`), a part through `window.medra`. Content the app ships with
   (the characters of a guide, the questions of a quiz) can live in the part itself.

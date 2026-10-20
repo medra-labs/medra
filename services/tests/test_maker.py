@@ -333,11 +333,15 @@ PARTS = [
     ('<div style="background:#111;color:#eee;height:200px"><p>Siempre oscuro</p></div>', "ignores the theme"),
     ('<p style="color: var(--fg); opacity: 0.25">Casi invisible</p>', "too faint"),
     ("<p>Hola</p><script>nope()</script>", "nope"),
+    ('<div style="height:190px"></div><p style="color: var(--fg); margin:0">Lunes</p>', "text cut"),
+    ('<div style="height:60px;overflow:hidden"><div style="height:50px"></div><p style="color: var(--fg); margin:0">Cortado</p></div>', "text cut"),
+    ('<div style="position:relative;color: var(--fg)"><p style="margin:0">Uno encima</p><p style="margin:0;position:absolute;top:2px;left:4px">Otro debajo</p></div>', "drawn over other text"),
+    ('<div style="height:40px;overflow:auto;color: var(--fg)"><p>Una</p><p>lista</p><p>que</p><p>se desliza</p></div>', None),
 ]
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("html, stops", PARTS, ids=["follows the theme", "always dark", "faint", "script error"])
+@pytest.mark.parametrize("html, stops", PARTS, ids=["follows the theme", "always dark", "faint", "script error", "cut by its height", "cut by a box", "overlapping", "scrolls"])
 async def test_what_the_renders_show_can_stop_delivery(tmp_path, html, stops):
     from medra.maker.render import Renderer
     from medra.maker.tools import blocking
@@ -356,7 +360,29 @@ async def test_what_the_renders_show_can_stop_delivery(tmp_path, html, stops):
 
 
 @pytest.mark.anyio
-async def test_a_look_that_found_a_fault_refuses_delivery_until_it_is_fixed(tmp_path):
+async def test_agua_s_week_chart_with_its_day_letters_cut_stops_delivery_until_the_part_is_tall_enough(tmp_path):
+    """The case that slipped through (2026-10-20): after a change, Agua's week chart kept a part height of 124 dp, too
+    short for its bars and day letters, so the letters lost their bottom. The renders showed it and nothing measured it."""
+    from medra.maker.render import Renderer
+    from medra.maker.tools import blocking, said
+
+    cfg = settings(tmp_path)
+    renderer = Renderer(cfg, tmp_path)
+    if not renderer.available:
+        pytest.skip("no headless browser on this machine")
+    part = (Path(__file__).parent / "fixtures" / "agua_week_part.html").read_text()
+    context = {"app": {"id": "agua", "name": "Agua"}, "lang": "es", "params": {"goal": 2000, "unit": "ml"}, "data": {"summary": {"week": [0, 0, 0, 0, 0, 2160, 1000], "goal": 2000, "week_labels": ["X", "J", "V", "S", "D", "L", "M"]}}, "vars": {}}
+
+    async def look(height: int):
+        verdict = library_reader(cfg)(f"root = Reply([p])\np = Sandbox({json.dumps(part)}, \"Semana\", {height})")
+        renders, _ = await renderer.screen(verdict["tree"], verdict["state"], context, [], "Agua")
+        return renders
+
+    cut = await look(124)
+    found = blocking(cut)
+    assert found and all("text cut" in f and "the part's height" in f for f in found), found
+    assert any('"X"' in line and "6 more like it" in line for line in said(cut[0]))
+    assert blocking(await look(170)) == []
     class Same(StubRenderer):
         """A part that paints the same colours in both themes, until the maker uses the theme's variables."""
 

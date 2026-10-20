@@ -100,9 +100,35 @@ HOST_JS = r"""
     return null;
   }
   function ownText(el) { for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.textContent.trim()) return true; return false; }
+  // The box the glyphs of [el]'s own text take, tighter than the element's (a flex column's label is as wide as the column).
+  function textBox(el) {
+    var box = null, range = document.createRange();
+    for (var n = el.firstChild; n; n = n.nextSibling) {
+      if (n.nodeType !== 3 || !n.textContent.trim()) continue;
+      range.selectNodeContents(n);
+      var r = range.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
+      box = box ? { left: Math.min(box.left, r.left), top: Math.min(box.top, r.top), right: Math.max(box.right, r.right), bottom: Math.max(box.bottom, r.bottom) } : { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    }
+    return box;
+  }
+  // How much of [box] shows: inside a part, the part's own frame cuts it (the phone gives the part the height it asked
+  // for and does not scroll it); everywhere, an ancestor that hides what overflows it. A scrolling ancestor does not cut.
+  function shown(el, box) {
+    var v = { left: box.left, top: box.top, right: box.right, bottom: box.bottom }, by = null;
+    if (window.__medraPart) { if (v.bottom > window.innerHeight) by = "the part's height"; v.top = Math.max(v.top, 0); v.bottom = Math.min(v.bottom, window.innerHeight); }
+    for (var up = el.parentElement; up && up !== document.documentElement; up = up.parentElement) {
+      var cs = getComputedStyle(up), hy = cs.overflowY === "hidden" || cs.overflowY === "clip", hx = cs.overflowX === "hidden" || cs.overflowX === "clip";
+      if (!hy && !hx) continue;
+      var r = up.getBoundingClientRect();
+      if (hy) { if (v.bottom > r.bottom + 0.5 || v.top < r.top - 0.5) by = by || label(up); v.top = Math.max(v.top, r.top); v.bottom = Math.min(v.bottom, r.bottom); }
+      if (hx) { v.left = Math.max(v.left, r.left); v.right = Math.min(v.right, r.right); }
+    }
+    return { box: v, by: by };
+  }
   window.__medraMeasure = function () {
     var W = window.innerWidth, H = window.innerHeight, de = document.documentElement;
-    var out = { width: W, height: Math.max(de.scrollHeight, document.body ? document.body.scrollHeight : 0), viewport: H, overflowX: de.scrollWidth > W + 1, wide: [], clipped: [], faint: [], palette: [], empty_pictures: [], texts: 0, drawn: 0 };
+    var out = { width: W, height: Math.max(de.scrollHeight, document.body ? document.body.scrollHeight : 0), viewport: H, overflowX: de.scrollWidth > W + 1, wide: [], clipped: [], cut: [], overlap: [], faint: [], palette: [], empty_pictures: [], texts: 0, drawn: 0 };
+    var boxes = [];
     var all = document.body ? document.body.querySelectorAll("*") : [];
     for (var i = 0; i < all.length; i++) {
       var el = all[i], tag = el.tagName;
@@ -121,6 +147,14 @@ HOST_JS = r"""
         out.texts++;
         var clips = cs.overflowX === "hidden" || cs.overflowX === "clip" || cs.textOverflow === "ellipsis";
         if (clips && el.scrollWidth > el.clientWidth + 1 && out.clipped.length < 8) out.clipped.push(label(el));
+        var tb = textBox(el);
+        if (tb) {
+          var s = shown(el, tb), tall = tb.bottom - tb.top, seen = Math.max(0, s.box.bottom - s.box.top);
+          var wideEnough = s.box.right - s.box.left > 0;
+          if (s.by && wideEnough && seen < tall - 1 && (seen > 0 || s.by === "the part's height") && out.cut.length < 8)
+            out.cut.push(label(el) + (seen > 0 ? " shows " + Math.round(seen) + " of its " + Math.round(tall) + " dp" : " is below") + ", cut by " + s.by);
+          if (seen >= tall - 1) boxes.push({ el: el, box: tb });
+        }
         var fg = rgba(cs.color), bg = window.__medraTop && !window.__medraPart ? null : ground(el);
         if (fg && out.palette.length < 16) out.palette.push(cs.color + " on " + own(el));
         if (fg && bg) {
@@ -132,6 +166,18 @@ HOST_JS = r"""
           var big = parseFloat(cs.fontSize) >= 20;
           if (ratio < (big ? 3 : 4.5) && out.faint.length < 8) out.faint.push(label(el) + " has contrast " + ratio.toFixed(1) + ":1");
         }
+      }
+    }
+    // Two texts drawn over each other: neither reads. Nested elements share their box on purpose, so they do not count,
+    // nor do a few dp of touching line boxes.
+    for (var a = 0; a < boxes.length && a < 300 && out.overlap.length < 8; a++) {
+      for (var b = a + 1; b < boxes.length && b < 300; b++) {
+        var p = boxes[a], q = boxes[b];
+        if (p.el.contains(q.el) || q.el.contains(p.el)) continue;
+        var w = Math.min(p.box.right, q.box.right) - Math.max(p.box.left, q.box.left), h = Math.min(p.box.bottom, q.box.bottom) - Math.max(p.box.top, q.box.top);
+        if (w < 2 || h < 3) continue;
+        var small = Math.min((p.box.right - p.box.left) * (p.box.bottom - p.box.top), (q.box.right - q.box.left) * (q.box.bottom - q.box.top));
+        if (w * h > 0.25 * small) { out.overlap.push(label(p.el) + " and " + label(q.el)); if (out.overlap.length >= 8) break; }
       }
     }
     return out;
