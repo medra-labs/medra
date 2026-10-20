@@ -1,10 +1,10 @@
 {
-  "title": "Cada app con su agente, y conexiones",
+  "title": "Tus agentes trabajan juntos",
   "items": [
-    {"icon": "message-circle", "text": "Cada app tiene su agente: toca su cara arriba y dile «apunta 250 ml». Solo toca los datos de esa app."},
-    {"icon": "database", "text": "Los datos de cada app viven aparte, no en una nota. Los tuyos se han pasado solos y se guarda una copia."},
-    {"icon": "shield", "text": "En el menú «…» de cada app decides si tus agentes pueden leer o cambiar sus datos: sí, preguntar o nunca."},
-    {"icon": "plug", "text": "«Conexiones»: Google Calendar, Home Assistant y otros servicios, para los agentes que tú elijas. Lo que cambia algo sigue preguntando antes."}
+    {"icon": "users", "text": "Medra puede pasar una tarea a otro de tus agentes, y ese a otro. Ves a cada uno trabajar dentro de la respuesta."},
+    {"icon": "corner-down-right", "text": "Mientras trabajan puedes reconducirlos: escribe «deja las tardes libres» y lo tienen en cuenta sin empezar de cero."},
+    {"icon": "droplet", "text": "El vaso de Agua ya no sube hasta arriba al añadir agua."},
+    {"icon": "check", "text": "Una app ya no repite su nombre debajo («Agua / Agua»)."}
   ],
-  "images": ["app-agent.jpg", "connections.jpg"]
+  "images": ["team.jpg", "steered.jpg"]
 }
