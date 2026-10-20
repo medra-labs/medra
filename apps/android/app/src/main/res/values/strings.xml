@@ -52,7 +52,6 @@
     <string name="copied">Copied</string>
     <string name="steps_taken">Took %1$d steps</string>
     <string name="step_failed">did not work</string>
-    <string name="steps_nested">%1$d inside</string>
     <string name="make_it">Make it</string>
     <string name="offer_reads">Reads %1$s</string>
     <string name="offer_unlocks">Unlocks %1$s</string>
@@ -204,11 +203,6 @@
     <string name="plan_build_steps">Make it and show me each step</string>
     <string name="plan_replan">Keep planning</string>
     <string name="plan_replan_hint">What should change?</string>
-    <string name="steer">Steer</string>
-    <string name="steer_hint">Point it somewhere else</string>
-    <string name="steer_send">Send</string>
-    <string name="steer_cancel">Close</string>
-    <string name="steer_failed">It had already finished, so it did not get that.</string>
     <string name="ask_next">Next</string>
     <string name="ask_summary">Summary</string>
     <string name="ask_unanswered">Not answered yet</string>
@@ -238,4 +232,14 @@
     <string name="app_access_deny">Never</string>
     <string name="app_access_deny_means">Only the app and its own agent touch its data.</string>
     <string name="app_access_saved">Saved</string>
+    <!-- Beside a step or an agent's block that opens: how many steps it took, said plainly. -->
+    <plurals name="steps_nested">
+        <item quantity="one">%d step</item>
+        <item quantity="other">%d steps</item>
+    </plurals>
+    <!-- Writing while agents work: the bar's hint, and what waits above it until an agent reads it. -->
+    <string name="ask_while_working">You can write while it works</string>
+    <string name="queued_hint">Waiting for its next step. Tap to change it.</string>
+    <string name="queued_edit">Change what waits</string>
+    <string name="queued_already_read">It had already read that.</string>
 </resources>

@@ -37,9 +37,11 @@ internal fun turnAfter(turn: ChatTurn, event: AssistantEvent): ChatTurn = when (
   is AssistantEvent.Delta -> turn.copy(text = turn.text + event.text)
   AssistantEvent.Retry -> turn.copy(text = "")
   is AssistantEvent.Status -> turn.copy(status = event.text, asking = null, steps = if (event.nested) stepsAfterRunStatus(turn.steps, event.run, event.text) else stepsAfterStatus(turn.steps, event.text))
-  is AssistantEvent.WorkStart -> turn.copy(steps = stepsAfterWorkStart(turn.steps, event.run, event.parent, event.helper, event.task))
+  is AssistantEvent.WorkStart -> turn.copy(steps = stepsAfterWorkStart(turn.steps, event.run, event.parent, event.helper, event.title))
   is AssistantEvent.WorkEnd -> turn.copy(steps = stepsAfterWorkEnd(turn.steps, event.run, event.ok, event.said))
-  is AssistantEvent.Steer -> turn.copy(steers = turn.steers + event.text)
+  is AssistantEvent.Steer -> turn.copy(steers = turn.steers + SteerLine(event.text, event.id, read = event.id == null))
+  is AssistantEvent.SteerRead -> turn.copy(steers = turn.steers.map { if (it.id in event.ids) it.copy(read = true) else it })
+  is AssistantEvent.SteerRemoved -> turn.copy(steers = turn.steers.filterNot { it.id == event.id })
   // The latest offer replaces the one before; they go once the turn is done.
   is AssistantEvent.Nudges -> if (turn.working) turn.copy(nudges = event.options) else turn
   // A card is asked by a tool while it runs (the planner inside make_app), so the step that runs it goes on.

@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -112,7 +113,7 @@ private fun NestedSteps(step: ChatStep) {
   Column {
     Row(Modifier.pressTone(RoundedCornerShape(8.dp), role = Role.Button) { open = !open }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
       StepLine(step, Modifier.weight(1f, fill = false))
-      Text(stringResource(R.string.steps_nested, step.children.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+      Text(pluralStringResource(R.plurals.steps_nested, step.children.size, step.children.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
       lucide("chevron-right")?.let { Icon(it, null, Modifier.size(12.dp).rotate(turn), tint = MaterialTheme.colorScheme.outline) }
     }
     Disclosure(open) {
