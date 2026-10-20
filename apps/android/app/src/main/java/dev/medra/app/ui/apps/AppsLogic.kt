@@ -24,13 +24,20 @@ fun summaryLine(template: String, summary: JsonObject, settings: AppsSettings = 
 }
 
 /**
+ * An app's kind as said under its name, wherever that is (a row of the list, the app's own bar, an app card, a card in
+ * the chat): its template's name, or null when that is the app's own name (the water app called "Agua") or empty.
+ */
+fun kindLabel(app: MedraApp): String? =
+  app.templateName.trim().takeUnless { it.isEmpty() || it.equals(app.name.trim(), ignoreCase = true) }
+
+/**
  * What a row of the list says under the app's name: a live app its figure, or its template while it has none; any other
  * app its template and its figures. A template named like the app (the water app called "Agua") is not said twice.
  * Null when nothing is left to say.
  */
 fun rowSubline(row: AppRow): String? {
   val app = row.app
-  val template = app.templateName.trim().takeUnless { it.isEmpty() || it.equals(app.name.trim(), ignoreCase = true) }
+  val template = kindLabel(app)
   val parts = if (app.live) listOf(row.line ?: template) else listOf(template, row.line)
   return parts.filterNotNull().filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { null }
 }

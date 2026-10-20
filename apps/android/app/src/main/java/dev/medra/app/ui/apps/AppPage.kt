@@ -143,7 +143,9 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
         if (!state.gone) MiniAppIcon(app?.icon ?: "layout-grid", 32.dp, paused = app?.paused == true)
         Column(Modifier.weight(1f)) {
           FadingText(app?.name.orEmpty(), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium))
-          if (app != null) FadingText(listOfNotNull(app.templateName, stringResource(R.string.app_paused_label).takeIf { app.paused }).joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          // With nothing to say under it, the name stays alone and centred beside the icon.
+          val under = app?.let { listOfNotNull(kindLabel(it), stringResource(R.string.app_paused_label).takeIf { _ -> it.paused }).joinToString(" · ") }.orEmpty()
+          if (under.isNotEmpty()) FadingText(under, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (app != null && detail?.live != null) RefreshButton(viewModel::refresh)
         if (app != null && detail?.agentOn == true && !state.gone) AppAgentButton(app.id, app.icon, avatarStateOf(agentState)) {
