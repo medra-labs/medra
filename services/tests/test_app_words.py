@@ -270,7 +270,7 @@ async def test_no_goal_reads_as_a_dash_and_the_status_line_follows_the_question(
     provider = Scripted(call("app_update", app="Agua", params={"goal": 10}), "Listo.")
     _, events, asks = await answered(tmp_path, provider, setup=setup)
     assert asks[0]["detail"] == "Meta al día: — → 10 vasos"
-    assert [e.text for e in events if e.type == "status"] == ["Changing an app"]
+    assert [e.text for e in events if e.type == "status"] == [asks[0]["title"]]
 
 
 @pytest.mark.anyio

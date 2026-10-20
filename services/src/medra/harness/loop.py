@@ -285,6 +285,7 @@ async def run_turn(
                         continue
                     always = offer_always(entry, agent, call.arguments, language)
                     request = Approval(approvals.new_id(), call.name, title, detail)
+                    label = title  # the status line says it in the question's words, so the phone shimmers the question's line
                     yield Event("ask", json.dumps({"id": request.id, "title": request.title, "detail": request.detail, **({"always": always} if always else {})}, ensure_ascii=False))
                     answer = await approvals.wait_answer(request.id, settings.approval_seconds)
                     allowed = answer is True or answer == ALWAYS
