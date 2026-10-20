@@ -113,7 +113,7 @@ def told(messages: list[dict]) -> list[str]:
 @pytest.mark.parametrize("hired, name, marker", [("planner", "Planner", PLANNER), ("study", "Study", STUDY)])
 def test_medra_hands_a_task_to_each_kind_of_hired_agent_and_answers_with_what_it_returns(tmp_path, hired, name, marker):
     provider = Script(
-        call("delegate", agent=hired, task="Organiza la semana de la persona", language="es"),
+        call("delegate", agent=hired, title="Organizar tu semana", task="Organiza la semana de la persona", language="es"),
         call("notes_list"),
         f"{name}: lunes estudio, martes gimnasio.",
         "Aquí tienes tu semana, según " + name + ".",
@@ -126,6 +126,8 @@ def test_medra_hands_a_task_to_each_kind_of_hired_agent_and_answers_with_what_it
     start = events[kinds.index("work_start")]
     # Who works is said before it works, under its own run nested in the turn.
     assert data(start)["agent"] == hired and data(start)["name"] == name and start["parent"] == started["run"]
+    # The person reads the short title Medra gave the task, not the task as Medra wrote it for the other agent.
+    assert data(start)["title"] == "Organizar tu semana" and data(start)["task"] == "Organiza la semana de la persona"
     nested = [e for e in events if e.get("parent") == started["run"]]
     assert {e["run"] for e in nested} == {start["run"]}
     assert [e["type"] for e in nested] == ["work_start", "status", "work_end"]
@@ -168,7 +170,7 @@ def test_the_agent_handed_a_task_keeps_its_own_connectors_profile_and_grants(tmp
             async for piece in super().stream(messages, model=model, temperature=temperature, tools=tools):
                 yield piece
 
-    provider = Seeing(call("delegate", agent="planner", task="La semana"), call("cal_events"), "Martes dentista; el resto libre.", "Tu semana.")
+    provider = Seeing(call("delegate", agent="planner", title="Tu semana", task="La semana"), call("cal_events"), "Martes dentista; el resto libre.", "Tu semana.")
     with TestClient(create_app(s, provider_of=lambda _, n: provider, tools=tools)) as client:
         client.post("/agents/hire", json={"template": "planner"})
         conversation = client.post("/runs", json={"message": "la semana"}).json()["conversation"]
@@ -182,8 +184,8 @@ def test_the_agent_handed_a_task_keeps_its_own_connectors_profile_and_grants(tmp
 
 def test_a_hired_agent_asks_another_and_its_run_nests_one_level_deeper(tmp_path):
     provider = Script(
-        call("delegate", agent="planner", task="Organiza la semana con el estudio"),
-        call("delegate", agent="study", task="Qué temas tocan esta semana"),
+        call("delegate", agent="planner", title="Tu semana", task="Organiza la semana con el estudio"),
+        call("delegate", agent="study", title="Tu semana", task="Qué temas tocan esta semana"),
         "Joins el martes.",
         "Martes: joins. Jueves: libre.",
         "Tu semana está lista.",
@@ -205,7 +207,7 @@ def test_a_hired_agent_asks_another_and_its_run_nests_one_level_deeper(tmp_path)
 
 
 def test_a_paused_agent_is_not_handed_a_task_and_medra_is_told_why(tmp_path):
-    provider = Script(call("delegate", agent="planner", task="Organiza la semana"), "Planner está en pausa; te lo organizo yo.")
+    provider = Script(call("delegate", agent="planner", title="Tu semana", task="Organiza la semana"), "Planner está en pausa; te lo organizo yo.")
     with TestClient(create_app(settings(tmp_path), provider_of=lambda s, n: provider)) as client:
         client.post("/agents/hire", json={"template": "planner"})
         client.post("/agents/planner/pause")
@@ -259,8 +261,8 @@ def test_the_rule_over_every_kind_of_target(tmp_path):
 
 def test_a_hand_off_past_the_depth_limit_is_refused_inside_the_nested_run(tmp_path):
     provider = Script(
-        call("delegate", agent="planner", task="Organiza la semana"),
-        call("delegate", agent="study", task="Temas"),
+        call("delegate", agent="planner", title="Tu semana", task="Organiza la semana"),
+        call("delegate", agent="study", title="Tu semana", task="Temas"),
         "Sin Study: lunes y martes estudio.",
         "Tu semana.",
     )
@@ -290,7 +292,7 @@ def test_a_hand_off_that_gives_no_answer_says_so_and_ends_its_block(tmp_path):
             async for piece in super().stream(messages, model=model, temperature=temperature, tools=tools):
                 yield piece
 
-    provider = Failing(call("delegate", agent="planner", task="La semana"), "Planner no pudo; lo siento.")
+    provider = Failing(call("delegate", agent="planner", title="Tu semana", task="La semana"), "Planner no pudo; lo siento.")
     with TestClient(create_app(settings(tmp_path), provider_of=lambda s, n: provider)) as client:
         client.post("/agents/hire", json={"template": "planner"})
         conversation = client.post("/runs", json={"message": "la semana"}).json()["conversation"]
@@ -331,7 +333,7 @@ def test_a_steer_between_steps_reaches_the_next_step_of_the_agent_working_now(tm
     held = Hold("")
     held.call = call("notes_list")  # Planner's first step: a call that waits until the test steers
     provider = Script(
-        call("delegate", agent="planner", task="Organiza la semana"),
+        call("delegate", agent="planner", title="Tu semana", task="Organiza la semana"),
         held,
         "Mañanas libres: estudio por la tarde.",
         "Listo, con las mañanas libres.",

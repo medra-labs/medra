@@ -2,7 +2,7 @@
 
 `delegate(agent, task)` is a tool. The agent it names works on the task as itself, with its own model, tools, grants,
 autonomy and memory (the line it last said), in a run of its own inside the calling turn (harness/runs.py, Scope.child):
-its steps and questions go into the conversation's log with `parent` set, between a `work_start` that says who it is and
+its steps and questions go into the conversation's log with `parent` set, between a `work_start` that says who it is, with the short title the caller gave the task for the person to read, and
 a `work_end` with how it went and its first line, so the phone shows its block nested under the call, with its avatar
 and name. Its answer goes back to the calling agent, who answers the person.
 
@@ -115,6 +115,7 @@ async def hand_over(
     target: AgentManifest,
     task: str,
     language: str | None,
+    title: str = "",
 ) -> str:
     """[target] works on [task] for [caller], as a run nested in the calling one when there is one. Returns what the caller
     is told: the answer, or why there is none. Never raises for a hand-off that fails."""
@@ -124,7 +125,7 @@ async def hand_over(
     approvals = scope.runs.approvals if scope is not None else None
     chain = (CHAIN.get() or (caller.id,)) + (target.id,)
     if child is not None:
-        await child.emit("work_start", json.dumps({"agent": target.id, "name": target.name, "icon": target.icon, "by": caller.id, "task": first_line(task, settings.report_max_chars)}, ensure_ascii=False))
+        await child.emit("work_start", json.dumps({"agent": target.id, "name": target.name, "icon": target.icon, "by": caller.id, "title": title or first_line(task, words.title_chars), "task": first_line(task, settings.report_max_chars)}, ensure_ascii=False))
     limited = settings.model_copy(
         update={"max_tool_rounds": words.max_steps, "approval_seconds": settings.run_approval_seconds if scope is not None else settings.approval_seconds}
     )
@@ -182,7 +183,8 @@ def delegation_tools(settings: Settings, book: AgentBook, tools: dict[str, ToolE
         if agent is None:  # refusal has checked it; kept for a type checker
             return settings.delegation.refused["unknown"].format(target=target, agents="none")
         task = " ".join(str(args.get("task", "")).split())[: settings.delegation.task_chars]
-        return await hand_over(settings, book, tools, route_of, caller, agent, task, args.get("language"))
+        title = first_line(" ".join(str(args.get("title") or "").split()), settings.delegation.title_chars)
+        return await hand_over(settings, book, tools, route_of, caller, agent, task, args.get("language"), title)
 
     return [
         define(
@@ -192,11 +194,12 @@ def delegation_tools(settings: Settings, book: AgentBook, tools: dict[str, ToolE
             "Give it everything it needs in the task: it does not see this conversation. Then answer the person with what it returns.",
             {
                 "agent": {"type": "string", "maxLength": 64, "description": "The agent's id or name."},
+                "title": {"type": "string", "minLength": 2, "maxLength": settings.delegation.title_chars, "description": settings.delegation.title},
                 "task": {"type": "string", "minLength": 3, "maxLength": settings.delegation.task_chars, "description": "The task, with what the person said that it needs."},
                 "language": {"type": "string", "maxLength": 8, "description": "The person's language as a code, such as es."},
             },
             Effect.READ,
             run,
-            ["agent", "task"],
+            ["agent", "title", "task"],
         )
     ]
