@@ -107,15 +107,22 @@ fun PieceTable(p: Piece.Table) {
           natural to least
         }
       }
+      // The figures beside the bars of a column take the width of the widest, so the bars line up.
+      val figureWidths = remember(p, body, density) {
+        p.columns.indices.map { j ->
+          if (columns[j].kind != ColumnKind.Bar) 0.dp
+          else with(density) { (p.rows.maxOfOrNull { r -> (r.getOrNull(j) ?: "").let { if (it.isEmpty()) 0 else measurer.measure(it, body, maxLines = 1, softWrap = false).size.width } } ?: 0).toDp() }
+        }
+      }
       val available = constraints.maxWidth - with(density) { (look.trayPadding * 2).toPx() }
       val kinds = columns.map { it.kind }
       if (showsCards(p.cards, kinds, sizes.map { it.first }, available, look.cardsFromTextColumns)) {
         val labelWidth = remember(p, label) { p.columns.drop(1).maxOfOrNull { measurer.measure(it, label, maxLines = 1, softWrap = false).size.width } ?: 0 }
         val labelDp = with(density) { minOf(labelWidth.toFloat(), constraints.maxWidth * 0.4f).toDp() }
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          for (i in 0 until shown) TableCard(p, i, columns, i == highlight, labelDp)
+          for (i in 0 until shown) TableCard(p, i, columns, figureWidths, i == highlight, labelDp)
           if (shown < p.rows.size) Disclosure(open) {
-            Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for (i in shown until p.rows.size) TableCard(p, i, columns, i == highlight, labelDp) }
+            Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for (i in shown until p.rows.size) TableCard(p, i, columns, figureWidths, i == highlight, labelDp) }
           }
         }
       } else {
@@ -126,8 +133,8 @@ fun PieceTable(p: Piece.Table) {
               Text(c, Modifier.width(widths[j]).padding(horizontal = look.cellPaddingX), style = label, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = if (kinds[j] == ColumnKind.Text) TextAlign.Start else TextAlign.End)
             }
           }
-          for (i in 0 until shown) TableRow(p, i, columns, widths, i == highlight)
-          if (shown < p.rows.size) Disclosure(open) { Column { for (i in shown until p.rows.size) TableRow(p, i, columns, widths, i == highlight) } }
+          for (i in 0 until shown) TableRow(p, i, columns, figureWidths, widths, i == highlight)
+          if (shown < p.rows.size) Disclosure(open) { Column { for (i in shown until p.rows.size) TableRow(p, i, columns, figureWidths, widths, i == highlight) } }
         }
       }
     }
@@ -137,7 +144,7 @@ fun PieceTable(p: Piece.Table) {
 }
 
 @Composable
-private fun TableRow(p: Piece.Table, i: Int, columns: List<Drawn>, widths: List<Dp>, highlighted: Boolean) {
+private fun TableRow(p: Piece.Table, i: Int, columns: List<Drawn>, figureWidths: List<Dp>, widths: List<Dp>, highlighted: Boolean) {
   val look = LocalTableLook.current
   val colors = MaterialTheme.colorScheme
   val ground = when {
@@ -152,7 +159,7 @@ private fun TableRow(p: Piece.Table, i: Int, columns: List<Drawn>, widths: List<
   ) {
     p.columns.indices.forEach { j ->
       Box(Modifier.width(widths[j]).padding(horizontal = look.cellPaddingX), contentAlignment = if (columns[j].kind == ColumnKind.Text) Alignment.CenterStart else Alignment.CenterEnd) {
-        Cell(p.rows[i].getOrNull(j) ?: "", columns[j], i, j == 0, ground, ink, end = true)
+        Cell(p.rows[i].getOrNull(j) ?: "", columns[j], figureWidths[j], i, j == 0, ground, ink, end = true)
       }
     }
   }
@@ -160,7 +167,7 @@ private fun TableRow(p: Piece.Table, i: Int, columns: List<Drawn>, widths: List<
 
 /** A row as a small card: its name on top, then each other column as a label and its value, read from top to bottom. */
 @Composable
-private fun TableCard(p: Piece.Table, i: Int, columns: List<Drawn>, highlighted: Boolean, labelWidth: Dp) {
+private fun TableCard(p: Piece.Table, i: Int, columns: List<Drawn>, figureWidths: List<Dp>, highlighted: Boolean, labelWidth: Dp) {
   val look = LocalTableLook.current
   val colors = MaterialTheme.colorScheme
   val ground = if (highlighted) colors.primary else colors.surfaceVariant
@@ -171,7 +178,7 @@ private fun TableCard(p: Piece.Table, i: Int, columns: List<Drawn>, highlighted:
     for (j in 1 until p.columns.size) {
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Meta(p.columns[j], Modifier.width(labelWidth).padding(top = 2.dp), color = if (highlighted) colors.onPrimary.copy(alpha = 0.7f) else colors.onSurfaceVariant)
-        Box(Modifier.weight(1f)) { Cell(row.getOrNull(j) ?: "", columns[j], i, false, ground, ink, end = false) }
+        Box(Modifier.weight(1f)) { Cell(row.getOrNull(j) ?: "", columns[j], figureWidths[j], i, false, ground, ink, end = false) }
       }
     }
   }
@@ -179,7 +186,7 @@ private fun TableCard(p: Piece.Table, i: Int, columns: List<Drawn>, highlighted:
 
 /** One cell as its column's kind draws it, on the [ground] of its row. */
 @Composable
-private fun Cell(text: String, column: Drawn, i: Int, first: Boolean, ground: Color, ink: Color, end: Boolean) {
+private fun Cell(text: String, column: Drawn, figureWidth: Dp, i: Int, first: Boolean, ground: Color, ink: Color, end: Boolean) {
   val look = LocalTableLook.current
   val body = MaterialTheme.typography.bodyMedium
   val share = column.shares?.getOrNull(i)
@@ -191,7 +198,7 @@ private fun Cell(text: String, column: Drawn, i: Int, first: Boolean, ground: Co
       Box(Modifier.weight(1f).height(look.cellBarHeight).clip(CircleShape).background(ink.copy(alpha = 0.10f))) {
         if (share != null && share > 0) Box(Modifier.fillMaxWidth(share.toFloat()).fillMaxHeight().clip(CircleShape).background(hue.copy(alpha = look.cellBarFaintest + (1 - look.cellBarFaintest) * share.toFloat())))
       }
-      Text(text, style = body.figures(), color = ink, maxLines = 1, softWrap = false)
+      Text(text, Modifier.width(figureWidth), style = body.figures(), color = ink, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
     }
     ColumnKind.More, ColumnKind.Less ->
       if (share == null) Text(text, style = body.figures(), color = ink)
@@ -246,7 +253,8 @@ fun PieceCompare(p: Piece.Compare) {
     val numeric = p.rows.filterIndexed { i, _ -> bars[i] != null }
     minOf(widest(p.columns), look.compareNameMax) to minOf(widest(numeric.flatMap { it.values }), look.compareValueMax)
   }
-  val words = bars.any { it == null }
+  // Rows of words need the names above their columns, once, just before the first of them; bars carry the names beside them.
+  val firstWords = bars.indexOfFirst { it == null }
 
   @Composable
   fun CompareLine(i: Int) {
@@ -269,6 +277,9 @@ fun PieceCompare(p: Piece.Compare) {
         }
       }
     } else {
+      if (i == firstWords) Row(Modifier.fillMaxWidth().padding(top = if (i == 0) 0.dp else 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        p.columns.forEach { Text(it, Modifier.weight(1f).padding(horizontal = 8.dp), style = small, fontWeight = FontWeight.SemiBold) }
+      }
       // The label sits above its values, so a cell has the full width of its column and not what a label leaves.
       Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Meta(r.label, Modifier.padding(horizontal = 8.dp))
@@ -289,10 +300,6 @@ fun PieceCompare(p: Piece.Compare) {
   }
 
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    // Rows of words need the names above their columns; bars carry the names beside them.
-    if (words) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-      p.columns.forEach { Text(it, Modifier.weight(1f).padding(horizontal = 8.dp), style = small, fontWeight = FontWeight.SemiBold) }
-    }
     for (i in 0 until shown) CompareLine(i)
     if (shown < p.rows.size) {
       Disclosure(open) { Column { for (i in shown until p.rows.size) CompareLine(i) } }
