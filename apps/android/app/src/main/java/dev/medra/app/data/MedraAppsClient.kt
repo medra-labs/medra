@@ -23,8 +23,10 @@ data class MedraApp(
   val description: String = "",
   val paused: Boolean = false,
   val widget: Boolean = false,
-  /** The note the app keeps its data in. It is the person's, and stays when the app is deleted. */
+  /** The note an app made before each app had its own store kept its data in. Empty for an app made since. */
   val note: String = "",
+  /** The key of the app's own store on the server, where its data is (docs/DECISIONS.md, what a Medra app is). */
+  val store: String = "",
   val created: String = "",
   /** `note` for an app that keeps its data in a note, `live` for one that reads it by itself (the weather, a live screen). */
   val templateKind: String = "note",
@@ -33,10 +35,11 @@ data class MedraApp(
 
   /**
    * Which app this is under its id. An id is reused when an app is deleted and another is made with the same name, so the
-   * phone tells the two apart by what never changes after an app is made: the day it was made, its template and its note
-   * (each new app gets a note of its own).
+   * phone tells the two apart by what never changes after an app is made: the day it was made, its template and its note,
+   * or for an app made since apps have their own store, that store (each new app gets one of its own). An app whose note
+   * was moved into a store keeps its note's name, so it stays the same app on the phone.
    */
-  val incarnation: String get() = "$created|$template|$note"
+  val incarnation: String get() = "$created|$template|${note.ifEmpty { store }}"
 }
 
 /**
@@ -72,6 +75,13 @@ data class MedraAppDetail(
   /** The app as the backend sent it, for what a free-form part reads (its params, data, words, reminder and grants). */
   val raw: JsonObject = JsonObject(emptyMap()),
 ) {
+  /** Whether agents may read or write this app's data: `allow`, `ask` (each time) or `deny` (never). */
+  val agentAccess: String get() = (raw["agent_access"] as? JsonPrimitive)?.contentOrNull ?: "ask"
+
+  /** Whether the app has its own agent ("Ask this app"), and its latest conversation. */
+  val agentOn: Boolean get() = ((raw["agent"] as? JsonObject)?.get("on") as? JsonPrimitive)?.booleanOrNull ?: false
+  val agentConversation: String? get() = ((raw["agent"] as? JsonObject)?.get("conversation") as? JsonPrimitive)?.contentOrNull
+
   /** The reminder the phone schedules, when the app has one. */
   val reminder: Reminder? get() = Reminder.of(raw["reminder"] as? JsonObject, app.id)
 
@@ -127,6 +137,10 @@ interface AppPageSource {
   suspend fun grant(id: String, tool: String, permission: String?): MedraAppDetail?
   suspend fun setPaused(id: String, paused: Boolean): Boolean
   suspend fun delete(id: String): Boolean
+  /** Whether agents may use the app's data: allow, ask or deny. The app as it is after, or null when it was not saved. */
+  suspend fun access(id: String, permission: String): MedraAppDetail? = null
+  /** Turns the app's own agent on or off. */
+  suspend fun setAgent(id: String, on: Boolean): Boolean = false
 }
 
 /** What came of asking a live app for a new screen now. */
@@ -225,7 +239,17 @@ class MedraAppsClient(
 
   override suspend fun setPaused(id: String, paused: Boolean): Boolean = state(id, paused = paused)
 
-  /** Deletes the app. Its note stays. */
+  override suspend fun access(id: String, permission: String): MedraAppDetail? =
+    call("POST", "/apps/$id/access", JsonObject(mapOf("permission" to JsonPrimitive(permission))).toString())
+      ?.takeIf { it.first in 200..299 }?.let { runCatching { detail(it.second) }.getOrNull() }
+      // The server reads the app back; the phone checks the answer is the one it sent before it says it is done.
+      ?.takeIf { it.agentAccess == permission }
+
+  override suspend fun setAgent(id: String, on: Boolean): Boolean =
+    call("POST", "/apps/$id/state", JsonObject(mapOf("agent" to JsonPrimitive(on))).toString())
+      ?.takeIf { it.first in 200..299 }?.let { runCatching { detail(it.second).agentOn == on }.getOrNull() } ?: false
+
+  /** Deletes the app and its data (the server keeps a copy aside). Notes stay. */
   override suspend fun delete(id: String): Boolean = call("DELETE", "/apps/$id")?.first.let { it != null && it in 200..299 }
 
   private suspend fun call(method: String, path: String, body: String? = null, readTimeout: Int = options.readTimeoutMillis): Pair<Int, String>? =
@@ -252,6 +276,7 @@ class MedraAppsClient(
         paused = o.text("state") == "paused",
         widget = (o["widget"] as? JsonPrimitive)?.booleanOrNull ?: false,
         note = o.text("note").orEmpty(),
+        store = o.text("store").orEmpty(),
         created = o.text("created").orEmpty(),
         templateKind = o.text("template_kind") ?: "note",
       )

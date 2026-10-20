@@ -83,6 +83,9 @@ import dev.medra.app.ui.render.sandbox.wholeScreenPart
 import dev.medra.app.ui.render.sandbox.grantsOf
 import dev.medra.app.data.MedraAppDetail
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.imePadding
 import kotlinx.coroutines.delay
 
 /**
@@ -96,8 +99,9 @@ class AppHomeActions(val add: (MedraApp) -> Unit, val remove: (String) -> Unit, 
  * top bar with its icon and name, and what can be done to it. There is no way back in the bar: leaving it is the system's
  * back or Medra's bar, as with any app. A button of the screen logs an entry and the figures change where they are (the
  * number counts, the bar grows). The bin deletes, asking again in its own square; the menu puts it on Medra's home or takes
- * it off, adds its widget, pins it to the phone's launcher, and pauses or resumes it. Under the screen, the note its data
- * is kept in, which stays when the app goes.
+ * it off, adds its widget, pins it to the phone's launcher, pauses or resumes it, and opens what Medra's agents may do with
+ * its data. When the app has its own agent, its avatar in the bar opens "Ask this app", a compact conversation over the
+ * app that reads and logs its data; what it logs shows in the figures above while it answers.
  */
 @Composable
 fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions, onDeleted: () -> Unit, modifier: Modifier = Modifier) {
@@ -120,6 +124,13 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
   // A free-form part of the screen talks to this app: its data, its tools under the person's grants, its reminder.
   val sandboxHost = remember(detail) { detail?.let { appSandboxHost(it, viewModel) } ?: NoAppHost }
   val backdrop = backgroundOf(state.screen?.piece)
+  // What sits over the bottom of the app: its own agent, or the answer about agents and its data. One at a time.
+  var panel by rememberSaveable { mutableStateOf<String?>(null) }
+  val agent: AppAgentViewModel = viewModel(key = "agent-${viewModel.id}") {
+    AppAgentViewModel(viewModel.id, PhoneAppAgentSource(), library = { viewModel.library() }, changed = viewModel::agentChanged)
+  }
+  val agentState by agent.state.collectAsStateWithLifecycle()
+  BackHandler(panel != null) { panel = null }
   Box(modifier.fillMaxSize()) {
   if (backdrop != null) {
     CompositionLocalProvider(LocalSandboxHost provides sandboxHost) {
@@ -135,6 +146,10 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
           if (app != null) FadingText(listOfNotNull(app.templateName, stringResource(R.string.app_paused_label).takeIf { app.paused }).joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (app != null && detail?.live != null) RefreshButton(viewModel::refresh)
+        if (app != null && detail?.agentOn == true && !state.gone) AppAgentButton(app.id, app.icon, avatarStateOf(agentState)) {
+          agent.open(detail.agentConversation)
+          panel = if (panel == "agent") null else "agent"
+        }
         if (app != null) {
           ConfirmButton(
             label = stringResource(R.string.app_delete),
@@ -160,6 +175,8 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
               if (app.paused) MenuItem(stringResource(R.string.resume), "play") { viewModel.setPaused(false) }
               else MenuItem(stringResource(R.string.pause), "pause") { viewModel.setPaused(true) },
               // What the person allowed this app's parts (a host, a tool) can be taken back in one tap; each asks again.
+              // Whether Medra's agents may read or write this app's data, and whether it has its own agent.
+              MenuItem(stringResource(R.string.app_access_menu), "shield") { panel = "access" },
               if (grantsOf(detail?.raw ?: kotlinx.serialization.json.JsonObject(emptyMap())).isNotEmpty()) MenuItem(stringResource(R.string.app_forget_answers), "lock") { viewModel.forgetAnswers() } else null,
             ),
           ) { lucide("ellipsis")?.let { Icon(it, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
@@ -219,11 +236,22 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
             Meta(line)
           }
         }
-      } else if (app != null && app.note.isNotBlank()) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          lucide("file-text")?.let { Icon(it, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-          Meta(stringResource(R.string.app_kept_in, app.note))
-        }
+      }
+    }
+  }
+  if (app != null && detail != null) {
+    Box(Modifier.align(Alignment.BottomCenter).imePadding()) {
+      AnimatedVisibility(panel == "agent", enter = disclosureIn(), exit = disclosureOut()) {
+        AppAgentSheet(agentState, app.id, app.name, app.icon, onSend = agent::send, onNew = agent::startOver, onClose = { panel = null })
+      }
+      AnimatedVisibility(panel == "access", enter = disclosureIn(), exit = disclosureOut()) {
+        AgentAccessPanel(
+          detail.agentAccess,
+          agentOn = detail.agentOn.takeIf { detail.live == null },
+          onAccess = viewModel::setAccess,
+          onAgent = viewModel::setAgent,
+          onClose = { panel = null },
+        )
       }
     }
   }

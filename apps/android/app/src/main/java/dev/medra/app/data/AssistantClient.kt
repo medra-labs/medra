@@ -164,6 +164,29 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
   }
 
   /**
+   * A message to an app's own agent ("Ask this app", `POST /apps/{id}/agent`). It runs on the server like any turn, in the
+   * app's latest conversation, or a new one with [fresh]; it is followed with [follow] as any other.
+   */
+  suspend fun askApp(app: String, message: String, conversation: String?, fresh: Boolean = false): Start {
+    val body = JsonObject(
+      buildMap {
+        put("message", JsonPrimitive(message))
+        put("locale", JsonPrimitive(java.util.Locale.getDefault().toLanguageTag()))
+        conversation?.let { put("conversation", JsonPrimitive(it)) }
+        if (fresh) put("new", JsonPrimitive(true))
+      },
+    ).toString()
+    val reply = connection.request("POST", "/apps/$app/agent", body) ?: return Start.Failed
+    return when (reply.code) {
+      200 -> runCatching { Json.parseToJsonElement(reply.body).jsonObject }.getOrNull()?.let { o ->
+        Start.Ok(Started(o.getValue("conversation").jsonPrimitive.content, o["run"]?.jsonPrimitive?.contentOrNull.orEmpty(), o["after"]?.jsonPrimitive?.longOrNull ?: 0))
+      } ?: Start.Failed
+      404, 409 -> Start.Unavailable(paused = false)
+      else -> Start.Failed
+    }
+  }
+
+  /**
    * The conversation's log after event [after], and then each new event while its turn runs. The flow ends when the server
    * has given everything and nothing runs; it throws [java.io.IOException] when the connection is lost, so the caller can
    * read on from the last number it saw.
