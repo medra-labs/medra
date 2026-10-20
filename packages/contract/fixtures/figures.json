@@ -1,0 +1,104 @@
+{
+  "read": [
+    ["4.879 km", 4879],
+    ["12.104 km", 12104],
+    ["139.820 km", 139820],
+    ["1.234.567", 1234567],
+    ["57,9 M km", 57.9],
+    ["1.434 M km", 1434],
+    ["1,234", 1234],
+    ["1,234.5", 1234.5],
+    ["1.234,5", 1234.5],
+    ["0,125", 0.125],
+    ["0.125", 0.125],
+    ["3,5 h", 3.5],
+    ["12 104 km", 12104],
+    ["800 €", 800],
+    ["≈ 600 €", 600],
+    ["~6", 6],
+    ["120 Hz", 120],
+    ["−5 °C", -5],
+    ["5–6 años", 5],
+    ["Hasta 2030", 2030],
+    ["44%", 44],
+    ["sin datos", null],
+    ["", null]
+  ],
+  "figure": [
+    ["4.879 km", true],
+    ["57,9 M km", true],
+    ["800 €", true],
+    ["€ 800", true],
+    ["≈ 600 €", true],
+    ["~6", true],
+    ["120 Hz", true],
+    ["44%", true],
+    ["5–6 años", true],
+    ["3,5 h/día", true],
+    ["Hasta 2030", false],
+    ["El mejor en un móvil", false],
+    ["2 veces más rápido que el otro", false],
+    ["inteligente", false],
+    ["", false]
+  ],
+  "kinds": [
+    {
+      "name": "an old table of planets: names stay text, figures become numbers",
+      "columns": 3,
+      "rows": [["Mercurio", "4.879 km", "57,9 M km"], ["Venus", "12.104 km", "108,2 M km"]],
+      "expect": ["text", "number", "number"]
+    },
+    {
+      "name": "words stay words",
+      "columns": 3,
+      "rows": [["listo", "inteligente", "preparado"], ["vivo", "astuto", "con vida"]],
+      "expect": ["text", "text", "text"]
+    },
+    {
+      "name": "the kinds the model gives win",
+      "columns": 3,
+      "rows": [["Mercurio", "4.879 km", "3 min"], ["Venus", "12.104 km", "6 min"]],
+      "kinds": ["text", "bar", "less"],
+      "expect": ["text", "bar", "less"]
+    },
+    {
+      "name": "a bar or a scale without figures is text, and a missing kind is read from the cells",
+      "columns": 3,
+      "rows": [["A", "mucho", "4"], ["B", "poco", "6"]],
+      "kinds": ["text", "bar"],
+      "expect": ["text", "text", "number"]
+    },
+    {
+      "name": "empty cells do not count, and a column with none filled is text",
+      "columns": 3,
+      "rows": [["A", "", ""], ["B", "7", ""]],
+      "expect": ["text", "number", "text"]
+    },
+    {
+      "name": "a number the model asks for stays a number",
+      "columns": 2,
+      "rows": [["A", "uno"]],
+      "kinds": ["text", "number"],
+      "expect": ["text", "number"]
+    }
+  ],
+  "bars": [
+    { "cells": ["4.879 km", "139.820 km", "69.910 km"], "expect": [0.0349, 1, 0.5] },
+    { "cells": ["3", "", "6"], "expect": [0.5, null, 1] },
+    { "cells": ["0", "0"], "expect": [0, 0] }
+  ],
+  "scale": [
+    { "cells": ["3 min", "6 min", "9 min"], "better": "less", "expect": [1, 0.5, 0] },
+    { "cells": ["3", "6", "9"], "better": "more", "expect": [0, 0.5, 1] },
+    { "cells": ["5", "5"], "better": "more", "expect": [null, null] },
+    { "cells": ["5", "?", "10"], "better": "more", "expect": [0, null, 1] }
+  ],
+  "compare": [
+    { "name": "battery, more is better", "values": ["3.349 mAh", "4.575 mAh"], "better": "more", "floor": 0.4, "expect": [{ "width": 0.732, "score": 0.553 }, { "width": 1, "score": 1 }] },
+    { "name": "price, less is better", "values": ["800 €", "600 €"], "better": "less", "floor": 0.4, "expect": [{ "width": 1, "score": 0.583 }, { "width": 0.75, "score": 1 }] },
+    { "name": "half the best is at the floor or under", "values": ["60 Hz", "120 Hz"], "better": "more", "floor": 0.5, "expect": [{ "width": 0.5, "score": 0 }, { "width": 1, "score": 1 }] },
+    { "name": "three options", "values": ["1", "2", "4"], "better": "more", "floor": 0, "expect": [{ "width": 0.25, "score": 0.25 }, { "width": 0.5, "score": 0.5 }, { "width": 1, "score": 1 }] },
+    { "name": "a value with no figure leaves the row as words", "values": ["Correcto", "120 Hz"], "better": "more", "floor": 0.4, "expect": null },
+    { "name": "nothing to measure", "values": ["0", "0"], "better": "more", "floor": 0.4, "expect": null }
+  ]
+}

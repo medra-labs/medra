@@ -6723,7 +6723,7 @@ async function getCIInfo(runtime) {
 		isCI: false
 	};
 	try {
-		const ciInfo = await import("./ci-info-DkGnT2Z7.js").then((m) => /* @__PURE__ */ __toESM(m.default, 1));
+		const ciInfo = await import("./ci-info-C-GZmOQC.js").then((m) => /* @__PURE__ */ __toESM(m.default, 1));
 		return {
 			id: ciInfo.id,
 			isCI: ciInfo.isCI
@@ -9335,7 +9335,7 @@ function createParser(schema, rootName) {
 	} };
 }
 //#endregion
-//#region ../../../../../packages/contract/src/icon.ts
+//#region ../contract/src/icon.ts
 const Icon = _enum([
 	"cloud-rain",
 	"calendar-clock",
@@ -9390,7 +9390,7 @@ const Icon = _enum([
 	"glass-water"
 ]);
 //#endregion
-//#region ../../../../../packages/contract/src/pieces.ts
+//#region ../contract/src/pieces.ts
 const Tone = _enum([
 	"neutral",
 	"ok",
@@ -9399,6 +9399,14 @@ const Tone = _enum([
 	"local",
 	"remote"
 ]);
+const ColumnKind = _enum([
+	"text",
+	"number",
+	"bar",
+	"more",
+	"less"
+]);
+const Better = _enum(["more", "less"]);
 const App = _enum([
 	"whatsapp",
 	"gmail",
@@ -9544,7 +9552,11 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		id,
 		columns: array$1(string()).min(1),
 		rows: array$1(array$1(string())),
-		caption: string().optional()
+		caption: string().optional(),
+		kinds: array$1(ColumnKind).optional(),
+		highlight: number$1().int().nonnegative().optional(),
+		cards: boolean().optional(),
+		fold: number$1().int().positive().optional()
 	}),
 	object({
 		type: literal("line"),
@@ -9602,8 +9614,11 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		rows: array$1(object({
 			label: string(),
 			values: array$1(string()),
-			best: number$1().int().nonnegative().optional()
-		})).min(1)
+			best: number$1().int().nonnegative().optional(),
+			better: Better.optional()
+		})).min(1),
+		verdict: array$1(string()).min(1).max(3).optional(),
+		fold: number$1().int().positive().optional()
 	}),
 	object({
 		type: literal("form"),
@@ -9864,7 +9879,7 @@ const Page = object({
 	blocks: array$1(Piece)
 });
 //#endregion
-//#region ../../../../../packages/contract/src/scenario.ts
+//#region ../contract/src/scenario.ts
 const Step = object({
 	time: string().regex(/^\d{2}:\d{2}$/),
 	caption: string().min(1),
@@ -9903,12 +9918,12 @@ const descriptions = {
 	timeline: "Time lanes between two times, for what happens when",
 	bars: "Bars over time or categories. Always give a label for every bar. goal is a value on the same scale, highlight the index of the bar that matters",
 	note: "A titled note whose lines can be marked as changed",
-	table: "Rows and columns of text",
+	table: "Rows and columns. kinds has one per column: number sets it right, bar draws each amount as a bar, more or less colour it from worse to better (more or less is better). highlight is the index of a row to mark, cards shows each row as a small card, fold how many rows show before the rest fold away",
 	line: "A line chart of values over labels",
 	tabs: "Two or more tabs. selected is the index of the chosen one; give it a $variable and the tap changes the variable",
 	carousel: "Items to browse sideways, as posters, tiles, a list or a versus. An item's find is the exact thing to show a picture of; its image is an https link, only one a tool returned, and wins over find. selected is the index of the picked item; give it a $variable and tapping an item sets the variable",
 	checklist: "Items the person ticks. ticked holds the texts of the ticked items; give it a $variable and every tick changes the variable. Without one the ticks are lost when the screen closes",
-	compare: "Two or three options side by side across rows; best is the index of the winner in a row. It takes only its columns and its rows: put any summary in a Text after it",
+	compare: "Two or three options side by side across rows. A row with better (more or less is better) and a figure in each value draws them as bars from worse to better; a row of words marks its winner with best, its index. verdict is one line, or one per option on when to pick it (\"si grabas mucho vídeo\"). fold is how many rows show before the rest fold away. Any other summary goes in a Text after it",
 	form: "Fields to fill: select, text, slider or switch. A field's value (or on, for a switch) can be a $variable: the field shows it and writes the person's change back",
 	ask: "The line where the person asks the assistant; typing shows it being written",
 	chips: "Short options to pick from. selected is the index of the chosen one; give it a $variable and the tap changes the variable",

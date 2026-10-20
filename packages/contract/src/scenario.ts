@@ -51,7 +51,10 @@ export function checkScenario(s: Scenario): string[] {
         seen.add(p.id);
       }
       if (p.type === "table" && p.rows.some((r) => r.length !== p.columns.length)) problems.push(`step ${i}: a table row does not match its ${p.columns.length} columns`);
+      if (p.type === "table" && p.kinds && p.kinds.length > p.columns.length) problems.push(`step ${i}: a table has more kinds than its ${p.columns.length} columns`);
+      if (p.type === "table" && p.highlight !== undefined && p.highlight >= p.rows.length) problems.push(`step ${i}: a table highlights row ${p.highlight} of ${p.rows.length}`);
       if (p.type === "compare" && p.rows.some((r) => r.values.length !== p.columns.length)) problems.push(`step ${i}: a compare row does not match its ${p.columns.length} columns`);
+      if (p.type === "compare" && p.verdict && p.verdict.length > 1 && p.verdict.length !== p.columns.length) problems.push(`step ${i}: a compare verdict is one line or one per column`);
       if (p.type === "line" && p.labels && p.labels.length !== 2) problems.push(`step ${i}: a line takes two labels, its start and its end`);
       if (p.type === "bars" && p.labels && p.labels.length !== p.values.length) problems.push(`step ${i}: bars has ${p.values.length} values and ${p.labels.length} labels`);
       if (p.type === "bars" && p.scores && p.scores.length !== p.values.length) problems.push(`step ${i}: bars has ${p.values.length} values and ${p.scores.length} scores`);

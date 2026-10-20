@@ -11,6 +11,16 @@ import { Icon } from "./icon.ts";
 export const Tone = z.enum(["neutral", "ok", "warn", "danger", "local", "remote"]);
 export type Tone = z.infer<typeof Tone>;
 
+// What a column of a table holds. The piece draws each kind in Medra's colours, so the model names a kind, never a colour:
+// a number is set right in even figures, a bar draws each amount in the one data hue, and more or less colour the column
+// on the scale from worse to better, saying which way is better.
+export const ColumnKind = z.enum(["text", "number", "bar", "more", "less"]);
+export type ColumnKind = z.infer<typeof ColumnKind>;
+
+// Which way is better for a measure: more of it or less of it.
+export const Better = z.enum(["more", "less"]);
+export type Better = z.infer<typeof Better>;
+
 // Apps the person already has. Their mark shows where something comes from, in one tone.
 export const App = z.enum(["whatsapp", "gmail", "calendar", "maps", "moodle", "telegram"]);
 export type App = z.infer<typeof App>;
@@ -30,12 +40,12 @@ export type Piece =
   | { type: "timeline"; id?: string; from: string; to: string; lanes: { label: string; start: string; end: string; tone?: Tone }[] }
   | { type: "bars"; id?: string; label?: string; values: number[]; labels?: string[]; highlight?: number; goal?: number; max?: number; unit?: string; scores?: number[] }
   | { type: "note"; id?: string; title: string; lines: { text: string; changed?: boolean }[] }
-  | { type: "table"; id?: string; columns: string[]; rows: string[][]; caption?: string }
+  | { type: "table"; id?: string; columns: string[]; rows: string[][]; caption?: string; kinds?: ColumnKind[]; highlight?: number; cards?: boolean; fold?: number }
   | { type: "line"; id?: string; label?: string; values: number[]; labels?: string[]; unit?: string }
   | { type: "tabs"; id?: string; options: { label: string; to?: number; selected?: boolean }[]; selected?: number }
   | { type: "carousel"; id?: string; variant?: "poster" | "tiles" | "list" | "versus"; selected?: number; items: { title: string; text?: string; meta?: string; icon?: Icon; photo?: string; image?: string; find?: string; selected?: boolean; to?: number }[] }
   | { type: "checklist"; id?: string; items: { text: string; done?: boolean }[]; ticked?: string[] }
-  | { type: "compare"; id?: string; columns: string[]; rows: { label: string; values: string[]; best?: number }[] }
+  | { type: "compare"; id?: string; columns: string[]; rows: { label: string; values: string[]; best?: number; better?: Better }[]; verdict?: string[]; fold?: number }
   | {
       type: "form";
       id?: string;
@@ -122,7 +132,17 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
       scores: z.array(z.number().min(0).max(1)).optional(),
     }),
     z.object({ type: z.literal("note"), id, title: z.string(), lines: z.array(z.object({ text: z.string(), changed: z.boolean().optional() })).min(1) }),
-    z.object({ type: z.literal("table"), id, columns: z.array(z.string()).min(1), rows: z.array(z.array(z.string())), caption: z.string().optional() }),
+    z.object({
+      type: z.literal("table"),
+      id,
+      columns: z.array(z.string()).min(1),
+      rows: z.array(z.array(z.string())),
+      caption: z.string().optional(),
+      kinds: z.array(ColumnKind).optional(),
+      highlight: z.number().int().nonnegative().optional(),
+      cards: z.boolean().optional(),
+      fold: z.number().int().positive().optional(),
+    }),
     z.object({
       type: z.literal("line"),
       id,
@@ -149,7 +169,9 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
       type: z.literal("compare"),
       id,
       columns: z.array(z.string()).min(2).max(3),
-      rows: z.array(z.object({ label: z.string(), values: z.array(z.string()), best: z.number().int().nonnegative().optional() })).min(1),
+      rows: z.array(z.object({ label: z.string(), values: z.array(z.string()), best: z.number().int().nonnegative().optional(), better: Better.optional() })).min(1),
+      verdict: z.array(z.string()).min(1).max(3).optional(),
+      fold: z.number().int().positive().optional(),
     }),
     z.object({
       type: z.literal("form"),

@@ -973,6 +973,32 @@
             },
             "caption": {
               "type": "string"
+            },
+            "kinds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "text",
+                  "number",
+                  "bar",
+                  "more",
+                  "less"
+                ]
+              }
+            },
+            "highlight": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "cards": {
+              "type": "boolean"
+            },
+            "fold": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
             }
           },
           "required": [
@@ -1278,6 +1304,13 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 9007199254740991
+                  },
+                  "better": {
+                    "type": "string",
+                    "enum": [
+                      "more",
+                      "less"
+                    ]
                   }
                 },
                 "required": [
@@ -1286,6 +1319,19 @@
                 ],
                 "additionalProperties": false
               }
+            },
+            "verdict": {
+              "minItems": 1,
+              "maxItems": 3,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "fold": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
             }
           },
           "required": [
