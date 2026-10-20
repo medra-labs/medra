@@ -3,6 +3,9 @@ package dev.medra.app.ui.chat
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -68,9 +71,11 @@ internal fun helperAvatar(step: ChatStep): AvatarState = when (step.state) {
 }
 
 /** What an agent's block says under its name: what it is doing while it works, then the first line it answered. */
-internal fun helperLine(step: ChatStep): String =
-  if (step.state == StepState.Working) step.children.lastOrNull { it.helper == null && it.state == StepState.Working }?.label ?: step.label
+internal fun helperLine(step: ChatStep, max: Int = 80): String {
+  val line = if (step.state == StepState.Working) step.children.lastOrNull { it.helper == null && it.state == StepState.Working }?.label ?: step.label
   else step.said.ifBlank { step.label }
+  return if (line.length <= max) line else line.take(max).substringBeforeLast(" ").trimEnd(',', ' ') + "…"
+}
 
 /**
  * Another of the person's agents working in the turn, nested in it (docs/DESIGN.md, Conversation: a helper that speaks gets a
@@ -185,9 +190,14 @@ private fun SteerTray(onSend: (String) -> Unit, onClose: () -> Unit) {
   val focused by source.collectIsFocusedAsState()
   val tray by animateColorAsState(if (focused) colors.surfaceContainerHigh else colors.surfaceContainer, motion.press(), label = "steer tray")
   val focus = remember { FocusRequester() }
-  LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+  val sight = remember { BringIntoViewRequester() }
+  LaunchedEffect(Unit) {
+    runCatching { focus.requestFocus() }
+    // The tray opens at the end of the thread and the keyboard comes up under it: it is brought into sight once both moved.
+    repeat(2) { delay(350); runCatching { sight.bringIntoView() } }
+  }
   val send = { if (text.isNotBlank()) onSend(text.trim()) }
-  Row(Modifier.fillMaxWidth().background(tray, RoundedCornerShape(20.dp)).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+  Row(Modifier.fillMaxWidth().bringIntoViewRequester(sight).background(tray, RoundedCornerShape(20.dp)).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
     Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
       if (text.isEmpty()) Text(stringResource(R.string.steer_hint), style = MaterialTheme.typography.bodyMedium, color = colors.outline)
       BasicTextField(

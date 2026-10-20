@@ -552,6 +552,22 @@ Each person runs their own server (`docs/SELF-HOSTING.md`). It spends the owner'
 `version_code`, `version_name` and `notes`); size and SHA-256 are worked out from the APK and remembered until it changes.
 No file means 404, and `app_release_enabled = false` turns both off. `deploy/brainserver/deploy.sh` writes the two files.
 
+## Agents working together, and steering
+
+`delegate(agent, task, language?)` hands a task to another of the person's agents (`harness/delegation.py`). It works as
+itself (its own model route `agent:<id>`, tools, grants, autonomy, connectors, profile and memory) in a run nested in the
+turn: `work_start` (`{agent, name, icon, by, task}`), its steps and questions with `parent` set, and `work_end`
+(`{agent, ok, said}`); the caller gets its answer (`delegation.result`) or why there is none. `refusal` is the one rule
+for every target (off, not hired, a sub-agent, paused, itself, a loop, deeper than `delegation.max_depth`). Every turn's
+agent with the tool is told who it can ask (`with_team`, `delegation.team`). Limits: `delegation.max_steps`,
+`timeout_seconds`, `task_chars`.
+
+`POST /conversations/{id}/steer` with `{"text": "..."}` steers the running turn: a `steer` event (`{text}`) under the
+run, read by every loop working for it at its next step as `steering.note` (`harness/steering.py`). Nothing running is a
+409, an empty line a 422, more than `steering.max_per_run` a 429. With `steering.rewrite_answer`, an answer being written
+when the line came is written again. `offer_nudges(options)` puts a `nudges` event (`{options}`) in the log, at most
+`steering.nudges_max` of `steering.nudge_chars` each.
+
 ## Other limits
 
 - Approval ids are random and live only while the turn waits. A closed connection drops its pending question.

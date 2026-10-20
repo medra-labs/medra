@@ -42,7 +42,7 @@ internal fun stepsAfterWorkStart(steps: List<ChatStep>, run: String, parent: Str
 
 private fun blockAtEnd(steps: List<ChatStep>, run: String, helper: Helper, task: String): List<ChatStep> {
   val last = steps.lastOrNull()
-  if (last != null && last.state == StepState.Working && last.helper == null && last.run == null) return steps.dropLast(1) + last.copy(run = run, helper = helper)
+  if (last != null && last.state == StepState.Working && last.helper == null && last.run == null) return steps.dropLast(1) + last.copy(run = run, helper = helper, label = task.ifBlank { last.label })
   return stepsSettled(steps) + ChatStep(task.ifBlank { helper.name }, run = run, helper = helper)
 }
 

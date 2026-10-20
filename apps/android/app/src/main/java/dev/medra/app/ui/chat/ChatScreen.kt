@@ -169,7 +169,8 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
         }
         Composer(
           working = turns.any { it.working },
-          onSend = viewModel::send,
+          // Written while a turn works, a message steers it (as typing does in Claude Code mid-task); the button stays Stop.
+          onSend = { line -> if (turns.lastOrNull()?.working == true) viewModel.steer(line) { toasts?.show(context.getString(R.string.steer_failed)) } else viewModel.send(line) },
           onStop = viewModel::stop,
           modifier = Modifier.sharedAskBar().waveIn(morph, 2).padding(horizontal = 20.dp, vertical = 12.dp),
         )

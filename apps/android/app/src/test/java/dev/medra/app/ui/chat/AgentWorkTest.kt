@@ -56,7 +56,7 @@ class AgentWorkTest {
     assertEquals(StepState.Done, block.state)
     assertEquals("Martes: joins.", block.said)
     // Planner's own step, and the call to Study, which became Study's block one level in.
-    assertEquals(listOf("Mirando tus notas", "Pidiendo ayuda a otro agente"), block.children.map { it.label })
+    assertEquals(listOf("Mirando tus notas", "Temas"), block.children.map { it.label })
     val inner = block.children.last()
     assertEquals(study, inner.helper)
     assertEquals("Joins el martes.", inner.said)
