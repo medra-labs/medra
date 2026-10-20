@@ -140,7 +140,7 @@ def maker_tools(ws: Workspace, renderer: Renderer, settings: Settings, vision: b
         return ws.patch(str(args.get("target")), str(args.get("find") or ""), str(args.get("replace") or ""), args.get("name"))
 
     async def params(args: dict[str, Any]) -> str:
-        return ws.set_params(args.get("params") or {}, args.get("widget"), args.get("agent"), args.get("fields"))
+        return ws.set_params(args.get("params") or {}, args.get("widget"), args.get("fields"))
 
     async def tools_(args: dict[str, Any]) -> str:
         return ws.set_tools(list(args.get("tools") or []))
@@ -284,10 +284,9 @@ def maker_tools(ws: Workspace, renderer: Renderer, settings: Settings, vision: b
                {"target": {"type": "string", "enum": ["screen", "part", "widget"]}, "name": {"type": "string", "maxLength": 60}, "find": {"type": "string", "maxLength": 50000}, "replace": {"type": "string", "maxLength": 200000}},
                Effect.WRITE, guarded(patch), ["target", "find", "replace"]),
         define("app_params", {"en": "Setting the app up", "es": "Ajustando la app"},
-               "Change the app's params by the template's names (a goal, a unit, its cups), turn its widget on or off, turn its own agent "
-               "(\"Ask this app\", a short conversation inside the app that reads and logs its data) on or off when the plan says, and declare "
+               "Change the app's params by the template's names (a goal, a unit, its cups), turn its widget on or off, and declare "
                "fields its entries keep beyond the template's ({\"name\": \"rounds\", \"kind\": \"number\"}; kinds date, number, text, check, time).",
-               {"params": {"type": "object"}, "widget": {"type": "boolean"}, "agent": {"type": "boolean"},
+               {"params": {"type": "object"}, "widget": {"type": "boolean"},
                 "fields": {"type": "array", "maxItems": 12, "items": {"type": "object"}}}, Effect.WRITE, guarded(params)),
         define("app_tools", {"en": "Choosing what the app reaches", "es": "Eligiendo a qué llega la app"},
                "Set the tools the app's parts use beyond its own data: network:<host> for each https host they fetch. The person allows each one on the phone.",

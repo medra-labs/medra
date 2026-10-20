@@ -53,7 +53,6 @@ class Workspace:
         self.tools: list[str] = []
         self.given: dict[str, Any] = {}  # params named in this job
         self.widget_on: bool | None = None
-        self.agent_on: bool | None = None  # the app's own agent, when the plan says
         self.fields: list[dict[str, Any]] | None = None  # fields its records add to the template's
         self.screen_written = self.widget_written = False
         self.version = 0
@@ -174,14 +173,14 @@ class Workspace:
             raise Refused(f"the text to find appears {count} times in the {target}; it must appear exactly once. Give more of the text around it")
         return self.write(target, current.replace(find, replace, 1), name)
 
-    def set_params(self, params: dict[str, Any], widget: bool | None, agent: bool | None = None, fields: list[dict[str, Any]] | None = None) -> str:
-        """The app's params, its widget, its own agent ("Ask this app") and the fields its records add to the template's."""
+    def set_params(self, params: dict[str, Any], widget: bool | None, fields: list[dict[str, Any]] | None = None) -> str:
+        """The app's params, its widget and the fields its records add to the template's."""
         app_id = self.need()
         try:
             if params:
                 self.book.update(app_id, params, strict=True)
-            if widget is not None or agent is not None:
-                self.book.set_state(app_id, widget=widget, agent=agent)
+            if widget is not None:
+                self.book.set_state(app_id, widget=widget)
             if fields is not None:
                 self.book.set_fields(app_id, fields)
         except (AppError, ValueError) as error:
@@ -189,8 +188,6 @@ class Workspace:
         self.given.update(params)
         if widget is not None:
             self.widget_on = widget
-        if agent is not None:
-            self.agent_on = agent
         if fields is not None:
             self.fields = fields
         self.bump()
@@ -344,8 +341,6 @@ class Workspace:
                     self.real.update(app_id, self.given, strict=True)
                 if self.widget_on is not None:
                     self.real.set_state(app_id, widget=self.widget_on)
-            if self.agent_on is not None:
-                self.real.set_state(app_id, agent=self.agent_on)
             if self.fields is not None:
                 self.real.set_fields(app_id, self.fields)
             if self.screen_written:

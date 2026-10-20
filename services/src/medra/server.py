@@ -12,7 +12,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
-from medra.apps.agent import app_agent, app_agent_tools
+from medra.apps.context import mark, marked, with_app
 from medra.apps.book import AppBook
 from medra.apps.migrate import migrate_all
 from medra.apps.live import LiveApps, run_live_schedule
@@ -69,6 +69,9 @@ class RunRequest(BaseModel):
     locale: str | None = None
     # Only for a conversation the server does not have yet (kept on the phone before turns ran here): its earlier exchanges.
     history: list[Message] = []
+    # The app the conversation is opened from (the face in its top bar): the agent gets it in context, and the
+    # conversation is marked with it. A conversation already marked keeps its app.
+    app: str | None = None
 
 
 class RecordRequest(BaseModel):
@@ -101,6 +104,13 @@ class PairRequest(BaseModel):
 class HireRequest(BaseModel):
     template: str
     days: int | None = None
+    # The apps it reaches, chosen as it is hired; left out, hired_agent_apps decides.
+    apps: list[str] | None = None
+
+
+class AgentAppsRequest(BaseModel):
+    # The ids of the apps the agent reaches, or null for all of them.
+    apps: list[str] | None
 
 
 class AppRequest(BaseModel):
@@ -130,19 +140,10 @@ class GrantRequest(BaseModel):
 class AppStateRequest(BaseModel):
     paused: bool | None = None
     widget: bool | None = None
-    agent: bool | None = None  # the app's own agent on or off
 
 
 class AccessRequest(BaseModel):
-    permission: Literal["allow", "ask", "deny"] | None = None  # None follows app_agent_access
-
-
-class AppAgentRequest(BaseModel):
-    message: str
-    locale: str | None = None
-    # The conversation to continue; none continues the app's latest, and `new` starts another.
-    conversation: str | None = None
-    new: bool = False
+    permission: Literal["allow", "ask"] | None = None  # None follows app_data_changes
 
 
 class DeclineRequest(BaseModel):
@@ -280,7 +281,7 @@ def create_app(
 
     async def prepare(day: date, fresh: bool = False) -> dict[str, object]:
         """The day card for [day], made if it is missing. Only one run at a time, so two requests do not pay twice."""
-        agent = book.templates.get(settings.proactive_agent)
+        agent = book.get(settings.proactive_agent) or book.templates.get(settings.proactive_agent)
         if agent is None:
             raise HTTPException(404, f"no agent named {settings.proactive_agent}")
         async with proactive_lock:
@@ -449,7 +450,7 @@ def create_app(
     @app.post("/agents/hire", dependencies=[Depends(authorize)])
     async def hire(request: HireRequest) -> dict[str, object]:
         try:
-            hired = book.hire(request.template, request.days)
+            hired = book.hire(request.template, request.days, known_apps(request.apps))
         except AgentError as error:
             raise refuse(error) from error
         return {"id": hired.id, "ends": hired.ends.isoformat() if hired.ends else None}
@@ -462,6 +463,29 @@ def create_app(
         except AgentError as error:
             raise refuse(error) from error
         return {"id": changed.id, "ends": changed.ends.isoformat() if changed.ends else None, "autonomy": book.mode(changed)}
+
+    def known_apps(wanted: list[str] | None) -> list[str] | None:
+        """[wanted] as app ids, each one the person has; None stays None (all of them). An unknown app is a 404."""
+        if wanted is None:
+            return None
+        try:
+            return [apps.instance(a).id for a in wanted]
+        except AppsError as error:
+            raise app_failed(error) from error
+
+    @app.post("/agents/{agent_id}/apps", dependencies=[Depends(authorize)])
+    async def agent_apps(agent_id: str, request: AgentAppsRequest) -> dict[str, object]:
+        """Which of the person's apps the agent reaches: all of them (null) or the ones listed. Answers with what the
+        agent reaches as it is read back, so the phone shows what the server will use."""
+        chosen = known_apps(request.apps)
+        try:
+            book.set_apps(agent_id, chosen)
+        except AgentError as error:
+            raise refuse(error) from error
+        kept = book.apps_of(agent_id)
+        if kept != (None if chosen is None else list(dict.fromkeys(chosen))):
+            raise HTTPException(500, "the choice was saved but the agent does not reach those apps")
+        return {"id": agent_id, "apps": kept}
 
     @app.post("/agents/{agent_id}/{action}", dependencies=[Depends(authorize)])
     async def change_agent(agent_id: str, action: str) -> dict[str, bool]:
@@ -632,59 +656,19 @@ def create_app(
         """Pauses or resumes an app (`paused`), or adds or removes its widget (`widget`). A POST, because the phone's HTTP client has no PATCH."""
         require_apps()
         try:
-            return apps.set_state(app_id, request.paused, request.widget, request.agent)
+            return apps.set_state(app_id, request.paused, request.widget)
         except AppsError as error:
             raise app_failed(error) from error
 
     @app.post("/apps/{app_id}/access", dependencies=[Depends(authorize)])
     async def app_access(app_id: str, request: AccessRequest) -> dict[str, Any]:
-        """Whether agents may read or write this app's data: allow, ask each time, or deny (never); null follows the default."""
+        """Whether an agent that reaches this app changes its data freely (allow) or asks each time (ask); null follows the
+        default. Which agents reach it is chosen per agent (POST /agents/{id}/apps)."""
         require_apps()
         try:
-            return apps.set_agent_access(app_id, request.permission)
+            return apps.set_data_changes(app_id, request.permission)
         except AppsError as error:
             raise app_failed(error) from error
-
-    @app.post("/apps/{app_id}/agent", dependencies=[Depends(authorize)])
-    async def ask_app(app_id: str, request: AppAgentRequest) -> dict[str, object]:
-        """A message to the app's own agent ("Ask this app"). It runs like any turn (POST /runs), in the app's conversation,
-        and says where to follow it."""
-        require_apps()
-        try:
-            instance = apps.instance(app_id)
-            if not apps.has_agent(instance):
-                raise HTTPException(409, "this app has no agent of its own")
-            base = book.get(settings.app_agent_from)
-            agent = app_agent(apps, app_id, roles.model_for("app_agent", base) or "default", request.locale)
-        except AppsError as error:
-            raise app_failed(error) from error
-        if agent.model not in settings.models:
-            raise HTTPException(503, f"the app's agent uses a model that is not set up: {agent.model}")
-        if not request.message.strip() or len(request.message) > settings.max_message_chars:
-            raise HTTPException(413, "the message is empty or too large")
-        if settings.max_concurrent_turns and running + runs.count() >= settings.max_concurrent_turns:
-            raise HTTPException(429, "too many conversations at once")
-        conversation = None if request.new else (request.conversation or instance.conversation)
-        if conversation and not conversation_exists(conversation):
-            conversation = None
-        conversation = conversation or runs.new_id()
-        provider = roles.route(provider_of, "app_agent", base)
-        own = settings.model_copy(update={"approval_seconds": settings.run_approval_seconds, "max_tool_rounds": settings.app_agent_max_rounds})
-        bound = app_agent_tools(apps, app_id)
-
-        async def turn(history: list[Message], message: str):
-            async for event in run_turn(agent, own, provider, history, message, None, request.locale, False, bound, approvals, role="app_agent"):
-                yield event.type, event.text
-
-        def ended() -> None:
-            signals.emit("conversation_ended", agent=agent.id, conversation=conversation)
-
-        try:
-            run, before = await runs.start(conversation, request.message, turn, on_end=ended)
-        except RunError as error:
-            raise HTTPException(error.status, str(error)) from error
-        apps.set_conversation(app_id, conversation)
-        return {"conversation": conversation, "run": run.id, "after": before}
 
     @app.delete("/apps/{app_id}", dependencies=[Depends(authorize)])
     async def delete_app(app_id: str) -> dict[str, bool]:
@@ -752,6 +736,14 @@ def create_app(
         if settings.max_concurrent_turns and running + runs.count() >= settings.max_concurrent_turns:
             raise HTTPException(429, "too many conversations at once")
         conversation = request.conversation or runs.new_id()
+        # Opened from inside an app, or a conversation that was: the app is in context for every turn of it.
+        opened_in = marked(runs.folder, request.conversation) or (request.app if settings.apps_enabled else None)
+        if opened_in:
+            try:
+                opened_in = apps.instance(opened_in).id
+            except AppsError as error:
+                raise app_failed(error) from error
+            agent = with_app(agent, apps, opened_in)
         provider = roles.route(provider_of, f"agent:{agent.id}", agent)
         # The person may be away when the turn asks: it waits for them far longer than a turn tied to a request.
         patient = settings.model_copy(update={"approval_seconds": settings.run_approval_seconds})
@@ -772,7 +764,10 @@ def create_app(
         except RunError as error:
             book.finished(agent.id)
             raise HTTPException(error.status, str(error)) from error
-        return {"conversation": conversation, "run": run.id, "after": before}
+        if opened_in:
+            mark(runs.folder, conversation, opened_in)
+            apps.set_conversation(opened_in, conversation)
+        return {"conversation": conversation, "run": run.id, "after": before, "app": opened_in}
 
     @app.get("/conversations/{conversation}/events", dependencies=[Depends(authorize)])
     async def conversation_events(conversation: str, after: int = 0, follow: bool = True) -> StreamingResponse:
@@ -805,7 +800,7 @@ def create_app(
     async def conversations(limit: int | None = None) -> dict[str, list[dict[str, Any]]]:
         """The conversations kept here, the latest first, each with its title and who set it (docs/DECISIONS.md, titles)."""
         top = settings.conversations_list_max if limit is None else max(1, min(limit, settings.conversations_list_max))
-        return {"conversations": titles.listing(top)}
+        return {"conversations": [{**row, "app": marked(runs.folder, row["id"])} for row in titles.listing(top)]}
 
     @app.get("/conversations/{conversation}", dependencies=[Depends(authorize)])
     async def conversation(conversation: str) -> dict[str, Any]:

@@ -91,6 +91,7 @@ class AgentManifest(Strict):
     skills: list[str] = Field(default_factory=list)
     autonomy: Autonomy = Field(default_factory=Autonomy)
     grants: list[Grant] = Field(default_factory=list)
+    apps: list[str] | None = Field(default=None, description="The ids of the person's apps the agent reaches, or None for all of them. The person's choice is kept by the agent book (AgentBook.apps_of), which sets it on every agent it hands out.")
     status: Status = Status.IDLE
     # Set when the person hires the agent: it works until `ends`, and pausing keeps everything it made.
     state: AgentState = AgentState.ACTIVE

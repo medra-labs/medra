@@ -27,12 +27,13 @@ from pathlib import Path
 from typing import Any
 
 from medra.apps.book import AppBook
+from medra.apps.reach import AppAction, app_permission
 from medra.apps.template import AppError, clean_text
 from medra.apps.words import app_words
 from medra.check import Reader
 from medra.harness.asking import PLANNING, SPEAKER, Planning
 from medra.harness.loop import run_turn
-from medra.harness.manifest import AgentManifest, Effect
+from medra.harness.manifest import AgentManifest, Effect, Permission
 from medra.harness.runs import CURRENT, Child
 from medra.harness.skills import load_skills
 from medra.maker.pictures import Pictures
@@ -298,6 +299,14 @@ def delegate_tools(settings: Settings, book: AppBook, provider_of: ProviderOf, r
     async def make(args: dict[str, Any]) -> str:
         return await hand_over(clean_text(args.get("request", ""), 4000), language_of(args, None), None)
 
+    def owner(caller: Any, args: dict[str, Any]) -> Permission | None:
+        """The one rule for a caller and an app (apps/reach.py): an agent changes only an app it reaches."""
+        try:
+            found = book.match(clean_text(args.get("app", ""), 80)).id
+        except AppError:
+            return None
+        return app_permission(caller, found, AppAction.REBUILD, book.data_changes(found))
+
     async def change(args: dict[str, Any]) -> str:
         try:
             app = target(args)
@@ -336,5 +345,6 @@ def delegate_tools(settings: Settings, book: AppBook, provider_of: ProviderOf, r
             change,
             ["app", "request"],
             describe=describe_change,
+            owner=owner,
         ),
     ]
