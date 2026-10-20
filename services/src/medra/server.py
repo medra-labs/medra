@@ -349,7 +349,7 @@ def create_app(
         return HTTPException(status, str(error))
 
     add_wake_routes(app, waker, routines, book, authorize)
-    add_notify_routes(app, notices, book, routines, waker, authorize)
+    add_notify_routes(app, notices, book, routines, waker, apps, authorize)
     add_connector_routes(app, connectors, book, authorize)
     add_memory_routes(app, memory, book, settings, signals, authorize)
 
