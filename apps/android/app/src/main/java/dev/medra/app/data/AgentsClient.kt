@@ -34,6 +34,8 @@ data class Agent(
   val offer: Offer? = null,
   /** The person muted its notifications: what it sends is held on the server and logged. */
   val muted: Boolean = false,
+  /** The ids of the person's apps it reaches, or null for all of them (services/src/medra/apps/reach.py). */
+  val apps: List<String>? = null,
 )
 
 /** What an agent reads, where it runs and what it keeps, as its tools say (never more). */
@@ -57,6 +59,9 @@ class AgentsClient(private val connection: Connection = Connection.shared()) {
   /** Changes the term and the autonomy in place. [days] counts from today and null means no end; [changeTerm] false leaves the term alone. */
   suspend fun terms(id: String, autonomy: String? = null, days: Int? = null, changeTerm: Boolean = false): Outcome =
     outcome(call("POST", "/agents/$id/terms", termsBody(autonomy, days, changeTerm)))
+
+  /** Which apps the agent reaches: the ones in [apps], or all of them when null. */
+  suspend fun setApps(id: String, apps: List<String>?): Outcome = outcome(call("POST", "/agents/$id/apps", appsBody(apps)))
 
   suspend fun pause(id: String): Outcome = outcome(call("POST", "/agents/$id/pause", "{}"))
 
@@ -88,6 +93,9 @@ class AgentsClient(private val connection: Connection = Connection.shared()) {
         },
       ).toString()
 
+    fun appsBody(apps: List<String>?): String =
+      JsonObject(mapOf("apps" to (apps?.let { list -> kotlinx.serialization.json.JsonArray(list.map { JsonPrimitive(it) }) } ?: JsonNull))).toString()
+
     fun agents(text: String): List<Agent> = Json.parseToJsonElement(text).jsonArray.map { agent(it.jsonObject) }
 
     fun agent(text: String): Agent = agent(Json.parseToJsonElement(text).jsonObject)
@@ -109,6 +117,7 @@ class AgentsClient(private val connection: Connection = Connection.shared()) {
         defaultDays = o["default_days"]?.jsonPrimitive?.intOrNull,
         offer = (o["offer"] as? JsonObject)?.let { offer(it) },
         muted = o["muted"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false,
+        apps = (o["apps"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull },
       )
 
     private fun offer(o: JsonObject): Offer {

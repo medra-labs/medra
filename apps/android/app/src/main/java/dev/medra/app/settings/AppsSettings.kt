@@ -42,8 +42,8 @@ data class AppsSettings(
   val keepLastLiveScreen: Boolean = true,
   /** The wait a refresh says when the backend refuses it as too soon and does not say how long. */
   val refreshWaitSeconds: Int = 30,
-  /** How much of the screen the app's own agent ("Ask this app") may take at most, so the app stays in sight above it. */
-  val agentSheetShare: Float = 0.62f,
+  /** How much of the screen Medra opened from inside an app may take at most, so the app stays in sight above it. */
+  val medraSheetShare: Float = 0.62f,
   /**
    * An app opens in its own task by growing out of the icon or row it was tapped on, as an app does from a launcher's icon.
    * Off, it takes the system's own app-open transition. With less motion it appears at once either way.

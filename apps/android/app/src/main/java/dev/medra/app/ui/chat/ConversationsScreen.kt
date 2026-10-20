@@ -99,7 +99,9 @@ fun ConversationsScreen(onOpen: (String) -> Unit, onNew: () -> Unit, modifier: M
             )
           },
         ) { c ->
-          val row = Thread(title = c.shownTitle(words), text = c.turns.last().text.preview(), agent = if (several) c.agent else "", icon = c.icon, time = c.updated.label())
+          // One opened from inside an app says which, after the agent's name when that is shown.
+          val who = listOf(if (several) c.agent else "", c.appName).filter { it.isNotBlank() }.joinToString(" · ")
+          val row = Thread(title = c.shownTitle(words), text = c.turns.last().text.preview(), agent = who, icon = c.icon, time = c.updated.label())
           Column {
             ConversationRow(row, c.agentId, onLongClick = { deleting = c.id }, onClick = { if (deleting == c.id) deleting = null else onOpen(c.id) })
             // Asking whether to delete appears in the row's own place: its room opens and the words come into focus.

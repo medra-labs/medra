@@ -99,7 +99,6 @@ private fun roleName(role: ModelRole): String =
     "routines" -> stringResource(R.string.models_role_routines)
     "day_card" -> stringResource(R.string.models_role_day_card)
     "app_live" -> stringResource(R.string.models_role_app_live)
-    "app_agent" -> stringResource(R.string.models_role_app_agent)
     "app_planner" -> stringResource(R.string.models_role_app_planner)
     "app_builder" -> stringResource(R.string.models_role_app_builder)
     "titler" -> stringResource(R.string.models_role_titler)

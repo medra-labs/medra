@@ -87,6 +87,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.imePadding
 import kotlinx.coroutines.delay
+import androidx.compose.runtime.DisposableEffect
+import dev.medra.app.data.Agent
+import dev.medra.app.settings.AssistantSettings
+import dev.medra.app.ui.chat.ChatViewModel
 
 /**
  * What the app's page can do to Medra's home: put the app there, or take it off (the app stays), and add its widget. With
@@ -100,8 +104,8 @@ class AppHomeActions(val add: (MedraApp) -> Unit, val remove: (String) -> Unit, 
  * back or Medra's bar, as with any app. A button of the screen logs an entry and the figures change where they are (the
  * number counts, the bar grows). The bin deletes, asking again in its own square; the menu puts it on Medra's home or takes
  * it off, adds its widget, pins it to the phone's launcher, pauses or resumes it, and opens what Medra's agents may do with
- * its data. When the app has its own agent, its avatar in the bar opens "Ask this app", a compact conversation over the
- * app that reads and logs its data; what it logs shows in the figures above while it answers.
+ * its data. Medra's face in the bar opens Medra with the app in context ([AppMedraSheet]), a conversation over the app that
+ * reads, logs and changes it as Medra may; what it logs shows in the figures above while it answers.
  */
 @Composable
 fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions, onDeleted: () -> Unit, modifier: Modifier = Modifier) {
@@ -124,13 +128,27 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
   // A free-form part of the screen talks to this app: its data, its tools under the person's grants, its reminder.
   val sandboxHost = remember(detail) { detail?.let { appSandboxHost(it, viewModel) } ?: NoAppHost }
   val backdrop = backgroundOf(state.screen?.piece)
-  // What sits over the bottom of the app: its own agent, or the answer about agents and its data. One at a time.
+  // What sits over the bottom of the app: Medra with the app in context, or the answer about agents' changes. One at a time.
   var panel by rememberSaveable { mutableStateOf<String?>(null) }
-  val agent: AppAgentViewModel = viewModel(key = "agent-${viewModel.id}") {
-    AppAgentViewModel(viewModel.id, PhoneAppAgentSource(), library = { viewModel.library() }, changed = viewModel::agentChanged)
-  }
-  val agentState by agent.state.collectAsStateWithLifecycle()
+  // Medra's conversation from this app: the one the app had when it was first opened here (the server remembers its
+  // latest), until the person starts a new one. It is made the first time the face is tapped.
+  var medraOpened by rememberSaveable { mutableStateOf(false) }
+  var medraOn by rememberSaveable { mutableStateOf<String?>(null) }
+  var medraFresh by rememberSaveable { mutableStateOf(0) }
+  val appContext = LocalContext.current.applicationContext
+  val medra: ChatViewModel? = if (medraOpened && app != null) {
+    viewModel(key = "medra-${viewModel.id}-${medraOn ?: "new"}-$medraFresh") {
+      ChatViewModel(appContext, medraOn, AssistantSettings().agent, tell = { change -> AppChanges.tell(change); if (change.id == viewModel.id) viewModel.agentChanged() }, app = viewModel.id, appName = app.name)
+    }
+  } else null
+  val medraFace = medra?.agent?.collectAsStateWithLifecycle()?.value ?: Agent(AssistantSettings().agent, stringResource(R.string.app_name), "sparkles", "")
+  val medraTurns = medra?.turns?.collectAsStateWithLifecycle()?.value.orEmpty()
   BackHandler(panel != null) { panel = null }
+  // While the sheet is open, a question Medra asks needs no notification: the person is looking at it.
+  DisposableEffect(medra, panel) {
+    medra?.onScreen(panel == "medra")
+    onDispose { medra?.onScreen(false) }
+  }
   Box(modifier.fillMaxSize()) {
   if (backdrop != null) {
     CompositionLocalProvider(LocalSandboxHost provides sandboxHost) {
@@ -148,9 +166,12 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
           if (under.isNotEmpty()) FadingText(under, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (app != null && detail?.live != null) RefreshButton(viewModel::refresh)
-        if (app != null && detail?.agentOn == true && !state.gone) AppAgentButton(app.id, app.icon, avatarStateOf(agentState)) {
-          agent.open(detail.agentConversation)
-          panel = if (panel == "agent") null else "agent"
+        if (app != null && detail != null && !state.gone) AppMedraButton(medraFace, appMedraState(medraTurns, medraFace)) {
+          if (!medraOpened) {
+            medraOn = detail.conversation
+            medraOpened = true
+          }
+          panel = if (panel == "medra") null else "medra"
         }
         if (app != null) {
           ConfirmButton(
@@ -177,7 +198,7 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
               if (app.paused) MenuItem(stringResource(R.string.resume), "play") { viewModel.setPaused(false) }
               else MenuItem(stringResource(R.string.pause), "pause") { viewModel.setPaused(true) },
               // What the person allowed this app's parts (a host, a tool) can be taken back in one tap; each asks again.
-              // Whether Medra's agents may read or write this app's data, and whether it has its own agent.
+              // Whether an agent that reaches this app changes its data freely or asks first.
               MenuItem(stringResource(R.string.app_access_menu), "shield") { panel = "access" },
               if (grantsOf(detail?.raw ?: kotlinx.serialization.json.JsonObject(emptyMap())).isNotEmpty()) MenuItem(stringResource(R.string.app_forget_answers), "lock") { viewModel.forgetAnswers() } else null,
             ),
@@ -243,17 +264,19 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
   }
   if (app != null && detail != null) {
     Box(Modifier.align(Alignment.BottomCenter).imePadding()) {
-      AnimatedVisibility(panel == "agent", enter = disclosureIn(), exit = disclosureOut()) {
-        AppAgentSheet(agentState, app.id, app.name, app.icon, onSend = agent::send, onNew = agent::startOver, onClose = { panel = null })
+      AnimatedVisibility(panel == "medra" && medra != null, enter = disclosureIn(), exit = disclosureOut()) {
+        if (medra != null) {
+          AppMedraSheet(
+            medra,
+            app.name,
+            onNew = { medraOn = null; medraFresh++ },
+            onClose = { panel = null },
+            changed = viewModel::agentChanged,
+          )
+        }
       }
       AnimatedVisibility(panel == "access", enter = disclosureIn(), exit = disclosureOut()) {
-        AgentAccessPanel(
-          detail.agentAccess,
-          agentOn = detail.agentOn.takeIf { detail.live == null },
-          onAccess = viewModel::setAccess,
-          onAgent = viewModel::setAgent,
-          onClose = { panel = null },
-        )
+        AgentAccessPanel(detail.dataChanges, onAccess = viewModel::setAccess, onClose = { panel = null })
       }
     }
   }

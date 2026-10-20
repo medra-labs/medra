@@ -37,6 +37,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 
 /**
@@ -58,6 +59,8 @@ class ChatRunTest {
   private val scope = CoroutineScope(SupervisorJob())
   private lateinit var connection: Connection
   private val dir = Files.createTempDirectory("conversations").toFile()
+  /** What the phone last sent to POST /runs. */
+  @Volatile private var started: kotlinx.serialization.json.JsonObject? = null
 
   private fun event(type: String, text: String = ""): Unit = synchronized(log) {
     log += buildJsonObject { put("seq", log.size + 1); put("type", type); put("text", text); put("run", "r1") }.toString()
@@ -71,6 +74,7 @@ class ChatRunTest {
     http.executor = java.util.concurrent.Executors.newCachedThreadPool()
     http.createContext("/runs") { exchange ->
       val body = Json.parseToJsonElement(exchange.requestBody.readBytes().decodeToString()).jsonObject
+      started = body
       val after = synchronized(log) { log.size }
       running = true
       event("message", body.getValue("message").jsonPrimitive.content)
@@ -133,12 +137,13 @@ class ChatRunTest {
     scope.cancel()
   }
 
-  private fun open(id: String?): Pair<ViewModelStore, ChatViewModel> {
+  private fun open(id: String?, app: String? = null, appName: String? = null): Pair<ViewModelStore, ChatViewModel> {
     val store = ViewModelStore()
     val factory = object : ViewModelProvider.Factory {
       @Suppress("UNCHECKED_CAST")
       override fun <T : ViewModel> create(modelClass: Class<T>): T = ChatViewModel(
         ApplicationProvider.getApplicationContext(), id, null, ConversationStore(dir), AssistantClient(connection), AgentsClient(connection), MedraAppsClient(connection), connection = connection,
+        app = app, appName = appName,
       ) as T
     }
     return store to ViewModelProvider(store, factory)[ChatViewModel::class.java]
@@ -152,6 +157,47 @@ class ChatRunTest {
       Thread.sleep(20)
     }
     throw AssertionError("timed out waiting for $what; log $log; reads $reads; files ${dir.listFiles()?.map { it.name + ':' + it.readText().take(400) }}")
+  }
+
+  @Test
+  fun aConversationOpenedFromAnAppTellsTheServerAndIsKeptMarkedWithIt() {
+    val (screen, first) = open(null, app = "agua", appName = "Agua")
+    assertTrue(first.send("ponle una gráfica por semanas"))
+    until("the message in the log") { synchronized(log) { log.isNotEmpty() } }
+    assertEquals("agua", started!!["app"]!!.jsonPrimitive.content)
+    event("done", "Hecho.")
+    until("the answer") { first.turns.value.lastOrNull()?.complete == true }
+    until("kept") { ConversationStore(dir).load("c1")?.app == "agua" }
+    assertEquals("Agua", ConversationStore(dir).load("c1")!!.appName)
+    screen.clear()
+    // Taken up again from Conversaciones, it is still the app's.
+    val (_, back) = open("c1")
+    until("drawn again") { back.turns.value.lastOrNull()?.complete == true }
+    running = true
+    assertTrue(back.send("¿y ahora?"))
+    until("the second message") { synchronized(log) { log.count { it.contains("\"message\"") } } >= 2 }
+    assertEquals("agua", started!!["app"]!!.jsonPrimitive.content)
+    event("done", "Ya está.")
+    until("the second answer") { back.turns.value.size == 2 && back.turns.value.last().complete }
+  }
+
+  @Test
+  fun theSheetInAnAppIsMedraWithTheAppAndItsThread() {
+    val (_, chat) = open(null, app = "agua", appName = "Agua")
+    var closed = false
+    rule.mainClock.autoAdvance = false
+    rule.setContent { androidx.compose.material3.MaterialTheme { dev.medra.app.ui.apps.AppMedraSheet(chat, "Agua", onNew = {}, onClose = { closed = true }, changed = {}) } }
+    rule.mainClock.advanceTimeBy(1_000)
+    rule.onNodeWithText("Medra · Agua").assertExists()
+    rule.onNodeWithText("Ask about Agua, log something in it or ask for a change.").assertExists()
+    chat.send("¿cuánto llevo hoy?")
+    until("the message in the log") { synchronized(log) { log.isNotEmpty() } }
+    event("done", "Llevas 750 ml.")
+    until("the answer") { chat.turns.value.lastOrNull()?.complete == true }
+    rule.mainClock.advanceTimeBy(2_000)
+    rule.onNodeWithText("¿cuánto llevo hoy?").assertExists()
+    rule.onNodeWithContentDescription("Close").performClick()
+    assertTrue(closed)
   }
 
   @Test

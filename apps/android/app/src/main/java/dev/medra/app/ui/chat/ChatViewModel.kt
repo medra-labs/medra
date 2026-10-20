@@ -137,6 +137,9 @@ class ChatViewModel(
   private val remind: (String, Reminder?) -> Unit = { app, reminder -> Reminders.sync(context, app, reminder) },
   /** Where a working run is watched for questions while the person is elsewhere, and told what is on screen. */
   private val questions: QuestionHooks = QuestionWatch,
+  /** The app a new conversation is opened from (Medra inside an app) and its name. A saved one keeps its own. */
+  app: String? = null,
+  appName: String? = null,
 ) : ViewModel() {
   /** What came before the first exchange: the screen the assistant made on its own, as if it had been asked for. */
   private val background: List<Turn> =
@@ -144,6 +147,8 @@ class ChatViewModel(
 
   private var id: String? = conversationId
   private var agentId: String = agent ?: AssistantSettings().agent
+  private var appId: String = app.orEmpty()
+  private var appLabel: String = appName.orEmpty()
   private val _turns = MutableStateFlow<List<ChatTurn>>(emptyList())
   val turns: StateFlow<List<ChatTurn>> = _turns
 
@@ -233,6 +238,10 @@ class ChatViewModel(
         val conversation = withContext(Dispatchers.IO) { store.load(saved) }
         if (conversation != null) {
           agentId = conversation.agentId
+          if (conversation.app.isNotEmpty()) {
+            appId = conversation.app
+            appLabel = conversation.appName
+          }
           _agent.value = Agent(conversation.agentId, conversation.agent, conversation.icon, "")
           seq = conversation.seq
           if (conversation.titleBy.isNotEmpty()) {
@@ -280,7 +289,7 @@ class ChatViewModel(
     val face = _agent.value
     val turns = kept.map { turn -> StoredTurn(turn.said, if (turn.working) "" else turn.text, turn.apps.map { it.stored() }, done = !turn.working, cards = turn.cards, chosen = turn.chosen) }
     val named = _title.value
-    val conversation = Conversation(key, named ?: kept.first().said.take(48), System.currentTimeMillis(), face.name, face.icon, turns, agentId, seq, if (named != null) titleBy else "")
+    val conversation = Conversation(key, named ?: kept.first().said.take(48), System.currentTimeMillis(), face.name, face.icon, turns, agentId, seq, if (named != null) titleBy else "", appId, appLabel)
     // Kept even when the screen has just closed: the conversation must be in the list to come back to it.
     writes.launch { store.save(conversation) }
   }
@@ -330,7 +339,7 @@ class ChatViewModel(
     following = viewModelScope.launch {
       // Leaving the screen right after sending must not lose the message: the start and keeping it are not cancelled.
       val start = withContext(NonCancellable) {
-        client.start(message, id, seed, agent = agentId).also { started ->
+        client.start(message, id, seed, agent = agentId, app = appId.takeIf { it.isNotEmpty() }).also { started ->
           if (started is Start.Ok) {
             id = started.started.conversation
             seq = maxOf(seq, started.started.after)

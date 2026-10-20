@@ -45,6 +45,9 @@ data class Conversation(
    * Empty while the server has not named it: [title] is then only the start of the first message, kept by this phone.
    */
   val titleBy: String = "",
+  /** The app the conversation was opened from (Medra inside an app), and its name as it was then. Empty for any other. */
+  val app: String = "",
+  val appName: String = "",
 )
 
 /** A conversation's title as the server has it, and who set it. */

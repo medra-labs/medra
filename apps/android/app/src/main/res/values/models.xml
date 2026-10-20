@@ -9,7 +9,6 @@
     <string name="models_role_routines">Routines</string>
     <string name="models_role_day_card">Day card</string>
     <string name="models_role_app_live">Live apps</string>
-    <string name="models_role_app_agent">The agent inside each app</string>
     <string name="models_role_app_planner">App planner</string>
     <string name="models_role_app_builder">App builder</string>
     <string name="models_role_titler">Conversation titles</string>

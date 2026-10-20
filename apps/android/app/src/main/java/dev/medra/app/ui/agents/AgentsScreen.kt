@@ -121,6 +121,8 @@ fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier, onRout
             onResume = { viewModel.resume(agent.id).await() },
             onLetGo = { viewModel.release(agent.id).await() },
             onTerms = { autonomy, days, changeTerm -> viewModel.terms(agent.id, autonomy, days, changeTerm) },
+            apps = state.apps.map { it.app },
+            onApps = { viewModel.setApps(agent.id, it) },
           )
         }
         if (state.failed) Meta(stringResource(R.string.agent_action_failed), color = MaterialTheme.colorScheme.error)
@@ -267,7 +269,8 @@ private fun Subline(agent: Agent) {
 /**
  * One of your agents as a card: its avatar, which shows what it is doing, what it is, the last thing it said, and its
  * terms. It opens inside itself: the card grows, the terms and actions arrive after it, and on closing they leave before it
- * folds back. Pausing and letting go ask in their own square, in the same card. The general agent has no terms to open.
+ * folds back. Pausing and letting go ask in their own square, in the same card. The general agent has no terms, but opens
+ * for the apps it reaches.
  */
 @Composable
 private fun AgentCard(
@@ -284,12 +287,14 @@ private fun AgentCard(
   onResume: suspend () -> Boolean,
   onLetGo: suspend () -> Boolean,
   onTerms: (autonomy: String?, days: Int?, changeTerm: Boolean) -> Unit,
+  apps: List<dev.medra.app.data.MedraApp> = emptyList(),
+  onApps: (List<String>?) -> Unit = {},
 ) {
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
   val look = LocalOpenMotion.current
   val t = look.timeline(motion)
-  val opens = !agent.core
+  val opens = true
   Column(
     Modifier.fillMaxWidth().animateContentSize(if (open) motion.open() else motion.close()).clip(RoundedCornerShape(22.dp)).background(colors.surfaceVariant).padding(14.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -325,7 +330,7 @@ private fun AgentCard(
     }
     // The size is the card's to animate, so the controls only fade: after the card on opening, before it on closing.
     AnimatedVisibility(open && opens, enter = fadeIn(tween(t.contentOpen, t.contentDelay, MedraEase)), exit = fadeOut(tween(t.contentLeave, easing = MedraEase))) {
-      AgentControls(agent, settings, onPause, onResume, onLetGo, onTerms)
+      AgentControls(agent, settings, onPause, onResume, onLetGo, onTerms, apps = apps, onApps = onApps)
     }
   }
 }

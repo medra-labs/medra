@@ -154,15 +154,17 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
 
   /**
    * Starts a turn on the server (docs/DECISIONS.md, turns run on the server). [conversation] is null for a new one, which the
-   * server names. [seed] is the history of a conversation the server does not have yet, sent once.
+   * server names. [seed] is the history of a conversation the server does not have yet, sent once. [app] is the app the
+   * conversation is opened from (Medra inside an app): the agent gets it in context and the server marks the conversation.
    */
-  suspend fun start(message: String, conversation: String?, seed: List<Turn>, agent: String = settings.agent): Start {
+  suspend fun start(message: String, conversation: String?, seed: List<Turn>, agent: String = settings.agent, app: String? = null): Start {
     val body = JsonObject(
       buildMap {
         put("message", JsonPrimitive(message))
         put("agent", JsonPrimitive(agent))
         put("locale", JsonPrimitive(java.util.Locale.getDefault().toLanguageTag()))
         conversation?.let { put("conversation", JsonPrimitive(it)) }
+        app?.let { put("app", JsonPrimitive(it)) }
         if (seed.isNotEmpty()) put("history", JsonArray(seed.map { JsonObject(mapOf("role" to JsonPrimitive(it.role), "content" to JsonPrimitive(it.content))) }))
       },
     ).toString()
@@ -173,29 +175,6 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
       } ?: Start.Failed
       404 -> Start.Unavailable(paused = false)
       409 -> Start.Unavailable(paused = reply.body.contains("paused"))
-      else -> Start.Failed
-    }
-  }
-
-  /**
-   * A message to an app's own agent ("Ask this app", `POST /apps/{id}/agent`). It runs on the server like any turn, in the
-   * app's latest conversation, or a new one with [fresh]; it is followed with [follow] as any other.
-   */
-  suspend fun askApp(app: String, message: String, conversation: String?, fresh: Boolean = false): Start {
-    val body = JsonObject(
-      buildMap {
-        put("message", JsonPrimitive(message))
-        put("locale", JsonPrimitive(java.util.Locale.getDefault().toLanguageTag()))
-        conversation?.let { put("conversation", JsonPrimitive(it)) }
-        if (fresh) put("new", JsonPrimitive(true))
-      },
-    ).toString()
-    val reply = connection.request("POST", "/apps/$app/agent", body) ?: return Start.Failed
-    return when (reply.code) {
-      200 -> runCatching { Json.parseToJsonElement(reply.body).jsonObject }.getOrNull()?.let { o ->
-        Start.Ok(Started(o.getValue("conversation").jsonPrimitive.content, o["run"]?.jsonPrimitive?.contentOrNull.orEmpty(), o["after"]?.jsonPrimitive?.longOrNull ?: 0))
-      } ?: Start.Failed
-      404, 409 -> Start.Unavailable(paused = false)
       else -> Start.Failed
     }
   }
