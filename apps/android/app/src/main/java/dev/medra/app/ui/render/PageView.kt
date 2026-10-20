@@ -13,7 +13,8 @@ import dev.medra.app.contract.Piece
 import dev.medra.app.ui.motion.LocalOpenMotion
 import dev.medra.app.ui.motion.softWipe
 import dev.medra.app.ui.motion.staggered
-import dev.medra.app.ui.render.rich.RichCompare
+import dev.medra.app.ui.render.table.PieceCompare
+import dev.medra.app.ui.render.table.PieceTable
 import dev.medra.app.ui.render.basic.BasicForm
 import dev.medra.app.ui.render.rich.RichDays
 import dev.medra.app.ui.render.rich.RichHero
@@ -43,7 +44,7 @@ fun PieceView(piece: Piece) {
     is Piece.Tabs -> PieceTabs(piece)
     is Piece.Carousel -> PieceCarousel(piece)
     is Piece.Checklist -> PieceChecklist(piece)
-    is Piece.Compare -> RichCompare(piece)
+    is Piece.Compare -> PieceCompare(piece)
     is Piece.Form -> BasicForm(piece.fields, id = piece.id)
     is Piece.Ask -> PieceAsk(piece)
     is Piece.Chips -> PieceChips(piece)

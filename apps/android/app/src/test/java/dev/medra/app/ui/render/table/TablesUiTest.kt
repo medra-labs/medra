@@ -1,0 +1,154 @@
+package dev.medra.app.ui.render.table
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.medra.app.contract.Better
+import dev.medra.app.contract.ColumnKind
+import dev.medra.app.contract.CompareRow
+import dev.medra.app.contract.Piece
+import dev.medra.app.ui.render.PieceView
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The table and the comparison draw every option they offer, and the calls from before the options still draw. */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w360dp-h740dp-xxhdpi")
+// Text is measured for real, so a table can tell whether its columns fit.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class TablesUiTest {
+  @get:Rule val rule = createComposeRule()
+
+  private val planets = listOf(
+    listOf("Mercurio", "4.879 km", "57,9 M km"),
+    listOf("Venus", "12.104 km", "108,2 M km"),
+    listOf("Tierra", "12.742 km", "149,6 M km"),
+    listOf("Marte", "6.779 km", "227,9 M km"),
+    listOf("Júpiter", "139.820 km", "778,5 M km"),
+    listOf("Saturno", "116.460 km", "1.434 M km"),
+    listOf("Urano", "50.724 km", "2.871 M km"),
+    listOf("Neptuno", "49.244 km", "4.495 M km"),
+  )
+  private val columns = listOf("Planeta", "Diámetro", "Distancia")
+  private val words = listOf(listOf("listo", "inteligente", "preparado"), listOf("vivo", "astuto", "con vida"), listOf("aburrido", "pesado, soso", "cansado del plan"))
+
+  private fun show(piece: Piece) = rule.setContent { MaterialTheme { PieceView(piece) } }
+
+  @Test
+  fun anOldTableShowsEveryCell() {
+    show(Piece.Table(columns = columns, rows = planets, caption = "Diámetro y distancia"))
+    rule.onNodeWithText("Diámetro y distancia").assertExists()
+    rule.onNodeWithText("Neptuno").assertExists()
+    rule.onNodeWithText("4.495 M km").assertExists()
+  }
+
+  @Test
+  fun aFoldShowsTheFirstRowsAndTheRestOpenInPlace() {
+    show(Piece.Table(columns = columns, rows = planets, fold = 4))
+    rule.onNodeWithText("Marte").assertExists()
+    rule.onNodeWithText("Neptuno").assertDoesNotExist()
+    rule.onNodeWithText("Show 4 more").performClick()
+    rule.onNodeWithText("Neptuno").assertExists()
+    rule.onNodeWithText("Show 4 more").assertDoesNotExist()
+  }
+
+  @Test
+  fun barsAndAScaleDrawTheirFiguresAndTheScaleHasItsEnds() {
+    show(Piece.Table(columns = listOf("Planeta", "Diámetro", "Distancia"), rows = planets, kinds = listOf(ColumnKind.Text, ColumnKind.Bar, ColumnKind.Less), highlight = 2))
+    rule.onNodeWithText("139.820 km").assertExists()
+    rule.onNodeWithText("149,6 M km").assertExists()
+    rule.onNodeWithText("worse").assertExists()
+    rule.onNodeWithText("better").assertExists()
+  }
+
+  @Test
+  fun aTableOfFiguresHasNoScaleToExplain() {
+    show(Piece.Table(columns = columns, rows = planets))
+    rule.onNodeWithText("worse").assertDoesNotExist()
+  }
+
+  @Test
+  fun cardsRepeatTheColumnNamesInEveryRow() {
+    show(Piece.Table(columns = listOf("Adjetivo", "Con ser", "Con estar"), rows = words, cards = true))
+    rule.onAllNodesWithText("Con ser").assertCountEquals(3)
+    rule.onNodeWithText("cansado del plan").assertExists()
+  }
+
+  @Test
+  fun wordsThatDoNotFitBecomeCardsByThemselves() {
+    val long = words.map { r -> listOf(r[0], "${r[1]}: es una persona que siempre", "${r[2]}: está a punto para salir ya") }
+    show(Piece.Table(columns = listOf("Adjetivo", "Con ser", "Con estar"), rows = long))
+    rule.onAllNodesWithText("Con ser").assertCountEquals(3)
+  }
+
+  @Test
+  fun wordsThatFitStayATable() {
+    show(Piece.Table(columns = listOf("A", "B", "C"), rows = listOf(listOf("x", "y", "z"))))
+    rule.onAllNodesWithText("B").assertCountEquals(1)
+  }
+
+  @Test
+  fun cardsCanBeTurnedOff() {
+    val long = words.map { r -> listOf(r[0], "${r[1]}: es una persona que siempre", "${r[2]}: está a punto para salir ya") }
+    show(Piece.Table(columns = listOf("Adjetivo", "Con ser", "Con estar"), rows = long, cards = false))
+    rule.onAllNodesWithText("Con ser").assertCountEquals(1)
+  }
+
+  private val phones = listOf("iPhone 15", "Pixel 8")
+
+  @Test
+  fun anOldCompareShowsItsWordsUnderTheNames() {
+    show(Piece.Compare(columns = phones, rows = listOf(CompareRow("Pantalla", listOf("60 Hz", "120 Hz"), best = 1))))
+    rule.onAllNodesWithText("Pixel 8").assertCountEquals(1)
+    rule.onNodeWithText("120 Hz").assertExists()
+    rule.onNodeWithText("worse").assertDoesNotExist()
+  }
+
+  @Test
+  fun aRowThatKnowsWhichWayIsBetterBecomesBarsWithTheScale() {
+    show(
+      Piece.Compare(
+        columns = phones,
+        rows = listOf(CompareRow("Batería", listOf("3.349 mAh", "4.575 mAh"), better = Better.More), CompareRow("Precio", listOf("800 €", "600 €"), better = Better.Less)),
+      ),
+    )
+    // Each bar carries its option's name, so there is no header row.
+    rule.onAllNodesWithText("Pixel 8").assertCountEquals(2)
+    rule.onNodeWithText("less is better").assertExists()
+    rule.onNodeWithText("worse").assertExists()
+  }
+
+  @Test
+  fun aBetterRowWithoutFiguresStaysWords() {
+    show(Piece.Compare(columns = phones, rows = listOf(CompareRow("Vídeo", listOf("El mejor", "Correcto"), best = 0, better = Better.More))))
+    rule.onNodeWithText("El mejor").assertExists()
+    rule.onNodeWithText("worse").assertDoesNotExist()
+  }
+
+  @Test
+  fun rowsPastTheFoldWaitAndAVerdictClosesIt() {
+    val rows = (1..7).map { CompareRow("Fila $it", listOf("$it", "${it + 1}"), better = Better.More) }
+    show(Piece.Compare(columns = phones, rows = rows, verdict = listOf("si grabas mucho vídeo", "si quieres batería")))
+    rule.onNodeWithText("Fila 5").assertExists()
+    rule.onNodeWithText("Fila 6").assertDoesNotExist()
+    rule.onNodeWithText("si quieres batería").assertExists()
+    rule.onNodeWithText("Show 2 more").performClick()
+    rule.onNodeWithText("Fila 7").assertExists()
+  }
+
+  @Test
+  fun aFoldTheModelGivesWinsAndAOneLineVerdictIsALine() {
+    val rows = (1..4).map { CompareRow("Fila $it", listOf("a", "b")) }
+    show(Piece.Compare(columns = phones, rows = rows, verdict = listOf("Depende de lo que uses más."), fold = 2))
+    rule.onNodeWithText("Fila 3").assertDoesNotExist()
+    rule.onNodeWithText("Show 2 more").assertExists()
+    rule.onNodeWithText("Depende de lo que uses más.").assertExists()
+  }
+}

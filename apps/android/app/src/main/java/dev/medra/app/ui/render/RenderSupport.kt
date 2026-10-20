@@ -14,6 +14,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import dev.medra.app.contract.Tone
+import dev.medra.app.theme.DataDark
+import dev.medra.app.theme.DataLight
 import dev.medra.app.theme.LocalTheme
 
 /** What a tap on a piece does: jump to a step of the scenario. Pieces call it with the step number. */
@@ -62,13 +64,17 @@ fun lucide(name: String?): Painter? {
 fun lucideRes(context: android.content.Context, name: String): Int =
   context.resources.getIdentifier("lucide_ic_" + (renamed[name] ?: name).replace('-', '_'), "drawable", context.packageName)
 
-/** The one scale for better or worse: coral, soft orange, gold, sage-emerald. */
+/** The one scale for better or worse: coral, soft orange, gold, sage-emerald. Compose's `lerp` mixes in Oklab, so no step turns neon or muddy. */
 fun scaleColor(t: Double): Color {
   val stops = listOf(Color(0xFFD9605A), Color(0xFFE68A4B), Color(0xFFE3B342), Color(0xFF4EA67C))
   val x = t.coerceIn(0.0, 1.0) * 3
   val i = minOf(2, x.toInt())
   return lerp(stops[i], stops[i + 1], (x - i).toFloat())
 }
+
+/** The one data hue: an amount is this hue, stronger for more. */
+@Composable
+fun dataColor(): Color = if (LocalTheme.current.dark) DataDark else DataLight
 
 /** Colour appears only where it means something: ok, warn, danger, local or remote. */
 @Composable

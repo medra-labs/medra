@@ -91,30 +91,6 @@ fun RichHero(p: Piece.Hero) {
   }
 }
 
-/** Columns side by side. No tray: the best value of a row sits on a raised pill and is set in a heavier weight. */
-@Composable
-fun RichCompare(p: Piece.Compare) {
-  val colors = MaterialTheme.colorScheme
-  val small = MaterialTheme.typography.bodySmall
-  Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-      p.columns.forEach { Text(it, Modifier.weight(1f).padding(horizontal = 8.dp), style = small, fontWeight = FontWeight.SemiBold) }
-    }
-    // The label sits above its values, so a cell has the full width of its column and not what a label leaves.
-    p.rows.forEach { r ->
-      Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Meta(r.label, Modifier.padding(horizontal = 8.dp))
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          r.values.forEachIndexed { i, v ->
-            val best = r.best == i
-            Text(v, Modifier.weight(1f).fillMaxHeight().then(if (best) Modifier.background(colors.surfaceContainer, RoundedCornerShape(10.dp)) else Modifier).padding(horizontal = 8.dp, vertical = 6.dp), style = small, fontWeight = if (best) FontWeight.SemiBold else FontWeight.Normal)
-          }
-        }
-      }
-    }
-  }
-}
-
 /** A score as a ring that sweeps round to its value when it arrives, on the open time; the track is the same colour, faint. */
 @Composable
 fun RichRing(p: Piece.Ring) {

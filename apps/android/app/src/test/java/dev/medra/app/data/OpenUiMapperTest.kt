@@ -1,5 +1,8 @@
 package dev.medra.app.data
 
+import dev.medra.app.contract.Better
+import dev.medra.app.contract.ColumnKind
+import dev.medra.app.contract.CompareRow
 import dev.medra.app.contract.Piece
 import dev.openui.lang.Library
 import dev.openui.lang.Session
@@ -61,6 +64,57 @@ class OpenUiMapperTest {
       assertEquals(f.name, emptyList<String>(), screen.errors.map { it.code })
       assertNotNull(f.name, screen.piece)
     }
+  }
+
+  private fun only(text: String): Piece {
+    val screen = OpenUiMapper.screen(session(text))
+    assertEquals(emptyList<String>(), screen.errors.map { it.code })
+    return (screen.piece as Piece.Group).children.single()
+  }
+
+  @Test
+  fun anOldTableReadsAsBeforeWithNoOptions() {
+    val t = only("root = Reply([t])\nt = Table([\"Planeta\", \"Diámetro\"], [[\"Tierra\", \"12.742 km\"]], \"Planetas\")") as Piece.Table
+    assertEquals(Piece.Table(columns = listOf("Planeta", "Diámetro"), rows = listOf(listOf("Tierra", "12.742 km")), caption = "Planetas"), t)
+  }
+
+  @Test
+  fun everyOptionOfATableReadsInItsPlace() {
+    val t = only(
+      "root = Reply([t])\nt = Table([\"Planeta\", \"Diámetro\", \"Luz\", \"Lunas\", \"Nota\"], [[\"Tierra\", \"12.742 km\", \"8 min\", \"1\", \"la nuestra\"]], null, [\"text\", \"bar\", \"less\", \"more\", \"number\"], 0, true, 4)",
+    ) as Piece.Table
+    assertEquals(listOf(ColumnKind.Text, ColumnKind.Bar, ColumnKind.Less, ColumnKind.More, ColumnKind.Number), t.kinds)
+    assertEquals(0, t.highlight)
+    assertEquals(true, t.cards)
+    assertEquals(4, t.fold)
+    assertEquals(null, t.caption)
+  }
+
+  @Test
+  fun aKindTheTableDoesNotKnowIsReportedAndTheTableStays() {
+    val screen = OpenUiMapper.screen(session("root = Reply([t])\nt = Table([\"A\", \"B\"], [[\"x\", \"1\"]], null, [\"text\", \"rainbow\"])"))
+    val t = (screen.piece as Piece.Group).children.single() as Piece.Table
+    assertEquals(listOf(ColumnKind.Text), t.kinds)
+    assertTrue(screen.errors.any { it.code == "type-mismatch" })
+  }
+
+  @Test
+  fun anOldCompareReadsAsBeforeWithNoOptions() {
+    val c = only("root = Reply([c])\nc = Compare([\"iPhone 15\", \"Pixel 8\"], [{label: \"Pantalla\", values: [\"60 Hz\", \"120 Hz\"], best: 1}])") as Piece.Compare
+    assertEquals(Piece.Compare(columns = listOf("iPhone 15", "Pixel 8"), rows = listOf(CompareRow("Pantalla", listOf("60 Hz", "120 Hz"), best = 1))), c)
+  }
+
+  @Test
+  fun everyOptionOfACompareReadsInItsPlace() {
+    val c = only(
+      """
+      root = Reply([c])
+      c = Compare(["iPhone 15", "Pixel 8"], [{label: "Batería", values: ["3.349 mAh", "4.575 mAh"], better: "more"}, {label: "Precio", values: ["800 €", "600 €"], better: "less"}, {label: "Vídeo", values: ["El mejor", "Correcto"], best: 0}], ["si grabas mucho vídeo", "si quieres batería"], 2)
+      """.trimIndent(),
+    ) as Piece.Compare
+    assertEquals(listOf(Better.More, Better.Less, null), c.rows.map { it.better })
+    assertEquals(listOf("si grabas mucho vídeo", "si quieres batería"), c.verdict)
+    assertEquals(2, c.fold)
   }
 
   @Test

@@ -62,7 +62,19 @@ data class CarouselItem(
 
 @Serializable data class CheckItem(val text: String, val done: Boolean? = null)
 
-@Serializable data class CompareRow(val label: String, val values: List<String>, val best: Int? = null)
+/** What a column of a table holds. The piece draws each kind in Medra's colours; the model never names a colour. */
+@Serializable enum class ColumnKind {
+  @SerialName("text") Text,
+  @SerialName("number") Number,
+  @SerialName("bar") Bar,
+  @SerialName("more") More,
+  @SerialName("less") Less,
+}
+
+/** Which way is better for a measure: more of it or less of it. */
+@Serializable enum class Better { @SerialName("more") More, @SerialName("less") Less }
+
+@Serializable data class CompareRow(val label: String, val values: List<String>, val best: Int? = null, val better: Better? = null)
 
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -156,7 +168,16 @@ sealed interface Piece {
 
   @Serializable @SerialName("note") data class Note(override val id: String? = null, val title: String, val lines: List<NoteLine>) : Piece
 
-  @Serializable @SerialName("table") data class Table(override val id: String? = null, val columns: List<String>, val rows: List<List<String>>, val caption: String? = null) : Piece
+  @Serializable @SerialName("table") data class Table(
+    override val id: String? = null,
+    val columns: List<String>,
+    val rows: List<List<String>>,
+    val caption: String? = null,
+    val kinds: List<ColumnKind>? = null,
+    val highlight: Int? = null,
+    val cards: Boolean? = null,
+    val fold: Int? = null,
+  ) : Piece
 
   @Serializable @SerialName("line") data class Line(override val id: String? = null, val label: String? = null, val values: List<Double>, val labels: List<String>? = null, val unit: String? = null) : Piece
 
@@ -166,7 +187,7 @@ sealed interface Piece {
 
   @Serializable @SerialName("checklist") data class Checklist(override val id: String? = null, val items: List<CheckItem>, val ticked: List<String>? = null) : Piece
 
-  @Serializable @SerialName("compare") data class Compare(override val id: String? = null, val columns: List<String>, val rows: List<CompareRow>) : Piece
+  @Serializable @SerialName("compare") data class Compare(override val id: String? = null, val columns: List<String>, val rows: List<CompareRow>, val verdict: List<String>? = null, val fold: Int? = null) : Piece
 
   @Serializable @SerialName("form") data class Form(override val id: String? = null, val fields: List<Field>) : Piece
 

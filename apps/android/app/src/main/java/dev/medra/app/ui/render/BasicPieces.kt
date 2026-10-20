@@ -342,19 +342,6 @@ fun PieceNote(p: Piece.Note) {
 }
 
 @Composable
-fun PieceTable(p: Piece.Table) {
-  Tray {
-    if (p.caption != null) Meta(p.caption)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { p.columns.forEach { Meta(it, Modifier.weight(1f)) } }
-    p.rows.forEach { r ->
-      Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        r.forEachIndexed { j, c -> Text(c, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = if (j == 0) FontWeight.Medium else FontWeight.Normal) }
-      }
-    }
-  }
-}
-
-@Composable
 fun PieceSearch(p: Piece.Search) {
   Row(
     Modifier.fillMaxWidth().height(48.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape).padding(horizontal = 16.dp),
