@@ -12,7 +12,9 @@
     "notes_read",
     "notes_search",
     "notes_add",
-    "notify"
+    "notify",
+    "delegate",
+    "offer_nudges"
   ],
   "grants": [
     {

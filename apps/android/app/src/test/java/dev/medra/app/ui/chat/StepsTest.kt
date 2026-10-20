@@ -46,7 +46,7 @@ class StepsTest {
   @Test
   fun aNestedStatusFromTheLogIsReadAsNested() {
     val event = dev.medra.app.data.AssistantClient.event("""data: {"seq": 4, "type": "status", "text": "Mirando la app", "run": "r2", "parent": "r1"}""")
-    assertEquals(dev.medra.app.data.AssistantEvent.Status("Mirando la app", nested = true), event)
+    assertEquals(dev.medra.app.data.AssistantEvent.Status("Mirando la app", nested = true, run = "r2"), event)
     val plain = dev.medra.app.data.AssistantClient.event("""data: {"seq": 3, "type": "status", "text": "Haciendo una app", "run": "r1"}""")
     assertEquals(dev.medra.app.data.AssistantEvent.Status("Haciendo una app"), plain)
   }

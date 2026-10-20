@@ -82,11 +82,15 @@ data class ChatTurn(
   val pending: Boolean = false,
   /** The cards a tool put to the person in this turn (a question card, a plan), in order, with their answers once given. */
   val exchanges: List<Exchange> = emptyList(),
+  /** What the person said to steer the turn while it worked, in order, as the log has it: each a small line under their message. */
+  val steers: List<String> = emptyList(),
+  /** Directions the working agent offers to steer it with a tap. They go once the turn is done. */
+  val nudges: List<String> = emptyList(),
 )
 
 /** The turn once it stops working: the step still running is over, or failed when the turn did. */
 internal fun ChatTurn.settled(failed: Boolean = false): ChatTurn =
-  copy(working = false, status = null, asking = null, steps = stepsSettled(steps, failed), exchanges = exchangesSettled(exchanges))
+  copy(working = false, status = null, asking = null, steps = stepsSettled(steps, failed), exchanges = exchangesSettled(exchanges), nudges = emptyList())
 
 /** What the person chose in a screen, as the line that shimmers while it is answered: its first line, kept short. */
 internal fun choiceLine(chose: String, max: Int = 60): String {
@@ -557,6 +561,20 @@ class ChatViewModel(
 
   private suspend fun library(): Library =
     library ?: withContext(Dispatchers.IO) { Library.parse(context.assets.open("openui/library.json").bufferedReader().use { it.readText() }) }.also { library = it }
+
+  /**
+   * The person steers the turn that works now with [text], without a new message (docs/DECISIONS.md, steering). The line
+   * shows once the server has it, from its `steer` event in the log, which the conversation is reading anyway; when the
+   * server does not take it (the turn has just ended), [failed] runs. False when nothing here can be steered.
+   */
+  fun steer(text: String, failed: () -> Unit = {}): Boolean {
+    val line = text.trim().replace(Regex("\\s+"), " ")
+    val last = _turns.value.lastOrNull() ?: return false
+    val key = id
+    if (line.isEmpty() || !last.working || last.pending || key == null) return false
+    viewModelScope.launch { if (!client.steer(key, line)) failed() }
+    return true
+  }
 
   /** The person answered a question the assistant is waiting on. */
   fun answer(index: Int, allow: Boolean) {

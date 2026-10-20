@@ -22,6 +22,8 @@ from medra.connectors import Connectors
 from medra.connectors_api import add_connector_routes
 from medra.harness.agents import AgentBook, AgentError, load_templates
 from medra.harness.approvals import Approvals
+from medra.harness.delegation import TOOL as DELEGATE, delegation_tools, with_team
+from medra.harness.steering import clean_line
 from medra.harness.manifest import NETWORK, AgentState, Permission, decide, decide_call, effect_of, network_tool
 from medra.harness.loop import Check, run_turn
 from medra.harness.runs import RunError, Runs
@@ -72,6 +74,10 @@ class RunRequest(BaseModel):
 class RecordRequest(BaseModel):
     type: Literal["offer_made", "offer_declined", "chose", "edited"]
     data: dict[str, Any] = {}
+
+
+class SteerRequest(BaseModel):
+    text: str
 
 
 class TitleRequest(BaseModel):
@@ -206,6 +212,10 @@ def create_app(
     connectors = Connectors(settings, tools)
     # Which model each role uses: the person's choice, or the role's default (roles.py). A turn gets a route of models.
     roles = ModelRoles(settings, book.get, lambda: [a for a in book.templates if book.get(a) is not None])
+    if DELEGATE not in tools:
+        # Agents hand tasks to each other through the same registry, so an agent asked for help works with its own tools,
+        # grants, connectors, profile and model route, as when the person talks to it (harness/delegation.py).
+        tools.update({e.tool.name: e for e in delegation_tools(settings, book, tools, lambda agent: roles.route(provider_of, f"agent:{agent.id}", agent))})
     finder = finder or (ImageFinder(settings) if settings.image_find_enabled else None)
     # Every conversation gets a title in the background from its first message (harness/titles.py).
     titles = Titles(settings, runs, lambda model: roles.route(provider_of, "titler"))
@@ -240,6 +250,7 @@ def create_app(
         agent = book.get(routine.agent)
         if agent is None:
             raise RunError("that agent is not the person's", 404)
+        agent = with_team(agent, book, settings)
         if settings.max_concurrent_turns and running + runs.count() >= settings.max_concurrent_turns:
             raise RunError("too many conversations at once", 429)
         provider = roles.route(provider_of, "routines", agent)
@@ -697,6 +708,7 @@ def create_app(
             raise HTTPException(404, f"no agent named {request.agent}")
         if agent.state is AgentState.PAUSED:
             raise HTTPException(409, "that agent is paused")
+        agent = with_team(agent, book, settings)
         check_size(request)
         nonlocal running
         if settings.max_concurrent_turns and running >= settings.max_concurrent_turns:
@@ -728,7 +740,8 @@ def create_app(
             raise HTTPException(404, f"no agent named {name}")
         if agent.state is AgentState.PAUSED:
             raise HTTPException(409, "that agent is paused")
-        return agent
+        # Every turn's agent is told who else it can hand a task to (harness/delegation.py).
+        return with_team(agent, book, settings)
 
     @app.post("/runs", dependencies=[Depends(authorize)])
     async def start_run(request: RunRequest) -> dict[str, object]:
@@ -816,6 +829,23 @@ def create_app(
         if kept is None:
             raise HTTPException(422, "a name needs some words")
         return {"id": conversation, "title": kept["title"], "by": kept["by"]}
+
+    @app.post("/conversations/{conversation}/steer", dependencies=[Depends(authorize)])
+    async def steer_run(conversation: str, request: SteerRequest) -> dict[str, int]:
+        """The person nudges the turn running in the conversation without a new message (harness/steering.py). The line is
+        kept in the log and reaches the agent at its next step. Nothing running is a 409."""
+        if not settings.steering.enabled:
+            raise HTTPException(404, "steering is turned off")
+        text = clean_line(request.text, settings)
+        if not text:
+            raise HTTPException(422, "a steering line needs some words")
+        try:
+            if runs.running(conversation) is not None and len(runs.steers(conversation)) >= settings.steering.max_per_run:
+                raise HTTPException(429, "this turn has been steered as often as it may")
+            event = await runs.steer(conversation, text)
+        except RunError as error:
+            raise HTTPException(error.status, str(error)) from error
+        return {"seq": event["seq"]}
 
     @app.post("/conversations/{conversation}/stop", dependencies=[Depends(authorize)])
     async def stop_run(conversation: str) -> dict[str, bool]:

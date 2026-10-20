@@ -12,7 +12,9 @@
     "notes_read",
     "notes_search",
     "weather_forecast",
-    "notify"
+    "notify",
+    "delegate",
+    "offer_nudges"
   ],
   "grants": [
     {

@@ -1,6 +1,7 @@
 package dev.medra.app.ui.chat
 
 import dev.medra.app.data.AppOffer
+import dev.medra.app.data.Helper
 import dev.medra.app.data.MedraApp
 
 enum class StepState { Working, Done, Error }
@@ -9,7 +10,68 @@ enum class StepState { Working, Done, Error }
  * One thing the assistant did on the way to an answer, as the backend's status lines tell it. [children] are the steps of
  * a sub-agent the step handed work to (the app maker making an app), in the order they ran.
  */
-data class ChatStep(val label: String, val state: StepState = StepState.Working, val children: List<ChatStep> = emptyList())
+data class ChatStep(
+  val label: String,
+  val state: StepState = StepState.Working,
+  val children: List<ChatStep> = emptyList(),
+  /** The nested run this step is, when another agent works in it ([helper]); its statuses go under it. */
+  val run: String? = null,
+  /** Another of the person's agents that works on a task handed to it in this step: its block shows its avatar and name. */
+  val helper: Helper? = null,
+  /** What that agent answered, its first line, once it is done. */
+  val said: String = "",
+)
+
+/**
+ * The steps after another agent starts on a handed task ([AssistantEvent.WorkStart]). It goes under the step of the run
+ * that handed it over ([parent], an agent's block further in), or else at the top. There the step running now is the
+ * call that handed it over, so that step becomes the agent's block; with nothing running it gets a block of its own.
+ */
+internal fun stepsAfterWorkStart(steps: List<ChatStep>, run: String, parent: String?, helper: Helper, task: String): List<ChatStep> {
+  if (parent != null && hasRun(steps, parent)) {
+    return steps.map {
+      when {
+        it.run == parent -> it.copy(children = blockAtEnd(it.children, run, helper, task))
+        hasRun(it.children, parent) -> it.copy(children = stepsAfterWorkStart(it.children, run, parent, helper, task))
+        else -> it
+      }
+    }
+  }
+  return blockAtEnd(steps, run, helper, task)
+}
+
+private fun blockAtEnd(steps: List<ChatStep>, run: String, helper: Helper, task: String): List<ChatStep> {
+  val last = steps.lastOrNull()
+  if (last != null && last.state == StepState.Working && last.helper == null && last.run == null) return steps.dropLast(1) + last.copy(run = run, helper = helper, label = task.ifBlank { last.label })
+  return stepsSettled(steps) + ChatStep(task.ifBlank { helper.name }, run = run, helper = helper)
+}
+
+private fun hasRun(steps: List<ChatStep>, run: String): Boolean = steps.any { it.run == run || hasRun(it.children, run) }
+
+/**
+ * The steps after a nested status line of run [run]: under that run's block when there is one (an agent working on a
+ * handed task), or else under the step that is running ([stepsAfterNested], the app maker's roles).
+ */
+internal fun stepsAfterRunStatus(steps: List<ChatStep>, run: String?, text: String): List<ChatStep> {
+  if (run == null || !hasRun(steps, run)) return stepsAfterNested(steps, text)
+  return steps.map { if (it.run == run) it.copy(children = stepsAfterStatus(it.children, text)) else if (hasRun(it.children, run)) it.copy(children = stepsAfterRunStatus(it.children, run, text)) else it }
+}
+
+/** The steps once the nested run [run] ended: its block is done (or failed) with what its agent said, and so is all inside it. */
+internal fun stepsAfterWorkEnd(steps: List<ChatStep>, run: String, ok: Boolean, said: String): List<ChatStep> =
+  steps.map {
+    when {
+      it.run == run -> it.copy(state = if (ok) StepState.Done else StepState.Error, said = said, children = stepsSettled(it.children, failed = !ok))
+      hasRun(it.children, run) -> it.copy(children = stepsAfterWorkEnd(it.children, run, ok, said))
+      else -> it
+    }
+  }
+
+/** The agent working now, the innermost: whose block holds the step that runs. Null when only the turn's own agent works. */
+internal fun speaking(steps: List<ChatStep>): ChatStep? {
+  val working = steps.lastOrNull { it.state == StepState.Working && it.helper != null } ?: return null
+  return speaking(working.children) ?: working
+}
 
 /**
  * The steps after a status line arrives. The backend only says what it is doing now, so a new line means the one

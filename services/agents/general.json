@@ -20,7 +20,9 @@
     "change_app",
     "app_data",
     "net_fetch",
-    "notify"
+    "notify",
+    "delegate",
+    "offer_nudges"
   ],
   "autonomy": {
     "read": "allow",

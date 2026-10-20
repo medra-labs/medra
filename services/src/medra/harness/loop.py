@@ -15,6 +15,7 @@ from medra.harness.approvals import Approval, Approvals
 from medra.harness.cards import card_of
 from medra.harness.manifest import AgentManifest, Permission
 from medra.harness.skills import listing, load_skills
+from medra.harness.steering import steer_reader
 from medra.profile import profile_prompt
 from medra.providers.base import Message, ModelProvider, Reasoning, ToolCall
 from medra.providers.fallback import Failure, Restart, Retrying, Route, Switched, next_step, single
@@ -181,7 +182,9 @@ async def run_turn(
     thinks = False  # the model has given reasoning in this turn: from then on every call it made carries its reasoning back, even an empty one
     language = conversation_language(settings, locale)
     offers: list[dict] = []  # cards a tool wants the person to see: they come at the end of the answer, just before `done`
+    steered = steer_reader(settings)  # what the person says to the run while this loop works (harness/steering.py)
     while True:
+        messages += steered()
         text = ""
         calls: list[ToolCall] = []
         thought = ""
@@ -287,6 +290,12 @@ async def run_turn(
                 messages.append({"role": "user", "content": parts})
             continue
         faults = check(text) if check else []
+        late = steered() if settings.steering.rewrite_answer else []
+        if late:
+            # The person steered while this answer was written: it is written again with what they said.
+            yield Event("retry")
+            messages += [{"role": "assistant", "content": text}, *late]
+            continue
         if not faults or repairs >= settings.repair_attempts:
             for card in offers:
                 yield Event("offer", json.dumps(card, ensure_ascii=False))
