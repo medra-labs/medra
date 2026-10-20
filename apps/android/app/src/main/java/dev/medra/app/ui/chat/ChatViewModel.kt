@@ -34,6 +34,9 @@ import dev.openui.lang.Session
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -82,8 +85,11 @@ data class ChatTurn(
   val pending: Boolean = false,
   /** The cards a tool put to the person in this turn (a question card, a plan), in order, with their answers once given. */
   val exchanges: List<Exchange> = emptyList(),
-  /** What the person said to steer the turn while it worked, in order, as the log has it: each a small line under their message. */
-  val steers: List<String> = emptyList(),
+  /**
+   * What the person wrote while the turn worked, in order, as the log has it. A line an agent read is a small line under
+   * their message; one still waiting shows above the bar until it is read, and goes as the next message if it never is.
+   */
+  val steers: List<SteerLine> = emptyList(),
   /** Directions the working agent offers to steer it with a tap. They go once the turn is done. */
   val nudges: List<String> = emptyList(),
 )
@@ -151,6 +157,14 @@ class ChatViewModel(
   private var appLabel: String = appName.orEmpty()
   private val _turns = MutableStateFlow<List<ChatTurn>>(emptyList())
   val turns: StateFlow<List<ChatTurn>> = _turns
+
+  /** What the person wrote while the turn worked that the log does not show yet (docs/DECISIONS.md, "Writing while agents work"). */
+  private val _outbox = MutableStateFlow<List<Queued>>(emptyList())
+  private var queuedKeys = 0L
+
+  /** What waits for an agent to read it, shown above the bar: the last turn's unread lines, then this phone's. */
+  val queued: StateFlow<List<SteerLine>> = combine(_turns, _outbox) { turns, outbox -> queuedLines(turns, outbox) }
+    .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
   /** The person's apps as last read, or null until they are (a shortcut then shows the name it was given). */
   private val _apps = MutableStateFlow<List<MedraApp>?>(null)
@@ -382,7 +396,10 @@ class ChatViewModel(
       } catch (e: java.io.IOException) {
         true
       }
-      if (_turns.value.none { it.working }) return
+      if (_turns.value.none { it.working }) {
+        viewModelScope.launch { sendQueued() }
+        return
+      }
       if (!lost) {
         changeLast { it.settled(failed = true).copy(failure = context.getString(R.string.no_answer), retry = true) }
         return
@@ -418,6 +435,7 @@ class ChatViewModel(
       runStart = n - 1
       runWatched = false
     }
+    if (event is AssistantEvent.Steer && event.id != null) _outbox.update { box -> box.filterNot { it.id == event.id } }
     when (event) {
       is AssistantEvent.Message -> persist()
       is AssistantEvent.Delta -> showSoon(index, lib)
@@ -571,18 +589,60 @@ class ChatViewModel(
   private suspend fun library(): Library =
     library ?: withContext(Dispatchers.IO) { Library.parse(context.assets.open("openui/library.json").bufferedReader().use { it.readText() }) }.also { library = it }
 
+  /** What the bar sends: a message, or, while a turn works, a line that waits for it. Decided here, on the turns as they are now. */
+  fun say(text: String): Boolean = if (_turns.value.any { it.working }) queue(text) else send(text)
+
   /**
-   * The person steers the turn that works now with [text], without a new message (docs/DECISIONS.md, steering). The line
-   * shows once the server has it, from its `steer` event in the log, which the conversation is reading anyway; when the
-   * server does not take it (the turn has just ended), [failed] runs. False when nothing here can be steered.
+   * The person wrote [text] while agents work (docs/DECISIONS.md, "Writing while agents work"), as one queues a message in
+   * Claude Code: it waits above the bar and reaches whichever agent works at its next step, in the same turn. Given to the
+   * server at once when a turn runs there; when the server does not take it (the turn has just ended) it stays on the
+   * phone, and whatever was never read goes as the next message once the turn is over. False when there is nothing to send.
    */
-  fun steer(text: String, failed: () -> Unit = {}): Boolean {
-    val line = text.trim().replace(Regex("\\s+"), " ")
-    val last = _turns.value.lastOrNull() ?: return false
+  fun queue(text: String): Boolean {
+    val line = text.trim()
+    if (line.isEmpty()) return false
+    val item = Queued(++queuedKeys, line)
+    _outbox.update { it + item }
+    val last = _turns.value.lastOrNull()
     val key = id
-    if (line.isEmpty() || !last.working || last.pending || key == null) return false
-    viewModelScope.launch { if (!client.steer(key, line)) failed() }
+    if (key != null && last != null && last.working && !last.pending) {
+      viewModelScope.launch {
+        val taken = client.steer(key, line)
+        if (taken != null) _outbox.update { box -> box.map { if (it.key == item.key) it.copy(id = taken) else it } }
+        // Not taken: the turn ended meanwhile, and the line goes as the next message.
+        if (taken == null && _turns.value.none { it.working }) sendQueued()
+      }
+    }
     return true
+  }
+
+  /**
+   * The person tapped the waiting lines to change them: each one no agent has read is taken back and handed to the bar, in
+   * order, one per line. A line an agent read meanwhile stays where it is, and [read] says so.
+   */
+  fun pullBack(back: (String) -> Unit, read: () -> Unit = {}) {
+    viewModelScope.launch {
+      val key = id
+      val taken = mutableListOf<String>()
+      var missed = false
+      for (line in queuedLines(_turns.value, _outbox.value)) {
+        val ok = line.id == null || (key != null && client.unsteer(key, line.id))
+        if (ok) {
+          taken += line.text
+          _outbox.update { box -> box.filterNot { (line.id != null && it.id == line.id) || (line.id == null && it.id == null && it.text == line.text) } }
+        } else missed = true
+      }
+      if (taken.isNotEmpty()) back(taken.joinToString("\n"))
+      if (missed) read()
+    }
+  }
+
+  /** Once nothing works: what no agent read goes as the next message, so a line written as the turn ended is never lost. */
+  private fun sendQueued() {
+    if (_turns.value.any { it.working }) return
+    val message = nextMessage(queuedLines(_turns.value, _outbox.value)) ?: return
+    _outbox.value = emptyList()
+    send(message)
   }
 
   /** The person answered a question the assistant is waiting on. */

@@ -22,7 +22,7 @@ class AgentWorkTest {
   /** The events of a turn where Medra hands the week to Planner, which asks Study, as the server writes them. */
   private val handOff = log(
     """{"seq": 2, "type": "status", "text": "Pidiendo ayuda a otro agente", "run": "r1"}""",
-    """{"seq": 3, "type": "work_start", "text": "{\"agent\": \"planner\", \"name\": \"Planner\", \"icon\": \"calendar-clock\", \"by\": \"general\", \"task\": \"Organiza la semana\"}", "run": "r2", "parent": "r1"}""",
+    """{"seq": 3, "type": "work_start", "text": "{\"agent\": \"planner\", \"name\": \"Planner\", \"icon\": \"calendar-clock\", \"by\": \"general\", \"title\": \"Organizar tu semana\", \"task\": \"Organiza la semana de esta persona (hoy es lunes)\"}", "run": "r2", "parent": "r1"}""",
     """{"seq": 4, "type": "status", "text": "Mirando tus notas", "run": "r2", "parent": "r1"}""",
     """{"seq": 5, "type": "status", "text": "Pidiendo ayuda a otro agente", "run": "r2", "parent": "r1"}""",
     """{"seq": 6, "type": "work_start", "text": "{\"agent\": \"study\", \"name\": \"Study\", \"icon\": \"graduation-cap\", \"by\": \"planner\", \"task\": \"Temas\"}", "run": "r3", "parent": "r2"}""",
@@ -34,9 +34,14 @@ class AgentWorkTest {
   @Test
   fun theLogsNewEventsAreRead() {
     val start = handOff[1] as AssistantEvent.WorkStart
-    assertEquals(AssistantEvent.WorkStart("r2", "r1", planner, "Organiza la semana"), start)
+    // The person reads the title the caller gave the task, not the task as it was written for the other agent.
+    assertEquals(AssistantEvent.WorkStart("r2", "r1", planner, "Organizar tu semana"), start)
+    // A log from before titles shows its task.
+    assertEquals("Temas", (handOff[4] as AssistantEvent.WorkStart).title)
     assertEquals(AssistantEvent.WorkEnd("r3", ok = true, said = "Joins el martes."), handOff[6])
-    assertEquals(AssistantEvent.Steer("mañanas libres"), AssistantClient.event("""data: {"seq": 9, "type": "steer", "text": "{\"text\": \"mañanas libres\"}", "run": "r1"}"""))
+    assertEquals(AssistantEvent.Steer("mañanas libres", "s1"), AssistantClient.event("""data: {"seq": 9, "type": "steer", "text": "{\"id\": \"s1\", \"text\": \"mañanas libres\"}", "run": "r1"}"""))
+    assertEquals(AssistantEvent.SteerRead(listOf("s1")), AssistantClient.event("""data: {"seq": 10, "type": "steer_read", "text": "{\"ids\": [\"s1\"]}", "run": "r2", "parent": "r1"}"""))
+    assertEquals(AssistantEvent.SteerRemoved("s2"), AssistantClient.event("""data: {"seq": 11, "type": "steer_removed", "text": "{\"id\": \"s2\"}", "run": "r1"}"""))
     assertEquals(AssistantEvent.Nudges(listOf("Mañanas", "Tardes")), AssistantClient.event("""data: {"seq": 9, "type": "nudges", "text": "{\"options\": [\"Mañanas\", \"\", \"Tardes\"]}", "run": "r1"}"""))
     // The app maker's roles end without an agent: read, and they change no agent's block.
     val maker = AssistantClient.event("""data: {"seq": 9, "type": "work_end", "text": "{\"ok\": true, \"role\": \"builder\"}", "run": "r9", "parent": "r1"}""")
@@ -107,11 +112,12 @@ class AgentWorkTest {
   fun steersAreKeptWithTheTurnAndNudgesGoWhenItEnds() {
     var turn = ChatTurn("la semana")
     turn = turnAfter(turn, AssistantEvent.Nudges(listOf("Mañanas", "Tardes")))
-    turn = turnAfter(turn, AssistantEvent.Steer("Mañanas"))
-    assertEquals(listOf("Mañanas"), turn.steers)
+    turn = turnAfter(turn, AssistantEvent.Steer("Mañanas", "s1"))
+    assertEquals(listOf(SteerLine("Mañanas", "s1")), turn.steers)
     assertEquals(listOf("Mañanas", "Tardes"), turn.nudges)
+    turn = turnAfter(turn, AssistantEvent.SteerRead(listOf("s1")))
     turn = turnAfter(turn, AssistantEvent.Done("Hecho."))
-    assertEquals(listOf("Mañanas"), turn.steers)
+    assertEquals(listOf(SteerLine("Mañanas", "s1", read = true)), turn.steers)
     assertTrue(turn.nudges.isEmpty())
     // A nudge offered after the end is not shown.
     assertTrue(turnAfter(turn, AssistantEvent.Nudges(listOf("x"))).nudges.isEmpty())
@@ -130,7 +136,8 @@ class AgentWorkTest {
     )
     var chat = ChatLog()
     events.forEachIndexed { i, e -> chat = chat.after(i + 1L, e) }
-    assertEquals(listOf("deja las mañanas libres"), chat.turns[0].steers)
+    // A line from before lines had ids was read where it happened: it never waits again.
+    assertEquals(listOf(SteerLine("deja las mañanas libres", read = true)), chat.turns[0].steers)
     assertEquals("Mañanas libres: tardes de estudio.", chat.turns[0].text)
     assertTrue(chat.turns[1].steers.isEmpty())
   }

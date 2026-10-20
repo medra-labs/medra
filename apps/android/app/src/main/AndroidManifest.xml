@@ -119,6 +119,10 @@
         <receiver
             android:name=".reminders.ReminderReceiver"
             android:exported="false" />
+        <!-- "Silenciar esto" on a notification Medra posted: only Medra's own pending intent reaches it. -->
+        <receiver
+            android:name=".notifications.SilenceReceiver"
+            android:exported="false" />
         <!-- After a restart or an update the reminders' alarms are set again. -->
         <receiver
             android:name=".reminders.RemindersBootReceiver"

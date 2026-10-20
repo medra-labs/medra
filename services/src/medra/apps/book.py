@@ -416,6 +416,14 @@ class AppBook:
             raise AppError("the new widget was saved but the app does not show it; nothing was changed")
         return shown
 
+    def reminder(self, app_id: str) -> dict[str, Any] | None:
+        """The app's reminder as its page gives it to the phone, without working out the rest of the page. None when it has none."""
+        app = self._instance(app_id)
+        template = self.templates.get(app.template)
+        if template is None or template.reminder is None:
+            return None
+        return reminder_of(template, app, self._context(app, template))
+
     def set_reminder(self, app_id: str, given: dict[str, Any]) -> dict[str, Any]:
         """Turns the reminder on or off or moves it, by the template's reminder params."""
         app = self._instance(app_id)

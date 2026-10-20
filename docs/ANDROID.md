@@ -108,6 +108,14 @@ An agent, or a routine's run, can send the person a notification (`notify` on th
 - **Muting.** The bell on an agent's card in Agents & apps mutes it (`POST /agents/{id}/notifications`); the bell is
   struck through and the card says "Notifications muted". A muted agent's notifications are held and logged on the
   server, and a conversation shows "Not sent: you muted this agent" on the card for the call.
+- **Everything that notifies, in one place.** "Notificaciones" in Medra settings (`ui/notifications/NotificationsScreen.kt`)
+  lists what `GET /notifications/sources` returns, by kind, with a switch each, and shows what the server answered. The
+  phone follows the app reminders listed there (`NoticeSources.follow`), and adds the reminders it keeps for apps the server
+  no longer has as "Solo en este móvil". After any switch, `localStep` (one rule over every kind, with a table test)
+  schedules or cancels the app's reminder on the phone; routines and agents need nothing here.
+- **"Silenciar esto".** Every agent notification with a `source`, and every app reminder, carries the action. It runs
+  `NoticeSources.switch` in a receiver (`notifications/Silence.kt`) and replaces the notification with the answer read back:
+  "Silenciado: …" for `silencedSeconds` (8), or why it could not, until dismissed.
 - **Instant, optional.** When the server has a push server (`GET /notifications/push`) and a UnifiedPush distributor such
   as ntfy is installed, Medra registers with it when it comes to the front (`notifications/Push.kt`, the
   `org.unifiedpush.android:connector` library) and gives the server its address. A push carries no words; it only makes

@@ -41,6 +41,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -103,7 +104,7 @@ internal fun HelperBlock(step: ChatStep, modifier: Modifier = Modifier) {
       AgentAvatar(helper.id, helper.icon, helperAvatar(step), 20.dp)
       Text(helper.name, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium), color = colors.onSurface)
       if (canOpen) {
-        Text(stringResource(R.string.steps_nested, own.size), style = MaterialTheme.typography.bodySmall, color = colors.outline)
+        Text(pluralStringResource(R.plurals.steps_nested, own.size, own.size), style = MaterialTheme.typography.bodySmall, color = colors.outline)
         lucide("chevron-right")?.let { Icon(it, null, Modifier.size(12.dp).rotate(turn), tint = colors.outline) }
       }
     }
@@ -140,85 +141,28 @@ internal fun SteerLines(steers: List<String>, modifier: Modifier = Modifier) {
 }
 
 /**
- * The quiet way to steer a turn while it works, by its working line: the nudges the agent offers, as chips (one already
- * sent takes the chosen tone), and "Steer", which opens a tray in place to write one line. Sending it closes the tray;
- * the line shows under the person's message once the server has it. Stopping stays the bar's button.
+ * The directions the working agent offers to steer it, as chips by its working line (one already sent takes the chosen
+ * tone). A tap sends the chip's words as if they were written in the bar. Writing in the bar is the way to steer; stopping
+ * stays the bar's button.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SteerControl(nudges: List<String>, sent: List<String>, onSteer: (String) -> Unit, modifier: Modifier = Modifier) {
+  if (nudges.isEmpty()) return
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
-  var writing by rememberSaveable { mutableStateOf(false) }
-  Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-      nudges.forEach { label ->
-        val chosen = label in sent
-        val ground by animateColorAsState(if (chosen) colors.primary else colors.surfaceContainer, motion.press(), label = "nudge tone")
-        val ink by animateColorAsState(if (chosen) colors.onPrimary else colors.onSurface, motion.press(), label = "nudge ink")
-        Text(
-          label,
-          style = MaterialTheme.typography.labelLarge,
-          color = ink,
-          modifier = Modifier.clip(CircleShape).background(ground, CircleShape).semantics { selected = chosen }
-            .pressTone(CircleShape, enabled = !chosen, role = Role.Button) { onSteer(label) }.padding(horizontal = 14.dp, vertical = 8.dp),
-        )
-      }
-      if (!writing) {
-        val label = stringResource(R.string.steer)
-        Row(
-          Modifier.heightIn(min = 36.dp).clip(CircleShape).pressTone(CircleShape, role = Role.Button) { writing = true }.padding(horizontal = 8.dp).semantics { contentDescription = label },
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-          lucide("corner-down-right")?.let { Icon(it, null, Modifier.size(14.dp), tint = colors.onSurfaceVariant) }
-          Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-        }
-      }
-    }
-    Disclosure(writing) { SteerTray(onSend = { onSteer(it); writing = false }, onClose = { writing = false }) }
-  }
-}
-
-/** The tray a steering line is written in: one line, sent with the keyboard's send or the arrow beside it. */
-@Composable
-private fun SteerTray(onSend: (String) -> Unit, onClose: () -> Unit) {
-  val colors = MaterialTheme.colorScheme
-  val motion = LocalMotion.current
-  var text by rememberSaveable { mutableStateOf("") }
-  val source = remember { MutableInteractionSource() }
-  val focused by source.collectIsFocusedAsState()
-  val tray by animateColorAsState(if (focused) colors.surfaceContainerHigh else colors.surfaceContainer, motion.press(), label = "steer tray")
-  val focus = remember { FocusRequester() }
-  val sight = remember { BringIntoViewRequester() }
-  LaunchedEffect(Unit) {
-    runCatching { focus.requestFocus() }
-    // The tray opens at the end of the thread and the keyboard comes up under it: it is brought into sight once both moved.
-    repeat(2) { delay(350); runCatching { sight.bringIntoView() } }
-  }
-  val send = { if (text.isNotBlank()) onSend(text.trim()) }
-  Row(Modifier.fillMaxWidth().bringIntoViewRequester(sight).background(tray, RoundedCornerShape(20.dp)).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
-      if (text.isEmpty()) Text(stringResource(R.string.steer_hint), style = MaterialTheme.typography.bodyMedium, color = colors.outline)
-      BasicTextField(
-        text,
-        { text = it.replace('\n', ' ') },
-        Modifier.fillMaxWidth().focusRequester(focus).testTag("steer-field"),
-        textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface),
-        cursorBrush = SolidColor(colors.onSurface),
-        singleLine = true,
-        interactionSource = source,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-        keyboardActions = KeyboardActions(onSend = { send() }),
+  FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+    nudges.forEach { label ->
+      val chosen = label in sent
+      val ground by animateColorAsState(if (chosen) colors.primary else colors.surfaceContainer, motion.press(), label = "nudge tone")
+      val ink by animateColorAsState(if (chosen) colors.onPrimary else colors.onSurface, motion.press(), label = "nudge ink")
+      Text(
+        label,
+        style = MaterialTheme.typography.labelLarge,
+        color = ink,
+        modifier = Modifier.clip(CircleShape).background(ground, CircleShape).semantics { selected = chosen }
+          .pressTone(CircleShape, enabled = !chosen, role = Role.Button) { onSteer(label) }.padding(horizontal = 14.dp, vertical = 8.dp),
       )
-    }
-    val close = stringResource(R.string.steer_cancel)
-    val go = stringResource(R.string.steer_send)
-    Box(Modifier.size(40.dp).clip(CircleShape).pressTone(CircleShape, onClick = onClose).semantics { contentDescription = close }, contentAlignment = Alignment.Center) {
-      lucide("x")?.let { Icon(it, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }
-    }
-    Box(Modifier.size(40.dp).clip(CircleShape).pressTone(CircleShape, enabled = text.isNotBlank(), onClick = send).semantics { contentDescription = go }, contentAlignment = Alignment.Center) {
-      lucide("arrow-up")?.let { Icon(it, null, Modifier.size(18.dp), tint = if (text.isNotBlank()) colors.onSurface else colors.outline) }
     }
   }
 }

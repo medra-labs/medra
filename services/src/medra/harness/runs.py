@@ -116,7 +116,9 @@ class Runs:
         self._side: dict[str, set[asyncio.Task]] = {}
         # What the person said to the run going on in each conversation while it worked (`steer`), in order. Every loop
         # working for the run reads the lines that came since it started, at its next step (harness/steering.py).
-        self._steers: dict[str, list[str]] = {}
+        # Each line is {"id", "text", "run", "state"}: `waiting` until a loop reads it, then `read`; `removed` when the person
+        # took it back before that. They are kept until the conversation's next run starts.
+        self._steers: dict[str, list[dict[str, str]]] = {}
 
     def new_id(self) -> str:
         return f"c{int(time.time() * 1000)}{secrets.token_hex(3)}"
@@ -265,19 +267,38 @@ class Runs:
         self._running[conversation] = run
         return run, before
 
-    def steers(self, conversation: str) -> list[str]:
-        """The steering lines the run going on in the conversation was given so far, oldest first."""
-        return self._steers.get(conversation, [])
+    def steers(self, conversation: str) -> list[dict[str, str]]:
+        """The steering lines the run going on in the conversation was given so far, oldest first, without the ones taken back."""
+        return [line for line in self._steers.get(conversation, []) if line["state"] != "removed"]
+
+    def unread_steers(self, conversation: str) -> list[dict[str, str]]:
+        return [line for line in self._steers.get(conversation, []) if line["state"] == "waiting"]
+
+    def mark_read(self, conversation: str, ids: list[str]) -> None:
+        for line in self._steers.get(conversation, []):
+            if line["id"] in ids and line["state"] == "waiting":
+                line["state"] = "read"
 
     async def steer(self, conversation: str, text: str) -> dict[str, Any]:
-        """The person nudges the run going on in the conversation: the line goes into the log (`steer`, under the run) and
-        reaches the loops working for it at their next step. A conversation with nothing running is a 409."""
+        """The person nudges the run going on in the conversation: the line goes into the log (`steer`, under the run, with
+        its id) and reaches the loops working for it at their next step. A conversation with nothing running is a 409."""
         run = self.running(conversation)
         if run is None:
             raise RunError("nothing is running in this conversation", 409)
-        event = await self.append(conversation, "steer", json.dumps({"text": text}, ensure_ascii=False), run.id)
-        self._steers.setdefault(conversation, []).append(text)
-        return event
+        line = {"id": "s" + secrets.token_hex(5), "text": text, "run": run.id, "state": "waiting"}
+        self._steers.setdefault(conversation, []).append(line)
+        event = await self.append(conversation, "steer", json.dumps({"id": line["id"], "text": text}, ensure_ascii=False), run.id)
+        return {**event, "id": line["id"]}
+
+    async def unsteer(self, conversation: str, steer_id: str) -> None:
+        """Takes back a steering line no loop has read yet (`steer_removed` in the log). One already read is a 409: it reached the agent."""
+        line = next((x for x in self._steers.get(conversation, []) if x["id"] == steer_id), None)
+        if line is None or line["state"] == "removed":
+            raise RunError("there is no such line waiting", 404)
+        if line["state"] == "read":
+            raise RunError("the agent has already read it", 409)
+        line["state"] = "removed"
+        await self.append(conversation, "steer_removed", json.dumps({"id": steer_id}), line["run"])
 
     async def stop(self, conversation: str) -> bool:
         """Stops the run going on in the conversation. False when none is."""

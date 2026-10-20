@@ -54,7 +54,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.LaunchedEffect
 import dev.medra.app.R
+import dev.medra.app.ui.components.FadingText
 import dev.medra.app.ui.components.IconSwap
 import dev.medra.app.ui.fields.GlideEase
 import dev.medra.app.ui.fields.LocalFieldSettings
@@ -77,12 +79,13 @@ import kotlin.math.roundToInt
  * The bar where the person writes (elastic-ui's ChatComposer). At rest the pill and the send button are one shape. While
  * the person writes, has written, or an answer is on its way, the pill makes room and the button pulls out of it like a
  * drop, joined by a liquid neck, its arrow coming into focus after it. The one button turns from send into stop while an
- * answer is written. The bar grows with the text up to a number of lines, then scrolls inside. Enter sends, Shift+Enter
+ * answer is written; while one is, the hint says the person can still write, and what they send waits above the bar for the agent
+ * (ChatScreen, QueuedLines). The bar grows with the text up to a number of lines, then scrolls inside. Enter sends, Shift+Enter
  * starts a line. The microphone sits inside the pill while there is nothing written. The tray lifts a tone on focus. What
  * was typed stays in the bar through the answer.
  */
 @Composable
-fun Composer(working: Boolean, onSend: (String) -> Boolean, onStop: () -> Unit, modifier: Modifier = Modifier) {
+fun Composer(working: Boolean, onSend: (String) -> Boolean, onStop: () -> Unit, modifier: Modifier = Modifier, hint: String = stringResource(R.string.ask), refill: Refill? = null) {
   var text by rememberSaveable { mutableStateOf("") }
   var focused by remember { mutableStateOf(false) }
   val settings = LocalFieldSettings.current
@@ -104,6 +107,12 @@ fun Composer(working: Boolean, onSend: (String) -> Boolean, onStop: () -> Unit, 
   val focus = remember { FocusRequester() }
   val keyboard = LocalSoftwareKeyboardController.current
   val dictation = rememberDictation { text = withDictation(text, it) }
+  // Lines taken back from the queue come into the bar after what is already written, ready to change.
+  LaunchedEffect(refill?.key) {
+    val back = refill ?: return@LaunchedEffect
+    text = listOf(text.trim(), back.text).filter { it.isNotEmpty() }.joinToString("\n")
+    runCatching { focus.requestFocus() }
+  }
   val bar = with(density) { settings.barHeight.toPx() }
   val radius = with(density) { settings.barRadius.toPx() }
   val gap = with(density) { settings.dropGap.toPx() }
@@ -128,7 +137,7 @@ fun Composer(working: Boolean, onSend: (String) -> Boolean, onStop: () -> Unit, 
       Box(Modifier.weight(1f).heightIn(min = settings.barHeight), contentAlignment = Alignment.CenterStart) {
         // The text keeps the same room from the pill's end as from its start, or it runs into the rounded end once the mic goes.
         Box(Modifier.padding(top = 14.dp, bottom = 14.dp, end = 20.dp)) {
-          if (text.isEmpty()) Text(stringResource(R.string.ask), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+          if (text.isEmpty()) FadingText(hint, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
           BasicTextField(
             text,
             { text = it },
@@ -169,6 +178,9 @@ fun Composer(working: Boolean, onSend: (String) -> Boolean, onStop: () -> Unit, 
     }
   }
 }
+
+/** Text handed back to the bar, once per [key]. */
+data class Refill(val key: Long, val text: String)
 
 /** Takes [room] from the end of what is measured, without changing the width it reports, so the pill can follow it. */
 private fun Modifier.endRoom(room: () -> Float): Modifier = layout { measurable, constraints ->
