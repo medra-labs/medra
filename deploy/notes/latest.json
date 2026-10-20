@@ -1,10 +1,11 @@
 {
-  "title": "Tus agentes trabajan juntos",
+  "title": "Permisos por app, notificaciones en un sitio y Medra dentro de cada app",
   "items": [
-    {"icon": "users", "text": "Medra puede pasar una tarea a otro de tus agentes, y ese a otro. Ves a cada uno trabajar dentro de la respuesta."},
-    {"icon": "corner-down-right", "text": "Mientras trabajan puedes reconducirlos: escribe «deja las tardes libres» y lo tienen en cuenta sin empezar de cero."},
-    {"icon": "droplet", "text": "El vaso de Agua ya no sube hasta arriba al añadir agua."},
-    {"icon": "check", "text": "Una app ya no repite su nombre debajo («Agua / Agua»)."}
+    {"icon": "shield", "text": "Cada agente tiene, por app, Nada, Leer o Leer y cambiar. Con permiso lo hace; sin él te pregunta: solo esta vez, siempre en esa app o no."},
+    {"icon": "bell", "text": "«Notificaciones» en Ajustes: todo lo que puede avisarte, con un interruptor. Y «Silenciar esto» en cada aviso."},
+    {"icon": "message-circle", "text": "Dentro de una app, la carita abre Medra con esa app en contexto."},
+    {"icon": "corner-down-right", "text": "Escribe mientras trabajan: tu mensaje espera encima de la barra y lo leen en su siguiente paso."},
+    {"icon": "search", "text": "Conversaciones tiene buscador y el botón de nueva es un icono."}
   ],
-  "images": ["team.jpg", "steered.jpg"]
+  "images": []
 }

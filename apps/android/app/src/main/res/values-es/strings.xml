@@ -238,4 +238,5 @@
     <string name="scale_worse">peor</string>
     <string name="scale_better">mejor</string>
     <string name="less_is_better">menos es mejor</string>
+    <string name="no_conversations_match">Ninguna conversación habla de «%1$s».</string>
 </resources>

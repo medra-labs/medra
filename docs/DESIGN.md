@@ -18,6 +18,9 @@ Medra looks and moves like [elastic-ui](https://github.com/JoseEstevez520/elasti
 - Over color, glass. Never a solid panel cut into the color.
 - Color appears only where it means something. The next section says what.
 - The screen keeps one visual language. Atmosphere, such as rain or night, lives inside the one piece that shows it and never tints the whole screen.
+- A scroll indicator sits at the screen's edge, outside the content, never over a row: the scrolling area spans the whole width and the margin lives inside it.
+- An action in a screen's header is an icon (with its name for TalkBack), not a pill of words: new conversation, add, edit.
+- A list that grows with use (conversations, notes, apps) can be searched, with the search that grows out of its icon.
 
 ## Color
 
