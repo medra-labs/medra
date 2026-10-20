@@ -1,9 +1,10 @@
 {
-  "title": "Tu perfil y agentes con cara nueva",
+  "title": "Cada app con su agente, y conexiones",
   "items": [
-    {"icon": "user", "text": "«Tu perfil», en Ajustes de Medra: cómo te llamas, cómo quieres que te hablen y cómo te gustan las respuestas. Todos tus agentes lo tienen en cuenta."},
-    {"icon": "eye", "text": "Al final del perfil ves el texto exacto que leen tus agentes."},
-    {"icon": "smile", "text": "Los agentes están hechos del logo de Medra: una cabeza morada y lo que lleva puesto cada uno."}
+    {"icon": "message-circle", "text": "Cada app tiene su agente: toca su cara arriba y dile «apunta 250 ml». Solo toca los datos de esa app."},
+    {"icon": "database", "text": "Los datos de cada app viven aparte, no en una nota. Los tuyos se han pasado solos y se guarda una copia."},
+    {"icon": "shield", "text": "En el menú «…» de cada app decides si tus agentes pueden leer o cambiar sus datos: sí, preguntar o nunca."},
+    {"icon": "plug", "text": "«Conexiones»: Google Calendar, Home Assistant y otros servicios, para los agentes que tú elijas. Lo que cambia algo sigue preguntando antes."}
   ],
-  "images": ["profile.jpg", "avatars.jpg"]
+  "images": ["app-agent.jpg", "connections.jpg"]
 }
