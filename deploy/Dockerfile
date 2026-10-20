@@ -4,6 +4,9 @@ FROM python:3.12-slim
 COPY --from=ghcr.io/astral-sh/uv:0.8 /uv /usr/local/bin/uv
 # Node runs the library's reader, which checks every screen before it goes out (packages/library/generated/check).
 COPY --from=node:22-slim /usr/local/bin/node /usr/local/bin/node
+# npx starts connectors whose MCP server is an npm package, such as Google Calendar (docs/SELF-HOSTING.md, "Connectors").
+COPY --from=node:22-slim /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 # The app maker looks at what it made with a headless browser (services/src/medra/maker/render.py): the distribution's
 # Chromium and one small font family with the accents an app's text uses. The container is the browser's sandbox
 # (Chromium's own needs user namespaces Docker does not give), and renders reach no network unless the settings allow it.

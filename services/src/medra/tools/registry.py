@@ -64,6 +64,11 @@ class ToolEntry:
     # The tool's title by language: what the status line says while it runs ("Looking at your notes", "Mirando tus notas").
     titles: Words | None = None
     owner: Owner | None = None
+    # For a tool that comes in a bundle (a connector's): whether the person gave the bundle to an agent, by its id. The
+    # bundle is the call's scope (`mcp:<name>`), so the person can grant a whole connector as they grant a host or an app.
+    given_to: Callable[[str], bool] | None = None
+    # The service it comes from as the person names it ("Google Calendar"), for a connector's tool.
+    service: str | None = None
 
     def title_in(self, language: str | None) -> str:
         """The title in [language] (a code such as "es" or "es-ES"), or in English when the tool has none in it."""
@@ -133,6 +138,23 @@ def decide_entry(caller: Any, entry: ToolEntry, arguments: str | dict[str, Any])
             return permission
     said = entry.owner(caller, arguments) if isinstance(arguments, dict) else None
     return said if said is not None else permission
+def bundle_of(entry: ToolEntry) -> str | None:
+    """The bundle a tool comes in (`mcp:<connector>`), or None for a tool that stands alone."""
+    return entry.scope({}) if entry.given_to is not None and entry.scope is not None else None
+
+
+def with_bundles(agent: Any, tools: dict[str, ToolEntry] | None) -> Any:
+    """[agent] with the bundles the person gave it among its tools, as `mcp:<connector>`. This is the one place where a
+    connector given to an agent becomes something it has, so every call is then decided by decide_call as for any tool."""
+    given = [key for e in (tools or {}).values() if (key := bundle_of(e)) and key not in agent.tools and e.given_to(agent.id)]
+    return agent.model_copy(update={"tools": [*agent.tools, *dict.fromkeys(given)]}) if given else agent
+
+
+def available_to(agent: Any, tools: dict[str, ToolEntry] | None) -> dict[str, ToolEntry]:
+    """The tools [agent] can call, by name: the ones it lists, in its order, then those of each bundle it has (see with_bundles)."""
+    tools = tools or {}
+    own = {name: tools[name] for name in agent.tools if name in tools}
+    return own | {name: e for name, e in tools.items() if name not in own and bundle_of(e) in agent.tools}
 
 
 def for_model(entries: list[ToolEntry]) -> list[dict[str, Any]]:

@@ -58,7 +58,7 @@ class ToolMeta(Strict):
     effect: Effect
     connections: list[str] = Field(default_factory=list, description="Connections the tool reads or acts through.")
     undoable: bool = False
-    origin: str = Field(default="builtin", alias="source", description="Where the tool comes from: builtin for the ones this backend ships, network for a host an app reaches. Tools from a connector would join the same registry under the same grants.")
+    origin: str = Field(default="builtin", alias="source", description="Where the tool comes from: builtin for the ones this backend ships, network for a host an app reaches. mcp:<name> for a connector's, which joins the same registry under the same grants.")
 
 
 class Autonomy(Strict):

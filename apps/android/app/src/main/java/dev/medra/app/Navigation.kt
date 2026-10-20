@@ -577,14 +577,16 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                   },
                 )
               }
-              entry<Agents> { AgentsScreen(onTalk = { backStack.add(Chat(agent = it)) }, onRoutines = { backStack.add(Routines(it)) }, onMemory = { backStack.add(Memory(it)) }, modifier = Modifier.safeDrawingPadding()) }
+              entry<Agents> { AgentsScreen(onTalk = { backStack.add(Chat(agent = it)) }, onRoutines = { backStack.add(Routines(it)) }, onMemory = { backStack.add(Memory(it)) }, onConnections = { backStack.add(Connections(it)) }, modifier = Modifier.safeDrawingPadding()) }
               entry<Memory> { key -> MemoryScreen(key.agent, onBack = { backStack.pop() }, onOpen = { backStack.add(MemoryNotePage(it)) }, modifier = Modifier.safeDrawingPadding()) }
               entry<MemoryNotePage> { key -> MemoryNoteScreen(key.name, key.line, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
+              entry<Connections> { key -> dev.medra.app.ui.agents.ConnectionsScreen(key.agent, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Routines> { key -> RoutinesScreen(key.agent, onBack = { backStack.pop() }, onLog = { backStack.add(WakeLog(key.agent)) }, modifier = Modifier.safeDrawingPadding()) }
               entry<WakeLog> { key -> WakeLogScreen(key.agent, onBack = { backStack.pop() }, onOpen = { backStack.add(Chat(it.conversation, agent = it.agent)) }, modifier = Modifier.safeDrawingPadding()) }
               entry<MedraSettings> {
                 MedraSettingsScreen(
                   onBack = { backStack.pop() }, onServer = { backStack.add(Connect()) }, onScenarios = { backStack.add(Scenarios) },
+                  onConnections = { backStack.add(Connections()) },
                   onMemory = { backStack.add(Memory()) },
                   onModels = { backStack.add(Models) },
                   onProfile = { backStack.add(Profile) },

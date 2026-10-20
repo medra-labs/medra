@@ -258,6 +258,35 @@ notifications"). The code is in `src/medra/notify` and `src/medra/tools/notify.p
 | `GET /notifications/push` | Whether a push server is set up and this phone gave it an address. |
 | `POST /notifications/push`, `DELETE /notifications/push` | This phone's UnifiedPush address, or none. |
 
+## Connectors
+
+A connector is an outside service whose tools come over MCP (docs/DECISIONS.md, "Tools, connectors and skills are
+separate"). The code is in `src/medra/connectors.py` and `src/medra/connectors_api.py`; setup is in
+`docs/SELF-HOSTING.md`, "Connectors".
+
+- **Data.** `Settings.connectors` holds each one: `name`, `title`, `kind`, `transport` (`stdio` with `command`, `args`,
+  `env`, or `http` with `url`, `headers`), `enabled`, `agents`, `effects` and `call_timeout_seconds`. A `${NAME}` in
+  `env` or `headers` is a secret read from the environment or `.env` when it starts; it is scrubbed from every error. The
+  phone's changes are kept in `connectors_dir/choices.json`.
+- **Life.** Each one runs in its own task with the official MCP SDK (`mcp` 2.3): it connects within
+  `connector_start_timeout_seconds`, lists its tools, and reads them again every `connector_ping_seconds`. A failure is
+  kept with its reason and tried again after `connector_retry_seconds`, doubling up to `connector_retry_max_seconds`. It
+  never stops the server.
+- **Tools.** Each tool joins the registry as `<connector>__<tool>`, with `source: mcp:<connector>`. Its effect is `read`
+  only when the server says `readOnlyHint` or `effects` says so; otherwise `write`. Its scope is `mcp:<connector>`, so a
+  grant may name the whole connector. `with_bundles` (`tools/registry.py`) adds `mcp:<connector>` to an agent's tools when
+  the person gave it the connector, once per turn, and `decide_call` decides every call as for any tool. The question
+  card's title is `connector_question` ("Google Calendar: Create event"); a tool with no title says `connector_titles`
+  on the status line ("Usando Google Calendar"). A timeout, an error from the server or a lost connection is told to the
+  model in words (`prompts.connector_*`); a lost connection also starts the connector again.
+- **Prompt.** An agent that has a connector's tools is told the names of the services in one line (`prompts.connectors`).
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /connectors` | Each connector: `name, title, kind, transport, enabled, state` (`off`, `connecting`, `connected`, `failed`), `error, since, agents, tools [{name, title, effect}], secrets [{name, set}]`. Never a secret, a command or an address. |
+| `POST /connectors/{name}` | `{"enabled": bool, "agents": [...]}`, either or both; answers with the connector as it is after the change. |
+| `POST /connectors/{name}/reconnect` | Starts it again now. |
+
 ## Apps and widgets
 
 An app is a small screen made from a template, with its data in its own store on the server. An agent makes it when the person asks ("hazme una app para...") or offers it when it sees a habit. A widget is a smaller screen of the same app. Nothing is made from nothing: the model picks a template and names its params, and the screen is the template's own program.

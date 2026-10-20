@@ -18,6 +18,8 @@ from medra.apps.migrate import migrate_all
 from medra.apps.live import LiveApps, run_live_schedule
 from medra.apps.template import AppError as AppsError
 from medra.check import library_check
+from medra.connectors import Connectors
+from medra.connectors_api import add_connector_routes
 from medra.harness.agents import AgentBook, AgentError, load_templates
 from medra.harness.approvals import Approvals
 from medra.harness.manifest import NETWORK, AgentState, Permission, decide, decide_call, effect_of, network_tool
@@ -200,6 +202,8 @@ def create_app(
     if tools is None:
         tools = build_tools(settings, apps, signals, provider_of=provider_of, notices=notices, pusher=pusher, conversation_exists=conversation_exists, memory=memory)
     book = AgentBook(settings, tools=tools)
+    # Outside services that bring tools over MCP: they join the same registry once they connect (medra/connectors.py).
+    connectors = Connectors(settings, tools)
     # Which model each role uses: the person's choice, or the role's default (roles.py). A turn gets a route of models.
     roles = ModelRoles(settings, book.get, lambda: [a for a in book.templates if book.get(a) is not None])
     finder = finder or (ImageFinder(settings) if settings.image_find_enabled else None)
@@ -289,17 +293,20 @@ def create_app(
             tasks.append(asyncio.create_task(waker.run()))
         # Conversations from before titles existed are named once, in the background, so startup never waits for the titler.
         tasks.append(asyncio.create_task(titles.backfill()))
+        await connectors.start()
         try:
             yield
         finally:
             for task in tasks:
                 task.cancel()
+            await connectors.stop()
 
     app = FastAPI(title="Medra", lifespan=lifespan)
     app.state.runs = runs
     app.state.titles = titles
     app.state.notices = notices
     app.state.pusher = pusher
+    app.state.connectors = connectors
 
     async def authorize(request: Request) -> None:
         """A paired device's token, or the admin token, lets a request in. Only a development server is open."""
@@ -332,6 +339,7 @@ def create_app(
 
     add_wake_routes(app, waker, routines, book, authorize)
     add_notify_routes(app, notices, book, routines, waker, authorize)
+    add_connector_routes(app, connectors, book, authorize)
     add_memory_routes(app, memory, book, settings, signals, authorize)
 
     @app.get("/health")

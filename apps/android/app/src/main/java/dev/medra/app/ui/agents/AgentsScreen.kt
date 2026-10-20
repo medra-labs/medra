@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 
 /** What is running for you, then what could be. A card opens in place with its terms and what can be done to it. */
 @Composable
-fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier, onRoutines: (String) -> Unit = {}, onMemory: (String) -> Unit = {}) {
+fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier, onRoutines: (String) -> Unit = {}, onMemory: (String) -> Unit = {}, onConnections: (String) -> Unit = {}) {
   val viewModel: AgentsViewModel = viewModel { AgentsViewModel() }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val scroll = rememberScrollState()
@@ -115,6 +115,7 @@ fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier, onRout
             onTalk = { onTalk(agent.id) },
             onRoutines = { onRoutines(agent.id) },
             onMemory = { onMemory(agent.id) },
+            onConnections = { onConnections(agent.id) },
             onMute = { viewModel.mute(agent.id, !agent.muted) },
             onPause = { viewModel.pause(agent.id).await() },
             onResume = { viewModel.resume(agent.id).await() },
@@ -229,17 +230,17 @@ private fun Facts(facts: List<Fact>, agent: Agent? = null) {
   }
 }
 
-/** A quiet link on an agent's card to the notes it used: "What it knows". */
+/** A quiet link on an agent's card to a page of its own: the notes it used ("What it knows"), or its connections. */
 @Composable
-private fun KnowsLink(onClick: () -> Unit) {
+private fun CardLink(icon: String, label: String, onClick: () -> Unit) {
   val colors = MaterialTheme.colorScheme
   Row(
     Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(12.dp)).pressTone(RoundedCornerShape(12.dp), role = Role.Button, onClick = onClick).padding(horizontal = 6.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(6.dp),
   ) {
-    lucide("notebook-text")?.let { Icon(it, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }
-    Text(stringResource(R.string.memory_open_agent), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    lucide(icon)?.let { Icon(it, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }
+    Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
     lucide("chevron-right")?.let { Icon(it, null, Modifier.size(14.dp), tint = colors.outline) }
   }
 }
@@ -277,6 +278,7 @@ private fun AgentCard(
   onTalk: () -> Unit,
   onRoutines: () -> Unit,
   onMemory: () -> Unit,
+  onConnections: () -> Unit,
   onMute: () -> Unit,
   onPause: suspend () -> Boolean,
   onResume: suspend () -> Boolean,
@@ -314,8 +316,11 @@ private fun AgentCard(
         if (opens) CardIcon("sliders", stringResource(R.string.agent_terms), onToggle)
       }
       agent.said?.let { Text("“$it”", style = MaterialTheme.typography.bodyMedium) }
-      // What it knows about the person: the notes it read or wrote, opened and changed on their own page.
-      KnowsLink(onMemory)
+      // What it knows about the person (the notes it read or wrote), and the outside services whose tools it may use.
+      FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        CardLink("notebook-text", stringResource(R.string.memory_open_agent), onMemory)
+        CardLink("plug", stringResource(R.string.connections), onConnections)
+      }
       if (!open) Facts(termFacts(agent), agent)
     }
     // The size is the card's to animate, so the controls only fade: after the card on opening, before it on closing.
