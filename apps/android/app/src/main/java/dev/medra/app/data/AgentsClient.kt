@@ -34,9 +34,25 @@ data class Agent(
   val offer: Offer? = null,
   /** The person muted its notifications: what it sends is held on the server and logged. */
   val muted: Boolean = false,
-  /** The ids of the person's apps it reaches, or null for all of them (services/src/medra/apps/reach.py). */
-  val apps: List<String>? = null,
+  /** Its level in each of the person's apps (services/src/medra/apps/reach.py). Null for an agent that is not the person's. */
+  val access: AppAccess? = null,
 )
+
+/** What an agent may do in one app without asking: nothing (it does not see the app), read, or read and change. */
+enum class AppLevel(val wire: String) {
+  None("none"),
+  Read("read"),
+  Change("change");
+
+  companion object {
+    fun of(wire: String?): AppLevel? = entries.firstOrNull { it.wire == wire }
+  }
+}
+
+/** An agent's level in each app: the ones the person set, and [others] for every other app, apps made later included. */
+data class AppAccess(val levels: Map<String, AppLevel> = emptyMap(), val others: AppLevel = AppLevel.None) {
+  fun level(app: String): AppLevel = levels[app] ?: others
+}
 
 /** What an agent reads, where it runs and what it keeps, as its tools say (never more). */
 data class Offer(val reads: List<String> = emptyList(), val writes: List<String> = emptyList(), val runs: List<String> = emptyList(), val keeps: String = "stays")
@@ -52,16 +68,17 @@ class AgentsClient(private val connection: Connection = Connection.shared()) {
   /** One agent, for the header of its conversation. Null when it is not the person's any more or the assistant cannot be reached. */
   suspend fun get(id: String): Agent? = call("GET", "/agents/$id?lang=${language()}")?.takeIf { it.first == 200 }?.let { runCatching { agent(it.second) }.getOrNull() }
 
-  /** Hires [template] with the server's default term, or for [days] when given. */
-  suspend fun hire(template: String, days: Int? = null): Outcome =
-    outcome(call("POST", "/agents/hire", JsonObject(buildMap { put("template", JsonPrimitive(template)); days?.let { put("days", JsonPrimitive(it)) } }).toString()))
+  /** Hires [template] with the server's default term, or for [days] when given, with its level in each app in [apps]. */
+  suspend fun hire(template: String, days: Int? = null, apps: Map<String, AppLevel> = emptyMap()): Outcome =
+    outcome(call("POST", "/agents/hire", hireBody(template, days, apps)))
 
   /** Changes the term and the autonomy in place. [days] counts from today and null means no end; [changeTerm] false leaves the term alone. */
   suspend fun terms(id: String, autonomy: String? = null, days: Int? = null, changeTerm: Boolean = false): Outcome =
     outcome(call("POST", "/agents/$id/terms", termsBody(autonomy, days, changeTerm)))
 
-  /** Which apps the agent reaches: the ones in [apps], or all of them when null. */
-  suspend fun setApps(id: String, apps: List<String>?): Outcome = outcome(call("POST", "/agents/$id/apps", appsBody(apps)))
+  /** Sets the agent's level in one app. The levels as the server read them back, or null when it was not done. */
+  suspend fun setLevel(id: String, app: String, level: AppLevel): AppAccess? =
+    call("POST", "/agents/$id/apps", levelBody(app, level))?.takeIf { it.first == 200 }?.let { runCatching { access(Json.parseToJsonElement(it.second).jsonObject["access"]) }.getOrNull() }
 
   suspend fun pause(id: String): Outcome = outcome(call("POST", "/agents/$id/pause", "{}"))
 
@@ -93,8 +110,23 @@ class AgentsClient(private val connection: Connection = Connection.shared()) {
         },
       ).toString()
 
-    fun appsBody(apps: List<String>?): String =
-      JsonObject(mapOf("apps" to (apps?.let { list -> kotlinx.serialization.json.JsonArray(list.map { JsonPrimitive(it) }) } ?: JsonNull))).toString()
+    fun levelBody(app: String, level: AppLevel): String = JsonObject(mapOf("app" to JsonPrimitive(app), "level" to JsonPrimitive(level.wire))).toString()
+
+    fun hireBody(template: String, days: Int?, apps: Map<String, AppLevel>): String =
+      JsonObject(
+        buildMap {
+          put("template", JsonPrimitive(template))
+          days?.let { put("days", JsonPrimitive(it)) }
+          if (apps.isNotEmpty()) put("apps", JsonObject(apps.mapValues { JsonPrimitive(it.value.wire) }))
+        },
+      ).toString()
+
+    /** `{levels: {app: level}, others}` as the server sends it; null for an agent that is not the person's. */
+    fun access(element: kotlinx.serialization.json.JsonElement?): AppAccess? {
+      val o = element as? JsonObject ?: return null
+      val levels = (o["levels"] as? JsonObject).orEmpty().mapNotNull { (app, level) -> AppLevel.of((level as? JsonPrimitive)?.contentOrNull)?.let { app to it } }.toMap()
+      return AppAccess(levels, AppLevel.of(o["others"]?.jsonPrimitive?.contentOrNull) ?: AppLevel.None)
+    }
 
     fun agents(text: String): List<Agent> = Json.parseToJsonElement(text).jsonArray.map { agent(it.jsonObject) }
 
@@ -117,7 +149,7 @@ class AgentsClient(private val connection: Connection = Connection.shared()) {
         defaultDays = o["default_days"]?.jsonPrimitive?.intOrNull,
         offer = (o["offer"] as? JsonObject)?.let { offer(it) },
         muted = o["muted"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false,
-        apps = (o["apps"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull },
+        access = access(o["access"]),
       )
 
     private fun offer(o: JsonObject): Offer {

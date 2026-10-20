@@ -58,9 +58,11 @@ class StepsTest {
   }
 
   @Test
-  fun detailsKeepTheirKeysAndJoinContinuationLines() {
-    val details = detailsOf("file_name: plan.md\nbody: first line\nsecond line\nempty: ")
-    assertEquals(listOf(Detail("file name", "plan.md"), Detail("body", "first line\nsecond line")), details)
+  fun detailsKeepTheirNamesAndAPlainLineIsADetailOfItsOwn() {
+    // The server words a card's detail as plain lines (services/src/medra/harness/loop.py question_for): a named one
+    // ("Plantilla: Agua") shows its name above its value, and any other line is shown as it is.
+    val details = detailsOf("Plantilla: Agua\nUna pantalla hecha para ti\nMeta al día: — → 10 vasos\nempty: ")
+    assertEquals(listOf(Detail("Plantilla", "Agua"), Detail("", "Una pantalla hecha para ti"), Detail("", "Meta al día: — → 10 vasos")), details)
   }
 
   @Test

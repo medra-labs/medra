@@ -337,18 +337,6 @@ class AppViewModel(
     }
   }
 
-  /**
-   * Whether an agent that reaches this app changes its data freely (allow) or asks first (ask). The panel shows the
-   * answer the server read back, and says so when it could not be saved.
-   */
-  fun setAccess(permission: String) {
-    viewModelScope.launch {
-      val detail = source.access(id, permission)
-      if (detail != null) show(detail, fresh = false)
-      _state.update { it.copy(notice = if (detail != null) AppNotice(env.text(R.string.app_access_saved)) else AppNotice(env.text(R.string.app_unreachable), error = true)) }
-    }
-  }
-
   companion object {
     /** The page of the app [id] on the phone, talking to the person's server. [task] is the page's own task. */
     fun create(context: Context, id: String, settings: AppsSettings, task: Int? = null): AppViewModel =

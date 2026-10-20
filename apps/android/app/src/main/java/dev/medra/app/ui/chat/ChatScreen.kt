@@ -160,6 +160,7 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
             onSay = { if (viewModel.interact(i, it)) follow.on = true },
             onTap = { viewModel.tap(i, it) },
             onAnswer = { viewModel.answer(i, it) },
+            onAlways = { viewModel.answer(i, allow = true, always = true) },
             onCard = { id, answer -> viewModel.answerCard(i, id, answer) },
             onOffer = { id, make -> viewModel.decideOffer(i, id, make) },
             onRetry = viewModel::retry,
@@ -194,6 +195,8 @@ internal fun TurnView(
   onTap: (String) -> Unit,
   onAnswer: (Boolean) -> Unit,
   onOffer: (String, Boolean) -> Unit,
+  /** The person kept the yes for what the asked call reaches ("Siempre en Agua"). */
+  onAlways: () -> Unit = {},
   onRetry: () -> Unit,
   /** A tap that may answer back, run as a choice of its label in its group (ui/render/Choices.kt). */
   onPress: (group: String, label: String, act: () -> Unit) -> Unit = { _, _, act -> act() },
@@ -229,7 +232,7 @@ internal fun TurnView(
     val choices = remember(turn.chosen, onPress) { Choices(turn.chosen, onPress) }
     turn.screen.piece?.let { piece -> ProvideLive(turn.screen.live) { ProvideSay(onSay) { ProvideTap(onTap) { ProvideChoices(choices) { ScreenIn(piece, arriving, stagger) } } } } }
     if (turn.after.isNotEmpty()) SelectionContainer { WordsIn(turn.after, MaterialTheme.typography.bodyLarge, animate = arriving) }
-    if (turn.asking != null || turn.answered != null) Proposal(turn.asking, turn.answered, progress.proposalRunning, onAnswer = onAnswer)
+    if (turn.asking != null || turn.answered != null) Proposal(turn.asking, turn.answered, progress.proposalRunning, onAnswer = onAnswer, onAlways = onAlways)
     turn.offers.forEach { offer -> OfferCard(offer, { onOffer(offer.id, it) }) }
     turn.apps.forEach { made -> AppCard(made.app, appCardLine(made)) }
     turn.cards.forEach { card -> ChatCardView(card) }

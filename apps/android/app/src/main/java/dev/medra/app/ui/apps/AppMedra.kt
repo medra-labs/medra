@@ -141,6 +141,7 @@ fun AppMedraSheet(
             onSay = { if (chat.interact(i, it)) follow.on = true },
             onTap = { chat.tap(i, it) },
             onAnswer = { chat.answer(i, it) },
+            onAlways = { chat.answer(i, allow = true, always = true) },
             onCard = { id, answer -> chat.answerCard(i, id, answer) },
             onOffer = { id, make -> chat.decideOffer(i, id, make) },
             onRetry = chat::retry,
@@ -155,44 +156,5 @@ fun AppMedraSheet(
       onSend = { line -> if (turns.lastOrNull()?.working == true) chat.steer(line) { toasts?.show(context.getString(R.string.steer_failed)) } else chat.send(line) },
       onStop = chat::stop,
     )
-  }
-}
-
-/** One of the answers for agents' changes to an app's data, with what it means. */
-data class AccessChoice(val permission: String, val label: Int, val means: Int)
-
-/** The two answers, in the order the panel lists them. Which agents reach the app at all is set per agent. */
-val ACCESS_CHOICES = listOf(
-  AccessChoice("ask", R.string.app_access_ask, R.string.app_access_ask_means),
-  AccessChoice("allow", R.string.app_access_allow, R.string.app_access_allow_means),
-)
-
-/**
- * What an agent that reaches this app may do with its data, opened from the app's "…" menu: change it freely, or ask
- * before each change (reading is free either way). The chosen one is in the chosen tone; under them, a line says where
- * the agents that reach the app are chosen.
- */
-@Composable
-fun AgentAccessPanel(access: String, onAccess: (String) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
-  val colors = MaterialTheme.colorScheme
-  BottomPanel(modifier) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-      Text(stringResource(R.string.app_access_title), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-      RoundIcon("x", stringResource(R.string.close), onClose)
-    }
-    Column(Modifier.fillMaxWidth().background(colors.onSurface.copy(alpha = 0.06f), RoundedCornerShape(16.dp)).padding(4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-      for (choice in ACCESS_CHOICES) {
-        val chosen = choice.permission == access
-        val shape = RoundedCornerShape(12.dp)
-        Column(
-          Modifier.fillMaxWidth().background(if (chosen) colors.onSurface.copy(alpha = 0.12f) else Color.Transparent, shape)
-            .pressTone(shape) { onAccess(choice.permission) }.semantics { selected = chosen; role = Role.RadioButton }.padding(horizontal = 12.dp, vertical = 10.dp),
-        ) {
-          Text(stringResource(choice.label), style = MaterialTheme.typography.bodyLarge)
-          Text(stringResource(choice.means), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-        }
-      }
-    }
-    Text(stringResource(R.string.app_access_who), Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
   }
 }

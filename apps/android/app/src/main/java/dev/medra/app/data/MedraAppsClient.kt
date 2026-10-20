@@ -75,9 +75,6 @@ data class MedraAppDetail(
   /** The app as the backend sent it, for what a free-form part reads (its params, data, words, reminder and grants). */
   val raw: JsonObject = JsonObject(emptyMap()),
 ) {
-  /** Whether an agent that reaches this app changes its data freely (`allow`) or asks before each change (`ask`). */
-  val dataChanges: String get() = (raw["data_changes"] as? JsonPrimitive)?.contentOrNull?.takeIf { it == "allow" } ?: "ask"
-
   /** The latest conversation with Medra opened from inside the app, taken up again when the face is tapped. */
   val conversation: String? get() = (raw["conversation"] as? JsonPrimitive)?.contentOrNull
 
@@ -136,8 +133,6 @@ interface AppPageSource {
   suspend fun grant(id: String, tool: String, permission: String?): MedraAppDetail?
   suspend fun setPaused(id: String, paused: Boolean): Boolean
   suspend fun delete(id: String): Boolean
-  /** Whether agents that reach the app change its data freely or ask: allow or ask. The app as it is after, or null when it was not saved. */
-  suspend fun access(id: String, permission: String): MedraAppDetail? = null
 }
 
 /** What came of asking a live app for a new screen now. */
@@ -235,12 +230,6 @@ class MedraAppsClient(
     call("POST", "/apps/$id/state", JsonObject(buildMap { paused?.let { put("paused", JsonPrimitive(it)) }; widget?.let { put("widget", JsonPrimitive(it)) } }).toString())?.first in 200..299
 
   override suspend fun setPaused(id: String, paused: Boolean): Boolean = state(id, paused = paused)
-
-  override suspend fun access(id: String, permission: String): MedraAppDetail? =
-    call("POST", "/apps/$id/access", JsonObject(mapOf("permission" to JsonPrimitive(permission))).toString())
-      ?.takeIf { it.first in 200..299 }?.let { runCatching { detail(it.second) }.getOrNull() }
-      // The server reads the app back; the phone checks the answer is the one it sent before it says it is done.
-      ?.takeIf { it.dataChanges == permission }
 
   /** Deletes the app and its data (the server keeps a copy aside). Notes stay. */
   override suspend fun delete(id: String): Boolean = call("DELETE", "/apps/$id")?.first.let { it != null && it in 200..299 }

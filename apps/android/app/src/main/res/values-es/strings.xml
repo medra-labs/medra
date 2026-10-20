@@ -216,16 +216,19 @@
     <string name="app_medra_title">%1$s · %2$s</string>
     <string name="app_medra_new">Conversación nueva</string>
     <string name="app_medra_hint">Pregunta por %1$s, apunta algo o pide un cambio.</string>
-    <string name="app_access_menu">Cambios de los agentes</string>
-    <string name="app_access_title">Cuando un agente cambia los datos de esta app</string>
-    <string name="app_access_ask">Preguntarme antes</string>
-    <string name="app_access_ask_means">La leen sin más y te preguntan antes de cada registro o cambio.</string>
-    <string name="app_access_allow">Adelante</string>
-    <string name="app_access_allow_means">Apuntan y deshacen sin preguntarte.</string>
-    <string name="app_access_who">Qué agentes llegan a esta app se elige en la ficha de cada agente, en Apps.</string>
-    <string name="agent_apps_label">Apps</string>
-    <string name="agent_apps_all">Todas</string>
-    <string name="agent_apps_chosen">Solo estas</string>
+    <string name="agent_access_label">Acceso a apps</string>
     <string name="agent_apps_none">Aún no tienes apps.</string>
-    <string name="app_access_saved">Guardado</string>
+    <string name="agent_level_none">Nada</string>
+    <string name="agent_level_read">Leer</string>
+    <string name="agent_level_change">Leer y cambiar</string>
+    <string name="agent_level_saving">Guardando</string>
+    <string name="agent_level_failed">No se guardó. Prueba otra vez.</string>
+    <string name="agent_access_given_none">Ninguna aún</string>
+    <plurals name="agent_access_given">
+        <item quantity="one">%d app</item>
+        <item quantity="many">%d apps</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
+    <string name="ask_once">Solo esta vez</string>
+    <string name="ask_no">No</string>
 </resources>

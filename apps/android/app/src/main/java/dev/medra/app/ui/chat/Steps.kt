@@ -104,7 +104,7 @@ internal fun stepsSettled(steps: List<ChatStep>, failed: Boolean = false): List<
 internal fun finishedSteps(steps: List<ChatStep>): List<ChatStep> = steps.filter { it.state != StepState.Working }
 
 /** A question the assistant asked, once the person has answered it. It stays in the thread as a quiet line. */
-data class Answered(val title: String, val allowed: Boolean)
+data class Answered(val title: String, val allowed: Boolean, val kept: String? = null)
 
 /** One detail of a proposal: what it is called and the value it would run with. */
 data class Detail(val key: String, val value: String)
@@ -120,7 +120,8 @@ internal fun detailsOf(detail: String): List<Detail> {
   for (line in detail.lineSequence()) {
     val match = keyLine.matchEntire(line)
     if (match != null) out += Detail(match.groupValues[1].replace('_', ' ').replace('-', ' '), match.groupValues[2])
-    else if (line.isNotBlank() && out.isNotEmpty()) out[out.lastIndex] = out.last().let { it.copy(value = (it.value + "\n" + line).trim()) }
+    // A plain line is a detail of its own with no name (the text of a note, the address a call opens).
+    else if (line.isNotBlank()) out += Detail("", line.trim())
   }
   return out.filter { it.value.isNotBlank() }
 }

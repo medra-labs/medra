@@ -57,7 +57,7 @@ internal fun turnAfter(turn: ChatTurn, event: AssistantEvent): ChatTurn = when (
   is AssistantEvent.Failed -> turn.settled(failed = true).copy(failure = event.message, retry = true)
   is AssistantEvent.Unavailable -> turn.settled(failed = true)
   is AssistantEvent.Answered -> when {
-    turn.asking?.id == event.id -> turn.answeredWith(event.allow)
+    turn.asking?.id == event.id -> turn.answeredWith(event.allow, event.always)
     turn.exchanges.any { it.id == event.id } -> turn.copy(exchanges = exchangesFromServer(turn.exchanges, event), status = null)
     else -> turn
   }
@@ -95,9 +95,9 @@ internal fun ChatLog.after(seq: Long, event: AssistantEvent): ChatLog {
 }
 
 /** The turn once the person answered its question. Nothing runs until the backend says so with a status. */
-internal fun ChatTurn.answeredWith(allow: Boolean): ChatTurn {
+internal fun ChatTurn.answeredWith(allow: Boolean, always: Boolean = false): ChatTurn {
   val ask = asking ?: return this
-  return copy(asking = null, answered = Answered(ask.title, allow), status = null)
+  return copy(asking = null, answered = Answered(ask.title, allow, ask.always?.takeIf { allow && always }), status = null)
 }
 
 /**

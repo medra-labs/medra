@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.medra.app.data.Agent
 import dev.medra.app.data.AgentsClient
+import dev.medra.app.data.AppLevel
 import dev.medra.app.data.Outcome
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -98,8 +99,16 @@ class AgentsViewModel(
   /** Changes the term (days from today, null for no end) or the autonomy of a hire where it is, and keeps its card open. */
   fun terms(id: String, autonomy: String? = null, days: Int? = null, changeTerm: Boolean = false): Deferred<Boolean> = change(id) { client.terms(id, autonomy, days, changeTerm) }
 
-  /** Which apps the agent reaches (null for all); the card shows what the server keeps, read again after the change. */
-  fun setApps(id: String, apps: List<String>?): Deferred<Boolean> = change(id) { client.setApps(id, apps) }
+  /**
+   * Sets the agent's level in one app. The card takes the levels the server read back, so it shows what will be used;
+   * nothing changes on the card when it was not kept.
+   */
+  fun setLevel(id: String, app: String, level: AppLevel): Deferred<Boolean> =
+    viewModelScope.async {
+      val kept = client.setLevel(id, app, level)
+      if (kept != null) _state.update { s -> s.copy(agents = s.agents?.map { if (it.id == id) it.copy(access = kept) else it }) }
+      kept != null && kept.level(app) == level
+    }
 
   /** Opens the row in place, or closes it when it is the open one. Only one is open at a time. */
   fun toggle(id: String) = _state.update { it.copy(open = if (it.open == id) null else id, failed = false) }
@@ -108,7 +117,7 @@ class AgentsViewModel(
    * The changes below say whether they worked, for a button that shows how it went. They run on the model's own scope, so
    * leaving the screen does not cut a change off half way.
    */
-  fun hire(template: String): Deferred<Boolean> = change(null) { client.hire(template) }
+  fun hire(template: String, apps: Map<String, AppLevel> = emptyMap()): Deferred<Boolean> = change(null) { client.hire(template, apps = apps) }
 
   fun pause(id: String): Deferred<Boolean> = change(id) { client.pause(id) }
 

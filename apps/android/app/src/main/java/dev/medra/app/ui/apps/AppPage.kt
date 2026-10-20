@@ -198,8 +198,6 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
               if (app.paused) MenuItem(stringResource(R.string.resume), "play") { viewModel.setPaused(false) }
               else MenuItem(stringResource(R.string.pause), "pause") { viewModel.setPaused(true) },
               // What the person allowed this app's parts (a host, a tool) can be taken back in one tap; each asks again.
-              // Whether an agent that reaches this app changes its data freely or asks first.
-              MenuItem(stringResource(R.string.app_access_menu), "shield") { panel = "access" },
               if (grantsOf(detail?.raw ?: kotlinx.serialization.json.JsonObject(emptyMap())).isNotEmpty()) MenuItem(stringResource(R.string.app_forget_answers), "lock") { viewModel.forgetAnswers() } else null,
             ),
           ) { lucide("ellipsis")?.let { Icon(it, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
@@ -274,9 +272,6 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
             changed = viewModel::agentChanged,
           )
         }
-      }
-      AnimatedVisibility(panel == "access", enter = disclosureIn(), exit = disclosureOut()) {
-        AgentAccessPanel(detail.dataChanges, onAccess = viewModel::setAccess, onClose = { panel = null })
       }
     }
   }

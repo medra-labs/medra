@@ -585,11 +585,11 @@ class ChatViewModel(
     return true
   }
 
-  /** The person answered a question the assistant is waiting on. */
-  fun answer(index: Int, allow: Boolean) {
+  /** The person answered a question the assistant is waiting on; [always] keeps the yes for what the call reaches. */
+  fun answer(index: Int, allow: Boolean, always: Boolean = false) {
     val ask = _turns.value.getOrNull(index)?.asking ?: return
-    change(index) { it.answeredWith(allow) }
-    viewModelScope.launch { client.answer(ask.id, allow) }
+    change(index) { it.answeredWith(allow, always) }
+    viewModelScope.launch { client.answer(ask.id, allow, always) }
   }
 
   /** The person answered a card ([Exchange]): it shows the answer at once, and the server's own answered event confirms it. */

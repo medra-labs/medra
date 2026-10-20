@@ -30,7 +30,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
 import dev.medra.app.data.Agent
+import dev.medra.app.data.AppAccess
+import dev.medra.app.data.AppLevel
 import dev.medra.app.data.MedraApp
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.res.pluralStringResource
+import dev.medra.app.ui.actions.StatusText
+import dev.medra.app.ui.components.FadingText
+import dev.medra.app.ui.motion.close
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -63,9 +75,9 @@ fun AgentControls(
   onLetGo: suspend () -> Boolean,
   onTerms: (autonomy: String?, days: Int?, changeTerm: Boolean) -> Unit,
   modifier: Modifier = Modifier,
-  /** The person's apps, to choose the ones the agent reaches, and where the choice goes (null for all of them). */
+  /** The person's apps, to set the agent's level in each, and where a level goes: true once the server kept it. */
   apps: List<MedraApp> = emptyList(),
-  onApps: (List<String>?) -> Unit = {},
+  onLevel: suspend (String, AppLevel) -> Boolean = { _, _ -> false },
 ) {
   var busy by remember { mutableStateOf(false) }
   var asking by remember { mutableStateOf(false) }
@@ -85,8 +97,8 @@ fun AgentControls(
         settings.autonomyModes.map { autonomyLabel(it) to (it == agent.autonomy) },
       ) { i -> settings.autonomyModes[i].let { if (it != agent.autonomy) onTerms(it, null, false) } }
     }
-    // Which of the person's apps it reaches: all, or only the ones picked. It shows what the server keeps.
-    AppsChoice(agent.apps, apps, onApps)
+    // Its level in each of the person's apps, as the server keeps it.
+    agent.access?.let { AppAccessList(it, apps, onLevel) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       if (!agent.core) {
         if (paused) {
@@ -161,45 +173,127 @@ fun ToneChoice(label: String, options: List<Pair<String, Boolean>>, modifier: Mo
 }
 
 /**
- * Which apps an agent reaches, as the server has it ([reach], null for all): All, or Only these with the person's apps as
- * pills to pick. Going from All to Only these starts with every app picked, so nothing changes until one is taken out.
+ * "Acceso a apps": the person's apps, each with the agent's level in it ([access], as the server keeps it). A tap on an app
+ * opens its three levels in place under it (nothing, read, read and change); choosing one sends it, the row says it is
+ * saving, and the level it then shows is the one the server read back. Only one app is open at a time.
  */
 @Composable
-fun AppsChoice(reach: List<String>?, apps: List<MedraApp>, onApps: (List<String>?) -> Unit, modifier: Modifier = Modifier) {
-  val all = reach == null
-  Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    ToneChoice(
-      stringResource(R.string.agent_apps_label),
-      listOf(stringResource(R.string.agent_apps_all) to all, stringResource(R.string.agent_apps_chosen) to !all),
-    ) { i -> if (i == 0 && !all) onApps(null) else if (i == 1 && all) onApps(apps.map { it.id }) }
-    if (!all) {
-      if (apps.isEmpty()) Meta(stringResource(R.string.agent_apps_none))
-      FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (app in apps) {
-          val picked = app.id in reach.orEmpty()
-          AppPill(app, picked) { onApps(appsAfter(reach.orEmpty(), app.id, picked)) }
-        }
+fun AppAccessList(access: AppAccess, apps: List<MedraApp>, onLevel: suspend (String, AppLevel) -> Boolean, modifier: Modifier = Modifier) {
+  var open by remember { mutableStateOf<String?>(null) }
+  var saving by remember { mutableStateOf<Pair<String, AppLevel>?>(null) }
+  var failed by remember { mutableStateOf<String?>(null) }
+  val scope = rememberCoroutineScope()
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Meta(stringResource(R.string.agent_access_label), Modifier.padding(bottom = 4.dp))
+    if (apps.isEmpty()) Meta(stringResource(R.string.agent_apps_none))
+    for (app in apps) {
+      val pending = saving?.takeIf { it.first == app.id }?.second
+      AppAccessRow(
+        app,
+        level = access.level(app.id),
+        pending = pending,
+        failed = failed == app.id,
+        open = open == app.id,
+        onToggle = { open = if (open == app.id) null else app.id },
+        onChoose = { level ->
+          if (level != access.level(app.id) && saving == null) {
+            saving = app.id to level
+            failed = null
+            scope.launch {
+              val kept = onLevel(app.id, level)
+              saving = null
+              if (kept) open = null else failed = app.id
+            }
+          }
+        },
+      )
+    }
+  }
+}
+
+/** The words for a level, the same everywhere a level is shown. */
+@Composable
+fun levelLabel(level: AppLevel): String =
+  when (level) {
+    AppLevel.None -> stringResource(R.string.agent_level_none)
+    AppLevel.Read -> stringResource(R.string.agent_level_read)
+    AppLevel.Change -> stringResource(R.string.agent_level_change)
+  }
+
+/** One app in "Acceso a apps": its icon, its name and the level, which opens into the three levels to choose from. */
+@Composable
+private fun AppAccessRow(app: MedraApp, level: AppLevel, pending: AppLevel?, failed: Boolean, open: Boolean, onToggle: () -> Unit, onChoose: (AppLevel) -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  val motion = LocalMotion.current
+  Column(Modifier.fillMaxWidth().animateContentSize(if (open) motion.open() else motion.close())) {
+    Row(
+      Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).pressTone(RoundedCornerShape(12.dp), role = Role.Button, onClick = onToggle)
+        .padding(horizontal = 4.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      lucide(app.icon)?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
+      FadingText(app.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+      if (pending != null) {
+        StatusText(stringResource(R.string.agent_level_saving), working = true, style = MaterialTheme.typography.labelMedium)
+      } else {
+        Text(levelLabel(level), style = MaterialTheme.typography.labelMedium, color = if (level == AppLevel.None) colors.outline else colors.onSurfaceVariant)
+      }
+    }
+    if (failed) StatusText(stringResource(R.string.agent_level_failed), error = true, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 32.dp))
+    AnimatedVisibility(open, enter = disclosureIn(), exit = disclosureOut()) {
+      LevelChoice(pending ?: level, Modifier.padding(start = 32.dp, top = 2.dp, bottom = 8.dp), onChoose)
+    }
+  }
+}
+
+/** The three levels as pills, the chosen one in the strong tone, as [ToneChoice] draws a choice. */
+@Composable
+fun LevelChoice(level: AppLevel, modifier: Modifier = Modifier, onChoose: (AppLevel) -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    AppLevel.entries.forEach { option ->
+      val chosen = option == level
+      val fill by animateColorAsState(if (chosen) colors.primary else colors.surfaceContainer, LocalMotion.current.open(), label = "level")
+      val ink by animateColorAsState(if (chosen) colors.onPrimary else colors.onSurfaceVariant, LocalMotion.current.open(), label = "levelInk")
+      Box(
+        Modifier.height(34.dp).clip(CircleShape).background(fill).pressTone(CircleShape, role = Role.RadioButton) { onChoose(option) }.semantics { selected = chosen }.padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+      ) {
+        Text(levelLabel(option), style = MaterialTheme.typography.labelLarge, color = ink)
       }
     }
   }
 }
 
-/** The apps an agent reaches after the person taps [app]: out when it was [picked], in at the end when it was not. */
-fun appsAfter(reach: List<String>, app: String, picked: Boolean): List<String> = if (picked) reach - app else reach + app
-
-/** One app to pick, as a pill with its icon: the picked ones take the strong tone, as in [ToneChoice]. */
+/**
+ * The apps to give an agent as it is hired, folded into one quiet line ("Acceso a apps · 2 apps") that opens in place into
+ * the same list as its card. [levels] are the choices so far, every app starting at nothing, which is what a hire has
+ * until the person gives it an app.
+ */
 @Composable
-private fun AppPill(app: MedraApp, picked: Boolean, onToggle: () -> Unit) {
-  val colors = MaterialTheme.colorScheme
-  val fill by animateColorAsState(if (picked) colors.primary else colors.surfaceContainer, LocalMotion.current.open(), label = "appPick")
-  val ink by animateColorAsState(if (picked) colors.onPrimary else colors.onSurfaceVariant, LocalMotion.current.open(), label = "appPickInk")
-  Row(
-    Modifier.height(34.dp).clip(CircleShape).background(fill).pressTone(CircleShape, role = Role.Checkbox, onClick = onToggle).semantics { selected = picked }.padding(horizontal = 12.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(6.dp),
-  ) {
-    lucide(app.icon)?.let { Icon(it, null, Modifier.size(16.dp), tint = ink) }
-    Text(app.name, style = MaterialTheme.typography.labelLarge, color = ink)
+fun HireAccess(levels: Map<String, AppLevel>, apps: List<MedraApp>, onChange: (Map<String, AppLevel>) -> Unit, modifier: Modifier = Modifier) {
+  if (apps.isEmpty()) return
+  var open by remember { mutableStateOf(false) }
+  val given = apps.count { (levels[it.id] ?: AppLevel.None) != AppLevel.None }
+  val motion = LocalMotion.current
+  Column(modifier.fillMaxWidth().animateContentSize(if (open) motion.open() else motion.close())) {
+    Row(
+      Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(RoundedCornerShape(12.dp)).pressTone(RoundedCornerShape(12.dp), role = Role.Button) { open = !open }.padding(horizontal = 4.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Meta(stringResource(R.string.agent_access_label), Modifier.weight(1f))
+      Text(
+        if (given == 0) stringResource(R.string.agent_access_given_none) else pluralStringResource(R.plurals.agent_access_given, given, given),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      lucide(if (open) "chevron-up" else "chevron-down")?.let { Icon(it, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+    AnimatedVisibility(open, enter = disclosureIn(), exit = disclosureOut()) {
+      AppAccessList(AppAccess(levels), apps, onLevel = { app, level -> onChange(levels + (app to level)); true }, Modifier.padding(top = 6.dp))
+    }
   }
 }
 

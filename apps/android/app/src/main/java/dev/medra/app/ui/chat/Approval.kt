@@ -61,9 +61,12 @@ import kotlinx.coroutines.delay
  * be undone, is confirmed again in its own square (a ConfirmButton) instead of with one press. Once answered it quiets
  * into a line, shimmering while what was allowed still runs, so what was decided stays in the thread. The backend's approval
  * has no way to edit the details first, so there is no Edit.
+ *
+ * When the yes can be kept for what the call reaches (an app), there are three answers, as Claude Code asks: just this
+ * time, always there ("Siempre en Agua", the words the server sent), or no. A kept yes stays on the line once answered.
  */
 @Composable
-fun Proposal(ask: AssistantEvent.Ask?, answered: Answered?, working: Boolean, onAnswer: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+fun Proposal(ask: AssistantEvent.Ask?, answered: Answered?, working: Boolean, onAnswer: (Boolean) -> Unit, modifier: Modifier = Modifier, onAlways: () -> Unit = {}) {
   val look = actionSettings()
   val colors = MaterialTheme.colorScheme
   // The card keeps its words while it folds away.
@@ -84,15 +87,15 @@ fun Proposal(ask: AssistantEvent.Ask?, answered: Answered?, working: Boolean, on
         style = if (deciding) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
         color = if (deciding) colors.onSurface else colors.onSurfaceVariant,
       )
-      AnimatedVisibility(answered != null && !answered.allowed, enter = fadeIn(tween(look.arriveMillis, easing = ElasticEase.Soft)), exit = fadeOut(tween(look.disclosureLeaveMillis))) {
-        Text(stringResource(R.string.not_now), style = MaterialTheme.typography.labelMedium, color = colors.outline)
+      AnimatedVisibility(answered != null && (!answered.allowed || answered.kept != null), enter = fadeIn(tween(look.arriveMillis, easing = ElasticEase.Soft)), exit = fadeOut(tween(look.disclosureLeaveMillis))) {
+        Text(answered?.kept ?: stringResource(R.string.not_now), style = MaterialTheme.typography.labelMedium, color = colors.outline)
       }
     }
     AnimatedVisibility(deciding && details.isNotEmpty(), enter = disclosureIn(), exit = disclosureOut()) {
       Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         details.forEach { detail ->
           Column {
-            Text(detail.key, style = MaterialTheme.typography.labelSmall, color = colors.outline)
+            if (detail.key.isNotEmpty()) Text(detail.key, style = MaterialTheme.typography.labelSmall, color = colors.outline)
             Text(detail.value, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 4)
           }
         }
@@ -100,7 +103,12 @@ fun Proposal(ask: AssistantEvent.Ask?, answered: Answered?, working: Boolean, on
     }
     // The decision leaves as soon as it is made, and the line is what stays.
     AnimatedVisibility(deciding, enter = disclosureIn(), exit = disclosureOut()) {
-      Answers(stringResource(R.string.allow), stringResource(R.string.not_now), again, onAnswer, Modifier.padding(top = 8.dp))
+      val always = last?.always
+      if (always != null) {
+        KeptAnswers(always, again, onAnswer, onAlways, Modifier.padding(top = 8.dp))
+      } else {
+        Answers(stringResource(R.string.allow), stringResource(R.string.not_now), again, onAnswer, Modifier.padding(top = 8.dp))
+      }
     }
   }
 }
@@ -129,6 +137,27 @@ private fun Answers(yes: String, no: String, confirmTwice: Boolean, onAnswer: (B
       MedraButton({ onAnswer(true) }, label = yes, icon = "check", variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
     }
     MedraButton({ onAnswer(false) }, label = no, icon = "x", variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
+  }
+}
+
+/**
+ * The three answers of a question whose yes can be kept: just this time, always there, and no, quiet ones that wrap onto a
+ * second line when the words do not fit in one. The two yeses are confirmed twice as [Answers] does for a risky call.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun KeptAnswers(always: String, confirmTwice: Boolean, onAnswer: (Boolean) -> Unit, onAlways: () -> Unit, modifier: Modifier = Modifier) {
+  val size = actionSettings().smallSize
+  FlowRow(modifier.offset(x = (-8).dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    if (confirmTwice) {
+      val once = stringResource(R.string.ask_once)
+      ConfirmButton(label = once, confirmLabel = once, cancelLabel = stringResource(R.string.ask_no), tone = ConfirmTone.Danger, variant = ConfirmVariant.Ghost, size = size, glyph = { _, color, m -> Glyph("check", color, m, size = 18.dp) }, onConfirm = { onAnswer(true) })
+      ConfirmButton(label = always, confirmLabel = always, cancelLabel = stringResource(R.string.ask_no), tone = ConfirmTone.Danger, variant = ConfirmVariant.Ghost, size = size, glyph = { _, color, m -> Glyph("check-check", color, m, size = 18.dp) }, onConfirm = onAlways)
+    } else {
+      MedraButton({ onAnswer(true) }, label = stringResource(R.string.ask_once), icon = "check", variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
+      MedraButton(onAlways, label = always, icon = "check-check", variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
+    }
+    MedraButton({ onAnswer(false) }, label = stringResource(R.string.ask_no), icon = "x", variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
   }
 }
 

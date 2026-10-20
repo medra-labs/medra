@@ -52,6 +52,8 @@ sealed interface AssistantEvent {
     val undoable: Boolean? = null,
     /** A question with answers of its own (a question card or a plan), asked by a tool while it runs; null for a permission. */
     val card: AskCard? = null,
+    /** The words of the answer that keeps the yes for what the call reaches ("Siempre en Agua"), when it can be kept. */
+    val always: String? = null,
   ) : AssistantEvent
   /** The agent offers something at the end of its answer, just before [Done]: today an app made from a template. */
   data class Offer(val offer: AppOffer) : AssistantEvent
@@ -69,7 +71,7 @@ sealed interface AssistantEvent {
    * The person's answer to the question [id], once the server has it (or the wait ran out: a no). [answer] is the answer to
    * a card ([Ask.card]) as the server has it, read against its card by [AskCards.answer].
    */
-  data class Answered(val id: String, val allow: Boolean, val answer: JsonObject? = null) : AssistantEvent
+  data class Answered(val id: String, val allow: Boolean, val answer: JsonObject? = null, val always: Boolean = false) : AssistantEvent
   /** The turn was stopped on request. */
   data object Stopped : AssistantEvent
   /** The person made the offer [id] on the phone; [app] is what it became. Kept in the log so it is drawn again as made. */
@@ -246,13 +248,16 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
   suspend fun answer(id: String, answer: CardAnswer): Boolean =
     connection.request("POST", "/approve", JsonObject(mapOf("id" to JsonPrimitive(id), "answer" to AskCards.json(answer))).toString())?.code == 200
 
-  /** The person's answer to an [AssistantEvent.Ask]. */
-  suspend fun answer(id: String, allow: Boolean) {
+  /** The person's answer to an [AssistantEvent.Ask]; [always] keeps the yes for what the call reaches. */
+  suspend fun answer(id: String, allow: Boolean, always: Boolean = false) {
     // When it does not arrive, the turn waiting for the answer times out and counts it as a no.
-    connection.request("POST", "/approve", JsonObject(mapOf("id" to JsonPrimitive(id), "allow" to JsonPrimitive(allow))).toString())
+    connection.request("POST", "/approve", approveBody(id, allow, always))
   }
 
   companion object {
+    fun approveBody(id: String, allow: Boolean, always: Boolean): String =
+      JsonObject(buildMap { put("id", JsonPrimitive(id)); put("allow", JsonPrimitive(allow)); if (allow && always) put("always", JsonPrimitive(true)) }).toString()
+
     /** One line of a conversation's log: an event with its number. A ping, or an event this phone does not know, is null. */
     fun logged(line: String): Logged? {
       if (!line.startsWith("data: ")) return null
@@ -292,7 +297,7 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
         "nudges" -> runCatching { Json.parseToJsonElement(text).jsonObject["options"] as? JsonArray }.getOrNull()
           ?.mapNotNull { it.jsonPrimitive.contentOrNull?.takeIf(String::isNotBlank) }?.let { AssistantEvent.Nudges(it) }
         "ask" -> Json.parseToJsonElement(text).jsonObject.let {
-          AssistantEvent.Ask(it.getValue("id").jsonPrimitive.content, it["title"]?.jsonPrimitive?.contentOrNull.orEmpty(), it["detail"]?.jsonPrimitive?.contentOrNull.orEmpty(), it["effect"]?.jsonPrimitive?.contentOrNull, it["undoable"]?.jsonPrimitive?.booleanOrNull, AskCards.card(it))
+          AssistantEvent.Ask(it.getValue("id").jsonPrimitive.content, it["title"]?.jsonPrimitive?.contentOrNull.orEmpty(), it["detail"]?.jsonPrimitive?.contentOrNull.orEmpty(), it["effect"]?.jsonPrimitive?.contentOrNull, it["undoable"]?.jsonPrimitive?.booleanOrNull, AskCards.card(it), it["always"]?.jsonPrimitive?.contentOrNull?.takeIf { a -> a.isNotBlank() })
         }
         "offer" -> MedraAppsClient.offer(text)?.let { AssistantEvent.Offer(it) }
         "app" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.takeIf { it["id"] != null }?.let {
@@ -323,7 +328,7 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
           if (title.isNullOrBlank()) null else AssistantEvent.Title(title, o["by"]?.jsonPrimitive?.contentOrNull.orEmpty())
         }
         "answered" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let {
-          AssistantEvent.Answered(it["id"]?.jsonPrimitive?.contentOrNull.orEmpty(), it["allow"]?.jsonPrimitive?.booleanOrNull ?: false, it["answer"] as? JsonObject)
+          AssistantEvent.Answered(it["id"]?.jsonPrimitive?.contentOrNull.orEmpty(), it["allow"]?.jsonPrimitive?.booleanOrNull ?: false, it["answer"] as? JsonObject, it["always"]?.jsonPrimitive?.booleanOrNull ?: false)
         }
         "error" -> AssistantEvent.Failed(text)
         else -> null
