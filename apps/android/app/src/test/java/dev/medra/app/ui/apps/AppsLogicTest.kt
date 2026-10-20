@@ -15,6 +15,20 @@ class AppsLogicTest {
   private fun app(id: String, template: String = "tracker", paused: Boolean = false) = MedraApp(id, id.replaceFirstChar { it.uppercase() }, "notebook-text", template, template, paused = paused)
 
   @Test
+  fun `an app's kind is said only when it adds something, in every place that says it`() {
+    // Every place under an app's name (list row, the app's bar, app card, chat card) goes through kindLabel.
+    val cases = listOf(
+      MedraApp("agua", "Agua", "droplet", "hydration", "Agua") to null,
+      MedraApp("agua", " agua ", "droplet", "hydration", "Agua") to null,
+      MedraApp("x", "Mi app", "sparkles", "live", "") to null,
+      MedraApp("x", "Mi app", "sparkles", "live", "   ") to null,
+      MedraApp("meditar", "Meditar", "repeat", "habit", "Hábito") to "Hábito",
+      MedraApp("t", "Tiempo en Vigo", "sun", "weather", " Tiempo ") to "Tiempo",
+    )
+    for ((app, said) in cases) assertEquals(app.toString(), said, kindLabel(app))
+  }
+
+  @Test
   fun `each template's line is made of its own figures`() {
     assertEquals("1.5 L / 2 L", summaryLine("tracker", summary("""{"ring_sub": "1.5 L / 2 L", "avg_text": "1 L"}""")))
     assertEquals("2 / 3 · 4 days", summaryLine("counter", summary("""{"today_text": "2 / 3", "streak_text": "4 days"}""")))

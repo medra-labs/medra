@@ -28,6 +28,7 @@ import dev.medra.app.data.MedraApp
 import dev.medra.app.ui.apps.LocalOpenApp
 import dev.medra.app.ui.apps.MiniAppIcon
 import dev.medra.app.ui.apps.appOriginKey
+import dev.medra.app.ui.apps.kindLabel
 import dev.medra.app.ui.motion.opensFrom
 import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.ui.render.lucide
@@ -90,5 +91,5 @@ fun ShortcutCard(piece: Piece.Shortcut, modifier: Modifier = Modifier) {
     Text(piece.app, modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
     return
   }
-  AppCard(app, piece.text?.takeIf { it.isNotBlank() } ?: app.templateName, modifier)
+  AppCard(app, piece.text?.takeIf { it.isNotBlank() } ?: kindLabel(app).orEmpty(), modifier)
 }

@@ -57,6 +57,7 @@ import dev.medra.app.data.AssistantEvent
 import dev.medra.app.ui.components.Aurora
 import androidx.compose.runtime.CompositionLocalProvider
 import dev.medra.app.ui.components.AppCard
+import dev.medra.app.ui.apps.kindLabel
 import dev.medra.app.ui.components.LocalMedraApps
 import dev.medra.app.ui.components.CopyButton
 import dev.medra.app.ui.render.Meta
@@ -235,7 +236,7 @@ internal fun TurnView(
 /** The line under an app card's name: what happened to it in the turn, and its kind ("New app · Tracker"). */
 @Composable
 internal fun appCardLine(made: ChatApp): String =
-  listOf(stringResource(if (made.logged) R.string.app_logged else if (made.changed) R.string.app_card_changed else R.string.app_card_new), made.app.templateName).filter { it.isNotBlank() }.joinToString(" · ")
+  listOf(stringResource(if (made.logged) R.string.app_logged else if (made.changed) R.string.app_card_changed else R.string.app_card_new), kindLabel(made.app)).filter { !it.isNullOrBlank() }.joinToString(" · ")
 
 private val keyPrefix = Regex("^[A-Za-z_][\\w.-]*: ")
 
