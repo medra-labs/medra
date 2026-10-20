@@ -1,11 +1,9 @@
 {
-  "title": "Permisos por app, notificaciones en un sitio y Medra dentro de cada app",
+  "title": "Tablas y comparaciones nuevas",
   "items": [
-    {"icon": "shield", "text": "Cada agente tiene, por app, Nada, Leer o Leer y cambiar. Con permiso lo hace; sin él te pregunta: solo esta vez, siempre en esa app o no."},
-    {"icon": "bell", "text": "«Notificaciones» en Ajustes: todo lo que puede avisarte, con un interruptor. Y «Silenciar esto» en cada aviso."},
-    {"icon": "message-circle", "text": "Dentro de una app, la carita abre Medra con esa app en contexto."},
-    {"icon": "corner-down-right", "text": "Escribe mientras trabajan: tu mensaje espera encima de la barra y lo leen en su siguiente paso."},
+    {"icon": "table", "text": "Las tablas se leen mejor: filas alternas, números alineados, barras y color de mejor a peor cuando ayuda, filas como tarjetas en el móvil y «Ver más» en las largas."},
+    {"icon": "chart-bar", "text": "Las comparaciones muestran los números como barras: se ve de un vistazo cuál gana y por cuánto."},
     {"icon": "search", "text": "Conversaciones tiene buscador y el botón de nueva es un icono."}
   ],
-  "images": []
+  "images": ["tables.jpg", "convs.jpg"]
 }
