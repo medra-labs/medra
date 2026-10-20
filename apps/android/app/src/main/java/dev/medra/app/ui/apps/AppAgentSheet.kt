@@ -73,7 +73,7 @@ private fun BottomPanel(modifier: Modifier = Modifier, maxHeight: Dp = Dp.Unspec
   val colors = MaterialTheme.colorScheme
   val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
   Column(
-    modifier.fillMaxWidth().heightIn(max = maxHeight).background(colors.surfaceContainer, shape)
+    modifier.fillMaxWidth().heightIn(max = maxHeight).background(colors.surfaceContainerHigh, shape)
       .border(1.dp, colors.outlineVariant.copy(alpha = 0.6f), shape).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) { content() }
