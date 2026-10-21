@@ -276,6 +276,41 @@
             },
             "delta": {
               "type": "string"
+            },
+            "goal": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "better": {
+              "type": "string",
+              "enum": [
+                "more",
+                "less"
+              ]
+            },
+            "variant": {
+              "type": "string",
+              "enum": [
+                "plain",
+                "bar",
+                "ring"
+              ]
+            },
+            "emphasis": {
+              "type": "string",
+              "enum": [
+                "ghost",
+                "soft",
+                "solid"
+              ]
+            },
+            "size": {
+              "type": "string",
+              "enum": [
+                "sm",
+                "md",
+                "lg"
+              ]
             }
           },
           "required": [
@@ -492,6 +527,30 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 120
+            },
+            "lead": {
+              "type": "string",
+              "enum": [
+                "picture",
+                "icon",
+                "figure"
+              ]
+            },
+            "emphasis": {
+              "type": "string",
+              "enum": [
+                "ghost",
+                "soft",
+                "solid"
+              ]
+            },
+            "size": {
+              "type": "string",
+              "enum": [
+                "sm",
+                "md",
+                "lg"
+              ]
             }
           },
           "required": [
@@ -537,6 +596,30 @@
                 "maps",
                 "moodle",
                 "telegram"
+              ]
+            },
+            "variant": {
+              "type": "string",
+              "enum": [
+                "title",
+                "quiet",
+                "tinted"
+              ]
+            },
+            "emphasis": {
+              "type": "string",
+              "enum": [
+                "ghost",
+                "soft",
+                "solid"
+              ]
+            },
+            "size": {
+              "type": "string",
+              "enum": [
+                "sm",
+                "md",
+                "lg"
               ]
             }
           },
@@ -1109,7 +1192,9 @@
                 "poster",
                 "tiles",
                 "list",
-                "versus"
+                "versus",
+                "lead",
+                "steps"
               ]
             },
             "items": {
@@ -1215,6 +1300,14 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 9007199254740991
+            },
+            "size": {
+              "type": "string",
+              "enum": [
+                "sm",
+                "md",
+                "lg"
+              ]
             }
           },
           "required": [
@@ -2025,6 +2118,29 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 9007199254740991
+            },
+            "variant": {
+              "type": "string",
+              "enum": [
+                "bars",
+                "line"
+              ]
+            },
+            "emphasis": {
+              "type": "string",
+              "enum": [
+                "ghost",
+                "soft",
+                "solid"
+              ]
+            },
+            "size": {
+              "type": "string",
+              "enum": [
+                "sm",
+                "md",
+                "lg"
+              ]
             }
           },
           "required": [

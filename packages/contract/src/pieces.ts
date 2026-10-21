@@ -21,6 +21,14 @@ export type ColumnKind = z.infer<typeof ColumnKind>;
 export const Better = z.enum(["more", "less"]);
 export type Better = z.infer<typeof Better>;
 
+// The variant axes a few pieces share, with elastic-ui's names. emphasis is how far the piece stands off the page: ghost
+// sits on it, soft on a surface tone, solid in the fill tone (one thing per view). size is sm, md or lg. A piece's own
+// look is its variant. Which piece takes which axis, and its default, is in looks.ts.
+export const Emphasis = z.enum(["ghost", "soft", "solid"]);
+export type Emphasis = z.infer<typeof Emphasis>;
+export const Size = z.enum(["sm", "md", "lg"]);
+export type Size = z.infer<typeof Size>;
+
 // Apps the person already has. Their mark shows where something comes from, in one tone.
 export const App = z.enum(["whatsapp", "gmail", "calendar", "maps", "moodle", "telegram"]);
 export type App = z.infer<typeof App>;
@@ -28,12 +36,12 @@ export type App = z.infer<typeof App>;
 export type Piece =
   | { type: "text"; id?: string; text: string; muted?: boolean; center?: boolean }
   | { type: "heading"; id?: string; text: string; level?: 1 | 2; center?: boolean }
-  | { type: "stat"; id?: string; label: string; value: string; note?: string; delta?: string }
+  | { type: "stat"; id?: string; label: string; value: string; note?: string; delta?: string; goal?: number; better?: Better; variant?: "plain" | "bar" | "ring"; emphasis?: Emphasis; size?: Size }
   | { type: "badge"; id?: string; text: string; tone?: Tone }
   | { type: "button"; id?: string; label: string; to?: number; kind?: "solid" | "soft" }
   | { type: "progress"; id?: string; label: string; value: number }
-  | { type: "row"; id?: string; title: string; text?: string; meta?: string; tone?: Tone; to?: number; app?: App; icon?: Icon; photo?: string; image?: string; find?: string }
-  | { type: "callout"; id?: string; title: string; text?: string; tone?: Tone; app?: App }
+  | { type: "row"; id?: string; title: string; text?: string; meta?: string; tone?: Tone; to?: number; app?: App; icon?: Icon; photo?: string; image?: string; find?: string; lead?: "picture" | "icon" | "figure"; emphasis?: Emphasis; size?: Size }
+  | { type: "callout"; id?: string; title: string; text?: string; tone?: Tone; app?: App; variant?: "title" | "quiet" | "tinted"; emphasis?: Emphasis; size?: Size }
   | { type: "choice"; id?: string; label: string; options: string[]; selected: number }
   | { type: "chat"; id?: string; messages: { from: "you" | "other"; name?: string; text: string; time?: string; draft?: boolean; agent?: boolean; icon?: Icon }[] }
   | { type: "hero"; id?: string; icon: Icon; title: string; text?: string; scene?: "rain" | "night" }
@@ -43,7 +51,7 @@ export type Piece =
   | { type: "table"; id?: string; columns: string[]; rows: string[][]; caption?: string; kinds?: ColumnKind[]; highlight?: number; cards?: boolean; fold?: number }
   | { type: "line"; id?: string; label?: string; values: number[]; labels?: string[]; unit?: string }
   | { type: "tabs"; id?: string; options: { label: string; to?: number; selected?: boolean }[]; selected?: number }
-  | { type: "carousel"; id?: string; variant?: "poster" | "tiles" | "list" | "versus"; selected?: number; items: { title: string; text?: string; meta?: string; icon?: Icon; photo?: string; image?: string; find?: string; selected?: boolean; to?: number }[] }
+  | { type: "carousel"; id?: string; variant?: "poster" | "tiles" | "list" | "versus" | "lead" | "steps"; selected?: number; items: { title: string; text?: string; meta?: string; icon?: Icon; photo?: string; image?: string; find?: string; selected?: boolean; to?: number }[]; size?: Size }
   | { type: "checklist"; id?: string; items: { text: string; done?: boolean }[]; ticked?: string[] }
   | { type: "compare"; id?: string; columns: string[]; rows: { label: string; values: string[]; best?: number; better?: Better }[]; verdict?: string[]; fold?: number }
   | {
@@ -62,7 +70,7 @@ export type Piece =
   | { type: "route"; id?: string; hops: { label: string; detail: string; where: "local" | "remote" }[] }
   | { type: "photo"; id?: string; name?: string; image?: string; find?: string; alt?: string; ratio?: "wide" | "square" | "cover"; title?: string; sub?: string }
   | { type: "meter"; id?: string; rows: { label: string; max: number; items: { name: string; value: number; text: string; score?: number }[] }[] }
-  | { type: "metric"; id?: string; label: string; value: string; unit?: string; note?: string; score?: number; values: number[]; labels?: string[]; scores?: number[]; max?: number; goal?: number; highlight?: number; low?: number }
+  | { type: "metric"; id?: string; label: string; value: string; unit?: string; note?: string; score?: number; values: number[]; labels?: string[]; scores?: number[]; max?: number; goal?: number; highlight?: number; low?: number; variant?: "bars" | "line"; emphasis?: Emphasis; size?: Size }
   | { type: "search"; id?: string; text: string }
   | { type: "threads"; id?: string; items: { title: string; text: string; agent: string; icon: Icon; time: string; unread?: number; working?: boolean; to?: number }[] }
   | { type: "ring"; id?: string; value: number; label: string; sub?: string; score?: number }
@@ -97,12 +105,34 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
   z.discriminatedUnion("type", [
     z.object({ type: z.literal("text"), id, text: z.string(), muted: z.boolean().optional(), center: z.boolean().optional() }),
     z.object({ type: z.literal("heading"), id, text: z.string(), level: z.union([z.literal(1), z.literal(2)]).optional(), center: z.boolean().optional() }),
-    z.object({ type: z.literal("stat"), id, label: z.string(), value: z.string(), note: z.string().optional(), delta: z.string().optional() }),
+    z.object({
+      type: z.literal("stat"),
+      id,
+      label: z.string(),
+      value: z.string(),
+      note: z.string().optional(),
+      delta: z.string().optional(),
+      goal: z.number().positive().optional(),
+      better: Better.optional(),
+      variant: z.enum(["plain", "bar", "ring"]).optional(),
+      emphasis: Emphasis.optional(),
+      size: Size.optional(),
+    }),
     z.object({ type: z.literal("badge"), id, text: z.string(), tone: Tone.optional() }),
     z.object({ type: z.literal("button"), id, label: z.string(), to, kind: z.enum(["solid", "soft"]).optional() }),
     z.object({ type: z.literal("progress"), id, label: z.string(), value: z.number().min(0).max(1) }),
-    z.object({ type: z.literal("row"), id, title: z.string(), text: z.string().optional(), meta: z.string().optional(), tone: Tone.optional(), to, app: App.optional(), icon: Icon.optional(), photo: z.string().optional(), image, find }),
-    z.object({ type: z.literal("callout"), id, title: z.string(), text: z.string().optional(), tone: Tone.optional(), app: App.optional() }),
+    z.object({ type: z.literal("row"), id, title: z.string(), text: z.string().optional(), meta: z.string().optional(), tone: Tone.optional(), to, app: App.optional(), icon: Icon.optional(), photo: z.string().optional(), image, find, lead: z.enum(["picture", "icon", "figure"]).optional(), emphasis: Emphasis.optional(), size: Size.optional() }),
+    z.object({
+      type: z.literal("callout"),
+      id,
+      title: z.string(),
+      text: z.string().optional(),
+      tone: Tone.optional(),
+      app: App.optional(),
+      variant: z.enum(["title", "quiet", "tinted"]).optional(),
+      emphasis: Emphasis.optional(),
+      size: Size.optional(),
+    }),
     z.object({ type: z.literal("choice"), id, label: z.string(), options: z.array(z.string()).min(2), selected: z.number().int().nonnegative() }),
     z.object({
       type: z.literal("chat"),
@@ -160,9 +190,10 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
     z.object({
       type: z.literal("carousel"),
       id,
-      variant: z.enum(["poster", "tiles", "list", "versus"]).optional(),
+      variant: z.enum(["poster", "tiles", "list", "versus", "lead", "steps"]).optional(),
       items: z.array(z.object({ title: z.string(), text: z.string().optional(), meta: z.string().optional(), icon: Icon.optional(), photo: z.string().optional(), image, find, selected: z.boolean().optional(), to })).min(2),
       selected: to,
+      size: Size.optional(),
     }),
     z.object({ type: z.literal("checklist"), id, items: z.array(z.object({ text: z.string(), done: z.boolean().optional() })).min(1), ticked: z.array(z.string()).optional() }),
     z.object({
@@ -245,6 +276,9 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
       goal: z.number().positive().optional(),
       highlight: z.number().int().nonnegative().optional(),
       low: z.number().int().nonnegative().optional(),
+      variant: z.enum(["bars", "line"]).optional(),
+      emphasis: Emphasis.optional(),
+      size: Size.optional(),
     }),
     z.object({ type: z.literal("search"), id, text: z.string() }),
     z.object({
