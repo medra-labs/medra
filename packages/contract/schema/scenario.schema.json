@@ -293,7 +293,8 @@
               "enum": [
                 "plain",
                 "bar",
-                "ring"
+                "ring",
+                "trend"
               ]
             },
             "emphasis": {
@@ -311,6 +312,16 @@
                 "md",
                 "lg"
               ]
+            },
+            "vs": {
+              "type": "string"
+            },
+            "values": {
+              "minItems": 2,
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
             }
           },
           "required": [

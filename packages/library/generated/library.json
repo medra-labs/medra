@@ -10,8 +10,8 @@
       "description": "A title; level 1 is the page title, 2 a section"
     },
     "Stat": {
-      "signature": "Stat(label: string, value: string, note?: string, delta?: string, goal?: number, better?: \"more\" | \"less\", variant?: \"plain\" | \"bar\" | \"ring\", emphasis?: \"ghost\" | \"soft\" | \"solid\", size?: \"sm\" | \"md\" | \"lg\")",
-      "description": "One figure with its label, an optional change and a note. Put the unit inside value (\"6.9 h\"). With goal, a number on value's scale, variant bar or ring draws it against the goal; better (more or less) colours the change"
+      "signature": "Stat(label: string, value: string, note?: string, delta?: string, goal?: number, better?: \"more\" | \"less\", variant?: \"plain\" | \"bar\" | \"ring\" | \"trend\", emphasis?: \"ghost\" | \"soft\" | \"solid\", size?: \"sm\" | \"md\" | \"lg\", vs?: string, values?: number[])",
+      "description": "One figure with its label. Put the unit inside value (\"6.9 h\"). A bare figure says little: give a goal on value's scale, drawn as a bar against it, or values, its history, for variant trend. delta is the change and vs what it is compared with (\"la semana pasada\"); better (more or less) says which way is good. variant ring only for a share of a whole (\"73 %\")"
     },
     "Badge": {
       "signature": "Badge(text: string, tone?: \"neutral\" | \"ok\" | \"warn\" | \"danger\" | \"local\" | \"remote\")",
@@ -111,7 +111,7 @@
     },
     "Metric": {
       "signature": "Metric(label: string, value: string, values: number[], unit?: string, note?: string, score?: number, labels?: string[], scores?: number[], max?: number, goal?: number, highlight?: number, low?: number, variant?: \"bars\" | \"line\", emphasis?: \"ghost\" | \"soft\" | \"solid\", size?: \"sm\" | \"md\" | \"lg\")",
-      "description": "A figure with its history. value is the number only (\"6.9\") and unit goes in unit (\"h\"), never both in value. values and labels are the history behind it, drawn as bars or, with variant line, as a line"
+      "description": "A figure with its history. value is the number only (\"6.9\") and unit goes in unit (\"h\"), never both in value. values and labels are the history behind it, drawn as bars or, with variant line, as a line; goal is on the same scale"
     },
     "Search": {
       "signature": "Search(text: string)",
@@ -425,7 +425,8 @@
             "enum": [
               "plain",
               "bar",
-              "ring"
+              "ring",
+              "trend"
             ]
           },
           "emphasis": {
@@ -443,6 +444,16 @@
               "md",
               "lg"
             ]
+          },
+          "vs": {
+            "type": "string"
+          },
+          "values": {
+            "minItems": 2,
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
           }
         },
         "required": [
@@ -450,7 +461,7 @@
           "value"
         ],
         "additionalProperties": false,
-        "description": "One figure with its label, an optional change and a note. Put the unit inside value (\"6.9 h\"). With goal, a number on value's scale, variant bar or ring draws it against the goal; better (more or less) colours the change"
+        "description": "One figure with its label. Put the unit inside value (\"6.9 h\"). A bare figure says little: give a goal on value's scale, drawn as a bar against it, or values, its history, for variant trend. delta is the change and vs what it is compared with (\"la semana pasada\"); better (more or less) says which way is good. variant ring only for a share of a whole (\"73 %\")"
       },
       "Badge": {
         "type": "object",
@@ -2104,7 +2115,7 @@
           "values"
         ],
         "additionalProperties": false,
-        "description": "A figure with its history. value is the number only (\"6.9\") and unit goes in unit (\"h\"), never both in value. values and labels are the history behind it, drawn as bars or, with variant line, as a line"
+        "description": "A figure with its history. value is the number only (\"6.9\") and unit goes in unit (\"h\"), never both in value. values and labels are the history behind it, drawn as bars or, with variant line, as a line; goal is on the same scale"
       },
       "Search": {
         "type": "object",

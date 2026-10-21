@@ -116,7 +116,7 @@ export function leadFigure(text: string): { figure: string; note: string } | nul
 }
 
 /** The unit around a figure ("mAh", "€", "M km"), lower-cased and without spaces; empty when it has none. */
-function unitOf(figure: string): string {
+export function unitOf(figure: string): string {
   return figure
     .replace(new RegExp(NUMBER.source, "g"), "")
     .replace(/[~≈<>±–\-\s]/g, "")

@@ -36,7 +36,7 @@ export type App = z.infer<typeof App>;
 export type Piece =
   | { type: "text"; id?: string; text: string; muted?: boolean; center?: boolean }
   | { type: "heading"; id?: string; text: string; level?: 1 | 2; center?: boolean }
-  | { type: "stat"; id?: string; label: string; value: string; note?: string; delta?: string; goal?: number; better?: Better; variant?: "plain" | "bar" | "ring"; emphasis?: Emphasis; size?: Size }
+  | { type: "stat"; id?: string; label: string; value: string; note?: string; delta?: string; vs?: string; goal?: number; better?: Better; values?: number[]; variant?: "plain" | "bar" | "ring" | "trend"; emphasis?: Emphasis; size?: Size }
   | { type: "badge"; id?: string; text: string; tone?: Tone }
   | { type: "button"; id?: string; label: string; to?: number; kind?: "solid" | "soft" }
   | { type: "progress"; id?: string; label: string; value: number }
@@ -114,9 +114,12 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
       delta: z.string().optional(),
       goal: z.number().positive().optional(),
       better: Better.optional(),
-      variant: z.enum(["plain", "bar", "ring"]).optional(),
+      variant: z.enum(["plain", "bar", "ring", "trend"]).optional(),
       emphasis: Emphasis.optional(),
       size: Size.optional(),
+      // Added after the others, so a call written with positional arguments before them still reads the same.
+      vs: z.string().optional(),
+      values: z.array(z.number()).min(2).optional(),
     }),
     z.object({ type: z.literal("badge"), id, text: z.string(), tone: Tone.optional() }),
     z.object({ type: z.literal("button"), id, label: z.string(), to, kind: z.enum(["solid", "soft"]).optional() }),
