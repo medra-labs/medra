@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { lang } from "../i18n";
 import {
   barShares,
   columnKinds,
@@ -20,7 +21,7 @@ import AppPiece from "./AppPiece.vue";
 import SandboxFrame from "./SandboxFrame.vue";
 import StreamText from "./StreamText.vue";
 import { icons } from "../icons";
-import { inject, ref } from "vue";
+import { computed, inject, ref } from "vue";
 import { vt } from "../motion";
 import { Check, ChevronDown, Cloud, Info, OctagonAlert, Smartphone, TriangleAlert } from "@lucide/vue";
 
@@ -92,17 +93,12 @@ function lookClass(piece: Piece) {
 const toneMark: Record<Tone, unknown> = { neutral: Info, ok: Check, warn: TriangleAlert, danger: OctagonAlert, local: Smartphone, remote: Cloud };
 // The unit a stat's value is written with ("6.9 h" gives "h"), for its goal mark and its sparkline's start.
 const unitOf = (value: string) => value.replace(/^[^\d−-]*[-−]?[\d.,]+\s*/, "");
-// The words the pieces draw around a figure. The demo's own words stay in English for now (i18n.ts).
-const FIGURE_WORDS = {
-  goal: "goal",
-  from: "from",
-  worse: "worse",
-  better: "better",
-  trend: { up: "rising", down: "falling", steady: "steady" },
-  lowest: "lowest",
-  highest: "highest",
-  axisFrom: "axis starts at",
+// The words the pieces draw around a figure, in the page's language.
+const FIGURE_WORDS_BY_LANG = {
+  en: { goal: "goal", from: "from", worse: "worse", better: "better", trend: { up: "rising", down: "falling", steady: "steady" }, lowest: "lowest", highest: "highest", axisFrom: "axis starts at" },
+  es: { goal: "meta", from: "desde", worse: "peor", better: "mejor", trend: { up: "subiendo", down: "bajando", steady: "estable" }, lowest: "mínimo", highest: "máximo", axisFrom: "el eje empieza en" },
 };
+const FIGURE_WORDS = computed(() => FIGURE_WORDS_BY_LANG[lang.value]);
 // A figure the piece writes (the goal, where an axis starts) follows how the model wrote the value beside it: "1.240 €" and
 // "71,5 kg" group and mark decimals the Spanish way, so the goal reads "1.100 €", not "1,100 €".
 const writtenAs = (like: string) => (/\d\.\d{3}(?!\d)|\d,\d{1,2}(?!\d)/.test(like) ? "es" : "en");
@@ -114,7 +110,7 @@ const statOf = (piece: Extract<Piece, { type: "stat" }>) => statMeasure(piece, p
 const sparkPoints = (t: StatTrend) => t.points.map((p, i) => [(i / Math.max(1, t.points.length - 1)) * 100, 28 - p * 26] as const);
 /** What a sparkline shows, for people who cannot see it: the direction, where it went from and to, its extremes, and where its axis starts when not at zero. */
 function trendLabel(label: string, t: StatTrend, unit: string) {
-  const w = FIGURE_WORDS;
+  const w = FIGURE_WORDS.value;
   const parts = [`${label}: ${w.trend[t.direction]}, ${w.from} ${withUnit(t.first, unit)} to ${withUnit(t.last, unit)}`, `${w.lowest} ${withUnit(t.min, unit)}`, `${w.highest} ${withUnit(t.max, unit)}`];
   if (!t.zero) parts.push(`${w.axisFrom} ${withUnit(t.lo, unit)}`);
   return parts.join(", ");
@@ -130,7 +126,7 @@ function metricTrendLabel(m: Extract<Piece, { type: "metric" }>) {
   const t = trend(m.values, m.goal).scale;
   const first = m.values[0]!;
   const last = m.values.at(-1)!;
-  const w = FIGURE_WORDS;
+  const w = FIGURE_WORDS.value;
   const unit = m.unit ?? "";
   const dir = last > first ? w.trend.up : last < first ? w.trend.down : w.trend.steady;
   const parts = [`${m.label}: ${dir}, ${w.from} ${withUnit(first, unit)} to ${withUnit(last, unit)}`, `${w.lowest} ${withUnit(Math.min(...m.values), unit)}`, `${w.highest} ${withUnit(Math.max(...m.values), unit)}`];

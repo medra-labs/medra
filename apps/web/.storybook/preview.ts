@@ -1,6 +1,10 @@
 import type { Preview } from "@storybook/vue3-vite";
 import { frame } from "../src/stories/story";
 import "./preview.css";
+import { setLang } from "../src/i18n";
+
+// The stories are written in Spanish, so the words the pieces draw around a figure are too.
+setLang("es");
 
 // The same toolbar and decorators as elastic-ui's preview: a theme switch that sets data-theme on the page, anchored stories.
 // Medra adds one more: the width a piece is drawn at, a phone's by default, because every piece lives on a phone.
