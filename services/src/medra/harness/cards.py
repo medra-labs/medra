@@ -13,6 +13,13 @@ app card always had; every other card is `{"type": "card", "kind": ..., ...}`:
   has it, so the phone can set its alarm at once.
 - `search`: `query` and `sources`, each a `title` and a `url`.
 - `notification`: `title`, `line`, `sent` and, when it was held, `reason` (notify/book.py, `Held`).
+- `connector`: a call to a connector's tool, which the phone can open: `connector` (the service's name), `tool` (in
+  words), `asked` (what was asked, a line per argument), `answer` (what came back, cut at connector_card_chars), `cut`
+  and `failed`.
+- `connector_offer`: an agent suggests connecting a service from the catalog: `entry` (its catalog row, as
+  `GET /connectors/catalog` has it) and `why`.
+
+A connector's tools are named after the connector, so their facts name their card (`"card": "connector"`).
 """
 
 from collections.abc import Callable
@@ -67,6 +74,28 @@ def notice_card(_: dict[str, Any], facts: Facts) -> Card | None:
     return {"type": "card", "kind": "notification", "title": facts["title"], "line": facts.get("line", ""), "sent": sent, **({} if sent else {"reason": facts.get("reason")})}
 
 
+def connector_card(_: dict[str, Any], facts: Facts) -> Card | None:
+    if not facts.get("connector") or not facts.get("tool"):
+        return None
+    return {
+        "type": "card",
+        "kind": "connector",
+        "connector": facts["connector"],
+        "tool": facts["tool"],
+        "asked": [str(line) for line in facts.get("asked") or []],
+        "answer": str(facts.get("answer", "")),
+        "cut": bool(facts.get("cut")),
+        "failed": bool(facts.get("failed")),
+    }
+
+
+def connector_offer_card(_: dict[str, Any], facts: Facts) -> Card | None:
+    entry = facts.get("entry")
+    if not isinstance(entry, dict) or not entry.get("id"):
+        return None
+    return {"type": "card", "kind": "connector_offer", "entry": entry, "why": str(facts.get("why", ""))}
+
+
 # Every tool that changes something has a card here, and a search shows where its answer came from.
 CARDS: dict[str, Callable[[dict[str, Any], Facts], Card | None]] = {
     "app_make": app_card("made"),
@@ -77,13 +106,15 @@ CARDS: dict[str, Callable[[dict[str, Any], Facts], Card | None]] = {
     "notes_add": note_card,
     "web_search": search_card,
     "notify": notice_card,
+    "connector": connector_card,
+    "suggest_connector": connector_offer_card,
 }
 
 
 def card_of(tool: str, args: dict[str, Any], result: Any) -> Card | None:
     """The card for one call: what [tool] did with [args], from the facts its [result] carries. None when there is nothing to show."""
     facts = getattr(result, "facts", None)
-    make = CARDS.get(tool)
+    make = CARDS.get(tool) or (CARDS.get(str(facts.get("card"))) if isinstance(facts, dict) else None)
     if not isinstance(facts, dict) or make is None:
         return None
     return make(args, facts)

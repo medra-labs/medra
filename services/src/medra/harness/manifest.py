@@ -59,6 +59,10 @@ class ToolMeta(Strict):
     connections: list[str] = Field(default_factory=list, description="Connections the tool reads or acts through.")
     undoable: bool = False
     origin: str = Field(default="builtin", alias="source", description="Where the tool comes from: builtin for the ones this backend ships, network for a host an app reaches. mcp:<name> for a connector's, which joins the same registry under the same grants.")
+    choice: Permission | None = Field(
+        default=None,
+        description="The person's word for this one tool, for every agent (a connector's Always, Ask or Never). Never wins over everything; Always and Ask come before the agent's grants and autonomy. A connector's tool new to Medra carries Ask until the person answers it once.",
+    )
 
 
 class Autonomy(Strict):
@@ -162,24 +166,27 @@ def effect_of(tool: Tool) -> Effect:
 
 def decide(agent: Caller, tool: Tool) -> Permission:
     """The permission a call by [agent] (or an app) to [tool] needs. A caller has no tool outside its list, and a grant beats autonomy."""
-    if tool.name not in agent.tools:
-        return Permission.DENY
-    for grant in agent.grants:
-        if grant.tool == tool.name:
-            return grant.permission
-    return agent.autonomy.for_effect(effect_of(tool))
+    return decide_call(agent, tool)
 
 
 def decide_call(caller: Caller, tool: Tool, key: str | None = None) -> Permission:
-    """The permission one call needs when its tool is granted per scope ([key], such as network:<host> or app:<id>): the
-    caller must have the tool or that scope, a grant for the scope comes first, then one for the tool, then autonomy."""
-    if key is None:
-        return decide(caller, tool)
-    if tool.name not in caller.tools and key not in caller.tools:
+    """The one rule for the permission a call needs. The caller must have the tool, or its scope ([key], such as
+    network:<host>, app:<id> or mcp:<connector>). Then the person's choice for the tool itself (`ToolMeta.choice`, a
+    connector's Always, Ask or Never): Never always wins, a grant that denies still denies, and Always or Ask come before
+    the caller's other grants. Then a grant for the scope, then one for the tool, then the caller's autonomy for what
+    the call does."""
+    if tool.name not in caller.tools and (key is None or key not in caller.tools):
         return Permission.DENY
-    for wanted in (key, tool.name):
+    wanted = [w for w in (key, tool.name) if w is not None]
+    meta = tool_meta(tool)
+    choice = meta.choice if meta else None
+    if choice is not None:
+        if choice is Permission.DENY or any(g.tool in wanted and g.permission is Permission.DENY for g in caller.grants):
+            return Permission.DENY
+        return choice
+    for name in wanted:
         for grant in caller.grants:
-            if grant.tool == wanted:
+            if grant.tool == name:
                 return grant.permission
     return caller.autonomy.for_effect(effect_of(tool))
 

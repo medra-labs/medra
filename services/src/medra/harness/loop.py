@@ -161,7 +161,10 @@ def skills_prompt(agent: AgentManifest, settings: Settings) -> str:
 def services_prompt(available: dict[str, ToolEntry], settings: Settings) -> str:
     """One light line naming the services the person connected whose tools the agent has, so it knows they are there."""
     services = list(dict.fromkeys(e.service for e in available.values() if e.service))
-    return settings.prompts.connectors.format(services=", ".join(services)) if services else ""
+    said = settings.prompts.connectors.format(services=", ".join(services)) if services else ""
+    if "suggest_connector" in available and settings.prompts.connector_suggest:
+        said = (said + " " + settings.prompts.connector_suggest).strip()
+    return said
 
 
 def memory_prompt(agent: AgentManifest, settings: Settings) -> str:

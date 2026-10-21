@@ -24,7 +24,8 @@
     "net_fetch",
     "notify",
     "delegate",
-    "offer_nudges"
+    "offer_nudges",
+    "suggest_connector"
   ],
   "autonomy": {
     "read": "allow",

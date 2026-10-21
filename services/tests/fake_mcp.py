@@ -1,8 +1,14 @@
-"""A small MCP server for the connector tests, run as a process: `python fake_mcp.py stdio` or `python fake_mcp.py http <port>`.
+"""A small MCP server for the connector tests, run as a process: `python fake_mcp.py stdio`, `python fake_mcp.py http <port>`
+or `python fake_mcp.py oauth <port> [cimd] [ttl=<seconds>] [bad-iss] [as=<issuer>]`.
 
 It stands in for a calendar: one tool that says it only reads, one that writes and says nothing, one that is slow and one
 that fails. It runs no real service and needs no account. FAKE_MCP_TOKEN, when set, is a secret the stdio server echoes
-back only as its length, so a test can tell it arrived without it being printed anywhere."""
+back only as its length, so a test can tell it arrived without it being printed anywhere.
+
+In `oauth` mode the MCP endpoint wants a bearer token, and the same process is a small authorization server
+(fake_auth.py): it publishes its metadata, registers clients (or takes a Client ID Metadata Document with `cimd`),
+approves every sign-in at once, issues tokens that last `ttl` seconds, refreshes and revokes them. `/test/...` lets a test
+see what happened and pull the tokens from under a session."""
 
 import asyncio
 import os
@@ -11,7 +17,27 @@ import sys
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-server = MCPServer("fake-calendar")
+OAUTH = sys.argv[1:2] == ["oauth"]
+if OAUTH:
+    from mcp.server.auth.settings import AuthSettings
+
+    from fake_auth import FakeAuth
+
+    PORT = int(sys.argv[2])
+    BASE = f"http://127.0.0.1:{PORT}"
+    FLAGS = sys.argv[3:]
+    auth = FakeAuth(
+        BASE,
+        cimd="cimd" in FLAGS,
+        ttl=next((float(f.split("=", 1)[1]) for f in FLAGS if f.startswith("ttl=")), 3600.0),
+        bad_iss="bad-iss" in FLAGS,
+    )
+    # `as=` names another authorization server in the resource's metadata, to see that the client refuses to follow it.
+    ISSUER = next((f.split("=", 1)[1] for f in FLAGS if f.startswith("as=")), BASE)
+    server = MCPServer("fake-calendar", token_verifier=auth, auth=AuthSettings(issuer_url=ISSUER, resource_server_url=f"{BASE}/mcp", validate_token_resource=False))
+    auth.routes(server)
+else:
+    server = MCPServer("fake-calendar")
 EVENTS: list[str] = ["Dentist at 10:00"]
 
 
@@ -48,7 +74,9 @@ def token_length() -> str:
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["http"]:
+    if OAUTH:
+        server.run("streamable-http", host="127.0.0.1", port=PORT)
+    elif sys.argv[1:2] == ["http"]:
         server.run("streamable-http", host="127.0.0.1", port=int(sys.argv[2]))
     else:
         server.run("stdio")

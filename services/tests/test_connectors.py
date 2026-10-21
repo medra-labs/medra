@@ -159,8 +159,12 @@ def test_a_connector_that_fails_to_start_does_not_stop_the_server_and_says_why(t
             time.sleep(0.05)
         assert rows["gone"]["state"] == "failed" and "medra-no-such-program" in rows["gone"]["error"]
         assert rows["cal"]["state"] == "connected" and rows["cal"]["title"] == "Calendario"
-        assert {"name": "create_event", "title": "Create an event", "effect": "write"} in rows["cal"]["tools"]
-        assert {"name": "list_events", "title": "List events", "effect": "read"} in rows["cal"]["tools"]
+        tools = {t["name"]: t for t in rows["cal"]["tools"]}
+        assert tools["create_event"] | {} == {"name": "create_event", "title": "Create an event", "effect": "write", "choice": "ask", "chosen": False, "new": True, "destructive": False}
+        assert tools["list_events"]["title"] == "List events" and tools["list_events"]["effect"] == "read"
+        # A new tool asks first, even one that only reads; the page says it is new.
+        assert tools["list_events"]["choice"] == "ask" and tools["list_events"]["new"] is True
+        assert rows["cal"]["signs_in"] is False and rows["cal"]["added"] is False
         assert client.get("/health").json() == {"ok": True}
 
 
@@ -233,6 +237,9 @@ async def test_only_the_agents_the_person_gave_a_connector_to_have_its_tools_und
         assert "mcp:cal" in general.tools and "cal__create_event" in available_to(general, registry)
         assert not any(n.startswith("cal__") for n in available_to(planner, registry))
         read, write = registry["cal__list_events"], registry["cal__create_event"]
+        # A tool new to Medra asks the first time even when it says it only reads; once the person said yes, it reads.
+        assert decide_call(general, read.tool, scope_of(read, "{}")) is Permission.ASK
+        hub._known("cal", next(t for t in hub.live["cal"].tools if t.name == "list_events"))
         assert decide_call(general, read.tool, scope_of(read, "{}")) is Permission.ALLOW
         assert decide_call(general, write.tool, scope_of(write, "{}")) is Permission.ASK
         assert decide_call(planner, read.tool, scope_of(read, "{}")) is Permission.DENY
