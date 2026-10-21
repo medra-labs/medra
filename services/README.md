@@ -282,32 +282,68 @@ notifications"). The code is in `src/medra/notify` and `src/medra/tools/notify.p
 ## Connectors
 
 A connector is an outside service whose tools come over MCP (docs/DECISIONS.md, "Tools, connectors and skills are
-separate"). The code is in `src/medra/connectors.py` and `src/medra/connectors_api.py`; setup is in
-`docs/SELF-HOSTING.md`, "Connectors".
+separate"). The code is in `src/medra/connectors.py`, `src/medra/connector_auth.py` (signing in) and
+`src/medra/connectors_api.py`; setup is in `docs/SELF-HOSTING.md`, "Connectors".
 
-- **Data.** `Settings.connectors` holds each one: `name`, `title`, `kind`, `transport` (`stdio` with `command`, `args`,
-  `env`, or `http` with `url`, `headers`), `enabled`, `agents`, `effects` and `call_timeout_seconds`. A `${NAME}` in
-  `env` or `headers` is a secret read from the environment or `.env` when it starts; it is scrubbed from every error. The
-  phone's changes are kept in `connectors_dir/choices.json`.
+- **Data.** `Settings.connectors` holds the ones in `medra.toml`: `name`, `title`, `kind`, `transport` (`stdio` with
+  `command`, `args`, `env`, or `http` with `url`, `headers`), `enabled`, `agents`, `effects`, `scopes`, `catalog` and
+  `call_timeout_seconds`. The ones added from the phone are the same `Connector`, kept in `connectors_dir/added.json`.
+  A `${NAME}` in `env` or `headers` is a secret read from the environment or `.env` when it starts; it is scrubbed from
+  every error. The phone's choices (on or off, agents, each tool's choice, which tools are known) are kept in
+  `connectors_dir/choices.json`.
 - **Life.** Each one runs in its own task with the official MCP SDK (`mcp` 2.3): it connects within
   `connector_start_timeout_seconds`, lists its tools, and reads them again every `connector_ping_seconds`. A failure is
   kept with its reason and tried again after `connector_retry_seconds`, doubling up to `connector_retry_max_seconds`. It
-  never stops the server.
+  never stops the server. States: `off`, `connecting`, `connected`, `needs_sign_in`, `failed`.
+- **Signing in.** An `http` connector with no `Authorization` header of its own signs in with OAuth when the service
+  answers 401 (or 403 `insufficient_scope`) with `WWW-Authenticate`. Until the person asks, that is `needs_sign_in` and
+  nothing waits. `POST /connectors/{name}/sign-in` starts the SDK's flow (`OAuthClientProvider`, with discovery, PKCE
+  S256, the `resource` indicator and the `iss` check) and answers with the page to open; the service sends the person
+  back to `public_url` + `/connectors/oauth/callback`, which hands the code to the waiting flow. The client is, in this
+  order, the person's own (`connector_oauth_clients`, by connector name or catalog id), this server's Client ID Metadata
+  Document (`/connectors/oauth/client.json`, when `connector_client_metadata` is on and the service takes one), then a
+  dynamic registration. Clients are kept by the issuer they were registered with. Tokens are kept in
+  `connectors_dir/sign-ins.enc`, encrypted with a key derived from `connector_key_env`; the expiry is kept, so a token is
+  refreshed before it is used. A 401 in the middle of a session refreshes once and tries the call again; a refresh that
+  fails goes back to `needs_sign_in` and the model is told (`prompts.connector_needs_sign_in`). Sign-out revokes at the
+  service (RFC 7009) when it says where. Every request the sign-in makes outside the connector's own address goes only
+  to `https` addresses that resolve to the internet (`Guard`), unless `connector_allow_private`. A token never goes to
+  the phone, the model or a log.
 - **Tools.** Each tool joins the registry as `<connector>__<tool>`, with `source: mcp:<connector>`. Its effect is `read`
   only when the server says `readOnlyHint` or `effects` says so; otherwise `write`. Its scope is `mcp:<connector>`, so a
   grant may name the whole connector. `with_bundles` (`tools/registry.py`) adds `mcp:<connector>` to an agent's tools when
-  the person gave it the connector, once per turn, and `decide_call` decides every call as for any tool. The question
-  card says "Planner quiere usar Google Calendar: create event" with the call's arguments in plain words under it (see
-  "Question cards"); a tool with no title says `connector_titles`
-  on the status line ("Usando Google Calendar"). A timeout, an error from the server or a lost connection is told to the
-  model in words (`prompts.connector_*`); a lost connection also starts the connector again.
+  the person gave it the connector, once per turn, and `decide_call` decides every call as for any tool. The person's
+  Always, Ask or Never for a tool travels as `ToolMeta.choice`: Never wins over everything, a grant that denies still
+  denies, and Always or Ask come before the agent's grants and autonomy (`tests/test_tool_choice.py` runs the table over
+  every kind of tool, choice and agent). A tool new to Medra, or one whose description, schema or hints changed, carries
+  Ask until the person says yes once (`connector_new_tools_ask`); its question card offers `connector_always` ("Siempre"),
+  which sets Always. The question card says "Planner quiere usar Google Calendar: create event" with the call's
+  arguments in plain words under it (see "Question cards"); a tool with no title says `connector_titles` on the status
+  line ("Usando Google Calendar"). A timeout, an error from the server or a lost connection is told to the model in words
+  (`prompts.connector_*`); a lost connection also starts the connector again.
+- **Cards.** Every call leaves a `connector` card the phone opens in place: what was asked (a line per argument, up to
+  `connector_card_lines`) and what came back (up to `connector_card_chars`, with `cut` when it was longer). The model
+  still gets the whole answer, up to `max_tool_result_chars`.
+- **Catalog and suggestions.** `connector_catalog` lists the services the phone can add with a tap: Google Calendar,
+  Home Assistant, GitHub and Notion by default, each at the remote endpoint its own documentation gives. Only the catalog
+  can add a `stdio` connector, and only with the command the person was shown. `suggest_connector` (given to Medra) shows
+  a `connector_offer` card that opens the phone's add panel at that entry; the prompt has one line about it
+  (`prompts.connector_suggest`).
 - **Prompt.** An agent that has a connector's tools is told the names of the services in one line (`prompts.connectors`).
 
 | Endpoint | What it does |
 | --- | --- |
-| `GET /connectors` | Each connector: `name, title, kind, transport, enabled, state` (`off`, `connecting`, `connected`, `failed`), `error, since, agents, tools [{name, title, effect}], secrets [{name, set}]`. Never a secret, a command or an address. |
+| `GET /connectors` | Each connector: `name, title, kind, transport, enabled, state, error, since, agents, tools [{name, title, effect, choice, chosen, new, destructive}], secrets [{name, set}], signs_in, signed_in, added, catalog`. Never a secret, a token, a command or an address. |
 | `POST /connectors/{name}` | `{"enabled": bool, "agents": [...]}`, either or both; answers with the connector as it is after the change. |
 | `POST /connectors/{name}/reconnect` | Starts it again now. |
+| `POST /connectors/{name}/tools/{tool}` | `{"choice": "allow" \| "ask" \| "deny" \| null}` for every agent; null goes back to the tool's hints. Answers with the connector. |
+| `POST /connectors/{name}/sign-in` | `{"url": ..., "connector": {...}}`: the page to open in the browser, or `url: null` when it connected without one. 409 with why when it cannot start (no HTTPS `public_url`, no key). |
+| `POST /connectors/{name}/sign-out` | Revokes and forgets the tokens; answers with the connector. |
+| `GET /connectors/catalog` | The catalog, each entry with `added`, and a `stdio` one with its whole `command`. |
+| `POST /connectors` | `{"catalog": id, "url"?, "command"?}` or `{"url", "title"?}`; answers with the new connector. |
+| `DELETE /connectors/{name}` | Removes one added from the phone, after revoking its sign-in. |
+| `GET /connectors/oauth/callback` | No device token: where a service sends the person back. Only a state the server is waiting for goes on. |
+| `GET /connectors/oauth/client.json` | No device token: this server's Client ID Metadata Document. |
 
 ## Apps and widgets
 

@@ -30,7 +30,10 @@ The phone talks to the server over HTTPS. Any of these works:
   `medra.example.org { reverse_proxy 127.0.0.1:8000 }`.
 
 A public address is safe to use because every call needs a device token (step 3). The server refuses everything except
-`/health` and `/pair` without one.
+`/health`, `/pair` and the two addresses a connector's sign-in uses without one.
+
+The server needs this HTTPS address, not only the phone: signing in to a connector sends the browser back to it (step 6).
+Write it in `medra.toml` as `public_url = "https://<machine>.<tailnet>.ts.net:8444"`.
 
 ## 3. Pair the phone
 
@@ -135,13 +138,77 @@ hours and the daily cap are on the server (`services/README.md`, "Notifications"
 
 A connector is an outside service that brings tools over MCP (the Model Context Protocol): your calendar, your home.
 Medra starts each one on the server, lists its tools and gives them to the agents you choose, under the same permissions
-as every other tool. A tool counts as reading only when its server says it only reads; anything else asks you first. The
-phone shows them under Medra settings, Connections, and from each agent's card: the state of each, the tools it brings,
-which agents may use it, and an on switch. Nothing secret is typed on the phone.
+as every other tool. The phone shows them under Medra settings, Connections, and from each agent's card: the state of
+each, the tools it brings, which agents may use it, and an on switch.
 
-Each connector is a `[[connectors]]` table in `medra.toml` (with Docker, `deploy/data/medra.toml`). A value written as
-`${NAME}` is a secret: Medra reads it from the environment or from `.env` when the connector starts, and never shows it to
-the model, to the phone or in a log. A connector that does not start shows as "Not connecting" with the reason, and Medra
+### Adding one from the phone
+
+In Connections, the + opens the services the server knows (`connector_catalog`: Google Calendar, Home Assistant, GitHub
+and Notion by default, each at the address its own documentation gives) and a field for any remote MCP server's
+address. What you add is kept on the server in `data/connectors/added.json`, next to the ones in `medra.toml`, and the
+phone shows what the server kept. A remote server is reached over HTTP. A connector that runs a program on the server
+(stdio) can only come from the catalog, which you write in `medra.toml`; the phone shows its whole command and asks
+before it is added.
+
+### Signing in
+
+A remote service that wants an account answers Medra with "sign in first" (HTTP 401). The connector then shows "Hay que
+iniciar sesión" with a button. The sign-in runs on the server, as the MCP authorization spec describes:
+
+1. The phone asks the server for the service's sign-in page, and opens it in the browser over Medra.
+2. You sign in there and allow Medra. The service sends the browser back to your server, to
+   `<public_url>/connectors/oauth/callback`, which takes the code and gets the tokens.
+3. The browser page says it is connected and sends you back to Connections, where the connector shows "Conectada".
+
+What this needs on the server:
+
+- **An HTTPS address in `public_url`.** The service sends you back there, and services only send you to HTTPS. Step 2 of
+  this guide gives the server one; write the same address in `medra.toml` as `public_url = "https://..."`. With Tailscale
+  serve the address only works from your own devices, which is enough: the browser that comes back is on your phone.
+- **A key for the sign-ins.** Tokens are kept on the server, encrypted, in `data/connectors/sign-ins.enc`. The key comes
+  from `.env`: put a long random text there once, for example `MEDRA_CONNECTOR_KEY=$(openssl rand -base64 32)`. Losing it
+  or changing it means signing in again. Without it the button says what is missing.
+
+Tokens never go to the phone, the model or the log. Medra refreshes them by itself, and "Cerrar sesión" asks the service
+to forget them (when it says where) and deletes them here.
+
+How Medra presents itself to the service, in this order:
+
+1. **Your own OAuth client**, when you made one at the service. Google Calendar and GitHub only work this way. Put it in
+   `medra.toml`, by the connector's name or the catalog entry's id, with the secret in `.env`:
+
+   ```toml
+   [connector_oauth_clients.google_calendar]
+   client_id = "1234-abc.apps.googleusercontent.com"
+   client_secret = "${GOOGLE_MCP_CLIENT_SECRET}"
+   ```
+
+   At the service, give the client your server's sign-in address, `<public_url>/connectors/oauth/callback`, as its
+   redirect URI.
+2. **This server's Client ID Metadata Document**, at `<public_url>/connectors/oauth/client.json`, for a service that takes
+   one. The service fetches that address itself, so it only works when `public_url` can be reached from the internet
+   (Tailscale Funnel, Cloudflare Tunnel, a reverse proxy). Behind Tailscale serve, set `connector_client_metadata =
+   false`, and Medra goes straight to the next way.
+3. **Dynamic registration**, which most services that sign in on their own still offer: Medra registers itself the first
+   time and keeps the registration for that service.
+
+While it signs in, Medra follows only `https` addresses on the internet, besides the connector's own address, so a
+service cannot point your server at your router or anything else at home. `connector_allow_private = true` lifts that,
+for a service on your own network that signs in with an address there.
+
+### Each tool: Siempre, Preguntar or Nunca
+
+A connector's page lists its tools in two groups, the ones that read and the ones that change something, each with
+Siempre, Preguntar or Nunca, for every agent. The starting point comes from what the server says: a tool that says it
+only reads runs without asking, and the rest ask. A tool new to Medra asks the first time even if it says it only
+reads, and so does one whose server changed its description; the question has a "Siempre" answer. Nunca wins over any
+grant an agent has.
+
+### In medra.toml
+
+A connector can also be a `[[connectors]]` table in `medra.toml` (with Docker, `deploy/data/medra.toml`). A value written
+as `${NAME}` is a secret: Medra reads it from the environment or from `.env` when the connector starts, and never shows it
+to the model, to the phone or in a log. A connector that does not start shows as "No conecta" with the reason, and Medra
 tries again by itself with a growing wait; the rest of the server works as before. `connector_start_timeout_seconds`,
 `connector_call_timeout_seconds`, `connector_ping_seconds`, `connector_retry_seconds` and `connector_retry_max_seconds`
 tune this.
@@ -159,67 +226,82 @@ agents = ["general", "planner"]
 # effects = { "list-events" = "read" }   # trust one tool as reading, or make one stricter
 ```
 
-What you change on the phone (on or off, which agents) is kept in `data/connectors/choices.json`, over these defaults. A
-stdio server's own messages go to `data/connectors/<name>.log`.
+An `http` connector with its own `Authorization` header uses that header and never signs in. What you change on the
+phone (on or off, which agents, each tool's choice) is kept in `data/connectors/choices.json`. A stdio server's own
+messages go to `data/connectors/<name>.log`.
+
+A catalog entry that runs a program looks like this; the phone shows `command` and `args` in full before adding it:
+
+```toml
+[[connector_catalog]]
+id = "calendar_local"
+title = "Google Calendar (on the server)"
+kind = "google_calendar"
+transport = "stdio"
+command = "npx"
+args = ["-y", "@cocal/google-calendar-mcp@2.7.0"]
+about = { en = "Your agents can look at your events.", es = "Tus agentes pueden mirar tus eventos." }
+```
+
+Writing `connector_catalog` replaces the default list, so copy the entries you want to keep from
+`services/src/medra/settings.py` (`default_catalog`).
 
 ### Google Calendar
 
-The server is [`@cocal/google-calendar-mcp`](https://github.com/nspady/google-calendar-mcp) (2.7.0, September 2026),
-started with `npx`, which the Docker image includes. It uses your own Google OAuth client, so nothing goes through anyone
-else's service.
+Google runs an MCP server for Calendar at `https://calendarmcp.googleapis.com/mcp/v1`
+([its guide](https://developers.google.com/workspace/calendar/api/guides/configure-mcp-server)). It signs in only with
+your own OAuth client:
 
-1. **Make an OAuth client.** In the [Google Cloud Console](https://console.cloud.google.com/), create or pick a project and
-   enable the Google Calendar API. Set up the consent screen ("External", your app's name and email) and add your own
-   address as a test user under Audience. Create an OAuth client ID of type **Desktop app** and download its JSON.
-2. **Sign in once, on a computer with a browser.** The sign-in opens a page on `localhost`, so it runs on your own
-   computer, not on the server:
+1. In the [Google Cloud Console](https://console.cloud.google.com/), pick a project and enable the Google Calendar API
+   and the Google Calendar MCP API. Set up the consent screen and add your own address as a test user.
+2. Create an OAuth client of type **Web application**, with `<public_url>/connectors/oauth/callback` as its authorized
+   redirect URI, and add the Calendar scopes the guide lists.
+3. Put the client in `medra.toml` under `[connector_oauth_clients.google_calendar]` (above) and its secret in `.env`, and
+   restart Medra.
+4. On the phone, add Google Calendar from the + and tap "Iniciar sesión".
 
-   ```bash
-   GOOGLE_OAUTH_CREDENTIALS=./gcp-oauth.keys.json GOOGLE_CALENDAR_MCP_TOKEN_PATH=./tokens.json \
-     npx -y @cocal/google-calendar-mcp@2.7.0 auth
-   ```
-
-   Choose your account and allow the calendar. It writes `tokens.json`.
-3. **Put both files on the server**, in `deploy/data/connectors/google/` (the container sees it as
-   `/app/data/connectors/google/`), add the `[[connectors]]` table above and restart Medra (`docker compose restart medra`).
-   The first start downloads the package and can take longer than the start timeout; Medra then tries again by itself.
-
-While the app stays in "Testing" on the consent screen, Google makes its sign-ins last 7 days, so step 2 is done again
-each week. Publishing it to production (unverified, for your own use) makes them last.
+The older way still works: [`@cocal/google-calendar-mcp`](https://github.com/nspady/google-calendar-mcp) over stdio, with
+the table above, a Desktop app client and a sign-in run once on a computer with a browser
+(`GOOGLE_OAUTH_CREDENTIALS=./gcp-oauth.keys.json GOOGLE_CALENDAR_MCP_TOKEN_PATH=./tokens.json npx -y
+@cocal/google-calendar-mcp@2.7.0 auth`), whose two files go in `deploy/data/connectors/google/`. While an app stays in
+"Testing" on the consent screen, Google makes its sign-ins last 7 days.
 
 ### Home Assistant
 
 Home Assistant has an official MCP server, the
-[Model Context Protocol Server](https://www.home-assistant.io/integrations/mcp_server/) integration, at `/api/mcp`.
+[Model Context Protocol Server](https://www.home-assistant.io/integrations/mcp_server/) integration, at `/api/mcp`. In
+Home Assistant, go to Settings, Devices & services, Add integration, and add **Model Context Protocol Server**. Its tools
+reach only the entities exposed to voice assistants (Settings, Voice assistants, Expose), so expose only what Medra may
+see and control. By default only an administrator may use `/api/mcp`.
 
-1. In Home Assistant, go to Settings, Devices & services, Add integration, and add **Model Context Protocol Server**. Its
-   tools reach only the entities exposed to voice assistants (Settings, Voice assistants, Expose), so expose only what
-   Medra may see and control.
-2. Make a **long-lived access token**: your profile, Security, Long-lived access tokens, Create token. By default only an
-   administrator's token may use `/api/mcp`. Copy it once.
-3. Put the token in Medra's `.env` (with Docker, `deploy/.env`), never in `medra.toml` or on the phone:
+- **Signing in from the phone.** Add Home Assistant from the +, give it the address where the Medra server reaches it
+  (such as `http://192.168.1.20:8123/api/mcp`), and tap "Iniciar sesión". Home Assistant signs in with a Client ID
+  Metadata Document, so the Medra server's `public_url` has to be one Home Assistant can fetch.
+- **With a token.** Make a long-lived access token (your profile, Security, Long-lived access tokens), put it in `.env`
+  as `MEDRA_HA_TOKEN=eyJ...`, and add the connector in `medra.toml`:
 
-   ```bash
-   MEDRA_HA_TOKEN=eyJ...
-   ```
+  ```toml
+  [[connectors]]
+  name = "home"
+  title = "Home Assistant"
+  kind = "home_assistant"
+  transport = "http"
+  url = "http://192.168.1.20:8123/api/mcp"   # where the Medra server reaches Home Assistant
+  headers = { Authorization = "Bearer ${MEDRA_HA_TOKEN}" }
+  agents = ["general"]
+  ```
 
-4. Add the connector and restart Medra:
+### GitHub and Notion
 
-   ```toml
-   [[connectors]]
-   name = "home"
-   title = "Home Assistant"
-   kind = "home_assistant"
-   transport = "http"
-   url = "http://192.168.1.20:8123/api/mcp"   # where the Medra server reaches Home Assistant
-   headers = { Authorization = "Bearer ${MEDRA_HA_TOKEN}" }
-   agents = ["general"]
-   ```
-
-Turning on a light or running a script asks you first, since those tools change something. A tool that only reads the
-house asks too, unless Home Assistant marks it as read-only or you add it to `effects`.
+- **GitHub** runs its MCP server at `https://api.githubcopilot.com/mcp/`
+  ([github-mcp-server](https://github.com/github/github-mcp-server)). It signs in only with an OAuth app of your own (put
+  it under `[connector_oauth_clients.github]`, with the callback above), or with a personal access token as an
+  `Authorization = "Bearer ${GITHUB_TOKEN}"` header in `medra.toml`.
+- **Notion** runs its MCP server at `https://mcp.notion.com/mcp`
+  ([its guide](https://developers.notion.com/docs/get-started-with-mcp)) and signs in on its own: add it from the + and
+  tap "Iniciar sesión".
 
 ### Any other MCP server
 
-Any server that speaks MCP over stdio or Streamable HTTP is added the same way, with `kind = "other"`. Its secrets go in
-`.env`, named with `${NAME}`.
+A remote one is added from the + by its address. One that runs on the server goes in `medra.toml`, as a connector or a
+catalog entry, with `kind = "other"`. Its secrets go in `.env`, named with `${NAME}`.

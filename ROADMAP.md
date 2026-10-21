@@ -15,6 +15,7 @@ Provisional. Each step should leave something that works on its own. Decisions a
    - Turns run on the server like Claude Code; the phone watches the log, so leaving or losing the network loses nothing.
    - Tools, connectors and skills are separate, as in Claude Code; one network tool with permission per host.
    - Connectors (MCP) over stdio and HTTP, whose tools join the same registry under the same grants, with a "Conexiones" screen on the phone; Google Calendar and Home Assistant documented. Done.
+   - Connectors added from the phone (a short catalog or a remote address), OAuth sign-in on the server with tokens encrypted and never on the phone, Siempre, Preguntar or Nunca per tool, a card for each call, and agents that suggest a connector. Done.
 5. **Apps and widgets made by agents.** Done in a first form:
    - Apps from templates or written from scratch, combining catalogue pieces with free-form parts in a locked-down WebView, with their own task in recents.
    - Widgets on Medra's home and the phone's launcher; reminders as notifications.
@@ -50,7 +51,7 @@ Provisional. Each step should leave something that works on its own. Decisions a
 
 ## Later, without a fixed place
 
-- More connectors (mail, the school portal), and entering a connector's token from the phone through the server.
+- More connectors (mail, the school portal), and a sub-registry of MCP servers read by the server instead of the hand-kept catalog.
 - Backups of the server's data; apps that work without a connection; battery and smoothness measured on a real phone; TalkBack checked.
 - A first run for someone else: install the server, pair the phone, choose the model.
 - Each app as its own APK, then a place to share apps, and agents shared as recipes without the person's data.
