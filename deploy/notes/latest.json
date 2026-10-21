@@ -1,9 +1,9 @@
 {
-  "title": "Tablas y comparaciones nuevas",
+  "title": "Respuestas con más color, conexiones con inicio de sesión y cambios al momento",
   "items": [
-    {"icon": "table", "text": "Las tablas se leen mejor: filas alternas, números alineados, barras y color de mejor a peor cuando ayuda, filas como tarjetas en el móvil y «Ver más» en las largas."},
-    {"icon": "chart-bar", "text": "Las comparaciones muestran los números como barras: se ve de un vistazo cuál gana y por cuánto."},
-    {"icon": "search", "text": "Conversaciones tiene buscador y el botón de nueva es un icono."}
+    {"icon": "chart-bar", "text": "Las cifras se comparan con su meta en una línea de color, dicen respecto a qué cambian y tienen tendencia. Filas, avisos, carruseles y tablas tienen variantes nuevas."},
+    {"icon": "plug", "text": "Conexiones: inicia sesión en un servicio desde el móvil, añade conectores con + y elige por herramienta Siempre, Preguntar o Nunca."},
+    {"icon": "zap", "text": "Cambiar la meta, el aviso, el color, el nombre o el widget de una app tarda segundos."}
   ],
-  "images": ["tables.jpg", "convs.jpg"]
+  "images": ["pieces.jpg", "connectors.jpg"]
 }
