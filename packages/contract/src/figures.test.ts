@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { barShares, columnKinds, compareBars, isFigure, readFigure, scaleShares } from "./figures.ts";
+import { barShares, columnKinds, compareBars, compareRow, isFigure, readFigure, scaleShares } from "./figures.ts";
 import type { Better, ColumnKind } from "./pieces.ts";
 
 // The same table of cases runs in the Android app (FiguresTest.kt), so both read a cell the same way.
@@ -32,4 +32,7 @@ describe("figures", () => {
       near(got!.map((b) => b.width), c.expect.map((b) => b.width));
       near(got!.map((b) => b.score), c.expect.map((b) => b.score));
     });
+
+  for (const c of cases.rows as { name: string; values: string[]; best?: number; better?: Better; expect: unknown }[])
+    it(`row: ${c.name}`, () => expect(compareRow(c)).toEqual(c.expect));
 });

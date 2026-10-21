@@ -50,6 +50,7 @@ import dev.medra.app.ui.render.barShares
 import dev.medra.app.ui.render.better
 import dev.medra.app.ui.render.columnKinds
 import dev.medra.app.ui.render.compareBars
+import dev.medra.app.ui.render.compareRow
 import dev.medra.app.ui.render.dataColor
 import dev.medra.app.ui.render.lucide
 import dev.medra.app.ui.render.scaleColor
@@ -231,9 +232,9 @@ private fun ScaleLegend() {
 }
 
 /**
- * Two or three options across rows. A row that says which way is better and has a figure in each value draws them as
- * paired bars: the length is the amount, the colour where it sits from worse to better against the best of the row. A row
- * of words sets the values side by side and tints the winner. Rows past the fold wait behind "Ver más", and a verdict
+ * Two or three options across rows. A row whose values start with a figure, and that says which way is better (or which
+ * value wins), draws them as paired bars: the length is the amount, the colour where it sits from worse to better against
+ * the best of the row, and words after a figure stay under its bar. A row of words sets the values side by side and tints the winner. Rows past the fold wait behind "Ver más", and a verdict
  * closes it: one line, or one tile per option.
  */
 @Composable
@@ -242,7 +243,8 @@ fun PieceCompare(p: Piece.Compare) {
   val colors = MaterialTheme.colorScheme
   val small = MaterialTheme.typography.bodySmall
   val label = MaterialTheme.typography.labelSmall.figures()
-  val bars = remember(p, look.compareFloor) { p.rows.map { r -> r.better?.let { compareBars(r.values, it, look.compareFloor) } } }
+  val figures = remember(p) { p.rows.map { compareRow(it.values, it.best, it.better) } }
+  val bars = remember(figures, look.compareFloor) { figures.map { f -> f?.let { compareBars(it.figures, it.better, look.compareFloor) } } }
   val shown = shownRows(p.rows.size, p.fold ?: look.compareFold, look.foldMinHidden)
   var open by rememberSaveable(p.rows.size, shown) { mutableStateOf(false) }
   val density = LocalDensity.current
@@ -250,8 +252,8 @@ fun PieceCompare(p: Piece.Compare) {
   // The names and figures beside the bars take the room the widest one needs, up to a limit.
   val (nameWidth, valueWidth) = remember(p, label, density) {
     fun widest(texts: List<String>) = with(density) { (texts.maxOfOrNull { measurer.measure(it, label, maxLines = 1, softWrap = false).size.width } ?: 0).toDp() }
-    val numeric = p.rows.filterIndexed { i, _ -> bars[i] != null }
-    minOf(widest(p.columns), look.compareNameMax) to minOf(widest(numeric.flatMap { it.values }), look.compareValueMax)
+    val numeric = figures.filterIndexed { i, _ -> bars[i] != null }.filterNotNull()
+    minOf(widest(p.columns), look.compareNameMax) to minOf(widest(numeric.flatMap { it.figures }), look.compareValueMax)
   }
   // Rows of words need the names above their columns, once, just before the first of them; bars carry the names beside them.
   val firstWords = bars.indexOfFirst { it == null }
@@ -260,13 +262,14 @@ fun PieceCompare(p: Piece.Compare) {
   fun CompareLine(i: Int) {
     val r = p.rows[i]
     val b = bars[i]
-    if (b != null) {
+    val f = figures[i]
+    if (b != null && f != null) {
       Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.Bottom) {
           Text(r.label, Modifier.weight(1f), style = small, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
-          if (r.better == Better.Less) Meta(stringResource(R.string.less_is_better))
+          if (f.better == Better.Less) Meta(stringResource(R.string.less_is_better))
         }
-        r.values.forEachIndexed { j, v ->
+        f.figures.forEachIndexed { j, v ->
           Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FadingText(p.columns.getOrNull(j) ?: "", Modifier.width(nameWidth), style = label, color = colors.onSurfaceVariant)
             Box(Modifier.weight(1f).height(look.compareBarHeight).clip(CircleShape).background(colors.surfaceContainer)) {
@@ -274,6 +277,8 @@ fun PieceCompare(p: Piece.Compare) {
             }
             FadingText(v, Modifier.width(valueWidth), style = label, color = colors.onSurface, textAlign = TextAlign.End)
           }
+          // Words that came after the figure ("carga lenta") sit under its bar.
+          if (f.notes[j].isNotBlank()) Meta(f.notes[j], Modifier.padding(start = nameWidth + 8.dp))
         }
       }
     } else {

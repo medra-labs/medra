@@ -110,3 +110,51 @@ fun ColumnKind.better(): Better? = when (this) {
   ColumnKind.Less -> Better.Less
   else -> null
 }
+
+// What may come between a value's figure and the words that go with it: ", ", "; ", " (", " · ", " — ", " - ".
+private val NOTE = Regex(",\\s|;\\s?|\\s\\(|\\s[·—–-]\\s")
+private val UNIT_MARKS = Regex("[~≈<>±–\\-\\s]")
+
+/** A value that starts with a figure: the figure, and the words after it. */
+data class LeadFigure(val figure: String, val note: String)
+
+/** A value that starts with a figure, split into the figure and the words after it, or null when it does not start with one. */
+fun leadFigure(text: String): LeadFigure? {
+  val t = text.trim()
+  if (isFigure(t)) return LeadFigure(t, "")
+  val m = NOTE.find(t) ?: return null
+  val figure = t.substring(0, m.range.first).trim()
+  if (!isFigure(figure)) return null
+  val note = t.substring(m.range.last + 1).trim()
+  return LeadFigure(figure, if ("(" in m.value) note.removeSuffix(")") else note)
+}
+
+/** The unit around a figure ("mAh", "€", "M km"), lower-cased and without spaces; empty when it has none. */
+private fun unitOf(figure: String): String = figure.replace(NUMBER, "").replace(UNIT_MARKS, "").lowercase()
+
+/** A comparison row drawn as bars: which way is better, each value's figure and the words that went after it. */
+data class FigureRow(val better: Better, val figures: List<String>, val notes: List<String>)
+
+/**
+ * Whether a row of a comparison draws bars, and which way is better, as compareRow in packages/contract/src/figures.ts.
+ * Every value has to start with a figure, all in one unit; words after it ("3.349 mAh, carga lenta") stay beside the bar
+ * as its note. The direction is `better` when the model gave it, or else read from `best`: a winner holding the most
+ * means more is better, the least means less. Null when the row is words.
+ */
+fun compareRow(values: List<String>, best: Int?, better: Better?): FigureRow? {
+  val lead = values.map(::leadFigure)
+  if (lead.size < 2 || lead.any { it == null }) return null
+  val split = lead.map { it!! }
+  if (split.map { unitOf(it.figure) }.filter { it.isNotEmpty() }.toSet().size > 1) return null
+  val direction = better ?: run {
+    val vs = split.map { readFigure(it.figure)!! }
+    val winner = best?.let { vs.getOrNull(it) } ?: return null
+    val others = vs.filterIndexed { i, _ -> i != best }
+    when {
+      others.all { winner > it } -> Better.More
+      others.all { winner < it } -> Better.Less
+      else -> return null
+    }
+  }
+  return FigureRow(direction, split.map { it.figure }, split.map { it.note })
+}

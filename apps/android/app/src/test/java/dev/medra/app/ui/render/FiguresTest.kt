@@ -81,4 +81,15 @@ class FiguresTest {
       near(name, expect.map { it.jsonObject["score"]!!.jsonPrimitive.double }, got.map { it.score })
     }
   }
+
+  @Test
+  fun aComparisonRowIsFiguresOrWords() {
+    for (c in cases["rows"]!!.jsonArray.map { it.jsonObject }) {
+      val name = c["name"]!!.jsonPrimitive.content
+      val got = compareRow(strings(c["values"]!!.jsonArray), (c["best"] as? JsonPrimitive)?.int, (c["better"] as? JsonPrimitive)?.content?.let(::better))
+      val expect = c["expect"] as? JsonObject
+      if (expect == null) { assertNull(name, got); continue }
+      assertEquals(name, FigureRow(better(expect["better"]!!.jsonPrimitive.content), strings(expect["figures"]!!.jsonArray), strings(expect["notes"]!!.jsonArray)), got)
+    }
+  }
 }
