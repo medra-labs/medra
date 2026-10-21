@@ -9407,6 +9407,16 @@ const ColumnKind = _enum([
 	"less"
 ]);
 const Better = _enum(["more", "less"]);
+const Emphasis = _enum([
+	"ghost",
+	"soft",
+	"solid"
+]);
+const Size = _enum([
+	"sm",
+	"md",
+	"lg"
+]);
 const App = _enum([
 	"whatsapp",
 	"gmail",
@@ -9443,7 +9453,16 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		label: string(),
 		value: string(),
 		note: string().optional(),
-		delta: string().optional()
+		delta: string().optional(),
+		goal: number$1().positive().optional(),
+		better: Better.optional(),
+		variant: _enum([
+			"plain",
+			"bar",
+			"ring"
+		]).optional(),
+		emphasis: Emphasis.optional(),
+		size: Size.optional()
 	}),
 	object({
 		type: literal("badge"),
@@ -9476,7 +9495,14 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		icon: Icon.optional(),
 		photo: string().optional(),
 		image,
-		find
+		find,
+		lead: _enum([
+			"picture",
+			"icon",
+			"figure"
+		]).optional(),
+		emphasis: Emphasis.optional(),
+		size: Size.optional()
 	}),
 	object({
 		type: literal("callout"),
@@ -9484,7 +9510,14 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		title: string(),
 		text: string().optional(),
 		tone: Tone.optional(),
-		app: App.optional()
+		app: App.optional(),
+		variant: _enum([
+			"title",
+			"quiet",
+			"tinted"
+		]).optional(),
+		emphasis: Emphasis.optional(),
+		size: Size.optional()
 	}),
 	object({
 		type: literal("choice"),
@@ -9583,7 +9616,9 @@ const Piece = lazy(() => discriminatedUnion("type", [
 			"poster",
 			"tiles",
 			"list",
-			"versus"
+			"versus",
+			"lead",
+			"steps"
 		]).optional(),
 		items: array$1(object({
 			title: string(),
@@ -9596,7 +9631,8 @@ const Piece = lazy(() => discriminatedUnion("type", [
 			selected: boolean().optional(),
 			to
 		})).min(2),
-		selected: to
+		selected: to,
+		size: Size.optional()
 	}),
 	object({
 		type: literal("checklist"),
@@ -9747,7 +9783,10 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		max: number$1().positive().optional(),
 		goal: number$1().positive().optional(),
 		highlight: number$1().int().nonnegative().optional(),
-		low: number$1().int().nonnegative().optional()
+		low: number$1().int().nonnegative().optional(),
+		variant: _enum(["bars", "line"]).optional(),
+		emphasis: Emphasis.optional(),
+		size: Size.optional()
 	}),
 	object({
 		type: literal("search"),
@@ -9902,16 +9941,100 @@ object({
 	steps: array$1(Step).min(1)
 });
 //#endregion
+//#region ../contract/src/figures.ts
+const NUMBER = /[-−+]?\d(?:[\d.,]|[   ](?=\d{3}(?!\d)))*/;
+/** The number a cell holds, read the way people write it in Spanish or English, or null when it holds none. */
+function readFigure(text) {
+	const m = text.match(NUMBER);
+	if (!m) return null;
+	let run = m[0].replace(/[   ]/g, "").replace("−", "-").replace(/[.,]+$/, "");
+	const dots = (run.match(/\./g) ?? []).length;
+	const commas = (run.match(/,/g) ?? []).length;
+	if (dots && commas) {
+		const decimal = run.lastIndexOf(".") > run.lastIndexOf(",") ? "." : ",";
+		run = run.split(decimal === "." ? "," : ".").join("").replace(",", ".");
+	} else if (dots + commas > 1) run = run.replace(/[.,]/g, "");
+	else if (dots + commas === 1) {
+		const [whole, part] = run.split(/[.,]/);
+		run = part.length === 3 && /^[-+]?[1-9]\d{0,2}$/.test(whole) ? whole + part : `${whole}.${part}`;
+	}
+	const n = Number(run);
+	return Number.isFinite(n) ? n : null;
+}
+const UNIT = /^(?:[\p{L}%°€$£¥/.²³·]+(?: [\p{L}%°€$£¥/.²³·]+)?)?$/u;
+const UNIT_MAX = 8;
+/** True when a cell reads as a figure: a number, maybe a range, with at most a short unit around it. */
+function isFigure(text) {
+	const t = text.trim();
+	const m = t.match(/^[~≈<>±]?\s*[€$£]?\s*/);
+	const rest = t.slice(m?.[0].length ?? 0);
+	const n = rest.match(NUMBER);
+	if (!n || n.index !== 0) return false;
+	let tail = rest.slice(n[0].length).trim();
+	const range = tail.match(/^[–-]\s*\d[\d.,]*/);
+	if (range) tail = tail.slice(range[0].length).trim();
+	return tail.length <= UNIT_MAX && UNIT.test(tail);
+}
+const NOTE = /,\s|;\s?|\s\(|\s[·—–-]\s/;
+/** A value that starts with a figure, split into the figure and the words after it, or null when it does not start with one. */
+function leadFigure(text) {
+	const t = text.trim();
+	if (isFigure(t)) return {
+		figure: t,
+		note: ""
+	};
+	const m = t.match(NOTE);
+	if (!m || m.index === void 0) return null;
+	const figure = t.slice(0, m.index).trim();
+	if (!isFigure(figure)) return null;
+	const note = t.slice(m.index + m[0].length).trim();
+	return {
+		figure,
+		note: m[0].includes("(") ? note.replace(/\)$/, "") : note
+	};
+}
+/** The unit around a figure ("mAh", "€", "M km"), lower-cased and without spaces; empty when it has none. */
+function unitOf(figure) {
+	return figure.replace(new RegExp(NUMBER.source, "g"), "").replace(/[~≈<>±–\-\s]/g, "").toLowerCase();
+}
+/**
+* Whether a row of a comparison draws bars, and which way is better. Every value has to start with a figure, all in one
+* unit; words after it ("3.349 mAh, carga lenta") stay beside the bar as its note. The direction is `better` when the
+* model gave it, or else read from `best`: a winner holding the most means more is better, the least means less. Null
+* when the row is words.
+*/
+function compareRow(row) {
+	const lead = row.values.map(leadFigure);
+	if (lead.length < 2 || lead.some((l) => l === null)) return null;
+	const split = lead;
+	if (new Set(split.map((l) => unitOf(l.figure)).filter((u) => u !== "")).size > 1) return null;
+	let better = row.better;
+	if (!better) {
+		const vs = split.map((l) => readFigure(l.figure));
+		const best = row.best === void 0 ? void 0 : vs[row.best];
+		if (best === void 0) return null;
+		const others = vs.filter((_, i) => i !== row.best);
+		if (others.every((v) => best > v)) better = "more";
+		else if (others.every((v) => best < v)) better = "less";
+		else return null;
+	}
+	return {
+		better,
+		figures: split.map((l) => l.figure),
+		notes: split.map((l) => l.note)
+	};
+}
+//#endregion
 //#region src/descriptions.ts
 const descriptions = {
 	text: "A line or paragraph of plain text",
 	heading: "A title; level 1 is the page title, 2 a section",
-	stat: "One figure with its label, an optional change and a note. Put the unit inside value (\"6.9 h\")",
+	stat: "One figure with its label, an optional change and a note. Put the unit inside value (\"6.9 h\"). With goal, a number on value's scale, variant bar or ring draws it against the goal; better (more or less) colours the change",
 	badge: "A short label; tone only when the colour means something",
 	button: "A button. Its action says what happens when it is pressed",
 	progress: "A labelled bar; value from 0 to 1",
-	row: "A line with a title, optional detail and time, and the app or icon it comes from. find is the exact thing to show a small picture of, in 2 to 6 words; image is an https link, only one a tool returned, and wins over find",
-	callout: "Something that needs attention, with a tone and the app it comes from",
+	row: "A line with a title, optional detail and time, and the app or icon it comes from. find is the exact thing to show a small picture of, in 2 to 6 words; image is an https link, only one a tool returned, and wins over find. lead is what starts it: its picture, its icon, or figure, which sets meta large (a time, a price)",
+	callout: "Something that needs attention, with a tone and the app it comes from. variant quiet keeps the tone in a mark, tinted also tints the ground for what is at stake; size sm fits it in one line",
 	choice: "A setting with two or more options; selected is the index of the current one. Give it a $variable to keep the pick on the page",
 	chat: "A conversation: messages from the person or from someone else, drafts included",
 	hero: "A large opening block with an icon, a title and a scene (rain or night)",
@@ -9921,9 +10044,9 @@ const descriptions = {
 	table: "Rows and columns. kinds has one per column: number sets it right, bar draws each amount as a bar, more or less colour it from worse to better (more or less is better). highlight is the index of a row to mark, cards shows each row as a small card, fold how many rows show before the rest fold away",
 	line: "A line chart of values over labels",
 	tabs: "Two or more tabs. selected is the index of the chosen one; give it a $variable and the tap changes the variable",
-	carousel: "Items to browse sideways, as posters, tiles, a list or a versus. An item's find is the exact thing to show a picture of; its image is an https link, only one a tool returned, and wins over find. selected is the index of the picked item; give it a $variable and tapping an item sets the variable",
+	carousel: "Items to browse sideways, as posters, tiles, a list, a versus, lead (the first in front, for which one to get) or steps (numbered, in order). An item's find is the exact thing to show a picture of; its image is an https link, only one a tool returned, and wins over find. selected is the index of the picked item; give it a $variable and tapping an item sets the variable",
 	checklist: "Items the person ticks. ticked holds the texts of the ticked items; give it a $variable and every tick changes the variable. Without one the ticks are lost when the screen closes",
-	compare: "Two or three options side by side across rows. A row with better (more or less is better) and a figure in each value draws them as bars from worse to better; a row of words marks its winner with best, its index. verdict is one line, or one per option on when to pick it (\"si grabas mucho vídeo\"). fold is how many rows show before the rest fold away. Any other summary goes in a Text after it",
+	compare: "Two or three options side by side across rows. A row whose values each start with a figure, maybe followed by a comma and a few words, draws them as bars; better says whether more or less wins. A row of words marks its winner with best, its index. verdict is one line, or one per option on when to pick it (\"si grabas mucho vídeo\"). fold is how many rows show before the rest fold away. Any other summary goes in a Text after it",
 	form: "Fields to fill: select, text, slider or switch. A field's value (or on, for a switch) can be a $variable: the field shows it and writes the person's change back",
 	ask: "The line where the person asks the assistant; typing shows it being written",
 	chips: "Short options to pick from. selected is the index of the chosen one; give it a $variable and the tap changes the variable",
@@ -9931,7 +10054,7 @@ const descriptions = {
 	route: "Where each step ran, on the phone (local) or hosted (remote)",
 	photo: "A picture of the exact thing described in find, which the app looks up. image is an https link, only one a tool returned. Never invent a link",
 	meter: "Rows of measured items, each with a value and a score from 0 to 1",
-	metric: "A figure with its history. value is the number only (\"6.9\") and unit goes in unit (\"h\"), never both in value. values and labels are the history behind it",
+	metric: "A figure with its history. value is the number only (\"6.9\") and unit goes in unit (\"h\"), never both in value. values and labels are the history behind it, drawn as bars or, with variant line, as a line",
 	search: "A search field showing a query",
 	threads: "A list of conversations with agents, with unread counts",
 	ring: "A ring that shows a share from 0 to 1 with a label",
@@ -10071,6 +10194,8 @@ let text = "";
 for await (const chunk of process.stdin) text += chunk;
 const parsed = parser.parse(text);
 const sandboxes = [];
+const unbarred = [];
+const STARTS_WITH_NUMBER = /^[~≈<>±€$£\s]*[-−+]?\d/;
 const walk = (node) => {
 	if (Array.isArray(node)) return node.forEach(walk);
 	if (!node || typeof node !== "object") return;
@@ -10079,6 +10204,13 @@ const walk = (node) => {
 		html: n.props?.html ?? "",
 		tools: n.props?.tools ?? []
 	});
+	if (n.type === "element" && n.typeName === "Compare" && Array.isArray(n.props?.rows)) for (const r of n.props.rows) {
+		const values = Array.isArray(r?.values) ? r.values.map(String) : [];
+		if (values.length > 1 && values.every((v) => STARTS_WITH_NUMBER.test(v)) && !compareRow({
+			...r,
+			values
+		})) unbarred.push(String(r.label ?? ""));
+	}
 	Object.values(n.props ?? {}).forEach(walk);
 };
 walk(parsed.root);
@@ -10091,6 +10223,7 @@ console.log(JSON.stringify({
 	})),
 	unresolved: meta.unresolved,
 	sandboxes,
+	unbarred,
 	tree: parsed.root ?? null,
 	state: parsed.stateDeclarations ?? {}
 }));

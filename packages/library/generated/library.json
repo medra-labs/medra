@@ -10,8 +10,8 @@
       "description": "A title; level 1 is the page title, 2 a section"
     },
     "Stat": {
-      "signature": "Stat(label: string, value: string, note?: string, delta?: string)",
-      "description": "One figure with its label, an optional change and a note. Put the unit inside value (\"6.9 h\")"
+      "signature": "Stat(label: string, value: string, note?: string, delta?: string, goal?: number, better?: \"more\" | \"less\", variant?: \"plain\" | \"bar\" | \"ring\", emphasis?: \"ghost\" | \"soft\" | \"solid\", size?: \"sm\" | \"md\" | \"lg\")",
+      "description": "One figure with its label, an optional change and a note. Put the unit inside value (\"6.9 h\"). With goal, a number on value's scale, variant bar or ring draws it against the goal; better (more or less) colours the change"
     },
     "Badge": {
       "signature": "Badge(text: string, tone?: \"neutral\" | \"ok\" | \"warn\" | \"danger\" | \"local\" | \"remote\")",
@@ -26,12 +26,12 @@
       "description": "A labelled bar; value from 0 to 1"
     },
     "Row": {
-      "signature": "Row(title: string, action?: ActionExpression, text?: string, meta?: string, tone?: \"neutral\" | \"ok\" | \"warn\" | \"danger\" | \"local\" | \"remote\", app?: \"whatsapp\" | \"gmail\" | \"calendar\" | \"maps\" | \"moodle\" | \"telegram\", icon?: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\" | \"droplet\" | \"wind\" | \"smile\" | \"dumbbell\" | \"flame\" | \"glass-water\", image?: string, find?: string)",
-      "description": "A line with a title, optional detail and time, and the app or icon it comes from. find is the exact thing to show a small picture of, in 2 to 6 words; image is an https link, only one a tool returned, and wins over find"
+      "signature": "Row(title: string, action?: ActionExpression, text?: string, meta?: string, tone?: \"neutral\" | \"ok\" | \"warn\" | \"danger\" | \"local\" | \"remote\", app?: \"whatsapp\" | \"gmail\" | \"calendar\" | \"maps\" | \"moodle\" | \"telegram\", icon?: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\" | \"droplet\" | \"wind\" | \"smile\" | \"dumbbell\" | \"flame\" | \"glass-water\", image?: string, find?: string, lead?: \"picture\" | \"icon\" | \"figure\", emphasis?: \"ghost\" | \"soft\" | \"solid\", size?: \"sm\" | \"md\" | \"lg\")",
+      "description": "A line with a title, optional detail and time, and the app or icon it comes from. find is the exact thing to show a small picture of, in 2 to 6 words; image is an https link, only one a tool returned, and wins over find. lead is what starts it: its picture, its icon, or figure, which sets meta large (a time, a price)"
     },
     "Callout": {
-      "signature": "Callout(title: string, text?: string, tone?: \"neutral\" | \"ok\" | \"warn\" | \"danger\" | \"local\" | \"remote\", app?: \"whatsapp\" | \"gmail\" | \"calendar\" | \"maps\" | \"moodle\" | \"telegram\")",
-      "description": "Something that needs attention, with a tone and the app it comes from"
+      "signature": "Callout(title: string, text?: string, tone?: \"neutral\" | \"ok\" | \"warn\" | \"danger\" | \"local\" | \"remote\", app?: \"whatsapp\" | \"gmail\" | \"calendar\" | \"maps\" | \"moodle\" | \"telegram\", variant?: \"title\" | \"quiet\" | \"tinted\", emphasis?: \"ghost\" | \"soft\" | \"solid\", size?: \"sm\" | \"md\" | \"lg\")",
+      "description": "Something that needs attention, with a tone and the app it comes from. variant quiet keeps the tone in a mark, tinted also tints the ground for what is at stake; size sm fits it in one line"
     },
     "Choice": {
       "signature": "Choice(label: string, options: string[], selected: $binding<number>)",
@@ -70,8 +70,8 @@
       "description": "Two or more tabs. selected is the index of the chosen one; give it a $variable and the tap changes the variable"
     },
     "Carousel": {
-      "signature": "Carousel(items: {title: string, text?: string, meta?: string, icon?: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\" | \"droplet\" | \"wind\" | \"smile\" | \"dumbbell\" | \"flame\" | \"glass-water\", image?: string, find?: string, selected?: boolean}[], variant?: \"poster\" | \"tiles\" | \"list\" | \"versus\", selected?: $binding<number>)",
-      "description": "Items to browse sideways, as posters, tiles, a list or a versus. An item's find is the exact thing to show a picture of; its image is an https link, only one a tool returned, and wins over find. selected is the index of the picked item; give it a $variable and tapping an item sets the variable"
+      "signature": "Carousel(items: {title: string, text?: string, meta?: string, icon?: \"cloud-rain\" | \"calendar-clock\" | \"moon\" | \"bell-ring\" | \"repeat\" | \"layout-grid\" | \"user-plus\" | \"notebook-text\" | \"eye\" | \"sun\" | \"map-pin\" | \"umbrella\" | \"footprints\" | \"clock\" | \"check\" | \"plug\" | \"watch\" | \"sliders\" | \"file-text\" | \"monitor\" | \"lock\" | \"pause\" | \"play\" | \"x\" | \"user-minus\" | \"undo\" | \"smartphone\" | \"bot\" | \"zap\" | \"cpu\" | \"message-circle\" | \"circle-help\" | \"users\" | \"compass\" | \"arrow-up\" | \"sparkles\" | \"mic\" | \"image\" | \"git-branch\" | \"list-filter\" | \"arrow-left\" | \"hand-fist\" | \"plane\" | \"graduation-cap\" | \"search\" | \"droplet\" | \"wind\" | \"smile\" | \"dumbbell\" | \"flame\" | \"glass-water\", image?: string, find?: string, selected?: boolean}[], variant?: \"poster\" | \"tiles\" | \"list\" | \"versus\" | \"lead\" | \"steps\", selected?: $binding<number>, size?: \"sm\" | \"md\" | \"lg\")",
+      "description": "Items to browse sideways, as posters, tiles, a list, a versus, lead (the first in front, for which one to get) or steps (numbered, in order). An item's find is the exact thing to show a picture of; its image is an https link, only one a tool returned, and wins over find. selected is the index of the picked item; give it a $variable and tapping an item sets the variable"
     },
     "Checklist": {
       "signature": "Checklist(items: {text: string, done?: boolean}[], ticked?: $binding<string[]>)",
@@ -110,8 +110,8 @@
       "description": "Rows of measured items, each with a value and a score from 0 to 1"
     },
     "Metric": {
-      "signature": "Metric(label: string, value: string, values: number[], unit?: string, note?: string, score?: number, labels?: string[], scores?: number[], max?: number, goal?: number, highlight?: number, low?: number)",
-      "description": "A figure with its history. value is the number only (\"6.9\") and unit goes in unit (\"h\"), never both in value. values and labels are the history behind it"
+      "signature": "Metric(label: string, value: string, values: number[], unit?: string, note?: string, score?: number, labels?: string[], scores?: number[], max?: number, goal?: number, highlight?: number, low?: number, variant?: \"bars\" | \"line\", emphasis?: \"ghost\" | \"soft\" | \"solid\", size?: \"sm\" | \"md\" | \"lg\")",
+      "description": "A figure with its history. value is the number only (\"6.9\") and unit goes in unit (\"h\"), never both in value. values and labels are the history behind it, drawn as bars or, with variant line, as a line"
     },
     "Search": {
       "signature": "Search(text: string)",
@@ -408,6 +408,41 @@
           },
           "delta": {
             "type": "string"
+          },
+          "goal": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "better": {
+            "type": "string",
+            "enum": [
+              "more",
+              "less"
+            ]
+          },
+          "variant": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "bar",
+              "ring"
+            ]
+          },
+          "emphasis": {
+            "type": "string",
+            "enum": [
+              "ghost",
+              "soft",
+              "solid"
+            ]
+          },
+          "size": {
+            "type": "string",
+            "enum": [
+              "sm",
+              "md",
+              "lg"
+            ]
           }
         },
         "required": [
@@ -415,7 +450,7 @@
           "value"
         ],
         "additionalProperties": false,
-        "description": "One figure with its label, an optional change and a note. Put the unit inside value (\"6.9 h\")"
+        "description": "One figure with its label, an optional change and a note. Put the unit inside value (\"6.9 h\"). With goal, a number on value's scale, variant bar or ring draws it against the goal; better (more or less) colours the change"
       },
       "Badge": {
         "type": "object",
@@ -641,13 +676,37 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120
+          },
+          "lead": {
+            "type": "string",
+            "enum": [
+              "picture",
+              "icon",
+              "figure"
+            ]
+          },
+          "emphasis": {
+            "type": "string",
+            "enum": [
+              "ghost",
+              "soft",
+              "solid"
+            ]
+          },
+          "size": {
+            "type": "string",
+            "enum": [
+              "sm",
+              "md",
+              "lg"
+            ]
           }
         },
         "required": [
           "title"
         ],
         "additionalProperties": false,
-        "description": "A line with a title, optional detail and time, and the app or icon it comes from. find is the exact thing to show a small picture of, in 2 to 6 words; image is an https link, only one a tool returned, and wins over find"
+        "description": "A line with a title, optional detail and time, and the app or icon it comes from. find is the exact thing to show a small picture of, in 2 to 6 words; image is an https link, only one a tool returned, and wins over find. lead is what starts it: its picture, its icon, or figure, which sets meta large (a time, a price)"
       },
       "Callout": {
         "type": "object",
@@ -679,13 +738,37 @@
               "moodle",
               "telegram"
             ]
+          },
+          "variant": {
+            "type": "string",
+            "enum": [
+              "title",
+              "quiet",
+              "tinted"
+            ]
+          },
+          "emphasis": {
+            "type": "string",
+            "enum": [
+              "ghost",
+              "soft",
+              "solid"
+            ]
+          },
+          "size": {
+            "type": "string",
+            "enum": [
+              "sm",
+              "md",
+              "lg"
+            ]
           }
         },
         "required": [
           "title"
         ],
         "additionalProperties": false,
-        "description": "Something that needs attention, with a tone and the app it comes from"
+        "description": "Something that needs attention, with a tone and the app it comes from. variant quiet keeps the tone in a mark, tinted also tints the ground for what is at stake; size sm fits it in one line"
       },
       "Choice": {
         "type": "object",
@@ -1256,20 +1339,30 @@
               "poster",
               "tiles",
               "list",
-              "versus"
+              "versus",
+              "lead",
+              "steps"
             ]
           },
           "selected": {
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "size": {
+            "type": "string",
+            "enum": [
+              "sm",
+              "md",
+              "lg"
+            ]
           }
         },
         "required": [
           "items"
         ],
         "additionalProperties": false,
-        "description": "Items to browse sideways, as posters, tiles, a list or a versus. An item's find is the exact thing to show a picture of; its image is an https link, only one a tool returned, and wins over find. selected is the index of the picked item; give it a $variable and tapping an item sets the variable"
+        "description": "Items to browse sideways, as posters, tiles, a list, a versus, lead (the first in front, for which one to get) or steps (numbered, in order). An item's find is the exact thing to show a picture of; its image is an https link, only one a tool returned, and wins over find. selected is the index of the picked item; give it a $variable and tapping an item sets the variable"
       },
       "Checklist": {
         "type": "object",
@@ -1980,6 +2073,29 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "variant": {
+            "type": "string",
+            "enum": [
+              "bars",
+              "line"
+            ]
+          },
+          "emphasis": {
+            "type": "string",
+            "enum": [
+              "ghost",
+              "soft",
+              "solid"
+            ]
+          },
+          "size": {
+            "type": "string",
+            "enum": [
+              "sm",
+              "md",
+              "lg"
+            ]
           }
         },
         "required": [
@@ -1988,7 +2104,7 @@
           "values"
         ],
         "additionalProperties": false,
-        "description": "A figure with its history. value is the number only (\"6.9\") and unit goes in unit (\"h\"), never both in value. values and labels are the history behind it"
+        "description": "A figure with its history. value is the number only (\"6.9\") and unit goes in unit (\"h\"), never both in value. values and labels are the history behind it, drawn as bars or, with variant line, as a line"
       },
       "Search": {
         "type": "object",
