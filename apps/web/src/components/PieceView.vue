@@ -731,7 +731,7 @@ const vFade = {
 .tblwrap { display: flex; flex-direction: column; gap: 6px; }
 .cap { padding: 0 4px; }
 .tbl { width: 100%; border-collapse: separate; border-spacing: 0; padding: 6px; border-radius: 18px; background: var(--surface); font-size: 14px; }
-.tbl th { text-align: left; font-weight: 400; padding: 4px 8px 2px; }
+.tbl th { text-align: left; font-weight: 400; padding: 4px 8px 2px; white-space: nowrap; }
 .tbl td { padding: 7px 8px; }
 .tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
 .tbl tr.alt td { background: var(--raised); }
