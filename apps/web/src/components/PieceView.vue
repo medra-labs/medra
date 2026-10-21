@@ -778,7 +778,7 @@ const vFade = {
 .ctext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .corner { position: absolute; top: 14px; right: 14px; }
 .callout:has(.corner) b { padding-right: 24px; }
-.lead { margin-top: 2px; align-self: flex-start; }
+.row .lead { margin-top: 2px; align-self: flex-start; }
 .row { align-items: flex-start; }
 .callout b { font-weight: 600; }
 .ctext span { color: var(--fg2); }
