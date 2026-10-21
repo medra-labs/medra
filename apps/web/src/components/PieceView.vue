@@ -95,8 +95,8 @@ const toneMark: Record<Tone, unknown> = { neutral: Info, ok: Check, warn: Triang
 const unitOf = (value: string) => value.replace(/^[^\d−-]*[-−]?[\d.,]+\s*/, "");
 // The words the pieces draw around a figure, in the page's language.
 const FIGURE_WORDS_BY_LANG = {
-  en: { goal: "goal", from: "from", worse: "worse", better: "better", trend: { up: "rising", down: "falling", steady: "steady" }, lowest: "lowest", highest: "highest", axisFrom: "axis starts at" },
-  es: { goal: "meta", from: "desde", worse: "peor", better: "mejor", trend: { up: "subiendo", down: "bajando", steady: "estable" }, lowest: "mínimo", highest: "máximo", axisFrom: "el eje empieza en" },
+  en: { goal: "goal", from: "from", worse: "worse", better: "better", trend: { up: "rising", down: "falling", steady: "steady" }, lowest: "lowest", highest: "highest", axisFrom: "axis starts at", more: "Show {n} more" },
+  es: { goal: "meta", from: "desde", worse: "peor", better: "mejor", trend: { up: "subiendo", down: "bajando", steady: "estable" }, lowest: "mínimo", highest: "máximo", axisFrom: "el eje empieza en", more: "Ver {n} más" },
 };
 const FIGURE_WORDS = computed(() => FIGURE_WORDS_BY_LANG[lang.value]);
 // A figure the piece writes (the goal, where an axis starts) follows how the model wrote the value beside it: "1.240 €" and
@@ -369,19 +369,19 @@ const vFade = {
         <tr v-for="(r, i) in piece.rows.slice(0, tableLook(piece).shown)" :key="i" :class="{ alt: i % 2 === 0, hl: piece.highlight === i }">
           <td v-for="(c, j) in r" :key="j" :class="{ first: j === 0, num: tableLook(piece).kinds[j] !== 'text' }">
             <span v-if="tableLook(piece).kinds[j] === 'bar'" class="tbar">
-              <span class="mini"><i :style="{ width: (tableLook(piece).shares[j]?.[i] ?? 0) * 100 + '%', opacity: TABLE.faintest + (1 - TABLE.faintest) * (tableLook(piece).shares[j]?.[i] ?? 0) }" /></span>{{ c }}
+              <span class="tline"><i :style="{ width: (tableLook(piece).shares[j]?.[i] ?? 0) * 100 + '%', opacity: TABLE.faintest + (1 - TABLE.faintest) * (tableLook(piece).shares[j]?.[i] ?? 0) }" /></span>{{ c }}
             </span>
             <span
               v-else-if="tableLook(piece).shares[j]?.[i] != null"
               class="tscale"
-              :style="{ background: `color-mix(in oklab, ${scaleColor(tableLook(piece).shares[j]![i]!)} ${TABLE.scaleTint}%, transparent)` }"
+              :style="{ color: scaleColor(tableLook(piece).shares[j]![i]!) }"
             >{{ c }}</span>
             <template v-else>{{ c }}</template>
           </td>
         </tr>
       </tbody>
     </table>
-    <button v-if="tableLook(piece).shown < piece.rows.length" class="more meta" @click="unfolded = true">Show {{ piece.rows.length - tableLook(piece).shown }} more</button>
+    <button v-if="tableLook(piece).shown < piece.rows.length" class="more meta" @click="unfolded = true">{{ FIGURE_WORDS.more.replace("{n}", String(piece.rows.length - tableLook(piece).shown)) }}</button>
   </div>
 
   <div v-else-if="piece.type === 'line'" class="lchart">
@@ -456,7 +456,7 @@ const vFade = {
         <div class="cmprow"><span v-for="(v, i) in r.values" :key="i" class="cv" :class="{ best: r.best === i }">{{ v }}</span></div>
       </div>
     </template>
-    <button v-if="compareLook(piece).shown < piece.rows.length" class="more meta" @click="unfolded = true">Show {{ piece.rows.length - compareLook(piece).shown }} more</button>
+    <button v-if="compareLook(piece).shown < piece.rows.length" class="more meta" @click="unfolded = true">{{ FIGURE_WORDS.more.replace("{n}", String(piece.rows.length - compareLook(piece).shown)) }}</button>
     <p v-if="piece.verdict?.length === 1" class="text">{{ piece.verdict[0] }}</p>
     <div v-else-if="piece.verdict" class="cmprow verdict">
       <span v-for="(v, i) in piece.verdict" :key="i" class="vd"><b v-if="piece.verdict.length === piece.columns.length">{{ piece.columns[i] }}</b><span class="meta">{{ v }}</span></span>
@@ -735,17 +735,19 @@ const vFade = {
 .tbl td { padding: 7px 8px; }
 .tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
 .tbl tr.alt td { background: var(--raised); }
-.tbl tr.hl td { background: var(--fill); color: var(--fill-ink); }
+.tbl tr.hl td { background: color-mix(in oklab, var(--fill) 16%, transparent); font-weight: 600; }
 .tbl td:first-child { border-radius: 10px 0 0 10px; }
 .tbl td:last-child { border-radius: 0 10px 10px 0; }
 .tbl .first { font-weight: 600; }
-.tbar { display: flex; align-items: center; gap: 8px; justify-content: flex-end; white-space: nowrap; }
-.mini { flex: 1; min-width: 40px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
-.mini i { display: block; height: 100%; border-radius: 3px; background: var(--data); }
-.tscale { padding: 1px 6px; border-radius: 8px; white-space: nowrap; }
+/* A bar is the coloured line in the room before its figure, with nothing behind it. */
+.tbl td:has(> .tbar) { width: 55%; }
+.tbar { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.tline { flex: 1; min-width: 56px; display: flex; }
+.tline i { display: block; height: 6px; min-width: 3px; border-radius: 3px; background: var(--data); }
+.tscale { font-weight: 600; white-space: nowrap; }
 .tcards { display: flex; flex-direction: column; gap: 8px; }
 .tcard { background: var(--surface); border-radius: 16px; padding: 10px 12px; font-size: 14px; }
-.tcard.hl { background: var(--fill); color: var(--fill-ink); }
+.tcard.hl { background: color-mix(in oklab, var(--fill) 16%, var(--surface)); }
 .tcard b { display: block; font-size: 15px; font-weight: 600; margin-bottom: 4px; }
 .tkv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
 .tkv .meta { padding-top: 2px; }

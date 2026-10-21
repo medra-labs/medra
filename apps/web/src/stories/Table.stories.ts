@@ -20,6 +20,18 @@ const planets: Omit<Table, "type"> = {
     ["Neptuno", "49.244 km", "249,9 min"],
   ],
 };
+// A scale only where there is a better and a worse: spending against each category's budget.
+const spending: Omit<Table, "type"> = {
+  caption: "Gasto de octubre por categoría",
+  columns: ["Categoría", "Gastado", "Del presupuesto"],
+  rows: [
+    ["Comida", "312 €", "78 %"],
+    ["Transporte", "64 €", "53 %"],
+    ["Ocio", "145 €", "121 %"],
+    ["Gimnasio", "35 €", "100 %"],
+    ["Ropa", "90 €", "150 %"],
+  ],
+};
 const serEstar: Omit<Table, "type"> = {
   caption: "Cambian de significado",
   columns: ["Adjetivo", "Con ser", "Con estar"],
@@ -34,7 +46,7 @@ const table = (t: Omit<Table, "type">, more: Partial<Table> = {}): Table => ({ t
 
 const meta = {
   title: "Pieces/Table",
-  args: { ...planets, kinds: ["text", "bar", "less"], highlight: 2 },
+  args: { ...spending, kinds: ["text", "bar", "less"], highlight: undefined },
   argTypes: {
     kinds: { control: "object" },
     highlight: { control: { type: "number", min: 0, max: 7 } },
@@ -63,8 +75,8 @@ export const TodasLasVariantes: Story = {
       title: "column kinds",
       cells: [
         { label: "kinds: none (read from the cells)", pieces: [table(planets)] },
-        { label: "kinds: text, bar, less", pieces: [table(planets, { kinds: ["text", "bar", "less"] })] },
-        { label: "kinds: text, number, more", pieces: [table(planets, { kinds: ["text", "number", "more"] })] },
+        { label: "kinds: text, bar", pieces: [table(planets, { columns: ["Planeta", "Diámetro"], rows: planets.rows.map((r) => r.slice(0, 2)), kinds: ["text", "bar"] })] },
+        { label: "kinds: text, bar, less (spending against budget)", pieces: [table(spending, { kinds: ["text", "bar", "less"] })] },
       ],
     },
     {
