@@ -4,6 +4,25 @@ import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,13 +30,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -128,30 +143,89 @@ private fun releaseOf(state: UpdateState) = when (state) {
   is UpdateState.Failed -> state.release
 }
 
-/** The release's pictures in a row that scrolls sideways, each coming into focus when it arrives. */
+/**
+ * The release's pictures one under another, each across the page at its own proportions and never cut (a tall one is
+ * shown whole up to [maxHeight], letterboxed on its tone). A tap opens them full screen.
+ */
 @Composable
 private fun Pictures(paths: List<String>, server: Connection) {
-  LazyRow(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
-    items(paths) { path -> Picture(path, server) }
+  val context = LocalContext.current
+  val motion = LocalMotion.current
+  val images = paths.map { path ->
+    produceState<ImageBitmap?>(null, path) {
+      value = withContext(Dispatchers.IO) {
+        val file = File(context.cacheDir, "whats-new/" + path.substringAfterLast('/'))
+        // Read each time: a later release may name another picture the same.
+        if (!server.download(path, file, UpdateSettings().downloadReadTimeoutMillis)) return@withContext null
+        runCatching { BitmapFactory.decodeFile(file.path)?.asImageBitmap() }.getOrNull()
+      }
+    }.value
+  }
+  var open by remember { mutableStateOf<Int?>(null) }
+  val label = stringResource(R.string.whats_new_open_picture)
+  Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    images.forEachIndexed { i, image ->
+      AnimatedVisibility(image != null, enter = fadeIn(motion.open())) {
+        val bitmap = image ?: return@AnimatedVisibility
+        Image(
+          bitmap,
+          label,
+          Modifier.fillMaxWidth().heightIn(max = maxHeight).aspectRatio(bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1), matchHeightConstraintsFirst = true)
+            .clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant).pressTone(RoundedCornerShape(20.dp)) { open = i },
+          contentScale = ContentScale.Fit,
+        )
+      }
+    }
+  }
+  open?.let { start -> PictureViewer(images.filterNotNull(), images.subList(0, start).count { it != null }) { open = null } }
+}
+
+private val maxHeight = 560.dp
+
+/**
+ * The pictures full screen over a dark ground: swipe between them, pinch or double-tap to zoom, drag to look around
+ * once zoomed, and back or the close button to leave.
+ */
+@Composable
+private fun PictureViewer(images: List<ImageBitmap>, start: Int, onClose: () -> Unit) {
+  Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    val pager = rememberPagerState(start.coerceIn(0, (images.size - 1).coerceAtLeast(0))) { images.size }
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+      HorizontalPager(pager, Modifier.fillMaxSize()) { page -> Zoomable(images[page]) }
+      val close = stringResource(R.string.close)
+      Box(
+        Modifier.align(Alignment.TopEnd).padding(16.dp).size(48.dp).background(Color.White.copy(alpha = 0.16f), CircleShape).pressTone(CircleShape, onClick = onClose).semantics { contentDescription = close },
+        contentAlignment = Alignment.Center,
+      ) { lucide("x")?.let { Icon(it, null, Modifier.size(22.dp), tint = Color.White) } }
+    }
   }
 }
 
 @Composable
-private fun Picture(path: String, server: Connection) {
-  val context = LocalContext.current
-  val motion = LocalMotion.current
-  val height = 300.dp
-  val image by produceState<ImageBitmap?>(null, path) {
-    value = withContext(Dispatchers.IO) {
-      val file = File(context.cacheDir, "whats-new/" + path.substringAfterLast('/'))
-      // Read each time: a later release may name another picture the same.
-      if (!server.download(path, file, UpdateSettings().downloadReadTimeoutMillis)) return@withContext null
-      runCatching { BitmapFactory.decodeFile(file.path)?.asImageBitmap() }.getOrNull()
-    }
-  }
-  AnimatedVisibility(image != null, enter = fadeIn(motion.open())) {
-    val bitmap = image ?: return@AnimatedVisibility
-    val width = height * (bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)).coerceIn(0.4f, 2f)
-    Image(bitmap, null, Modifier.height(height).width(width).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentScale = ContentScale.Crop)
-  }
+private fun Zoomable(image: ImageBitmap) {
+  var scale by remember { mutableFloatStateOf(1f) }
+  var offset by remember { mutableStateOf(Offset.Zero) }
+  Image(
+    image,
+    null,
+    Modifier.fillMaxSize()
+      .pointerInput(Unit) { detectTapGestures(onDoubleTap = { if (scale > 1f) { scale = 1f; offset = Offset.Zero } else scale = 2.5f }) }
+      .pointerInput(Unit) {
+        awaitEachGesture {
+          awaitFirstDown(requireUnconsumed = false)
+          do {
+            val event = awaitPointerEvent()
+            val zoom = event.calculateZoom()
+            // One finger at rest belongs to the pager; two fingers, or one once zoomed, belong to the picture.
+            if (event.changes.size > 1 || scale > 1f) {
+              scale = (scale * zoom).coerceIn(1f, 5f)
+              offset = if (scale == 1f) Offset.Zero else offset + event.calculatePan()
+              event.changes.forEach { if (it.positionChanged()) it.consume() }
+            }
+          } while (event.changes.any { it.pressed })
+        }
+      }
+      .graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y },
+    contentScale = ContentScale.Fit,
+  )
 }
