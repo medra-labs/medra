@@ -9459,10 +9459,13 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		variant: _enum([
 			"plain",
 			"bar",
-			"ring"
+			"ring",
+			"trend"
 		]).optional(),
 		emphasis: Emphasis.optional(),
-		size: Size.optional()
+		size: Size.optional(),
+		vs: string().optional(),
+		values: array$1(number$1()).min(2).optional()
 	}),
 	object({
 		type: literal("badge"),
@@ -10029,7 +10032,7 @@ function compareRow(row) {
 const descriptions = {
 	text: "A line or paragraph of plain text",
 	heading: "A title; level 1 is the page title, 2 a section",
-	stat: "One figure with its label, an optional change and a note. Put the unit inside value (\"6.9 h\"). With goal, a number on value's scale, variant bar or ring draws it against the goal; better (more or less) colours the change",
+	stat: "One figure with its label. Put the unit inside value (\"6.9 h\"). A bare figure says little: give a goal on value's scale, drawn as a bar against it, or values, its history, for variant trend. delta is the change and vs what it is compared with (\"la semana pasada\"); better (more or less) says which way is good. variant ring only for a share of a whole (\"73 %\")",
 	badge: "A short label; tone only when the colour means something",
 	button: "A button. Its action says what happens when it is pressed",
 	progress: "A labelled bar; value from 0 to 1",
@@ -10054,7 +10057,7 @@ const descriptions = {
 	route: "Where each step ran, on the phone (local) or hosted (remote)",
 	photo: "A picture of the exact thing described in find, which the app looks up. image is an https link, only one a tool returned. Never invent a link",
 	meter: "Rows of measured items, each with a value and a score from 0 to 1",
-	metric: "A figure with its history. value is the number only (\"6.9\") and unit goes in unit (\"h\"), never both in value. values and labels are the history behind it, drawn as bars or, with variant line, as a line",
+	metric: "A figure with its history. value is the number only (\"6.9\") and unit goes in unit (\"h\"), never both in value. values and labels are the history behind it, drawn as bars or, with variant line, as a line; goal is on the same scale",
 	search: "A search field showing a query",
 	threads: "A list of conversations with agents, with unread counts",
 	ring: "A ring that shows a share from 0 to 1 with a label",
