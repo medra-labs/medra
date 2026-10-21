@@ -88,6 +88,7 @@ data class MedraAppDetail(
     (raw["data"] as? JsonObject)?.let { d -> put("data", JsonObject(listOfNotNull(d["summary"]?.let { "summary" to it }, d["entries"]?.let { "entries" to it }).toMap())) }
     raw["words"]?.let { put("words", it) }
     raw["reminder"]?.let { put("reminder", it) }
+    raw["color"]?.let { put("color", it) }
     put("grants", raw["grants"] ?: JsonArray(emptyList()))
   })
 }

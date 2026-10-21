@@ -11,7 +11,7 @@ CSS variables, light and dark (`<html data-theme="light|dark">`):
   `--fill-ink` (the one strong tone and the ink on it).
 - Outcomes: `--ok`, `--warn`, `--danger`.
 - The better-or-worse scale: `--s1` (coral), `--s2` (soft orange), `--s3` (gold), `--s4` (sage-emerald).
-- One data hue: `--data`.
+- One data hue: `--data`. It is the app's own colour, which the person can change as a setting, so a part draws its hue with `var(--data)` and never a fixed colour.
 - The agent's violet: `--agent`, `--agent-tint`. Only where an agent is or changed something.
 - Type: `--font`, `--t28`, `--t20`, `--t16`, `--t14`, `--t12`.
 - Shape and motion: `--radius`, `--radius-s`, `--ease`, `--open` (500 ms), `--close` (300 ms).
