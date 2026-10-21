@@ -1,9 +1,9 @@
 """How visual the answers are. Asks the running backend a spread of requests and measures what comes back: is there a
-screen, which pieces it uses, whether a picture asked for is named (find), whether a table or a comparison shows up where
-nothing asked for rows and columns, and how many words stand outside the screen. The reader of the library checks that every
-screen is valid. It prints a table and a summary; it judges nothing by itself, it shows where the answers drift.
-The prompts guide rather than forbid (a table or a long answer is allowed), so a flag marks drift from the visual-first
-design in docs/DESIGN.md to read and weigh, not a broken rule. Compare runs before and after a prompt change.
+screen, which pieces it uses, whether something that can be seen comes with a picture (find, image or a photo), whether a
+comparison draws its rows of figures as bars, and how many words stand outside the screen. The reader of the library checks
+that every screen is valid and names the comparison rows that start with numbers but stay words. Tables and comparisons are
+pieces like any other: they are counted, not flagged. It prints a table and a summary; a flag marks something to read and
+weigh against docs/DESIGN.md, not a broken rule. Compare runs before and after a prompt change.
 
     uv run python -m evals.visual [--url http://127.0.0.1:8000] [--only name,name] [--jobs 4] [--out report.json]
 """
@@ -23,23 +23,24 @@ from medra.settings import ROOT
 LIBRARY = ROOT / "packages" / "library"
 FENCE = re.compile(r"```openui-lang\n(.*?)(?:```|\Z)", re.DOTALL)
 PIECE = re.compile(r"=\s*([A-Z][A-Za-z]+)\(")
-ROWS = ("Table", "Compare")
+WORDS_OUTSIDE = 70  # more words than this outside the screen is a long answer
 
-# (name, message, expects) where expects is "screen" for something to show, "text" for a short reply, "either".
+# (name, message, expects) where expects is "picture" for a screen about something that can be seen, "screen" for
+# something to show, "text" for a short reply, "either".
 PROMPTS: list[tuple[str, str, str]] = [
     # things to look at and choose
-    ("product", "qué es una whoop y merece la pena", "screen"),
-    ("buy shoes", "quiero comprarme unas zapatillas para correr", "screen"),
-    ("compare phones", "iphone 15 o pixel 8, cuál me compro", "screen"),
-    ("buy headphones", "auriculares con cancelación de ruido baratos", "screen"),
-    ("buy a bike", "quiero empezar con una bici de carretera", "screen"),
-    ("gift", "ideas de regalo para mi madre que cumple 60", "screen"),
+    ("product", "qué es una whoop y merece la pena", "picture"),
+    ("buy shoes", "quiero comprarme unas zapatillas para correr", "picture"),
+    ("compare phones", "iphone 15 o pixel 8, cuál me compro", "picture"),
+    ("buy headphones", "auriculares con cancelación de ruido baratos", "picture"),
+    ("buy a bike", "quiero empezar con una bici de carretera", "picture"),
+    ("gift", "ideas de regalo para mi madre que cumple 60", "picture"),
     # places, films, food
-    ("city", "qué ver en Oporto en un día", "screen"),
-    ("film", "recomiéndame una peli de ciencia ficción para esta noche", "screen"),
-    ("recipe", "qué puedo cenar con huevos, tomate y arroz", "screen"),
-    ("restaurant", "dónde comer bien en Vigo", "screen"),
-    ("trip", "un fin de semana en Lisboa con 200 euros", "screen"),
+    ("city", "qué ver en Oporto en un día", "picture"),
+    ("film", "recomiéndame una peli de ciencia ficción para esta noche", "picture"),
+    ("recipe", "qué puedo cenar con huevos, tomate y arroz", "picture"),
+    ("restaurant", "dónde comer bien en Vigo", "picture"),
+    ("trip", "un fin de semana en Lisboa con 200 euros", "picture"),
     # learning and ideas
     ("concept", "cómo funciona la fotosíntesis", "screen"),
     ("concept 2", "qué es la inflación", "screen"),
@@ -58,7 +59,7 @@ PROMPTS: list[tuple[str, str, str]] = [
     ("plan day", "organízame el día: clase 9-14, gym a las 18, estudiar 2 horas", "screen"),
     ("decision", "me ofrecen dos trabajos, uno paga más y otro tiene teletrabajo, cómo decido", "screen"),
     ("study plan", "tengo examen de bases de datos en 10 días, plan de estudio", "screen"),
-    ("weather-ish", "qué me pongo para una boda en octubre", "screen"),
+    ("weather-ish", "qué me pongo para una boda en octubre", "picture"),
     # rows and columns are asked for: a table is fine here
     ("asked table", "hazme una tabla con los planetas, su diámetro y su distancia al sol", "either"),
     # short or social: words are right
@@ -109,30 +110,29 @@ def measure(text: str) -> dict:
     return {
         "has_screen": bool(code),
         "pieces": dict(pieces),
-        "rows_and_columns": sum(pieces[p] for p in ROWS),
-        "pictures": len(re.findall(r"\bfind:\s*\"|Photo\(\"", code)),
-        "icons": len(re.findall(r"icon:\s*\"|, \"[a-z-]+\"\)", code)),
+        "pictures": len(re.findall(r"\b(?:find|image):\s*\"|Photo\(\"", code)),
         "words_outside": len(outside.split()),
         "valid": not verdict.get("errors") and not verdict.get("unresolved"),
+        "unbarred": verdict.get("unbarred") or [],
         "errors": (verdict.get("errors") or [])[:2] + (verdict.get("unresolved") or [])[:2],
     }
 
 
 def judge(expects: str, m: dict) -> list[str]:
-    """What drifts, as short phrases. Empty when the answer is what the app wants."""
+    """What is wrong, as short phrases. Empty when the answer is what the app wants."""
     flags = []
-    if expects == "screen" and not m["has_screen"]:
+    wants_screen = expects in ("screen", "picture")
+    if wants_screen and not m["has_screen"]:
         flags.append("no screen")
     if expects == "text" and m["has_screen"]:
         flags.append("screen for a short reply")
     if m["has_screen"] and not m["valid"]:
         flags.append("invalid screen")
-    if expects == "screen" and m["rows_and_columns"]:
-        flags.append("table or compare")
-    shaped = any(p in m["pieces"] for p in ("Stat", "Progress", "Bars", "Ring", "Meter", "Metric", "Checklist", "Timeline", "Line", "Scale"))
-    if expects == "screen" and m["has_screen"] and not m["pictures"] and not m["icons"] and not shaped:
-        flags.append("no picture or icon")
-    if expects == "screen" and m["words_outside"] > 70:
+    if expects == "picture" and m["has_screen"] and not m["pictures"]:
+        flags.append("no picture")
+    if m.get("unbarred"):
+        flags.append("compare rows of figures without bars: " + ", ".join(m["unbarred"]))
+    if wants_screen and m["words_outside"] > WORDS_OUTSIDE:
         flags.append(f"{m['words_outside']} words outside the screen")
     return flags
 
@@ -170,9 +170,11 @@ async def main() -> None:
         print(f"{mark}{r['name']:<16} pics={r.get('pictures', 0)} words={r.get('words_outside', 0):<4} {pieces}")
         if r["flags"]:
             print(f"     {'; '.join(r['flags'])}")
-    screens = [r for r in results if r["expects"] == "screen"]
+    screens = [r for r in results if r["expects"] in ("screen", "picture")]
     good = [r for r in screens if not r["flags"]]
     print(f"\n{len(good)}/{len(screens)} requests for a screen are what the app wants; {sum(1 for r in results if r['flags'])} flagged in all")
+    kinds = Counter(f.split(":")[0] if not f[0].isdigit() else "words outside the screen" for r in results for f in r["flags"])
+    print("flags:", ", ".join(f"{k} {v}" for k, v in kinds.most_common()) or "none")
     used = Counter(p for r in results for p in r.get("pieces", {}))
     print("pieces used:", ", ".join(f"{k} {v}" for k, v in used.most_common()))
     if args.out:
