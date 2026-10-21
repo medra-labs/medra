@@ -47,8 +47,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.lerp
 import dev.medra.app.contract.ButtonKind
+import dev.medra.app.contract.CalloutVariant
+import dev.medra.app.contract.Emphasis
 import dev.medra.app.contract.Piece
+import dev.medra.app.contract.PieceSize
+import dev.medra.app.contract.RowLead
 import dev.medra.app.contract.Tone
 import dev.medra.app.R
 import dev.medra.app.ui.motion.LocalMotion
@@ -92,15 +98,6 @@ fun PieceHeading(p: Piece.Heading) {
     textAlign = if (p.center == true) TextAlign.Center else null,
     modifier = Modifier.fillMaxWidth(),
   )
-}
-
-@Composable
-fun PieceStat(p: Piece.Stat) {
-  Column {
-    Meta(p.label)
-    Text(p.value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
-    if (p.delta != null || p.note != null) Meta(listOfNotNull(p.delta, p.note).joinToString(" · "))
-  }
 }
 
 @Composable
@@ -156,6 +153,11 @@ fun PieceProgress(p: Piece.Progress) {
   }
 }
 
+/**
+ * A row. What leads it is its picture (falling back to its app and its icon), its icon, or its meta set large as a figure
+ * (`lead`). A tone shows on its meta and, with an icon, on a round mark behind the icon. Emphasis puts it on a tile, size
+ * scales its picture and words.
+ */
 @Composable
 fun PieceRow(p: Piece.Row) {
   val go = LocalGo.current
@@ -166,51 +168,109 @@ fun PieceRow(p: Piece.Row) {
   val group = LocalChoiceGroup.current
   val choice = rememberChoice(group, p.title)
   val press = rememberPress()
+  val look = pieceLook(p)
+  val v = LocalVariantLook.current
+  val ink = inks(look.emphasis)
+  val scale = look.size
+  val boxed = look.emphasis != Emphasis.Ghost
+  val figure = look.lead == RowLead.Figure && p.meta != null
   // A row the person chose sits on a calm tone; the others of its group step back.
   val ground by animateColorAsState(if (choice == ChoiceLook.Chosen) colors.surfaceContainer else colors.surfaceContainer.copy(alpha = 0f), LocalMotion.current.press(), label = "row tone")
   Row(
     Modifier.fillMaxWidth().stepsBack(choice, LocalBasicLook.current.steppedBackAlpha)
       // The tone reaches a little past the row's sides, so its words stay where they were.
-      .drawBehind { val out = 8.dp.toPx(); drawRoundRect(ground, Offset(-out, 0f), Size(size.width + 2 * out, size.height), CornerRadius(12.dp.toPx())) }
+      .drawBehind { val out = if (boxed) 0f else 8.dp.toPx(); drawRoundRect(ground, Offset(-out, 0f), Size(size.width + 2 * out, size.height), CornerRadius(12.dp.toPx())) }
+      .then(if (boxed) Modifier.background(ink.ground, RoundedCornerShape(16.dp)) else Modifier)
       .chosenSemantics(choice).opensFrom("row:${p.id ?: p.title}", 12.dp)
       .pressTone(RoundedCornerShape(12.dp), enabled = p.to != null || p.id != null || say != null) {
         p.to?.let { from("row:${p.id ?: p.title}", it) } ?: p.id?.let { id -> press(group, p.title) { tap(id) } } ?: say?.let { s -> press(group, p.title) { s(p.title) } }
       }
-      .padding(vertical = 8.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
+      .then(if (boxed) Modifier.padding(horizontal = 12.dp, vertical = 10.dp) else Modifier.padding(vertical = v.rowPadY[scale])),
+    verticalAlignment = if (figure) Alignment.Top else Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(if (scale == PieceSize.Sm) 10.dp else 12.dp),
   ) {
     val photo = p.photo?.let { rememberAsset("photos", it) }
     val icon = lucide(p.icon ?: appIcon(p.app))
+    val toned = look.tone != null && look.tone != Tone.Neutral
     when {
-      hasPicture(p.image, photo, p.find) -> Picture(p.image, photo, null, Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(colors.surfaceContainer), find = p.find)
-      icon != null -> Icon(icon, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
+      figure -> Text(p.meta!!, Modifier.widthIn(min = v.rowFigureMin[scale]), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum", fontSize = v.rowFigure[scale]), fontWeight = FontWeight.SemiBold, color = ink.fg)
+      look.lead == RowLead.Picture && hasPicture(p.image, photo, p.find) ->
+        Picture(p.image, photo, null, Modifier.size(v.rowPhoto[scale]).clip(RoundedCornerShape(v.rowPhotoRadius[scale])).background(colors.surfaceContainer), find = p.find)
+      icon != null && toned -> Box(Modifier.size(v.markSize.md).background(toneColor(look.tone).copy(alpha = v.markTint), CircleShape), contentAlignment = Alignment.Center) {
+        Icon(icon, null, Modifier.size(16.dp), tint = toneColor(look.tone))
+      }
+      icon != null -> Icon(icon, null, Modifier.size(20.dp), tint = ink.muted)
     }
     Column(Modifier.weight(1f)) {
-      Text(p.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-      if (p.text != null) Meta(p.text)
+      Text(p.title, style = MaterialTheme.typography.bodyLarge.copy(fontSize = v.rowTitle[scale]), fontWeight = FontWeight.Medium, color = ink.fg)
+      if (p.text != null) Meta(p.text, color = ink.muted)
     }
-    if (p.meta != null) Meta(p.meta, color = if (p.tone != null && p.tone != Tone.Neutral) toneColor(p.tone) else colors.onSurfaceVariant)
+    if (p.meta != null && !figure) Meta(p.meta, color = if (ink.solid) ink.fg else if (toned) toneColor(look.tone) else ink.muted)
   }
 }
 
+/** The sign a callout carries for its tone. */
+private fun toneSign(tone: Tone?): String =
+  when (tone) {
+    Tone.Ok -> "check"
+    Tone.Warn -> "triangle-alert"
+    Tone.Danger -> "octagon-alert"
+    Tone.Local -> "smartphone"
+    Tone.Remote -> "cloud"
+    else -> "info"
+  }
+
+/**
+ * Something that needs attention. Its tone shows on the title (`title`, the default), only in a round mark with the tone's
+ * sign (`quiet`), or in the mark and a tinted ground for what is at stake (`tinted`). Size sm fits it in one line with its
+ * mark. A call from before the variants keeps its old look: warn and danger take a soft tint of their colour.
+ */
 @Composable
 fun PieceCallout(p: Piece.Callout) {
   val icon = lucide(appIcon(p.app))
   val colors = MaterialTheme.colorScheme
-  // Set apart by tone: warn and danger take a soft tint of their colour, the rest stand on the surface and only the title is coloured.
-  val loud = p.tone == Tone.Warn || p.tone == Tone.Danger
-  val tint = toneColor(p.tone)
-  val named = p.tone != null && p.tone != Tone.Neutral
+  val look = pieceLook(p)
+  val v = LocalVariantLook.current
+  val ink = inks(look.emphasis)
+  val scale = look.size
+  val tone = look.tone
+  val named = tone != null && tone != Tone.Neutral
+  val tint = toneColor(tone)
+  val old = p.variant == null && p.emphasis == null && p.size == null
+  val tinted = look.variant == CalloutVariant.Tinted && named && !ink.solid
+  val ground = when {
+    old && (tone == Tone.Warn || tone == Tone.Danger) -> tint.copy(alpha = LocalBasicLook.current.calloutTint)
+    tinted -> lerp(colors.background, tint, v.calloutTinted)
+    else -> ink.ground
+  }
+  val sm = scale == PieceSize.Sm
+  val pad = when {
+    look.emphasis == Emphasis.Ghost && !tinted -> Modifier.padding(vertical = 4.dp)
+    sm -> Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+    else -> Modifier.padding(v.calloutPad[scale])
+  }
+  val titleColor = if (look.variant == CalloutVariant.Title && named && !ink.solid) tint else ink.fg
+  val title = MaterialTheme.typography.bodyMedium.copy(fontSize = v.calloutTitle[scale])
+  val body = MaterialTheme.typography.bodyMedium.copy(fontSize = v.calloutText[scale])
   Row(
-    Modifier.fillMaxWidth().background(if (loud) tint.copy(alpha = LocalBasicLook.current.calloutTint) else colors.surfaceVariant, RoundedCornerShape(18.dp)).padding(14.dp),
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
+    Modifier.fillMaxWidth().background(ground, RoundedCornerShape(18.dp)).then(pad),
+    horizontalArrangement = Arrangement.spacedBy(if (sm) 10.dp else 12.dp),
+    verticalAlignment = if (sm) Alignment.CenterVertically else Alignment.Top,
   ) {
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-      Text(p.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = if (named) tint else colors.onSurface)
-      if (p.text != null) Text(p.text, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    if (look.variant != CalloutVariant.Title || sm) {
+      Box(Modifier.size(v.markSize[scale]).background(if (named) tint.copy(alpha = v.markTint) else ink.raised, CircleShape), contentAlignment = Alignment.Center) {
+        lucide(toneSign(tone))?.let { Icon(it, null, Modifier.size(14.dp), tint = if (named) tint else ink.fg2) }
+      }
     }
-    if (icon != null) Icon(icon, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
+    if (sm) FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      Text(p.title, style = title, fontWeight = FontWeight.SemiBold, color = titleColor)
+      if (p.text != null) Text(p.text, style = body, color = ink.fg2)
+    }
+    else Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Text(p.title, style = title, fontWeight = FontWeight.SemiBold, color = titleColor)
+      if (p.text != null) Text(p.text, style = body, color = if (old) colors.onSurfaceVariant else ink.fg2)
+    }
+    if (icon != null) Icon(icon, null, Modifier.size(20.dp), tint = ink.muted)
   }
 }
 

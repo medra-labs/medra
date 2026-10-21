@@ -1,0 +1,821 @@
+{
+ "_": "The looks a piece takes, as packages/contract/src/looks.ts decides them. looks.test.ts and the Android app's LooksTest.kt run these same cases. An expect lists only what the case checks.",
+ "looks": [
+  {
+   "name": "an old row",
+   "piece": {
+    "type": "row",
+    "title": "x"
+   },
+   "expect": {
+    "emphasis": "ghost",
+    "size": "md",
+    "tone": "neutral",
+    "lead": "picture"
+   }
+  },
+  {
+   "name": "a row that names its lead and tone",
+   "piece": {
+    "type": "row",
+    "title": "x",
+    "lead": "figure",
+    "tone": "warn"
+   },
+   "expect": {
+    "emphasis": "ghost",
+    "size": "md",
+    "tone": "warn",
+    "lead": "figure"
+   }
+  },
+  {
+   "name": "an old callout",
+   "piece": {
+    "type": "callout",
+    "title": "x"
+   },
+   "expect": {
+    "emphasis": "soft",
+    "size": "md",
+    "tone": "neutral",
+    "variant": "title"
+   }
+  },
+  {
+   "name": "a quiet small callout",
+   "piece": {
+    "type": "callout",
+    "title": "x",
+    "variant": "quiet",
+    "size": "sm",
+    "tone": "danger"
+   },
+   "expect": {
+    "emphasis": "soft",
+    "size": "sm",
+    "tone": "danger",
+    "variant": "quiet"
+   }
+  },
+  {
+   "name": "an old stat",
+   "piece": {
+    "type": "stat",
+    "label": "x",
+    "value": "1"
+   },
+   "expect": {
+    "emphasis": "ghost",
+    "size": "md",
+    "variant": "bar"
+   }
+  },
+  {
+   "name": "a solid large stat",
+   "piece": {
+    "type": "stat",
+    "label": "x",
+    "value": "1",
+    "emphasis": "solid",
+    "size": "lg",
+    "variant": "trend"
+   },
+   "expect": {
+    "emphasis": "solid",
+    "size": "lg",
+    "variant": "trend"
+   }
+  },
+  {
+   "name": "an old metric",
+   "piece": {
+    "type": "metric",
+    "label": "x",
+    "value": "1",
+    "values": [
+     1,
+     2
+    ]
+   },
+   "expect": {
+    "emphasis": "soft",
+    "size": "md",
+    "variant": "bars"
+   }
+  },
+  {
+   "name": "a metric as a line",
+   "piece": {
+    "type": "metric",
+    "label": "x",
+    "value": "1",
+    "values": [
+     1,
+     2
+    ],
+    "variant": "line",
+    "emphasis": "ghost"
+   },
+   "expect": {
+    "emphasis": "ghost",
+    "size": "md",
+    "variant": "line"
+   }
+  },
+  {
+   "name": "an old carousel keeps no variant",
+   "piece": {
+    "type": "carousel",
+    "items": [
+     {
+      "title": "a"
+     }
+    ]
+   },
+   "expect": {
+    "size": "md"
+   }
+  },
+  {
+   "name": "a small carousel",
+   "piece": {
+    "type": "carousel",
+    "variant": "steps",
+    "items": [
+     {
+      "title": "a"
+     }
+    ],
+    "size": "sm"
+   },
+   "expect": {
+    "size": "sm"
+   }
+  },
+  {
+   "name": "a piece outside the table takes no look",
+   "piece": {
+    "type": "text",
+    "text": "x"
+   },
+   "expect": {}
+  }
+ ],
+ "stats": [
+  {
+   "name": "a bare figure stays plain",
+   "stat": {
+    "value": "6.9 h"
+   },
+   "expect": {
+    "variant": "plain",
+    "share": null,
+    "goalAt": null,
+    "bands": null,
+    "score": null,
+    "trend": null
+   }
+  },
+  {
+   "name": "a goal makes it a bullet bar, with the goal short of the end and three bands",
+   "stat": {
+    "value": "6.9 h",
+    "goal": 8,
+    "better": "more"
+   },
+   "expect": {
+    "variant": "bar",
+    "share": 0.7187500000000001,
+    "goalAt": 0.8333333333333334,
+    "score": 0.5,
+    "bands": [
+     {
+      "to": 0.625,
+      "score": 0
+     },
+     {
+      "to": 0.8333333333333334,
+      "score": 0.5
+     },
+     {
+      "to": 1,
+      "score": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "less is better turns the bands round",
+   "stat": {
+    "value": "1.200 €",
+    "goal": 1000,
+    "better": "less"
+   },
+   "expect": {
+    "variant": "bar",
+    "share": 0.8333333333333334,
+    "goalAt": 0.6944444444444444,
+    "score": 0.5,
+    "bands": [
+     {
+      "to": 0.6944444444444444,
+      "score": 1
+     },
+     {
+      "to": 0.9259259259259258,
+      "score": 0.5
+     },
+     {
+      "to": 1,
+      "score": 0
+     }
+    ]
+   }
+  },
+  {
+   "name": "a band with no room is left out",
+   "stat": {
+    "value": "100 €",
+    "goal": 100,
+    "better": "less"
+   },
+   "expect": {
+    "variant": "bar",
+    "bands": [
+     {
+      "to": 0.8333333333333334,
+      "score": 1
+     },
+     {
+      "to": 1,
+      "score": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "name": "a ring on hours is not a share of a whole, so it is a bar",
+   "stat": {
+    "value": "6.9 h",
+    "goal": 8,
+    "better": "more",
+    "variant": "ring"
+   },
+   "expect": {
+    "variant": "bar",
+    "share": 0.7187500000000001
+   }
+  },
+  {
+   "name": "a ring with no whole and no goal is plain",
+   "stat": {
+    "value": "6.9 h",
+    "variant": "ring"
+   },
+   "expect": {
+    "variant": "plain",
+    "share": null
+   }
+  },
+  {
+   "name": "a percentage is a share of a whole",
+   "stat": {
+    "value": "73 %",
+    "variant": "ring"
+   },
+   "expect": {
+    "variant": "ring",
+    "share": 0.73,
+    "goalAt": null,
+    "score": null
+   }
+  },
+  {
+   "name": "a bare figure from 0 to 1 is a share too",
+   "stat": {
+    "value": "0.4",
+    "variant": "ring"
+   },
+   "expect": {
+    "variant": "ring",
+    "share": 0.4
+   }
+  },
+  {
+   "name": "a ring with a goal marks it and scores against it",
+   "stat": {
+    "value": "73 %",
+    "goal": 80,
+    "variant": "ring"
+   },
+   "expect": {
+    "variant": "ring",
+    "share": 0.73,
+    "goalAt": 0.8,
+    "score": 0.5
+   }
+  },
+  {
+   "name": "a value with no figure",
+   "stat": {
+    "value": "Mucho",
+    "goal": 8,
+    "variant": "ring"
+   },
+   "expect": {
+    "variant": "plain",
+    "share": null,
+    "score": null
+   }
+  },
+  {
+   "name": "a trend starts at zero",
+   "stat": {
+    "value": "9.100 pasos",
+    "values": [
+     6200,
+     7100,
+     8300,
+     9100
+    ],
+    "better": "more",
+    "variant": "trend"
+   },
+   "expect": {
+    "variant": "trend",
+    "trend": {
+     "zero": true,
+     "lo": 0,
+     "hi": 9100,
+     "direction": "up",
+     "score": 1,
+     "first": 6200,
+     "last": 9100,
+     "points": [
+      0.6813186813186813,
+      0.7802197802197802,
+      0.9120879120879121,
+      1
+     ]
+    }
+   }
+  },
+  {
+   "name": "a trend that would barely move from zero starts at its lowest",
+   "stat": {
+    "value": "71.5 kg",
+    "values": [
+     72.4,
+     72.1,
+     71.8,
+     71.5
+    ],
+    "better": "less",
+    "variant": "trend"
+   },
+   "expect": {
+    "variant": "trend",
+    "trend": {
+     "zero": false,
+     "lo": 71.5,
+     "hi": 72.4,
+     "direction": "down",
+     "score": 1,
+     "min": 71.5,
+     "max": 72.4
+    }
+   }
+  },
+  {
+   "name": "a flat trend is steady and takes no colour",
+   "stat": {
+    "value": "7 h",
+    "values": [
+     7,
+     7,
+     7
+    ],
+    "better": "more",
+    "variant": "trend"
+   },
+   "expect": {
+    "variant": "trend",
+    "trend": {
+     "direction": "steady",
+     "score": null,
+     "zero": true
+    }
+   }
+  },
+  {
+   "name": "a trend below zero keeps zero in its span",
+   "stat": {
+    "value": "5 °C",
+    "values": [
+     -3,
+     2,
+     5
+    ],
+    "variant": "trend"
+   },
+   "expect": {
+    "variant": "trend",
+    "trend": {
+     "zero": true,
+     "lo": -3,
+     "hi": 5,
+     "direction": "up",
+     "score": null
+    }
+   }
+  },
+  {
+   "name": "a trend with no history is plain",
+   "stat": {
+    "value": "9.100 pasos",
+    "variant": "trend"
+   },
+   "expect": {
+    "variant": "plain",
+    "trend": null
+   }
+  },
+  {
+   "name": "no goal but a history: the default bar falls back to the trend",
+   "stat": {
+    "value": "9.100 pasos",
+    "values": [
+     6200,
+     9100
+    ]
+   },
+   "expect": {
+    "variant": "trend"
+   }
+  },
+  {
+   "name": "a change the wrong way",
+   "stat": {
+    "value": "55 €",
+    "delta": "−45 €",
+    "better": "more"
+   },
+   "expect": {
+    "variant": "plain",
+    "deltaScore": 0
+   }
+  },
+  {
+   "name": "a change the right way",
+   "stat": {
+    "value": "6.1",
+    "delta": "-0.4",
+    "better": "less"
+   },
+   "expect": {
+    "variant": "plain",
+    "deltaScore": 1
+   }
+  },
+  {
+   "name": "a change with no direction stays grey",
+   "stat": {
+    "value": "7.0 h",
+    "delta": "+0.3"
+   },
+   "expect": {
+    "variant": "plain",
+    "deltaScore": null
+   }
+  },
+  {
+   "name": "the measure takes its band's colour: more, short of fair",
+   "stat": {
+    "value": "5 h",
+    "goal": 8
+   },
+   "expect": {
+    "score": 0
+   }
+  },
+  {
+   "name": "the measure takes its band's colour: more, fair",
+   "stat": {
+    "value": "6 h",
+    "goal": 8
+   },
+   "expect": {
+    "score": 0.5
+   }
+  },
+  {
+   "name": "the measure takes its band's colour: more, at the goal",
+   "stat": {
+    "value": "8 h",
+    "goal": 8
+   },
+   "expect": {
+    "score": 1
+   }
+  },
+  {
+   "name": "the measure takes its band's colour: less, within budget",
+   "stat": {
+    "value": "1.100 €",
+    "goal": 1100,
+    "better": "less"
+   },
+   "expect": {
+    "score": 1
+   }
+  },
+  {
+   "name": "the measure takes its band's colour: less, a little over",
+   "stat": {
+    "value": "1.240 €",
+    "goal": 1100,
+    "better": "less"
+   },
+   "expect": {
+    "score": 0.5
+   }
+  },
+  {
+   "name": "the measure takes its band's colour: less, far over",
+   "stat": {
+    "value": "1.500 €",
+    "goal": 1100,
+    "better": "less"
+   },
+   "expect": {
+    "score": 0
+   }
+  }
+ ],
+ "groups": [
+  {
+   "name": "bars beside bars stay bars",
+   "children": [
+    {
+     "type": "stat",
+     "label": "Sueño",
+     "value": "6.9 h",
+     "goal": 8
+    },
+    {
+     "type": "stat",
+     "label": "Gasto",
+     "value": "1.200 €",
+     "goal": 1000,
+     "better": "less"
+    }
+   ],
+   "expect": {
+    "variant": "bar",
+    "scale": null
+   }
+  },
+  {
+   "name": "a bar beside a bare figure: both plain",
+   "children": [
+    {
+     "type": "stat",
+     "label": "Sueño",
+     "value": "6.9 h",
+     "goal": 8
+    },
+    {
+     "type": "stat",
+     "label": "Huevo",
+     "value": "70 kcal"
+    }
+   ],
+   "expect": {
+    "variant": "plain",
+    "scale": null
+   }
+  },
+  {
+   "name": "a figure asked plain keeps the group plain",
+   "children": [
+    {
+     "type": "stat",
+     "label": "Sueño",
+     "value": "6.9 h",
+     "goal": 8
+    },
+    {
+     "type": "stat",
+     "label": "Sueño",
+     "value": "6.9 h",
+     "goal": 8,
+     "variant": "plain"
+    }
+   ],
+   "expect": {
+    "variant": "plain",
+    "scale": null
+   }
+  },
+  {
+   "name": "a ring beside a bar: both bars when the ring has a goal",
+   "children": [
+    {
+     "type": "stat",
+     "label": "Hecho",
+     "value": "73 %",
+     "goal": 80,
+     "variant": "ring"
+    },
+    {
+     "type": "stat",
+     "label": "Sueño",
+     "value": "6.9 h",
+     "goal": 8
+    }
+   ],
+   "expect": {
+    "variant": "bar",
+    "scale": null
+   }
+  },
+  {
+   "name": "a ring beside a bar: both plain when it has none",
+   "children": [
+    {
+     "type": "stat",
+     "label": "Hecho",
+     "value": "73 %",
+     "variant": "ring"
+    },
+    {
+     "type": "stat",
+     "label": "Sueño",
+     "value": "6.9 h",
+     "goal": 8
+    }
+   ],
+   "expect": {
+    "variant": "plain",
+    "scale": null
+   }
+  },
+  {
+   "name": "rings beside rings stay rings",
+   "children": [
+    {
+     "type": "stat",
+     "label": "Hecho",
+     "value": "73 %",
+     "variant": "ring"
+    },
+    {
+     "type": "stat",
+     "label": "Hecho",
+     "value": "73 %",
+     "goal": 80,
+     "variant": "ring"
+    }
+   ],
+   "expect": {
+    "variant": "ring",
+    "scale": null
+   }
+  },
+  {
+   "name": "a trend beside a bar: both plain",
+   "children": [
+    {
+     "type": "stat",
+     "label": "Pasos",
+     "value": "9.100 pasos",
+     "values": [
+      6200,
+      7100,
+      9100
+     ],
+     "variant": "trend"
+    },
+    {
+     "type": "stat",
+     "label": "Sueño",
+     "value": "6.9 h",
+     "goal": 8
+    }
+   ],
+   "expect": {
+    "variant": "plain",
+    "scale": null
+   }
+  },
+  {
+   "name": "sparklines in one unit share one scale",
+   "children": [
+    {
+     "type": "stat",
+     "label": "Pasos",
+     "value": "9.100 pasos",
+     "values": [
+      6200,
+      7100,
+      9100
+     ],
+     "variant": "trend"
+    },
+    {
+     "type": "stat",
+     "label": "Pasos",
+     "value": "4.000 pasos",
+     "values": [
+      3000,
+      3500,
+      4000
+     ],
+     "variant": "trend"
+    }
+   ],
+   "expect": {
+    "variant": "trend",
+    "scale": {
+     "lo": 0,
+     "hi": 9100,
+     "zero": true
+    }
+   }
+  },
+  {
+   "name": "sparklines in different units keep their own",
+   "children": [
+    {
+     "type": "stat",
+     "label": "Pasos",
+     "value": "9.100 pasos",
+     "values": [
+      6200,
+      7100,
+      9100
+     ],
+     "variant": "trend"
+    },
+    {
+     "type": "stat",
+     "label": "Sueño",
+     "value": "6.9 h",
+     "values": [
+      6.5,
+      7.2,
+      6.9
+     ],
+     "variant": "trend"
+    }
+   ],
+   "expect": {
+    "variant": "trend",
+    "scale": null
+   }
+  },
+  {
+   "name": "other pieces in the group are left alone",
+   "children": [
+    {
+     "type": "stat",
+     "label": "Sueño",
+     "value": "6.9 h",
+     "goal": 8
+    },
+    {
+     "type": "text",
+     "text": "x"
+    },
+    {
+     "type": "stat",
+     "label": "Gasto",
+     "value": "1.200 €",
+     "goal": 1000,
+     "better": "less"
+    }
+   ],
+   "expect": {
+    "variant": "bar",
+    "scale": null
+   }
+  },
+  {
+   "name": "one stat alone has nothing to share",
+   "children": [
+    {
+     "type": "stat",
+     "label": "Sueño",
+     "value": "6.9 h",
+     "goal": 8
+    },
+    {
+     "type": "text",
+     "text": "x"
+    }
+   ],
+   "expect": null
+  }
+ ]
+}

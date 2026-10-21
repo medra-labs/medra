@@ -40,6 +40,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import dev.medra.app.R
+import dev.medra.app.contract.Emphasis
+import dev.medra.app.contract.MetricVariant
 import dev.medra.app.contract.Piece
 import dev.medra.app.ui.motion.pressTone
 import androidx.compose.animation.core.Animatable
@@ -81,7 +87,7 @@ private fun Figure(text: String, style: TextStyle, modifier: Modifier = Modifier
 
 /** Columns for a series. With scores each bar takes a colour on the better-or-worse scale. Each grows from its baseline, one after another. */
 @Composable
-private fun Columns(values: List<Double>, labels: List<String>?, scores: List<Double>?, max: Double, goal: Double?, marked: Set<Int>, height: Dp, unit: String?, goalLabel: Boolean = false) {
+private fun Columns(values: List<Double>, labels: List<String>?, scores: List<Double>?, max: Double, goal: Double?, marked: Set<Int>, height: Dp, unit: String?, goalLabel: Boolean = false, like: String = "") {
   val colors = MaterialTheme.colorScheme
   val track = colors.surfaceContainer
   val neutral = colors.onSurface.copy(alpha = 0.16f)
@@ -91,7 +97,7 @@ private fun Columns(values: List<Double>, labels: List<String>?, scores: List<Do
         val grown by rememberGrown(maxOf((v / max).toFloat().coerceIn(0f, 1f), 0.03f), i)
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
           if (scores != null) {
-            if (i in marked) Figure(trim(v) + (unit ?: "").trim(), MaterialTheme.typography.labelSmall, Modifier.height(16.dp), weight = FontWeight.SemiBold, index = i)
+            if (i in marked) Figure(writeFigure(v, like) + (unit ?: "").trim(), MaterialTheme.typography.labelSmall, Modifier.height(16.dp), weight = FontWeight.SemiBold, index = i)
             else Spacer(Modifier.height(16.dp))
           }
           val base = scores?.getOrNull(i)?.let { scaleColor(it) } ?: if (i in marked) colors.onSurface.copy(alpha = 0.85f) else neutral
@@ -130,23 +136,81 @@ fun PieceBars(p: Piece.Bars) {
   }
 }
 
+/**
+ * A figure with its history, as bars (the default) or a line (`variant: line`). Emphasis soft is the tray it always sat on,
+ * ghost puts it on the page and solid in the fill tone; size scales the figure and the chart.
+ */
 @Composable
 fun PieceMetric(p: Piece.Metric) {
-  Tray {
-    DataMeta(p.label)
+  val look = pieceLook(p)
+  val v = LocalVariantLook.current
+  val ink = inks(look.emphasis)
+  val scale = look.size
+  val valueSize = v.metricValue[scale]
+  val ground = when (look.emphasis) {
+    Emphasis.Ghost -> Modifier.padding(vertical = 4.dp)
+    else -> Modifier.background(ink.ground, RoundedCornerShape(v.tileRadius)).padding(16.dp)
+  }
+  Column(Modifier.fillMaxWidth().then(ground), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    DataMeta(p.label, color = ink.muted)
     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-      Figure(p.value, MaterialTheme.typography.headlineMedium, weight = FontWeight.SemiBold)
-      if (p.unit != null) Text(p.unit, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Figure(p.value, MaterialTheme.typography.headlineMedium.copy(fontSize = valueSize), color = ink.fg, weight = FontWeight.SemiBold)
+      if (p.unit != null) Text(p.unit, style = MaterialTheme.typography.titleLarge.copy(fontSize = valueSize * (22f / 28f)), color = ink.muted)
     }
     if (p.note != null) {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.size(8.dp).background(scaleColor(p.score ?: 1.0), CircleShape))
-        Text(p.note, style = MaterialTheme.typography.bodyMedium.figures(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(p.note, style = MaterialTheme.typography.bodyMedium.figures(), color = ink.muted)
       }
     }
-    Box(Modifier.padding(top = 10.dp)) {
-      Columns(p.values, p.labels, p.scores ?: List(p.values.size) { 1.0 }, p.max ?: p.values.max(), p.goal, setOfNotNull(p.highlight, p.low), 128.dp, null)
+    if (look.variant == MetricVariant.Line) MetricLine(p, ink, v.metricLine[scale])
+    else Box(Modifier.padding(top = 10.dp)) {
+      Columns(p.values, p.labels, p.scores ?: List(p.values.size) { 1.0 }, p.max ?: p.values.max(), p.goal, setOfNotNull(p.highlight, p.low), v.metricBars[scale], null, like = p.value)
     }
+  }
+}
+
+/**
+ * A metric's history as one line in the data hue, on the same scale rule as a stat's sparkline (trendScale): from zero,
+ * unless the values would then barely move, and then the piece says where the axis starts. The goal is a dashed line on
+ * the same span, and only the points that matter (the last, the highlight, the low) carry a dot on the scale.
+ */
+@Composable
+private fun MetricLine(p: Piece.Metric, ink: Inks, height: Dp) {
+  val v = LocalVariantLook.current
+  val hue = dataColor()
+  val unit = p.unit ?: ""
+  val scale = remember(p.values, p.goal) { trendScale(if (p.goal == null) listOf(p.values) else listOf(p.values, listOf(p.goal))) }
+  val span = (scale.hi - scale.lo).takeIf { it != 0.0 } ?: 1.0
+  val first = p.values.first()
+  val last = p.values.last()
+  val trend = StatTrend(scale, emptyList(), if (last > first) Direction.Up else if (last < first) Direction.Down else Direction.Steady, first, last, p.values.min(), p.values.max(), null)
+  val goalText = p.goal?.let { stringResource(R.string.figure_goal, writeWithUnit(it, unit, p.value)) }
+  val description = trendDescription(p.label, trend, unit, p.value, goalText)
+  val line = ink.fg.copy(alpha = 0.35f)
+  val ring = if (ink.solid || ink.ground != Color.Transparent) ink.ground else MaterialTheme.colorScheme.background
+  Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(height).semantics { contentDescription = description }) {
+      // In a 100 × 40 box as on the web: the line runs from 36 (the axis's start) up to 4.
+      val y = { value: Double -> size.height * (36f - ((value - scale.lo) / span).toFloat() * 32f) / 40f }
+      val x = { i: Int -> size.width * i / maxOf(1, p.values.size - 1) }
+      p.goal?.let { g -> drawLine(line, Offset(0f, y(g)), Offset(size.width, y(g)), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))) }
+      val path = Path().apply { p.values.forEachIndexed { i, value -> if (i == 0) moveTo(x(i), y(value)) else lineTo(x(i), y(value)) } }
+      drawPath(path, hue, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+      p.values.forEachIndexed { i, value ->
+        if (i == p.values.lastIndex || i == p.highlight || i == p.low) {
+          val at = Offset(x(i), y(value))
+          drawCircle(ring, v.metricDot.toPx() / 2 + 2.dp.toPx(), at)
+          drawCircle(scaleColor(p.scores?.getOrNull(i) ?: p.score ?: 1.0), v.metricDot.toPx() / 2, at)
+        }
+      }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+      DataMeta(p.labels?.firstOrNull() ?: "", color = ink.muted)
+      if (goalText != null) DataMeta(goalText, color = ink.muted)
+      DataMeta(if ((p.labels?.size ?: 0) > 1) p.labels!!.last() else "", color = ink.muted)
+    }
+    if (!scale.zero) DataMeta(stringResource(R.string.axis_from, writeWithUnit(scale.lo, unit, p.value)), color = ink.muted)
   }
 }
 

@@ -130,7 +130,7 @@ fun leadFigure(text: String): LeadFigure? {
 }
 
 /** The unit around a figure ("mAh", "€", "M km"), lower-cased and without spaces; empty when it has none. */
-private fun unitOf(figure: String): String = figure.replace(NUMBER, "").replace(UNIT_MARKS, "").lowercase()
+fun unitOf(figure: String): String = figure.replace(NUMBER, "").replace(UNIT_MARKS, "").lowercase()
 
 /** A comparison row drawn as bars: which way is better, each value's figure and the words that went after it. */
 data class FigureRow(val better: Better, val figures: List<String>, val notes: List<String>)

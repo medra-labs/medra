@@ -11,7 +11,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -54,6 +59,7 @@ import dev.medra.app.contract.CarouselVariant
 import dev.medra.app.contract.Field
 import dev.medra.app.contract.Layout
 import dev.medra.app.contract.Piece
+import dev.medra.app.contract.PieceSize
 import dev.medra.app.contract.Ratio
 import dev.medra.app.contract.Sender
 import dev.medra.app.contract.Status
@@ -131,6 +137,20 @@ private fun Mark(text: String, modifier: Modifier) {
   Text(text, modifier.padding(8.dp).background(colors.surfaceContainer.copy(alpha = 0.86f), CircleShape).padding(horizontal = 9.dp, vertical = 5.dp), style = MaterialTheme.typography.labelMedium, color = colors.onSurface)
 }
 
+/** A step's number: on its photo at the corner, or in the place of an icon on a card with no photo. */
+@Composable
+private fun StepNumber(n: Int, modifier: Modifier = Modifier, size: Dp = 26.dp) {
+  val colors = MaterialTheme.colorScheme
+  Box(modifier.size(size).background(colors.surfaceContainer.copy(alpha = 0.86f), CircleShape), contentAlignment = Alignment.Center) {
+    Text("$n", style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+  }
+}
+
+/**
+ * A carousel. Its variant says how the items stand: posters, tiles, a list, two side by side, the first one in front with
+ * the rest small below it (`lead`), or numbered in order (`steps`); with none it keeps its plain drawing. Size scales the
+ * cards (VariantLook), and md is the size each variant had before the axis.
+ */
 @Composable
 fun PieceCarousel(p: Piece.Carousel) {
   val go = LocalGo.current
@@ -141,6 +161,8 @@ fun PieceCarousel(p: Piece.Carousel) {
   val titles = p.items.map { it.title }
   val group = remember(titles) { optionsGroup(titles) }
   val press = rememberPress()
+  val v = LocalVariantLook.current
+  val size = pieceLook(p).size
   // What the person chose and the model was told stays chosen when the conversation opens again.
   val chosen = chosenIndex(group, titles) ?: picked.index
   val pick: (Int, CarouselItem) -> Unit = { i, item ->
@@ -151,14 +173,17 @@ fun PieceCarousel(p: Piece.Carousel) {
       hasPicture(item.image, item.photo, item.find) -> picked.set(i)
     }
   }
+  // A text card is as wide as a photo card at the size each variant had, and follows the web's widths at the others.
+  fun text(width: Dp) = if (size == null || size == PieceSize.Md) width else v.carouselText[size]
   when (p.variant) {
-    CarouselVariant.Poster -> Cards(base, p.items, chosen, 150.dp, 214.dp, 22.dp, true, pick)
-    CarouselVariant.Tiles -> Cards(base, p.items, chosen, 128.dp, 118.dp, 20.dp, true, pick)
+    CarouselVariant.Poster -> v.carouselPoster[size].let { (w, h) -> Cards(base, p.items, chosen, w, h, 22.dp, true, pick, text(w)) }
+    CarouselVariant.Tiles -> v.carouselPhoto[size].let { (w, h) -> Cards(base, p.items, chosen, w, h, 20.dp, true, pick, text(w)) }
+    CarouselVariant.Steps -> v.carouselStep[size].let { (w, h) -> Cards(base, p.items, chosen, w, h, 20.dp, true, pick, text(w), numbered = true) }
     CarouselVariant.Versus ->
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         p.items.chunked(2).forEachIndexed { r, row ->
           Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            row.forEachIndexed { j, item -> Box(Modifier.weight(1f)) { PhotoCard("$base:${r * 2 + j}", item, chosen == r * 2 + j, null, 150.dp, 22.dp, true) { pick(r * 2 + j, item) } } }
+            row.forEachIndexed { j, item -> Box(Modifier.weight(1f)) { PhotoCard("$base:${r * 2 + j}", item, chosen == r * 2 + j, null, v.carouselVersus[size], 22.dp, true) { pick(r * 2 + j, item) } } }
             if (row.size == 1) Box(Modifier.weight(1f)) {}
           }
         }
@@ -166,15 +191,16 @@ fun PieceCarousel(p: Piece.Carousel) {
     CarouselVariant.List -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
       p.items.forEachIndexed { i, item ->
         val alpha by animateFloatAsState(cardAlpha(i, chosen, LocalRichLook.current.dimmedAlpha), LocalMotion.current.press(), label = "chosen")
-        Box(Modifier.alpha(alpha)) { ListCard("$base:$i", item, chosen == i) { pick(i, item) } }
+        Box(Modifier.alpha(alpha)) { ListCard("$base:$i", item, chosen == i, v.carouselList[size]) { pick(i, item) } }
       }
     }
-    null -> Cards(base, p.items, chosen, 128.dp, 118.dp, 20.dp, false, pick)
+    CarouselVariant.Lead -> LeadCards(base, p.items, chosen, v.carouselLead[size], pick)
+    null -> v.carouselPhoto[size].let { (w, h) -> Cards(base, p.items, chosen, w, h, 20.dp, false, pick, text(w)) }
   }
 }
 
 @Composable
-private fun Cards(base: String, items: List<CarouselItem>, chosen: Int, width: Dp, photoHeight: Dp, radius: Dp, chips: Boolean, pick: (Int, CarouselItem) -> Unit) {
+private fun Cards(base: String, items: List<CarouselItem>, chosen: Int, width: Dp, photoHeight: Dp, radius: Dp, chips: Boolean, pick: (Int, CarouselItem) -> Unit, textWidth: Dp = width, numbered: Boolean = false) {
   val look = LocalRichLook.current
   val state = rememberLazyListState()
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -183,7 +209,8 @@ private fun Cards(base: String, items: List<CarouselItem>, chosen: Int, width: D
       itemsIndexed(items) { i, item ->
         val alpha by animateFloatAsState(cardAlpha(i, chosen, look.dimmedAlpha), LocalMotion.current.press(), label = "chosen")
         Box(Modifier.alpha(alpha)) {
-          if (hasPicture(item.image, item.photo, item.find)) PhotoCard("$base:$i", item, chosen == i, width, photoHeight, radius, chips) { pick(i, item) } else TextCard("$base:$i", item, width) { pick(i, item) }
+          val step = if (numbered) i + 1 else null
+          if (hasPicture(item.image, item.photo, item.find)) PhotoCard("$base:$i", item, chosen == i, width, photoHeight, radius, chips, step) { pick(i, item) } else TextCard("$base:$i", item, textWidth, step) { pick(i, item) }
         }
       }
     }
@@ -192,14 +219,16 @@ private fun Cards(base: String, items: List<CarouselItem>, chosen: Int, width: D
 }
 
 @Composable
-private fun PhotoCard(key: String, item: CarouselItem, on: Boolean, width: Dp?, photoHeight: Dp, radius: Dp, chip: Boolean, onClick: () -> Unit) {
+private fun PhotoCard(key: String, item: CarouselItem, on: Boolean, width: Dp?, photoHeight: Dp, radius: Dp, chip: Boolean, step: Int? = null, onClick: () -> Unit) {
   val colors = MaterialTheme.colorScheme
   val image = item.photo?.let { rememberAsset("photos", it) }
   Column((if (width != null) Modifier.width(width) else Modifier.fillMaxWidth()).opensFrom(key, radius).pressTone(RoundedCornerShape(radius), onClick = onClick), verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Box(Modifier.fillMaxWidth().height(photoHeight).clip(RoundedCornerShape(radius)).background(colors.surfaceContainer)) {
       Picture(item.image, image, item.title, Modifier.matchParentSize(), find = item.find)
       if (on) lucide("check")?.let { Icon(it, null, Modifier.align(Alignment.TopEnd).padding(8.dp).size(26.dp).background(colors.primary, CircleShape).padding(6.dp), tint = colors.onPrimary) }
-      if (chip && item.meta != null) Mark(item.meta, Modifier.align(Alignment.BottomStart))
+      // A step's number sits at the foot of its photo, so its meta moves to the top.
+      if (chip && item.meta != null) Mark(item.meta, Modifier.align(if (step != null) Alignment.TopStart else Alignment.BottomStart))
+      if (step != null) StepNumber(step, Modifier.align(Alignment.BottomEnd).padding(8.dp))
     }
     Text(item.title, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
     if (item.text != null) Meta(item.text)
@@ -208,18 +237,54 @@ private fun PhotoCard(key: String, item: CarouselItem, on: Boolean, width: Dp?, 
 }
 
 @Composable
-private fun TextCard(key: String, item: CarouselItem, width: Dp, onClick: () -> Unit) {
+private fun TextCard(key: String, item: CarouselItem, width: Dp?, step: Int? = null, onClick: () -> Unit) {
   val colors = MaterialTheme.colorScheme
-  Column(Modifier.width(width).background(colors.surfaceVariant, RoundedCornerShape(18.dp)).opensFrom(key, 18.dp).pressTone(RoundedCornerShape(18.dp), onClick = onClick).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    lucide(item.icon)?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
+  Column((if (width != null) Modifier.width(width) else Modifier.fillMaxWidth()).background(colors.surfaceVariant, RoundedCornerShape(18.dp)).opensFrom(key, 18.dp).pressTone(RoundedCornerShape(18.dp), onClick = onClick).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    if (step != null) StepNumber(step, size = 36.dp)
+    else lucide(item.icon)?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
     Text(item.title, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
     if (item.text != null) Meta(item.text)
     if (item.meta != null) Text(item.meta, style = MaterialTheme.typography.labelSmall, modifier = Modifier.background(colors.surfaceContainer, CircleShape).padding(horizontal = 10.dp, vertical = 3.dp))
   }
 }
 
+/** The first one in front, with its photo across the width, and the others waiting below it as small rows. Nothing dims. */
 @Composable
-private fun ListCard(key: String, item: CarouselItem, on: Boolean, onClick: () -> Unit) {
+private fun LeadCards(base: String, items: List<CarouselItem>, chosen: Int, photoHeight: Dp, pick: (Int, CarouselItem) -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  val small = LocalVariantLook.current.carouselLeadSmall
+  Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    items.forEachIndexed { i, item ->
+      val key = "$base:$i"
+      if (i == 0) {
+        if (hasPicture(item.image, item.photo, item.find)) PhotoCard(key, item, chosen == i, null, photoHeight, 20.dp, true) { pick(i, item) }
+        else TextCard(key, item, null) { pick(i, item) }
+      } else {
+        val image = item.photo?.let { rememberAsset("photos", it) }
+        Row(
+          Modifier.fillMaxWidth().opensFrom(key, 14.dp).pressTone(RoundedCornerShape(14.dp)) { pick(i, item) },
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          if (hasPicture(item.image, item.photo, item.find)) Box(Modifier.size(small).clip(RoundedCornerShape(14.dp)).background(colors.surfaceContainer)) {
+            Picture(item.image, image, item.title, Modifier.matchParentSize(), find = item.find)
+            if (chosen == i) lucide("check")?.let { Icon(it, null, Modifier.align(Alignment.Center).size(22.dp).background(colors.primary, CircleShape).padding(5.dp), tint = colors.onPrimary) }
+          }
+          else Box(Modifier.size(small).background(colors.surfaceContainer, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+            lucide(item.icon)?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
+          }
+          Column(Modifier.weight(1f)) {
+            Text(item.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            if (item.text != null) Meta(item.text)
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun ListCard(key: String, item: CarouselItem, on: Boolean, picture: Dp, onClick: () -> Unit) {
   val colors = MaterialTheme.colorScheme
   val image = item.photo?.let { rememberAsset("photos", it) }
   Row(
@@ -228,7 +293,7 @@ private fun ListCard(key: String, item: CarouselItem, on: Boolean, onClick: () -
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    if (hasPicture(item.image, item.photo, item.find)) Picture(item.image, image, item.title, Modifier.size(68.dp).clip(RoundedCornerShape(16.dp)).background(colors.surfaceContainer), find = item.find)
+    if (hasPicture(item.image, item.photo, item.find)) Picture(item.image, image, item.title, Modifier.size(picture).clip(RoundedCornerShape(16.dp)).background(colors.surfaceContainer), find = item.find)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
       Text(item.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
       if (item.text != null) Meta(item.text)
@@ -354,8 +419,34 @@ fun PieceCard(p: Piece.Card) {
 @Composable
 fun PieceGroup(p: Piece.Group) {
   // A row wraps onto the next line when its pieces do not fit, instead of squeezing the last one.
+  // Stats drawn together take one look and one scale (statGroup), and a row of stats shares its height so their bars line up.
+  val shared = remember(p.children) { statGroup(p.children) }
+  val child: @Composable (Piece) -> Unit = { c -> if (c is Piece.Stat) CompositionLocalProvider(LocalStatShared provides shared) { PieceView(c) } else PieceView(c) }
   ChoiceGroup(p.id, p.children) {
-    if (p.layout == Layout.Row) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) { p.children.forEach { PieceView(it) } }
-    else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { p.children.forEach { PieceView(it) } }
+    if (p.layout == Layout.Row && p.children.size > 1 && p.children.all { it is Piece.Stat }) StatRow(p.children, child)
+    else if (p.layout == Layout.Row) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+      p.children.forEach { c -> if (c is Piece.Stat) Box(Modifier.widthIn(min = StatRowMin).weight(1f)) { child(c) } else child(c) }
+    }
+    else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { p.children.forEach { child(it) } }
+  }
+}
+
+/** The least room a stat takes beside others before the row wraps, as the web's `flex: 1 1 96px`. */
+private val StatRowMin = 96.dp
+
+/** Stats side by side in equal widths, as many to a line as fit, each line as tall as its tallest so the bars sit level. */
+@Composable
+private fun StatRow(stats: List<Piece>, child: @Composable (Piece) -> Unit) {
+  BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val gap = 8.dp
+    val perLine = ((maxWidth + gap) / (StatRowMin + gap)).toInt().coerceIn(1, stats.size)
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+      stats.chunked(perLine).forEach { line ->
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
+          line.forEach { s -> Box(Modifier.weight(1f).fillMaxHeight()) { CompositionLocalProvider(LocalStatInRow provides true) { child(s) } } }
+          repeat(perLine - line.size) { Spacer(Modifier.weight(1f)) }
+        }
+      }
+    }
   }
 }

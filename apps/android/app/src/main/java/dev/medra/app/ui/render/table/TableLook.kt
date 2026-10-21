@@ -25,12 +25,21 @@ data class TableLook(
   val compareFold: Int = 5,
   /** A fold that would hide fewer rows than this shows them all: "Ver 1 más" is not worth a tap. */
   val foldMinHidden: Int = 2,
-  /** A bar in a cell: its height, the least room it gets, and how faint the smallest amount is (more is stronger). */
+  /**
+   * A bar in a cell is a coloured line before its figure, with nothing behind it: its height, the least room its line gets,
+   * the shortest a line is drawn, the gap before the figure, and how faint the smallest amount is (more is stronger).
+   */
   val cellBarHeight: Dp = 6.dp,
-  val cellBarMin: Dp = 40.dp,
+  val cellBarMin: Dp = 56.dp,
+  /** The shortest room a bar's line is squeezed to when the columns do not fit, before any word is cut. */
+  val cellBarShortest: Dp = 24.dp,
+  val cellBarLeast: Dp = 3.dp,
+  val cellBarGap: Dp = 10.dp,
   val cellBarFaintest: Float = 0.45f,
-  /** How much of the scale's colour a cell on the scale takes over its row, mixed in Oklab. */
-  val scaleTint: Float = 0.28f,
+  /** The share of a table's width its columns of bars take together, so the lines have room to differ. */
+  val barColumnShare: Float = 0.5f,
+  /** How much of the fill tone a highlighted row takes over its own ground; its words are semibold. */
+  val highlightTint: Float = 0.16f,
   /** How much of the better end of the scale a winning value in words takes over the page. */
   val winnerTint: Float = 0.26f,
   /** A comparison's bars: their height, and the share of the best at or under which a value is at the worse end of the scale. */
@@ -50,6 +59,23 @@ fun shownRows(count: Int, fold: Int?, minHidden: Int): Int = if (fold == null ||
 /** Whether a table shows its rows as cards: as the model said, or when enough text columns would not fit side by side. */
 fun showsCards(cards: Boolean?, kinds: List<ColumnKind>, natural: List<Float>, available: Float, fromTextColumns: Int): Boolean =
   cards ?: (kinds.count { it == ColumnKind.Text } >= fromTextColumns && natural.sum() > available)
+
+/**
+ * Columns of bars widened toward [barRoom] together, so their lines have room to differ. The room comes from what the
+ * other columns have above their [least], never below it: a header still fits on one line and a word is not cut.
+ */
+fun widenBars(widths: List<Float>, least: List<Float>, kinds: List<ColumnKind>, barRoom: Float): List<Float> {
+  val bars = kinds.indices.filter { kinds[it] == ColumnKind.Bar }
+  if (bars.isEmpty()) return widths
+  val want = (barRoom - bars.sumOf { widths[it].toDouble() }.toFloat()).coerceAtLeast(0f)
+  val spare = kinds.indices.filter { it !in bars }.associateWith { (widths[it] - least[it]).coerceAtLeast(0f) }
+  val total = spare.values.sum()
+  val take = minOf(want, total)
+  if (take <= 0f) return widths
+  return widths.indices.map { j ->
+    if (j in bars) widths[j] + take / bars.size else widths[j] - take * (spare[j] ?: 0f) / total
+  }
+}
 
 /**
  * The width of each column. When every column fits on one line, each gets its own width and the room left is shared in

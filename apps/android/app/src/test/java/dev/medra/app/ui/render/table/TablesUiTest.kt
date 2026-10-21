@@ -6,6 +6,12 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.medra.app.contract.Better
 import dev.medra.app.contract.ColumnKind
@@ -99,6 +105,35 @@ class TablesUiTest {
     val long = words.map { r -> listOf(r[0], "${r[1]}: es una persona que siempre", "${r[2]}: está a punto para salir ya") }
     show(Piece.Table(columns = listOf("Adjetivo", "Con ser", "Con estar"), rows = long, cards = false))
     rule.onAllNodesWithText("Con ser").assertCountEquals(1)
+  }
+
+  private val spending = listOf(
+    listOf("Comida", "312 €", "78 %"),
+    listOf("Transporte", "64 €", "53 %"),
+    listOf("Ocio", "145 €", "121 %"),
+    listOf("Gimnasio", "35 €", "100 %"),
+    listOf("Ropa", "90 €", "150 %"),
+  )
+
+  @Test
+  fun aColumnOfBarsTakesAboutHalfTheWidth() {
+    show(Piece.Table(columns = listOf("Categoría", "Gastado", "Del presupuesto"), rows = spending, kinds = listOf(ColumnKind.Text, ColumnKind.Bar, ColumnKind.Less)))
+    val bar = rule.onNodeWithText("Gastado").getUnclippedBoundsInRoot()
+    assertTrue("the bar column is ${bar.width}", bar.width >= 135.dp) // Toward half of 360, as far as the other columns can spare without cutting a word.
+    // The room comes from what the others can spare: no name is cut onto two lines.
+    assertEquals(rule.onNodeWithText("Comida").getUnclippedBoundsInRoot().height, rule.onNodeWithText("Transporte").getUnclippedBoundsInRoot().height)
+  }
+
+  @Test
+  fun aHeaderNeverWrapsAndFiguresAlignRight() {
+    show(Piece.Table(columns = listOf("Categoría", "Gastado", "Del presupuesto"), rows = spending, kinds = listOf(ColumnKind.Text, ColumnKind.Bar, ColumnKind.Less)))
+    val header = rule.onNodeWithText("Del presupuesto").getUnclippedBoundsInRoot()
+    val name = rule.onNodeWithText("Categoría").getUnclippedBoundsInRoot()
+    assertEquals("one line, as tall as a one-word header", name.height, header.height)
+    // A figure's right edge meets its header's; a text's left edge meets its header's.
+    val figure = rule.onNodeWithText("150 %").getUnclippedBoundsInRoot()
+    assertEquals(header.right.value, figure.right.value, 1.5f)
+    assertEquals(name.left.value, rule.onNodeWithText("Comida").getUnclippedBoundsInRoot().left.value, 1.5f)
   }
 
   private val phones = listOf("iPhone 15", "Pixel 8")
