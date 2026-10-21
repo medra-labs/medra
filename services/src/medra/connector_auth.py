@@ -91,6 +91,29 @@ def client_document(settings: Settings) -> dict[str, Any] | None:
     }
 
 
+OWN, DOCUMENT, REGISTERED = "own", "document", "registered"
+# What a service answers when it will not take this client: the document it could not fetch, or a client it does not know.
+CLIENT_REFUSED = frozenset({"invalid_client", "unauthorized_client"})
+
+
+def choose_identity(own: bool, document: bool, worked: str | None, document_failed: bool, document_pending: bool, callback_error: str | None = None) -> str:
+    """The one rule for how this server presents itself to a service at sign-in, as the 2026-07-28 spec orders it: the
+    person's own client when there is one; otherwise this server's Client ID Metadata Document when it offers one;
+    otherwise, and from then on, dynamic registration. The document is left for registration, with nothing for the person
+    to decide, once it failed: the service sent the browser back with invalid_client or unauthorized_client
+    ([callback_error], or [document_failed] kept from before), rejected the client at the token exchange
+    ([document_failed]), or a sign-in with it never came back and the person starts again ([document_pending]): a service
+    that cannot fetch the document (a server only reachable inside Tailscale) shows its own error page and never
+    redirects. Once registration worked ([worked]), it stays."""
+    if own:
+        return OWN
+    if not document or worked == REGISTERED:
+        return REGISTERED
+    if document_failed or document_pending or callback_error in CLIENT_REFUSED:
+        return REGISTERED
+    return DOCUMENT
+
+
 def browser_url_allowed(url: str, settings: Settings) -> bool:
     """Whether the phone may be sent to open [url] to sign in: https, or plain http only when private addresses are allowed."""
     scheme = urlparse(url).scheme
@@ -201,10 +224,37 @@ class Storage:
     """One connector's sign-in, as the SDK's TokenStorage reads and writes it. The person's own client, when configured,
     is always the client and is never stored; a registered one is kept under the issuer it is bound to (SEP-2352)."""
 
-    def __init__(self, vault: Vault, name: str, own: OAuthClientInformationFull | None, seen: list[str]):
+    def __init__(self, vault: Vault, name: str, own: OAuthClientInformationFull | None, seen: list[str], document_url: str | None = None, identity: str = REGISTERED):
         self.vault, self.name, self.own = vault, name, own
         # Every token this storage handles is added here, so connectors.py can scrub it from any error.
         self.seen = seen
+        # This server's document address, and the identity choose_identity picked for this sign-in.
+        self.document_url, self.identity = document_url, identity
+
+    def is_document(self, client: OAuthClientInformationFull | None) -> bool:
+        return client is not None and self.document_url is not None and client.client_id == self.document_url
+
+    def identity_of(self, client: OAuthClientInformationFull | None) -> str:
+        """Which identity [client] is: the person's own, this server's document, or a registration."""
+        if self.own is not None:
+            return OWN
+        return DOCUMENT if self.is_document(client) else REGISTERED
+
+    def outcome(self) -> dict[str, Any]:
+        """What the identities did before, for choose_identity: which one worked, whether the document was refused, and
+        whether a sign-in with the document started and never came back."""
+        record = self.vault.record(self.name)
+        return {"worked": record.get("identity"), "document_failed": bool(record.get("document_failed")), "document_pending": record.get("attempt") == DOCUMENT}
+
+    def attempt(self, client: OAuthClientInformationFull | None) -> None:
+        """A sign-in goes to the browser with [client]: kept, so one that never comes back is known the next time."""
+        self.vault.update(self.name, attempt=self.identity_of(client))
+
+    def document_refused(self) -> None:
+        self.vault.update(self.name, document_failed=True, attempt=None)
+
+    def signed_in_with(self, client: OAuthClientInformationFull | None) -> None:
+        self.vault.update(self.name, identity=self.identity_of(client), attempt=None)
 
     async def get_tokens(self) -> OAuthToken | None:
         raw = self.vault.record(self.name).get("tokens")
@@ -224,7 +274,11 @@ class Storage:
             return self.own
         record = self.vault.record(self.name)
         raw = self.vault.client(record.get("client_key"))
-        return OAuthClientInformationFull.model_validate(raw) if raw else None
+        client = OAuthClientInformationFull.model_validate(raw) if raw else None
+        # A sign-in that left the document for registration must not present the document again.
+        if self.identity == REGISTERED and self.is_document(client):
+            return None
+        return client
 
     async def set_client_info(self, client_info: OAuthClientInformationFull) -> None:
         if self.own is not None:
@@ -276,7 +330,16 @@ class ServerOAuth(OAuthClientProvider):
         return ok
 
     async def _handle_token_response(self, response: httpx2.Response) -> None:
+        if response.status_code not in (200, 201):
+            # A service that will not take the document at the token exchange: the next sign-in registers instead.
+            try:
+                error = json.loads(await response.aread()).get("error")
+            except (ValueError, AttributeError):
+                error = None
+            if error in CLIENT_REFUSED and self.storage.is_document(self.context.client_info):
+                self.storage.document_refused()
         await super()._handle_token_response(response)
+        self.storage.signed_in_with(self.context.client_info)
         metadata = self.context.oauth_metadata
         if metadata is not None:
             self.storage.vault.update(

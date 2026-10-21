@@ -46,6 +46,8 @@ from mcp.types import REQUEST_TIMEOUT, Tool
 from mcp_types.jsonrpc import CONNECTION_CLOSED
 
 from medra.connector_auth import (
+    CLIENT_REFUSED,
+    DOCUMENT,
     Guard,
     NotAllowed,
     ServerOAuth,
@@ -54,6 +56,7 @@ from medra.connector_auth import (
     Vault,
     browser_url_allowed,
     callback_url,
+    choose_identity,
     cipher,
     client_document_url,
     origin,
@@ -114,6 +117,8 @@ class Live:
     wake: asyncio.Event = field(default_factory=asyncio.Event)
     deadline: asyncio.Timeout | None = None
     storage: Storage | None = None
+    # The error a service sent the browser back with, for the next choice of identity (choose_identity).
+    callback_error: str | None = None
     refreshed: bool = False
 
     def becomes(self, state: State, error: str | None = None) -> None:
@@ -513,7 +518,11 @@ class Connectors:
         redirect = callback_url(self.settings)
         own, used = own_client(self.settings, config, redirect)
         live.secrets += used
-        live.storage = Storage(self.vault, config.name, own, live.secrets)
+        document = client_document_url(self.settings)
+        storage = Storage(self.vault, config.name, own, live.secrets, document)
+        storage.identity = choose_identity(own is not None, document is not None, **storage.outcome(), callback_error=live.callback_error)
+        live.storage = storage
+        provider: ServerOAuth | None = None
 
         async def to_browser(url: str) -> None:
             if not live.interactive:
@@ -524,6 +533,9 @@ class Connectors:
                 raise SignInNeeded(f"{self.settings.connector_key_env} is not set on the server")
             if not browser_url_allowed(url, self.settings):
                 raise SignInNeeded("the sign-in page is not https")
+            # Kept before the browser opens: a sign-in with the document that never comes back is known next time.
+            storage.attempt(provider.context.client_info if provider else None)
+            live.callback_error = None
             live.pending_state = (parse_qs(urlparse(url).query).get("state") or [None])[0]
             live.code = asyncio.get_running_loop().create_future()
             live.sign_in_url = url
@@ -555,14 +567,16 @@ class Connectors:
             scope=" ".join(config.scopes) or None,
             application_type="web",
         )
-        return ServerOAuth(
+        # The SDK offers the document only to a service that says it takes one, and registers otherwise.
+        provider = ServerOAuth(
             config.url or "",
-            live.storage,
+            storage,
             client_metadata=metadata,
             redirect_handler=to_browser,
             callback_handler=from_browser,
-            client_metadata_url=client_document_url(self.settings),
+            client_metadata_url=document if storage.identity == DOCUMENT else None,
         )
+        return provider
 
     @asynccontextmanager
     async def _open(self, live: Live) -> AsyncIterator[Client]:
@@ -645,7 +659,10 @@ class Connectors:
         if cipher(self.settings) is None:
             raise SignInError(f"{self.settings.connector_key_env} is not set on the server")
         if live.sign_in_url and live.code is not None and not live.code.done():
-            return live.sign_in_url
+            # Asked again while one waits: with a registered client it is the same page; with the document, the service
+            # most likely could not fetch it and never sent the browser back, so this one registers (choose_identity).
+            if live.storage is None or live.storage.identity != DOCUMENT:
+                return live.sign_in_url
         await self._halt(name)
         live.interactive = True
         live.url_ready = asyncio.Event()
@@ -669,6 +686,15 @@ class Connectors:
         live = next((one for one in self.live.values() if state and one.pending_state == state and one.code is not None and not one.code.done()), None)
         if live is None or live.code is None:
             return None
+        if live.storage is not None and cipher(self.settings) is not None:
+            # The browser came back, so the attempt did not get lost on the service's page. A service that refused the
+            # client (the document it could not fetch) makes the next sign-in register instead.
+            error = params.get("error")
+            live.callback_error = error
+            if error in CLIENT_REFUSED and live.storage.identity == DOCUMENT:
+                live.storage.document_refused()
+            else:
+                self.vault.update(live.config.name, attempt=None)
         if params.get("error") or not params.get("code"):
             live.code.set_exception(SignInNeeded("the sign-in was not allowed" if params.get("error") else "the sign-in came back without a code"))
         else:
@@ -686,7 +712,11 @@ class Connectors:
         except Exception as error:  # forgetting here matters more than the service hearing it
             log.warning("connector %s: revoking failed: %s", name, type(error).__name__)
         if cipher(self.settings) is not None:
-            self.vault.forget(name)
+            if restart:
+                # Signed out, not removed: the tokens go, and the client and the identity that worked stay for next time.
+                self.vault.update(name, tokens=None, expires_at=None, attempt=None)
+            else:
+                self.vault.forget(name)
         if restart:
             await self.reconnect(name)
 

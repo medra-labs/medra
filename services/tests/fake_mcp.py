@@ -1,5 +1,5 @@
 """A small MCP server for the connector tests, run as a process: `python fake_mcp.py stdio`, `python fake_mcp.py http <port>`
-or `python fake_mcp.py oauth <port> [cimd] [ttl=<seconds>] [bad-iss] [as=<issuer>]`.
+or `python fake_mcp.py oauth <port> [cimd] [ttl=<seconds>] [bad-iss] [as=<issuer>] [cimd-fails=page|refuse|token]`.
 
 It stands in for a calendar: one tool that says it only reads, one that writes and says nothing, one that is slow and one
 that fails. It runs no real service and needs no account. FAKE_MCP_TOKEN, when set, is a secret the stdio server echoes
@@ -33,6 +33,7 @@ if OAUTH:
         cimd="cimd" in FLAGS,
         ttl=next((float(f.split("=", 1)[1]) for f in FLAGS if f.startswith("ttl=")), 3600.0),
         bad_iss="bad-iss" in FLAGS,
+        cimd_fails=next((f.split("=", 1)[1] for f in FLAGS if f.startswith("cimd-fails=")), None),
     )
     # `as=` names another authorization server in the resource's metadata, to see that the client refuses to follow it.
     ISSUER = next((f.split("=", 1)[1] for f in FLAGS if f.startswith("as=")), BASE)

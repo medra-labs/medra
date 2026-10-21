@@ -302,7 +302,10 @@ separate"). The code is in `src/medra/connectors.py`, `src/medra/connector_auth.
   back to `public_url` + `/connectors/oauth/callback`, which hands the code to the waiting flow. The client is, in this
   order, the person's own (`connector_oauth_clients`, by connector name or catalog id), this server's Client ID Metadata
   Document (`/connectors/oauth/client.json`, when `connector_client_metadata` is on and the service takes one), then a
-  dynamic registration. Clients are kept by the issuer they were registered with. Tokens are kept in
+  dynamic registration. `choose_identity` (`connector_auth.py`) is the one place that picks it: the document is left for
+  registration once a callback came back with `invalid_client` or `unauthorized_client`, the token exchange rejected it, or
+  a sign-in with it never came back and the person asks again; the vault keeps which identity worked, and registration
+  stays once it did. Clients are kept by the issuer they were registered with. Tokens are kept in
   `connectors_dir/sign-ins.enc`, encrypted with a key derived from `connector_key_env`; the expiry is kept, so a token is
   refreshed before it is used. A 401 in the middle of a session refreshes once and tries the call again; a refresh that
   fails goes back to `needs_sign_in` and the model is told (`prompts.connector_needs_sign_in`). Sign-out revokes at the

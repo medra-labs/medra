@@ -15,7 +15,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from medra.connector_auth import NotAllowed, Vault, check_address, client_document
+from medra.connector_auth import NotAllowed, Vault, check_address, choose_identity, client_document
 from medra.connectors import Connectors, SignInError, State
 from medra.server import create_app
 from medra.settings import Connector, OAuthClient, Settings
@@ -386,3 +386,113 @@ def test_the_whole_sign_in_through_the_server_routes(tmp_path, fake):
         # Signing out goes back to needing a sign-in.
         out = client.post("/connectors/cal/sign-out").json()
         assert out["signed_in"] is False
+
+
+@pytest.mark.parametrize(
+    ("own", "document", "worked", "failed", "pending", "callback", "expected"),
+    [
+        # The person's own client comes first, whatever happened before.
+        (True, True, None, False, False, None, "own"),
+        (True, True, "registered", True, True, "invalid_client", "own"),
+        (True, False, None, False, False, None, "own"),
+        # No document offered (no public HTTPS address, or turned off): registration.
+        (False, False, None, False, False, None, "registered"),
+        (False, False, "document", False, False, None, "registered"),
+        # The document first, and again once it worked.
+        (False, True, None, False, False, None, "document"),
+        (False, True, "document", False, False, None, "document"),
+        (False, True, "document", False, False, "access_denied", "document"),  # the person said no: not the document's fault
+        # Left for registration when it failed, and kept once registration worked.
+        (False, True, None, False, False, "invalid_client", "registered"),
+        (False, True, None, False, False, "unauthorized_client", "registered"),
+        (False, True, None, True, False, None, "registered"),  # refused at the token exchange, or a refusing callback before
+        (False, True, None, False, True, None, "registered"),  # a sign-in with it never came back
+        (False, True, "registered", False, False, None, "registered"),
+        (False, True, "document", True, False, None, "registered"),
+    ],
+)
+def test_choose_identity(own, document, worked, failed, pending, callback, expected):
+    assert choose_identity(own, document, worked, failed, pending, callback) == expected
+
+
+async def document_first(tmp_path, fake, fails: str) -> tuple[Fake, Connectors]:
+    server = fake("cimd", f"cimd-fails={fails}")
+    hub = Connectors(settings_for(tmp_path, remote(server), connector_client_metadata=True), {})
+    await hub.start()
+    await until(lambda: hub.live["cal"].state is State.NEEDS_SIGN_IN)
+    first = await hub.sign_in("cal")
+    assert parse_qs(urlparse(first).query)["client_id"] == ["https://medra.test/connectors/oauth/client.json"]
+    return server, hub
+
+
+def client_of(url: str) -> str:
+    return parse_qs(urlparse(url).query)["client_id"][0]
+
+
+@pytest.mark.anyio
+async def test_a_service_that_cannot_fetch_the_document_shows_its_own_page_and_the_next_tap_registers(tmp_path, fake):
+    server, hub = await document_first(tmp_path, fake, "page")
+    try:
+        first = hub.live["cal"].sign_in_url
+        async with httpx.AsyncClient() as http:
+            assert (await http.get(first)).status_code == 400  # the service's own error page; the browser never comes back
+        # The person taps "Iniciar sesión" again: this time Medra registers, and the sign-in goes through.
+        second = await hub.sign_in("cal")
+        assert client_of(second).startswith("dcr-")
+        assert hub.complete(await approve_in_browser(second)) == "cal"
+        await until(lambda: hub.live["cal"].state is State.CONNECTED)
+        assert server.stats()["registered"] == 1 and Vault(hub.settings).record("cal")["identity"] == "registered"
+        # Registration stays: signing out and in again registers no new client and never offers the document.
+        await hub.sign_out("cal")
+        await until(lambda: hub.live["cal"].state is State.NEEDS_SIGN_IN)
+        third = await hub.sign_in("cal")
+        assert client_of(third) == client_of(second) and server.stats()["registered"] == 1
+    finally:
+        await hub.stop()
+
+
+@pytest.mark.anyio
+async def test_a_service_that_sends_back_invalid_client_makes_the_next_sign_in_register(tmp_path, fake):
+    server, hub = await document_first(tmp_path, fake, "refuse")
+    try:
+        assert hub.complete(await approve_in_browser(hub.live["cal"].sign_in_url)) == "cal"
+        await until(lambda: hub.live["cal"].state is State.NEEDS_SIGN_IN and not hub.live["cal"].sign_in_url)
+        second = await hub.sign_in("cal")
+        assert client_of(second).startswith("dcr-")
+        hub.complete(await approve_in_browser(second))
+        await until(lambda: hub.live["cal"].state is State.CONNECTED)
+    finally:
+        await hub.stop()
+
+
+@pytest.mark.anyio
+async def test_a_service_that_rejects_the_document_at_the_token_exchange_makes_the_next_sign_in_register(tmp_path, fake):
+    server, hub = await document_first(tmp_path, fake, "token")
+    try:
+        hub.complete(await approve_in_browser(hub.live["cal"].sign_in_url))
+        await until(lambda: hub.live["cal"].state is State.FAILED)
+        assert Vault(hub.settings).record("cal")["document_failed"] is True
+        second = await hub.sign_in("cal")
+        assert client_of(second).startswith("dcr-")
+        hub.complete(await approve_in_browser(second))
+        await until(lambda: hub.live["cal"].state is State.CONNECTED)
+        assert Vault(hub.settings).record("cal")["identity"] == "registered"
+    finally:
+        await hub.stop()
+
+
+@pytest.mark.anyio
+async def test_a_document_that_works_is_remembered_and_used_again(tmp_path, fake):
+    server = fake("cimd")
+    hub = Connectors(settings_for(tmp_path, remote(server), connector_client_metadata=True), {})
+    await hub.start()
+    try:
+        await until(lambda: hub.live["cal"].state is State.NEEDS_SIGN_IN)
+        await sign_in(hub)
+        assert Vault(hub.settings).record("cal")["identity"] == "document"
+        await hub.sign_out("cal")
+        await until(lambda: hub.live["cal"].state is State.NEEDS_SIGN_IN)
+        await sign_in(hub)
+        assert server.stats()["client_ids"] == ["https://medra.test/connectors/oauth/client.json"] * 2 and server.stats()["registered"] == 0
+    finally:
+        await hub.stop()

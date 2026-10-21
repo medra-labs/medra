@@ -14,12 +14,16 @@ from urllib.parse import urlencode
 
 from mcp.server.auth.provider import AccessToken
 from starlette.requests import Request
-from starlette.responses import JSONResponse, RedirectResponse, Response
+from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 
 class FakeAuth:
-    def __init__(self, base: str, cimd: bool = False, ttl: float = 3600.0, bad_iss: bool = False):
+    def __init__(self, base: str, cimd: bool = False, ttl: float = 3600.0, bad_iss: bool = False, cimd_fails: str | None = None):
         self.base, self.cimd, self.ttl, self.bad_iss = base, cimd, ttl, bad_iss
+        # How a service that says it takes a Client ID Metadata Document fails with one it cannot fetch: `page` shows its
+        # own error page and never redirects, `refuse` sends the browser back with invalid_client, and `token` rejects the
+        # client at the token exchange.
+        self.cimd_fails = cimd_fails
         # A client the person made at the service themselves, as with Google or GitHub.
         self.clients: dict[str, dict] = {"own-client": {"redirect_uris": []}}
         self.codes: dict[str, dict] = {}
@@ -78,6 +82,10 @@ class FakeAuth:
             client = q.get("client_id", "")
             if client.startswith("https://") and self.cimd:
                 self.stats["cimd"] += 1
+                if self.cimd_fails == "page":
+                    return HTMLResponse("<p>We could not load this app's details.</p>", status_code=400)
+                if self.cimd_fails == "refuse":
+                    return RedirectResponse(q["redirect_uri"] + "?" + urlencode({"error": "invalid_client", "state": q.get("state", "")}), status_code=302)
             elif client not in self.clients:
                 return JSONResponse({"error": "invalid_client"}, status_code=400)
             if q.get("code_challenge_method") != "S256" or not q.get("code_challenge"):
@@ -99,6 +107,8 @@ class FakeAuth:
                 challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
                 if held is None or held["challenge"] != challenge or held["redirect"] != form.get("redirect_uri"):
                     return JSONResponse({"error": "invalid_grant"}, status_code=400)
+                if self.cimd_fails == "token" and held["client"].startswith("https://"):
+                    return JSONResponse({"error": "invalid_client"}, status_code=401)
                 return JSONResponse(self._issue(held["client"]))
             if form.get("grant_type") == "refresh_token":
                 held = self.refresh.pop(str(form.get("refresh_token")), None)

@@ -187,8 +187,9 @@ How Medra presents itself to the service, in this order:
    redirect URI.
 2. **This server's Client ID Metadata Document**, at `<public_url>/connectors/oauth/client.json`, for a service that takes
    one. The service fetches that address itself, so it only works when `public_url` can be reached from the internet
-   (Tailscale Funnel, Cloudflare Tunnel, a reverse proxy). Behind Tailscale serve, set `connector_client_metadata =
-   false`, and Medra goes straight to the next way.
+   (Tailscale Funnel, Cloudflare Tunnel, a reverse proxy). Behind Tailscale serve the service cannot fetch it: it says
+   so on its own page or sends you back with an error. Tap "Iniciar sesión" again and Medra uses the next way, and keeps
+   using it for that connector. `connector_client_metadata = false` skips the document altogether.
 3. **Dynamic registration**, which most services that sign in on their own still offer: Medra registers itself the first
    time and keeps the registration for that service.
 
@@ -275,8 +276,8 @@ reach only the entities exposed to voice assistants (Settings, Voice assistants,
 see and control. By default only an administrator may use `/api/mcp`.
 
 - **Signing in from the phone.** Add Home Assistant from the +, give it the address where the Medra server reaches it
-  (such as `http://192.168.1.20:8123/api/mcp`), and tap "Iniciar sesión". Home Assistant signs in with a Client ID
-  Metadata Document, so the Medra server's `public_url` has to be one Home Assistant can fetch.
+  (such as `http://192.168.1.20:8123/api/mcp`), and tap "Iniciar sesión". Home Assistant takes a Client ID Metadata
+  Document; if it cannot fetch your server's, tap "Iniciar sesión" once more and Medra registers instead.
 - **With a token.** Make a long-lived access token (your profile, Security, Long-lived access tokens), put it in `.env`
   as `MEDRA_HA_TOKEN=eyJ...`, and add the connector in `medra.toml`:
 
