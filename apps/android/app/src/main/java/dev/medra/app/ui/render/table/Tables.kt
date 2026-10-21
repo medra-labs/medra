@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -98,13 +99,14 @@ fun PieceTable(p: Piece.Table) {
           val cells = p.rows.map { it.getOrNull(j) ?: "" }
           val extra = with(density) {
             when (columns[j].kind) {
-              ColumnKind.Bar -> (look.cellBarMin + 8.dp).toPx()
-              ColumnKind.More, ColumnKind.Less -> 12.dp.toPx()
+              ColumnKind.Bar -> (look.cellBarMin + look.cellBarGap).toPx()
               else -> 0f
             }
           }
           val natural = maxOf(width(p.columns[j], label), (cells.maxOfOrNull { width(it, style) } ?: 0f) + extra) + padX
-          val least = if (columns[j].kind == ColumnKind.Text) (cells.flatMap { it.split(' ') } + p.columns[j].split(' ')).maxOfOrNull { width(it, style) }?.plus(padX) ?: natural else natural
+          // A header never wraps, so a text column wraps its cells down to its longest word or its header, whichever is wider.
+          val header = width(p.columns[j], label) + padX
+          val least = if (columns[j].kind == ColumnKind.Text) maxOf(header, cells.flatMap { it.split(' ') }.maxOfOrNull { width(it, style) }?.plus(padX) ?: natural) else natural
           natural to least
         }
       }
@@ -127,11 +129,15 @@ fun PieceTable(p: Piece.Table) {
           }
         }
       } else {
-        val widths = columnWidths(sizes.map { it.first }, sizes.map { it.second }, available).map { with(density) { it.toDp() } }
+        // A column of bars takes about half the width, so its lines have room to differ.
+        val bars = kinds.count { it == ColumnKind.Bar }
+        val natural = sizes.mapIndexed { j, (n, _) -> if (kinds[j] == ColumnKind.Bar) maxOf(n, available * look.barColumnShare / bars) else n }
+        val least = sizes.mapIndexed { j, (_, l) -> if (kinds[j] == ColumnKind.Bar) natural[j] else l }
+        val widths = columnWidths(natural, least, available).map { with(density) { it.toDp() } }
         Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(look.trayRadius)).padding(look.trayPadding)) {
           Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp)) {
             p.columns.forEachIndexed { j, c ->
-              Text(c, Modifier.width(widths[j]).padding(horizontal = look.cellPaddingX), style = label, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = if (kinds[j] == ColumnKind.Text) TextAlign.Start else TextAlign.End)
+              Text(c, Modifier.width(widths[j]).padding(horizontal = look.cellPaddingX), style = label, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = if (kinds[j] == ColumnKind.Text) TextAlign.Start else TextAlign.End, maxLines = 1, softWrap = false)
             }
           }
           for (i in 0 until shown) TableRow(p, i, columns, figureWidths, widths, i == highlight)
@@ -147,19 +153,17 @@ fun PieceTable(p: Piece.Table) {
 private fun TableRow(p: Piece.Table, i: Int, columns: List<Drawn>, figureWidths: List<Dp>, widths: List<Dp>, highlighted: Boolean) {
   val look = LocalTableLook.current
   val colors = MaterialTheme.colorScheme
-  val ground = when {
-    highlighted -> colors.primary
-    i % 2 == 0 -> colors.surfaceContainer
-    else -> colors.surfaceVariant
-  }
-  val ink = if (highlighted) colors.onPrimary else colors.onSurface
+  val base = if (i % 2 == 0) colors.surfaceContainer else colors.surfaceVariant
+  // The highlighted row takes a soft tone of the fill and semibold words, not the fill itself.
+  val ground = if (highlighted) lerp(base, colors.primary, look.highlightTint) else base
+  val ink = colors.onSurface
   Row(
     Modifier.fillMaxWidth().background(ground, RoundedCornerShape(look.rowRadius)).padding(vertical = look.cellPaddingY),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     p.columns.indices.forEach { j ->
       Box(Modifier.width(widths[j]).padding(horizontal = look.cellPaddingX), contentAlignment = if (columns[j].kind == ColumnKind.Text) Alignment.CenterStart else Alignment.CenterEnd) {
-        Cell(p.rows[i].getOrNull(j) ?: "", columns[j], figureWidths[j], i, j == 0, ground, ink, end = true)
+        Cell(p.rows[i].getOrNull(j) ?: "", columns[j], figureWidths[j], i, j == 0 || highlighted, ink, end = true)
       }
     }
   }
@@ -170,39 +174,43 @@ private fun TableRow(p: Piece.Table, i: Int, columns: List<Drawn>, figureWidths:
 private fun TableCard(p: Piece.Table, i: Int, columns: List<Drawn>, figureWidths: List<Dp>, highlighted: Boolean, labelWidth: Dp) {
   val look = LocalTableLook.current
   val colors = MaterialTheme.colorScheme
-  val ground = if (highlighted) colors.primary else colors.surfaceVariant
-  val ink = if (highlighted) colors.onPrimary else colors.onSurface
+  val ground = if (highlighted) lerp(colors.surfaceVariant, colors.primary, look.highlightTint) else colors.surfaceVariant
+  val ink = colors.onSurface
   val row = p.rows[i]
   Column(Modifier.fillMaxWidth().background(ground, RoundedCornerShape(look.cardRadius)).padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
     Text(row.getOrNull(0) ?: "", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink)
     for (j in 1 until p.columns.size) {
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Meta(p.columns[j], Modifier.width(labelWidth).padding(top = 2.dp), color = if (highlighted) colors.onPrimary.copy(alpha = 0.7f) else colors.onSurfaceVariant)
-        Box(Modifier.weight(1f)) { Cell(row.getOrNull(j) ?: "", columns[j], figureWidths[j], i, false, ground, ink, end = false) }
+        Meta(p.columns[j], Modifier.width(labelWidth).padding(top = 2.dp), color = colors.onSurfaceVariant)
+        Box(Modifier.weight(1f)) { Cell(row.getOrNull(j) ?: "", columns[j], figureWidths[j], i, highlighted, ink, end = false) }
       }
     }
   }
 }
 
-/** One cell as its column's kind draws it, on the [ground] of its row. */
+/**
+ * One cell as its column's kind draws it. A bar is a coloured line before its figure with nothing behind it, its length the
+ * amount and stronger for more; a scale colours the figure itself. [strong] sets the words semibold: the row's name, or a
+ * highlighted row.
+ */
 @Composable
-private fun Cell(text: String, column: Drawn, figureWidth: Dp, i: Int, first: Boolean, ground: Color, ink: Color, end: Boolean) {
+private fun Cell(text: String, column: Drawn, figureWidth: Dp, i: Int, strong: Boolean, ink: Color, end: Boolean) {
   val look = LocalTableLook.current
   val body = MaterialTheme.typography.bodyMedium
   val share = column.shares?.getOrNull(i)
+  val weight = if (strong) FontWeight.SemiBold else FontWeight.Normal
   when (column.kind) {
-    ColumnKind.Text -> Text(text, style = body, color = ink, fontWeight = if (first) FontWeight.SemiBold else FontWeight.Normal)
-    ColumnKind.Number -> Text(text, style = body.figures(), color = ink, textAlign = if (end) TextAlign.End else TextAlign.Start)
-    ColumnKind.Bar -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    ColumnKind.Text -> Text(text, style = body, color = ink, fontWeight = weight)
+    ColumnKind.Number -> Text(text, style = body.figures(), color = ink, fontWeight = weight, textAlign = if (end) TextAlign.End else TextAlign.Start)
+    ColumnKind.Bar -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(look.cellBarGap)) {
       val hue = dataColor()
-      Box(Modifier.weight(1f).height(look.cellBarHeight).clip(CircleShape).background(ink.copy(alpha = 0.10f))) {
-        if (share != null && share > 0) Box(Modifier.fillMaxWidth(share.toFloat()).fillMaxHeight().clip(CircleShape).background(hue.copy(alpha = look.cellBarFaintest + (1 - look.cellBarFaintest) * share.toFloat())))
+      Box(Modifier.weight(1f)) {
+        if (share != null) Box(Modifier.fillMaxWidth(share.toFloat()).widthIn(min = look.cellBarLeast).height(look.cellBarHeight).clip(CircleShape).background(hue.copy(alpha = look.cellBarFaintest + (1 - look.cellBarFaintest) * share.toFloat())))
       }
-      Text(text, Modifier.width(figureWidth), style = body.figures(), color = ink, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+      Text(text, Modifier.width(figureWidth), style = body.figures(), color = ink, fontWeight = weight, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
     }
     ColumnKind.More, ColumnKind.Less ->
-      if (share == null) Text(text, style = body.figures(), color = ink)
-      else Text(text, Modifier.background(lerp(ground, scaleColor(share), look.scaleTint), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 1.dp), style = body.figures(), color = ink, maxLines = 1, softWrap = false)
+      Text(text, style = body.figures(), color = share?.let(::scaleColor) ?: ink, fontWeight = if (share != null) FontWeight.SemiBold else weight, maxLines = 1, softWrap = false)
   }
 }
 
@@ -262,7 +270,8 @@ fun PieceCompare(p: Piece.Compare) {
         f.figures.forEachIndexed { j, v ->
           Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FadingText(p.columns.getOrNull(j) ?: "", Modifier.width(nameWidth), style = label, color = colors.onSurfaceVariant)
-            Box(Modifier.weight(1f).height(look.compareBarHeight).clip(CircleShape).background(colors.surfaceContainer)) {
+            // The bar alone, with nothing behind it: its length is the amount.
+            Box(Modifier.weight(1f).height(look.compareBarHeight)) {
               Box(Modifier.fillMaxWidth(b[j].width.toFloat().coerceIn(0.02f, 1f)).fillMaxHeight().clip(CircleShape).background(scaleColor(b[j].score)))
             }
             FadingText(v, Modifier.width(valueWidth), style = label, color = colors.onSurface, textAlign = TextAlign.End)

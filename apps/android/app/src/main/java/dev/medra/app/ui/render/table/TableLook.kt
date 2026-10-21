@@ -25,12 +25,19 @@ data class TableLook(
   val compareFold: Int = 5,
   /** A fold that would hide fewer rows than this shows them all: "Ver 1 más" is not worth a tap. */
   val foldMinHidden: Int = 2,
-  /** A bar in a cell: its height, the least room it gets, and how faint the smallest amount is (more is stronger). */
+  /**
+   * A bar in a cell is a coloured line before its figure, with nothing behind it: its height, the least room its line gets,
+   * the shortest a line is drawn, the gap before the figure, and how faint the smallest amount is (more is stronger).
+   */
   val cellBarHeight: Dp = 6.dp,
-  val cellBarMin: Dp = 40.dp,
+  val cellBarMin: Dp = 56.dp,
+  val cellBarLeast: Dp = 3.dp,
+  val cellBarGap: Dp = 10.dp,
   val cellBarFaintest: Float = 0.45f,
-  /** How much of the scale's colour a cell on the scale takes over its row, mixed in Oklab. */
-  val scaleTint: Float = 0.28f,
+  /** The share of a table's width its columns of bars take together, so the lines have room to differ. */
+  val barColumnShare: Float = 0.5f,
+  /** How much of the fill tone a highlighted row takes over its own ground; its words are semibold. */
+  val highlightTint: Float = 0.16f,
   /** How much of the better end of the scale a winning value in words takes over the page. */
   val winnerTint: Float = 0.26f,
   /** A comparison's bars: their height, and the share of the best at or under which a value is at the worse end of the scale. */
