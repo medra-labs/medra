@@ -93,7 +93,7 @@ fun PieceTable(p: Piece.Table) {
       val padX = with(density) { (look.cellPaddingX * 2).toPx() }
       // Each column's width on one line, and the least it can take: a text column wraps down to its longest word.
       val sizes = remember(p, body, label, density) {
-        fun width(text: String, style: TextStyle) = if (text.isEmpty()) 0f else measurer.measure(text, style, maxLines = 1, softWrap = false).size.width.toFloat()
+        fun width(text: String, style: TextStyle) = if (text.isEmpty()) 0f else measurer.measure(text, style, maxLines = 1, softWrap = false).size.width + 2f // A pixel or two over what it measures, so a word that just fits is not broken by rounding.
         p.columns.indices.map { j ->
           val style = if (j == 0) body.copy(fontWeight = FontWeight.SemiBold) else body
           val cells = p.rows.map { it.getOrNull(j) ?: "" }
@@ -106,7 +106,12 @@ fun PieceTable(p: Piece.Table) {
           val natural = maxOf(width(p.columns[j], label), (cells.maxOfOrNull { width(it, style) } ?: 0f) + extra) + padX
           // A header never wraps, so a text column wraps its cells down to its longest word or its header, whichever is wider.
           val header = width(p.columns[j], label) + padX
-          val least = if (columns[j].kind == ColumnKind.Text) maxOf(header, cells.flatMap { it.split(' ') }.maxOfOrNull { width(it, style) }?.plus(padX) ?: natural) else natural
+          // A column of bars gives up its line first when room is short, down to a short line; its figures do not wrap.
+          val least = when (columns[j].kind) {
+            ColumnKind.Text -> maxOf(header, cells.flatMap { it.split(' ') }.maxOfOrNull { width(it, style) }?.plus(padX) ?: natural)
+            ColumnKind.Bar -> maxOf(header, natural - with(density) { (look.cellBarMin - look.cellBarShortest).toPx() })
+            else -> natural
+          }
           natural to least
         }
       }

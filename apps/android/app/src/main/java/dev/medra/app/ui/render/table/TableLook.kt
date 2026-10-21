@@ -31,6 +31,8 @@ data class TableLook(
    */
   val cellBarHeight: Dp = 6.dp,
   val cellBarMin: Dp = 56.dp,
+  /** The shortest room a bar's line is squeezed to when the columns do not fit, before any word is cut. */
+  val cellBarShortest: Dp = 24.dp,
   val cellBarLeast: Dp = 3.dp,
   val cellBarGap: Dp = 10.dp,
   val cellBarFaintest: Float = 0.45f,
