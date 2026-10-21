@@ -202,12 +202,6 @@ const vFade = {
     </span>
     <div v-if="statOf(piece).variant === 'bar'" class="bullet">
       <span class="btrack" aria-hidden="true">
-        <i
-          v-for="(b, i) in statOf(piece).bands!"
-          :key="i"
-          class="bband"
-          :style="{ left: (statOf(piece).bands![i - 1]?.to ?? 0) * 100 + '%', width: (b.to - (statOf(piece).bands![i - 1]?.to ?? 0)) * 100 + '%', background: `color-mix(in oklab, ${scaleColor(b.score)} 30%, var(--raised))` }"
-        />
         <i class="bmeasure" :style="{ width: statOf(piece).share! * 100 + '%', background: scaleColor(statOf(piece).score!) }" />
         <i class="bgoal" :style="{ left: statOf(piece).goalAt! * 100 + '%' }" />
       </span>
@@ -232,7 +226,6 @@ const vFade = {
       <span v-if="!statOf(piece).trend!.zero" class="meta sfrom">{{ FIGURE_WORDS.axisFrom }} {{ withUnit(statOf(piece).trend!.lo, unitOf(piece.value), piece.value) }}</span>
     </div>
     <span v-if="piece.note" class="meta">{{ piece.note }}</span>
-    <span v-if="!shared && (statOf(piece).variant === 'bar' || statOf(piece).score !== null)" class="legend meta"><span>{{ FIGURE_WORDS.worse }}</span><i /><span>{{ FIGURE_WORDS.better }}</span></span>
   </div>
 
   <span v-else-if="piece.type === 'badge'" class="badge" :class="piece.tone ?? 'neutral'">{{ piece.text }}</span>
@@ -389,7 +382,6 @@ const vFade = {
       </tbody>
     </table>
     <button v-if="tableLook(piece).shown < piece.rows.length" class="more meta" @click="unfolded = true">Show {{ piece.rows.length - tableLook(piece).shown }} more</button>
-    <span v-if="tableLook(piece).scale" class="legend meta"><span>worse</span><i /><span>better</span></span>
   </div>
 
   <div v-else-if="piece.type === 'line'" class="lchart">
@@ -465,7 +457,6 @@ const vFade = {
       </div>
     </template>
     <button v-if="compareLook(piece).shown < piece.rows.length" class="more meta" @click="unfolded = true">Show {{ piece.rows.length - compareLook(piece).shown }} more</button>
-    <span v-if="compareLook(piece).scale" class="legend meta"><span>worse</span><i /><span>better</span></span>
     <p v-if="piece.verdict?.length === 1" class="text">{{ piece.verdict[0] }}</p>
     <div v-else-if="piece.verdict" class="cmprow verdict">
       <span v-for="(v, i) in piece.verdict" :key="i" class="vd"><b v-if="piece.verdict.length === piece.columns.length">{{ piece.columns[i] }}</b><span class="meta">{{ v }}</span></span>
@@ -713,7 +704,7 @@ const vFade = {
 .e-solid { background: var(--fill); color: var(--fill-ink); --fg: var(--fill-ink); --muted: color-mix(in srgb, var(--fill-ink) 62%, transparent); --fg2: color-mix(in srgb, var(--fill-ink) 80%, transparent); --raised: color-mix(in srgb, var(--fill-ink) 14%, transparent); }
 
 /* A stat: the figure is the largest thing, in even figures; the change says what it is compared with; a goal is a bullet
-   bar (three muted bands, the measure, a mark at the goal) and a history a sparkline. */
+   bar (the measure in its colour and a mark at the goal, with nothing behind them) and a history a sparkline. */
 .stat { display: flex; flex-direction: column; align-self: stretch; min-width: 0; --value: 28px; }
 .stat.s-sm { --value: 20px; } .stat.s-lg { --value: 40px; }
 .stat.e-soft, .stat.e-solid { padding: 14px 16px; border-radius: 20px; }
@@ -721,9 +712,8 @@ const vFade = {
 .sdelta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--muted); }
 .sdelta i { font-style: normal; font-weight: 600; color: var(--fg2); font-variant-numeric: tabular-nums; }
 .bullet { position: relative; margin-top: 10px; padding-bottom: 18px; }
-.btrack { position: relative; display: block; height: 14px; border-radius: 4px; overflow: hidden; background: var(--raised); }
-.bband { position: absolute; top: 0; bottom: 0; }
-.bmeasure { position: absolute; left: 0; top: 4px; bottom: 4px; border-radius: 0 3px 3px 0; }
+.btrack { position: relative; display: block; height: 14px; }
+.bmeasure { position: absolute; left: 0; top: 4px; bottom: 4px; border-radius: 3px; }
 .bgoal { position: absolute; top: 1px; bottom: 1px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--fg); }
 .bgoallabel { position: absolute; top: 16px; transform: translateX(-50%); white-space: nowrap; }
 .spark { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
@@ -732,7 +722,6 @@ const vFade = {
 .spath { fill: none; stroke: var(--data); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .sbase { stroke: var(--raised); stroke-width: 1; }
 .sdot { position: absolute; width: 7px; height: 7px; border-radius: 50%; transform: translate(-50%, -50%); }
-.stat .legend { padding: 0; margin-top: 6px; }
 .sring { position: relative; width: calc(var(--value) * 4.4); aspect-ratio: 1; margin: 6px 0 4px; }
 .sring svg { width: 100%; height: 100%; display: block; }
 .sring .rtrack { stroke: var(--raised); }
@@ -761,8 +750,6 @@ const vFade = {
 .tkv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
 .tkv .meta { padding-top: 2px; }
 .more { align-self: flex-start; padding: 6px 8px; }
-.legend { display: flex; align-items: center; gap: 8px; padding: 0 4px; }
-.legend i { flex: 1; height: 4px; border-radius: 2px; background: linear-gradient(in oklab 90deg, var(--s1), var(--s2), var(--s3), var(--s4)); }
 
 .lchart { display: flex; flex-direction: column; gap: 6px; }
 .lsvg { width: 100%; height: 72px; overflow: visible; }
