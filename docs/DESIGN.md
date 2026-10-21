@@ -21,6 +21,7 @@ Medra looks and moves like [elastic-ui](https://github.com/JoseEstevez520/elasti
 - A scroll indicator sits at the screen's edge, outside the content, never over a row: the scrolling area spans the whole width and the margin lives inside it.
 - An action in a screen's header is an icon (with its name for TalkBack), not a pill of words: new conversation, add, edit.
 - A list that grows with use (conversations, notes, apps) can be searched, with the search that grows out of its icon.
+- In a table, figures and their header align right, text and its header left, and a header never wraps. A bar in a cell is a coloured line before its figure with nothing behind it; a scale colours the figure itself, only where there is a better and a worse.
 
 ## Color
 
