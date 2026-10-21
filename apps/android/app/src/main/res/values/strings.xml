@@ -244,8 +244,13 @@
     <string name="queued_edit">Change what waits</string>
     <string name="queued_already_read">It had already read that.</string>
     <string name="rows_more">Show %1$d more</string>
-    <string name="scale_worse">worse</string>
-    <string name="scale_better">better</string>
     <string name="less_is_better">less is better</string>
+    <!-- The words a piece writes around a figure: a goal, where a chart's axis starts, and what a sparkline shows to TalkBack. -->
+    <string name="figure_goal">goal %1$s</string>
+    <string name="axis_from">axis starts at %1$s</string>
+    <string name="trend_up">rising</string>
+    <string name="trend_down">falling</string>
+    <string name="trend_steady">steady</string>
+    <string name="trend_described">%1$s: %2$s, from %3$s to %4$s, lowest %5$s, highest %6$s</string>
     <string name="no_conversations_match">No conversation mentions “%1$s”.</string>
 </resources>
