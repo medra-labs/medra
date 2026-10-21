@@ -140,7 +140,6 @@ fun PieceTable(p: Piece.Table) {
       }
     }
     if (shown < p.rows.size && !open) MoreRows(p.rows.size - shown) { open = true }
-    if (columns.any { it.kind == ColumnKind.More || it.kind == ColumnKind.Less }) ScaleLegend()
   }
 }
 
@@ -222,15 +221,6 @@ private fun MoreRows(hidden: Int, onOpen: () -> Unit) {
 }
 
 /** The scale drawn once beside what uses it, with its two ends written on it. */
-@Composable
-private fun ScaleLegend() {
-  Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    Meta(stringResource(R.string.scale_worse))
-    Box(Modifier.weight(1f).height(4.dp).background(Brush.horizontalGradient((0..6).map { scaleColor(it / 6.0) }), CircleShape))
-    Meta(stringResource(R.string.scale_better))
-  }
-}
-
 /**
  * Two or three options across rows. A row whose values start with a figure, and that says which way is better (or which
  * value wins), draws them as paired bars: the length is the amount, the colour where it sits from worse to better against
@@ -310,7 +300,6 @@ fun PieceCompare(p: Piece.Compare) {
       Disclosure(open) { Column { for (i in shown until p.rows.size) CompareLine(i) } }
       if (!open) MoreRows(p.rows.size - shown) { open = true }
     }
-    if (bars.any { it != null }) Box(Modifier.padding(top = 6.dp)) { ScaleLegend() }
     Verdict(p.columns, p.verdict)
   }
 }

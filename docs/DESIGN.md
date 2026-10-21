@@ -21,6 +21,7 @@ Medra looks and moves like [elastic-ui](https://github.com/JoseEstevez520/elasti
 - A scroll indicator sits at the screen's edge, outside the content, never over a row: the scrolling area spans the whole width and the margin lives inside it.
 - An action in a screen's header is an icon (with its name for TalkBack), not a pill of words: new conversation, add, edit.
 - A list that grows with use (conversations, notes, apps) can be searched, with the search that grows out of its icon.
+- In a table, figures and their header align right, text and its header left, and a header never wraps. A bar in a cell is a coloured line before its figure with nothing behind it; a scale colours the figure itself, only where there is a better and a worse.
 
 ## Color
 
@@ -35,7 +36,7 @@ Grey is the default. A color is there because it stands for something, and the s
 Colors in data:
 
 1. **An amount is one hue in steps.** More is stronger. Never a rainbow.
-2. **A measure against a target or a limit is a scale from danger through warning to ok.** Hours slept against the goal, a price against a budget, a day's load against what fits. It is one continuous scale of four calm stops (a coral, a soft orange, a gold and a sage-emerald), mixed in a perceptual color space so no step turns neon or muddy, and never a pure lime or a pure red. The same scale serves hours slept, a rating, the better of two things and the free times of a day, and it is drawn near the chart with its end points written on it.
+2. **A measure against a target or a limit is a scale from danger through warning to ok.** Hours slept against the goal, a price against a budget, a day's load against what fits. It is one continuous scale of four calm stops (a coral, a soft orange, a gold and a sage-emerald), mixed in a perceptual color space so no step turns neon or muddy, and never a pure lime or a pure red. The same scale serves hours slept, a rating, the better of two things and the free times of a day, and it carries no worse-to-better legend: the colour reads on its own, and the words beside it (the goal, "menos es mejor") say what is measured (Jose, 2026-10-21).
 3. **A category takes a hue only when there are up to four of them,** always in the same order and with a legend. With more, they stay grey.
 
 A color already says it, so there is no badge, pill or dot beside it that repeats the word or the number: "Rested" next to a green bar, a coloured dot under a day, a pill round a rating. A mark is there only when it says something the text and the color do not. A day's availability is the tone of its own tile, with the scale drawn once beneath.

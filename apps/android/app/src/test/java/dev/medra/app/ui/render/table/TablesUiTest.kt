@@ -60,12 +60,12 @@ class TablesUiTest {
   }
 
   @Test
-  fun barsAndAScaleDrawTheirFiguresAndTheScaleHasItsEnds() {
+  fun barsAndAScaleDrawTheirFiguresWithoutALegend() {
     show(Piece.Table(columns = listOf("Planeta", "Diámetro", "Distancia"), rows = planets, kinds = listOf(ColumnKind.Text, ColumnKind.Bar, ColumnKind.Less), highlight = 2))
     rule.onNodeWithText("139.820 km").assertExists()
     rule.onNodeWithText("149,6 M km").assertExists()
-    rule.onNodeWithText("worse").assertExists()
-    rule.onNodeWithText("better").assertExists()
+    rule.onNodeWithText("worse").assertDoesNotExist() // The colour reads on its own: no worse-to-better legend.
+    rule.onNodeWithText("better").assertDoesNotExist()
   }
 
   @Test
@@ -117,11 +117,11 @@ class TablesUiTest {
     rule.onAllNodesWithText("Pixel 8").assertCountEquals(1)
     rule.onNodeWithText("3.349 mAh").assertExists()
     rule.onNodeWithText("carga lenta").assertExists()
-    rule.onNodeWithText("worse").assertExists()
+    rule.onNodeWithText("worse").assertDoesNotExist() // The colour reads on its own: no worse-to-better legend.
   }
 
   @Test
-  fun aRowThatKnowsWhichWayIsBetterBecomesBarsWithTheScale() {
+  fun aRowThatKnowsWhichWayIsBetterBecomesBars() {
     show(
       Piece.Compare(
         columns = phones,
@@ -131,7 +131,7 @@ class TablesUiTest {
     // Each bar carries its option's name, so there is no header row.
     rule.onAllNodesWithText("Pixel 8").assertCountEquals(2)
     rule.onNodeWithText("less is better").assertExists()
-    rule.onNodeWithText("worse").assertExists()
+    rule.onNodeWithText("worse").assertDoesNotExist() // The colour reads on its own: no worse-to-better legend.
   }
 
   @Test

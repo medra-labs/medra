@@ -1,17 +1,33 @@
 <script setup lang="ts">
-import { barShares, columnKinds, compareBars, compareRow, pieceLook, scaleShares, statMeasure, type Piece, type Tone } from "@medra/contract";
+import { lang } from "../i18n";
+import {
+  barShares,
+  columnKinds,
+  compareBars,
+  compareRow,
+  pieceLook,
+  scaleShares,
+  statGroup,
+  statMeasure,
+  trendScale,
+  type Piece,
+  type StatShared,
+  type StatTrend,
+  type Tone,
+} from "@medra/contract";
 import AppLogo from "./AppLogo.vue";
 import RemoteImage from "./RemoteImage.vue";
 import AppPiece from "./AppPiece.vue";
 import SandboxFrame from "./SandboxFrame.vue";
 import StreamText from "./StreamText.vue";
 import { icons } from "../icons";
-import { inject, ref } from "vue";
+import { computed, inject, ref } from "vue";
 import { vt } from "../motion";
 import { Check, ChevronDown, Cloud, Info, OctagonAlert, Smartphone, TriangleAlert } from "@lucide/vue";
 
 defineOptions({ name: "PieceView" });
-defineProps<{ piece: Piece; stream?: boolean }>();
+// shared is what a stat takes from the stats drawn beside it (contract statGroup): one look and one sparkline scale.
+const props = defineProps<{ piece: Piece; stream?: boolean; shared?: StatShared | null }>();
 // What is tapped inside an answer (a day, an hour, a pin, a photo card) is picked in place, as a field would be.
 const chosen = ref<number | null>(null);
 const pickedOf = (selected?: number) => chosen.value ?? selected;
@@ -75,15 +91,53 @@ function lookClass(piece: Piece) {
 }
 // The mark a callout carries for its tone.
 const toneMark: Record<Tone, unknown> = { neutral: Info, ok: Check, warn: TriangleAlert, danger: OctagonAlert, local: Smartphone, remote: Cloud };
-// The unit a stat's value is written with ("6.9 h" gives "h"), for the end of its goal bar.
+// The unit a stat's value is written with ("6.9 h" gives "h"), for its goal mark and its sparkline's start.
 const unitOf = (value: string) => value.replace(/^[^\d−-]*[-−]?[\d.,]+\s*/, "");
-// A history drawn as a line in a 100 × 40 box: the span runs from the lowest to the highest of the values and the goal, so a
-// week that moves an hour reads as moving, and the goal sits on the same span.
+// The words the pieces draw around a figure, in the page's language.
+const FIGURE_WORDS_BY_LANG = {
+  en: { goal: "goal", from: "from", worse: "worse", better: "better", trend: { up: "rising", down: "falling", steady: "steady" }, lowest: "lowest", highest: "highest", axisFrom: "axis starts at", more: "Show {n} more" },
+  es: { goal: "meta", from: "desde", worse: "peor", better: "mejor", trend: { up: "subiendo", down: "bajando", steady: "estable" }, lowest: "mínimo", highest: "máximo", axisFrom: "el eje empieza en", more: "Ver {n} más" },
+};
+const FIGURE_WORDS = computed(() => FIGURE_WORDS_BY_LANG[lang.value]);
+// A figure the piece writes (the goal, where an axis starts) follows how the model wrote the value beside it: "1.240 €" and
+// "71,5 kg" group and mark decimals the Spanish way, so the goal reads "1.100 €", not "1,100 €".
+const writtenAs = (like: string) => (/\d\.\d{3}(?!\d)|\d,\d{1,2}(?!\d)/.test(like) ? "es" : "en");
+const num = (n: number, like = "") => n.toLocaleString(writtenAs(like), { maximumFractionDigits: 2, useGrouping: "always" as unknown as boolean }); // "always" groups 4 digits in Spanish too (ES2023, not in this lib)
+const withUnit = (n: number, unit: string, like = "") => (unit ? `${num(n, like)} ${unit}` : num(n, like));
+/** A stat as it is drawn: its own look, or the one it shares with the stats beside it. */
+const statOf = (piece: Extract<Piece, { type: "stat" }>) => statMeasure(piece, props.shared ?? undefined);
+// A sparkline in a 100 × 30 box, from the heights the contract worked out on its scale.
+const sparkPoints = (t: StatTrend) => t.points.map((p, i) => [(i / Math.max(1, t.points.length - 1)) * 100, 28 - p * 26] as const);
+/** What a sparkline shows, for people who cannot see it: the direction, where it went from and to, its extremes, and where its axis starts when not at zero. */
+function trendLabel(label: string, t: StatTrend, unit: string) {
+  const w = FIGURE_WORDS.value;
+  const parts = [`${label}: ${w.trend[t.direction]}, ${w.from} ${withUnit(t.first, unit)} to ${withUnit(t.last, unit)}`, `${w.lowest} ${withUnit(t.min, unit)}`, `${w.highest} ${withUnit(t.max, unit)}`];
+  if (!t.zero) parts.push(`${w.axisFrom} ${withUnit(t.lo, unit)}`);
+  return parts.join(", ");
+}
+// A metric's history drawn as a line in a 100 × 40 box, on the same scale rule as a stat's sparkline (contract trendScale):
+// from zero, unless the week would then barely move, and then the piece says where the axis starts. The goal sits on the same span.
 function trend(values: number[], goal?: number) {
-  const lo = Math.min(...values, goal ?? Infinity);
-  const hi = Math.max(...values, goal ?? -Infinity);
-  const y = (v: number) => 36 - ((v - lo) / (hi - lo || 1)) * 32;
-  return { points: values.map((v, i) => [(i / Math.max(1, values.length - 1)) * 100, y(v)] as const), goal: goal === undefined ? null : y(goal) };
+  const scale = trendScale(goal === undefined ? [values] : [values, [goal]]);
+  const y = (v: number) => 36 - ((v - scale.lo) / (scale.hi - scale.lo || 1)) * 32;
+  return { scale, points: values.map((v, i) => [(i / Math.max(1, values.length - 1)) * 100, y(v)] as const), goal: goal === undefined ? null : y(goal) };
+}
+function metricTrendLabel(m: Extract<Piece, { type: "metric" }>) {
+  const t = trend(m.values, m.goal).scale;
+  const first = m.values[0]!;
+  const last = m.values.at(-1)!;
+  const w = FIGURE_WORDS.value;
+  const unit = m.unit ?? "";
+  const dir = last > first ? w.trend.up : last < first ? w.trend.down : w.trend.steady;
+  const parts = [`${m.label}: ${dir}, ${w.from} ${withUnit(first, unit)} to ${withUnit(last, unit)}`, `${w.lowest} ${withUnit(Math.min(...m.values), unit)}`, `${w.highest} ${withUnit(Math.max(...m.values), unit)}`];
+  if (m.goal !== undefined) parts.push(`${w.goal} ${withUnit(m.goal, unit)}`);
+  if (!t.zero) parts.push(`${w.axisFrom} ${withUnit(t.lo, unit)}`);
+  return parts.join(", ");
+}
+// A ring's goal mark: a short tick across the ring at the goal's share of the whole.
+function ringTick(at: number) {
+  const a = at * 2 * Math.PI - Math.PI / 2;
+  return { x1: 60 + 40 * Math.cos(a), y1: 60 + 40 * Math.sin(a), x2: 60 + 56 * Math.cos(a), y2: 60 + 56 * Math.sin(a) };
 }
 const emit = defineEmits<{ go: [step: number] }>();
 // A photo card that is tapped lends its photo to the page that opens, which grows from it.
@@ -123,27 +177,55 @@ const vFade = {
 
   <p v-else-if="piece.type === 'text'" class="text" :class="{ muted: piece.muted, center: piece.center }">{{ piece.text }}</p>
 
-  <div v-else-if="piece.type === 'stat'" class="stat" :class="[...lookClass(piece), 'm-' + statMeasure(piece).variant]">
-    <span class="meta">{{ piece.label }}</span>
-    <div v-if="statMeasure(piece).variant === 'ring'" class="sring">
+  <div v-else-if="piece.type === 'stat'" class="stat" :class="[...lookClass(piece), 'm-' + statOf(piece).variant, { shared: !!shared }]">
+    <span class="meta slabel">{{ piece.label }}</span>
+    <div v-if="statOf(piece).variant === 'ring'" class="sring">
       <svg viewBox="0 0 120 120" aria-hidden="true">
         <circle cx="60" cy="60" r="48" class="rtrack" />
-        <circle cx="60" cy="60" r="48" class="rfill" :style="{ stroke: scaleColor(statMeasure(piece).score!) }" :stroke-dasharray="`${RING * statMeasure(piece).share!} ${RING}`" transform="rotate(-90 60 60)" />
+        <circle
+          cx="60"
+          cy="60"
+          r="48"
+          class="rfill"
+          :style="{ stroke: statOf(piece).score !== null ? scaleColor(statOf(piece).score!) : 'var(--data)' }"
+          :stroke-dasharray="`${RING * statOf(piece).share!} ${RING}`"
+          transform="rotate(-90 60 60)"
+        />
+        <line v-if="statOf(piece).goalAt !== null" v-bind="ringTick(statOf(piece).goalAt!)" class="rgoal" />
       </svg>
       <b>{{ piece.value }}</b>
     </div>
-    <b v-else>{{ piece.value }}<i
-      v-if="piece.delta"
-      class="delta"
-      :style="statMeasure(piece).deltaScore !== null ? { color: scaleColor(statMeasure(piece).deltaScore!) } : undefined"
-    >{{ piece.delta }}</i></b>
-    <template v-if="statMeasure(piece).variant === 'bar'">
-      <span class="sbar"><i :style="{ width: statMeasure(piece).share! * 100 + '%', background: scaleColor(statMeasure(piece).score!) }" /></span>
-      <span class="sends meta"><span>0</span><span>goal {{ piece.goal }} {{ unitOf(piece.value) }}</span></span>
-    </template>
-    <span v-else-if="statMeasure(piece).variant === 'ring'" class="meta">goal {{ piece.goal }} {{ unitOf(piece.value) }}</span>
+    <b v-else class="sfig">{{ piece.value }}</b>
+    <span v-if="piece.delta" class="sdelta">
+      <i :style="statOf(piece).deltaScore !== null ? { color: scaleColor(statOf(piece).deltaScore!) } : undefined">{{ piece.delta }}</i>
+      <span v-if="piece.vs">{{ piece.vs }}</span>
+    </span>
+    <div v-if="statOf(piece).variant === 'bar'" class="bullet">
+      <span class="btrack" aria-hidden="true">
+        <i class="bmeasure" :style="{ width: statOf(piece).share! * 100 + '%', background: scaleColor(statOf(piece).score!) }" />
+        <i class="bgoal" :style="{ left: statOf(piece).goalAt! * 100 + '%' }" />
+      </span>
+      <span class="bgoallabel meta" :style="{ left: statOf(piece).goalAt! * 100 + '%' }">{{ FIGURE_WORDS.goal }} {{ withUnit(piece.goal!, unitOf(piece.value), piece.value) }}</span>
+    </div>
+    <span v-else-if="statOf(piece).variant === 'ring' && piece.goal !== undefined" class="meta">{{ FIGURE_WORDS.goal }} {{ withUnit(piece.goal, unitOf(piece.value), piece.value) }}</span>
+    <div v-else-if="statOf(piece).variant === 'trend'" class="spark">
+      <div class="splot">
+      <svg viewBox="0 0 100 30" preserveAspectRatio="none" role="img" :aria-label="trendLabel(piece.label, statOf(piece).trend!, unitOf(piece.value))">
+        <line v-if="statOf(piece).trend!.zero && statOf(piece).trend!.lo === 0" x1="0" x2="100" y1="28" y2="28" class="sbase" vector-effect="non-scaling-stroke" />
+        <polyline :points="sparkPoints(statOf(piece).trend!).map((p) => p.join(',')).join(' ')" class="spath" vector-effect="non-scaling-stroke" />
+      </svg>
+      <i
+        class="sdot"
+        :style="{
+          left: sparkPoints(statOf(piece).trend!).at(-1)![0] + '%',
+          top: (sparkPoints(statOf(piece).trend!).at(-1)![1] / 30) * 100 + '%',
+          background: statOf(piece).trend!.score !== null ? scaleColor(statOf(piece).trend!.score!) : 'var(--data)',
+        }"
+      />
+      </div>
+      <span v-if="!statOf(piece).trend!.zero" class="meta sfrom">{{ FIGURE_WORDS.axisFrom }} {{ withUnit(statOf(piece).trend!.lo, unitOf(piece.value), piece.value) }}</span>
+    </div>
     <span v-if="piece.note" class="meta">{{ piece.note }}</span>
-    <span v-if="statMeasure(piece).variant !== 'plain'" class="legend meta"><span>worse</span><i /><span>better</span></span>
   </div>
 
   <span v-else-if="piece.type === 'badge'" class="badge" :class="piece.tone ?? 'neutral'">{{ piece.text }}</span>
@@ -287,20 +369,19 @@ const vFade = {
         <tr v-for="(r, i) in piece.rows.slice(0, tableLook(piece).shown)" :key="i" :class="{ alt: i % 2 === 0, hl: piece.highlight === i }">
           <td v-for="(c, j) in r" :key="j" :class="{ first: j === 0, num: tableLook(piece).kinds[j] !== 'text' }">
             <span v-if="tableLook(piece).kinds[j] === 'bar'" class="tbar">
-              <span class="mini"><i :style="{ width: (tableLook(piece).shares[j]?.[i] ?? 0) * 100 + '%', opacity: TABLE.faintest + (1 - TABLE.faintest) * (tableLook(piece).shares[j]?.[i] ?? 0) }" /></span>{{ c }}
+              <span class="tline"><i :style="{ width: (tableLook(piece).shares[j]?.[i] ?? 0) * 100 + '%', opacity: TABLE.faintest + (1 - TABLE.faintest) * (tableLook(piece).shares[j]?.[i] ?? 0) }" /></span>{{ c }}
             </span>
             <span
               v-else-if="tableLook(piece).shares[j]?.[i] != null"
               class="tscale"
-              :style="{ background: `color-mix(in oklab, ${scaleColor(tableLook(piece).shares[j]![i]!)} ${TABLE.scaleTint}%, transparent)` }"
+              :style="{ color: scaleColor(tableLook(piece).shares[j]![i]!) }"
             >{{ c }}</span>
             <template v-else>{{ c }}</template>
           </td>
         </tr>
       </tbody>
     </table>
-    <button v-if="tableLook(piece).shown < piece.rows.length" class="more meta" @click="unfolded = true">Show {{ piece.rows.length - tableLook(piece).shown }} more</button>
-    <span v-if="tableLook(piece).scale" class="legend meta"><span>worse</span><i /><span>better</span></span>
+    <button v-if="tableLook(piece).shown < piece.rows.length" class="more meta" @click="unfolded = true">{{ FIGURE_WORDS.more.replace("{n}", String(piece.rows.length - tableLook(piece).shown)) }}</button>
   </div>
 
   <div v-else-if="piece.type === 'line'" class="lchart">
@@ -375,8 +456,7 @@ const vFade = {
         <div class="cmprow"><span v-for="(v, i) in r.values" :key="i" class="cv" :class="{ best: r.best === i }">{{ v }}</span></div>
       </div>
     </template>
-    <button v-if="compareLook(piece).shown < piece.rows.length" class="more meta" @click="unfolded = true">Show {{ piece.rows.length - compareLook(piece).shown }} more</button>
-    <span v-if="compareLook(piece).scale" class="legend meta"><span>worse</span><i /><span>better</span></span>
+    <button v-if="compareLook(piece).shown < piece.rows.length" class="more meta" @click="unfolded = true">{{ FIGURE_WORDS.more.replace("{n}", String(piece.rows.length - compareLook(piece).shown)) }}</button>
     <p v-if="piece.verdict?.length === 1" class="text">{{ piece.verdict[0] }}</p>
     <div v-else-if="piece.verdict" class="cmprow verdict">
       <span v-for="(v, i) in piece.verdict" :key="i" class="vd"><b v-if="piece.verdict.length === piece.columns.length">{{ piece.columns[i] }}</b><span class="meta">{{ v }}</span></span>
@@ -499,7 +579,7 @@ const vFade = {
     <span v-if="piece.note" class="mnote"><i :style="{ background: scaleColor(piece.score ?? 1) }" />{{ piece.note }}</span>
     <div v-if="pieceLook(piece).variant === 'line'" class="mline">
       <div class="mlplot">
-      <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+      <svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img" :aria-label="metricTrendLabel(piece)">
         <line v-if="trend(piece.values, piece.goal).goal !== null" x1="0" x2="100" :y1="trend(piece.values, piece.goal).goal!" :y2="trend(piece.values, piece.goal).goal!" class="mlgoal" vector-effect="non-scaling-stroke" />
         <polyline :points="trend(piece.values, piece.goal).points.map((p) => p.join(',')).join(' ')" class="mlpath" vector-effect="non-scaling-stroke" />
       </svg>
@@ -511,7 +591,8 @@ const vFade = {
         :style="{ left: p[0] + '%', top: (p[1] / 40) * 100 + '%', background: scaleColor(piece.scores?.[i] ?? piece.score ?? 1) }"
       />
       </div>
-      <span class="mlends meta"><span>{{ piece.labels?.[0] }}</span><span v-if="piece.goal">goal {{ piece.goal }}{{ piece.unit ? " " + piece.unit : "" }}</span><span>{{ piece.labels?.[piece.labels.length - 1] }}</span></span>
+      <span class="mlends meta"><span>{{ piece.labels?.[0] }}</span><span v-if="piece.goal">{{ FIGURE_WORDS.goal }} {{ withUnit(piece.goal, piece.unit ?? "", piece.value) }}</span><span>{{ piece.labels?.[piece.labels.length - 1] }}</span></span>
+      <span v-if="!trend(piece.values, piece.goal).scale.zero" class="meta mlfrom">{{ FIGURE_WORDS.axisFrom }} {{ withUnit(trend(piece.values, piece.goal).scale.lo, piece.unit ?? "", piece.value) }}</span>
     </div>
     <div v-else class="mcols" :style="{ '--max': piece.max ?? Math.max(...piece.values, 1) }">
       <div v-for="(v, i) in piece.values" :key="i" class="mcol" :class="{ on: i === piece.highlight || i === piece.low }" :style="{ '--c': scaleColor(piece.scores?.[i] ?? 1) }">
@@ -604,7 +685,7 @@ const vFade = {
   </Transition>
 
   <div v-else-if="piece.type === 'group'" class="group" :class="piece.layout ?? 'column'">
-    <PieceView v-for="(child, i) in piece.children" :key="child.id ?? i" :piece="child" @go="emit('go', $event)" />
+    <PieceView v-for="(child, i) in piece.children" :key="child.id ?? i" :piece="child" :shared="statGroup(piece.children)" @go="emit('go', $event)" />
   </div>
 </template>
 
@@ -622,44 +703,55 @@ const vFade = {
 .e-soft { background: var(--surface); }
 .e-solid { background: var(--fill); color: var(--fill-ink); --fg: var(--fill-ink); --muted: color-mix(in srgb, var(--fill-ink) 62%, transparent); --fg2: color-mix(in srgb, var(--fill-ink) 80%, transparent); --raised: color-mix(in srgb, var(--fill-ink) 14%, transparent); }
 
-.stat { display: flex; flex-direction: column; --value: 28px; }
+/* A stat: the figure is the largest thing, in even figures; the change says what it is compared with; a goal is a bullet
+   bar (the measure in its colour and a mark at the goal, with nothing behind them) and a history a sparkline. */
+.stat { display: flex; flex-direction: column; align-self: stretch; min-width: 0; --value: 28px; }
 .stat.s-sm { --value: 20px; } .stat.s-lg { --value: 40px; }
 .stat.e-soft, .stat.e-solid { padding: 14px 16px; border-radius: 20px; }
 .stat b { font-size: var(--value); line-height: 1.1; letter-spacing: -0.02em; font-weight: 600; font-variant-numeric: tabular-nums; }
-.delta { font-style: normal; font-size: 12px; font-weight: 500; color: var(--ok); margin-left: 8px; letter-spacing: 0; }
-.stat .sbar { display: block; height: 8px; border-radius: 4px; background: var(--raised); overflow: hidden; margin-top: 8px; }
-.stat .sbar i { display: block; height: 100%; border-radius: 4px; }
-.sends { display: flex; justify-content: space-between; margin-top: 2px; }
-.stat .legend { padding: 0; margin-top: 6px; }
+.sdelta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.sdelta i { font-style: normal; font-weight: 600; color: var(--fg2); font-variant-numeric: tabular-nums; }
+.bullet { position: relative; margin-top: 10px; padding-bottom: 18px; }
+.btrack { position: relative; display: block; height: 14px; }
+.bmeasure { position: absolute; left: 0; top: 4px; bottom: 4px; border-radius: 3px; }
+.bgoal { position: absolute; top: 1px; bottom: 1px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--fg); }
+.bgoallabel { position: absolute; top: 16px; transform: translateX(-50%); white-space: nowrap; }
+.spark { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+.splot { position: relative; height: calc(var(--value) * 1.3); }
+.splot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.spath { fill: none; stroke: var(--data); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.sbase { stroke: var(--raised); stroke-width: 1; }
+.sdot { position: absolute; width: 7px; height: 7px; border-radius: 50%; transform: translate(-50%, -50%); }
 .sring { position: relative; width: calc(var(--value) * 4.4); aspect-ratio: 1; margin: 6px 0 4px; }
 .sring svg { width: 100%; height: 100%; display: block; }
 .sring .rtrack { stroke: var(--raised); }
 .sring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(var(--value) * 0.8); }
+.sring .rgoal { stroke: var(--fg); stroke-width: 2.5; stroke-linecap: round; }
 
 .tblwrap { display: flex; flex-direction: column; gap: 6px; }
 .cap { padding: 0 4px; }
 .tbl { width: 100%; border-collapse: separate; border-spacing: 0; padding: 6px; border-radius: 18px; background: var(--surface); font-size: 14px; }
-.tbl th { text-align: left; font-weight: 400; padding: 4px 8px 2px; }
+.tbl th { text-align: left; font-weight: 400; padding: 4px 8px 2px; white-space: nowrap; }
 .tbl td { padding: 7px 8px; }
 .tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
 .tbl tr.alt td { background: var(--raised); }
-.tbl tr.hl td { background: var(--fill); color: var(--fill-ink); }
+.tbl tr.hl td { background: color-mix(in oklab, var(--fill) 16%, transparent); font-weight: 600; }
 .tbl td:first-child { border-radius: 10px 0 0 10px; }
 .tbl td:last-child { border-radius: 0 10px 10px 0; }
 .tbl .first { font-weight: 600; }
-.tbar { display: flex; align-items: center; gap: 8px; justify-content: flex-end; white-space: nowrap; }
-.mini { flex: 1; min-width: 40px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
-.mini i { display: block; height: 100%; border-radius: 3px; background: var(--data); }
-.tscale { padding: 1px 6px; border-radius: 8px; white-space: nowrap; }
+/* A bar is the coloured line in the room before its figure, with nothing behind it. */
+.tbl td:has(> .tbar) { width: 55%; }
+.tbar { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.tline { flex: 1; min-width: 56px; display: flex; }
+.tline i { display: block; height: 6px; min-width: 3px; border-radius: 3px; background: var(--data); }
+.tscale { font-weight: 600; white-space: nowrap; }
 .tcards { display: flex; flex-direction: column; gap: 8px; }
 .tcard { background: var(--surface); border-radius: 16px; padding: 10px 12px; font-size: 14px; }
-.tcard.hl { background: var(--fill); color: var(--fill-ink); }
+.tcard.hl { background: color-mix(in oklab, var(--fill) 16%, var(--surface)); }
 .tcard b { display: block; font-size: 15px; font-weight: 600; margin-bottom: 4px; }
 .tkv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
 .tkv .meta { padding-top: 2px; }
 .more { align-self: flex-start; padding: 6px 8px; }
-.legend { display: flex; align-items: center; gap: 8px; padding: 0 4px; }
-.legend i { flex: 1; height: 4px; border-radius: 2px; background: linear-gradient(in oklab 90deg, var(--s1), var(--s2), var(--s3), var(--s4)); }
 
 .lchart { display: flex; flex-direction: column; gap: 6px; }
 .lsvg { width: 100%; height: 72px; overflow: visible; }
@@ -1005,6 +1097,7 @@ const vFade = {
 .metric.e-ghost .mldot { box-shadow: 0 0 0 2px var(--ground); }
 .metric.e-solid .mldot { box-shadow: 0 0 0 2px var(--fill); }
 .mlends { display: flex; justify-content: space-between; }
+.mlfrom { align-self: flex-start; }
 .mnote { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--fg2); }
 .mnote i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .mcols { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; height: var(--chart); margin-top: 14px; }
@@ -1072,4 +1165,8 @@ const vFade = {
 .group { display: flex; gap: 8px; margin-top: 6px; }
 .group.column { flex-direction: column; align-items: flex-start; }
 .group.row { flex-direction: row; flex-wrap: wrap; }
+/* Stats side by side share the row; a bar or a sparkline needs the width to read. */
+.group.row > .stat { flex: 1 1 96px; }
+/* Their bars and sparklines line up along the bottom, whatever wraps above them; the transparent border keeps the gap. */
+.group.row > .stat > :is(.bullet, .spark) { margin-top: auto; border-top: 10px solid transparent; }
 </style>
