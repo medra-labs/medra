@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { barShares, columnKinds, compareBars, compareRow, scaleShares, type Piece } from "@medra/contract";
+import { barShares, columnKinds, compareBars, compareRow, pieceLook, scaleShares, statMeasure, type Piece, type Tone } from "@medra/contract";
 import AppLogo from "./AppLogo.vue";
 import RemoteImage from "./RemoteImage.vue";
 import AppPiece from "./AppPiece.vue";
@@ -8,7 +8,7 @@ import StreamText from "./StreamText.vue";
 import { icons } from "../icons";
 import { inject, ref } from "vue";
 import { vt } from "../motion";
-import { Check, ChevronDown } from "@lucide/vue";
+import { Check, ChevronDown, Cloud, Info, OctagonAlert, Smartphone, TriangleAlert } from "@lucide/vue";
 
 defineOptions({ name: "PieceView" });
 defineProps<{ piece: Piece; stream?: boolean }>();
@@ -67,6 +67,24 @@ function compareLook(c: ComparePiece) {
   const shown = unfolded.value ? c.rows.length : shownRows(c.rows.length, c.fold ?? TABLE.compareFold);
   return { figures, bars, shown, words: bars.some((b) => b === null), scale: bars.some((b) => b !== null) };
 }
+// A piece's variants (contract looks.ts) become classes: e-<emphasis>, s-<size>, t-<tone>, v-<variant>, l-<lead>. The colour of
+// each tone is the piece's, set once in the styles below, so the model only ever names a variant.
+const LOOK_PREFIX = { emphasis: "e", size: "s", tone: "t", variant: "v", lead: "l" } as const;
+function lookClass(piece: Piece) {
+  return Object.entries(pieceLook(piece)).map(([axis, value]) => `${LOOK_PREFIX[axis as keyof typeof LOOK_PREFIX]}-${value}`);
+}
+// The mark a callout carries for its tone.
+const toneMark: Record<Tone, unknown> = { neutral: Info, ok: Check, warn: TriangleAlert, danger: OctagonAlert, local: Smartphone, remote: Cloud };
+// The unit a stat's value is written with ("6.9 h" gives "h"), for the end of its goal bar.
+const unitOf = (value: string) => value.replace(/^[^\d−-]*[-−]?[\d.,]+\s*/, "");
+// A history drawn as a line in a 100 × 40 box: the span runs from the lowest to the highest of the values and the goal, so a
+// week that moves an hour reads as moving, and the goal sits on the same span.
+function trend(values: number[], goal?: number) {
+  const lo = Math.min(...values, goal ?? Infinity);
+  const hi = Math.max(...values, goal ?? -Infinity);
+  const y = (v: number) => 36 - ((v - lo) / (hi - lo || 1)) * 32;
+  return { points: values.map((v, i) => [(i / Math.max(1, values.length - 1)) * 100, y(v)] as const), goal: goal === undefined ? null : y(goal) };
+}
 const emit = defineEmits<{ go: [step: number] }>();
 // A photo card that is tapped lends its photo to the page that opens, which grows from it.
 function tapCard(e: MouseEvent, to: number, photo: boolean) {
@@ -105,10 +123,27 @@ const vFade = {
 
   <p v-else-if="piece.type === 'text'" class="text" :class="{ muted: piece.muted, center: piece.center }">{{ piece.text }}</p>
 
-  <div v-else-if="piece.type === 'stat'" class="stat">
+  <div v-else-if="piece.type === 'stat'" class="stat" :class="[...lookClass(piece), 'm-' + statMeasure(piece).variant]">
     <span class="meta">{{ piece.label }}</span>
-    <b>{{ piece.value }}<i v-if="piece.delta" class="delta">{{ piece.delta }}</i></b>
+    <div v-if="statMeasure(piece).variant === 'ring'" class="sring">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle cx="60" cy="60" r="48" class="rtrack" />
+        <circle cx="60" cy="60" r="48" class="rfill" :style="{ stroke: scaleColor(statMeasure(piece).score!) }" :stroke-dasharray="`${RING * statMeasure(piece).share!} ${RING}`" transform="rotate(-90 60 60)" />
+      </svg>
+      <b>{{ piece.value }}</b>
+    </div>
+    <b v-else>{{ piece.value }}<i
+      v-if="piece.delta"
+      class="delta"
+      :style="statMeasure(piece).deltaScore !== null ? { color: scaleColor(statMeasure(piece).deltaScore!) } : undefined"
+    >{{ piece.delta }}</i></b>
+    <template v-if="statMeasure(piece).variant === 'bar'">
+      <span class="sbar"><i :style="{ width: statMeasure(piece).share! * 100 + '%', background: scaleColor(statMeasure(piece).score!) }" /></span>
+      <span class="sends meta"><span>0</span><span>goal {{ piece.goal }} {{ unitOf(piece.value) }}</span></span>
+    </template>
+    <span v-else-if="statMeasure(piece).variant === 'ring'" class="meta">goal {{ piece.goal }} {{ unitOf(piece.value) }}</span>
     <span v-if="piece.note" class="meta">{{ piece.note }}</span>
+    <span v-if="statMeasure(piece).variant !== 'plain'" class="legend meta"><span>worse</span><i /><span>better</span></span>
   </div>
 
   <span v-else-if="piece.type === 'badge'" class="badge" :class="piece.tone ?? 'neutral'">{{ piece.text }}</span>
@@ -130,17 +165,18 @@ const vFade = {
     :is="piece.to !== undefined ? 'button' : 'div'"
     v-else-if="piece.type === 'row'"
     class="row"
-    :class="[piece.tone ?? 'neutral', { tappable: piece.to !== undefined, tap: tapTo === piece.to }]"
+    :class="[piece.tone ?? 'neutral', ...lookClass(piece), { tappable: piece.to !== undefined, tap: tapTo === piece.to }]"
     @click="piece.to !== undefined && tapRow($event, piece.to, !!(piece.photo || piece.image))"
   >
-    <span v-if="piece.photo || piece.image" class="rphoto" :style="photoStyle(piece.photo)" aria-hidden="true"><RemoteImage v-if="piece.image" :src="piece.image" /></span>
+    <b v-if="pieceLook(piece).lead === 'figure' && piece.meta" class="rfigure">{{ piece.meta }}</b>
+    <span v-else-if="pieceLook(piece).lead === 'picture' && (piece.photo || piece.image)" class="rphoto" :style="photoStyle(piece.photo)" aria-hidden="true"><RemoteImage v-if="piece.image" :src="piece.image" /></span>
     <AppLogo v-else-if="piece.app" :app="piece.app" class="lead" />
-    <component :is="icons[piece.icon]" v-else-if="piece.icon" :size="16" :stroke-width="1.75" class="lead leadicon" />
+    <span v-else-if="piece.icon" class="lead leadmark"><component :is="icons[piece.icon]" :size="16" :stroke-width="1.75" class="leadicon" /></span>
     <span class="rtext">
       <span class="rtitle">{{ piece.title }}</span>
       <span v-if="piece.text" class="meta">{{ piece.text }}</span>
     </span>
-    <span v-if="piece.meta" class="meta rmeta">{{ piece.meta }}</span>
+    <span v-if="piece.meta && !(pieceLook(piece).lead === 'figure')" class="meta rmeta">{{ piece.meta }}</span>
   </component>
 
   <!-- The demo has none of the person's apps, so a shortcut shows the name it was given, as a row with the apps' glyph. -->
@@ -152,10 +188,13 @@ const vFade = {
     </span>
   </div>
 
-  <div v-else-if="piece.type === 'callout'" class="callout" :class="piece.tone ?? 'neutral'">
+  <div v-else-if="piece.type === 'callout'" class="callout" :class="[piece.tone ?? 'neutral', ...lookClass(piece)]">
+    <span v-if="pieceLook(piece).variant !== 'title' || pieceLook(piece).size === 'sm'" class="cmark" aria-hidden="true"><component :is="toneMark[pieceLook(piece).tone!]" :size="14" :stroke-width="2.2" /></span>
     <AppLogo v-if="piece.app" :app="piece.app" class="corner" />
-    <b>{{ piece.title }}</b>
-    <span v-if="piece.text">{{ piece.text }}</span>
+    <span class="ctext">
+      <b>{{ piece.title }}</b>
+      <span v-if="piece.text">{{ piece.text }}</span>
+    </span>
   </div>
 
   <div v-else-if="piece.type === 'choice'" class="choice">
@@ -290,7 +329,7 @@ const vFade = {
     >{{ o.label }}</button>
   </div>
 
-  <div v-else-if="piece.type === 'carousel'" class="carousel" :class="[piece.variant, { choosing: chosen !== null || piece.selected !== undefined || piece.items.some((i) => i.selected) }]">
+  <div v-else-if="piece.type === 'carousel'" class="carousel" :class="[piece.variant, ...lookClass(piece), { choosing: chosen !== null || piece.selected !== undefined || piece.items.some((i) => i.selected) }]">
     <component
       :is="item.to !== undefined || item.photo || item.image ? 'button' : 'div'"
       v-for="(item, ci) in piece.items"
@@ -299,7 +338,8 @@ const vFade = {
       :class="{ photo: item.photo || item.image, on: chosen !== null ? ci === chosen : piece.selected !== undefined ? ci === piece.selected : item.selected, tap: tapTo === item.to && item.to !== undefined }"
       @click="item.to !== undefined ? tapCard($event, item.to, !!(item.photo || item.image)) : (item.photo || item.image) && (chosen = ci)"
     >
-      <span v-if="item.photo || item.image" class="cphoto" :style="photoStyle(item.photo)"><RemoteImage v-if="item.image" :src="item.image" /><Check v-if="chosen !== null ? ci === chosen : piece.selected !== undefined ? ci === piece.selected : item.selected" :size="14" :stroke-width="2.6" class="ctick" /><span v-if="item.meta && (piece.variant === 'poster' || piece.variant === 'tiles' || piece.variant === 'versus')" class="cchip">{{ item.meta }}</span></span>
+      <span v-if="item.photo || item.image" class="cphoto" :style="photoStyle(item.photo)"><RemoteImage v-if="item.image" :src="item.image" /><Check v-if="chosen !== null ? ci === chosen : piece.selected !== undefined ? ci === piece.selected : item.selected" :size="14" :stroke-width="2.6" class="ctick" /><span v-if="item.meta && piece.variant && piece.variant !== 'list'" class="cchip">{{ item.meta }}</span><span v-if="piece.variant === 'steps'" class="cnum">{{ ci + 1 }}</span></span>
+      <span v-else-if="piece.variant === 'steps'" class="cicon cnumplain">{{ ci + 1 }}</span>
       <component :is="icons[item.icon]" v-else-if="item.icon" :size="18" :stroke-width="1.6" class="cicon" />
       <b>{{ item.title }}</b>
       <span v-if="item.text" class="meta">{{ item.text }}</span>
@@ -453,11 +493,27 @@ const vFade = {
     </component>
   </div>
 
-  <div v-else-if="piece.type === 'metric'" class="metric">
+  <div v-else-if="piece.type === 'metric'" class="metric" :class="lookClass(piece)">
     <span class="meta">{{ piece.label }}</span>
     <div class="mval2"><b>{{ piece.value }}</b><span v-if="piece.unit">{{ piece.unit }}</span></div>
     <span v-if="piece.note" class="mnote"><i :style="{ background: scaleColor(piece.score ?? 1) }" />{{ piece.note }}</span>
-    <div class="mcols" :style="{ '--max': piece.max ?? Math.max(...piece.values, 1) }">
+    <div v-if="pieceLook(piece).variant === 'line'" class="mline">
+      <div class="mlplot">
+      <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+        <line v-if="trend(piece.values, piece.goal).goal !== null" x1="0" x2="100" :y1="trend(piece.values, piece.goal).goal!" :y2="trend(piece.values, piece.goal).goal!" class="mlgoal" vector-effect="non-scaling-stroke" />
+        <polyline :points="trend(piece.values, piece.goal).points.map((p) => p.join(',')).join(' ')" class="mlpath" vector-effect="non-scaling-stroke" />
+      </svg>
+      <i
+        v-for="(p, i) in trend(piece.values, piece.goal).points"
+        v-show="i === piece.values.length - 1 || i === piece.highlight || i === piece.low"
+        :key="i"
+        class="mldot"
+        :style="{ left: p[0] + '%', top: (p[1] / 40) * 100 + '%', background: scaleColor(piece.scores?.[i] ?? piece.score ?? 1) }"
+      />
+      </div>
+      <span class="mlends meta"><span>{{ piece.labels?.[0] }}</span><span v-if="piece.goal">goal {{ piece.goal }}{{ piece.unit ? " " + piece.unit : "" }}</span><span>{{ piece.labels?.[piece.labels.length - 1] }}</span></span>
+    </div>
+    <div v-else class="mcols" :style="{ '--max': piece.max ?? Math.max(...piece.values, 1) }">
       <div v-for="(v, i) in piece.values" :key="i" class="mcol" :class="{ on: i === piece.highlight || i === piece.low }" :style="{ '--c': scaleColor(piece.scores?.[i] ?? 1) }">
         <em>{{ i === piece.highlight || i === piece.low ? v : "" }}</em>
         <span class="mbar"><i :style="{ transform: `scaleY(${v / (piece.max ?? Math.max(...piece.values, 1))})` }" /></span>
@@ -559,9 +615,26 @@ const vFade = {
 .text { margin: 0; font-size: 14px; line-height: 1.5; color: var(--fg); }
 .text.muted { color: var(--fg2); }
 
-.stat { display: flex; flex-direction: column; }
-.stat b { font-size: 28px; line-height: 1.1; letter-spacing: -0.02em; font-weight: 600; }
+/* The shared variants. Emphasis: ghost sits on the page, soft on the surface tone, solid in the fill tone (one per view).
+   A tone is a colour the piece owns: the model names the tone, the piece picks the colour. Never the violet. */
+.t-neutral { --tone: var(--muted); } .t-ok, .t-local { --tone: var(--ok); } .t-warn { --tone: var(--warn); }
+.t-danger { --tone: var(--danger); } .t-remote { --tone: var(--remote); }
+.e-soft { background: var(--surface); }
+.e-solid { background: var(--fill); color: var(--fill-ink); --fg: var(--fill-ink); --muted: color-mix(in srgb, var(--fill-ink) 62%, transparent); --fg2: color-mix(in srgb, var(--fill-ink) 80%, transparent); --raised: color-mix(in srgb, var(--fill-ink) 14%, transparent); }
+
+.stat { display: flex; flex-direction: column; --value: 28px; }
+.stat.s-sm { --value: 20px; } .stat.s-lg { --value: 40px; }
+.stat.e-soft, .stat.e-solid { padding: 14px 16px; border-radius: 20px; }
+.stat b { font-size: var(--value); line-height: 1.1; letter-spacing: -0.02em; font-weight: 600; font-variant-numeric: tabular-nums; }
 .delta { font-style: normal; font-size: 12px; font-weight: 500; color: var(--ok); margin-left: 8px; letter-spacing: 0; }
+.stat .sbar { display: block; height: 8px; border-radius: 4px; background: var(--raised); overflow: hidden; margin-top: 8px; }
+.stat .sbar i { display: block; height: 100%; border-radius: 4px; }
+.sends { display: flex; justify-content: space-between; margin-top: 2px; }
+.stat .legend { padding: 0; margin-top: 6px; }
+.sring { position: relative; width: calc(var(--value) * 4.4); aspect-ratio: 1; margin: 6px 0 4px; }
+.sring svg { width: 100%; height: 100%; display: block; }
+.sring .rtrack { stroke: var(--raised); }
+.sring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(var(--value) * 0.8); }
 
 .tblwrap { display: flex; flex-direction: column; gap: 6px; }
 .cap { padding: 0 4px; }
@@ -687,17 +760,41 @@ const vFade = {
 .row.warn .rmeta { color: var(--warn); }
 .row.local .rmeta { color: var(--ok); }
 .row.remote .rmeta { color: var(--remote); }
+/* A tone shows on the row's mark: the icon on a soft tint of its colour, so pros and cons read before the words. */
+.row:not(.t-neutral) .leadmark { display: grid; place-items: center; width: 26px; height: 26px; margin-top: -3px; border-radius: 50%; background: color-mix(in oklab, var(--tone) 22%, transparent); }
+.row:not(.t-neutral) .leadmark .leadicon { color: var(--tone); }
+.row.e-soft, .row.e-solid { padding: 10px 12px; border-radius: 16px; }
+.row.e-solid .rmeta { color: var(--fill-ink); }
+.row.s-sm { padding-top: 4px; padding-bottom: 4px; gap: 10px; }
+.row.s-sm .rtitle { font-size: 13px; }
+.row.s-sm .rphoto { width: 32px; height: 32px; border-radius: 10px; }
+.row.s-lg .rtitle { font-size: 16px; }
+.row.s-lg .rphoto { width: 64px; height: 64px; border-radius: 18px; }
+.row.s-lg .rfigure { font-size: 24px; min-width: 64px; }
+.rfigure { flex: none; min-width: 52px; font-size: 18px; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 
-.callout { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 14px; border-radius: 18px; background: var(--surface); font-size: 14px; }
+.callout { position: relative; display: flex; gap: 12px; padding: 14px; border-radius: 18px; font-size: 14px; }
+.callout.e-ghost { padding: 4px 0; }
+.ctext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .corner { position: absolute; top: 14px; right: 14px; }
 .callout:has(.corner) b { padding-right: 24px; }
 .lead { margin-top: 2px; align-self: flex-start; }
 .row { align-items: flex-start; }
 .callout b { font-weight: 600; }
-.callout span { color: var(--fg2); }
-.callout.ok b { color: var(--ok); }
-.callout.warn b { color: var(--warn); }
-.callout.danger b { color: var(--danger); }
+.ctext span { color: var(--fg2); }
+/* title: the tone colours the title, as before variants. quiet: the tone lives only in the mark. tinted: it also tints the ground. */
+.callout.v-title.t-ok b, .callout.v-title.t-warn b, .callout.v-title.t-danger b, .callout.v-title.t-local b, .callout.v-title.t-remote b { color: var(--tone); }
+.callout.e-solid.v-title b { color: var(--fill-ink); }
+.cmark { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: var(--tone); background: color-mix(in oklab, var(--tone) 22%, transparent); }
+.callout.t-neutral .cmark { color: var(--fg2); background: var(--raised); }
+.callout.v-tinted:not(.t-neutral):not(.e-solid) { background: color-mix(in oklab, var(--tone) 14%, var(--ground)); }
+.callout.v-tinted.e-ghost:not(.t-neutral) { padding: 14px; }
+.callout.s-sm { align-items: center; padding: 8px 12px; gap: 10px; }
+.callout.s-sm.e-ghost { padding: 4px 0; }
+.callout.s-sm .ctext { flex-direction: row; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.callout.s-sm .cmark { width: 22px; height: 22px; }
+.callout.s-lg { padding: 18px; font-size: 15px; }
+.callout.s-lg b { font-size: 17px; }
 
 .choice { display: flex; flex-direction: column; gap: 6px; }
 .options { display: flex; background: var(--raised); border-radius: 999px; padding: 3px; align-self: flex-start; }
@@ -827,6 +924,41 @@ const vFade = {
 .carousel.list .citem .meta { grid-column: 2; align-self: start; }
 .carousel.list .cprice { grid-column: 3; grid-row: 1 / 3; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .carousel.list .ctick { top: auto; bottom: 4px; right: 4px; width: 20px; height: 20px; }
+/* Size scales what is browsed: sm fits more on the screen, lg gives each one more room. */
+.carousel.s-sm:not(.list, .lead, .versus) .citem { width: 120px; min-height: 120px; }
+.carousel.s-sm:not(.list, .lead, .versus) .citem.photo { width: 104px; }
+.carousel.s-sm:not(.list, .lead, .versus) .cphoto { height: 92px; }
+.carousel.s-sm:not(.list, .lead, .versus).poster .citem.photo { width: 118px; }
+.carousel.s-sm:not(.list, .lead, .versus).poster .cphoto { height: 168px; }
+.carousel.s-lg:not(.list, .lead, .versus) .citem { width: 196px; }
+.carousel.s-lg:not(.list, .lead, .versus) .citem.photo { width: 176px; }
+.carousel.s-lg:not(.list, .lead, .versus) .cphoto { height: 160px; }
+.carousel.s-lg:not(.list, .lead, .versus).poster .citem.photo { width: 190px; }
+.carousel.s-lg:not(.list, .lead, .versus).poster .cphoto { height: 270px; }
+.carousel.s-sm.list .citem.photo { grid-template-columns: 52px 1fr auto; }
+.carousel.s-sm.list .cphoto { width: 52px; height: 52px; border-radius: 14px; }
+.carousel.s-lg.list .citem.photo { grid-template-columns: 88px 1fr auto; }
+.carousel.s-lg.list .cphoto { width: 88px; height: 88px; border-radius: 18px; }
+.carousel.s-sm.versus .cphoto { height: 110px; }
+.carousel.s-lg.versus .cphoto { height: 200px; }
+/* lead: the first in front, the others waiting below in small, for "which one do I get". */
+.carousel.lead { display: flex; flex-direction: column; overflow: visible; margin: 0; padding: 0; gap: 8px; }
+.carousel.lead .citem, .carousel.lead .citem.photo { width: 100%; }
+.carousel.lead .citem:first-child .cphoto { width: 100%; height: 190px; }
+.carousel.s-sm.lead .citem:first-child .cphoto { height: 140px; }
+.carousel.s-lg.lead .citem:first-child .cphoto { height: 240px; }
+.carousel.lead .citem:not(:first-child) { display: grid; grid-template-columns: 48px 1fr; column-gap: 12px; row-gap: 0; align-items: center; min-height: 0; padding: 0; background: none; }
+.carousel.lead .citem:not(:first-child) .cphoto, .carousel.lead .citem:not(:first-child) .cicon { grid-row: 1 / 3; width: 48px; height: 48px; border-radius: 14px; }
+.carousel.lead .citem:not(:first-child) b { margin: 0; align-self: end; }
+.carousel.lead .citem:not(:first-child) .meta { grid-column: 2; align-self: start; }
+.carousel.lead .citem:not(:first-child) .cchip, .carousel.lead .citem:not(:first-child) .ctag { display: none; }
+.carousel.lead.choosing .citem.photo:not(.on) { opacity: 1; }
+/* steps: in order, each with its number on the picture. */
+.carousel.steps .citem.photo { width: 168px; }
+.carousel.steps .cphoto { height: 140px; }
+.carousel.steps .cchip { left: 8px; top: 8px; bottom: auto; }
+.cnum { position: absolute; right: 8px; bottom: 8px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; color: var(--fg); background: color-mix(in srgb, var(--raised) 86%, transparent); backdrop-filter: blur(8px); font-variant-numeric: tabular-nums; }
+.cnumplain { display: grid; place-items: center; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .photo.wide { aspect-ratio: 16 / 9; }
 .photo.square { aspect-ratio: 1; }
@@ -857,13 +989,25 @@ const vFade = {
 .tprev em { font-style: normal; color: var(--fg2); margin-right: 6px; }
 .thread.working .tprev { color: var(--logo-a); }
 .tbadge { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--fill); color: var(--fill-ink); font-size: 12px; font-weight: 600; display: grid; place-items: center; box-sizing: border-box; }
-.metric { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 18px 16px 14px; border-radius: 24px; background: var(--surface); }
+.metric { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 18px 16px 14px; border-radius: 24px; --value: 28px; --chart: 168px; }
+.metric.e-ghost { padding: 4px 0; }
+.metric.s-sm { --value: 22px; --chart: 112px; padding: 14px 14px 12px; }
+.metric.s-lg { --value: 40px; --chart: 220px; }
 .mval2 { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; }
-.mval2 b { font-size: 28px; line-height: 1; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-.mval2 span { font-size: 20px; color: var(--fg2); }
+.mval2 b { font-size: var(--value); line-height: 1; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.mval2 span { font-size: calc(var(--value) * 0.7); color: var(--fg2); }
+.mline { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.mlplot { position: relative; height: calc(var(--chart) * 0.5); }
+.mlplot svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.mlpath { fill: none; stroke: var(--data); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.mlgoal { stroke: color-mix(in srgb, var(--fg) 35%, transparent); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.mldot { position: absolute; width: 10px; height: 10px; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 2px var(--surface); }
+.metric.e-ghost .mldot { box-shadow: 0 0 0 2px var(--ground); }
+.metric.e-solid .mldot { box-shadow: 0 0 0 2px var(--fill); }
+.mlends { display: flex; justify-content: space-between; }
 .mnote { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--fg2); }
 .mnote i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-.mcols { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; height: 168px; margin-top: 14px; }
+.mcols { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; height: var(--chart); margin-top: 14px; }
 .mcol { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-height: 0; }
 .mcol em { height: 16px; font-style: normal; font-size: 12px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
 .mbar { position: relative; flex: 1; min-height: 0; border-radius: 12px; background: var(--raised); overflow: hidden; }
