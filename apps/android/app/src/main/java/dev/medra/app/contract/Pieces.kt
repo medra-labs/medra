@@ -37,7 +37,26 @@ enum class Tone {
   @SerialName("tiles") Tiles,
   @SerialName("list") List,
   @SerialName("versus") Versus,
+  @SerialName("lead") Lead,
+  @SerialName("steps") Steps,
 }
+
+/** How far a piece stands off the page: on it, on the surface tone, or in the fill tone (one per screen). elastic-ui's words. */
+@Serializable enum class Emphasis { @SerialName("ghost") Ghost, @SerialName("soft") Soft, @SerialName("solid") Solid }
+
+/** The contract's `size` axis. Named so it does not clash with Compose's geometry Size where pieces are drawn. */
+@Serializable enum class PieceSize { @SerialName("sm") Sm, @SerialName("md") Md, @SerialName("lg") Lg }
+
+/** What leads a row: its picture (falling back to its app and its icon), its icon, or its meta set large as a figure. */
+@Serializable enum class RowLead { @SerialName("picture") Picture, @SerialName("icon") Icon, @SerialName("figure") Figure }
+
+/** Where a callout's tone shows: on its title, only in its mark, or in its mark and a tinted ground. */
+@Serializable enum class CalloutVariant { @SerialName("title") Title, @SerialName("quiet") Quiet, @SerialName("tinted") Tinted }
+
+/** The looks a stat can take, richest first (STAT_VARIANTS in packages/contract/src/looks.ts). */
+@Serializable enum class StatVariant { @SerialName("ring") Ring, @SerialName("bar") Bar, @SerialName("trend") Trend, @SerialName("plain") Plain }
+
+@Serializable enum class MetricVariant { @SerialName("bars") Bars, @SerialName("line") Line }
 
 @Serializable data class Message(val from: Sender, val name: String? = null, val text: String, val time: String? = null, val draft: Boolean? = null, val agent: Boolean? = null, val icon: String? = null)
 
@@ -118,7 +137,22 @@ sealed interface Piece {
 
   @Serializable @SerialName("heading") data class Heading(override val id: String? = null, val text: String, val level: Int? = null, val center: Boolean? = null) : Piece
 
-  @Serializable @SerialName("stat") data class Stat(override val id: String? = null, val label: String, val value: String, val note: String? = null, val delta: String? = null) : Piece
+  @Serializable
+  @SerialName("stat")
+  data class Stat(
+    override val id: String? = null,
+    val label: String,
+    val value: String,
+    val note: String? = null,
+    val delta: String? = null,
+    val vs: String? = null,
+    val goal: Double? = null,
+    val better: Better? = null,
+    val values: List<Double>? = null,
+    val variant: StatVariant? = null,
+    val emphasis: Emphasis? = null,
+    val size: PieceSize? = null,
+  ) : Piece
 
   @Serializable @SerialName("badge") data class Badge(override val id: String? = null, val text: String, val tone: Tone? = null) : Piece
 
@@ -140,9 +174,23 @@ sealed interface Piece {
     val photo: String? = null,
     val image: String? = null,
     val find: String? = null,
+    val lead: RowLead? = null,
+    val emphasis: Emphasis? = null,
+    val size: PieceSize? = null,
   ) : Piece
 
-  @Serializable @SerialName("callout") data class Callout(override val id: String? = null, val title: String, val text: String? = null, val tone: Tone? = null, val app: String? = null) : Piece
+  @Serializable
+  @SerialName("callout")
+  data class Callout(
+    override val id: String? = null,
+    val title: String,
+    val text: String? = null,
+    val tone: Tone? = null,
+    val app: String? = null,
+    val variant: CalloutVariant? = null,
+    val emphasis: Emphasis? = null,
+    val size: PieceSize? = null,
+  ) : Piece
 
   @Serializable @SerialName("choice") data class Choice(override val id: String? = null, val label: String, val options: List<String>, val selected: Int) : Piece
 
@@ -183,7 +231,7 @@ sealed interface Piece {
 
   @Serializable @SerialName("tabs") data class Tabs(override val id: String? = null, val options: List<TabOption>, val selected: Int? = null) : Piece
 
-  @Serializable @SerialName("carousel") data class Carousel(override val id: String? = null, val variant: CarouselVariant? = null, val items: List<CarouselItem>, val selected: Int? = null) : Piece
+  @Serializable @SerialName("carousel") data class Carousel(override val id: String? = null, val variant: CarouselVariant? = null, val items: List<CarouselItem>, val selected: Int? = null, val size: PieceSize? = null) : Piece
 
   @Serializable @SerialName("checklist") data class Checklist(override val id: String? = null, val items: List<CheckItem>, val ticked: List<String>? = null) : Piece
 
@@ -236,6 +284,9 @@ sealed interface Piece {
     val goal: Double? = null,
     val highlight: Int? = null,
     val low: Int? = null,
+    val variant: MetricVariant? = null,
+    val emphasis: Emphasis? = null,
+    val size: PieceSize? = null,
   ) : Piece
 
   @Serializable @SerialName("search") data class Search(override val id: String? = null, val text: String) : Piece
