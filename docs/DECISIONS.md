@@ -380,5 +380,6 @@
 
 ## Later
 
+- Talking to Medra from outside the phone (2026-10-21, Jose): from other apps such as WhatsApp or Telegram, or from a web of its own. Possible later, not now. The morning summary is already part of the proactivity work.
 - Real app blocking: no Play Store (F-Droid or Aurora), DNS filtering, device owner set over ADB.
 - Each generated app as its own APK, and a marketplace of generated apps (2026-10-19, Jose). An app becomes a package that can be shared without the person's data. It starts as "Export as APK" and could grow into a place where people share the apps they made. Not now and not soon (Jose, 2026-10-20): apps stay inside Medra for the foreseeable future.
