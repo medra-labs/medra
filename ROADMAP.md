@@ -41,6 +41,7 @@ Provisional. Each step should leave something that works on its own. Decisions a
 
 ## In progress now
 
+- What's new in the app: its pictures are cut to a fixed shape and cannot be opened large. Show each at its own proportions, and open it full screen with zoom on a tap (Jose, 2026-10-21).
 - Models per role chosen on the phone, and a fallback model when one fails or misbehaves: built (`docs/DECISIONS.md`).
 - The person's profile, the first layer of the user model: built (`docs/USER_MODEL.md`).
 - Pieces with variations the model chooses, colour from the piece: built for Table (column kinds number, bar, more and less; a highlighted row; cards; a fold) and Compare (paired bars on the better-or-worse scale, a verdict, a fold), on the phone and the web demo. Next: the same for other pieces where a variation says more.
