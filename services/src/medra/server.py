@@ -18,7 +18,7 @@ from medra.apps.migrate import migrate_all
 from medra.apps.live import LiveApps, run_live_schedule
 from medra.apps.template import AppError as AppsError
 from medra.check import library_check
-from medra.connectors import Connectors
+from medra.connectors import SUGGEST, Connectors
 from medra.connectors_api import add_connector_routes
 from medra.harness.agents import AgentBook, AgentError, load_templates
 from medra.harness.approvals import ALWAYS, Approvals
@@ -215,6 +215,9 @@ def create_app(
             log.info("moved access to apps into levels per agent")
     # Outside services that bring tools over MCP: they join the same registry once they connect (medra/connectors.py).
     connectors = Connectors(settings, tools)
+    if SUGGEST not in tools:
+        # An agent can offer a connector from the catalog with a card; the person adds it (or not) on the phone.
+        tools[SUGGEST] = connectors.suggest_tool()
     # Which model each role uses: the person's choice, or the role's default (roles.py). A turn gets a route of models.
     roles = ModelRoles(settings, book.get, lambda: [a for a in book.templates if book.get(a) is not None])
     if DELEGATE not in tools:

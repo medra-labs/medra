@@ -945,6 +945,7 @@ source = { editable = "." }
 dependencies = [
     { name = "a2a-sdk" },
     { name = "cronsim" },
+    { name = "cryptography" },
     { name = "ddgs" },
     { name = "fastapi" },
     { name = "httpx" },
@@ -965,6 +966,7 @@ dev = [
 requires-dist = [
     { name = "a2a-sdk", specifier = ">=1.2" },
     { name = "cronsim", specifier = ">=2.7" },
+    { name = "cryptography", specifier = ">=46" },
     { name = "ddgs", specifier = ">=9.16.0" },
     { name = "fastapi", specifier = ">=0.143.3" },
     { name = "httpx", specifier = ">=0.28.1" },

@@ -71,6 +71,8 @@ class Connector(Strict):
         description="What a tool does, by its name on the server, over what Medra infers. Only a tool that says it only reads counts as read; set one here to trust it or to be stricter.",
     )
     call_timeout_seconds: float | None = Field(default=None, gt=0, description="How long one call may take, over connector_call_timeout_seconds.")
+    scopes: list[str] = Field(default_factory=list, description="For http with sign-in: the scopes to ask for, when the service does not say which it wants.")
+    catalog: str | None = Field(default=None, description="The entry of connector_catalog it was added from, if any: its own sign-in client and guide follow it.")
 
     @model_validator(mode="after")
     def _reachable(self) -> "Connector":
@@ -82,6 +84,88 @@ class Connector(Strict):
 
     def shown_name(self) -> str:
         return self.title or self.name
+
+
+class OAuthClient(Strict):
+    """The person's own OAuth client for a service that only signs in with one (Google, GitHub). It comes first, before a
+    Client ID Metadata Document or a dynamic registration (docs/SELF-HOSTING.md, "Signing in")."""
+
+    client_id: str
+    client_secret: str | None = Field(default=None, description="Write it as `${NAME}` and keep the value in `.env`. Unset for a public client.")
+
+
+class CatalogEntry(Strict):
+    """A connector the phone can add with a tap: what it is, where it is, how it signs in and what it unlocks. A stdio entry
+    runs a program on the server, so the phone shows its whole command and asks before it is added; only this list can add
+    one."""
+
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]{0,23}$", description="Short and unique; the connector added from it takes it as its name.")
+    title: str
+    kind: str = Field(default="other", description="Picks the phone's short guide, as a connector's kind does.")
+    transport: Literal["stdio", "http"] = "http"
+    url: str | None = Field(default=None, description="For http: the service's MCP endpoint. Unset when it depends on the person (their Home Assistant); the phone then asks for it.")
+    url_hint: str | None = Field(default=None, description="What the address looks like, shown in the field when the phone asks for it.")
+    command: str | None = None
+    args: list[str] = Field(default_factory=list)
+    env: dict[str, str] = Field(default_factory=dict)
+    about: dict[str, str] = Field(default_factory=dict, description="What it unlocks, by language, said before it is added.")
+    own_client: bool = Field(default=False, description="The service signs in only with the person's own OAuth client (connector_oauth_clients), which the phone says.")
+    scopes: list[str] = Field(default_factory=list)
+    docs: str | None = Field(default=None, description="The service's own page about its MCP server.")
+    effects: dict[str, Literal["read", "write"]] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _reachable(self) -> "CatalogEntry":
+        if self.transport == "stdio" and not self.command:
+            raise ValueError(f"the catalog entry {self.id} runs over stdio and needs a command")
+        return self
+
+    def shown_command(self) -> str:
+        """The whole command, as the phone shows it before the person says yes."""
+        return " ".join([self.command or "", *self.args]).strip()
+
+
+def default_catalog() -> list[CatalogEntry]:
+    """The services whose official remote MCP endpoint was checked in their own documentation (2026-10-21)."""
+    return [
+        CatalogEntry(
+            id="google_calendar",
+            title="Google Calendar",
+            kind="google_calendar",
+            url="https://calendarmcp.googleapis.com/mcp/v1",
+            own_client=True,
+            scopes=[
+                "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+                "https://www.googleapis.com/auth/calendar.events.freebusy",
+                "https://www.googleapis.com/auth/calendar.events.readonly",
+            ],
+            about={"en": "Your agents can look at your events and free time.", "es": "Tus agentes pueden mirar tus eventos y tus huecos libres."},
+            docs="https://developers.google.com/workspace/calendar/api/guides/configure-mcp-server",
+        ),
+        CatalogEntry(
+            id="home_assistant",
+            title="Home Assistant",
+            kind="home_assistant",
+            url_hint="http://homeassistant.local:8123/api/mcp",
+            about={"en": "Your agents can see and control what your Home Assistant exposes to assistants.", "es": "Tus agentes pueden ver y manejar lo que tu Home Assistant expone a los asistentes."},
+            docs="https://www.home-assistant.io/integrations/mcp_server/",
+        ),
+        CatalogEntry(
+            id="github",
+            title="GitHub",
+            url="https://api.githubcopilot.com/mcp/",
+            own_client=True,
+            about={"en": "Your agents can read your repositories, issues and pull requests.", "es": "Tus agentes pueden leer tus repositorios, issues y pull requests."},
+            docs="https://github.com/github/github-mcp-server",
+        ),
+        CatalogEntry(
+            id="notion",
+            title="Notion",
+            url="https://mcp.notion.com/mcp",
+            about={"en": "Your agents can search and read your Notion pages, and write when you say yes.", "es": "Tus agentes pueden buscar y leer tus páginas de Notion, y escribir cuando digas que sí."},
+            docs="https://developers.notion.com/docs/get-started-with-mcp",
+        ),
+    ]
 
 
 class AppWords(Strict):
@@ -315,6 +399,11 @@ class PromptTexts(Strict):
     connector_error: str = "{connector} answered with an error: {error}"
     connector_timeout: str = "{connector} did not answer within {seconds} seconds, so the call did not finish. Say so; do not assume it was done."
     connector_unreachable: str = "{connector} cannot be reached right now. Say so; do not assume it was done."
+    connector_needs_sign_in: str = "{connector} needs the person to sign in again, in Connections on the phone. Say so; do not assume it was done."
+    connector_suggest: str = "If a service the person has not connected would help, you can suggest it with suggest_connector; the person decides."
+    connector_suggested: str = "The person sees a card to add {connector}. Do not assume it is connected; answer without it for now."
+    connector_already: str = "{connector} is already connected. Use its tools."
+    connector_unknown: str = "There is no service called {connector} to suggest. These can be: {known}."
     tool_failed: str = "{name} failed ({error}). Tell the person it did not work, and answer without it."
     server_error: str = "Something went wrong on the server. Try again in a moment."
     steps_left: str = (
@@ -668,6 +757,35 @@ class Settings(Strict):
         default_factory=lambda: {"en": "Using {connector}", "es": "Usando {connector}"},
         description="What the status line says for a connector's tool that has no title of its own, by language.",
     )
+    connector_catalog: list[CatalogEntry] = Field(default_factory=default_catalog, description="The services the phone can add with a tap. Only this list can add a stdio connector.")
+    connector_oauth_clients: dict[str, OAuthClient] = Field(default_factory=dict, description="The person's own OAuth clients, by connector name or catalog id. One given here is used before anything else.")
+    connector_key_env: str = Field(default="MEDRA_CONNECTOR_KEY", description="The variable, in the environment or `.env`, whose value encrypts the sign-ins kept on the server. Without it nobody can sign in.")
+    connector_client_metadata: bool = Field(
+        default=True,
+        description="Offer this server's own Client ID Metadata Document (at public_url) to services that take one, before a dynamic registration. The service fetches it, so it works only when public_url is reachable from the internet.",
+    )
+    connector_client_name: str = Field(default="Medra", description="The name a service shows on its sign-in page.")
+    connector_allow_private: bool = Field(
+        default=False,
+        description="Let sign-in follow addresses on private, loopback or link-local networks, or over plain http. Off, only https addresses on the internet are followed, besides the connector's own address.",
+    )
+    connector_sign_in_seconds: float = Field(default=600.0, gt=0, description="How long a sign-in waits for the person to finish in the browser.")
+    connector_new_tools_ask: bool = Field(default=True, description="A tool new to Medra, or one whose server changed it, asks the first time even when it says it only reads.")
+    connector_card_chars: int = Field(default=1500, ge=0, description="How much of what a connector answered the conversation's card keeps, so a call can be opened.")
+    connector_card_lines: int = Field(default=12, ge=0, description="How many lines of what was asked the card keeps.")
+    connector_always: dict[str, str] = Field(
+        default_factory=lambda: {"en": "Always", "es": "Siempre"},
+        description="The question card's answer that sets a connector's tool to Always, by language.",
+    )
+    connector_signed_in_page: dict[str, str] = Field(
+        default_factory=lambda: {"en": "{connector} is connected. You can go back to Medra.", "es": "{connector} está conectado. Ya puedes volver a Medra."},
+        description="What the browser shows when a sign-in comes back to the server, by language.",
+    )
+    connector_sign_in_failed_page: dict[str, str] = Field(
+        default_factory=lambda: {"en": "The sign-in did not finish. Try again from Medra.", "es": "El inicio de sesión no terminó. Vuelve a intentarlo desde Medra."},
+        description="What the browser shows when a sign-in comes back without a code or for nothing pending, by language.",
+    )
+    connector_return_link: str = Field(default="medra://connections", description="Where the page after a sign-in sends the phone back to.")
     ask_title: dict[str, str] = Field(
         default_factory=lambda: {"en": "{agent} wants to {action}", "es": "{agent} quiere {action}"},
         description="The question card's title when a call asks first, by language: {agent} is the agent's name and {action} what the call would do, from tool_questions.",
@@ -709,6 +827,7 @@ class Settings(Strict):
             "notify": {"en": "send you a notification", "es": "enviarte un aviso"},
             "delegate": {"en": "hand this to {agent}", "es": "pasarle esto a {agent}"},
             "connector": {"en": "use {connector}: {tool}", "es": "usar {connector}: {tool}"},
+            "suggest_connector": {"en": "suggest connecting {connector}", "es": "proponerte conectar {connector}"},
             "tool": {"en": "use {tool}", "es": "usar {tool}"},
         },
         description="What a call would do, by tool (or tool.action) and language, as the question card says it after ask_title: the action and a few words for its details. "

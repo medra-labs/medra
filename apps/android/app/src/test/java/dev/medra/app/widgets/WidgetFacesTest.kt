@@ -124,6 +124,8 @@ class WidgetFacesTest {
   fun `a widget's link opens a conversation, the Today page or one app, and nothing else`() {
     assertEquals(WidgetLaunch.Chat, parseLaunch("medra://chat"))
     assertEquals(WidgetLaunch.Today, parseLaunch("medra://today"))
+    // Where the page after a connector's sign-in sends the phone back.
+    assertEquals(WidgetLaunch.Connections, parseLaunch("medra://connections"))
     assertEquals(WidgetLaunch.App("agua"), parseLaunch("medra://app/agua"))
     assertNull(parseLaunch("medra://app/..%2Fsecret"))
     assertNull(parseLaunch("https://chat"))

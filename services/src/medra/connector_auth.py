@@ -1,0 +1,335 @@
+"""Signing in to a remote connector, on the server, as the MCP authorization spec asks (revision 2026-07-28).
+
+The official `mcp` SDK does the protocol: discovery of the resource and its authorization server, the issuer check
+(`iss`, RFC 9207 and SEP-2468), PKCE with S256, the `resource` indicator, refresh, step-up, and the order of client
+identity after the person's own client: a Client ID Metadata Document when the service takes one, then dynamic
+registration. What lives here is what a server that keeps sign-ins for one person adds to it:
+
+- `Vault`: the sign-ins, encrypted at rest with a key from the server's environment (`connector_key_env`), the clients
+  kept by the issuer that registered them and the tokens by connector. A token never leaves the server: not to the
+  phone, the model or a log (connectors.py scrubs them from every error).
+- `Guard`: every request the sign-in makes, besides those to the connector's own address, goes only to https addresses
+  on the internet, so a service cannot point the server at the router or Home Assistant (SSRF).
+  `connector_allow_private` lifts it for a server that signs in to something on its own network.
+- `ServerOAuth`: the SDK's provider, with the expiry kept across restarts and a refresh token that failed forgotten.
+"""
+
+import asyncio
+import base64
+import hashlib
+import ipaddress
+import json
+import logging
+import socket
+import time
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+import httpx2
+from cryptography.fernet import Fernet, InvalidToken
+from mcp.client.auth import OAuthClientProvider
+from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
+
+from medra.settings import Connector, OAuthClient, Settings, secret
+
+log = logging.getLogger("medra")
+
+CALLBACK = "/connectors/oauth/callback"
+CLIENT_DOCUMENT = "/connectors/oauth/client.json"
+
+
+class SignInNeeded(Exception):
+    """The service wants the person to sign in. The message, when there is one, says why in a few words."""
+
+
+class NotAllowed(Exception):
+    """An address the sign-in was told to follow that the server will not reach. The message names the host and why."""
+
+
+class _Expected(logging.Filter):
+    """The SDK logs every interrupted flow with its traceback; a sign-in that waits for the person is not an error."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        error = record.exc_info[1] if record.exc_info else None
+        return not isinstance(error, SignInNeeded)
+
+
+logging.getLogger("mcp.client.auth.oauth2").addFilter(_Expected())
+
+
+def origin(url: str) -> str:
+    parsed = urlparse(url)
+    return f"{parsed.scheme}://{parsed.netloc}".lower()
+
+
+def callback_url(settings: Settings) -> str | None:
+    """Where a service sends the person back after they sign in: the server's own HTTPS address. None without one."""
+    base = (settings.public_url or "").rstrip("/")
+    return base + CALLBACK if base.startswith("https://") else None
+
+
+def client_document_url(settings: Settings) -> str | None:
+    """The address of this server's Client ID Metadata Document, when it offers one."""
+    base = (settings.public_url or "").rstrip("/")
+    return base + CLIENT_DOCUMENT if settings.connector_client_metadata and base.startswith("https://") else None
+
+
+def client_document(settings: Settings) -> dict[str, Any] | None:
+    """This server as an OAuth client, for a service that takes a Client ID Metadata Document: its address is its id."""
+    url, back = client_document_url(settings), callback_url(settings)
+    if url is None or back is None:
+        return None
+    return {
+        "client_id": url,
+        "client_name": settings.connector_client_name,
+        "redirect_uris": [back],
+        "grant_types": ["authorization_code", "refresh_token"],
+        "response_types": ["code"],
+        "token_endpoint_auth_method": "none",
+        "application_type": "web",
+    }
+
+
+def browser_url_allowed(url: str, settings: Settings) -> bool:
+    """Whether the phone may be sent to open [url] to sign in: https, or plain http only when private addresses are allowed."""
+    scheme = urlparse(url).scheme
+    return scheme == "https" or (scheme == "http" and settings.connector_allow_private)
+
+
+async def check_address(url: str, home: str, allow_private: bool) -> None:
+    """Refuses (NotAllowed) a request the sign-in makes outside the connector's own address [home] unless it is https and
+    every address its host resolves to is on the internet. Loopback, private and link-local ranges (169.254.0.0/16, the
+    cloud metadata address) count as not."""
+    if origin(url) == home:
+        return
+    parsed = urlparse(url)
+    host = parsed.hostname or ""
+    if parsed.scheme != "https" and not (parsed.scheme == "http" and allow_private):
+        raise NotAllowed(f"{host or url} is not https")
+    if allow_private:
+        return
+    try:
+        addresses = [ipaddress.ip_address(host)]
+    except ValueError:
+        try:
+            found = await asyncio.get_running_loop().getaddrinfo(host, parsed.port or 443, type=socket.SOCK_STREAM)
+        except OSError as error:
+            raise NotAllowed(f"{host} does not resolve") from error
+        addresses = [ipaddress.ip_address(item[4][0]) for item in found]
+    for address in addresses:
+        if not address.is_global:
+            raise NotAllowed(f"{host} is on a private network")
+
+
+class Guard(httpx2.AsyncBaseTransport):
+    """A transport that checks every request with check_address before it goes out."""
+
+    def __init__(self, home: str, allow_private: bool, inner: httpx2.AsyncBaseTransport | None = None):
+        self.home, self.allow_private = home, allow_private
+        self.inner = inner or httpx2.AsyncHTTPTransport()
+
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        await check_address(str(request.url), self.home, self.allow_private)
+        return await self.inner.handle_async_request(request)
+
+    async def aclose(self) -> None:
+        await self.inner.aclose()
+
+
+def cipher(settings: Settings) -> Fernet | None:
+    """The key that encrypts the sign-ins, from any text in connector_key_env (a long random one). None when it is not set."""
+    value = secret(settings.connector_key_env)
+    if not value:
+        return None
+    return Fernet(base64.urlsafe_b64encode(hashlib.sha256(value.encode()).digest()))
+
+
+class Vault:
+    """The sign-ins on disk, in one encrypted file: `clients` by issuer, and by connector its issuer, tokens, when the
+    access token expires and where the service takes a revocation. Read and written whole; it is small."""
+
+    def __init__(self, settings: Settings):
+        self.settings = settings
+        self.file: Path = settings.connectors_dir / "sign-ins.enc"
+
+    def _read(self) -> dict[str, Any]:
+        key = cipher(self.settings)
+        if key is None or not self.file.exists():
+            return {"clients": {}, "connectors": {}}
+        try:
+            data = json.loads(key.decrypt(self.file.read_bytes()))
+        except (InvalidToken, ValueError):
+            # A key that changed cannot read what the old one wrote: everything signs in again.
+            log.warning("the connectors' sign-ins could not be read with the key in %s; they need signing in again", self.settings.connector_key_env)
+            return {"clients": {}, "connectors": {}}
+        return data if isinstance(data, dict) else {"clients": {}, "connectors": {}}
+
+    def _write(self, data: dict[str, Any]) -> None:
+        key = cipher(self.settings)
+        if key is None:
+            raise SignInNeeded(f"{self.settings.connector_key_env} is not set on the server")
+        self.file.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.file.with_suffix(".tmp")
+        tmp.write_bytes(key.encrypt(json.dumps(data).encode()))
+        tmp.chmod(0o600)
+        tmp.replace(self.file)
+
+    def record(self, name: str) -> dict[str, Any]:
+        return dict(self._read()["connectors"].get(name) or {})
+
+    def update(self, name: str, **values: Any) -> None:
+        data = self._read()
+        data.setdefault("connectors", {}).setdefault(name, {}).update(values)
+        self._write(data)
+
+    def client(self, issuer: str | None) -> dict[str, Any] | None:
+        return self._read().get("clients", {}).get(issuer) if issuer else None
+
+    def keep_client(self, issuer: str, client: dict[str, Any]) -> None:
+        data = self._read()
+        data.setdefault("clients", {})[issuer] = client
+        self._write(data)
+
+    def forget(self, name: str) -> None:
+        data = self._read()
+        if data.get("connectors", {}).pop(name, None) is not None:
+            self._write(data)
+
+
+class Storage:
+    """One connector's sign-in, as the SDK's TokenStorage reads and writes it. The person's own client, when configured,
+    is always the client and is never stored; a registered one is kept under the issuer it is bound to (SEP-2352)."""
+
+    def __init__(self, vault: Vault, name: str, own: OAuthClientInformationFull | None, seen: list[str]):
+        self.vault, self.name, self.own = vault, name, own
+        # Every token this storage handles is added here, so connectors.py can scrub it from any error.
+        self.seen = seen
+
+    async def get_tokens(self) -> OAuthToken | None:
+        raw = self.vault.record(self.name).get("tokens")
+        if not raw:
+            return None
+        token = OAuthToken.model_validate(raw)
+        self.seen += [t for t in (token.access_token, token.refresh_token) if t]
+        return token
+
+    async def set_tokens(self, tokens: OAuthToken) -> None:
+        self.seen += [t for t in (tokens.access_token, tokens.refresh_token) if t]
+        expires = time.time() + tokens.expires_in if tokens.expires_in else None
+        self.vault.update(self.name, tokens=tokens.model_dump(mode="json"), expires_at=expires)
+
+    async def get_client_info(self) -> OAuthClientInformationFull | None:
+        if self.own is not None:
+            return self.own
+        record = self.vault.record(self.name)
+        raw = self.vault.client(record.get("client_key"))
+        return OAuthClientInformationFull.model_validate(raw) if raw else None
+
+    async def set_client_info(self, client_info: OAuthClientInformationFull) -> None:
+        if self.own is not None:
+            return
+        key = client_info.issuer or f"connector:{self.name}"
+        self.vault.keep_client(key, client_info.model_dump(mode="json", exclude_none=True))
+        self.vault.update(self.name, client_key=key)
+
+    def expires_at(self) -> float | None:
+        return self.vault.record(self.name).get("expires_at")
+
+    def expire(self) -> None:
+        """Counts the access token as expired, so the next request refreshes it first (after a 401 mid-session)."""
+        if self.vault.record(self.name).get("tokens"):
+            self.vault.update(self.name, expires_at=1.0)
+
+    def can_refresh(self) -> bool:
+        return bool((self.vault.record(self.name).get("tokens") or {}).get("refresh_token"))
+
+    def drop_tokens(self) -> None:
+        if self.vault.record(self.name).get("tokens"):
+            self.vault.update(self.name, tokens=None, expires_at=None)
+
+    def signed_in(self) -> bool:
+        return bool(self.vault.record(self.name).get("tokens"))
+
+
+class ServerOAuth(OAuthClientProvider):
+    """The SDK's OAuth provider as the server uses it. Three additions: the expiry of a stored token is known after a
+    restart (so it is refreshed before it is used, not after a 401), a refresh that fails forgets the refresh token (so
+    the next try asks the person instead of looping), and where the service takes a revocation is kept for sign-out."""
+
+    storage: Storage
+
+    def __init__(self, server_url: str, storage: Storage, **kwargs: Any):
+        super().__init__(server_url, storage=storage, **kwargs)
+        self.storage = storage
+
+    async def _initialize(self) -> None:
+        await super()._initialize()
+        expires = self.storage.expires_at()
+        if self.context.current_tokens is not None and expires is not None:
+            self.context.token_expiry_time = expires
+
+    async def _handle_refresh_response(self, response: httpx2.Response) -> bool:
+        ok = await super()._handle_refresh_response(response)
+        if not ok:
+            self.storage.drop_tokens()
+        return ok
+
+    async def _handle_token_response(self, response: httpx2.Response) -> None:
+        await super()._handle_token_response(response)
+        metadata = self.context.oauth_metadata
+        if metadata is not None:
+            self.storage.vault.update(
+                self.storage.name,
+                issuer=str(metadata.issuer),
+                revocation=str(metadata.revocation_endpoint) if metadata.revocation_endpoint else None,
+            )
+
+
+def own_client(settings: Settings, config: Connector, redirect: str | None) -> tuple[OAuthClientInformationFull | None, list[str]]:
+    """The person's own OAuth client for [config] (by its name, then its catalog entry), with its secret filled in, and
+    the secret to scrub. None when there is none."""
+    from medra.connectors import fill  # the one place a ${NAME} becomes its value
+
+    chosen: OAuthClient | None = settings.connector_oauth_clients.get(config.name) or (settings.connector_oauth_clients.get(config.catalog) if config.catalog else None)
+    if chosen is None:
+        return None, []
+    secret_value, used = fill(chosen.client_secret) if chosen.client_secret else (None, [])
+    return (
+        OAuthClientInformationFull(
+            client_id=chosen.client_id,
+            client_secret=secret_value,
+            redirect_uris=[redirect] if redirect else None,
+            token_endpoint_auth_method="client_secret_post" if secret_value else "none",
+            scope=" ".join(config.scopes) or None,
+        ),
+        used,
+    )
+
+
+async def revoke(settings: Settings, vault: Vault, config: Connector, own: OAuthClientInformationFull | None) -> bool:
+    """Tells the service to forget this server's tokens (RFC 7009), when it said where. Best effort: the tokens are
+    forgotten here whatever it answers. True when the service took it."""
+    record = vault.record(config.name)
+    endpoint, tokens = record.get("revocation"), record.get("tokens") or {}
+    if not endpoint or not tokens:
+        return False
+    client = own or (OAuthClientInformationFull.model_validate(raw) if (raw := vault.client(record.get("client_key"))) else None)
+    guard = Guard(origin(config.url or ""), settings.connector_allow_private)
+    ok = False
+    async with httpx2.AsyncClient(transport=guard, timeout=settings.connector_call_timeout_seconds) as http:
+        for kind in ("refresh_token", "access_token"):
+            token = tokens.get(kind)
+            if not token:
+                continue
+            data = {"token": token, "token_type_hint": kind}
+            if client is not None:
+                data["client_id"] = client.client_id
+                if client.client_secret and client.token_endpoint_auth_method == "client_secret_post":
+                    data["client_secret"] = client.client_secret
+            try:
+                response = await http.post(endpoint, data=data)
+                ok = ok or response.status_code == 200
+            except (httpx2.HTTPError, NotAllowed) as error:
+                log.warning("connector %s: revoking at the service failed: %s", config.name, type(error).__name__)
+    return ok

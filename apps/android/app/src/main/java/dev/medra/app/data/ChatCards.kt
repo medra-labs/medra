@@ -32,6 +32,15 @@ sealed interface ChatCard {
   /** A notification the agent sent to the phone ([sent]), or one held, with why ([reason]: muted, quiet, cap...). */
   @Serializable @SerialName("notification") data class Notice(val title: String, val line: String, val sent: Boolean, val reason: String? = null) : ChatCard
 
+  /**
+   * A call to a connector's tool: the service, the tool in words, what was asked ([asked], a line per argument) and what
+   * came back ([answer], [cut] when the server kept only its start), and whether it [failed]. It opens in place.
+   */
+  @Serializable @SerialName("connector") data class ConnectorCall(val connector: String, val tool: String, val asked: List<String>, val answer: String, val cut: Boolean = false, val failed: Boolean = false) : ChatCard
+
+  /** An agent suggests connecting a service from the server's catalog ([id], [title], what it unlocks by language), and why. */
+  @Serializable @SerialName("connector_offer") data class ConnectorOffer(val id: String, val title: String, val about: Map<String, String> = emptyMap(), val why: String = "") : ChatCard
+
   /** The answer went on with another model ([to]) because the chosen one ([from]) kept failing, and why ([reason]). */
   @Serializable @SerialName("model") data class ModelSwitch(val from: String, val to: String, val reason: String) : ChatCard
 }
@@ -70,6 +79,25 @@ object ChatCards {
       "notification" -> text("title")?.takeIf { it.isNotBlank() }?.let {
         val sent = (o["sent"] as? JsonPrimitive)?.booleanOrNull ?: false
         ChatCard.Notice(it, text("line").orEmpty(), sent, if (sent) null else text("reason"))
+      }
+      "connector" -> {
+        val connector = text("connector")
+        val tool = text("tool")
+        if (connector.isNullOrBlank() || tool.isNullOrBlank()) null
+        else ChatCard.ConnectorCall(
+          connector,
+          tool,
+          (o["asked"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty(),
+          text("answer").orEmpty(),
+          (o["cut"] as? JsonPrimitive)?.booleanOrNull ?: false,
+          (o["failed"] as? JsonPrimitive)?.booleanOrNull ?: false,
+        )
+      }
+      "connector_offer" -> (o["entry"] as? JsonObject)?.let { entry ->
+        val id = (entry["id"] as? JsonPrimitive)?.contentOrNull
+        val title = (entry["title"] as? JsonPrimitive)?.contentOrNull
+        val about = (entry["about"] as? JsonObject)?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.contentOrNull?.let { k to it } }?.toMap().orEmpty()
+        if (id.isNullOrBlank() || title.isNullOrBlank()) null else ChatCard.ConnectorOffer(id, title, about, text("why").orEmpty())
       }
       "model" -> {
         val from = text("from")
