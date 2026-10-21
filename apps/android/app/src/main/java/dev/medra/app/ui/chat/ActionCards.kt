@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,7 +40,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.os.ConfigurationCompat
 import dev.medra.app.R
+import dev.medra.app.contract.Tone
 import dev.medra.app.data.ChatCard
+import dev.medra.app.ui.actions.ButtonSize
+import dev.medra.app.ui.actions.ButtonVariant
+import dev.medra.app.ui.actions.MedraButton
+import dev.medra.app.ui.agents.LocalOpenConnections
+import dev.medra.app.ui.render.toneColor
 import dev.medra.app.data.Source
 import dev.medra.app.ui.apps.LocalOpenApp
 import dev.medra.app.ui.apps.MiniAppIcon
@@ -71,6 +78,82 @@ fun ChatCardView(card: ChatCard, modifier: Modifier = Modifier) {
     is ChatCard.Search -> SearchCard(card, modifier)
     is ChatCard.Notice -> NoticeCard(card, modifier)
     is ChatCard.ModelSwitch -> ModelLine(card, modifier)
+    is ChatCard.ConnectorCall -> ConnectorCallCard(card, modifier)
+    is ChatCard.ConnectorOffer -> ConnectorOfferCard(card, modifier)
+  }
+}
+
+/**
+ * A call to a connector's tool, as one line ("Google Calendar · List events") that opens in place to what the agent asked
+ * and what came back, cut where the server cut it for the card. A call that did not work says so in its line.
+ */
+@Composable
+private fun ConnectorCallCard(card: ChatCard.ConnectorCall, modifier: Modifier) {
+  val colors = MaterialTheme.colorScheme
+  val motion = LocalMotion.current
+  var open by rememberSaveable(card.connector, card.tool, card.answer) { mutableStateOf(false) }
+  val turn by animateFloatAsState(if (open) 90f else 0f, motion.tweenOrSnap(LocalContainerMotion.current.disclosureOpenMillis, 0, EaseEmphasized), label = "chevron")
+  val line = if (card.failed) stringResource(R.string.connector_card_failed) else card.answer.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
+  Column(modifier.fillMaxWidth().clip(cardShape).background(colors.surfaceVariant.copy(alpha = 0.6f), cardShape)) {
+    Row(
+      Modifier.fillMaxWidth().heightIn(min = 64.dp).pressTone(cardShape, role = Role.Button) { open = !open }.padding(horizontal = 12.dp, vertical = 10.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      IconTile("plug")
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        FadingText(stringResource(R.string.connector_card_line, card.connector, card.tool), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = colors.onSurface)
+        if (line.isNotBlank()) FadingText(line, style = MaterialTheme.typography.bodyMedium, color = if (card.failed) toneColor(Tone.Danger) else colors.onSurfaceVariant)
+      }
+      lucide("chevron-right")?.let { Icon(it, null, Modifier.size(18.dp).rotate(turn), tint = colors.outline) }
+    }
+    Disclosure(open) {
+      Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (card.asked.isNotEmpty()) {
+          Text(stringResource(R.string.connector_card_asked), style = MaterialTheme.typography.labelSmall, color = colors.outline)
+          Text(card.asked.joinToString("\n"), style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
+        }
+        Text(stringResource(R.string.connector_card_answer), style = MaterialTheme.typography.labelSmall, color = colors.outline)
+        Text(
+          card.answer.ifBlank { "—" },
+          Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(12.dp)).padding(10.dp),
+          style = MaterialTheme.typography.bodySmall,
+          color = colors.onSurface,
+        )
+        if (card.cut) Text(stringResource(R.string.connector_card_cut), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+      }
+    }
+  }
+}
+
+/**
+ * An agent suggests a connection (docs/DESIGN.md, an offer can be a connection): what it is, why it would help here and
+ * what it unlocks, with "Añadir", which opens Connections at that service, and "Ahora no". It connects nothing by itself.
+ */
+@Composable
+private fun ConnectorOfferCard(card: ChatCard.ConnectorOffer, modifier: Modifier) {
+  val colors = MaterialTheme.colorScheme
+  val open = LocalOpenConnections.current
+  val language = (ConfigurationCompat.getLocales(LocalConfiguration.current)[0] ?: Locale.getDefault()).language
+  var dismissed by rememberSaveable(card.id) { mutableStateOf(false) }
+  if (dismissed) return
+  val about = card.about[language] ?: card.about["en"] ?: card.about.values.firstOrNull().orEmpty()
+  Column(modifier.fillMaxWidth().clip(cardShape).background(colors.surfaceVariant, cardShape).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+      IconTile("plug")
+      Text(card.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+    }
+    if (card.why.isNotBlank()) Text(card.why, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    if (about.isNotBlank()) {
+      Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(stringResource(R.string.offer_unlocks_title), style = MaterialTheme.typography.labelSmall, color = colors.outline)
+        Text(about, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
+      }
+    }
+    Row(Modifier.offset(x = (-8).dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+      MedraButton({ open(card.id) }, label = stringResource(R.string.connector_offer_add), icon = "plus", variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
+      MedraButton({ dismissed = true }, label = stringResource(R.string.not_now), icon = "x", variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
+    }
   }
 }
 

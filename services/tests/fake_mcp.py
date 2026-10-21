@@ -24,7 +24,9 @@ if OAUTH:
     from fake_auth import FakeAuth
 
     PORT = int(sys.argv[2])
-    BASE = f"http://127.0.0.1:{PORT}"
+    # FAKE_MCP_HOST lets a phone on the network reach it, for a check by hand; the tests keep it on loopback.
+    HOST = os.environ.get("FAKE_MCP_HOST", "127.0.0.1")
+    BASE = f"http://{HOST}:{PORT}"
     FLAGS = sys.argv[3:]
     auth = FakeAuth(
         BASE,
@@ -75,7 +77,7 @@ def token_length() -> str:
 
 if __name__ == "__main__":
     if OAUTH:
-        server.run("streamable-http", host="127.0.0.1", port=PORT)
+        server.run("streamable-http", host=HOST, port=PORT)
     elif sys.argv[1:2] == ["http"]:
         server.run("streamable-http", host="127.0.0.1", port=int(sys.argv[2]))
     else:
