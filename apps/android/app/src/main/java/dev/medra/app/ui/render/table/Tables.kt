@@ -130,10 +130,7 @@ fun PieceTable(p: Piece.Table) {
         }
       } else {
         // A column of bars takes about half the width, so its lines have room to differ.
-        val bars = kinds.count { it == ColumnKind.Bar }
-        val natural = sizes.mapIndexed { j, (n, _) -> if (kinds[j] == ColumnKind.Bar) maxOf(n, available * look.barColumnShare / bars) else n }
-        val least = sizes.mapIndexed { j, (_, l) -> if (kinds[j] == ColumnKind.Bar) natural[j] else l }
-        val widths = columnWidths(natural, least, available).map { with(density) { it.toDp() } }
+        val widths = widenBars(columnWidths(sizes.map { it.first }, sizes.map { it.second }, available), sizes.map { it.second }, kinds, available * look.barColumnShare).map { with(density) { it.toDp() } }
         Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(look.trayRadius)).padding(look.trayPadding)) {
           Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp)) {
             p.columns.forEachIndexed { j, c ->

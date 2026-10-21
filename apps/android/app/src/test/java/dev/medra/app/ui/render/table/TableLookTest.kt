@@ -45,4 +45,15 @@ class TableLookTest {
     assertEquals(listOf(100f, 200f), columnWidths(listOf(200f, 400f), listOf(200f, 400f), 300f))
     assertEquals(300f, columnWidths(listOf(120f, 160f, 200f), listOf(60f, 50f, 70f), 300f).sum(), 1e-3f)
   }
+
+  @Test
+  fun barsTakeRoomOnlyFromWhatOthersCanSpare() {
+    val kinds = listOf(ColumnKind.Text, ColumnKind.Bar, ColumnKind.Less)
+    // Room to spare above the others' least: the bar grows to its share, the total stays.
+    assertEquals(listOf(80f, 150f, 70f), widenBars(listOf(100f, 100f, 100f), listOf(80f, 60f, 70f), kinds, 150f))
+    // Not enough: it takes what there is and nobody goes below their least.
+    assertEquals(listOf(90f, 120f, 90f), widenBars(listOf(100f, 100f, 100f), listOf(90f, 60f, 90f), kinds, 150f))
+    // Already wide enough, or no bars: unchanged.
+    assertEquals(listOf(100f, 200f, 100f), widenBars(listOf(100f, 200f, 100f), listOf(80f, 60f, 70f), kinds, 150f))
+  }
 }

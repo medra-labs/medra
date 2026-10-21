@@ -59,6 +59,23 @@ fun showsCards(cards: Boolean?, kinds: List<ColumnKind>, natural: List<Float>, a
   cards ?: (kinds.count { it == ColumnKind.Text } >= fromTextColumns && natural.sum() > available)
 
 /**
+ * Columns of bars widened toward [barRoom] together, so their lines have room to differ. The room comes from what the
+ * other columns have above their [least], never below it: a header still fits on one line and a word is not cut.
+ */
+fun widenBars(widths: List<Float>, least: List<Float>, kinds: List<ColumnKind>, barRoom: Float): List<Float> {
+  val bars = kinds.indices.filter { kinds[it] == ColumnKind.Bar }
+  if (bars.isEmpty()) return widths
+  val want = (barRoom - bars.sumOf { widths[it].toDouble() }.toFloat()).coerceAtLeast(0f)
+  val spare = kinds.indices.filter { it !in bars }.associateWith { (widths[it] - least[it]).coerceAtLeast(0f) }
+  val total = spare.values.sum()
+  val take = minOf(want, total)
+  if (take <= 0f) return widths
+  return widths.indices.map { j ->
+    if (j in bars) widths[j] + take / bars.size else widths[j] - take * (spare[j] ?: 0f) / total
+  }
+}
+
+/**
  * The width of each column. When every column fits on one line, each gets its own width and the room left is shared in
  * proportion. When they do not, each gives up room in proportion to what it can give, down to its [least] (a text column
  * wraps down to its longest word, a figure does not wrap). If even that is too wide, all shrink alike.

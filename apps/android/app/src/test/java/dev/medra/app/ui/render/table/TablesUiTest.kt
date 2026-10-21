@@ -119,7 +119,9 @@ class TablesUiTest {
   fun aColumnOfBarsTakesAboutHalfTheWidth() {
     show(Piece.Table(columns = listOf("Categoría", "Gastado", "Del presupuesto"), rows = spending, kinds = listOf(ColumnKind.Text, ColumnKind.Bar, ColumnKind.Less)))
     val bar = rule.onNodeWithText("Gastado").getUnclippedBoundsInRoot()
-    assertTrue("the bar column is ${bar.width}", bar.width >= 145.dp) // About half of 360, after the other columns keep their least.
+    assertTrue("the bar column is ${bar.width}", bar.width >= 135.dp) // Toward half of 360, as far as the other columns can spare without cutting a word.
+    // The room comes from what the others can spare: no name is cut onto two lines.
+    assertEquals(rule.onNodeWithText("Comida").getUnclippedBoundsInRoot().height, rule.onNodeWithText("Transporte").getUnclippedBoundsInRoot().height)
   }
 
   @Test
