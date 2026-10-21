@@ -16,6 +16,7 @@ import glob
 import html
 import json
 import os
+import re
 import shutil
 import tempfile
 from dataclasses import dataclass, field
@@ -260,7 +261,7 @@ def shell(fragment: str, context: dict[str, Any], theme: str, tools: list[str], 
         "lang": html.escape(str(context.get("lang") or "en")),
         "hosts": (" " + allowed) if allowed else "",
         "connect": allowed or "'none'",
-        "css": (SANDBOX / "medra.css").read_text(),
+        "css": (SANDBOX / "medra.css").read_text() + hue_css(context.get("color"), theme),
         "bridge": head + host + "\n" + (SANDBOX / "bridge.js").read_text(),
         "fragment": fragment,
     }
@@ -268,6 +269,14 @@ def shell(fragment: str, context: dict[str, Any], theme: str, tools: list[str], 
     for key, value in values.items():
         out = out.replace("{{" + key + "}}", value)
     return out
+
+
+def hue_css(color: Any, theme: str) -> str:
+    """The app's own colour as a part's `--data`, after Medra's stylesheet, as the phone puts it (SandboxDocument.hueCss)."""
+    tone = color.get("dark" if theme == "dark" else "light") if isinstance(color, dict) else None
+    if not isinstance(tone, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", tone):
+        return ""
+    return f'\n:root, :root[data-theme="dark"] {{ --data: {tone}; }}'
 
 
 def page(body: str, theme: str, title: str, context: dict[str, Any], wait: int) -> str:

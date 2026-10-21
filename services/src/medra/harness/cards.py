@@ -40,7 +40,7 @@ def note_card(_: dict[str, Any], facts: Facts) -> Card | None:
 
 
 def app_data_card(args: dict[str, Any], facts: Facts) -> Card | None:
-    """A reminder set or moved is its own card; an entry logged or a param changed is the app's card; a read is nothing."""
+    """A reminder set or moved is its own card; an entry logged or a setting changed is the app's card; a read is nothing."""
     action = args.get("action", "read")
     app = facts.get("app")
     if not isinstance(app, dict) or not app.get("id"):
@@ -50,7 +50,7 @@ def app_data_card(args: dict[str, Any], facts: Facts) -> Card | None:
         return {"type": "card", "kind": "reminder", "app": app, "on": bool(reminder.get("on")), "times": list(reminder.get("times") or []), "days": list(reminder.get("days") or []), "reminder": reminder}
     if action in ("add", "undo"):
         return {"type": "app", "action": "logged", **app}
-    if action == "params":
+    if action in ("set", "params"):
         return {"type": "app", "action": "changed", **app}
     return None
 

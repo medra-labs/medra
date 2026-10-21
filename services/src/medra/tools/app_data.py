@@ -15,19 +15,22 @@ from typing import Any
 from medra.apps.access import AccessBook
 from medra.apps.book import AppBook, Instance
 from medra.apps.reach import AppAction, access_of, app_permission, raised
+from medra.apps.settle import OWN, NeedsBuild, settle
 from medra.apps.template import AppError
 from medra.harness.manifest import AppCaller, Effect, Permission
 from medra.tools.registry import Always, Said, Told, ToolEntry, define, in_language, plain
 
-ACTIONS = ["read", "add", "undo", "params", "reminder"]
+ACTIONS = ["read", "add", "undo", "set", "params", "reminder"]
 NAME = "app_data"
 
 TITLE = {"en": "Using an app's data", "es": "Usando los datos de una app"}
 DESCRIPTION = (
     "Read or change the data of {which}. action read gives its figures, params, fields and latest entries; add logs an entry with "
     "the fields its entries take (water {{\"value\": 250}}, a mood {{\"mood\": \"Bien\", \"activities\": [\"Deporte\"]}}, a set {{\"exercise\": \"Sentadilla\", \"weight\": 60, \"reps\": 8}}, "
-    "a run {{\"value\": 5, \"date\": \"2026-10-19\"}}); undo takes the latest out; params changes some params; reminder turns its reminder on or off or moves it "
-    "({{\"on\": true, \"at\": \"08:00\"}} or every, start, end)."
+    "a run {{\"value\": 5, \"date\": \"2026-10-19\"}}); undo takes the latest out; reminder turns its reminder on or off or moves it "
+    "({{\"on\": true, \"at\": \"08:00\"}} or every, start, end). set changes its settings at once: any of its params, name, icon ({icons}), "
+    "widget (true or false) and color ({colors}), such as {{\"goal\": 2500, \"color\": \"green\"}}. For a setting use set, which takes a second; "
+    "change_app is only for building something it does not have (a section, a chart, a way to use it)."
 )
 
 
@@ -37,6 +40,9 @@ def figures(app: dict[str, Any], entries: int) -> str:
     keep = {
         "id": app["id"],
         "name": app["name"],
+        "icon": app.get("icon"),
+        "color": (app.get("color") or {}).get("name"),
+        "widget": app.get("widget"),
         "params": app.get("params"),
         "fields": app.get("fields"),
         "summary": data.get("summary"),
@@ -53,6 +59,21 @@ def runner(book: AppBook):
         """The app's figures for the model, and for the conversation's card the app and its reminder as they are now."""
         return Told(figures(now, book.settings.app_data_entries_told), facts={"app": book.row(app_id), "reminder": now.get("reminder")})
 
+    def set_told(app_id: str, now: dict[str, Any], given: dict[str, Any]) -> Told:
+        """A setting changed: what the person sees now, read back from the app, then its figures."""
+        seen = []
+        for key in given:
+            if key == "color":
+                seen.append(f"its colour is {now['color']['name']}")
+            elif key == "widget":
+                seen.append("its widget is on: they add it to their home screen from the app's menu (Add widget to home)" if now.get("widget") else "its widget is off")
+            elif key in ("name", "icon"):
+                seen.append(f"its {key} is {now[key]}")
+            else:
+                seen.append(f"{key} is {now['params'].get(key)}")
+        said = f"Changed {now['name']}, and the app shows it now: {'; '.join(seen)}. Its data stays. The person sees the app's card under your answer; say it in a short sentence. "
+        return Told(said + figures(now, book.settings.app_data_entries_told), facts={"app": book.row(app_id), "reminder": now.get("reminder")})
+
     async def run(args: dict[str, Any]) -> str:
         action = args.get("action", "read")
         try:
@@ -66,11 +87,15 @@ def runner(book: AppBook):
                 return told(app, book.append(app, values))
             if action == "undo":
                 return told(app, book.append(app, {"undo": True}))
-            if action == "params":
-                given = args.get("params")
+            if action in ("set", "params"):
+                given = args.get(action)
                 if not isinstance(given, dict) or not given:
-                    return "params must name at least one param to change. Nothing was changed."
-                return told(app, book.update(app, given, strict=True))
+                    return f"{action} must name at least one setting to change. Nothing was changed."
+                try:
+                    now = settle(book, app, given)
+                except NeedsBuild as error:
+                    return f"That is not a setting of {book.instance(app).name}: {error}. Nothing was changed. Call change_app with the person's words to have it built."
+                return set_told(app, now, given)
             if action == "reminder":
                 return told(app, book.set_reminder(app, args.get("reminder") or {}))
         except AppError as error:
@@ -121,14 +146,25 @@ def describe_for(book: AppBook, settings: Any):
             values = args.get("values") or {}
             day = values.get("date")
             return Said("app_data.add", {"what": entry_words(book, app, values), "app": name}, [words("app_data.on", language, date=day)] if day else [])
-        if action == "params" and app is not None:
-            given = args.get("params") or {}
-            try:
-                template = book.template(app.template)
-                lines = [f"{template.param_label(k, app.lang)}: {plain(v)}" for k, v in given.items()]
-            except Exception:
-                lines = [plain(v) for v in given.values()]
-            return Said("app_data.params", {"app": name}, lines)
+        if action in ("set", "params") and app is not None:
+            given = args.get(action) or {}
+            labels = settings.app_setting_labels
+            lines = []
+            for k, v in given.items():
+                if k in OWN:
+                    shown = in_language(labels.get("on" if v else "off") or {}, language) if k == "widget" else plain(v)
+                    if k == "color":
+                        try:
+                            shown = in_language(settings.app_colors[book.color_named(v)].names, language) or shown
+                        except Exception:
+                            pass
+                    lines.append(f"{in_language(labels.get(k) or {}, language) or k}: {shown}")
+                    continue
+                try:
+                    lines.append(f"{book.template(app.template).param_label(k, app.lang)}: {plain(v)}")
+                except Exception:
+                    lines.append(f"{k}: {plain(v)}")
+            return Said(f"app_data.{action}", {"app": name}, lines)
         if action == "reminder":
             given = args.get("reminder") or {}
             if given.get("on") is False:
@@ -155,6 +191,7 @@ def action_of(args: dict[str, Any]) -> AppAction:
 SCHEMA = {
     "action": {"type": "string", "enum": ACTIONS},
     "values": {"type": "object"},
+    "set": {"type": "object", "description": "The settings that change, by name: its params, name, icon, widget, color."},
     "params": {"type": "object"},
     "reminder": {"type": "object"},
 }
@@ -203,7 +240,7 @@ def app_data_tools(book: AppBook) -> list[ToolEntry]:
         define(
             NAME,
             TITLE,
-            DESCRIPTION.format(which="one of the person's apps"),
+            DESCRIPTION.format(which="one of the person's apps", icons=", ".join(book.settings.app_icons), colors=", ".join(book.settings.app_colors)),
             {"app": {"type": "string", "maxLength": 80, "description": "The app's name or id."}, **SCHEMA},
             Effect.WRITE,
             runner(book),
