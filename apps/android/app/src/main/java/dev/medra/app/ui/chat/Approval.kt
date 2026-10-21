@@ -80,9 +80,11 @@ fun Proposal(ask: AssistantEvent.Ask?, answered: Answered?, working: Boolean, on
   val pad by animateDpAsState(if (deciding) 16.dp else 0.dp, tween(look.widthMillis, easing = ElasticEase.Emphasized), label = "proposal pad")
   Column(modifier.fillMaxWidth().background(fill, RoundedCornerShape(22.dp)).padding(horizontal = pad, vertical = pad * 0.75f)) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-      // What is being allowed shimmers while it runs; the label turns into the next as it goes.
+      // What is being allowed shimmers while it runs; the label turns into the next as it goes. The title wraps and the
+      // answer beside it ("Siempre") keeps its width, so a long title never squeezes the answer into a column of letters.
       StatusText(
         title,
+        modifier = Modifier.weight(1f, fill = false),
         working = answered?.allowed == true && working,
         style = if (deciding) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
         color = if (deciding) colors.onSurface else colors.onSurfaceVariant,

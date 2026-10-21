@@ -101,9 +101,14 @@ private fun ConnectorCallCard(card: ChatCard.ConnectorCall, modifier: Modifier) 
       horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       IconTile("plug")
+      // The tool is the title and the service leads the line, so neither is cut on a narrow phone.
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        FadingText(stringResource(R.string.connector_card_line, card.connector, card.tool), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = colors.onSurface)
-        if (line.isNotBlank()) FadingText(line, style = MaterialTheme.typography.bodyMedium, color = if (card.failed) toneColor(Tone.Danger) else colors.onSurfaceVariant)
+        FadingText(card.tool, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = colors.onSurface)
+        Text(
+          if (line.isBlank()) card.connector else stringResource(R.string.connector_card_line, card.connector, line),
+          style = MaterialTheme.typography.bodyMedium,
+          color = if (card.failed) toneColor(Tone.Danger) else colors.onSurfaceVariant,
+        )
       }
       lucide("chevron-right")?.let { Icon(it, null, Modifier.size(18.dp).rotate(turn), tint = colors.outline) }
     }

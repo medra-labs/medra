@@ -76,9 +76,7 @@ import dev.medra.app.data.SignInAnswer
 import dev.medra.app.ui.actions.ActionButton
 import dev.medra.app.ui.actions.ActionVariant
 import dev.medra.app.ui.actions.ConfirmButton
-import dev.medra.app.ui.actions.ConfirmTone
 import dev.medra.app.ui.actions.ConfirmVariant
-import dev.medra.app.ui.actions.Glyph
 import dev.medra.app.ui.actions.MedraSwitch
 import dev.medra.app.ui.components.FadingText
 import dev.medra.app.ui.feedback.AnimatedList
@@ -408,8 +406,9 @@ private fun AddPanel(
     Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(colors.surfaceVariant).padding(14.dp).testTag("connections-add-panel"),
     verticalArrangement = Arrangement.spacedBy(6.dp),
   ) {
-    Text(stringResource(R.string.connections_add_title), style = MaterialTheme.typography.titleMedium)
-    Text(stringResource(R.string.connections_add_hint), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    // In line with the rows below, which carry 4 dp of their own for their press tone.
+    Text(stringResource(R.string.connections_add_title), Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.connections_add_hint), Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
     catalog.forEach { entry ->
       AddRow(entry.title, if (entry.added) stringResource(R.string.connections_add_already) else entry.aboutIn(language), open == entry.id, "add-${entry.id}", dim = entry.added) { onOpen(entry.id) }
       Disclosure(open == entry.id && !entry.added) { CatalogDetail(entry, language, onAdd) }
@@ -454,14 +453,13 @@ private fun CatalogDetail(entry: CatalogEntry, language: String, onAdd: suspend 
         Modifier.fillMaxWidth().background(colors.surfaceContainer, RoundedCornerShape(12.dp)).padding(12.dp).testTag("add-command-${entry.id}"),
         style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
       )
-      ConfirmButton(
-        label = stringResource(R.string.connections_add_do),
-        confirmLabel = stringResource(R.string.connections_add_run),
-        cancelLabel = stringResource(R.string.connector_cancel),
-        tone = ConfirmTone.Warning,
-        variant = ConfirmVariant.Surface,
-        rest = colors.surfaceContainer,
-        glyph = { _, color, m -> Glyph("terminal", color, m) },
+      // The yes says what it does, right under the command it runs.
+      ActionButton(
+        label = stringResource(R.string.connections_add_run),
+        workingLabel = stringResource(R.string.connections_adding),
+        doneLabel = stringResource(R.string.connections_added),
+        errorLabel = stringResource(R.string.connections_add_failed),
+        icon = "terminal",
         modifier = Modifier.testTag("add-run-${entry.id}"),
         action = { onAdd(entry.id, null, null, entry.command) },
       )
