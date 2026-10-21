@@ -127,6 +127,47 @@ def default_app_words() -> dict[str, AppWords]:
     }
 
 
+HEX = r"^#[0-9a-fA-F]{6}$"
+
+
+def hue_of(hex_color: str) -> float:
+    """The hue of a colour written #rrggbb, in degrees."""
+    import colorsys
+
+    r, g, b = (int(hex_color[i : i + 2], 16) / 255 for i in (1, 3, 5))
+    return colorsys.rgb_to_hls(r, g, b)[0] * 360
+
+
+class AppColor(Strict):
+    """One colour an app may take as its own hue (`--data` in its free-form parts): light and dark, and its name by language."""
+
+    light: str = Field(pattern=HEX)
+    dark: str = Field(pattern=HEX)
+    names: dict[str, str] = Field(default_factory=dict, description="What the person calls it, by language; English is the fallback.")
+
+    @model_validator(mode="after")
+    def never_violet(self) -> "AppColor":
+        # docs/DESIGN.md, Color: violet means an agent is here, so no app takes it as its own.
+        for tone in (self.light, self.dark):
+            if 250 <= hue_of(tone) <= 315:
+                raise ValueError(f"{tone} is a violet: violet is only where an agent is (docs/DESIGN.md)")
+        return self
+
+
+def default_app_colors() -> dict[str, AppColor]:
+    """Medra's calm palette for an app's hue. Blue is the data hue every app had before it could change."""
+    return {
+        "blue": AppColor(light="#4a9bd1", dark="#6db3e3", names={"en": "blue", "es": "azul"}),
+        "teal": AppColor(light="#3f9e98", dark="#5fbdb6", names={"en": "teal", "es": "turquesa"}),
+        "green": AppColor(light="#5a9f6e", dark="#7dbf90", names={"en": "green", "es": "verde"}),
+        "gold": AppColor(light="#c9a043", dark="#e0b85c", names={"en": "gold", "es": "dorado"}),
+        "orange": AppColor(light="#d98a52", dark="#eba274", names={"en": "orange", "es": "naranja"}),
+        "coral": AppColor(light="#d06e62", dark="#e48c80", names={"en": "coral", "es": "coral"}),
+        "rose": AppColor(light="#c27391", dark="#dc93ad", names={"en": "pink", "es": "rosa"}),
+        "slate": AppColor(light="#6f7c8a", dark="#9aa6b2", names={"en": "grey", "es": "gris"}),
+    }
+
+
 class MemoryGroup(Strict):
     """A group of notes in what Medra knows about the person: an id agents write, its title by language and an icon."""
 
@@ -641,6 +682,7 @@ class Settings(Strict):
             "app_data.add": {"en": "log {what} in {app}", "es": "apuntar {what} en {app}"},
             "app_data.undo": {"en": "undo the last entry in {app}", "es": "deshacer lo último de {app}"},
             "app_data.params": {"en": "change {app}", "es": "cambiar {app}"},
+            "app_data.set": {"en": "change {app}", "es": "cambiar {app}"},
             "app_data.reminder": {"en": "set {app}'s reminder", "es": "poner el recordatorio de {app}"},
             "app_data.reminder_off": {"en": "turn off {app}'s reminder", "es": "apagar el recordatorio de {app}"},
             "app_data.at": {"en": "at {at}", "es": "a las {at}"},
@@ -800,14 +842,38 @@ class Settings(Strict):
     )
     app_context_can: dict[str, str] = Field(
         default_factory=lambda: {
-            "data": "Read it and log in it with app_data.",
-            "read": "Read it with app_data; logging or changing its data asks the person first.",
-            "change": "Change how it looks or works with change_app.",
+            "data": "Read it, log in it and change its settings (its params, name, icon, colour, widget) at once with app_data.",
+            "read": "Read it with app_data; logging or changing its settings asks the person first.",
+            "change": "Build something new into it (a section, a chart, a way to use it) with change_app.",
             "none": "You have no access to this app yet: reading or logging in it with app_data asks the person first.",
         },
         description="The pieces of {can} in app_context: data when the agent reads and changes the app's data with app_data, read when it only reads it, change when it has change_app, none when it has no access to the app.",
     )
     app_data_entries_told: int = Field(default=20, ge=0, description="How many of an app's latest entries the app-data tool tells the model with its figures.")
+    app_colors: dict[str, AppColor] = Field(
+        default_factory=default_app_colors,
+        description="The colours an app may take as its own hue, by the name a call gives (apps/settle.py). Its free-form parts read it as `--data`. Never a violet.",
+    )
+    app_color_default: str = Field(default="blue", description="The colour of an app that has not been given one; one of app_colors.")
+    app_icons: list[str] = Field(
+        default_factory=lambda: [
+            "droplet", "glass-water", "moon", "sun", "wind", "smile", "dumbbell", "flame", "footprints", "clock", "check",
+            "bell-ring", "repeat", "notebook-text", "calendar-clock", "map-pin", "umbrella", "cloud-rain", "sparkles", "zap",
+            "plane", "graduation-cap", "layout-grid", "image", "compass", "watch", "monitor", "smartphone", "users", "hand-fist",
+        ],
+        description="The icons an app may be given by name (Lucide names the phone draws).",
+    )
+    app_setting_labels: dict[str, dict[str, str]] = Field(
+        default_factory=lambda: {
+            "name": {"en": "Name", "es": "Nombre"},
+            "icon": {"en": "Icon", "es": "Icono"},
+            "widget": {"en": "Widget", "es": "Widget"},
+            "color": {"en": "Colour", "es": "Color"},
+            "on": {"en": "on", "es": "sí"},
+            "off": {"en": "off", "es": "no"},
+        },
+        description="How the question card and the tool's answer name an app's own settings (name, icon, widget, color), by language.",
+    )
     app_default_language: str = Field(default="en", description="The language of an app's fixed words when none is asked for and the template has it. Falls back to English.")
     app_words: dict[str, AppWords] = Field(default_factory=default_app_words, description="The words apps share, by language (figures, dates, the question card). English is the fallback.")
     max_apps: int = Field(default=50, ge=0, description="The most apps the person may have at once. 0 means no limit.")
@@ -967,6 +1033,12 @@ class Settings(Strict):
     conversations_list_max: int = Field(default=200, ge=1, description="How many conversations GET /conversations returns at most, the latest first.")
     app_release_notes_dir: Path = Field(default=ROOT / "data" / "app" / "notes", description="The pictures the release notes name (`whats_new.images`), served at GET /app/notes/<name>.")
     app_release_notes_items: int = Field(default=8, ge=1, description="At most this many items of the release notes are offered.")
+
+    @model_validator(mode="after")
+    def known_color(self) -> "Settings":
+        if self.app_color_default not in self.app_colors:
+            raise ValueError(f"app_color_default {self.app_color_default!r} is not one of app_colors")
+        return self
 
 
 def load_settings(path: Path | None = None) -> Settings:

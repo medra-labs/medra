@@ -57,6 +57,19 @@ class SandboxTest {
   }
 
   @Test
+  fun theAppsColourIsThePartsDataHueAfterMedrasStylesheet() {
+    val hue = AppHue.of(Json.parseToJsonElement("""{"name": "green", "light": "#5a9f6e", "dark": "#7dbf90"}""").jsonObject)
+    val light = SandboxDocument.wrap(shell, "/*css*/", "", "x", dark = false, reduced = false, lang = "es", granted = emptyList(), hue = hue)
+    val dark = SandboxDocument.wrap(shell, "/*css*/", "", "x", dark = true, reduced = false, lang = "es", granted = emptyList(), hue = hue)
+    assertTrue(light.indexOf("/*css*/") < light.indexOf("--data: #5a9f6e;"))
+    assertTrue(dark.contains("--data: #7dbf90;") && !dark.contains("#5a9f6e"))
+    // Anything but a plain #rrggbb is left out, so a colour can never carry CSS of its own.
+    assertEquals("", SandboxDocument.hueCss(AppHue("red; } body { display: none", "#000000"), dark = false))
+    assertEquals("", SandboxDocument.hueCss(null, dark = true))
+    assertNull(AppHue.of(JsonObject(mapOf("light" to JsonPrimitive("#ffffff")))))
+  }
+
+  @Test
   fun theHostsOfAPartAreItsNetworkTools() {
     assertEquals(listOf("api.open-meteo.com"), SandboxDocument.hostsOf(listOf("app_data", "network:API.open-meteo.com", "network:api.open-meteo.com")))
   }

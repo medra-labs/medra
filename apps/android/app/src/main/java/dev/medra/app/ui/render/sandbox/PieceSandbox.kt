@@ -138,7 +138,9 @@ fun PieceSandbox(p: Piece.Sandbox, fill: Boolean = false) {
   val allowedNow = rememberUpdatedState(granted)
   val finder = LocalPictureFinder.current
   val (shell, css, bridge) = remember { SandboxAssets.get(context) }
-  val document = remember(p.html, granted) { SandboxDocument.wrap(shell, css, bridge, p.html, dark, reduced, Locale.getDefault().toLanguageTag(), granted) }
+  // The app's own colour is the part's `--data`; a new one makes the page again.
+  val hue = AppHue.of(host.context()["color"] as? JsonObject)
+  val document = remember(p.html, granted, hue) { SandboxDocument.wrap(shell, css, bridge, p.html, dark, reduced, Locale.getDefault().toLanguageTag(), granted, hue) }
   val webView = remember(p.html) {
     sandboxWebView(context, allowed = { allowedNow.value }) { raw, view ->
       val call = BridgeProtocol.read(raw, look.maxMessageChars) ?: return@sandboxWebView

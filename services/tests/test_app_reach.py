@@ -292,7 +292,7 @@ def test_the_context_says_the_app_its_figures_and_what_the_agent_can_do_there(tm
     b.append("agua", {"value": 250})
     full = agent(AppAccess(others=CHANGE))
     told = app_context(full, b, "agua")
-    assert "Agua" in told and "id agua" in told and '"summary"' in told and "log in it with app_data" in told and "change_app" in told
+    assert "Agua" in told and "id agua" in told and '"summary"' in told and "change its settings" in told and "at once with app_data" in told and "change_app" in told
     assert "app_data" not in app_context(agent(AppAccess(others=CHANGE), tools=["change_app"]), b, "agua")
     reading = app_context(agent(AppAccess(others=READ)), b, "agua")
     assert '"summary"' in reading and "asks the person first" in reading

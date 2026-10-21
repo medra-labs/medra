@@ -335,7 +335,9 @@ def delegate_tools(settings: Settings, book: AppBook, provider_of: ProviderOf, r
         define(
             "change_app",
             {"en": "Changing an app", "es": "Cambiando una app"},
-            "Change one of the person's apps: its screen, its look, its params or its widget. Call it straight away with their request. "
+            "Build something new into one of the person's apps: a section, a chart, a way to use it, a look its settings cannot give. "
+            "A setting (a param such as the goal or the reminder, its name, icon, colour or widget) is not built: app_data set changes it in a second. "
+            "Call it straight away with their request. "
             "The planner rarely asks about a small change; one that turns the app into something else is planned like a new app. "
             "The builder works on a copy and saves it once it is checked. It returns the changed app or why it could not.",
             {"app": {"type": "string", "maxLength": 80, "description": "The app's name or id."}, "request": request},

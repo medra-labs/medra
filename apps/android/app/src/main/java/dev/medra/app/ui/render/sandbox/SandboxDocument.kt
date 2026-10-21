@@ -1,6 +1,9 @@
 package dev.medra.app.ui.render.sandbox
 
 import java.net.URI
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /**
  * How a free-form part becomes a page the WebView loads, and which requests it may make (docs/SANDBOX.md). Pure, so the
@@ -23,7 +26,7 @@ object SandboxDocument {
    * The Content-Security-Policy lists exactly the [granted] hosts for connections and images, so a host the person did not
    * allow is blocked by the page itself as well as by [allows].
    */
-  fun wrap(shell: String, css: String, bridge: String, fragment: String, dark: Boolean, reduced: Boolean, lang: String, granted: List<String>): String {
+  fun wrap(shell: String, css: String, bridge: String, fragment: String, dark: Boolean, reduced: Boolean, lang: String, granted: List<String>, hue: AppHue? = null): String {
     val hosts = granted.filter(::isHost).joinToString("") { " https://$it" }
     val connect = if (hosts.isEmpty()) "'none'" else hosts.trim()
     return shell
@@ -32,9 +35,20 @@ object SandboxDocument {
       .replace("{{lang}}", lang.filter { it.isLetterOrDigit() || it == '-' }.take(16))
       .replace("{{hosts}}", hosts)
       .replace("{{connect}}", connect)
-      .replace("{{css}}", css)
+      .replace("{{css}}", css + hueCss(hue, dark))
       .replace("{{bridge}}", bridge)
       .replace("{{fragment}}", fragment)
+  }
+
+  private val HEX = Regex("^#[0-9a-fA-F]{6}$")
+
+  /**
+   * The app's own colour as the part's `--data`, after Medra's stylesheet so it wins (docs/DESIGN.md, Color). Only a
+   * plain #rrggbb is taken; anything else leaves the stylesheet's hue.
+   */
+  fun hueCss(hue: AppHue?, dark: Boolean): String {
+    val tone = (if (dark) hue?.dark else hue?.light)?.takeIf { HEX.matches(it) } ?: return ""
+    return "\n:root, :root[data-theme=\"dark\"] { --data: $tone; }"
   }
 
   private val HOST = Regex("^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$")
@@ -58,4 +72,15 @@ object SandboxDocument {
 
   /** Navigation is never allowed: a part stays the page it is. */
   fun allowsNavigation(@Suppress("UNUSED_PARAMETER") url: String): Boolean = false
+}
+
+/** An app's own hue, light and dark, as `GET /apps/{id}` sends it in `color` (services/src/medra/apps/settle.py). */
+data class AppHue(val light: String, val dark: String) {
+  companion object {
+    fun of(o: JsonObject?): AppHue? {
+      o ?: return null
+      fun t(k: String) = (o[k] as? JsonPrimitive)?.contentOrNull
+      return AppHue(t("light") ?: return null, t("dark") ?: return null)
+    }
+  }
 }

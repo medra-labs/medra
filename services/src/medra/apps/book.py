@@ -59,6 +59,8 @@ class Instance(BaseModel):
     screen: str | None = None  # a screen the agent wrote for this app instead of the template's, with the same placeholders
     widget_screen: str | None = None  # likewise for its widget
     tools: list[str] = Field(default_factory=list)  # the tools its parts declare beyond its own data
+    own_name: str = ""  # a name the person gave it; empty, its name comes from its template's title and its params
+    color: str = ""  # its own hue, one of app_colors by name; empty, app_color_default
     grants: list[Grant] = Field(default_factory=list)  # the person's answers, per tool
 
     @model_validator(mode="before")
@@ -192,6 +194,7 @@ class AppBook:
             "description": template.description if template else "",
             "state": app.state,
             "widget": app.widget,
+            "color": self.color_of(app),
             "note": app.note,
             "store": app.store,
             "created": app.created.isoformat(),
@@ -445,16 +448,65 @@ class AppBook:
     def update(self, app_id: str, params: dict[str, Any] | None, strict: bool = False) -> dict[str, Any]:
         """Changes some params of an app (a goal, a unit), checked as when it is made. What is not named stays.
 
-        The app keeps its id and its note, so its data stays; a new subject gives it a new name."""
-        app = self._instance(app_id)
-        template = self.template(app.template)
+        The app keeps its id and its note, so its data stays; a new subject gives it a new name, unless the person named it."""
         if not params:
             raise AppError("name at least one param to change")
-        resolved = self.changed_params(app, params, strict)
-        self._save(app.model_copy(update={"params": resolved, "name": title_of(template, resolved, app.lang)}))
+        return self.change(app_id, params, strict=strict)
+
+    def color_of(self, app: Instance) -> dict[str, str]:
+        """The app's own hue as a client paints it: its name and its light and dark tones."""
+        colors = self.settings.app_colors
+        name = app.color if app.color in colors else self.settings.app_color_default
+        return {"name": name, "light": colors[name].light, "dark": colors[name].dark}
+
+    def color_named(self, said: Any) -> str:
+        """The palette's name for a colour as a call gives it ("green", "verde"), or AppError with the ones there are."""
+        wanted = slug(str(said))
+        for key, color in self.settings.app_colors.items():
+            if wanted == key or wanted in {slug(n) for n in color.names.values()}:
+                return key
+        raise AppError(f"{clean_text(said, 40)!r} is not one of the colours an app can take: {', '.join(self.settings.app_colors)}")
+
+    def change(
+        self,
+        app_id: str,
+        params: dict[str, Any] | None = None,
+        *,
+        name: str | None = None,
+        icon: str | None = None,
+        widget: bool | None = None,
+        color: str | None = None,
+        strict: bool = False,
+    ) -> dict[str, Any]:
+        """The one way an app's settings change: its params, its name, its icon, its widget and its colour. Everything is
+        checked before anything is written, written at once, and read back; a change the app does not show is undone and
+        refused, so whoever called can only say it is done when the person will see it. Its data is never touched."""
+        app = self._instance(app_id)
+        template = self.template(app.template)
+        resolved = self.changed_params(app, params, strict) if params else app.params
+        own = app.own_name if name is None else clean_text(name, self.settings.app_max_param_chars)
+        update: dict[str, Any] = {"params": resolved, "own_name": own, "name": own or title_of(template, resolved, app.lang)}
+        if icon is not None:
+            if icon not in self.settings.app_icons:
+                raise AppError(f"{clean_text(icon, 40)!r} is not an icon an app can have; they are: {', '.join(self.settings.app_icons)}")
+            update["icon"] = icon
+        if widget is not None:
+            update["widget"] = bool(widget)
+        if color is not None:
+            update["color"] = self.color_named(color)
+        self._save(app.model_copy(update=update))
         if template.kind == "live" and resolved != app.params:
             self._live_file(app.id).unlink(missing_ok=True)  # another place or instruction: the last screen is not about it
-        return self.get(app_id)
+        try:
+            shown = self.get(app_id)
+        except AppError:
+            self._save(app)
+            raise
+        faults = unseen(shown, update)
+        if faults:
+            self._save(app)
+            raise AppError(f"the change was saved but the app does not show it ({'; '.join(faults)}); nothing was changed. Say so to the person instead of saying it is done")
+        return shown
 
     def changed_params(self, app: Instance, params: dict[str, Any], strict: bool = False) -> dict[str, str | float]:
         """The params an app would have with [params] changed, checked as when it is made."""
@@ -482,12 +534,10 @@ class AppBook:
 
     def set_state(self, app_id: str, paused: bool | None = None, widget: bool | None = None) -> dict[str, Any]:
         app = self._instance(app_id)
-        change: dict[str, Any] = {}
         if paused is not None:
-            change["state"] = "paused" if paused else "active"
+            self._save(app.model_copy(update={"state": "paused" if paused else "active"}))
         if widget is not None:
-            change["widget"] = widget
-        self._save(app.model_copy(update=change))
+            return self.change(app_id, widget=widget)
         return self.get(app_id)
 
     def delete(self, app_id: str, keep_data: bool | None = None) -> None:
@@ -743,3 +793,26 @@ def shows(program: str, screen: str) -> bool:
     changes the values of the slots."""
     first = lambda text: next((line.strip() for line in text.splitlines() if line.strip()), "")
     return first(program) == first(screen)
+
+
+def paints(shown: dict[str, Any]) -> bool:
+    """Whether an app as it is shown draws anything in its own hue: a free-form part that reads `--data`, which the
+    stylesheet every part gets sets to the app's colour."""
+    return any("var(--data)" in (shown.get(k) or "") for k in ("program", "widget_program"))
+
+
+def unseen(shown: dict[str, Any], change: dict[str, Any]) -> list[str]:
+    """What of [change] the app as [shown] does not show. Empty when the person will see all of it."""
+    params = change.get("params") or {}
+    faults = [f"{k} is {shown['params'].get(k)!r}, not {v!r}" for k, v in params.items() if shown["params"].get(k) != v]
+    for key in ("name", "icon"):
+        if key in change and shown.get(key) != change[key]:
+            faults.append(f"its {key} is {shown.get(key)!r}")
+    if "widget" in change and (bool(shown.get("widget")) != change["widget"] or (change["widget"] and not shown.get("widget_program"))):
+        faults.append("its widget is not " + ("on" if change["widget"] else "off"))
+    if "color" in change:
+        if (shown.get("color") or {}).get("name") != change["color"]:
+            faults.append("its colour did not change")
+        elif not paints(shown):
+            faults.append("its screen draws nothing in its own colour")
+    return faults

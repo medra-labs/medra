@@ -302,6 +302,7 @@ class Workspace:
             "words": shown.get("words"),
             "vars": state,
             "reminder": shown.get("reminder"),
+            "color": shown.get("color"),
             "grants": [],
             "reducedMotion": False,
             "sound": False,
