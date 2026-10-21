@@ -105,10 +105,19 @@ class TablesUiTest {
 
   @Test
   fun anOldCompareShowsItsWordsUnderTheNames() {
-    show(Piece.Compare(columns = phones, rows = listOf(CompareRow("Pantalla", listOf("60 Hz", "120 Hz"), best = 1))))
+    show(Piece.Compare(columns = phones, rows = listOf(CompareRow("Chip", listOf("A16 Bionic", "Tensor G3"), best = 0))))
     rule.onAllNodesWithText("Pixel 8").assertCountEquals(1)
-    rule.onNodeWithText("120 Hz").assertExists()
+    rule.onNodeWithText("Tensor G3").assertExists()
     rule.onNodeWithText("worse").assertDoesNotExist()
+  }
+
+  @Test
+  fun figuresWithAWinnerAndWordsAfterThemBecomeBarsWithTheWordsUnder() {
+    show(Piece.Compare(columns = phones, rows = listOf(CompareRow("Batería", listOf("3.349 mAh, carga lenta", "4.575 mAh"), best = 1))))
+    rule.onAllNodesWithText("Pixel 8").assertCountEquals(1)
+    rule.onNodeWithText("3.349 mAh").assertExists()
+    rule.onNodeWithText("carga lenta").assertExists()
+    rule.onNodeWithText("worse").assertExists()
   }
 
   @Test

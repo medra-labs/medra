@@ -99,3 +99,50 @@ export function compareBars(values: string[], better: Better, floor: number): { 
     return { width: v / max, score };
   });
 }
+
+// What may come between a value's figure and the words that go with it: ", ", "; ", " (", " · ", " — ", " - ".
+const NOTE = /,\s|;\s?|\s\(|\s[·—–-]\s/;
+
+/** A value that starts with a figure, split into the figure and the words after it, or null when it does not start with one. */
+export function leadFigure(text: string): { figure: string; note: string } | null {
+  const t = text.trim();
+  if (isFigure(t)) return { figure: t, note: "" };
+  const m = t.match(NOTE);
+  if (!m || m.index === undefined) return null;
+  const figure = t.slice(0, m.index).trim();
+  if (!isFigure(figure)) return null;
+  const note = t.slice(m.index + m[0].length).trim();
+  return { figure, note: m[0].includes("(") ? note.replace(/\)$/, "") : note };
+}
+
+/** The unit around a figure ("mAh", "€", "M km"), lower-cased and without spaces; empty when it has none. */
+function unitOf(figure: string): string {
+  return figure
+    .replace(new RegExp(NUMBER.source, "g"), "")
+    .replace(/[~≈<>±–\-\s]/g, "")
+    .toLowerCase();
+}
+
+/**
+ * Whether a row of a comparison draws bars, and which way is better. Every value has to start with a figure, all in one
+ * unit; words after it ("3.349 mAh, carga lenta") stay beside the bar as its note. The direction is `better` when the
+ * model gave it, or else read from `best`: a winner holding the most means more is better, the least means less. Null
+ * when the row is words.
+ */
+export function compareRow(row: { values: string[]; best?: number; better?: Better }): { better: Better; figures: string[]; notes: string[] } | null {
+  const lead = row.values.map(leadFigure);
+  if (lead.length < 2 || lead.some((l) => l === null)) return null;
+  const split = lead as { figure: string; note: string }[];
+  if (new Set(split.map((l) => unitOf(l.figure)).filter((u) => u !== "")).size > 1) return null;
+  let better = row.better;
+  if (!better) {
+    const vs = split.map((l) => readFigure(l.figure)!);
+    const best = row.best === undefined ? undefined : vs[row.best];
+    if (best === undefined) return null;
+    const others = vs.filter((_, i) => i !== row.best);
+    if (others.every((v) => best > v)) better = "more";
+    else if (others.every((v) => best < v)) better = "less";
+    else return null;
+  }
+  return { better, figures: split.map((l) => l.figure), notes: split.map((l) => l.note) };
+}

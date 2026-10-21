@@ -100,5 +100,17 @@
     { "name": "three options", "values": ["1", "2", "4"], "better": "more", "floor": 0, "expect": [{ "width": 0.25, "score": 0.25 }, { "width": 0.5, "score": 0.5 }, { "width": 1, "score": 1 }] },
     { "name": "a value with no figure leaves the row as words", "values": ["Correcto", "120 Hz"], "better": "more", "floor": 0.4, "expect": null },
     { "name": "nothing to measure", "values": ["0", "0"], "better": "more", "floor": 0.4, "expect": null }
+  ],
+  "rows": [
+    { "name": "figures with words after them, the winner given by best", "values": ["3.349 mAh, carga lenta", "4.575 mAh"], "best": 1, "expect": { "better": "more", "figures": ["3.349 mAh", "4.575 mAh"], "notes": ["carga lenta", ""] } },
+    { "name": "best on the least means less is better", "values": ["899 €", "799 €"], "best": 1, "expect": { "better": "less", "figures": ["899 €", "799 €"], "notes": ["", ""] } },
+    { "name": "better given wins over best", "values": ["60 Hz", "120 Hz"], "best": 0, "better": "more", "expect": { "better": "more", "figures": ["60 Hz", "120 Hz"], "notes": ["", ""] } },
+    { "name": "words in brackets after the figure", "values": ["4.575 mAh (carga a 27 W)", "4.383 mAh; carga a 20 W"], "better": "more", "expect": { "better": "more", "figures": ["4.575 mAh", "4.383 mAh"], "notes": ["carga a 27 W", "carga a 20 W"] } },
+    { "name": "a best in the middle says no direction", "values": ["1", "2", "3"], "best": 1, "expect": null },
+    { "name": "neither better nor best", "values": ["6 GB", "8 GB"], "expect": null },
+    { "name": "figures in different units are not drawn against each other", "values": ["1 TB", "512 GB"], "better": "more", "expect": null },
+    { "name": "a number inside a name is not a figure", "values": ["Snapdragon 8 Gen 2", "Tensor G3"], "best": 0, "expect": null },
+    { "name": "words before the figure leave the row as words", "values": ["Unos 3.349 mAh", "4.575 mAh"], "better": "more", "expect": null },
+    { "name": "one value in words leaves the row as words", "values": ["Correcto", "120 Hz"], "better": "more", "expect": null }
   ]
 }

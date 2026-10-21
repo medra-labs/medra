@@ -79,7 +79,7 @@
     },
     "Compare": {
       "signature": "Compare(columns: string[], rows: {label: string, values: string[], best?: number, better?: \"more\" | \"less\"}[], verdict?: string[], fold?: number)",
-      "description": "Two or three options side by side across rows. A row with better (more or less is better) and a figure in each value draws them as bars from worse to better; a row of words marks its winner with best, its index. verdict is one line, or one per option on when to pick it (\"si grabas mucho vídeo\"). fold is how many rows show before the rest fold away. Any other summary goes in a Text after it"
+      "description": "Two or three options side by side across rows. A row whose values each start with a figure, maybe followed by a comma and a few words, draws them as bars; better says whether more or less wins. A row of words marks its winner with best, its index. verdict is one line, or one per option on when to pick it (\"si grabas mucho vídeo\"). fold is how many rows show before the rest fold away. Any other summary goes in a Text after it"
     },
     "Form": {
       "signature": "Form(fields: ({kind: \"select\", label: string, value: string} | {kind: \"text\", label: string, value: string} | {kind: \"slider\", label: string, value: number, min: number, max: number, unit?: string} | {kind: \"switch\", label: string, on: boolean})[])",
@@ -1371,7 +1371,7 @@
           "rows"
         ],
         "additionalProperties": false,
-        "description": "Two or three options side by side across rows. A row with better (more or less is better) and a figure in each value draws them as bars from worse to better; a row of words marks its winner with best, its index. verdict is one line, or one per option on when to pick it (\"si grabas mucho vídeo\"). fold is how many rows show before the rest fold away. Any other summary goes in a Text after it"
+        "description": "Two or three options side by side across rows. A row whose values each start with a figure, maybe followed by a comma and a few words, draws them as bars; better says whether more or less wins. A row of words marks its winner with best, its index. verdict is one line, or one per option on when to pick it (\"si grabas mucho vídeo\"). fold is how many rows show before the rest fold away. Any other summary goes in a Text after it"
       },
       "Form": {
         "type": "object",

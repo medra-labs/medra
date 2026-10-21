@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { barShares, columnKinds, compareBars, scaleShares, type Piece } from "@medra/contract";
+import { barShares, columnKinds, compareBars, compareRow, scaleShares, type Piece } from "@medra/contract";
 import AppLogo from "./AppLogo.vue";
 import RemoteImage from "./RemoteImage.vue";
 import AppPiece from "./AppPiece.vue";
@@ -62,9 +62,10 @@ function tableLook(t: TablePiece) {
   return { kinds, shares, cards, shown, scale: kinds.some((k) => k === "more" || k === "less") };
 }
 function compareLook(c: ComparePiece) {
-  const bars = c.rows.map((r) => (r.better ? compareBars(r.values, r.better, TABLE.compareFloor) : null));
+  const figures = c.rows.map((r) => compareRow(r));
+  const bars = figures.map((f) => (f ? compareBars(f.figures, f.better, TABLE.compareFloor) : null));
   const shown = unfolded.value ? c.rows.length : shownRows(c.rows.length, c.fold ?? TABLE.compareFold);
-  return { bars, shown, words: bars.some((b) => b === null), scale: bars.some((b) => b !== null) };
+  return { figures, bars, shown, words: bars.some((b) => b === null), scale: bars.some((b) => b !== null) };
 }
 const emit = defineEmits<{ go: [step: number] }>();
 // A photo card that is tapped lends its photo to the page that opens, which grows from it.
@@ -319,12 +320,15 @@ const vFade = {
     <div v-if="compareLook(piece).words" class="cmprow"><b v-for="c in piece.columns" :key="c" class="chead">{{ c }}</b></div>
     <template v-for="(r, ri) in piece.rows.slice(0, compareLook(piece).shown)" :key="r.label">
       <div v-if="compareLook(piece).bars[ri]" class="cbars">
-        <div class="cbh"><b>{{ r.label }}</b><span v-if="r.better === 'less'" class="meta">less is better</span></div>
-        <div v-for="(v, i) in r.values" :key="i" class="pair">
-          <span class="meta">{{ piece.columns[i] }}</span>
-          <span class="cbar"><i :style="{ width: compareLook(piece).bars[ri]![i]!.width * 100 + '%', background: scaleColor(compareLook(piece).bars[ri]![i]!.score) }" /></span>
-          <span class="meta pv">{{ v }}</span>
-        </div>
+        <div class="cbh"><b>{{ r.label }}</b><span v-if="compareLook(piece).figures[ri]!.better === 'less'" class="meta">less is better</span></div>
+        <template v-for="(v, i) in compareLook(piece).figures[ri]!.figures" :key="i">
+          <div class="pair">
+            <span class="meta">{{ piece.columns[i] }}</span>
+            <span class="cbar"><i :style="{ width: compareLook(piece).bars[ri]![i]!.width * 100 + '%', background: scaleColor(compareLook(piece).bars[ri]![i]!.score) }" /></span>
+            <span class="meta pv">{{ v }}</span>
+          </div>
+          <span v-if="compareLook(piece).figures[ri]!.notes[i]" class="meta pnote">{{ compareLook(piece).figures[ri]!.notes[i] }}</span>
+        </template>
       </div>
       <div v-else class="cwords">
         <span class="meta rl">{{ r.label }}</span>
@@ -629,6 +633,7 @@ const vFade = {
 .pair { display: grid; grid-template-columns: minmax(0, 72px) 1fr auto; gap: 8px; align-items: center; }
 .pair .meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pair .pv { color: var(--fg); text-align: right; }
+.pnote { padding-left: 80px; }
 .cbar { height: 8px; border-radius: 4px; background: var(--raised); overflow: hidden; }
 .cbar i { display: block; height: 100%; border-radius: 4px; }
 .verdict { margin-top: 10px; gap: 8px; }
