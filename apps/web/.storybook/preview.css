@@ -1,0 +1,19 @@
+@import "../src/styles.css";
+
+/* The demo's page holds a phone and never scrolls; a story's page does. */
+html, body { height: auto; }
+body { overflow: auto; padding: 0; background: var(--ground); }
+
+/* A piece sits on Medra's page, at a phone's width (360) with the app's 16 px margin, or as wide as the page. */
+.sb-frame { display: flex; flex-direction: column; gap: 12px; padding: 16px; background: var(--ground); }
+.sb-frame.phone { width: 360px; max-width: 100%; border-radius: 28px; box-shadow: inset 0 0 0 1px var(--line); }
+.sb-frame.wide { padding: 0; }
+.sb-stack { display: flex; flex-direction: column; gap: 10px; }
+
+/* "Todas las variantes": one phone per combination, labelled with the values it uses. */
+.sb-grid { display: flex; flex-direction: column; gap: 32px; }
+.sb-title { margin: 0 0 12px; font-size: 16px; font-weight: 600; }
+.sb-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 360px)); gap: 20px; align-items: start; }
+.sb-cell { min-width: 0; }
+.sb-cell .sb-frame.phone { width: 100%; }
+.sb-label { margin: 0 0 6px; font: 500 12px/1.4 var(--mono); color: var(--muted); }

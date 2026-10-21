@@ -36,3 +36,6 @@ medra.toml
 deploy/brainserver/data/
 deploy/brainserver/.env
 apps/android/.kotlin/
+
+# Storybook builds
+storybook-static/

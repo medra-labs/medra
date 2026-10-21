@@ -8,6 +8,8 @@
   },
   "scripts": {
     "demo": "pnpm --filter @medra/web dev",
-    "test": "pnpm -r --if-present test"
+    "test": "pnpm -r --if-present test",
+    "storybook": "pnpm --filter @medra/web storybook",
+    "build-storybook": "pnpm --filter @medra/web build-storybook"
   }
 }
