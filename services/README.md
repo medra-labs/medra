@@ -42,6 +42,18 @@ reads after it when it comes back, so nothing is missed or shown twice. A questi
 label}`: what they tapped in the screen of turn `turn`, counted from 0) and `edited` (`{turn, text}`: that screen as the
 model changed it). From an `edited` on, the model is given the changed screen as that turn's answer.
 
+**Pages.** A piece that carries `@Open(title, what, context?)` opens a page about that one thing over the conversation
+(`medra/pages.py`). `POST /conversations/{id}/pages` takes `{turn, parent?, title, what, context?, agent, locale}`: `turn` is
+the answer it was tapped in, counted from 0 as `chose` counts, and `parent` the page it was tapped in, if any. It streams
+`page` (`{id, title, cached}`), then the turn's own `delta`, `retry` and `status`, and `done` with the whole text, or `error`.
+The page is written by the `page` role (`page_model`) from what the person asked, the screen it was tapped in and up to
+`page_context_depth` screens before it, with only the tools that read (`page_tool_rounds` rounds) and no question to the
+person. It is kept in `pages/<id>.json` beside the log, not as a message, and its id is a hash of (turn, parent, title,
+what, context), so the same tap gets the kept page at once. A page opened from an answer adds one `opened` event to the log
+(`{turn, page, title}`), the line that opens it again. `GET /conversations/{id}/pages` lists them and `GET
+/conversations/{id}/pages/{page}` streams one as kept or as it is being written. `page_prefetch` (0) writes that many of
+the pages a finished page can open ahead of the tap; `page_max_chars` stops a page that grows too long.
+
 **Titles.** A conversation names itself, as Claude Code's sessions do (`medra/harness/titles.py`). Once its first message is
 stored, the titler (`agents/sub/titler.json`, on `title_model`) sums it up in at most `title_max_words` words, in the
 background: the turn never waits for it. When the model fails or takes longer than `title_timeout_seconds`, the title is

@@ -17,7 +17,7 @@ from medra.apps.book import AppBook
 from medra.apps.migrate import migrate_all
 from medra.apps.live import LiveApps, run_live_schedule
 from medra.apps.template import AppError as AppsError
-from medra.check import library_check
+from medra.check import library_check, library_reader
 from medra.connectors import SUGGEST, Connectors
 from medra.connectors_api import add_connector_routes
 from medra.harness.agents import AgentBook, AgentError, load_templates
@@ -33,6 +33,7 @@ from medra.memory.book import MemoryBook
 from medra.notify.api import add_notify_routes
 from medra.notify.book import NoticeBook
 from medra.notify.push import Pusher
+from medra.pages import Pages, add_page_routes
 from medra.images import RATIOS, ImageFinder, ImageFindError, RateLimited
 from medra.proactive import ProactiveError, prepare_day_card, run_schedule
 from medra.devices import PairingRefused
@@ -727,6 +728,11 @@ def create_app(
             raise HTTPException(409, "that agent is paused")
         # Every turn's agent is told who else it can hand a task to (harness/delegation.py).
         return with_team(agent, book, settings)
+
+    # Pages opened by tapping something that carries @Open in an answer (medra/pages.py), written by the `page` role.
+    pages = Pages(settings, runs)
+    app.state.pages = pages
+    add_page_routes(app, settings, pages, agent_for_turn, lambda agent: roles.route(provider_of, "page", agent), check, tools, authorize, library_reader(settings))
 
     @app.post("/runs", dependencies=[Depends(authorize)])
     async def start_run(request: RunRequest) -> dict[str, object]:

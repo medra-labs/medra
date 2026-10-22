@@ -465,6 +465,18 @@ class PromptTexts(Strict):
         "Your model cannot see pictures, so app_look describes each render in words (what overflows, what is clipped, text that is hard to read, "
         "how much of the screen is empty, its structure, the pictures found) instead of showing it. Say in your report that you checked the renders from that description."
     )
+    page: str = (
+        "The person tapped \"{title}\" in a screen you wrote, and it opens as a page of its own over the conversation; the phone has back. "
+        "Write that page: {what}\n"
+        "Start with one sentence or none, then one screen whose first piece is a Heading that names it. Keep the names, prices and figures "
+        "of the screens below, and add what this page is for. Nothing on it goes back, closes or returns. A thing on it with a page of its "
+        "own can carry @Open too. Use a tool only for a fact the page needs and the screens do not have; here you can only read."
+    )
+    page_context: str = "What the tapped thing carries: {context}"
+    page_asked: str = "What the person asked: {asked}"
+    page_parent: str = "The screen it was tapped in:\n{screen}"
+    page_earlier: str = "A page opened before this one, \"{title}\":\n{screen}"
+    page_answer: str = "The answer the pages started from:\n{screen}"
     title_follow_language: str = "Write the title in the language of the message."
     title_fixed_language: str = "Write the title in {language}."
     app_maker_skill: str = (
@@ -1151,6 +1163,12 @@ class Settings(Strict):
     )
     title_person_max_chars: int = Field(default=80, ge=1, description="The longest name the person may give a conversation.")
     conversations_list_max: int = Field(default=200, ge=1, description="How many conversations GET /conversations returns at most, the latest first.")
+    pages_enabled: bool = Field(default=True, description="Whether tapping something that carries @Open in an answer opens a page written for it (medra/pages.py). Off, the route answers 404.")
+    page_model: str = Field(default="default", description="The model that writes a page opened by a tap, by its name in `models`. The person can choose another on the Models screen (role `page`).")
+    page_context_depth: int = Field(default=2, ge=0, description="How many of the pages opened before this one, nearest first, the page writer reads besides the screen it was tapped in.")
+    page_prefetch: int = Field(default=0, ge=0, le=6, description="How many of the pages a finished page can open are written ahead, in the background, before they are tapped. 0 writes none: each costs a call.")
+    page_max_chars: int = Field(default=40_000, ge=1000, description="The longest text a page may have. A page that grows past it stops and says it failed.")
+    page_tool_rounds: int = Field(default=2, ge=0, description="How many times the page writer may ask for tools (only tools that read) before it has to write the page.")
     app_release_notes_dir: Path = Field(default=ROOT / "data" / "app" / "notes", description="The pictures the release notes name (`whats_new.images`), served at GET /app/notes/<name>.")
     app_release_notes_items: int = Field(default=8, ge=1, description="At most this many items of the release notes are offered.")
 

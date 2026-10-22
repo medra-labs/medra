@@ -257,6 +257,19 @@ def builder(s: Settings, model: Recorder) -> None:
     asyncio.run(run_job(s, AppBook(s, today=date(2026, 10, 20)), lambda _, name: model, library_reader(s), set(), "una app para el agua", "es", renderer=StubRenderer()))
 
 
+def page(s: Settings, model: Recorder) -> None:
+    """A page opened by tapping something in an answer (medra/pages.py): the answer, then the page."""
+    with TestClient(create_app(s, provider_of=lambda _, name: model, check=lambda text: [])) as client:
+        conversation = client.post("/runs", json={"message": "qué ver en Lisboa"}).json()["conversation"]
+        end = time.monotonic() + 5
+        while time.monotonic() < end and client.get(f"/conversations/{conversation}").json()["running"]:
+            time.sleep(0.02)
+        model.systems.clear()  # only the page's own prompt counts here
+        with client.stream("POST", f"/conversations/{conversation}/pages", json={"turn": 0, "title": "Alfama", "what": "Una ruta"}) as response:
+            assert response.status_code == 200
+            list(response.iter_lines())
+
+
 # Every kind of role in roles.py, with the real path its prompt is made on. A new kind fails the first test until it is here.
 PATHS = {
     "agent": [("agent:general", chat_as("general")), ("agent:planner", chat_as("planner")), ("agent:general", in_app)],
@@ -266,6 +279,7 @@ PATHS = {
     "app_planner": [("app_planner", planner)],
     "app_builder": [("app_builder", builder)],
     "titler": [("titler", titler)],
+    "page": [("page", page)],
 }
 
 
