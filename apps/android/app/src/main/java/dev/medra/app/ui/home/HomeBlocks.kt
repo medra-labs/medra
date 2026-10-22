@@ -29,6 +29,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.role
+import dev.medra.app.ui.components.FadingLines
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,11 +52,7 @@ import dev.medra.app.data.Agent
 import dev.medra.app.data.AppEntry
 import dev.medra.app.data.Conversation
 import dev.medra.app.data.AwayEntry
-import dev.medra.app.ui.actions.ActionButton
-import dev.medra.app.ui.actions.ActionSize
-import dev.medra.app.ui.actions.ActionVariant
 import dev.medra.app.ui.agents.whenText
-import dev.medra.app.ui.render.Meta
 import dev.medra.app.ui.render.toneColor
 import dev.medra.app.contract.Tone
 import dev.medra.app.ui.components.AskTray
@@ -227,52 +230,92 @@ private fun RecentBlock(recent: List<Conversation>, editing: Boolean, words: Int
 /**
  * What agents did in the background since the person last looked, in the server's order (what waits for their yes, what
  * failed, what was done, what is worth knowing). Each entry is its agent's avatar, which is the state with no badge, what it
- * was and when, and one line. A permission is answered in place, and a failed routine can be woken again in place; a tap
- * opens where it happened. The header opens the log of every wake, where what was seen stays.
+ * was and when, and up to two lines. A permission is answered in place, and a failed routine can be woken again in place; a
+ * tap opens where it happened. The block shows as many entries as fit whole ([FitColumn]); when some are left out, "N more"
+ * at the end of the header opens them all in a sheet over the home, so the person's layout never changes by itself. The
+ * header opens the log of every wake, where what was seen stays.
  */
 @Composable
 private fun AwayBlock(away: List<AwayEntry>, editing: Boolean, actions: BlockActions) {
   val colors = MaterialTheme.colorScheme
-  BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
-    // As many entries as the block has room for under its header, never half of one.
-    val fit = ((maxHeight - 34.dp) / 50.dp).toInt().coerceAtLeast(1)
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-      BlockHeader("history", stringResource(R.string.block_away), !editing, actions.onWakeLog)
-      if (away.isEmpty()) {
+  var all by rememberSaveable { mutableStateOf(false) }
+  Box(Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
+    if (away.isEmpty()) {
+      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        BlockHeader("history", stringResource(R.string.block_away), !editing, actions.onWakeLog)
         Text(stringResource(R.string.block_away_none), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
       }
-      val shown = away.take(fit)
-      val ids = shown.map { it.id }
-      LaunchedEffect(ids) { actions.onAwayShown(ids) }
-      shown.forEach { entry -> key(entry.id) { AwayRow(entry, editing, actions) } }
+      return@Box
+    }
+    FitColumn(
+      away.size,
+      Modifier.fillMaxWidth(),
+      head = { fit ->
+        val left = fit?.let { away.size - it.shown } ?: 0
+        if (fit != null) {
+          val ids = away.take(fit.shown).map { it.id }
+          LaunchedEffect(ids) { actions.onAwayShown(ids) }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+          BlockHeader("history", stringResource(R.string.block_away), !editing, actions.onWakeLog)
+          Spacer(Modifier.weight(1f))
+          if (left > 0) MoreLink(left, enabled = !editing) { all = true }
+        }
+      },
+    ) { i, compact -> key(away[i].id) { AwayRow(away[i], editing, actions, compact) } }
+  }
+  HomeSheet(all && !editing, stringResource(R.string.block_away), onDismiss = { all = false }) {
+    LaunchedEffect(away.map { it.id }) { actions.onAwayShown(away.map { it.id }) }
+    val inSheet = BlockActions(onAway = { all = false; actions.onAway(it) }, onAnswer = actions.onAnswer, onRetry = actions.onRetry)
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+      away.forEach { entry -> key(entry.id) { AwayRow(entry, editing = false, actions = inSheet, compact = false) } }
     }
   }
 }
 
+/** "N more" at the end of a block's header: it opens everything the block left out. */
 @Composable
-private fun AwayRow(entry: AwayEntry, editing: Boolean, actions: BlockActions) {
+private fun MoreLink(left: Int, enabled: Boolean, onClick: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  val label = stringResource(R.string.rows_more, left)
+  Row(
+    Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(16.dp)).pressTone(RoundedCornerShape(16.dp), enabled = enabled, role = Role.Button, onClick = onClick)
+      .clearAndSetSemantics { contentDescription = label; role = Role.Button }.padding(horizontal = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(stringResource(R.string.list_more, left), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+  }
+}
+
+/**
+ * One entry: its agent's avatar, what it was and when, and its line in up to two lines, with what can be done in place.
+ * [compact], for a block too short to hold the entry whole, leaves out the line of what and when (TalkBack still says it),
+ * so the line keeps its two lines.
+ */
+@Composable
+private fun AwayRow(entry: AwayEntry, editing: Boolean, actions: BlockActions, compact: Boolean) {
   val colors = MaterialTheme.colorScheme
   val who = entry.agentName ?: entry.agent
-  val label = stringResource(R.string.away_open, entry.title.ifBlank { who })
+  val meta = listOf(entry.title.ifBlank { who }, whenText(entry.at)).joinToString(" · ")
+  val label = stringResource(R.string.away_open, meta)
   Row(
-    Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(16.dp)).background(colors.surfaceContainer)
-      .padding(end = 4.dp),
+    Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(16.dp)).background(colors.surfaceContainer)
+      .padding(end = 2.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Row(
-      Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(16.dp))
+      Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(16.dp))
         .pressTone(RoundedCornerShape(16.dp), enabled = !editing, role = Role.Button) { actions.onAway(entry) }
         .semantics(mergeDescendants = true) { contentDescription = label }
-        .padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       AgentAvatar(entry.agent, entry.agentIcon, awayAvatar(entry), LocalAvatarSettings.current.lineDp.dp + 4.dp)
       Column(Modifier.weight(1f)) {
-        // One line each, so a one-row block holds the entry whole.
-        FadingText(listOf(entry.title.ifBlank { who }, whenText(entry.at)).joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+        if (!compact) FadingText(meta, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         // What waits for the person takes the colour of what needs care, what failed the colour of what went wrong.
-        FadingText(entry.line, style = MaterialTheme.typography.bodyMedium, color = awayTone(entry)?.let { toneColor(it) } ?: colors.onSurface)
+        FadingLines(entry.line, maxLines = 2, style = MaterialTheme.typography.bodyMedium, color = awayTone(entry)?.let { toneColor(it) } ?: colors.onSurface)
       }
     }
     if (!editing) {
@@ -289,9 +332,9 @@ private fun AwayRow(entry: AwayEntry, editing: Boolean, actions: BlockActions) {
 }
 
 /**
- * A small round action of an entry, named for TalkBack. [solid] is the one that does it. While it works it stays pressed and
- * takes no second tap; when the server did not take it, its name becomes [failed] (it said why) and the icon the danger
- * colour, until the block reads the entry again.
+ * A small round action of an entry, the size of Medra's other icon actions, named for TalkBack. [solid] is the one that does
+ * it, on the fill tone. While it works it stays pressed and takes no second tap; when the server did not take it, its name
+ * becomes [failed] (it said why) and the icon the danger colour, until the block reads the entry again.
  */
 @Composable
 private fun AwayIcon(icon: String, label: String, failed: String, solid: Boolean = false, action: suspend () -> Boolean) {
@@ -300,9 +343,9 @@ private fun AwayIcon(icon: String, label: String, failed: String, solid: Boolean
   var busy by remember { mutableStateOf(false) }
   var refused by remember { mutableStateOf(false) }
   val name = if (refused) failed else label
+  // The target is as big as the day card's actions; what shows of it is a small circle.
   Box(
-    Modifier.size(44.dp).semantics { contentDescription = name }.clip(CircleShape)
-      .then(if (solid) Modifier.background(colors.primary) else Modifier)
+    Modifier.size(40.dp).semantics { contentDescription = name }
       .pressTone(CircleShape, enabled = !busy, role = Role.Button) {
         busy = true
         scope.launch { refused = !action(); busy = false }
@@ -315,7 +358,9 @@ private fun AwayIcon(icon: String, label: String, failed: String, solid: Boolean
       solid -> colors.onPrimary
       else -> colors.onSurfaceVariant
     }
-    lucide(icon)?.let { Icon(it, null, Modifier.size(18.dp), tint = tint) }
+    Box(Modifier.size(28.dp).then(if (solid && !refused) Modifier.background(colors.primary, CircleShape) else Modifier), contentAlignment = Alignment.Center) {
+      lucide(icon)?.let { Icon(it, null, Modifier.size(16.dp), tint = tint) }
+    }
   }
 }
 

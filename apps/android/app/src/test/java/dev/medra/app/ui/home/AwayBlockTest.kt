@@ -100,12 +100,12 @@ class AwayBlockUiTest {
   private val answered = ArrayList<Pair<String, Boolean>>()
   private var logs = 0
 
-  private fun show(away: List<AwayEntry>) {
+  private fun show(away: List<AwayEntry>, height: androidx.compose.ui.unit.Dp = 240.dp) {
     // The avatars breathe for as long as they are drawn, so the clock moves only when the test says so.
     rule.mainClock.autoAdvance = false
     rule.setContent {
       MaterialTheme {
-        Box(Modifier.size(360.dp, 240.dp)) {
+        Box(Modifier.size(360.dp, height)) {
           BlockContent(
             BlockKind.Away, editing = false, feed = HomeFeed(away = away), minis = emptyList<AppEntry>(), look = HomeLook(), iconSize = 52.dp, recentWords = 6,
             actions = BlockActions(
@@ -140,6 +140,25 @@ class AwayBlockUiTest {
     rule.onNodeWithText("While you were away").performClick()
     rule.mainClock.advanceTimeBy(500)
     assertEquals(1, logs)
+  }
+
+  @Test
+  fun `a one-row block holds one entry whole, and says how many more, which open in a sheet`() {
+    val long = "Waiting for your yes: Medra wants to save this idea to the note called Ideas"
+    show(
+      listOf(
+        entry("w", "run", "approval", long, ask = AwayAsk("ask_1", "Saving", inPlace = true)),
+        entry("d", "routine", "done", "Llevas 1,5 litros: vas bien."),
+        entry("e", "app", "info", "Hizo la app Agua", AwayOpens("app", "agua")),
+      ),
+      height = 88.dp,
+    )
+    rule.onNodeWithText(long).assertExists()
+    rule.onNodeWithText("Llevas 1,5 litros: vas bien.").assertDoesNotExist()
+    rule.onNodeWithContentDescription("Show 2 more").performClick()
+    rule.mainClock.advanceTimeBy(2_000)
+    rule.onNodeWithText("Llevas 1,5 litros: vas bien.").assertExists()
+    rule.onNodeWithText("Hizo la app Agua").assertExists()
   }
 
   @Test
