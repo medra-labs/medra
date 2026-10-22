@@ -451,6 +451,8 @@
 
 ## Later
 
+- Specialist models per role (2026-10-23, Jose): documented in `docs/SPECIALIST_MODELS.md`, not built. A model made for one task (such as Thesys's OUI-1 for screens) or a small model with a LoRA adapter can take a role; preparing it means a Pantallas role split from answering (off by default, so no extra call), a card per model, adapters as a field of a role, one eval per role, and later keeping training examples with permission. Not on Jose's PC and not OUI-1 for now; the design stays ready.
+
 - Talking to Medra from outside the phone (2026-10-21, Jose): from other apps such as WhatsApp or Telegram, or from a web of its own. Far future and outside the core: nothing in the core is shaped for it now. The morning summary is already part of the proactivity work.
 - Real app blocking: no Play Store (F-Droid or Aurora), DNS filtering, device owner set over ADB.
 - Each generated app as its own APK, and a marketplace of generated apps (2026-10-19, Jose). An app becomes a package that can be shared without the person's data. It starts as "Export as APK" and could grow into a place where people share the apps they made. Not now and not soon (Jose, 2026-10-20): apps stay inside Medra for the foreseeable future.
