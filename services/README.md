@@ -245,9 +245,11 @@ The day card stays a mechanism of its own (see docs/DECISIONS.md for why); the m
 ## While you were away
 
 The home's "Mientras no estabas" block gathers what agents did in the background since the person last looked
-(`src/medra/wake/away.py`). Five kinds of source feed it, each read by its own function in `READERS`: a routine's latest
+(`src/medra/wake/away.py`). Six kinds of source feed it, each read by its own function in `READERS`: a routine's latest
 wake, a turn the person started that waits for their yes or failed, work one agent handed to another that ended
-(`work_end`), an app an agent made or changed, and a note an agent kept. `away.sources` chooses which kinds are gathered.
+(`work_end`), an app an agent made or changed, a note an agent kept, and a change to an agent or a skill ("Adapting by
+itself" below): a proposal waits for approval whenever it was made, and a change an agent made by itself is `done` with
+undo. `away.sources` chooses which kinds are gathered.
 Each entry has a `status`: `approval`, `failed`, `done` or `info`. One function, `assemble`, orders them for every kind:
 approval, then failed, then done, then info, newest first within each, at most `wake_away_max`. A turn that ended well but
 skipped a question nobody answered in time, or that a restart cut, is `failed`, and says why.
@@ -258,7 +260,7 @@ once it ends. Every event in a conversation's log now carries `at`, which the bl
 
 | Endpoint | What it does |
 | --- | --- |
-| `GET /away?lang=es` | `{entries, earlier}`. Each entry: `id`, `source`, `status`, `title`, `line` (in the language, from `away.words`), `at`, the agent's `agent`, `agent_name` and `agent_icon`, `opens` (`{kind: conversation, id, seq?}`, `{kind: app, id}`, `{kind: note, id, at}` or `{kind: home}`), and when it applies `ask` (`{id, title, detail, kind, in_place}`: a permission is answered in place with `POST /approve`) and `retry` (`{agent, routine}`). |
+| `GET /away?lang=es` | `{entries, earlier}`. Each entry: `id`, `source`, `status`, `title`, `line` (in the language, from `away.words`), `at`, the agent's `agent`, `agent_name` and `agent_icon`, `opens` (`{kind: conversation, id, seq?}`, `{kind: app, id}`, `{kind: note, id, at}` or `{kind: home}`), and when it applies `ask` (`{id, title, detail, kind, in_place}`: a permission is answered in place with `POST /approve`), `retry` (`{agent, routine}`) and `change` (`{id, kind, actions}`: approve and decline, or undo, through `POST /changes/{id}/{action}`). |
 | `POST /away/seen` | `{"ids": [...]}` marks entries seen; `{"conversation": id}` marks what happened in it until now. |
 
 A question nobody answers within `run_approval_seconds` is not a no: the `answered` event keeps `expired`, and the model
@@ -268,7 +270,7 @@ question gets an `answered` with `expired: "restart"`, and the run ends with an 
 
 | Setting | Default |
 | --- | --- |
-| `away.sources` | `routine`, `run`, `delegated`, `app`, `note` |
+| `away.sources` | `routine`, `run`, `delegated`, `app`, `note`, `change` |
 | `away.seen_keep` | `500` |
 | `away.earlier_max` | `20` |
 | `away.line_chars` | `140` |
@@ -734,6 +736,69 @@ the turn ends is left so in the log, and the phone sends it as the next message.
 422, more than `steering.max_per_run` a 429. With `steering.rewrite_answer`, an answer being written
 when the line came is written again. `offer_nudges(options)` puts a `nudges` event (`{options}`) in the log, at most
 `steering.nudges_max` of `steering.nudge_chars` each.
+
+## Adapting by itself
+
+The system may change its own pieces under the person's setting (`src/medra/adapt`): add an agent, change an agent's
+instructions, add a skill, change a skill. Each kind has the second dial of "everything is a setting", who may change it:
+`fixed` (only the person), `propose` (an agent proposes, the person decides) or `adapt` (an agent changes it and tells
+the person). All four default to `propose` (`adapting.new_agent`, `agent_instructions`, `new_skill`, `skill_edit`); the
+person's choice is kept in `adapting.dir/choices.json` and changed from the phone's Ajustes, under Autonomía.
+
+Three tools make the changes: `agent_make(name, role, instructions, why, icon?, tools?, language?)`,
+`instructions_edit(instructions, why, agent?)` (an agent's whole new instructions, its own by default) and
+`skill_write(name, description, body, why, agents?)` (a new name makes a skill, an existing one is an edit). Each goes
+through `rule.decide_change(kind, who, caller, permission)`, the one function that says apply, propose or refuse:
+
+| Caller | fixed | propose | adapt |
+| --- | --- | --- | --- |
+| Medra (the core agent) | refuse | propose | apply |
+| A hire, on its own piece (its instructions, a skill only it has, a new skill for itself) | refuse | propose | apply |
+| A hire, on anything else (another agent, a shared skill, a new agent) | refuse | propose | propose |
+| Not one of the person's agents (the app maker, the planner, an app) | refuse | refuse | refuse |
+
+A grant that denies the tool refuses in every column; `tests/test_adapt.py` runs every kind × choice × caller × grant.
+Medra has the three tools, Planner and Study the last two, each granted `allow`, so the person's setting is what decides.
+An agent with any of them is told one line, `prompts.adapting`: change a piece when the person keeps needing the same
+thing, not as a reflex. What the model hears back is `prompts.adapting_done`.
+
+A change keeps its kind, subject, the content it brings, why and a diff (`removed` and `added` lines, at most
+`adapting.diff_lines`, and how many `more`), where it came from (agent, conversation, run, routine) and its state:
+`proposed`, `applied`, `declined` or `undone`. The tool's answer becomes a `change` card in the conversation (`change_kind`,
+`id`, `name`, `why`, `diff`, `state`), and the block shows a proposal until it is answered and an applied change with undo.
+
+Every agent and skill keeps a history (`adapting.dir/history/agent.<id>.json`, `skill.<name>.json`): version 0 is how it
+was before the first change, and every change, undo or restore adds a version, so nothing in it is lost. An agent's
+instructions and skills are read from its history over its manifest (`AgentBook.edited`), for Medra as for a hire; an agent
+given a skill gets `skill_read` with it. An agent made this way is a template in `adapting.dir/agents` and is hired at once;
+undoing it lets the hire go and moves the template to `agents/archived`, and its id is never reused. A skill made or
+changed this way lives in `adapting.skills_dir` (`data/skills`), over a shipped one of the same name, whose references it
+keeps; undoing a new skill, or archiving one, puts an `ARCHIVED` file in its folder: no agent sees it, and it stays.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /adapting` | `{kinds: [{kind, who, base, source}]}`: who may change each kind now, the server's default, and whether the person chose it. |
+| `POST /adapting` | `{"kind", "who"}` (`who` null gives it back to the default); answers with the kind read back. |
+| `GET /changes?state=&lang=` | The changes, newest first, each with its `title` in the language, `why`, `diff`, `state` and `actions`. |
+| `GET /changes/{id}?lang=` | One change, as the card reads its state now. |
+| `POST /changes/{id}/{approve,decline,undo}` | Decides a proposal or undoes an applied change; answers with the change as kept. Already decided is a 409. |
+| `GET /history/{agent:<id>,skill:<name>}` | Every version, oldest first. |
+| `POST /history/{subject}/restore` | `{"version": n}`: back to that version, kept as a new one. |
+| `GET /skills` | Every skill, shipped or the person's, with `archived`, `own`, the agents that have it and how many versions. |
+| `POST /skills/{name}/archive` | Archives a skill. |
+
+| Setting | Default |
+| --- | --- |
+| `adapting.new_agent`, `agent_instructions`, `new_skill`, `skill_edit` | `propose` |
+| `adapting.dir` | `data/adapting` |
+| `adapting.skills_dir` | `data/skills` |
+| `adapting.instructions_chars` | `6000` |
+| `adapting.skill_chars` | `20000` |
+| `adapting.why_chars` | `300` |
+| `adapting.diff_lines` | `40` |
+| `adapting.new_agent_tools` | the tools a made agent may be given (notes, weather, web search, skills, notify, delegate, nudges) |
+| `adapting.new_agent_icon` | `bot` |
+| `adapting.words` | English and Spanish |
 
 ## Other limits
 
