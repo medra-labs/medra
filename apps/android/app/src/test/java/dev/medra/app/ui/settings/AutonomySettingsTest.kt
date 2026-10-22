@@ -70,9 +70,9 @@ class AutonomySettingsTest {
   fun `the server's words are read and a choice is sent as it says`() {
     assertEquals("""{"kind":"new_agent","who":"adapt"}""", ChangesClient.chooseBody("new_agent", "adapt"))
     assertEquals("""{"kind":"new_agent","who":null}""", ChangesClient.chooseBody("new_agent", null))
-    val change = ChangesClient.change("""{"id": "ch1", "kind": "new_agent", "title": "Agente nuevo: Entrevistas", "state": "applied", "actions": ["undo"], "diff": {"added": ["Ayudas."]}, "extra": 1}""")
+    val change = ChangesClient.parse("""{"id": "ch1", "kind": "new_agent", "title": "Agente nuevo: Entrevistas", "state": "applied", "actions": ["undo"], "diff": {"added": ["Ayudas."]}, "extra": 1}""")
     assertEquals(listOf("undo"), change?.actions)
     assertEquals(listOf("Ayudas."), change?.diff?.added)
-    assertNull(ChangesClient.change("not json"))
+    assertNull(ChangesClient.parse("not json"))
   }
 }

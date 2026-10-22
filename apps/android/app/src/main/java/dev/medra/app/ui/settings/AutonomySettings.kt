@@ -25,7 +25,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -93,6 +92,15 @@ fun autonomyTitle(kind: String): Int =
     else -> R.string.autonomy_skill_edit
   }
 
+/** The icon of each kind, beside its name, as every row of Ajustes has one. */
+fun autonomyIcon(kind: String): String =
+  when (kind) {
+    "new_agent" -> "user-plus"
+    "agent_instructions" -> "file-pen-line"
+    "new_skill" -> "book-plus"
+    else -> "book-open"
+  }
+
 /** Who may change it, in a few words, and the plain line under it. */
 @StringRes
 fun whoText(who: String): Int =
@@ -138,8 +146,9 @@ fun AutonomyRows(state: AutonomyState, onToggle: (String) -> Unit, onPick: (Stri
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
       ) {
+        lucide(autonomyIcon(row.kind))?.let { Icon(it, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-          Text(stringResource(autonomyTitle(row.kind)), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+          Text(stringResource(autonomyTitle(row.kind)), style = MaterialTheme.typography.bodyLarge)
           Text(stringResource(whoText(row.who)), Modifier.testTag("who:${row.kind}"), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
         lucide(if (open) "chevron-up" else "chevron-down")?.let { Icon(it, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }

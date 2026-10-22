@@ -65,15 +65,15 @@ class ChangesClient(private val connection: Connection = Connection.shared(), pr
     connection.request("POST", "/adapting", chooseBody(kind, who))?.takeIf { it.code == 200 }?.let { runCatching { json.decodeFromString<AdaptingKind>(it.body) }.getOrNull() }
 
   override suspend fun change(id: String): PieceChange? =
-    connection.request("GET", "/changes/$id?lang=${language()}")?.takeIf { it.code == 200 }?.let { change(it.body) }
+    connection.request("GET", "/changes/$id?lang=${language()}")?.takeIf { it.code == 200 }?.let { parse(it.body) }
 
   override suspend fun act(id: String, action: String): PieceChange? =
-    connection.request("POST", "/changes/$id/$action?lang=${language()}")?.takeIf { it.code == 200 }?.let { change(it.body) }
+    connection.request("POST", "/changes/$id/$action?lang=${language()}")?.takeIf { it.code == 200 }?.let { parse(it.body) }
 
   companion object {
     val json = RoutinesClient.json
 
-    fun change(text: String): PieceChange? = runCatching { json.decodeFromString<PieceChange>(text) }.getOrNull()
+    fun parse(text: String): PieceChange? = runCatching { json.decodeFromString<PieceChange>(text) }.getOrNull()
 
     fun chooseBody(kind: String, who: String?): String = JsonObject(mapOf("kind" to JsonPrimitive(kind), "who" to (who?.let { JsonPrimitive(it) } ?: JsonNull))).toString()
   }
