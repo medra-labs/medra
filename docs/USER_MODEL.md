@@ -6,8 +6,10 @@ Decisions are in `DECISIONS.md` ("A first, basic personalization", "Learning fro
 
 ## Three layers
 
-1. **What the person says.** The profile: name, how they want to be addressed, language, and how they like answers
-   (tone, length, how visual, how direct), plus a few lines of their own. Built (`services/src/medra/profile.py`).
+1. **What the person says.** The profile, shown as Personalización: name, how they want to be addressed, language, a
+   base style (warm, professional, direct, explanatory, with humour), how long and how visual they like answers, and two
+   texts of their own: what Medra should know about them and how they want it to answer. Built
+   (`services/src/medra/profile.py`).
 2. **What Medra learns from what they do.** The same preferences, and later others, with a value guessed from
    behaviour and a confidence. Not built; the data model has room for it.
 3. **A wider model.** What to show and when, how the interface looks, how much each agent may do alone. It is the
@@ -24,7 +26,7 @@ Everything lives on the person's server, in one file (`profile_file`). Each pref
 ```json
 {
   "preferences": {
-    "tone": {
+    "style": {
       "person":  {"value": "warm", "changed": "2026-10-20T21:10:00+02:00"},
       "learned": {"value": "playful", "confidence": 0.6, "changed": "2026-11-02T09:00:00+01:00"}
     }
@@ -47,7 +49,7 @@ The signals are the ones `DECISIONS.md` already names, taken from what the perso
 
 - **Length.** Answers they scroll past or cut short, against answers they read to the end or ask to expand.
 - **How visual.** Screens they open and use, against screens they skip to read the text, or ask "just tell me".
-- **Directness and tone.** Rephrasings they ask for ("shorter", "less formal"), and edits to what an agent wrote for them.
+- **Style.** Rephrasings they ask for ("shorter", "less formal"), and edits to what an agent wrote for them.
 - **Language.** The language they write in, over many conversations, when the profile says nothing.
 - **What to show and when** (layer 3). Accepting, dismissing, undoing (the strongest negative) and how long a card is
   looked at, counted per kind of suggestion and context before any model, as the learning decision says.
@@ -73,9 +75,10 @@ removed. How loudly a change is announced is its own setting, as the learning de
 nothing for a preference that is empty. With Jose's profile it reads:
 
 > From the profile the person keeps for you: Their name is José. They like to be addressed as Jose, de tú. They speak
-> español: use it unless they write to you in another language. They like their answers warm and close, short, with a
-> picture or a figure where it helps and straight to the point. Take it as how they like things, not as rules; what
-> they ask now comes first.
+> Español: use it unless they write to you in another language. Talk to them warmly and closely, as someone who knows
+> them would. They like their answers short and with a picture or a figure where it helps. What they want you to know
+> about them: Estudio DAW y entreno por las mañanas. Take it as how they like things, not as rules; what they ask now
+> comes first.
 
 Every turn's prompt is made in `system_prompt` (`harness/loop.py`), which calls it with the role the turn runs as: the
 general agent and every hired agent (`agent:<id>`), routines and wakes (`routines`), the day card, live apps, the app
@@ -90,7 +93,9 @@ the same function, because it reads the value that counts and does not care wher
 
 ## Readable and editable
 
-- The person reads and changes every preference on the phone ("Tu perfil" in Medra settings). What the screen shows
+- The person reads and changes every preference on the phone (Personalización, in Ajustes). A profile kept before the
+  style existed moves into it once when it is read: tone, then directness, become the style, and "anything else" becomes
+  what Medra should know about them (`profile.MOVED`). What the screen shows
   after a change is what the server stored.
 - The screen also shows, word for word, what the agents read (`GET /profile` returns it as `prompt`).
 - A learned value says so, and the person can change or remove it like any other.
