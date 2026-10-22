@@ -49,4 +49,5 @@
     <string name="profile_about_hint">A qué te dedicas, qué te interesa, qué conviene tener en cuenta.</string>
     <string name="profile_answers">Cómo quieres que responda</string>
     <string name="profile_answers_hint">Por ejemplo: «con ejemplos de código» o «sin listas largas».</string>
+    <string name="profile_language_pick">O elige uno</string>
 </resources>

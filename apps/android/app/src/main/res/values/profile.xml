@@ -49,4 +49,5 @@
     <string name="profile_about_hint">What you do, what you care about, what is worth keeping in mind.</string>
     <string name="profile_answers">How you want it to answer</string>
     <string name="profile_answers_hint">For example: “with code examples” or “no long lists”.</string>
+    <string name="profile_language_pick">Or pick one</string>
 </resources>
