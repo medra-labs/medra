@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -196,10 +197,21 @@ fun languageList(current: String?, settings: PersonalizationSettings = Personali
   val rest =
     if (!settings.allLanguages) emptyList()
     else Locale.getISOLanguages().asSequence().filter { code -> settings.languages.none { it.code == code } }.map(::choice)
-      .filter { it.name.isNotBlank() && !it.name.equals(it.code, ignoreCase = true) }
+      .filter { it.name.isNotBlank() && !it.name.equals(it.code, ignoreCase = true) && namedInItself(it.code) }
       .distinctBy { it.name.lowercase() }.sortedBy { PickerSearch.fold(it.name) }.toList()
   val all = (first + rest).distinctBy { it.name.lowercase() }
   return if (current.isNullOrBlank() || all.any { sameLanguage(it.name, current) }) all else listOf(LanguageChoice("", current.trim(), emptyList())) + all
+}
+
+/**
+ * Whether the system has a name for [code] in that language itself. Without one it falls back to the name in another
+ * language ("Alto alemán antiguo"), which would offer a language under a name that is not its own.
+ */
+private fun namedInItself(code: String): Boolean {
+  val locale = Locale.forLanguageTag(code)
+  val own = locale.getDisplayLanguage(locale)
+  val fallbacks = listOf(Locale.ENGLISH, Locale.getDefault()).filter { it.language != code }.map { locale.getDisplayLanguage(it) }
+  return own !in fallbacks
 }
 
 /** The names the language list offers, in order. */
@@ -357,7 +369,15 @@ private fun LanguagePicker(value: String?, languages: List<LanguageChoice>, onCh
   var query by rememberSaveable { mutableStateOf("") }
   var open by rememberSaveable { mutableStateOf(false) }
   val chosen = languages.firstOrNull { sameLanguage(it.name, value) }
-  val items = remember(languages) { languages.map { PickerItem("language:${it.name}", it.name, it.otherNames.firstOrNull { name -> !name.equals(it.name, ignoreCase = true) }, it.otherNames) } }
+  // Under each language, its name in the language the phone shows, when that is another.
+  val shown = LocalConfiguration.current.locales[0]
+  val items =
+    remember(languages, shown) {
+      languages.map { language ->
+        val here = if (language.code.isEmpty()) null else Locale.forLanguageTag(language.code).getDisplayLanguage(shown)
+        PickerItem("language:${language.name}", language.name, here?.takeUnless { it.equals(language.name, ignoreCase = true) }, language.otherNames)
+      }
+    }
   SearchPicker(
     label = stringResource(R.string.profile_language_pick),
     items = PickerSearch.filter(query, items),
@@ -372,7 +392,7 @@ private fun LanguagePicker(value: String?, languages: List<LanguageChoice>, onCh
       open = false
       query = ""
     },
-    placeholder = stringResource(R.string.profile_language_auto),
+    placeholder = stringResource(R.string.profile_language_choose),
     tag = "languages",
   )
 }

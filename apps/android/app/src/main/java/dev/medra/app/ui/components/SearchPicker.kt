@@ -2,6 +2,13 @@ package dev.medra.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -102,6 +109,7 @@ object PickerSearch {
  * [PickerSearch.filter] for a list on the phone, or a server's answer to [query]); [footer] is a last row that is always
  * there, such as "add by address". The open tray takes the focus to its field, so the keyboard comes up ready.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SearchPicker(
   label: String,
@@ -131,9 +139,18 @@ fun SearchPicker(
   val focused by source.collectIsFocusedAsState()
   val tray by animateColorAsState(if (open || focused) colors.surfaceContainerHigh else colors.surfaceContainer, motion.press(), label = "picker tray")
   LaunchedEffect(open) { if (open) runCatching { focus.requestFocus() } }
+  // Open, the tray and its options are scrolled into view above the keyboard, again as the keyboard or the options change.
+  val seen = remember { BringIntoViewRequester() }
+  val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+  LaunchedEffect(open, keyboard, items.size) {
+    if (open) {
+      delay(settings.revealDelayMillis)
+      runCatching { seen.bringIntoView() }
+    }
+  }
   Column(modifier.fillMaxWidth().testTag(tag), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Text(label, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-    Column(Modifier.fillMaxWidth().animateContentSize(if (open) motion.open() else motion.close()).clip(shape).background(tray, shape)) {
+    Column(Modifier.fillMaxWidth().bringIntoViewRequester(seen).animateContentSize(if (open) motion.open() else motion.close()).clip(shape).background(tray, shape)) {
       // The trigger: what is chosen, and a chevron that says it opens.
       Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).pressTone(shape, role = Role.Button) { onOpen(!open) }.padding(horizontal = 14.dp, vertical = 10.dp).testTag("$tag-trigger"),

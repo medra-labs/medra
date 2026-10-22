@@ -142,8 +142,8 @@ def guides() -> dict[str, ConnectorGuide]:
             [
                 step("Find the key in your account on the service, usually under API or developer settings.", "Busca la clave en tu cuenta del servicio, normalmente en los ajustes de API o de desarrollo."),
                 step(
-                    "When the service's documentation names the header (X-API-Key, for example), write that name. When it does not, leave Authorization.",
-                    "Si la documentación del servicio nombra la cabecera (por ejemplo X-API-Key), escribe ese nombre. Si no, deja Authorization.",
+                    "When Medra already knows the header's name, it puts the value there by itself. When it asks for the name, write the one the service's documentation gives (X-API-Key, for example), or leave Authorization.",
+                    "Si Medra ya sabe el nombre de la cabecera, pone el valor ahí sola. Si te pide el nombre, escribe el que da la documentación del servicio (por ejemplo X-API-Key) o deja Authorization.",
                 ),
                 step("Paste the value and tap Save and check. Medra connects with it to see that it works.", "Pega el valor y toca Guardar y comprobar. Medra se conecta con él para ver que funciona."),
             ],

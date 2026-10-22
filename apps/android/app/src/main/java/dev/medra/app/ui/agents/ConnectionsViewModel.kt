@@ -173,7 +173,11 @@ class ConnectionsViewModel(
     return answer
   }
 
-  fun setAdding(on: Boolean) = _state.update { it.copy(adding = on, addOpen = if (on) it.addOpen else null, picked = if (on) it.picked else null, pickerOpen = false, addError = null) }
+  /** Opens or closes the panel to add one. Closed, its search starts again from the whole catalog the next time. */
+  fun setAdding(on: Boolean) {
+    _state.update { it.copy(adding = on, addOpen = if (on) it.addOpen else null, picked = if (on) it.picked else null, pickerOpen = false, addError = null) }
+    if (!on && _state.value.catalogQuery.isNotEmpty()) search("")
+  }
 
   /** Searches the catalog as the person types, a moment after the last key, and keeps only the newest answer. */
   fun search(query: String) {
@@ -222,6 +226,7 @@ class ConnectionsViewModel(
               catalog = s.catalog.map { if (it.id == (catalog ?: registry)) it.copy(added = true) else it },
             )
           }
+          if (_state.value.catalogQuery.isNotEmpty()) search("")
           true
         }
         is ConnectorAnswer.Refused -> {

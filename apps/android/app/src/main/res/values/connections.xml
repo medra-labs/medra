@@ -103,7 +103,6 @@
     <string name="setup_saving">Checking…</string>
     <string name="setup_saved">Saved</string>
     <string name="setup_save_failed">Not saved</string>
-    <string name="setup_add">Add and check</string>
     <string name="setup_kept">Saved on your server</string>
     <string name="setup_in_settings">Set in medra.toml</string>
     <string name="setup_optional">%1$s (optional)</string>

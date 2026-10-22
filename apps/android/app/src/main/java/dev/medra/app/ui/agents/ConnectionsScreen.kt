@@ -540,7 +540,7 @@ private fun CatalogDetail(entry: CatalogEntry, language: String, onAdd: suspend 
     }
     val ready = (entry.runsProgram || entry.url != null || url.isNotBlank()) && fields.all { !it.required || it.default != null || !values[it.name].isNullOrBlank() }
     ActionButton(
-      label = stringResource(if (entry.runsProgram) R.string.connections_add_run else if (fields.isNotEmpty()) R.string.setup_add else R.string.connections_add_do),
+      label = stringResource(if (entry.runsProgram) R.string.connections_add_run else if (fields.isNotEmpty()) R.string.setup_save else R.string.connections_add_do),
       workingLabel = stringResource(if (fields.isNotEmpty()) R.string.setup_saving else R.string.connections_adding),
       doneLabel = stringResource(R.string.connections_added),
       errorLabel = stringResource(R.string.connections_add_failed),
