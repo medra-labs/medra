@@ -77,7 +77,8 @@ class RunRequest(BaseModel):
 
 
 class RecordRequest(BaseModel):
-    type: Literal["offer_made", "offer_declined", "chose", "edited"]
+    # `edited` (a screen the model patched in place) is no longer written: a tap that asks the agent is a new message.
+    type: Literal["offer_made", "offer_declined", "chose"]
     data: dict[str, Any] = {}
 
 
@@ -94,8 +95,6 @@ class ChatRequest(BaseModel):
     agent: str = "general"
     history: list[Message] = []
     locale: str | None = None
-    # The person acted on a screen: the model answers with a patch of it, not a new reply.
-    edit: bool = False
 
 
 class PairRequest(BaseModel):
@@ -266,7 +265,7 @@ def create_app(
 
         async def turn(history: list[Message], _: str):
             # The model is told why it woke; the log keeps the routine's own words, which the person sees as the message.
-            async for event in run_turn(agent, patient, provider, history, message, check, None, False, tools, approvals, role="routines"):
+            async for event in run_turn(agent, patient, provider, history, message, check, None, tools, approvals, role="routines"):
                 if event.type == "done":
                     book.remember(agent.id, event.text)
                 yield event.type, event.text
@@ -706,7 +705,7 @@ def create_app(
         async def events():
             nonlocal running
             try:
-                async for event in run_turn(agent, settings, provider, request.history, request.message, check, request.locale, request.edit, tools, approvals):
+                async for event in run_turn(agent, settings, provider, request.history, request.message, check, request.locale, tools, approvals):
                     if event.type == "done":
                         book.remember(agent.id, event.text)
                     yield event.sse()
@@ -751,7 +750,7 @@ def create_app(
         patient = settings.model_copy(update={"approval_seconds": settings.run_approval_seconds})
 
         async def turn(history: list[Message], message: str):
-            async for event in run_turn(agent, patient, provider, history, message, check, request.locale, False, tools, approvals):
+            async for event in run_turn(agent, patient, provider, history, message, check, request.locale, tools, approvals):
                 if event.type == "done":
                     book.remember(agent.id, event.text)
                 yield event.type, event.text

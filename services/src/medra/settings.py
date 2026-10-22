@@ -433,12 +433,6 @@ class PromptTexts(Strict):
         description="The quiet line the person sees when the reader found faults in a screen and the model writes it again, by language code.",
     )
     screen_marker: str = "[a screen was shown here]"
-    edit: str = (
-        "The person has acted on the screen above, and their message says what they chose. Do not write the screen again. "
-        "Answer with one fenced openui-lang block that holds only the statements that change or are new, with the same names "
-        "as in the screen: a name written again replaces the old one, and `name = null` removes it. Write words outside the block "
-        "only if the words around the screen must change, and then in one short sentence."
-    )
     proactive_day: str = (
         "Nobody has asked you anything: this is the card the person sees when their day starts, for {date}. Look at their notes, "
         "and at the weather when it changes something, and tell them in a few lines what matters today. When nothing does, a short "

@@ -243,7 +243,7 @@ async def test_a_change_without_the_level_asks_and_always_keeps_the_yes_for_that
     again = ToolCall("2", "app_data", json.dumps({"app": "agua", "action": "add", "values": {"value": 250}}))
     provider = Scripted(add, again, "Hecho.")
     approvals = Answering(answer)
-    events = [e async for e in run_turn(who, s, provider, [], "apunta 250 ml", None, "es-ES", False, {e.tool.name: e for e in app_data_tools(b)}, approvals)]
+    events = [e async for e in run_turn(who, s, provider, [], "apunta 250 ml", None, "es-ES", {e.tool.name: e for e in app_data_tools(b)}, approvals)]
     asks = [json.loads(e.text) for e in events if e.type == "ask"]
     # The card says what will happen in the person's words, never the call's arguments, and offers to keep the yes.
     assert asks[0]["title"] == "Medra quiere apuntar 250 ml en Agua" and asks[0]["detail"] == "" and asks[0]["always"] == "Siempre en Agua"
@@ -261,7 +261,7 @@ async def test_a_read_without_any_level_asks_and_always_gives_read_only(tmp_path
     s = b.settings
     who = agent(AccessBook(s).of("planner"), agent_id="planner")
     provider = Scripted(ToolCall("1", "app_data", json.dumps({"app": "run", "action": "read"})), "Vale.")
-    events = [e async for e in run_turn(who, s, provider, [], "mira", None, "en", False, {e.tool.name: e for e in app_data_tools(b)}, Answering(ALWAYS))]
+    events = [e async for e in run_turn(who, s, provider, [], "mira", None, "en", {e.tool.name: e for e in app_data_tools(b)}, Answering(ALWAYS))]
     ask = next(json.loads(e.text) for e in events if e.type == "ask")
     assert ask["title"] == "A wants to look at Run" and ask["always"] == "Always in Run"
     assert AccessBook(s).of("planner").level("run") is READ

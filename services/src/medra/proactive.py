@@ -107,7 +107,7 @@ async def quiet_turn(
     async def turn() -> None:
         nonlocal text
         # No approvals object: a tool that would ask does not run, and the model is told.
-        async for event in run_turn(agent, limited, provider, [], instruction, check, None, False, allowed, None, role=role):
+        async for event in run_turn(agent, limited, provider, [], instruction, check, None, allowed, None, role=role):
             if event.type == "done":
                 text = event.text
 

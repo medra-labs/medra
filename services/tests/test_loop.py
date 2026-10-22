@@ -105,12 +105,17 @@ def test_a_client_can_read_an_agents_face_but_not_its_instructions():
 
 
 @pytest.mark.anyio
-async def test_an_edit_asks_for_a_patch_and_a_new_reply_does_not():
-    plain, patch = Scripted("x"), Scripted("x")
-    [e async for e in run_turn(agent(), Settings(), plain, [], "hi")]
-    [e async for e in run_turn(agent(), Settings(), patch, [], "The person chose: B", edit=True)]
-    assert "has acted on the screen above" not in plain.calls[0][0]["content"]
-    assert "has acted on the screen above" in patch.calls[0][0]["content"]
+async def test_a_tap_on_a_screen_is_a_new_message_and_never_asks_for_a_patch():
+    plain = Scripted("x")
+    [e async for e in run_turn(agent(), Settings(), plain, [], "Azul\n\nContext: \"tono frío\"")]
+    system = plain.calls[0][0]["content"]
+    assert "acted on the screen" not in system and "In an edit" not in system
+    assert plain.calls[0][-1] == {"role": "user", "content": "Azul\n\nContext: \"tono frío\""}
+
+
+def test_the_server_no_longer_takes_an_edited_screen():
+    app = create_app(provider_of=lambda s, name: Scripted())
+    assert TestClient(app).post("/conversations/c1/events", json={"type": "edited", "data": {"turn": 0, "text": "x"}}).status_code == 422
 
 
 def test_only_the_latest_screens_travel_in_full():

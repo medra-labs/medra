@@ -3,8 +3,9 @@
 A conversation is a log of events on disk, one JSON line each with a sequence number: `message` (what the person said),
 then what the turn sends (`status`, `delta`, `ask`, `answered`, `offer`, `app`, `card`, `retry`) and how it ended (`done`, `error`,
 `stopped`). What the person does on the phone about an answer is kept in the same log: an offer made or turned down
-(`offer_made`, `offer_declined`), what they chose in a screen (`chose`: the turn, the group and the label) and the screen
-the model changed for it (`edited`: the turn and its whole new text), which is the answer the model sees from then on.
+(`offer_made`, `offer_declined`) and what they chose in a screen (`chose`: the turn, the group and the label). A tap that
+asks the agent is a new `message`, and the screen it came from is not changed. Logs from before that may hold `edited`
+(the turn and the screen the model patched in place), which is still the answer the model sees for that turn.
 A run is one turn: it starts from a message, runs as a task of its own and appends every event to the log.
 A client reads the log from where it left off (`events after N`) and keeps reading while the run goes on, so leaving the
 screen, losing the connection or closing the app only means reading again from the last number it saw. The history the
@@ -204,7 +205,7 @@ class Runs:
                 answers[turn] = (said, event["text"])
                 said = None
             elif event["type"] == "edited":
-                # The person acted on a screen and the phone kept the screen the model changed: that is the answer now.
+                # An older log: the phone kept the screen the model patched after a tap, and that is the answer now.
                 edit = self._data(event)
                 at, text = edit.get("turn"), edit.get("text")
                 if isinstance(at, int) and isinstance(text, str) and at in answers:

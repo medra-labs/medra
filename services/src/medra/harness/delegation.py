@@ -142,7 +142,7 @@ async def hand_over(
     try:
         provider = route_of(agent)
         async with asyncio.timeout(words.timeout_seconds):
-            async for event in run_turn(agent, limited, provider, [], message, None, language, False, tools, approvals):
+            async for event in run_turn(agent, limited, provider, [], message, None, language, tools, approvals):
                 if event.type == "done":
                     answer = event.text.strip()
                 elif event.type in ("status", "ask", "answered", "app", "card", "offer", "steer_read") and child is not None:
