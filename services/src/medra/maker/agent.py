@@ -44,12 +44,25 @@ from medra.providers.base import ModelProvider
 from medra.providers.failures import cause_of
 from medra.providers.fallback import route_for
 from medra.settings import Settings, provider_secrets
-from medra.tools.registry import Invalid, Said, Told, ToolEntry, define
+from medra.tools.registry import Invalid, Said, Told, ToolEntry, define, in_language
 
 log = logging.getLogger("medra")
 
 ProviderOf = Callable[[Settings, str], ModelProvider]
 Doubt = Callable[[str], Awaitable[str]]
+
+# What the person reads while make_app or change_app runs: the call's status line, and the title its roles' work carries.
+MAKE_TITLES = {"en": "Making an app", "es": "Haciendo una app"}
+CHANGE_TITLES = {"en": "Changing an app", "es": "Cambiando una app"}
+
+
+async def role_started(child: Child | None, role: str, title: str) -> Child | None:
+    """The first event of a role's run (planner or builder), before any of its steps: `work_start` with the role and the
+    title of the call it works for, under the calling run. A client reading the log from any point hangs the role's
+    steps, questions and end on it by its run id, so a conversation opened again shows the call as it showed live."""
+    if child is not None:
+        await child.emit("work_start", json.dumps({"role": role, "title": title}, ensure_ascii=False))
+    return child
 
 
 @dataclass
@@ -207,9 +220,11 @@ async def make_with_roles(
     language: str,
     app_id: str | None = None,
     renderer: Renderer | None = None,
+    title: str = "",
 ) -> tuple[Planning, Job | None, str]:
     """The pipeline: the planner, then the builder with the plan the person approved. Returns the planning, the builder's
-    job (None when nothing was built) and the planner's last words."""
+    job (None when nothing was built) and the planner's last words. [title] is the calling tool's status line, which
+    each role's `work_start` carries (role_started)."""
     scope = CURRENT.get()
     planning = Planning(settings.app_plan, settings.app_plan_max_questions)
     plan: str | None = None
@@ -218,7 +233,7 @@ async def make_with_roles(
     if planning.mode != "never":
         planner = load_planner(settings)
         provider = route_for(settings, provider_of, "app_planner", planner.model)
-        child = scope.child() if scope else None
+        child = await role_started(scope.child() if scope else None, "planner", title)
         planned = await run_planner(settings, book, provider, planner, planning, planner_message(settings, book, request, language, app_id, planning), language, child)
         said = planned.report
         if child is not None:
@@ -232,12 +247,13 @@ async def make_with_roles(
             planning.phase = "planning"
             try:
                 message = settings.prompts.app_planner_doubt.format(doubt=question, plan=plan)
-                settled = await run_planner(settings, book, provider, planner, planning, message, language, scope.child() if scope else None)
+                again = await role_started(scope.child() if scope else None, "planner", title)
+                settled = await run_planner(settings, book, provider, planner, planning, message, language, again)
             finally:
                 planning.phase = "building"
             return settled.report or "The planner did not answer: decide by the plan and the guide."
 
-    child = scope.child() if scope else None
+    child = await role_started(scope.child() if scope else None, "builder", title)
     planning.phase = "building"
     speaker = SPEAKER.set(child)
     current = PLANNING.set(planning)
@@ -272,7 +288,8 @@ def delegate_tools(settings: Settings, book: AppBook, provider_of: ProviderOf, r
         return Said("change_app", {"app": app.name}, [clean_text(args.get("request", ""), 400)], app.lang)
 
     async def hand_over(request: str, language: str, app_id: str | None) -> str:
-        planning, job, said = await make_with_roles(settings, book, provider_of, reader, known, request, language, app_id)
+        title = in_language(CHANGE_TITLES if app_id else MAKE_TITLES, language) or ""
+        planning, job, said = await make_with_roles(settings, book, provider_of, reader, known, request, language, app_id, title=title)
         if job is None:
             why = "the person did not approve a plan" if planning.answered else "the planner did not finish a plan"
             return (
@@ -321,7 +338,7 @@ def delegate_tools(settings: Settings, book: AppBook, provider_of: ProviderOf, r
     return [
         define(
             "make_app",
-            {"en": "Making an app", "es": "Haciendo una app"},
+            MAKE_TITLES,
             "Make a new app or widget of anything the person asks for. Call it straight away with their request, and do not ask them anything first: "
             "a planner works out what they want. It reads their notes, their apps and this conversation, asks them only what is theirs to decide "
             "(never what it can find out, what has one sensible answer, or whether to continue) and shows them the plan when it asked or decided something big. "
@@ -334,7 +351,7 @@ def delegate_tools(settings: Settings, book: AppBook, provider_of: ProviderOf, r
         ),
         define(
             "change_app",
-            {"en": "Changing an app", "es": "Cambiando una app"},
+            CHANGE_TITLES,
             "Build something new into one of the person's apps: a section, a chart, a way to use it, a look its settings cannot give. "
             "A setting (a param such as the goal or the reminder, its name, icon, colour or widget) is not built: app_data set changes it in a second. "
             "Call it straight away with their request. "
