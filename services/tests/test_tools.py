@@ -154,7 +154,9 @@ async def test_a_no_or_silence_means_the_tool_does_not_run(tmp_path):
     async for e in run_turn(agent(tools=["notes_add"]), Settings(approval_seconds=0.05), provider, [], "hi", tools=tools, approvals=approvals):
         events.append(e)
     assert not (tmp_path / "gym.md").exists()
-    assert "chose not to allow" in provider.calls[1][-1]["content"]
+    # Silence is not a no: the model is told nobody answered, and the log keeps it as expired (wake/away.py reads it).
+    assert "Nobody answered" in provider.calls[1][-1]["content"] and "chose not to allow" not in provider.calls[1][-1]["content"]
+    assert json.loads(next(e for e in events if e.type == "answered").text)["expired"] == "expired"
     assert approvals.answer("ask1", True) is False
 
 

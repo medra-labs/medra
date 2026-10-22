@@ -11,7 +11,7 @@ from typing import Literal
 
 import jsonschema
 
-from medra.harness.approvals import ALWAYS, Approval, Approvals
+from medra.harness.approvals import ALWAYS, Approval, Approvals, unanswered
 from medra.harness.cards import card_of
 from medra.harness.manifest import AgentManifest, Permission
 from medra.harness.skills import listing, load_skills
@@ -299,7 +299,12 @@ async def run_turn(
                         # "Always in Agua": the yes is kept for that app, and the rest of the turn knows it.
                         agent = keep_always(entry, agent, call.arguments)
                     # The answer is part of the turn, so a client that reads the turn later knows the question was answered.
-                    yield Event("answered", json.dumps({"id": request.id, "allow": allowed, **({"always": True} if kept else {})}))
+                    # No answer in time is not a no: it is kept as `expired`, and the model is told nobody was there to answer.
+                    missed = unanswered(answer)
+                    yield Event("answered", json.dumps({"id": request.id, "allow": allowed, **({"always": True} if kept else {}), **({"expired": missed} if missed else {})}))
+                    if missed:
+                        messages.append({"role": "tool", "tool_call_id": call.id, "content": settings.prompts.tool_unanswered.format(name=call.name)})
+                        continue
                     if not allowed:
                         tell_refused(entry, call.arguments)
                         messages.append({"role": "tool", "tool_call_id": call.id, "content": settings.prompts.tool_refused.format(name=call.name)})

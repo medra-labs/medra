@@ -1,6 +1,6 @@
 import pytest
 
-from medra.settings import Settings
+from medra.settings import Morning, Settings
 
 
 @pytest.fixture(autouse=True)
@@ -21,4 +21,9 @@ def agents_in_a_temporary_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(Settings.model_fields["auth_required"], "default", False)
     # The titler would ask the tests' scripted providers for a title and take their answers; the title tests turn it on.
     monkeypatch.setattr(Settings.model_fields["title_enabled"], "default", False)
+    # The morning summary would turn today's day card into itself and depend on the hour a test runs at; its tests turn it on.
+    monkeypatch.setattr(Morning.model_fields["on"], "default", False)
+    monkeypatch.setattr(Morning.model_fields["dir"], "default", tmp_path / "morning")
+    monkeypatch.setattr(Settings.model_fields["proactive_dir"], "default", tmp_path / "proactive")
+    Morning.model_rebuild(force=True)
     Settings.model_rebuild(force=True)

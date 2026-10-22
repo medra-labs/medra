@@ -11,6 +11,17 @@ from typing import Any
 
 # The answer to a permission that keeps the yes for what the call reaches ("Siempre en Agua"): see ToolEntry.always.
 ALWAYS = "always"
+# Why a question got no answer, which is not the person's no: nobody answered in time, too many questions waited already,
+# or the server restarted while it waited (Runs.recover). Each is kept in the `answered` event as `expired`.
+EXPIRED = "expired"
+FULL = "full"
+RESTART = "restart"
+UNANSWERED = (EXPIRED, FULL, RESTART)
+
+
+def unanswered(answer: Any) -> str | None:
+    """Why [answer] is no answer at all (EXPIRED, FULL or RESTART), or None for an answer the person gave."""
+    return answer if isinstance(answer, str) and answer in UNANSWERED else None
 
 
 @dataclass(frozen=True)
@@ -38,15 +49,16 @@ class Approvals:
 
     async def wait_answer(self, question_id: str, seconds: float) -> Any:
         """What the person answered to the question [question_id]: True or False for a permission, an object for a
-        question with an answer of its own. None when no answer came in time or too many questions wait already."""
+        question with an answer of its own. EXPIRED when no answer came in time and FULL when too many questions wait
+        already: neither is a no, and the callers say so (harness/loop.py, harness/asking.py)."""
         if len(self._pending) >= self._limit:
-            return None
+            return FULL
         future: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
         self._pending[question_id] = future
         try:
             return await asyncio.wait_for(future, seconds)
         except TimeoutError:
-            return None
+            return EXPIRED
         finally:
             self._pending.pop(question_id, None)
 

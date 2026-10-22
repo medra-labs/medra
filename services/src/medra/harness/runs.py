@@ -21,6 +21,7 @@ import secrets
 import time
 from collections.abc import AsyncIterator, Callable, Coroutine
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -174,7 +175,7 @@ class Runs:
         started inside another one (Scope.child). [cause] says what failed, for an `error`: the text stays the words the
         person reads, and the cause is for whoever looks into it (providers/failures.py keeps it free of secrets)."""
         log_ = self._log(conversation)
-        event = {"seq": log_.last + 1, "type": type_, "text": text, "run": run}
+        event = {"seq": log_.last + 1, "type": type_, "text": text, "run": run, "at": datetime.now().astimezone().isoformat(timespec="seconds")}
         if parent:
             event["parent"] = parent
         if cause:
@@ -226,6 +227,46 @@ class Runs:
 
     def count(self) -> int:
         return sum(1 for c in list(self._running) if self.running(c))
+
+    @staticmethod
+    def open_run(events: list[dict[str, Any]]) -> tuple[str | None, list[str]]:
+        """The last run of a log when it has no end yet, and the questions in it nobody answered."""
+        run = next((e.get("run") for e in reversed(events) if e.get("type") == "message" and e.get("run")), None)
+        if run is None:
+            return None, []
+        mine = [e for e in events if e.get("run") == run]
+        if any(e.get("type") in ENDS for e in mine):
+            return None, []
+        asked = [Runs._data(e).get("id") for e in mine if e.get("type") == "ask"]
+        answered = {Runs._data(e).get("id") for e in mine if e.get("type") == "answered"}
+        return run, [a for a in asked if isinstance(a, str) and a not in answered]
+
+    async def recover(self, text: str) -> list[str]:
+        """Closes the runs a restart of the server cut. A run lives in this process, so one that was working, or waiting for
+        the person's answer, when the server stopped has no end in its log and nothing will ever answer its question. Each
+        open question is closed as `expired` with the reason `restart` (it was not a no), and the run ends with an `error`
+        whose cause is `interrupted`, so the conversation, the wake log and the home's block say it stopped and why, and
+        nothing waits there forever. Returns the conversations it closed."""
+        closed: list[str] = []
+        for path in sorted(self.folder.glob("*/events.jsonl")) if self.folder.exists() else []:
+            conversation = path.parent.name
+            if not ID.match(conversation) or self.running(conversation):
+                continue
+            # Read apart from the cache, so recovering does not keep every conversation in memory.
+            events = []
+            for line in path.read_text().splitlines():
+                try:
+                    events.append(json.loads(line))
+                except json.JSONDecodeError:
+                    continue
+            run, questions = self.open_run(events)
+            if run is None:
+                continue
+            for question in questions:
+                await self.append(conversation, "answered", json.dumps({"id": question, "allow": False, "expired": "restart"}), run)
+            await self.append(conversation, "error", text, run, cause="interrupted")
+            closed.append(conversation)
+        return closed
 
     async def start(self, conversation: str, message: str, turn: Turn, seed: list[Message] | None = None, on_end: Callable[[], None] | None = None) -> tuple[Run, int]:
         """Stores the message and starts its run. Returns the run and the number of the event before the message, so a

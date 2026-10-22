@@ -74,7 +74,8 @@ def test_a_run_goes_on_with_nobody_watching_and_the_next_turn_sees_it(tmp_path):
         assert started["after"] == 0
         events = until(client, conversation, "done")
         assert [e["type"] for e in events][0] == "message" and events[0]["text"] == "hola"
-        assert events[-1] == {"seq": len(events), "type": "done", "text": "Hola, ¿qué tal?", "run": started["run"]}
+        # Every event says when it was written, which the home's "while you were away" block reads (wake/away.py).
+        assert events[-1].pop("at") and events[-1] == {"seq": len(events), "type": "done", "text": "Hola, ¿qué tal?", "run": started["run"]}
         assert "".join(e["text"] for e in events if e["type"] == "delta") == "Hola, ¿qué tal?"
         # The conversation is the server's: the next turn is given it without the phone sending it.
         second = client.post("/runs", json={"message": "y tú", "conversation": conversation}).json()

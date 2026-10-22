@@ -35,6 +35,7 @@ class SourceKind(StrEnum):
     APP = "app"  # an app's reminder, scheduled on the phone
     ROUTINE = "routine"  # a routine of an agent that may notify
     AGENT = "agent"  # an agent, with the notify tool, in any of its turns
+    MORNING = "morning"  # the morning summary (morning.py): off means no summary and no notification
 
 
 class SourceError(Exception):
@@ -52,6 +53,8 @@ class Sources:
     routines: RoutineBook
     agents: AgentBook
     notices: NoticeBook
+    # The morning summary (morning.MorningSummary), when the server has one.
+    morning: Any = None
 
 
 def source_id(kind: SourceKind, *keys: str) -> str:
@@ -68,6 +71,8 @@ def parse(given: str) -> tuple[SourceKind, list[str]]:
 
 def source_of_notice(row: dict[str, Any]) -> str | None:
     """The source a notification in the log came from: its routine when a routine sent it, else its agent."""
+    if row.get("from") == SourceKind.MORNING.value:
+        return SourceKind.MORNING.value
     agent = row.get("agent")
     if not agent:
         return None
@@ -227,10 +232,27 @@ def agent_sources(world: Sources, words: dict[str, Any]) -> list[dict[str, Any]]
     return out
 
 
+def morning_sources(world: Sources, words: dict[str, Any]) -> list[dict[str, Any]]:
+    """The morning summary, while the server can make one. Its switch is the summary itself: off, it is neither made nor sent."""
+    if world.morning is None or not world.settings.morning.enabled:
+        return []
+    state = world.morning.state(words.get("_language"))
+    agent = world.agents.get(world.settings.morning.agent)
+    owner = {"kind": "agent", "id": world.settings.morning.agent, "name": agent.name if agent else world.settings.morning.agent, "icon": agent.icon if agent else "bot"}
+    parts = [words["at"].format(at=state["at"])]
+    if state["moved"] and state["on"]:
+        parts.append(words["morning_quiet"])
+    if not state["notify"]:
+        parts.append(words["morning_no_notice"])
+    schedule = {k: state[k] for k in ("at", "next", "notify", "quiet_hours")}
+    return [entry(SourceKind.MORNING, [], state["name"], "sunrise", owner, words["join"].join(parts), schedule, words["morning_why"], bool(state["on"]), morning={k: state[k] for k in ("on", "at", "notify")})]
+
+
 READERS: dict[SourceKind, Callable[[Sources, dict[str, Any]], list[dict[str, Any]]]] = {
     SourceKind.APP: app_sources,
     SourceKind.ROUTINE: routine_sources,
     SourceKind.AGENT: agent_sources,
+    SourceKind.MORNING: morning_sources,
 }
 
 
@@ -249,14 +271,19 @@ def _agent_write(world: Sources, keys: list[str], on: bool) -> None:
     world.notices.mute(keys[0], not on)
 
 
+def _morning_write(world: Sources, keys: list[str], on: bool) -> None:
+    world.morning.book.choose({"on": on})
+
+
 WRITERS: dict[SourceKind, Callable[[Sources, list[str], bool], None]] = {
     SourceKind.APP: _app_write,
     SourceKind.ROUTINE: _routine_write,
     SourceKind.AGENT: _agent_write,
+    SourceKind.MORNING: _morning_write,
 }
 
-# How many keys an id of each kind has after its kind: an app's id; an agent and its routine; an agent.
-KEYS = {SourceKind.APP: 1, SourceKind.ROUTINE: 2, SourceKind.AGENT: 1}
+# How many keys an id of each kind has after its kind: an app's id; an agent and its routine; an agent; none.
+KEYS = {SourceKind.APP: 1, SourceKind.ROUTINE: 2, SourceKind.AGENT: 1, SourceKind.MORNING: 0}
 
 
 # --- the list and the switch -------------------------------------------------------------------------------------------

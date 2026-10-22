@@ -21,10 +21,10 @@ def device_of(request: Request) -> tuple[str, float | None]:
     return (device.id, device.created) if device is not None else (NO_DEVICE, None)
 
 
-def add_notify_routes(app: FastAPI, notices: NoticeBook, book: AgentBook, routines: RoutineBook, waker: Waker, apps: AppBook, authorize: Callable[..., Any]) -> None:
+def add_notify_routes(app: FastAPI, notices: NoticeBook, book: AgentBook, routines: RoutineBook, waker: Waker, apps: AppBook, authorize: Callable[..., Any], morning: Any = None) -> None:
     """Registered before the agent routes that take any action name, so /agents/{id}/notifications is not read as one."""
     settings = notices.settings
-    world = Sources(settings, apps, routines, book, notices)
+    world = Sources(settings, apps, routines, book, notices, morning)
 
     def shown(rows: list[dict[str, Any]], full: bool) -> list[dict[str, Any]]:
         """Each notification with its agent's name and icon; [full] adds why it was sent: its routine and what woke it."""

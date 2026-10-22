@@ -17,6 +17,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
+from medra.harness.approvals import unanswered
 from medra.harness.runs import CURRENT, Child
 
 # The sub-agent's run the current work speaks through, while a job runs on behalf of a run (maker/agent.py).
@@ -83,8 +84,10 @@ async def ask(kind: str, body: dict[str, Any], seconds: float) -> Any:
     question_id = approvals.new_id()
     await emit("ask", json.dumps({"id": question_id, "kind": kind, **body}, ensure_ascii=False))
     answer = await approvals.wait_answer(question_id, seconds)
+    # No answer in time is kept apart from an answer, so the log (and the home's block) says it waited, not that they said no.
+    missed = unanswered(answer)
     answer = answer if isinstance(answer, dict) else None
-    await emit("answered", json.dumps({"id": question_id, "kind": kind, "allow": answer is not None, "answer": answer}, ensure_ascii=False))
+    await emit("answered", json.dumps({"id": question_id, "kind": kind, "allow": answer is not None, "answer": answer, **({"expired": missed} if missed else {})}, ensure_ascii=False))
     return answer
 
 

@@ -8,7 +8,7 @@ from datetime import date
 from collections.abc import Callable
 from typing import Any, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Body, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
@@ -34,7 +34,7 @@ from medra.notify.api import add_notify_routes
 from medra.notify.book import NoticeBook
 from medra.notify.push import Pusher
 from medra.images import RATIOS, ImageFinder, ImageFindError, RateLimited
-from medra.proactive import ProactiveError, prepare_day_card, run_schedule
+from medra.proactive import ProactiveError, prepare_day_card, quiet_turn, read_card, run_schedule, write_card
 from medra.devices import PairingRefused
 from medra.pair import devices_of
 from medra.release import ReleaseMissing, Releases, notes_image
@@ -46,7 +46,12 @@ from medra.settings import Settings, auth_token, load_settings, provider_secrets
 from medra.tools.catalogue import build_tools
 from medra.tools.registry import ToolEntry, decide_entry, scope_of
 from medra.tools.weather import Forecast, forecaster
-from medra.wake.api import add_wake_routes
+from medra.wake.api import add_away_routes, add_wake_routes
+from medra.wake.away import Seen, World as AwayWorld, assemble as assemble_away, gather as gather_away, words_in as away_words
+from medra.morning import MorningBook, MorningError, MorningSummary, agent_facts, app_facts, weather_facts
+from medra.notify.book import clip, decide_notice
+from medra.harness.manifest import Effect
+from medra.tools.registry import available_to, bundle_of, with_bundles
 from medra.wake.routines import Routine, RoutineBook
 from medra.wake.signals import Signals
 from medra.wake.waker import Waker
@@ -234,10 +239,11 @@ def create_app(
     proactive_lock = asyncio.Lock()
     last_refresh: float | None = None
     last_app_refresh: dict[str, float] = {}
+    forecast = forecast or forecaster(settings.tool_timeout_seconds)
     live = LiveApps(
         settings,
         apps,
-        forecast or forecaster(settings.tool_timeout_seconds),
+        forecast,
         lambda: book.get(settings.app_live_agent),
         lambda agent: roles.route(provider_of, "app_live", agent),
         tools,
@@ -285,8 +291,114 @@ def create_app(
     waker = Waker(settings, routines, runs, begin, active)
     signals.listener = waker.emit
 
+    # What agents did while the person was away, for the home's block (wake/away.py).
+    away_seen = Seen(settings, waker.now)
+
+    def away_world(language: str | None) -> AwayWorld:
+        return AwayWorld(settings, waker, runs, routines, book, lambda c: titles.row(c).get("title"), away_words(settings, language))
+
+    # The morning summary (morning.py): today's card, made at the person's time, and one notification.
+    morning_book = MorningBook(settings)
+
+    def morning_agent():
+        return book.get(settings.morning.agent) or book.templates.get(settings.morning.agent)
+
+    def morning_tools(agent) -> dict[str, ToolEntry]:
+        """What the summary may read: its listed tools and the connectors given to its agent, never a write, and only what
+        the agent may use without asking (nobody is there to answer)."""
+        given = with_bundles(agent, tools)
+        out = {}
+        for name, entry in available_to(given, tools).items():
+            listed = name in settings.morning.tools or (settings.morning.connectors and bundle_of(entry) is not None)
+            if listed and effect_of(entry.tool) is not Effect.WRITE and decide_entry(given, entry, {}) is Permission.ALLOW:
+                out[name] = entry
+        return out
+
+    def weather_place() -> str | None:
+        if settings.morning.place:
+            return settings.morning.place
+        for row in apps.listing() if settings.apps_enabled else []:
+            if row.get("template") == "weather" and row.get("state") == "active":
+                try:
+                    place = apps.get(str(row["id"])).get("params", {}).get("place")
+                except Exception:
+                    continue
+                if place:
+                    return str(place)
+        return None
+
+    async def morning_facts() -> tuple[list[str], list[str]]:
+        lines = await weather_facts(weather_place(), forecast)
+        if settings.apps_enabled:
+            lines += app_facts(apps)
+        world = away_world(None)
+        lines += agent_facts(assemble_away(gather_away(world), lambda e: False, settings.wake_away_max))
+        agent = morning_agent()
+        services = sorted({e.service for e in morning_tools(agent).values() if e.service}) if agent else []
+        return lines, services
+
+    async def morning_turn(instruction: str) -> tuple[str, list[str]]:
+        agent = morning_agent()
+        if agent is None:
+            raise MorningError(f"no agent named {settings.morning.agent}", 404)
+        # The summary is today's card when it is on, so it takes the day card's model.
+        provider = roles.route(provider_of, "day_card", agent)
+        return await quiet_turn(settings, agent, provider, instruction, morning_tools(agent), check, settings.morning.max_rounds, settings.morning.timeout_seconds, "the morning summary took too long", "day_card")
+
+    def morning_notify(title: str, line: str) -> dict[str, Any] | None:
+        """One notification, decided as any agent's (notify/book.py): the agent's grant for notify, the person's mute, the
+        quiet hours and the daily cap."""
+        agent = book.get(settings.morning.agent)
+        entry = tools.get("notify")
+        if agent is None or entry is None:
+            return None
+        verdict = decide_notice(
+            enabled=settings.notify_enabled,
+            has_agent=True,
+            permission=decide(agent, entry.tool),
+            approved=False,
+            muted=notices.muted(agent.id),
+            now=notices.now(),
+            quiet_hours=settings.wake_quiet_hours,
+            sent_today=notices.sent_today(agent.id),
+            cap=notices.cap(agent.id),
+        )
+        row = notices.record(
+            {
+                "agent": agent.id,
+                "title": clip(title, settings.notify_title_max_chars),
+                "line": clip(line, settings.notify_line_max_chars),
+                "opens": {"kind": "home", "id": None},
+                "importance": "normal",
+                "conversation": None,
+                "run": None,
+                "routine": None,
+                "from": "morning",
+                "outcome": "sent" if verdict.send else "held",
+                "reason": str(verdict.reason),
+            }
+        )
+        if verdict.send:
+            pusher.ping(notices.endpoints())
+        return row
+
+    morning = MorningSummary(settings, morning_book, waker.now, morning_facts, morning_turn, lambda day, card: write_card(settings, day, card), lambda day: read_card(settings, day), morning_notify, waker.log.write)
+
     async def prepare(day: date, fresh: bool = False) -> dict[str, object]:
-        """The day card for [day], made if it is missing. Only one run at a time, so two requests do not pay twice."""
+        """The day card for [day], made if it is missing. Only one run at a time, so two requests do not pay twice. While the
+        morning summary is on, today's card is the summary: nothing before its time, and made at once if its time passed
+        and the scheduler has not made it yet."""
+        if morning.on():
+            found = morning.today()
+            if found is not None and not fresh:
+                return found
+            if not fresh and (morning.waiting_for_time() or morning_book.made() == day.isoformat()):
+                # Before its time there is no card for today; after a failed one, a new one waits for the person's refresh.
+                raise HTTPException(404, "today's morning summary is not made yet")
+            try:
+                return await morning.make({"kind": "manual" if fresh else "asked"}, again=fresh)
+            except MorningError as error:
+                raise HTTPException(error.status, str(error)) from error
         agent = book.get(settings.proactive_agent) or book.templates.get(settings.proactive_agent)
         if agent is None:
             raise HTTPException(404, f"no agent named {settings.proactive_agent}")
@@ -303,6 +415,15 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         tasks = []
+        # A run a restart cut, or a question it waited on, is closed and says why, so nothing waits forever unseen.
+        try:
+            closed = await runs.recover(settings.prompts.run_interrupted)
+            if closed:
+                log.info("closed %d runs a restart cut: %s", len(closed), ", ".join(closed))
+        except Exception:
+            log.exception("closing the runs a restart cut failed")
+        if settings.morning.enabled:
+            tasks.append(asyncio.create_task(morning.run()))
         if settings.proactive_enabled and settings.proactive_schedule:
             tasks.append(asyncio.create_task(run_schedule(settings, prepare)))
         if settings.apps_enabled and settings.app_refresh_schedule:
@@ -356,7 +477,36 @@ def create_app(
         return HTTPException(status, str(error))
 
     add_wake_routes(app, waker, routines, book, authorize)
-    add_notify_routes(app, notices, book, routines, waker, apps, authorize)
+    add_away_routes(app, away_world, away_seen, authorize)
+    add_notify_routes(app, notices, book, routines, waker, apps, authorize, morning)
+
+    @app.get("/morning", dependencies=[Depends(authorize)])
+    async def morning_state(lang: str | None = None) -> dict[str, Any]:
+        """The morning summary: on, its time, whether it notifies, when it is made next (after the quiet hours) and whether
+        today's is made. The phone's language is kept, so the summary is written in it."""
+        morning_book.heard(lang)
+        return morning.state(lang)
+
+    @app.post("/morning", dependencies=[Depends(authorize)])
+    async def morning_choose(body: dict[str, Any] = Body(...), lang: str | None = None) -> dict[str, Any]:
+        """`{"on", "at", "notify"}`, any of them: the person's choice, answered as read back."""
+        if not settings.morning.enabled:
+            raise HTTPException(404, "the morning summary is turned off on this server")
+        try:
+            morning_book.choose({k: body.get(k) for k in ("on", "at", "notify")})
+        except MorningError as error:
+            raise HTTPException(error.status, str(error)) from error
+        return morning.state(lang)
+
+    if settings.morning.debug_trigger:
+
+        @app.post("/debug/morning", dependencies=[Depends(authorize)])
+        async def morning_now() -> dict[str, Any]:
+            """Makes today's summary now, whatever the time, for trying it out (`morning.debug_trigger`)."""
+            try:
+                return await morning.make({"kind": "manual"}, again=True)
+            except MorningError as error:
+                raise HTTPException(error.status, str(error)) from error
     add_connector_routes(app, connectors, book, authorize)
     add_memory_routes(app, memory, book, settings, signals, authorize)
 

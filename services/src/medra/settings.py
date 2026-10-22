@@ -361,6 +361,14 @@ class PromptTexts(Strict):
         "(\"Vale, no lo apunto\") and do not call it an error or a denied permission. Do not ask again unless they bring it up, "
         "do not offer it another way, and do not point to anything below your answer: there is nothing there."
     )
+    tool_unanswered: str = (
+        "Nobody answered the question about {name} in time, so it did not run. The person did not say no: they were not there. "
+        "Say in a line what is still waiting for their yes, so they can ask for it again, and do not call it a refusal."
+    )
+    run_interrupted: str = Field(
+        default="The server restarted while this was working, so it stopped here. Nothing that still needed your yes was done.",
+        description="What a conversation says when its turn was cut by a restart of the server (Runs.recover).",
+    )
     tool_bad_arguments: str = "The arguments for {name} were not valid: {error}. Call it again with valid ones."
     tool_broken_arguments: str = (
         "Your call to {name} did not run: its arguments could not be read, because {error}. "
@@ -437,6 +445,24 @@ class PromptTexts(Strict):
         "Nobody has asked you anything: this is the card the person sees when their day starts, for {date}. Look at their notes, "
         "and at the weather when it changes something, and tell them in a few lines what matters today. When nothing does, a short "
         "line saying so is a good card. Keep to what you found: you can only read here, and the card is all they will see."
+    )
+    morning: str = Field(
+        default=(
+            "Nobody has asked you anything: this is the short summary the person finds on their home when their morning starts, "
+            "{weekday} {date}, at {time}. Write every word in the language with the code {language}.\n\n"
+            "What is already known for today:\n{facts}\n\n"
+            "{services}"
+            "Make it short and visual, something to take in at a glance: a few pieces (the weather as one line or figure, what "
+            "is on today, what is waiting for them), not a report. Leave out whatever is empty, and do not mention what is not "
+            "connected. A quiet day can be two lines. You can only read here, and nobody is there to answer a question.\n"
+            "Answer with the screen, and after it one plain sentence of at most {line_chars} characters that sums up the morning "
+            "for a notification."
+        ),
+        description="The free guidance for the morning summary (morning.py). {facts} is what the server already knows (the weather, the apps' goals and reminders, what agents did or wait on); {services} says which connected services it may read, or is empty.",
+    )
+    morning_services: str = Field(
+        default="You can read {services} with your tools; look there for what is on today (a calendar's events, for example).\n\n",
+        description="The line of the morning summary's guidance that names the connected services it may read. Left out when none is connected.",
     )
     live_app: str = (
         "Nobody is waiting on this turn. You keep a small app on the person's phone up to date, and this is one refresh of it. "
@@ -618,6 +644,9 @@ def _source_words() -> dict[str, dict[str, Any]]:
             "app_why": "The reminder of your app {app}",
             "routine_why": "A routine of {agent}: {prompt}",
             "agent_muted": "{agent} is silenced, so this does not notify either",
+            "morning_why": "A short summary of your day on the home: the weather, what is on today and what your agents wait on",
+            "morning_quiet": "after the quiet hours",
+            "morning_no_notice": "on the home only, without a notification",
             "join": " · ",
         },
         "es": {
@@ -643,6 +672,9 @@ def _source_words() -> dict[str, dict[str, Any]]:
             "app_why": "El recordatorio de tu app {app}",
             "routine_why": "Una rutina de {agent}: {prompt}",
             "agent_muted": "{agent} está en silencio, así que esto tampoco avisa",
+            "morning_why": "Un resumen corto de tu día en el inicio: el tiempo, lo que tienes hoy y lo que esperan tus agentes",
+            "morning_quiet": "al acabar las horas de silencio",
+            "morning_no_notice": "solo en el inicio, sin notificación",
             "join": " · ",
         },
     }
@@ -656,6 +688,84 @@ class NotifySources(Strict):
         description="How a source says when it fires and why it exists, by language code; English is the fallback. Each is a value, not a code path.",
     )
     why_chars: int = Field(default=120, ge=20, description="The longest 'why' a source shows; a routine's prompt is cut at a word to it.")
+
+
+def _away_words() -> dict[str, dict[str, str]]:
+    return {
+        "en": {
+            "working": "Working on it",
+            "waiting": "Waiting for your yes: {question}",
+            "asking": "Asking you: {question}",
+            "expired": "It waited for your yes and nobody answered in time, so it did not do it",
+            "restart": "The server restarted while it worked, so it stopped there",
+            "failed": "It did not work out",
+            "done": "Done",
+            "delegated": "{agent} finished: {title}",
+            "delegated_failed": "{agent} could not finish: {title}",
+            "app_made": "Made the app {app}",
+            "app_changed": "Changed the app {app}",
+            "note_made": "Started the note {note}",
+            "note_kept": "Kept in {note}: {line}",
+            "morning_failed": "Your morning summary could not be made",
+        },
+        "es": {
+            "working": "Trabajando en ello",
+            "waiting": "Espera tu sí: {question}",
+            "asking": "Te pregunta: {question}",
+            "expired": "Esperó tu sí y nadie respondió a tiempo, así que no lo hizo",
+            "restart": "El servidor se reinició mientras trabajaba y se quedó ahí",
+            "failed": "No salió bien",
+            "done": "Hecho",
+            "delegated": "{agent} terminó: {title}",
+            "delegated_failed": "{agent} no pudo terminar: {title}",
+            "app_made": "Hizo la app {app}",
+            "app_changed": "Cambió la app {app}",
+            "note_made": "Empezó la nota {note}",
+            "note_kept": "Guardó en {note}: {line}",
+            "morning_failed": "No se pudo hacer tu resumen de la mañana",
+        },
+    }
+
+
+class Away(Strict):
+    """The home's "Mientras no estabas" block: what agents did in the background since the person last looked (away.py)."""
+
+    sources: list[Literal["routine", "run", "delegated", "app", "note"]] = Field(
+        default_factory=lambda: ["routine", "run", "delegated", "app", "note"],
+        description="The kinds of background work the block gathers: routines' wakes, turns that wait or failed, work handed to another agent, apps made or changed, notes kept.",
+    )
+    seen_keep: int = Field(default=500, ge=10, description="How many entries the person has seen are remembered, so they do not come back. The oldest go first.")
+    earlier_max: int = Field(default=20, ge=0, description="How many entries already seen the wake log still lists under 'already seen'.")
+    line_chars: int = Field(default=140, ge=20, description="The longest line an entry shows; longer ones are cut at a word.")
+    words: dict[str, dict[str, str]] = Field(
+        default_factory=_away_words,
+        description="What an entry says, by language code; English is the fallback. {question}, {agent}, {title}, {app}, {note} and {line} are filled in.",
+    )
+
+
+class Morning(Strict):
+    """The morning summary (morning.py): a short card of the day, made at the time the person chose, on the home and in one
+    notification. The person's own on/off, time and notification are kept apart (`dir`) and start from these defaults."""
+
+    enabled: bool = Field(default=True, description="Whether the server may make a morning summary at all. Off, the person cannot turn it on either, and the day card works as before.")
+    on: bool = Field(default=True, description="Whether the summary is made every morning until the person says otherwise.")
+    at: str = Field(default="07:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="The time of day it is made, as HH:MM, until the person moves it. Inside the quiet hours it waits for them to end.")
+    notify: bool = Field(default=True, description="Whether it also sends one notification, held as any other by the agent's notify grant, the person's mute, the quiet hours and the daily cap.")
+    agent: str = Field(default="general", description="The agent that writes it: its model route, its notes and the connectors given to it.")
+    tools: list[str] = Field(
+        default_factory=lambda: ["notes_list", "notes_read", "notes_search", "weather_forecast", "apps_list", "app_data"],
+        description="The tools it may use besides the connectors', and only those of them the agent has, that do not write and that the agent may use without asking.",
+    )
+    connectors: bool = Field(default=True, description="Whether it may read the connectors given to its agent (a calendar, for one), under the same grants as any turn: a tool that would ask does not run.")
+    place: str | None = Field(default=None, description="Where the weather is looked up. Unset, the place of the person's weather app, if they have one; otherwise the model finds it in the notes or leaves the weather out.")
+    max_rounds: int = Field(default=4, ge=0, description="How many times its run may ask for tools before it has to answer.")
+    timeout_seconds: float = Field(default=150.0, gt=0, description="How long its run may take in all.")
+    catch_up_hours: float = Field(default=4.0, ge=0, description="A summary missed while the server was down is still made when it is back, if its time is at most this old.")
+    line_chars: int = Field(default=140, ge=20, description="The longest line its notification carries.")
+    dir: Path = Field(default=ROOT / "data" / "morning", description="Where the person's choice (on, time, notification) and the last day it was made are kept.")
+    names: dict[str, str] = Field(default_factory=lambda: {"en": "Morning summary", "es": "Resumen de la mañana"}, description="What it is called on the phone and in the wake log, by language code.")
+    titles: dict[str, str] = Field(default_factory=lambda: {"en": "Your morning", "es": "Tu mañana"}, description="The title of its notification, by language code.")
+    debug_trigger: bool = Field(default=False, description="Whether POST /debug/morning makes the summary now, for trying it out. Off on a real server.")
 
 
 class Settings(Strict):
@@ -673,6 +783,8 @@ class Settings(Strict):
 
     delegation: Delegation = Field(default_factory=Delegation)
     notify_sources: NotifySources = Field(default_factory=NotifySources)
+    away: Away = Field(default_factory=Away)
+    morning: Morning = Field(default_factory=Morning)
     steering: Steering = Field(default_factory=Steering)
     providers: dict[str, Provider] = Field(
         default_factory=lambda: {"deepseek": Provider(base_url="https://api.deepseek.com", api_key_env="DEEPSEEK_API_KEY")}

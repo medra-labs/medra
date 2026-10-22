@@ -8,8 +8,32 @@ from cronsim import CronSim
 from fastapi import Body, Depends, FastAPI, HTTPException
 
 from medra.harness.agents import AgentBook
+from medra.wake.away import Seen, World, block
 from medra.wake.routines import Routine, RoutineBook, RoutineError, change_of, cron_of
 from medra.wake.waker import Waker, quiet
+
+
+def add_away_routes(app: FastAPI, world_in: Callable[[str | None], World], seen: Seen, authorize: Callable[..., Any]) -> None:
+    """The home's "Mientras no estabas" block (wake/away.py)."""
+
+    @app.get("/away", dependencies=[Depends(authorize)])
+    async def away_block(lang: str | None = None) -> dict[str, Any]:
+        """What agents did in the background since the person last looked, in the order the block shows it: what waits for
+        their approval, what failed, what was done, what is worth knowing. `earlier` is what they have already seen."""
+        return block(world_in(lang), seen)
+
+    @app.post("/away/seen", dependencies=[Depends(authorize)])
+    async def away_seen(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+        """`{"ids": [...]}`: the person saw these entries; `{"conversation": id}`: they opened it, so what happened there
+        until now is seen. An entry that waits for approval stays until it is answered."""
+        ids = body.get("ids") or []
+        conversation = body.get("conversation")
+        if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids) or len(ids) > 200:
+            raise HTTPException(400, "ids is a list of entry ids")
+        if conversation is not None and not isinstance(conversation, str):
+            raise HTTPException(400, "conversation is a conversation id")
+        seen.mark(ids, conversation)
+        return {"ok": True}
 
 
 def next_slot(routine: Routine, now: datetime, quiet_hours: str | None) -> str | None:
