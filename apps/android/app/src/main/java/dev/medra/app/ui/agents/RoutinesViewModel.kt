@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.medra.app.data.Agent
 import dev.medra.app.data.AgentsClient
+import dev.medra.app.data.AwayBlock
+import dev.medra.app.data.AwayEntry
 import dev.medra.app.data.Routine
 import dev.medra.app.data.RoutineResult
 import dev.medra.app.data.RoutinesClient
@@ -118,10 +120,16 @@ class RoutinesViewModel(private val agentId: String, private val api: RoutinesAp
     }
 }
 
-data class WakeLogState(val wakes: List<Wake>? = null, val loading: Boolean = true, val agent: Agent? = null)
+/** [earlier] is what the home's "while you were away" block showed and the person has seen: it stays reachable here. */
+data class WakeLogState(val wakes: List<Wake>? = null, val loading: Boolean = true, val agent: Agent? = null, val earlier: List<AwayEntry> = emptyList())
 
 /** The log of wakes, for one agent or all, read again while it is open so a run that ends shows how. */
-class WakeLogViewModel(private val agentId: String?, private val api: RoutinesApi = RoutinesApi.of()) : ViewModel() {
+class WakeLogViewModel(
+  private val agentId: String?,
+  private val api: RoutinesApi = RoutinesApi.of(),
+  /** The home's block, for what was already seen there; only the whole log (no [agentId]) lists it. */
+  private val away: (suspend () -> AwayBlock?)? = null,
+) : ViewModel() {
   private val _state = MutableStateFlow(WakeLogState())
   val state: StateFlow<WakeLogState> = _state
 
@@ -133,7 +141,8 @@ class WakeLogViewModel(private val agentId: String?, private val api: RoutinesAp
   fun load() {
     viewModelScope.launch {
       val wakes = api.log(agentId)
-      _state.update { it.copy(wakes = wakes ?: it.wakes, loading = false) }
+      val earlier = if (agentId == null) away?.let { runCatching { it() }.getOrNull() }?.earlier else null
+      _state.update { it.copy(wakes = wakes ?: it.wakes, loading = false, earlier = earlier ?: it.earlier) }
     }
   }
 }

@@ -55,12 +55,14 @@ class NoticeSourcesTest {
     "routine" to listOf(SourceAnswer.Done(source("routine:general:ab12")) to { s -> s == LocalStep.Nothing }, SourceAnswer.Failed to { s -> s == LocalStep.Nothing }),
     "agent" to listOf(SourceAnswer.Done(source("agent:general")) to { s -> s == LocalStep.Nothing }, SourceAnswer.Gone to { s -> s == LocalStep.Nothing }),
     PHONE_KIND to listOf(SourceAnswer.Gone to { s -> s == LocalStep.Cancel("agua") }),
+    // The morning summary is made on the server: nothing to schedule here.
+    "morning" to listOf(SourceAnswer.Done(source("morning")) to { s -> s == LocalStep.Nothing }, SourceAnswer.Failed to { s -> s == LocalStep.Nothing }),
   )
 
   @Test
   fun `one rule says what the phone does after a switch, for every kind`() {
     assertEquals(SOURCE_KINDS.toSet(), table.keys)
-    val ids = mapOf("app" to "app:agua", "routine" to "routine:general:ab12", "agent" to "agent:general", PHONE_KIND to "phone:agua")
+    val ids = mapOf("app" to "app:agua", "routine" to "routine:general:ab12", "agent" to "agent:general", PHONE_KIND to "phone:agua", "morning" to "morning")
     table.forEach { (kind, cases) -> cases.forEach { (answer, ok) -> assertTrue("$kind $answer", ok(localStep(ids.getValue(kind), answer))) } }
   }
 

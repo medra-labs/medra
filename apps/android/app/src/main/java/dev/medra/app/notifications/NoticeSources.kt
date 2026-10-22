@@ -14,7 +14,7 @@ import java.util.Locale
 const val PHONE_KIND = "phone"
 
 /** Every kind of source the phone knows. A new one has to be added here, and the table test walks all of them. */
-val SOURCE_KINDS = listOf("app", "routine", "agent", PHONE_KIND)
+val SOURCE_KINDS = listOf("morning", "app", "routine", "agent", PHONE_KIND)
 
 /** What the phone itself does once a source was switched: schedule an app's reminder as the server now has it, cancel one, or nothing. */
 sealed interface LocalStep {

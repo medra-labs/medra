@@ -72,8 +72,10 @@ data class HomeSettings(
   val recentCount: Int = 3,
   /** How many words of a conversation's first message the Recent block shows. */
   val recentWords: Int = 6,
-  /** How many results of routines the "while you were away" block holds at most; it shows as many as fit. */
-  val awayCount: Int = 4,
+  /** How many entries the "while you were away" block holds at most; it shows as many as fit. */
+  val awayCount: Int = 6,
+  /** Whether what the block showed counts as seen once the person leaves the home, so it clears (it stays in the wake log). */
+  val awayClearOnLeave: Boolean = true,
   /** How often the blocks (agents, recent conversations, while you were away) are read again while the home is in front, in seconds. */
   val feedRefreshSeconds: Int = 60,
   /** How the home looks the first time: icon style, tint, labels, wallpaper. Customize changes it, and the layout keeps it. */

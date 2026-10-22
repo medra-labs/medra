@@ -3,6 +3,11 @@ package dev.medra.app.ui.home
 import dev.medra.app.data.DayCard
 import dev.medra.app.data.DayCardResult
 import dev.medra.app.data.DayCardSource
+import dev.medra.app.data.MorningChange
+import dev.medra.app.data.MorningClient
+import dev.medra.app.data.MorningSource
+import dev.medra.app.data.MorningState
+import dev.medra.app.data.shiftTime
 import dev.medra.app.settings.DayCardSettings
 import dev.openui.lang.Library
 import java.io.File
@@ -180,5 +185,56 @@ class DayCardViewModelTest {
     advanceUntilIdle()
     job.join()
     assertEquals(DayCardAsk("Tell me more", card.screen), heard)
+  }
+
+  private class Morning(var state: MorningState?) : MorningSource {
+    val changes = ArrayList<MorningChange>()
+    override suspend fun get() = state
+    override suspend fun set(change: MorningChange): MorningState? {
+      changes += change
+      state = state?.let { s -> s.copy(on = change.on ?: s.on, at = change.at ?: s.at, notify = change.notify ?: s.notify) }
+      return state
+    }
+  }
+
+  @Test
+  fun theMorningSummaryIsReadAndAChangeAsksForTodaysCardAgain() = runTest {
+    val source = Source(DayCardResult.Missing)
+    val morning = Morning(MorningState(on = true, at = "07:30", next = "2026-10-18T07:30+02:00"))
+    val model = DayCardViewModel(source, DayCardSettings(), read = { text, send -> DayCardViewModel.readCard(library, text, send) }, today = { day }, now = { clock }, morningSource = morning)
+    model.onShown()
+    advanceUntilIdle()
+    assertEquals("07:30", model.morning.value?.at)
+    assertEquals(1, source.asked)
+    // Moving it changes what today's card is: it is asked for again at once, and the screen shows what the server read back.
+    source.today = DayCardResult.Card(card)
+    assertTrue(model.changeMorning(MorningChange(at = "08:00")))
+    advanceUntilIdle()
+    assertEquals("08:00", model.morning.value?.at)
+    assertEquals(2, source.asked)
+    assertEquals(DayCardPhase.Shown, model.state.value.phase)
+    // Only the notification: nothing to ask again.
+    assertTrue(model.changeMorning(MorningChange(notify = false)))
+    advanceUntilIdle()
+    assertEquals(2, source.asked)
+    // A change that does not reach the server changes nothing.
+    morning.state = null
+    assertFalse(model.changeMorning(MorningChange(on = false)))
+    assertEquals(false, model.morning.value?.notify)
+  }
+}
+
+class MorningClientTest {
+  @Test
+  fun theTimeMovesRoundTheClockAndOnlyWhatChangedIsSent() {
+    assertEquals("07:45", shiftTime("07:30", 15))
+    assertEquals("23:45", shiftTime("00:00", -15))
+    assertEquals("00:10", shiftTime("23:55", 15))
+    assertEquals("""{"at":"08:00"}""", MorningClient.body(MorningChange(at = "08:00")))
+    assertEquals("""{"on":false,"notify":true}""", MorningClient.body(MorningChange(on = false, notify = true)))
+    val state = MorningClient.state("""{"on":true,"at":"07:30","notify":true,"enabled":true,"name":"Resumen de la mañana","next":"2026-10-23T07:30+02:00","moved":false,"made_today":true,"quiet_hours":"23:00-07:00","extra":1}""")
+    assertEquals(true, state?.madeToday)
+    assertEquals("07:30", clockOf(state?.next))
+    assertNull(clockOf(null))
   }
 }

@@ -52,6 +52,8 @@ data class NoticeSource(
   val on: Boolean = false,
   val note: String? = null,
   val reminder: JsonObject? = null,
+  /** The morning summary's choice, for its own source (on, the time, the notification). */
+  val morning: MorningState? = null,
 ) {
   /** The app's reminder to schedule on the phone, for an app's source. */
   fun appReminder(): Reminder? = if (kind == "app") Reminder.of(reminder, owner.id) else null

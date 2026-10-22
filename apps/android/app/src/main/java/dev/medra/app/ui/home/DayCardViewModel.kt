@@ -7,6 +7,10 @@ import dev.medra.app.data.DayCard
 import dev.medra.app.data.DayCardClient
 import dev.medra.app.data.DayCardResult
 import dev.medra.app.data.DayCardSource
+import dev.medra.app.data.MorningChange
+import dev.medra.app.data.MorningClient
+import dev.medra.app.data.MorningSource
+import dev.medra.app.data.MorningState
 import dev.medra.app.data.OpenUiMapper
 import dev.medra.app.data.OpenUiScreen
 import dev.medra.app.data.OpenUiSessions
@@ -87,9 +91,36 @@ class DayCardViewModel(
   private val onCard: suspend (DayCard, CardScreen) -> Unit = { _, _ -> },
   /** Fires when the server can be reached again. */
   recovered: Flow<Unit> = emptyFlow(),
+  /** The morning summary's choice: while it is on, today's card is the summary (services/src/medra/morning.py). */
+  private val morningSource: MorningSource? = null,
 ) : ViewModel() {
   private val _state = MutableStateFlow(DayCardState())
   val state: StateFlow<DayCardState> = _state
+
+  private val _morning = MutableStateFlow<MorningState?>(null)
+  /** The morning summary as the server has it; null until read, or when the server cannot be reached. */
+  val morning: StateFlow<MorningState?> = _morning
+
+  /** Reads the morning summary's choice again. */
+  fun loadMorning() {
+    val source = morningSource ?: return
+    viewModelScope.launch { source.get()?.let { _morning.value = it } }
+  }
+
+  /**
+   * Changes the morning summary and shows what the server read back. Turning it on or off, or moving it, changes what
+   * today's card is, so the card is asked for again. False when the change did not reach the server.
+   */
+  suspend fun changeMorning(change: MorningChange): Boolean {
+    val source = morningSource ?: return false
+    val answer = source.set(change) ?: return false
+    _morning.value = answer
+    if (change.on != null || change.at != null) {
+      last = null
+      onShown()
+    }
+    return true
+  }
 
   private val _asks = MutableSharedFlow<DayCardAsk>(extraBufferCapacity = 1)
   val asks: SharedFlow<DayCardAsk> = _asks
@@ -105,6 +136,7 @@ class DayCardViewModel(
 
   /** The home is on screen: loads the card when it is due. */
   fun onShown() {
+    loadMorning()
     if (!dueToLoad(settings, last, today(), now(), inFlight)) return
     inFlight = true
     viewModelScope.launch {
@@ -183,7 +215,7 @@ class DayCardViewModel(
         val lib = library ?: withContext(Dispatchers.IO) { Library.parse(context.assets.open("openui/library.json").bufferedReader().use { it.readText() }) }.also { library = it }
         readCard(lib, text, send)
       }
-      return DayCardViewModel(DayCardClient(card = settings), settings, read, onCard = { card, read -> WidgetSync.pushDay(context, card, read.screen.piece) }, recovered = Connection.shared().recovered)
+      return DayCardViewModel(DayCardClient(card = settings), settings, read, onCard = { card, read -> WidgetSync.pushDay(context, card, read.screen.piece) }, recovered = Connection.shared().recovered, morningSource = MorningClient())
     }
 
     /** Reads the card's screen once, to the end: it arrives whole. */

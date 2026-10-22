@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="away_allow">Permitir</string>
+    <string name="away_allowed">Permitido</string>
+    <string name="away_decline">Ahora no</string>
+    <string name="away_declined">Descartado</string>
+    <string name="away_too_late">Ya no esperaba</string>
+    <string name="away_retry">Repetir</string>
+    <string name="away_retried">En marcha</string>
+    <string name="away_retry_failed">No se pudo</string>
+    <string name="away_open">Abrir: %1$s</string>
+    <string name="away_earlier">Ya visto</string>
+
+    <string name="morning_name">Resumen de la mañana</string>
+    <string name="morning_comes_at">Tu resumen de la mañana llega a las %1$s</string>
+    <string name="morning_settings">Ajustes del resumen de la mañana</string>
+    <string name="morning_every_day">Cada mañana</string>
+    <string name="morning_time">Hora</string>
+    <string name="morning_earlier">15 minutos antes</string>
+    <string name="morning_later">15 minutos después</string>
+    <string name="morning_notify">También como notificación</string>
+    <string name="morning_moved">Llega a las %1$s, al acabar las horas de silencio</string>
+    <string name="morning_unreachable">No se pudo llegar al servidor; no ha cambiado nada</string>
+    <string name="sources_group_morning">Resumen de la mañana</string>
+</resources>

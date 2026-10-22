@@ -1,0 +1,60 @@
+package dev.medra.app.ui.home
+
+import dev.medra.app.contract.Tone
+import dev.medra.app.data.AwayEntry
+import dev.medra.app.settings.AvatarState
+
+/** Where a tap on an entry of the "Mientras no estabas" block goes. */
+sealed interface AwayTarget {
+  data class Conversation(val id: String, val agent: String) : AwayTarget
+  data class App(val id: String) : AwayTarget
+  data class Note(val name: String, val line: Int?) : AwayTarget
+  data object Home : AwayTarget
+}
+
+/** What a tap on [entry] opens, for every kind the server sends (`opens.kind`): one rule, tested over the whole table. */
+fun awayTarget(entry: AwayEntry): AwayTarget {
+  val id = entry.opens.id?.takeIf { it.isNotBlank() }
+  return when (entry.opens.kind) {
+    "conversation" -> id?.let { AwayTarget.Conversation(it, entry.agent) } ?: AwayTarget.Home
+    "app" -> id?.let { AwayTarget.App(it) } ?: AwayTarget.Home
+    "note" -> id?.let { AwayTarget.Note(it, entry.opens.at) } ?: AwayTarget.Home
+    else -> AwayTarget.Home
+  }
+}
+
+/** The agent's avatar is the state, with no badge: it waits for the person, it failed, it is still at it, or it is done. */
+fun awayAvatar(entry: AwayEntry): AvatarState = when (entry.status) {
+  "approval" -> AvatarState.Waiting
+  "failed" -> AvatarState.Blocked
+  "done" -> AvatarState.Done
+  else -> if (entry.source == "routine") AvatarState.Working else AvatarState.Idle
+}
+
+/** The line takes an outcome colour only where it means one: what needs care, and what went wrong. */
+fun awayTone(entry: AwayEntry): Tone? = when (entry.status) {
+  "approval" -> Tone.Warn
+  "failed" -> Tone.Danger
+  else -> null
+}
+
+/** What the block can do in place for an entry, besides opening it: answer a permission, or wake a failed routine again. */
+enum class AwayAction { Answer, Retry, None }
+
+fun awayAction(entry: AwayEntry): AwayAction = when {
+  entry.needsYou && entry.ask?.inPlace == true -> AwayAction.Answer
+  entry.status == "failed" && entry.retry != null -> AwayAction.Retry
+  else -> AwayAction.None
+}
+
+/**
+ * The entries the person has seen once they leave the home with them on screen: everything shown, except what still waits
+ * for their answer, which stays until it is answered.
+ */
+fun seenOnLeave(shown: List<AwayEntry>): List<String> = shown.filterNot { it.needsYou }.map { it.id }
+
+/** What opening an entry tells the server it saw: the entry, and its conversation when it opens one (what happened there is seen). */
+fun seenOnOpen(entry: AwayEntry): Pair<List<String>, String?> {
+  val target = awayTarget(entry)
+  return (if (entry.needsYou) emptyList() else listOf(entry.id)) to (target as? AwayTarget.Conversation)?.id
+}

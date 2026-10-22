@@ -66,6 +66,11 @@ import dev.medra.app.ui.motion.HeldMenus
 import dev.medra.app.ui.motion.LocalHeldMenus
 import dev.medra.app.ui.motion.MenuItem
 import dev.medra.app.data.Connection
+import dev.medra.app.data.AwayClient
+import dev.medra.app.ui.home.AwayTarget
+import dev.medra.app.ui.home.awayTarget
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.LifecycleEventObserver
 import dev.medra.app.data.Reach
 import dev.medra.app.ui.connection.ConnectionLine
 import dev.medra.app.ui.connection.PairScreen
@@ -253,19 +258,25 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   LaunchedEffect(open) { if (open != null) backStack.add(open) }
 
   val appsClient = remember { MedraAppsClient() }
+  val awayClient = remember { AwayClient() }
   val homeModel: HomeViewModel = viewModel {
     val app = context.applicationContext
     val agentsClient = AgentsClient()
     val conversations = ConversationStore(app)
-    val routinesClient = RoutinesClient()
     HomeViewModel(
       PackageManagerApps(app), store = JsonHomeStore(app), minis = { appsClient.list()?.also { AppLocal.reconcile(app, it) } }, widgets = MedraWidgetHost, recovered = Connection.shared().recovered,
       agents = { agentsClient.list() },
       // The titles the server gave the conversations come with them (docs/DECISIONS.md, titles).
       conversations = { AssistantClient().titles()?.let { conversations.retitle(it) }; conversations.all() }, appChanges = AppChanges.changes,
-      // A routine's run that is still going is watched like one the phone started, so a question it asks becomes the same
+      // A run that is still going or waits is watched like one the phone started, so a question it asks becomes the same
       // notification (questions/QuestionWatch.kt).
-      away = { routinesClient.away()?.also { wakes -> wakes.filter { it.outcome == "running" || it.waiting }.forEach { dev.medra.app.questions.QuestionWatch.watch(it.conversation, it.agentName ?: it.agent, 0) } } },
+      away = {
+        awayClient.block(java.util.Locale.getDefault().toLanguageTag())?.also { block ->
+          block.entries.filter { (it.needsYou || it.status == "info") && it.source in setOf("routine", "run") && it.conversation != null }
+            .forEach { dev.medra.app.questions.QuestionWatch.watch(it.conversation!!, it.agentName ?: it.agent, 0) }
+        }
+      },
+      awaySeen = { ids, conversation -> awayClient.seen(ids, conversation) },
     )
   }
   val state by homeModel.uiState.collectAsStateWithLifecycle()
@@ -278,6 +289,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   val dayCardSettings = homeSettings.dayCard
   val dayCardModel: DayCardViewModel = viewModel { DayCardViewModel.create(context.applicationContext, dayCardSettings) }
   val dayCard by dayCardModel.state.collectAsStateWithLifecycle()
+  val morning by dayCardModel.morning.collectAsStateWithLifecycle()
   // Saying something from the day card opens the conversation with it already said.
   LaunchedEffect(dayCardModel) {
     dayCardModel.asks.collect { ask -> if (backStack.lastOrNull() is Home) { askOrigin.armed = true; backStack.add(Chat(say = ask.message, about = ask.about)) } }
@@ -484,14 +496,37 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
         onConversations = { backStack.add(Conversations) },
         onConversation = { backStack.add(Chat(it)) },
         onOpen = { entry -> entry.mini?.let { openAppFrom(it.app) } },
-        onWake = { wake -> backStack.add(Chat(wake.conversation, agent = wake.agent)) },
+        onAway = { entry ->
+          homeModel.openedAway(entry)
+          when (val target = awayTarget(entry)) {
+            is AwayTarget.Conversation -> backStack.add(Chat(target.id, agent = target.agent))
+            is AwayTarget.App -> openAppFrom(target.id)
+            is AwayTarget.Note -> backStack.add(MemoryNotePage(target.name, target.line))
+            AwayTarget.Home -> Unit
+          }
+        },
+        onAnswer = { entry, allow -> (entry.ask?.let { awayClient.answer(it, allow) } ?: false).also { homeModel.refreshFeed() } },
+        onRetry = { entry -> (entry.retry?.let { awayClient.retry(it) } ?: false).also { homeModel.refreshFeed() } },
+        onAwayShown = homeModel::showingAway,
         onWakeLog = { backStack.add(WakeLog()) },
       ),
     )
   }
   // Back on the home from a conversation or Agents & apps, the blocks read their agents and conversations again, and the
-  // apps agents made, in case one was made on the server meanwhile.
-  LaunchedEffect(backStack.size) { if (backStack.size == 1) { homeModel.refreshFeed(); homeModel.refreshMinis() } }
+  // apps agents made, in case one was made on the server meanwhile. Leaving the home counts what its "while you were
+  // away" block showed as seen, and a conversation that was open counts as seen up to now.
+  val chatsOpen = remember { mutableSetOf<String>() }
+  LaunchedEffect(backStack.size) {
+    val now = backStack.filterIsInstance<Chat>().mapNotNull { it.id }.toSet()
+    (chatsOpen - now).forEach(homeModel::sawConversation)
+    chatsOpen.clear(); chatsOpen += now
+    if (backStack.size == 1) { homeModel.refreshFeed(); homeModel.refreshMinis() } else homeModel.leftHome()
+  }
+  DisposableEffect(lifecycle) {
+    val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP && backStack.size == 1) homeModel.leftHome() }
+    lifecycle.addObserver(observer)
+    onDispose { lifecycle.removeObserver(observer) }
+  }
   val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
   val canGoBack = backStack.size > 1 || drawer.isOpen || editing || menus.current != null
 
@@ -575,7 +610,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                   customizeRequests = homeModel.customizeRequests,
                   dayCard = { each, glass ->
                     val ask = stringResource(R.string.day_card_ask_message)
-                    DayCardSection(dayCard, dayCardSettings, onRefresh = dayCardModel::refresh, onAsk = { dayCardModel.say(ask) }, onSay = { dayCardModel.say(it) }, onPress = dayCardModel::press, onArrived = dayCardModel::arrived, modifier = each, glass = glass)
+                    DayCardSection(dayCard, dayCardSettings, onRefresh = dayCardModel::refresh, onAsk = { dayCardModel.say(ask) }, onSay = { dayCardModel.say(it) }, onPress = dayCardModel::press, onArrived = dayCardModel::arrived, modifier = each, glass = glass, morning = morning, onMorning = dayCardModel::changeMorning)
                   },
                 )
               }
@@ -584,7 +619,22 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
               entry<MemoryNotePage> { key -> MemoryNoteScreen(key.name, key.line, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Connections> { key -> dev.medra.app.ui.agents.ConnectionsScreen(key.agent, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), addEntry = key.add) }
               entry<Routines> { key -> RoutinesScreen(key.agent, onBack = { backStack.pop() }, onLog = { backStack.add(WakeLog(key.agent)) }, modifier = Modifier.safeDrawingPadding()) }
-              entry<WakeLog> { key -> WakeLogScreen(key.agent, onBack = { backStack.pop() }, onOpen = { backStack.add(Chat(it.conversation, agent = it.agent)) }, modifier = Modifier.safeDrawingPadding()) }
+              entry<WakeLog> { key ->
+                WakeLogScreen(
+                  key.agent, onBack = { backStack.pop() },
+                  // The morning summary has no conversation: it is on the home.
+                  onOpen = { if (it.conversation.isBlank()) { while (backStack.pop()) Unit } else backStack.add(Chat(it.conversation, agent = it.agent)) },
+                  modifier = Modifier.safeDrawingPadding(),
+                  onOpenEntry = { entry ->
+                    when (val target = awayTarget(entry)) {
+                      is AwayTarget.Conversation -> backStack.add(Chat(target.id, agent = target.agent))
+                      is AwayTarget.App -> openAppFrom(target.id)
+                      is AwayTarget.Note -> backStack.add(MemoryNotePage(target.name, target.line))
+                      AwayTarget.Home -> while (backStack.pop()) Unit
+                    }
+                  },
+                )
+              }
               entry<MedraSettings> {
                 MedraSettingsScreen(
                   onBack = { backStack.pop() }, onServer = { backStack.add(Connect()) }, onScenarios = { backStack.add(Scenarios) },

@@ -3,6 +3,9 @@ package dev.medra.app.ui.notifications
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.medra.app.data.MorningChange
+import dev.medra.app.data.MorningClient
+import dev.medra.app.data.MorningSource
 import dev.medra.app.data.NoticeSource
 import dev.medra.app.data.NotificationsClient
 import dev.medra.app.data.SourceAnswer
@@ -33,14 +36,18 @@ interface SourcesApi {
   /** The phone follows the reminders the server listed. */
   fun follow(sources: List<NoticeSource>)
 
+  /** Moves the morning summary or changes its notification. True when the server took it. */
+  suspend fun morning(change: MorningChange): Boolean = false
+
   companion object {
-    fun of(context: Context, client: NotificationsClient = NotificationsClient()): SourcesApi {
+    fun of(context: Context, client: NotificationsClient = NotificationsClient(), morning: MorningSource = MorningClient()): SourcesApi {
       val app = context.applicationContext
       return object : SourcesApi {
         override suspend fun list() = client.sources(sourceLanguage())
         override suspend fun switch(id: String, on: Boolean) = NoticeSources.switch(app, id, on, client)
         override fun kept() = Reminders.kept(app)
         override fun follow(sources: List<NoticeSource>) = NoticeSources.follow(app, sources)
+        override suspend fun morning(change: MorningChange) = morning.set(change) != null
       }
     }
   }
@@ -77,6 +84,13 @@ class NotificationsViewModel(private val api: SourcesApi) : ViewModel() {
       if (listed != null) api.follow(listed)
       _state.update { it.copy(sources = listed?.let { l -> l + orphans(api.kept(), l) } ?: it.sources, loading = false) }
     }
+  }
+
+  /** Moves the morning summary or changes its notification, then reads the list again so its row says what the server has. */
+  suspend fun changeMorning(change: MorningChange): Boolean {
+    val ok = api.morning(change)
+    if (ok) load() else _state.update { it.copy(failed = true) }
+    return ok
   }
 
   fun switch(id: String, on: Boolean): Deferred<Boolean> =

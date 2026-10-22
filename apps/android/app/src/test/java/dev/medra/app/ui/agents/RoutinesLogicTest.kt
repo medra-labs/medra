@@ -79,23 +79,6 @@ class RoutinesLogicTest {
     assertEquals("""{"paused":true}""", pauseBody(true))
   }
 
-  private fun wake(id: String, routine: String, at: String, outcome: String = "done") =
-    Wake(id, "general", routine, routine, Trigger("time", slot = at), at, "w_$routine", outcome)
-
-  @Test
-  fun `the block shows one card per routine, newest first, what waits first, and no skipped wakes`() {
-    val wakes = listOf(
-      wake("k1", "a", "2026-10-19T08:00:00+02:00"),
-      wake("k2", "a", "2026-10-19T10:00:00+02:00"),
-      wake("k3", "b", "2026-10-19T09:00:00+02:00", outcome = "waiting"),
-      wake("k4", "c", "2026-10-19T11:00:00+02:00", outcome = "skipped"),
-      wake("k5", "d", "2026-10-19T07:00:00+02:00", outcome = "error"),
-    )
-    assertEquals(listOf("k3", "k2", "k5"), awayCards(wakes, 6).map { it.id })
-    assertEquals(listOf("k3", "k2"), awayCards(wakes, 2).map { it.id })
-    assertTrue(awayCards(emptyList(), 4).isEmpty())
-  }
-
   @Test
   fun `a moment is said against today`() {
     val today = LocalDate.of(2026, 10, 19)

@@ -31,7 +31,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
 import dev.medra.app.contract.Tone
+import dev.medra.app.data.AwayClient
+import dev.medra.app.data.AwayEntry
 import dev.medra.app.data.Wake
+import dev.medra.app.ui.home.awayAvatar
+import dev.medra.app.ui.home.awayTone
 import dev.medra.app.settings.AvatarState
 import dev.medra.app.ui.components.FadingText
 import dev.medra.app.ui.motion.pressTone
@@ -49,8 +53,10 @@ private const val LOG_POLL_MILLIS = 5_000L
  * opens its conversation. [agentId] narrows it to one agent; null shows them all.
  */
 @Composable
-fun WakeLogScreen(agentId: String?, onBack: () -> Unit, onOpen: (Wake) -> Unit, modifier: Modifier = Modifier) {
-  val viewModel: WakeLogViewModel = viewModel(key = "wakes:$agentId") { WakeLogViewModel(agentId) }
+fun WakeLogScreen(agentId: String?, onBack: () -> Unit, onOpen: (Wake) -> Unit, modifier: Modifier = Modifier, onOpenEntry: (AwayEntry) -> Unit = {}) {
+  val viewModel: WakeLogViewModel = viewModel(key = "wakes:$agentId") {
+    WakeLogViewModel(agentId, away = { AwayClient().block(java.util.Locale.getDefault().toLanguageTag()) })
+  }
   val state by viewModel.state.collectAsStateWithLifecycle()
   LaunchedEffect(viewModel) {
     while (true) {
@@ -58,11 +64,11 @@ fun WakeLogScreen(agentId: String?, onBack: () -> Unit, onOpen: (Wake) -> Unit, 
       viewModel.load()
     }
   }
-  WakeLog(state, agentId, onBack, onOpen, modifier)
+  WakeLog(state, agentId, onBack, onOpen, modifier, onOpenEntry)
 }
 
 @Composable
-internal fun WakeLog(state: WakeLogState, agentId: String?, onBack: () -> Unit, onOpen: (Wake) -> Unit, modifier: Modifier = Modifier) {
+internal fun WakeLog(state: WakeLogState, agentId: String?, onBack: () -> Unit, onOpen: (Wake) -> Unit, modifier: Modifier = Modifier, onOpenEntry: (AwayEntry) -> Unit = {}) {
   val colors = MaterialTheme.colorScheme
   LazyColumn(modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     item(key = "head", contentType = "head") {
@@ -74,6 +80,14 @@ internal fun WakeLog(state: WakeLogState, agentId: String?, onBack: () -> Unit, 
         val title = if (agentId != null) stringResource(R.string.wake_log_of, state.agent?.name ?: agentId) else stringResource(R.string.wake_log)
         Text(title, Modifier.padding(start = 8.dp, top = 8.dp, bottom = 12.dp), style = MaterialTheme.typography.headlineMedium)
       }
+    }
+    // What the home's "while you were away" block showed and the person has seen stays reachable here.
+    if (state.earlier.isNotEmpty()) {
+      item(key = "earlier-head", contentType = "label") {
+        Text(stringResource(R.string.away_earlier), Modifier.padding(start = 8.dp, top = 4.dp, bottom = 2.dp), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+      }
+      items(state.earlier, key = { "earlier-${it.id}" }, contentType = { "earlier" }) { entry -> EarlierRow(entry, onOpenEntry) }
+      item(key = "earlier-end", contentType = "label") { Box(Modifier.size(8.dp)) }
     }
     val wakes = state.wakes
     if (wakes != null && wakes.isEmpty()) {
@@ -117,6 +131,27 @@ private fun WakeRow(wake: Wake, onOpen: (Wake) -> Unit) {
       Meta(triggerText(wake.trigger))
       Text(outcomeText(wake), style = MaterialTheme.typography.bodyMedium, color = outcome, maxLines = 3)
       if (wake.did.isNotEmpty()) Meta(wake.did.joinToString(" · "))
+    }
+  }
+}
+
+/** An entry the home's block showed and the person saw: its agent in the state it was left in, what and when, and its line. */
+@Composable
+private fun EarlierRow(entry: AwayEntry, onOpen: (AwayEntry) -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  Row(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).pressTone(RoundedCornerShape(18.dp), role = Role.Button) { onOpen(entry) }
+      .padding(horizontal = 10.dp, vertical = 8.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    AgentAvatar(entry.agent, entry.agentIcon, awayAvatar(entry), LocalAvatarSettings.current.lineDp.dp + 4.dp)
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        FadingText(entry.title.ifBlank { entry.agentName ?: entry.agent }, Modifier.weight(1f), MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
+        Meta(whenText(entry.at))
+      }
+      Text(entry.line, style = MaterialTheme.typography.bodyMedium, color = awayTone(entry)?.let { toneColor(it) } ?: colors.onSurfaceVariant, maxLines = 2)
     }
   }
 }

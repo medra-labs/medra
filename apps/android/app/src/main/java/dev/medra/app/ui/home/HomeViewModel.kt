@@ -8,8 +8,8 @@ import dev.medra.app.data.AppsRepository
 import dev.medra.app.data.Conversation
 import dev.medra.app.data.MedraApp
 import dev.medra.app.data.MiniFace
-import dev.medra.app.data.Wake
-import dev.medra.app.ui.agents.awayCards
+import dev.medra.app.data.AwayBlock
+import dev.medra.app.data.AwayEntry
 import dev.medra.app.settings.HomeSettings
 import dev.medra.app.data.byLabel
 import dev.medra.app.ui.apps.AppChange
@@ -28,9 +28,9 @@ import kotlinx.coroutines.withContext
 
 /**
  * What Medra's own blocks show: the agents (null until the backend answered once), the latest conversations, and what
- * routines did while the person was away ([dev.medra.app.ui.agents.awayCards]).
+ * agents did in the background since the person last looked, in the server's order (services/src/medra/wake/away.py).
  */
-data class HomeFeed(val agents: List<Agent>? = null, val recent: List<Conversation> = emptyList(), val away: List<Wake> = emptyList())
+data class HomeFeed(val agents: List<Agent>? = null, val recent: List<Conversation> = emptyList(), val away: List<AwayEntry> = emptyList())
 
 /**
  * The home: the apps installed, where the person put things, how the home looks, and the edit mode. The layout is kept in
@@ -58,8 +58,10 @@ class HomeViewModel(
   private val newKey: () -> String = { java.util.UUID.randomUUID().toString().take(8) },
   /** What the phone says changed about the apps agents make ([dev.medra.app.ui.apps.AppChanges]): each one is followed. */
   private val appChanges: Flow<AppChange> = emptyFlow(),
-  /** What routines did lately (`GET /wakes/away`), for the "while you were away" block; null when the backend cannot be reached. */
-  private val away: (suspend () -> List<Wake>?)? = null,
+  /** What agents did since the person last looked (`GET /away`), for the "while you were away" block; null when the backend cannot be reached. */
+  private val away: (suspend () -> AwayBlock?)? = null,
+  /** Tells the server the person saw these entries, or opened this conversation (`POST /away/seen`). */
+  private val awaySeen: suspend (List<String>, String?) -> Unit = { _, _ -> },
 ) : ViewModel() {
   private val scope: CoroutineScope get() = ownScope ?: viewModelScope
 
@@ -156,12 +158,41 @@ class HomeViewModel(
     }
     away?.let { source ->
       scope.launch {
-        val list = withContext(io) { runCatching { source() }.getOrNull() } ?: return@launch
-        val cards = awayCards(list, settings.awayCount)
-        feedState.value = feedState.value.copy(away = cards)
+        val block = withContext(io) { runCatching { source() }.getOrNull() } ?: return@launch
+        feedState.value = feedState.value.copy(away = block.entries.take(settings.awayCount.coerceAtLeast(0)))
         offerAway()
       }
     }
+  }
+
+  /** The entries of the "while you were away" block that are on screen now, as the block drew them. */
+  private var awayShown: Set<String> = emptySet()
+
+  fun showingAway(ids: List<String>) {
+    awayShown = ids.toSet()
+  }
+
+  /**
+   * The person left the home with the block on screen: what it showed is seen, so it clears, and stays in the wake log.
+   * What waits for their answer stays. Off with [HomeSettings.awayClearOnLeave].
+   */
+  fun leftHome() {
+    if (!settings.awayClearOnLeave) return
+    val ids = seenOnLeave(feedState.value.away.filter { it.id in awayShown })
+    if (ids.isEmpty()) return
+    scope.launch { withContext(io) { runCatching { awaySeen(ids, null) } } }
+  }
+
+  /** The person opened an entry: it is seen, and what happened in its conversation until now. It leaves the block at once. */
+  fun openedAway(entry: AwayEntry) {
+    val (ids, conversation) = seenOnOpen(entry)
+    if (ids.isNotEmpty()) feedState.value = feedState.value.copy(away = feedState.value.away.filterNot { it.id in ids })
+    scope.launch { withContext(io) { runCatching { awaySeen(ids, conversation) } } }
+  }
+
+  /** A conversation was open: what happened in it until now is seen. */
+  fun sawConversation(conversation: String) {
+    scope.launch { withContext(io) { runCatching { awaySeen(emptyList(), conversation) } } }
   }
 
   /** A home made before the "while you were away" block existed is given it the first time a routine has done something. */

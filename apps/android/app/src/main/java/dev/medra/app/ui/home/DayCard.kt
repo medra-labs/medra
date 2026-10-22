@@ -23,6 +23,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import dev.medra.app.data.MorningChange
+import dev.medra.app.data.MorningState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -59,8 +67,25 @@ fun DayCardSection(
   onArrived: () -> Unit,
   modifier: Modifier = Modifier,
   glass: PhotoGlass = PhotoGlass(),
+  /** The morning summary's choice: while it is on, today's card is the summary, and its settings open from here. */
+  morning: MorningState? = null,
+  onMorning: suspend (MorningChange) -> Boolean = { false },
 ) {
-  if (state.phase == DayCardPhase.Hidden) return
+  var tray by rememberSaveable { mutableStateOf(false) }
+  val morningHere = morning?.takeIf { it.enabled }
+  if (state.phase == DayCardPhase.Hidden) {
+    // Before its time there is no card for today: one quiet line says when it comes, and its settings open from it.
+    val pending = morningHere?.takeIf { it.on && !it.madeToday }?.let { clockOf(it.next) } ?: return
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        lucide("sunrise")?.let { Icon(it, null, Modifier.padding(start = 8.dp).size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Text(stringResource(R.string.morning_comes_at, pending), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ActionIcon("settings-2", stringResource(R.string.morning_settings)) { tray = !tray }
+      }
+      if (tray) MorningTray(morningHere, onMorning)
+    }
+    return
+  }
   val motion = LocalMotion.current
   val piece = state.screen?.piece
   Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -90,6 +115,7 @@ fun DayCardSection(
               }.verticalScroll(scroll),
               verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+              if (tray && morningHere != null) MorningTray(morningHere, onMorning)
               // What is going on with the card is said above it, where it shows however far the card was scrolled.
               when {
                 state.refreshing -> StatusText(stringResource(R.string.day_card_refreshing), working = true)
@@ -101,16 +127,17 @@ fun DayCardSection(
         }
       }
     }
-    if (piece != null && settings.showActions) DayCardActions(onRefresh, onAsk, glass)
+    if (piece != null && settings.showActions) DayCardActions(onRefresh, onAsk, glass, if (morningHere != null) ({ tray = !tray }) else null)
   }
 }
 
-/** The card's two small actions, one above the other at its side: ask about it, and prepare a new one. */
+/** The card's small actions, one above the other at its side: ask about it, prepare a new one, and the morning summary's settings. */
 @Composable
-private fun DayCardActions(onRefresh: () -> Unit, onAsk: () -> Unit, glass: PhotoGlass) {
+private fun DayCardActions(onRefresh: () -> Unit, onAsk: () -> Unit, glass: PhotoGlass, onMorning: (() -> Unit)?) {
   Column(Modifier.photoGlass(glass, corner = 20.dp)) {
     ActionIcon("message-circle", stringResource(R.string.day_card_ask), onAsk)
     ActionIcon("refresh-cw", stringResource(R.string.day_card_refresh), onRefresh)
+    onMorning?.let { ActionIcon("sunrise", stringResource(R.string.morning_settings), it) }
   }
 }
 

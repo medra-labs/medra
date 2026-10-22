@@ -110,18 +110,6 @@ data class RoutineDraft(
 /** The body that pauses or resumes a routine and changes nothing else. */
 fun pauseBody(paused: Boolean): String = JsonObject(mapOf("paused" to JsonPrimitive(paused))).toString()
 
-/**
- * What the home's "while you were away" block shows: the runs that are still worth a look (skipped ones are not), newest
- * first, at most [max], and one card per routine: its latest run, since the conversation holds the ones before it. A run
- * that waits for the person comes first, since it needs them.
- */
-fun awayCards(wakes: List<Wake>, max: Int): List<Wake> =
-  wakes.filter { it.ran }
-    .sortedByDescending { it.at }
-    .distinctBy { it.routine }
-    .sortedWith(compareByDescending<Wake> { it.waiting }.thenByDescending { it.at })
-    .take(max.coerceAtLeast(0))
-
 /** A moment as a line says it: today, yesterday, tomorrow or another day, and the time of day. */
 data class DayTime(val day: Day, val date: LocalDate, val time: String) {
   enum class Day { Today, Yesterday, Tomorrow, Other }

@@ -10,9 +10,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.medra.app.contract.Tone
 import dev.medra.app.data.AppEntry
-import dev.medra.app.data.Trigger
-import dev.medra.app.data.Wake
+import dev.medra.app.data.AwayAsk
+import dev.medra.app.data.AwayBlock
+import dev.medra.app.data.AwayClient
+import dev.medra.app.data.AwayEntry
+import dev.medra.app.data.AwayOpens
+import dev.medra.app.data.AwayRetry
+import dev.medra.app.settings.AvatarState
 import dev.medra.app.settings.HomeSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,6 +29,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -30,22 +37,70 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import java.time.LocalDate
 
-private fun wake(id: String, routine: String, outcome: String, summary: String? = null, question: String? = null) =
-  Wake(
-    id, "general", routine, routine, Trigger("time", slot = "${LocalDate.now()}T08:00+02:00"), "${LocalDate.now()}T08:00:05+02:00", "w_general_$routine", outcome,
-    summary = summary, question = question, agentName = "Medra", agentIcon = "sparkles",
-  )
+private val today = "${LocalDate.now()}T08:00:05+02:00"
 
-/** The "while you were away" block: each routine's result as a card, what waits for permission marked, a tap opens the conversation. */
+private fun entry(id: String, source: String, status: String, line: String, opens: AwayOpens = AwayOpens("conversation", "w_general_x"), ask: AwayAsk? = null, retry: AwayRetry? = null) =
+  AwayEntry(id, source, status, title = "Compra", line = line, at = today, agentName = "Medra", agentIcon = "sparkles", opens = opens, conversation = opens.id, ask = ask, retry = retry)
+
+/** What a tap opens and what the block does in place, for every kind of entry the server sends. */
+class AwayLogicTest {
+  @Test
+  fun `one rule says what a tap opens, for every kind`() {
+    val table = mapOf(
+      AwayOpens("conversation", "c1") to AwayTarget.Conversation("c1", "general"),
+      AwayOpens("app", "agua") to AwayTarget.App("agua"),
+      AwayOpens("note", "Semana", at = 3) to AwayTarget.Note("Semana", 3),
+      AwayOpens("home") to AwayTarget.Home,
+      AwayOpens("conversation", "") to AwayTarget.Home,
+      AwayOpens("something new", "x") to AwayTarget.Home,
+    )
+    table.forEach { (opens, target) -> assertEquals(opens.toString(), target, awayTarget(entry("x", "routine", "done", "", opens))) }
+  }
+
+  @Test
+  fun `the avatar, the colour and the action follow the status`() {
+    val ask = AwayAsk("ask_1", "Guardar en Compra", inPlace = true)
+    val waiting = entry("a", "routine", "approval", "Espera tu sí", ask = ask)
+    val card = entry("b", "run", "approval", "Te pregunta", ask = ask.copy(inPlace = false, kind = "questions"))
+    val failed = entry("c", "routine", "failed", "No salió bien", retry = AwayRetry("general", "r1"))
+    val done = entry("d", "delegated", "done", "Planner terminó")
+    val info = entry("e", "app", "info", "Hizo la app Agua", AwayOpens("app", "agua"))
+    assertEquals(listOf(AvatarState.Waiting, AvatarState.Waiting, AvatarState.Blocked, AvatarState.Done, AvatarState.Idle), listOf(waiting, card, failed, done, info).map(::awayAvatar))
+    assertEquals(listOf(Tone.Warn, Tone.Warn, Tone.Danger, null, null), listOf(waiting, card, failed, done, info).map(::awayTone))
+    assertEquals(listOf(AwayAction.Answer, AwayAction.None, AwayAction.Retry, AwayAction.None, AwayAction.None), listOf(waiting, card, failed, done, info).map(::awayAction))
+    // Leaving the home sees everything shown but what waits for an answer.
+    assertEquals(listOf("c", "d", "e"), seenOnLeave(listOf(waiting, card, failed, done, info)))
+    // Opening an entry sees it and its conversation; one that waits stays until it is answered.
+    assertEquals(listOf("d") to "w_general_x", seenOnOpen(done))
+    assertEquals(emptyList<String>() to "w_general_x", seenOnOpen(waiting))
+    assertEquals(listOf("e") to null, seenOnOpen(info))
+  }
+
+  @Test
+  fun `the server's block is read, and what was seen is said in one body`() {
+    val block = AwayClient.block(
+      """{"entries":[{"id":"routine:k1:approval","source":"routine","status":"approval","title":"Compra","line":"Espera tu sí","at":"2026-10-22T08:00:05+02:00","agent":"general","agent_name":"Medra","agent_icon":"sparkles","opens":{"kind":"conversation","id":"w_general_ab"},"conversation":"w_general_ab","routine":"ab","ask":{"id":"ask_1","title":"Guardar","detail":"pan","kind":null,"in_place":true},"new_field":1}],"earlier":[]}""",
+    )
+    val first = block.entries.single()
+    assertTrue(first.needsYou)
+    assertEquals(true, first.ask?.inPlace)
+    assertNull(first.retry)
+    assertEquals("""{"ids":["a"],"conversation":"c1"}""", AwayClient.seenBody(listOf("a"), "c1"))
+    assertEquals("""{"ids":[]}""", AwayClient.seenBody(emptyList(), null))
+  }
+}
+
+/** The "while you were away" block: what waits for the person first, answered in place; a tap opens where it happened. */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w360dp-h740dp-xxhdpi")
 class AwayBlockUiTest {
   @get:Rule val rule = createComposeRule()
 
-  private val opened = ArrayList<Wake>()
+  private val opened = ArrayList<String>()
+  private val answered = ArrayList<Pair<String, Boolean>>()
   private var logs = 0
 
-  private fun show(away: List<Wake>) {
+  private fun show(away: List<AwayEntry>) {
     // The avatars breathe for as long as they are drawn, so the clock moves only when the test says so.
     rule.mainClock.autoAdvance = false
     rule.setContent {
@@ -53,7 +108,12 @@ class AwayBlockUiTest {
         Box(Modifier.size(360.dp, 240.dp)) {
           BlockContent(
             BlockKind.Away, editing = false, feed = HomeFeed(away = away), minis = emptyList<AppEntry>(), look = HomeLook(), iconSize = 52.dp, recentWords = 6,
-            actions = BlockActions(onWake = { opened += it }, onWakeLog = { logs++ }), dayCard = null,
+            actions = BlockActions(
+              onAway = { opened += it.id },
+              onAnswer = { e, allow -> answered += e.id to allow; true },
+              onWakeLog = { logs++ },
+            ),
+            dayCard = null,
           )
         }
       }
@@ -62,13 +122,21 @@ class AwayBlockUiTest {
   }
 
   @Test
-  fun `each result is a card, what waits says what it asks, and a tap opens its conversation`() {
-    show(listOf(wake("k1", "Compra", "waiting", question = "Saving to a note"), wake("k2", "Agua", "done", summary = "Llevas 1,5 litros: vas bien.")))
+  fun `a permission is answered in place, and a tap opens where it happened`() {
+    show(
+      listOf(
+        entry("w", "routine", "approval", "Waiting for your yes: Saving to a note", ask = AwayAsk("ask_1", "Saving to a note", inPlace = true)),
+        entry("d", "routine", "done", "Llevas 1,5 litros: vas bien."),
+      ),
+    )
     rule.onNodeWithText("While you were away").assertExists()
-    rule.onNodeWithText("Waiting for your permission: Saving to a note").assertExists()
+    rule.onNodeWithText("Waiting for your yes: Saving to a note").assertExists()
+    rule.onNodeWithContentDescription("Allow").performClick()
+    rule.mainClock.advanceTimeBy(1_000)
+    assertEquals(listOf("w" to true), answered)
     rule.onNodeWithText("Llevas 1,5 litros: vas bien.").performClick()
     rule.mainClock.advanceTimeBy(500)
-    assertEquals(listOf("k2"), opened.map { it.id })
+    assertEquals(listOf("d"), opened)
     rule.onNodeWithText("While you were away").performClick()
     rule.mainClock.advanceTimeBy(500)
     assertEquals(1, logs)
@@ -81,7 +149,7 @@ class AwayBlockUiTest {
   }
 }
 
-/** The block reaches a home made before it existed once, the first time a routine has done something. */
+/** The block reaches a home made before it existed once, the first time an agent has done something. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AwayBlockPlacementTest {
   @org.junit.Before fun setUp() = Dispatchers.setMain(StandardTestDispatcher())
@@ -106,17 +174,32 @@ class AwayBlockPlacementTest {
   }
 
   @Test
-  fun `the home reads what routines did and gives the block to a home that lacks it`() = runTest {
+  fun `the home reads the block in the server's order, gives it to a home that lacks it, and says what was seen`() = runTest {
     val settings = HomeSettings(firstPage = emptyList(), dockSize = 0)
+    val seen = ArrayList<Pair<List<String>, String?>>()
+    val waiting = entry("w", "routine", "approval", "Espera", ask = AwayAsk("ask_1", inPlace = true))
+    val done = entry("d", "routine", "done", "ok")
     val vm = HomeViewModel(
       object : dev.medra.app.data.AppsRepository { override suspend fun launchable() = emptyList<AppEntry>() },
       settings, io = Dispatchers.Main, ownScope = backgroundScope,
-      away = { listOf(wake("k1", "Agua", "done", summary = "ok"), wake("k0", "Agua", "skipped")) },
+      away = { AwayBlock(listOf(waiting, done)) },
+      awaySeen = { ids, conversation -> seen += ids to conversation },
     )
     vm.uiState.first { it is HomeUiState.Ready }
     advanceUntilIdle()
-    assertEquals(listOf("k1"), vm.feed.value.away.map { it.id })
+    assertEquals(listOf("w", "d"), vm.feed.value.away.map { it.id })
     val layout = (vm.uiState.value as HomeUiState.Ready).home.layout
     assertTrue(BlockKind.Away in layout.blocks())
+    // Leaving the home with both on screen sees the one that does not wait.
+    vm.showingAway(listOf("w", "d"))
+    vm.leftHome()
+    // The view model works in the background scope, which advanceUntilIdle leaves alone.
+    testScheduler.runCurrent()
+    assertEquals(listOf(listOf("d") to null), seen)
+    // Opening one sees it and its conversation, and it leaves the block at once.
+    vm.openedAway(done)
+    testScheduler.runCurrent()
+    assertEquals(listOf("d") to "w_general_x", seen.last())
+    assertEquals(listOf("w"), vm.feed.value.away.map { it.id })
   }
 }

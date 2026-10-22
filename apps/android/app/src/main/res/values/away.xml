@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The home's "while you were away" block: answering in place and trying again. -->
+    <string name="away_allow">Allow</string>
+    <string name="away_allowed">Allowed</string>
+    <string name="away_decline">Not now</string>
+    <string name="away_declined">Left out</string>
+    <string name="away_too_late">No longer waiting</string>
+    <string name="away_retry">Try again</string>
+    <string name="away_retried">On its way</string>
+    <string name="away_retry_failed">Could not start</string>
+    <string name="away_open">Open: %1$s</string>
+    <string name="away_earlier">Already seen</string>
+
+    <!-- The morning summary, on the day card block and in Notifications. -->
+    <string name="morning_name">Morning summary</string>
+    <string name="morning_comes_at">Your morning summary comes at %1$s</string>
+    <string name="morning_settings">Morning summary settings</string>
+    <string name="morning_every_day">Every morning</string>
+    <string name="morning_time">Time</string>
+    <string name="morning_earlier">15 minutes earlier</string>
+    <string name="morning_later">15 minutes later</string>
+    <string name="morning_notify">Also as a notification</string>
+    <string name="morning_moved">Comes at %1$s, when the quiet hours end</string>
+    <string name="morning_unreachable">The server could not be reached; nothing changed</string>
+    <string name="sources_group_morning">Morning summary</string>
+</resources>

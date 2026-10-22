@@ -20,6 +20,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,8 +36,10 @@ import dev.medra.app.R
 import dev.medra.app.data.Agent
 import dev.medra.app.data.AppEntry
 import dev.medra.app.data.Conversation
-import dev.medra.app.data.Wake
-import dev.medra.app.ui.agents.outcomeText
+import dev.medra.app.data.AwayEntry
+import dev.medra.app.ui.actions.ActionButton
+import dev.medra.app.ui.actions.ActionSize
+import dev.medra.app.ui.actions.ActionVariant
 import dev.medra.app.ui.agents.whenText
 import dev.medra.app.ui.render.Meta
 import dev.medra.app.ui.render.toneColor
@@ -60,8 +64,14 @@ class BlockActions(
   val onConversations: () -> Unit = {},
   val onConversation: (String) -> Unit = {},
   val onOpen: (AppEntry) -> Unit = {},
-  /** A routine's result on the "while you were away" block: its conversation opens. */
-  val onWake: (Wake) -> Unit = {},
+  /** An entry of the "while you were away" block: where it happened opens ([awayTarget]). */
+  val onAway: (AwayEntry) -> Unit = {},
+  /** Yes or no, in place, to the permission an entry waits on. True when the server took it. */
+  val onAnswer: suspend (AwayEntry, Boolean) -> Boolean = { _, _ -> false },
+  /** A failed routine, woken again. True when it started. */
+  val onRetry: suspend (AwayEntry) -> Boolean = { false },
+  /** The entries the block has on screen, so leaving the home can count them as seen. */
+  val onAwayShown: (List<String>) -> Unit = {},
   /** The header of that block: the log of every wake. */
   val onWakeLog: () -> Unit = {},
 )
@@ -207,49 +217,63 @@ private fun RecentBlock(recent: List<Conversation>, editing: Boolean, words: Int
 }
 
 /**
- * What routines did while the person was away, one card per routine: its agent's avatar, which shows that it waits for the
- * person when it does (the avatar is the state, with no badge), the routine's name and when, and what it did or what it
- * waits for. A tap opens the routine's conversation; the header opens the log of every wake.
+ * What agents did in the background since the person last looked, in the server's order (what waits for their yes, what
+ * failed, what was done, what is worth knowing). Each entry is its agent's avatar, which is the state with no badge, what it
+ * was and when, and one line. A permission is answered in place, and a failed routine can be woken again in place; a tap
+ * opens where it happened. The header opens the log of every wake, where what was seen stays.
  */
 @Composable
-private fun AwayBlock(away: List<Wake>, editing: Boolean, actions: BlockActions) {
+private fun AwayBlock(away: List<AwayEntry>, editing: Boolean, actions: BlockActions) {
   val colors = MaterialTheme.colorScheme
   BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
-    // As many cards as the block has room for under its header, never half a card.
+    // As many entries as the block has room for under its header, never half of one.
     val fit = ((maxHeight - 34.dp) / 50.dp).toInt().coerceAtLeast(1)
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
       BlockHeader("history", stringResource(R.string.block_away), !editing, actions.onWakeLog)
       if (away.isEmpty()) {
         Text(stringResource(R.string.block_away_none), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
       }
-      away.take(fit).forEach { wake ->
-        val who = wake.agentName ?: wake.agent
-        val label = stringResource(R.string.block_away_open, who)
-        Row(
-          Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(16.dp)).background(colors.surfaceContainer)
-            .pressTone(RoundedCornerShape(16.dp), enabled = !editing, role = Role.Button) { actions.onWake(wake) }
-            .semantics(mergeDescendants = true) { contentDescription = label }
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-          val state = when (wake.outcome) {
-            "waiting" -> AvatarState.Waiting
-            "running" -> AvatarState.Working
-            "error", "interrupted" -> AvatarState.Blocked
-            else -> AvatarState.Done
-          }
-          AgentAvatar(wake.agent, wake.agentIcon, state, LocalAvatarSettings.current.lineDp.dp + 4.dp)
-          Column(Modifier.weight(1f)) {
-            Meta(listOf(wake.name.ifBlank { who }, whenText(wake.at)).joinToString(" · "))
-            // What waits for the person takes the colour of what needs care, and says what it asks.
-            FadingText(
-              outcomeText(wake),
-              style = MaterialTheme.typography.bodyMedium,
-              color = if (wake.waiting) toneColor(Tone.Warn) else colors.onSurface,
-            )
-          }
+      val shown = away.take(fit)
+      val ids = shown.map { it.id }
+      LaunchedEffect(ids) { actions.onAwayShown(ids) }
+      shown.forEach { entry -> key(entry.id) { AwayRow(entry, editing, actions) } }
+    }
+  }
+}
+
+@Composable
+private fun AwayRow(entry: AwayEntry, editing: Boolean, actions: BlockActions) {
+  val colors = MaterialTheme.colorScheme
+  val who = entry.agentName ?: entry.agent
+  val label = stringResource(R.string.away_open, entry.title.ifBlank { who })
+  Row(
+    Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(16.dp)).background(colors.surfaceContainer)
+      .padding(end = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Row(
+      Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(16.dp))
+        .pressTone(RoundedCornerShape(16.dp), enabled = !editing, role = Role.Button) { actions.onAway(entry) }
+        .semantics(mergeDescendants = true) { contentDescription = label }
+        .padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      AgentAvatar(entry.agent, entry.agentIcon, awayAvatar(entry), LocalAvatarSettings.current.lineDp.dp + 4.dp)
+      Column(Modifier.weight(1f)) {
+        Meta(listOf(entry.title.ifBlank { who }, whenText(entry.at)).joinToString(" · "))
+        // What waits for the person takes the colour of what needs care, what failed the colour of what went wrong.
+        FadingText(entry.line, style = MaterialTheme.typography.bodyMedium, color = awayTone(entry)?.let { toneColor(it) } ?: colors.onSurface)
+      }
+    }
+    if (!editing) {
+      when (awayAction(entry)) {
+        AwayAction.Answer -> Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+          ActionButton(stringResource(R.string.away_allow), stringResource(R.string.away_allowed), stringResource(R.string.away_too_late), icon = "check", size = ActionSize.Compact) { actions.onAnswer(entry, true) }
+          ActionButton(stringResource(R.string.away_decline), stringResource(R.string.away_declined), stringResource(R.string.away_too_late), icon = "x", variant = ActionVariant.Ghost, size = ActionSize.Compact) { actions.onAnswer(entry, false) }
         }
+        AwayAction.Retry -> ActionButton(stringResource(R.string.away_retry), stringResource(R.string.away_retried), stringResource(R.string.away_retry_failed), icon = "rotate-ccw", variant = ActionVariant.Ghost, size = ActionSize.Compact) { actions.onRetry(entry) }
+        AwayAction.None -> Unit
       }
     }
   }
