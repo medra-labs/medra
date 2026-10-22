@@ -47,6 +47,28 @@ class ModelRef(Strict):
     cost: ModelCost | None = Field(default=None, description="Its rough price, when known, shown beside it on the phone's Models screen.")
 
 
+SetupKindName = Literal["none", "sign_in", "own_client", "token", "headers", "env"]
+
+
+class SetupField(Strict):
+    """One value the person gives a connector from the phone: a key, a token, a header's value, a variable for a program on
+    the server, or a part of its address. It is kept encrypted on the server (connectors_dir/sign-ins.enc) and a secret one
+    never goes back to the phone, the model or a log (connector_setup.py)."""
+
+    name: str = Field(pattern=r"^[A-Za-z_][A-Za-z0-9_.-]{0,63}$", description="Its id, and the {name} its template fills.")
+    label: dict[str, str] = Field(default_factory=dict, description="What the phone calls it, by language. Unset, the name in words.")
+    about: dict[str, str] = Field(default_factory=dict, description="A line under the field, by language: where to find it.")
+    secret: bool = True
+    required: bool = True
+    default: str | None = None
+    choices: list[str] = Field(default_factory=list, description="When set, the value must be one of these, and the phone offers them.")
+    placeholder: str | None = None
+    header: str | None = Field(default=None, description="The header it goes in. `@<field>` takes the header's name from another field.")
+    env: str | None = Field(default=None, description="The variable it goes in, for a program on the server.")
+    url: bool = Field(default=False, description="It fills {name} in the connector's address.")
+    template: str | None = Field(default=None, description="How the header or variable is written, such as `Bearer {token}`. Unset, the value as it is.")
+
+
 class Connector(Strict):
     """An outside service that brings tools over MCP (a calendar, Home Assistant), as the person sets it up on the server.
 
@@ -73,6 +95,11 @@ class Connector(Strict):
     call_timeout_seconds: float | None = Field(default=None, gt=0, description="How long one call may take, over connector_call_timeout_seconds.")
     scopes: list[str] = Field(default_factory=list, description="For http with sign-in: the scopes to ask for, when the service does not say which it wants.")
     catalog: str | None = Field(default=None, description="The entry of connector_catalog it was added from, if any: its own sign-in client and guide follow it.")
+    registry: str | None = Field(default=None, description="The server's name in the MCP registry it was added from, if any.")
+    setup: SetupKindName | None = Field(default=None, description="What it needs set up, when known better than what the server says (connector_setup.needed_setup decides otherwise).")
+    alternatives: list[SetupKindName] = Field(default_factory=list, description="Other ways it can be set up, which the person may pick instead (a token instead of signing in).")
+    fields: list[SetupField] = Field(default_factory=list, description="The values the person gives it from the phone, beyond the ones setup implies.")
+    guide: str | None = Field(default=None, description="The guide in connector_guides the phone shows to set it up. Unset, the general one for its setup.")
 
     @model_validator(mode="after")
     def _reachable(self) -> "Connector":
@@ -109,15 +136,22 @@ class CatalogEntry(Strict):
     args: list[str] = Field(default_factory=list)
     env: dict[str, str] = Field(default_factory=dict)
     about: dict[str, str] = Field(default_factory=dict, description="What it unlocks, by language, said before it is added.")
-    own_client: bool = Field(default=False, description="The service signs in only with the person's own OAuth client (connector_oauth_clients), which the phone says.")
+    own_client: bool = Field(default=False, description="Older spelling of setup = \"own_client\".")
     scopes: list[str] = Field(default_factory=list)
     docs: str | None = Field(default=None, description="The service's own page about its MCP server.")
     effects: dict[str, Literal["read", "write"]] = Field(default_factory=dict)
+    setup: SetupKindName | None = Field(default=None, description="What it needs set up: none, sign_in, own_client, token, headers or env. Unset, Medra asks the server when it is added.")
+    alternatives: list[SetupKindName] = Field(default_factory=list, description="Other ways it can be set up, offered beside the first.")
+    fields: list[SetupField] = Field(default_factory=list, description="The values the phone asks for, beyond the ones setup implies (an env variable for a program).")
+    guide: str | None = Field(default=None, description="The guide in connector_guides shown to set it up. Unset, the general one for its setup.")
+    keywords: list[str] = Field(default_factory=list, description="More words the catalog's search finds it by.")
 
     @model_validator(mode="after")
     def _reachable(self) -> "CatalogEntry":
         if self.transport == "stdio" and not self.command:
             raise ValueError(f"the catalog entry {self.id} runs over stdio and needs a command")
+        if self.own_client and self.setup is None:
+            self.setup = "own_client"
         return self
 
     def shown_command(self) -> str:
@@ -125,45 +159,111 @@ class CatalogEntry(Strict):
         return " ".join([self.command or "", *self.args]).strip()
 
 
+class GuideStep(Strict):
+    """One step of a guide to set a connector up: what to do, a page that opens directly, and a value to copy."""
+
+    text: dict[str, str] = Field(description="What to do, by language. {callback_url} and {public_url} are filled in from this server.")
+    link: str | None = Field(default=None, description="A page the step opens in the browser.")
+    link_label: dict[str, str] = Field(default_factory=dict, description="The link's words, by language.")
+    copy_value: Literal["callback_url", "public_url", "client_document_url"] | None = Field(default=None, description="A value of this server the step lets the person copy, such as the address to paste as the redirect URI.")
+
+
+class ConnectorGuide(Strict):
+    """The steps the phone shows inside the app to set a connector up, for one service or for a kind of setup."""
+
+    title: dict[str, str]
+    intro: dict[str, str] = Field(default_factory=dict)
+    steps: list[GuideStep] = Field(default_factory=list)
+    docs: str | None = Field(default=None, description="The service's own page about it.")
+
+
+def default_guides() -> dict[str, ConnectorGuide]:
+    from medra.connector_guides import guides  # the texts live apart; they are long
+
+    return guides()
+
+
 def default_catalog() -> list[CatalogEntry]:
-    """The services whose official remote MCP endpoint was checked in their own documentation (2026-10-21)."""
+    """The services whose official remote MCP endpoint, and the way it lets Medra in, were checked in their own
+    documentation and by asking the endpoint (2026-10-22). The MCP registry covers the rest (connector_registry_url)."""
+    google_scopes = "https://www.googleapis.com/auth/"
     return [
         CatalogEntry(
             id="google_calendar",
             title="Google Calendar",
             kind="google_calendar",
             url="https://calendarmcp.googleapis.com/mcp/v1",
-            own_client=True,
-            scopes=[
-                "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
-                "https://www.googleapis.com/auth/calendar.events.freebusy",
-                "https://www.googleapis.com/auth/calendar.events.readonly",
-            ],
+            setup="own_client",
+            guide="google_calendar",
+            scopes=[google_scopes + s for s in ("calendar.calendarlist.readonly", "calendar.events.freebusy", "calendar.events.readonly")],
             about={"en": "Your agents can look at your events and free time.", "es": "Tus agentes pueden mirar tus eventos y tus huecos libres."},
+            keywords=["calendar", "calendario", "agenda", "events", "eventos", "google"],
             docs="https://developers.google.com/workspace/calendar/api/guides/configure-mcp-server",
+        ),
+        CatalogEntry(
+            id="google_drive",
+            title="Google Drive",
+            url="https://drivemcp.googleapis.com/mcp/v1",
+            setup="own_client",
+            guide="google_drive",
+            scopes=[google_scopes + "drive.readonly"],
+            about={"en": "Your agents can search and read your files in Drive.", "es": "Tus agentes pueden buscar y leer tus archivos de Drive."},
+            keywords=["drive", "files", "archivos", "documents", "documentos", "google"],
+            docs="https://developers.google.com/workspace/drive/api/guides/configure-mcp-server",
+        ),
+        CatalogEntry(
+            id="gmail",
+            title="Gmail",
+            url="https://gmailmcp.googleapis.com/mcp/v1",
+            setup="own_client",
+            guide="gmail",
+            scopes=[google_scopes + "gmail.readonly"],
+            about={"en": "Your agents can search and read your mail.", "es": "Tus agentes pueden buscar y leer tu correo."},
+            keywords=["mail", "email", "correo", "google"],
+            docs="https://developers.google.com/workspace/guides/configure-mcp-servers",
         ),
         CatalogEntry(
             id="home_assistant",
             title="Home Assistant",
             kind="home_assistant",
             url_hint="http://homeassistant.local:8123/api/mcp",
+            setup="token",
+            alternatives=["sign_in"],
+            guide="home_assistant",
             about={"en": "Your agents can see and control what your Home Assistant exposes to assistants.", "es": "Tus agentes pueden ver y manejar lo que tu Home Assistant expone a los asistentes."},
+            keywords=["home", "casa", "domótica", "smart home", "luces", "lights"],
             docs="https://www.home-assistant.io/integrations/mcp_server/",
         ),
         CatalogEntry(
             id="github",
             title="GitHub",
             url="https://api.githubcopilot.com/mcp/",
-            own_client=True,
+            setup="token",
+            alternatives=["own_client"],
+            guide="github",
             about={"en": "Your agents can read your repositories, issues and pull requests.", "es": "Tus agentes pueden leer tus repositorios, issues y pull requests."},
+            keywords=["git", "code", "código", "repositories", "repositorios", "issues"],
             docs="https://github.com/github/github-mcp-server",
         ),
         CatalogEntry(
             id="notion",
             title="Notion",
             url="https://mcp.notion.com/mcp",
+            setup="sign_in",
+            guide="notion",
             about={"en": "Your agents can search and read your Notion pages, and write when you say yes.", "es": "Tus agentes pueden buscar y leer tus páginas de Notion, y escribir cuando digas que sí."},
+            keywords=["notes", "notas", "wiki", "pages", "páginas"],
             docs="https://developers.notion.com/docs/get-started-with-mcp",
+        ),
+        CatalogEntry(
+            id="slack",
+            title="Slack",
+            url="https://mcp.slack.com/mcp",
+            setup="own_client",
+            guide="slack",
+            about={"en": "Your agents can search and read your Slack messages and channels.", "es": "Tus agentes pueden buscar y leer tus mensajes y canales de Slack."},
+            keywords=["chat", "messages", "mensajes", "team", "equipo"],
+            docs="https://docs.slack.dev/ai/mcp-server/",
         ),
     ]
 
@@ -950,6 +1050,22 @@ class Settings(Strict):
     )
     connector_catalog: list[CatalogEntry] = Field(default_factory=default_catalog, description="The services the phone can add with a tap. Only this list can add a stdio connector.")
     connector_oauth_clients: dict[str, OAuthClient] = Field(default_factory=dict, description="The person's own OAuth clients, by connector name or catalog id. One given here is used before anything else.")
+    connector_guides: dict[str, ConnectorGuide] = Field(
+        default_factory=default_guides,
+        description="The guides the phone shows to set a connector up, by id: one per service that needs steps (google, github, home_assistant, notion, slack) and one per kind of setup (sign_in, own_client, token, headers, env). Writing one replaces the default with that id.",
+    )
+    connector_registry_url: str = Field(
+        default="https://registry.modelcontextprotocol.io/v0.1/servers",
+        description="The MCP registry the catalog's search reads (its `servers` list). Empty, the catalog is only connector_catalog.",
+    )
+    connector_registry_refresh_hours: float = Field(default=6.0, gt=0, description="How often the server reads the registry again, asking only for what changed since the last time.")
+    connector_registry_page_size: int = Field(default=100, ge=1, le=100, description="How many servers each request to the registry asks for.")
+    connector_registry_max_servers: int = Field(default=60000, ge=0, description="The most servers kept from the registry.")
+    connector_registry_timeout_seconds: float = Field(default=30.0, gt=0, description="How long one request to the registry may take.")
+    connector_registry_transports: list[str] = Field(default_factory=lambda: ["streamable-http"], description="The kinds of remote a registry server must offer to be listed. Medra speaks Streamable HTTP.")
+    connector_catalog_results: int = Field(default=40, ge=1, description="The most results one search of the catalog returns.")
+    connector_value_max_chars: int = Field(default=4096, ge=1, description="The longest value the phone may give a connector (a key, a token, a client secret).")
+    connector_setup_wait_seconds: float = Field(default=20.0, gt=0, description="How long setting a connector up waits for it to connect before answering with its state.")
     connector_key_env: str = Field(default="MEDRA_CONNECTOR_KEY", description="The variable, in the environment or `.env`, whose value encrypts the sign-ins kept on the server. Without it nobody can sign in.")
     connector_client_metadata: bool = Field(
         default=True,

@@ -16,7 +16,8 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel
 
 from medra.connector_auth import CALLBACK, CLIENT_DOCUMENT, client_document
-from medra.connectors import Connectors, SignInError
+from medra.connector_registry import fields_of, shown_title
+from medra.connectors import Connectors, SetupError, SignInError
 from medra.harness.agents import AgentBook
 from medra.harness.manifest import Permission
 from medra.settings import Connector
@@ -33,9 +34,22 @@ class ConnectorAdd(BaseModel):
     command the person was shown and said yes to; it must be the catalog's, word for word."""
 
     catalog: str | None = None
+    registry: str | None = None
     url: str | None = None
     title: str | None = None
     command: str | None = None
+    # What the person gave to set it up (a token, a client ID), checked before anything is added, and the way they
+    # picked when it can be set up in more than one.
+    values: dict[str, str | None] | None = None
+    setup: str | None = None
+
+
+class ConnectorSetup(BaseModel):
+    """Values for a connector's setup, by field name. Null or empty forgets one; [forget] drops all given before."""
+
+    values: dict[str, str | None] = {}
+    setup: str | None = None
+    forget: bool = False
 
 
 class ToolChoice(BaseModel):
@@ -69,9 +83,12 @@ def add_connector_routes(app: FastAPI, connectors: Connectors, book: AgentBook, 
         return connectors.listing()
 
     @app.get("/connectors/catalog", dependencies=[Depends(authorize)])
-    async def catalog() -> list[dict[str, Any]]:
-        """The services the phone can add with a tap; a stdio one with its whole command, to be shown before the yes."""
-        return connectors.catalog()
+    async def catalog(q: str = "", limit: int | None = None) -> list[dict[str, Any]]:
+        """The services the phone can add, the ones that match [q] best first: connector_catalog's own, with their guides,
+        then the MCP registry's. A stdio one comes with its whole command, to be shown before the yes."""
+        if limit is not None and limit < 1:
+            raise HTTPException(422, "limit must be at least 1")
+        return await connectors.search(q[:200], min(limit or settings.connector_catalog_results, settings.connector_catalog_results))
 
     @app.post("/connectors", dependencies=[Depends(authorize)])
     async def add_connector(request: ConnectorAdd) -> dict[str, Any]:
@@ -81,16 +98,26 @@ def add_connector_routes(app: FastAPI, connectors: Connectors, book: AgentBook, 
             entry = next((e for e in settings.connector_catalog if e.id == request.catalog), None)
             if entry is None:
                 raise HTTPException(404, "there is no such entry in the catalog")
+            setup = dict(setup=entry.setup, alternatives=entry.alternatives, fields=entry.fields, guide=entry.guide)
             if entry.transport == "stdio":
                 if request.command is None or request.command.strip() != entry.shown_command():
                     raise HTTPException(409, "the command was not confirmed as it is")
-                config = Connector(name=connectors.free_name(entry.id), title=entry.title, kind=entry.kind, transport="stdio", command=entry.command, args=entry.args, env=entry.env, effects=entry.effects, catalog=entry.id)
+                config = Connector(name=connectors.free_name(entry.id), title=entry.title, kind=entry.kind, transport="stdio", command=entry.command, args=entry.args, env=entry.env, effects=entry.effects, catalog=entry.id, **setup)
             else:
                 url = (entry.url or request.url or "").strip()
                 if not url:
                     raise HTTPException(422, "this service needs its address")
                 check_url(url)
-                config = Connector(name=connectors.free_name(entry.id), title=entry.title, kind=entry.kind, transport="http", url=url, scopes=entry.scopes, effects=entry.effects, catalog=entry.id)
+                config = Connector(name=connectors.free_name(entry.id), title=entry.title, kind=entry.kind, transport="http", url=url, scopes=entry.scopes, effects=entry.effects, catalog=entry.id, **setup)
+        elif request.registry:
+            if request.command:
+                raise HTTPException(422, "a program can only be added from the catalog")
+            row = await connectors.directory.find(request.registry)
+            if row is None:
+                raise HTTPException(404, "there is no such server in the registry")
+            remote = row["remotes"][0]
+            title = shown_title(row)[:60]
+            config = Connector(name=connectors.free_name(title), title=title, transport="http", url=remote["url"], fields=fields_of(remote), registry=row["name"])
         elif request.url:
             if request.command:
                 raise HTTPException(422, "a program can only be added from the catalog")
@@ -101,10 +128,24 @@ def add_connector_routes(app: FastAPI, connectors: Connectors, book: AgentBook, 
             config = Connector(name=connectors.free_name(title.split(".")[0] if not request.title else title), title=title, transport="http", url=url)
         else:
             raise HTTPException(422, "say which entry of the catalog, or the address")
+        if request.setup is not None and request.setup not in [k for k in [config.setup, *config.alternatives] if k]:
+            raise HTTPException(422, "this service cannot be set up that way")
+        given = {k: v for k, v in (request.values or {}).items()}
+        if given or request.setup:
+            # The values are checked before anything is added, so a value that does not fit leaves nothing behind.
+            try:
+                connectors.check_new(config, given, request.setup)
+            except SetupError as error:
+                raise HTTPException(422, str(error)) from error
         try:
-            name = await connectors.add(config)
+            name = await connectors.add(config, start=not (given or request.setup))
         except ValueError as error:
             raise HTTPException(409, str(error)) from error
+        if given or request.setup:
+            try:
+                await connectors.setup(name, given, request.setup)
+            except SetupError as error:
+                raise HTTPException(422, str(error)) from error
         return connectors.view(name)
 
     def check_url(url: str) -> None:
@@ -133,6 +174,18 @@ def add_connector_routes(app: FastAPI, connectors: Connectors, book: AgentBook, 
             if strangers:
                 raise HTTPException(422, f"there is no agent called {strangers[0]}")
         await connectors.change(name, request.enabled, request.agents)
+        return connectors.view(name)
+
+    @app.post("/connectors/{name}/setup", dependencies=[Depends(authorize)])
+    async def set_up(name: str, request: ConnectorSetup) -> dict[str, Any]:
+        """Keeps the values the person gave (encrypted on the server; a secret is never sent back), checks them by
+        connecting, and answers with the connector as it is after that: connected, needing a sign-in, or still needing
+        setup with the reason."""
+        known(name)
+        try:
+            await connectors.setup(name, request.values, request.setup, request.forget)
+        except SetupError as error:
+            raise HTTPException(422, str(error)) from error
         return connectors.view(name)
 
     @app.post("/connectors/{name}/reconnect", dependencies=[Depends(authorize)])

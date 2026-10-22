@@ -361,11 +361,26 @@ class ServerOAuth(OAuthClientProvider):
             )
 
 
-def own_client(settings: Settings, config: Connector, redirect: str | None) -> tuple[OAuthClientInformationFull | None, list[str]]:
-    """The person's own OAuth client for [config] (by its name, then its catalog entry), with its secret filled in, and
-    the secret to scrub. None when there is none."""
+def own_client(settings: Settings, config: Connector, redirect: str | None, values: dict[str, str] | None = None) -> tuple[OAuthClientInformationFull | None, list[str]]:
+    """The person's own OAuth client for [config]: the one they gave from the phone ([values], kept in the vault), else
+    the one in medra.toml (by its name, then its catalog entry), with its secret filled in, and the secret to scrub. None
+    when there is none."""
     from medra.connectors import fill  # the one place a ${NAME} becomes its value
 
+    given = values or {}
+    if given.get("client_id"):
+        secret_value = given.get("client_secret") or None
+        used = [secret_value] if secret_value else []
+        return (
+            OAuthClientInformationFull(
+                client_id=given["client_id"],
+                client_secret=secret_value,
+                redirect_uris=[redirect] if redirect else None,
+                token_endpoint_auth_method="client_secret_post" if secret_value else "none",
+                scope=" ".join(config.scopes) or None,
+            ),
+            used,
+        )
     chosen: OAuthClient | None = settings.connector_oauth_clients.get(config.name) or (settings.connector_oauth_clients.get(config.catalog) if config.catalog else None)
     if chosen is None:
         return None, []
