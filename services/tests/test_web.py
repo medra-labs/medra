@@ -7,9 +7,21 @@ from medra.harness.manifest import AgentManifest, Permission, decide
 from medra.providers.base import ToolCall
 from medra.settings import Settings
 from medra.tools.catalogue import build_tools
-from medra.tools.web import DdgsProvider, WebSearchError, web_tools
+from medra.tools.web import DdgsProvider, WebSearchError, providers, web_tools
 
 from tests.test_loop import Scripted
+
+
+def test_the_region_is_one_every_engine_of_the_service_can_build_a_host_from():
+    """ddgs makes hosts from the region's language (<language>.wikipedia.org): `wt-wt` gave wt.wikipedia.org, which does
+    not exist, and Jose's server logged a DNSError for every search the other engines left empty."""
+    from pydantic import ValidationError
+
+    assert providers(Settings())["ddgs"].region == "us-en"
+    assert Settings(web_region="es-es").web_region == "es-es"
+    for wrong in ("wt-wt", "es", "ES-ES", "es-es-x"):
+        with pytest.raises(ValidationError):
+            Settings(web_region=wrong)
 
 
 class FakeProvider:
@@ -130,7 +142,7 @@ async def test_the_ddgs_provider_turns_any_failure_into_a_plain_error(monkeypatc
 
     monkeypatch.setattr(ddgs, "DDGS", Broken)
     with pytest.raises(WebSearchError) as raised:
-        await DdgsProvider(1, "wt-wt", "moderate").text("q", 3)
+        await DdgsProvider(1, "us-en", "moderate").text("q", 3)
     assert str(raised.value) == "RuntimeError"
 
 

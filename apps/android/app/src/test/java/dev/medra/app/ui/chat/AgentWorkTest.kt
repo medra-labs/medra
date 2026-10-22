@@ -45,7 +45,7 @@ class AgentWorkTest {
     assertEquals(AssistantEvent.Nudges(listOf("Mañanas", "Tardes")), AssistantClient.event("""data: {"seq": 9, "type": "nudges", "text": "{\"options\": [\"Mañanas\", \"\", \"Tardes\"]}", "run": "r1"}"""))
     // The app maker's roles end without an agent: read, and they change no agent's block.
     val maker = AssistantClient.event("""data: {"seq": 9, "type": "work_end", "text": "{\"ok\": true, \"role\": \"builder\"}", "run": "r9", "parent": "r1"}""")
-    assertEquals(AssistantEvent.WorkEnd("r9", ok = true), maker)
+    assertEquals(AssistantEvent.WorkEnd("r9", ok = true, role = "builder"), maker)
   }
 
   @Test

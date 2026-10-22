@@ -113,11 +113,19 @@ HOST_JS = r"""
     return box;
   }
   // How much of [box] shows: inside a part, the part's own frame cuts it (the phone gives the part the height it asked
-  // for and does not scroll it); everywhere, an ancestor that hides what overflows it. A scrolling ancestor does not cut.
-  function shown(el, box) {
-    var v = { left: box.left, top: box.top, right: box.right, bottom: box.bottom }, by = null;
-    if (window.__medraPart) { if (v.bottom > window.innerHeight) by = "the part's height"; v.top = Math.max(v.top, 0); v.bottom = Math.min(v.bottom, window.innerHeight); }
+  // for and does not scroll it); everywhere, an ancestor that hides what overflows it. A scrolling ancestor does not cut:
+  // what lies below it is reached by scrolling, so neither the part's height nor a box around the scroller cuts it.
+  function scroller(el) {
     for (var up = el.parentElement; up && up !== document.documentElement; up = up.parentElement) {
+      var y = getComputedStyle(up).overflowY;
+      if ((y === "auto" || y === "scroll") && up.scrollHeight > up.clientHeight + 1) return up;
+    }
+    return null;
+  }
+  function shown(el, box) {
+    var v = { left: box.left, top: box.top, right: box.right, bottom: box.bottom }, by = null, scrolls = scroller(el);
+    if (window.__medraPart && !scrolls) { if (v.bottom > window.innerHeight) by = "the part's height"; v.top = Math.max(v.top, 0); v.bottom = Math.min(v.bottom, window.innerHeight); }
+    for (var up = el.parentElement; up && up !== document.documentElement && up !== scrolls; up = up.parentElement) {
       var cs = getComputedStyle(up), hy = cs.overflowY === "hidden" || cs.overflowY === "clip", hx = cs.overflowX === "hidden" || cs.overflowX === "clip";
       if (!hy && !hx) continue;
       var r = up.getBoundingClientRect();
@@ -276,7 +284,7 @@ def hue_css(color: Any, theme: str) -> str:
     tone = color.get("dark" if theme == "dark" else "light") if isinstance(color, dict) else None
     if not isinstance(tone, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", tone):
         return ""
-    return f'\n:root, :root[data-theme="dark"] {{ --data: {tone}; }}'
+    return f'\n:where(:root, :root[data-theme="dark"]) {{ --data: {tone}; }}'
 
 
 def page(body: str, theme: str, title: str, context: dict[str, Any], wait: int) -> str:

@@ -4,8 +4,10 @@ runs on its own model, and a question waits in the run's log like a permission d
 
 import asyncio
 import json
+import os
 import time
 from datetime import date
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -432,3 +434,74 @@ def test_each_role_has_its_own_manifest_and_the_builder_cannot_ask():
     assert "ask_person" in planner.tools and "plan_write" in planner.tools
     assert "ask_person" not in builder.tools and "ask_planner" in builder.tools
     assert not set(planner.tools) & {"app_write", "app_deliver", "app_new", "notes_add"}
+
+
+# The recorded logs a phone replays (packages/contract/fixtures): one this pipeline writes, and one recorded on a server
+# from before roles said where their work starts. apps/android's MakeAppReplayTest replays both.
+FIXTURES = Path(__file__).parents[2] / "packages" / "contract" / "fixtures"
+ROLES_LOG = FIXTURES / "make_app_roles.jsonl"
+BEFORE_ROLES_LOG = FIXTURES / "make_app_before_roles.jsonl"
+
+
+def shape(events: list[dict]) -> list[tuple[str, str]]:
+    """A log as the nesting a client sees: each event as (type, whose run it is: `turn`, or the role that runs it), with
+    repeats of the same pair folded. A run that never said its role (a log from before roles did) is `nested`."""
+    top = next(e["run"] for e in events if e["type"] == "message")
+    roles = {e["run"]: json.loads(e["text"])["role"] for e in events if e["type"] == "work_start" and "role" in json.loads(e["text"])}
+    out: list[tuple[str, str]] = []
+    for e in events:
+        if e["type"] in ("delta", "title", "ping"):
+            continue
+        who = "turn" if e.get("run") in (top, None) and not e.get("parent") else roles.get(e["run"], "nested")
+        if not out or out[-1] != (e["type"], who):
+            out.append((e["type"], who))
+    return out
+
+
+def failed_build(tmp_path, monkeypatch) -> list[dict]:
+    """A made app as Jose's went: the planner asks, the plan is approved, and the builder runs out of steps."""
+    monkeypatch.setattr(maker_agent, "Renderer", lambda s, f: StubRenderer())
+    cfg = settings(tmp_path, app_plan="always", app_maker_max_steps=3, app_maker_steps_warning=0)
+    planner = Scripted(call("ask_person", questions=NARUTO[:1], language="es"), plan(PLAN_WATER), "Listo.")
+    builder = Scripted(call("app_new", template="tracker", params={"what": "Comidas"}, language="es"), call("app_check"), call("app_look"), call("app_check"), "Sin terminar.")
+    medra = Scripted(call("make_app", request="hazme una app para guardar lo que como", language="es"), "No he podido terminarla.")
+    with started_with(cfg, medra, planner, builder) as client:
+        conversation = client.post("/runs", json={"message": "hazme una app para guardar lo que como", "locale": "es-ES"}).json()["conversation"]
+        return drive(client, conversation, [{"answers": [{"header": "Tipo", "chosen": ["Seguir episodios"]}]}, {"choice": "build", "plan": PLAN_WATER}])
+
+
+@needs_reader
+def test_each_role_says_where_its_work_starts_before_any_of_it(tmp_path, monkeypatch):
+    events = failed_build(tmp_path, monkeypatch)
+    top = events[0]["run"]
+    starts = [e for e in events if e["type"] == "work_start"]
+    assert [json.loads(e["text"]) for e in starts] == [{"role": "planner", "title": "Haciendo una app"}, {"role": "builder", "title": "Haciendo una app"}]
+    assert all(e["parent"] == top for e in starts)
+    # Every nested event comes after its run's start, so a client reading from any point knows where it hangs.
+    for e in events:
+        if e.get("parent"):
+            assert next(x for x in events if x["run"] == e["run"])["type"] == "work_start", e
+    end = json.loads([e for e in events if e["type"] == "work_end"][-1]["text"])
+    assert end["role"] == "builder" and end["ok"] is False and end["why"] == "steps"
+    if os.environ.get("MEDRA_WRITE_FIXTURES"):
+        ROLES_LOG.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in events))
+    # The phone's replay test reads the recorded log: it has the shape this pipeline writes now.
+    assert shape(events) == shape([json.loads(line) for line in ROLES_LOG.read_text().splitlines()])
+
+
+@pytest.mark.parametrize("fixture", [ROLES_LOG, BEFORE_ROLES_LOG], ids=["roles", "before roles"])
+def test_a_recorded_make_app_log_is_given_back_whole_from_any_point(tmp_path, fixture):
+    """Reopening reads the log again: from its start it is given back whole, nested work and all, and from any later
+    point exactly what came after it, so nothing of a role's work is missed or given twice."""
+    recorded = [json.loads(line) for line in fixture.read_text().splitlines()]
+    folder = tmp_path / "conversations" / "c1"
+    folder.mkdir(parents=True)
+    (folder / "events.jsonl").write_text(fixture.read_text())
+    runs = Runs(tmp_path / "conversations")
+
+    async def read_from(after: int) -> list[dict]:
+        return [e async for e in runs.follow("c1", after, keep=False)]
+
+    for after in range(len(recorded)):
+        assert asyncio.run(read_from(after)) == recorded[after:]
+    assert ("work_end", "builder" if fixture == ROLES_LOG else "nested") in shape(recorded)

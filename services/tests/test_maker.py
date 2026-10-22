@@ -337,11 +337,21 @@ PARTS = [
     ('<div style="height:60px;overflow:hidden"><div style="height:50px"></div><p style="color: var(--fg); margin:0">Cortado</p></div>', "text cut"),
     ('<div style="position:relative;color: var(--fg)"><p style="margin:0">Uno encima</p><p style="margin:0;position:absolute;top:2px;left:4px">Otro debajo</p></div>', "drawn over other text"),
     ('<div style="height:40px;overflow:auto;color: var(--fg)"><p>Una</p><p>lista</p><p>que</p><p>se desliza</p></div>', None),
+    # A full-screen part that scrolls inside: what is below the fold is reached by scrolling, not cut by the part's
+    # height (the food diary's builder spent its steps squeezing "Picoteo" above a fold it did not have to).
+    ('<div style="height:200px;overflow-y:auto;color: var(--fg)"><div style="height:400px"></div><p style="margin:0">Picoteo</p></div>', None),
+    # A part's own dark colours win over Medra's (the food diary's builder raised its dark --muted four times and the
+    # look kept measuring Medra's).
+    ('<style>:root{--muted:#3a3f45} html[data-theme="dark"]{--muted:#d5d9de}</style><p style="color: var(--muted); font-size: 12px">Gris que se lee</p>', None),
 ]
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("html, stops", PARTS, ids=["follows the theme", "always dark", "faint", "script error", "cut by its height", "cut by a box", "overlapping", "scrolls"])
+@pytest.mark.parametrize(
+    "html, stops",
+    PARTS,
+    ids=["follows the theme", "always dark", "faint", "script error", "cut by its height", "cut by a box", "overlapping", "scrolls", "scrolls inside a full part", "its own dark colours"],
+)
 async def test_what_the_renders_show_can_stop_delivery(tmp_path, html, stops):
     from medra.maker.render import Renderer
     from medra.maker.tools import blocking

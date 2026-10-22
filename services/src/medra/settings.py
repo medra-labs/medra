@@ -724,6 +724,8 @@ class Settings(Strict):
     check_script: Path = Field(default=ROOT / "packages/library/generated/check/check.js", description="The bundled reader, built with `pnpm --filter @medra/library bundle`.")
     check_timeout_seconds: float = Field(default=10.0, gt=0, description="How long the reader may take on one screen before the answer goes out unchecked.")
     sandbox_max_chars: int = Field(default=120_000, ge=1000, description="A free-form part (a Sandbox piece) may have this many characters of HTML, CSS and JS.")
+    sandbox_fault_quote_chars: int = Field(default=80, ge=10, description="A fault in a free-form part quotes this many characters around where it is, so the model finds it without reading the part again.")
+    sandbox_fault_quotes: int = Field(default=3, ge=1, description="How many places of the same fault a part's check quotes; it says how many more there are.")
     sandbox_max_domains: int = Field(default=8, ge=0, description="How many https hosts a free-form part may declare. The person allows each one on the phone.")
     sandbox_fetch_timeout_seconds: float = Field(default=10.0, gt=0, description="How long medra.fetch, a part's request through the server, may take.")
     network_secrets: dict[str, dict[str, str]] = Field(default_factory=dict, description="Headers the network tool adds for a host, such as an API key: {\"api.example.com\": {\"X-Api-Key\": \"...\"}}. Never shown to the model or to an app.")
@@ -864,7 +866,12 @@ class Settings(Strict):
     web_max_results: int = Field(default=6, ge=1, description="How many results a search returns when the model does not say.")
     web_max_results_limit: int = Field(default=12, ge=1, description="The most results a search may return, whatever the model asks for.")
     web_timeout_seconds: float = Field(default=15.0, gt=0, description="How long the search service may take.")
-    web_region: str = Field(default="wt-wt", description="The region results favour, as the service names it (wt-wt is no region, es-es is Spain).")
+    web_region: str = Field(
+        default="us-en",
+        pattern=r"^[a-z]{2}-[a-z]{2}$",
+        description="The region results favour, as country-language (us-en, es-es for Spain). ddgs builds hosts from it, such as "
+        "<language>.wikipedia.org, so the old `wt-wt` (no region) reached wt.wikipedia.org, which does not exist, and searches failed.",
+    )
     web_safesearch: Literal["on", "moderate", "off"] = Field(default="moderate", description="How strictly the search service filters adult results.")
     web_max_query_chars: int = Field(default=200, ge=1, description="The longest search the model may send.")
     web_max_title_chars: int = Field(default=200, ge=1, description="A result's title is cut to this.")
@@ -1146,6 +1153,12 @@ class Settings(Strict):
     conversations_list_max: int = Field(default=200, ge=1, description="How many conversations GET /conversations returns at most, the latest first.")
     app_release_notes_dir: Path = Field(default=ROOT / "data" / "app" / "notes", description="The pictures the release notes name (`whats_new.images`), served at GET /app/notes/<name>.")
     app_release_notes_items: int = Field(default=8, ge=1, description="At most this many items of the release notes are offered.")
+
+    @model_validator(mode="after")
+    def real_region(self) -> "Settings":
+        if self.web_region.startswith("wt-"):
+            raise ValueError("web_region: `wt-wt` makes the search ask hosts that do not exist (wt.wikipedia.org); use a country-language pair such as us-en or es-es")
+        return self
 
     @model_validator(mode="after")
     def known_color(self) -> "Settings":

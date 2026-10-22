@@ -61,6 +61,33 @@ def test_svg_and_css_that_stay_inside_pass():
     assert sandbox_faults(html, LIMIT) == []
 
 
+@pytest.mark.parametrize(
+    "html",
+    [
+        '<script>el.style.backgroundImage = "url(" + src + ")"</script>',
+        "<script>el.style.backgroundImage = 'url(' + src + ')'</script>",
+        "<script>el.style.backgroundImage = `url(${src})`</script>",
+        "<script>el.style.backgroundImage = `url('${src}')`</script>",
+        "<script>card.innerHTML = '<i style=\"background-image:url(\\'' + src + '\\')\"></i>'</script>",
+    ],
+)
+def test_a_url_the_script_builds_from_a_picture_it_was_given_passes(html):
+    # The food diary's builder spent its steps on this: medra.image gives an address, and the part shows it as a
+    # background. The phone's walls check the address when it loads; the check refuses only a literal one.
+    assert sandbox_faults(html, LIMIT) == [], html
+
+
+def test_a_fault_says_where_it_is_so_the_model_need_not_search_the_part():
+    html = "<style>\n.a{color:red}\n.b{background:url(img/dish.png)}\n.c{background:url(img/other.png)}\n</style>" + "<b>x</b>" * 200
+    [fault] = sandbox_faults(html, LIMIT, quote=30)
+    assert fault.startswith("a url() that is not data:, # or a declared https host, at «")
+    assert "url(img/dish.png)" in fault and "url(img/other.png" in fault
+    # Line breaks are written as app_patch's find takes them.
+    assert "\\n.b{background:url(img/dish.png)}\\n" in sandbox_faults(html, LIMIT, quote=60)[0]
+    many = sandbox_faults("".join(f"<i style='background:url(p{n}.png)'></i>" for n in range(6)), LIMIT, quotes=2)[0]
+    assert many.count("«") == 2 and many.endswith("and 4 more")
+
+
 def test_every_part_of_every_template_passes_and_has_a_design_brief():
     for t in load_templates().values():
         for name, html in t.part_html.items():

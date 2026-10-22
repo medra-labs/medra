@@ -16,6 +16,8 @@ services:
     volumes:
       - ./data:/app/data
       - ./.env:/app/.env:ro
+      # Jose's settings over the defaults (web_region); deploy.sh copies it next to this file.
+      - ./medra.toml:/app/medra.toml:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 30s

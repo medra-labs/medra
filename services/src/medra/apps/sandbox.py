@@ -15,7 +15,9 @@ import re
 RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\b(?:http|wss?|ftp|file|content|intent|blob|filesystem)://(?!www\.w3\.org/)|\bjavascript:", re.I), "it names an address that is not https (http:, file:, javascript:...)"),
     (re.compile(r"""(?:src|href|action|poster|srcset|data)\s*=\s*["']?\s*//""", re.I), "it names an address that starts with //"),
-    (re.compile(r"url\(\s*['\"]?\s*(?!data:|#|https://)[^)'\"\s]", re.I), "a url() that is not data:, # or a declared https host"),
+    # Only a literal address: a url() the script builds from a value (`"url(" + src + ")"`, `url(${src})`) shows what
+    # medra.image gave or a declared host, which the phone's walls check when it loads.
+    (re.compile(r"url\(\s*['\"]?\s*(?!data:|#|https://|\$\{|\+)[^)'\"\s`\\]", re.I), "a url() that is not data:, # or a declared https host"),
     (re.compile(r"@import", re.I), "it imports a stylesheet"),
     (re.compile(r"<\s*(?:iframe|frame|frameset|object|embed|applet|base|form|portal|link|meta)\b", re.I), "it has an iframe, object, embed, base, form, link or meta tag"),
     (re.compile(r"<\s*script\b[^>]*\bsrc\s*=", re.I), "a script loads a file; write the code inline"),
@@ -41,9 +43,13 @@ def hosts_of(tools: list[str]) -> list[str]:
     return [t[len(NETWORK) :].lower() for t in tools if t.startswith(NETWORK)]
 
 
-def sandbox_faults(html: str, limit: int, tools: list[str] | None = None, max_domains: int = 8, known: set[str] | None = None) -> list[str]:
+def sandbox_faults(
+    html: str, limit: int, tools: list[str] | None = None, max_domains: int = 8, known: set[str] | None = None, quote: int = 80, quotes: int = 3
+) -> list[str]:
     """What is wrong with a part, as short reasons. Empty when it may go out. An https address is fine when its host is
-    declared among [tools] as network:<host>; a tool name must be one the registry has ([known], when given)."""
+    declared among [tools] as network:<host>; a tool name must be one the registry has ([known], when given). A rule
+    the part breaks says where, quoting up to [quotes] places with [quote] characters around each
+    (settings.sandbox_fault_quote_chars and sandbox_fault_quotes): without them a model searched a long part by guessing."""
     faults = []
     declared = list(tools or [])
     hosts = hosts_of(declared)
@@ -62,9 +68,20 @@ def sandbox_faults(html: str, limit: int, tools: list[str] | None = None, max_do
     if len(html) > limit:
         faults.append(f"the part has {len(html)} characters and may have {limit}; draw with less")
     for pattern, reason in RULES:
-        if pattern.search(html):
-            faults.append(reason)
+        found = list(pattern.finditer(html))
+        if found:
+            places = "; ".join(where(html, m.start(), m.end(), quote) for m in found[:quotes])
+            more = f" and {len(found) - quotes} more" if len(found) > quotes else ""
+            faults.append(f"{reason}, at {places}{more}")
     return faults
+
+
+def where(text: str, start: int, end: int, quote: int) -> str:
+    """The text around a fault, so the model finds it without reading the whole part again: what matched and up to
+    [quote] characters around it, with its line breaks written as \\n, as app_patch's find takes them."""
+    side = max(0, (quote - (end - start)) // 2)
+    seen = text[max(0, start - side) : min(len(text), end + side)]
+    return "«" + seen.replace("\n", "\\n") + "»"
 
 
 SANDBOX_CALL = re.compile(r"\bSandbox\(\s*(\"(?:[^\"\\]|\\.)*\")")

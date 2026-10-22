@@ -25,6 +25,8 @@ __pycache__/
 
 # Personal settings
 medra.toml
+# Jose's deployment settings belong to the repo, like its compose file.
+!deploy/brainserver/medra.toml
 
 # Personal data
 /data/

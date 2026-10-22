@@ -53,6 +53,8 @@
     <string name="copied">Copied</string>
     <string name="steps_taken">Took %1$d steps</string>
     <string name="step_failed">did not work</string>
+    <string name="step_failed_steps">ran out of steps</string>
+    <string name="step_failed_timeout">ran out of time</string>
     <string name="make_it">Make it</string>
     <string name="offer_reads">Reads %1$s</string>
     <string name="offer_unlocks">Unlocks %1$s</string>

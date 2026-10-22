@@ -1,7 +1,9 @@
 /* Medra's look for a free-form part (docs/SANDBOX.md). The host puts this before the part's own HTML, with
    data-theme="light" or "dark" and data-motion="reduced" on <html>, so a part looks like Medra unless it chooses
-   otherwise. A part may override any of it: the brand is the default, never a cap. */
-:root {
+   otherwise. A part may override any of it: the brand is the default, never a cap. The tokens weigh nothing
+   (:where), so a part's own `:root` or `html[data-theme="dark"]` wins in both themes; as `:root[data-theme="dark"]`
+   the dark ones out-weighed a part's, and a builder changed its dark colours again and again to no effect. */
+:where(:root) {
   --ground: #eceef1; --surface: #f5f6f8; --raised: #ffffff; --line: rgba(16, 18, 20, 0.09);
   --fg: #101214; --fg2: #4a5058; --muted: #868d96;
   --fill: #2e343c; --fill-ink: #ffffff;
@@ -20,7 +22,7 @@
   --ease: cubic-bezier(0.32, 0.72, 0, 1); --open: 500ms; --close: 300ms;
   color-scheme: light;
 }
-:root[data-theme="dark"] {
+:where(:root[data-theme="dark"]) {
   --ground: #0b0c0e; --surface: #141619; --raised: #1c1f23; --line: rgba(255, 255, 255, 0.08);
   --fg: #f2f3f5; --fg2: #a3a9b1; --muted: #6b727a;
   --fill: #e3e6ea; --fill-ink: #101214; --warn: #e0a640; --data: #6db3e3;

@@ -20,7 +20,43 @@ data class ChatStep(
   val helper: Helper? = null,
   /** What that agent answered, its first line, once it is done. */
   val said: String = "",
+  /**
+   * The runs of the app maker's roles (planner, builder) that worked inside this step, the call that made or changes an
+   * app: their statuses go under it and their end says how it went, by run id wherever the log is read from.
+   */
+  val roles: List<String> = emptyList(),
+  /** Why the step failed, when the backend said ("steps", "timeout", "error", "not_delivered"): its line says so. */
+  val why: String? = null,
 )
+
+/** Whether [step] is where the nested run [run] works: the agent's block it is, or the call a role of the app maker runs for. */
+private fun holds(step: ChatStep, run: String): Boolean = step.run == run || run in step.roles
+
+/**
+ * The steps after one of the app maker's roles starts its run [run] ([AssistantEvent.RoleStart]) inside the call that
+ * made or changes an app, which [title] names. The call is the step running now (its status came just before); with
+ * none running, as when the log is read from a point after it, the role's work gets a step of its own with that title.
+ * Inside an agent's block ([parent] is its run) the same happens among that block's steps.
+ */
+internal fun stepsAfterRoleStart(steps: List<ChatStep>, run: String, parent: String?, title: String): List<ChatStep> {
+  if (hasRun(steps, run)) return steps
+  if (parent != null && steps.any { it.run == parent || hasRun(it.children, parent) }) {
+    return steps.map {
+      when {
+        it.run == parent -> it.copy(children = callFor(it.children, run, title))
+        hasRun(it.children, parent) -> it.copy(children = stepsAfterRoleStart(it.children, run, parent, title))
+        else -> it
+      }
+    }
+  }
+  return callFor(steps, run, title)
+}
+
+private fun callFor(steps: List<ChatStep>, run: String, title: String): List<ChatStep> {
+  val last = steps.lastOrNull()
+  if (last != null && last.state == StepState.Working && last.helper == null && last.run == null) return steps.dropLast(1) + last.copy(roles = last.roles + run)
+  return stepsSettled(steps) + ChatStep(title, roles = listOf(run))
+}
 
 /**
  * The steps after another agent starts on a handed task ([AssistantEvent.WorkStart]). It goes under the step of the run
@@ -46,23 +82,33 @@ private fun blockAtEnd(steps: List<ChatStep>, run: String, helper: Helper, task:
   return stepsSettled(steps) + ChatStep(task.ifBlank { helper.name }, run = run, helper = helper)
 }
 
-private fun hasRun(steps: List<ChatStep>, run: String): Boolean = steps.any { it.run == run || hasRun(it.children, run) }
+private fun hasRun(steps: List<ChatStep>, run: String): Boolean = steps.any { holds(it, run) || hasRun(it.children, run) }
 
 /**
- * The steps after a nested status line of run [run]: under that run's block when there is one (an agent working on a
- * handed task), or else under the step that is running ([stepsAfterNested], the app maker's roles).
+ * The steps after a nested status line of run [run]. This is the one place every kind of nested work goes through (an
+ * agent working on a handed task, a role of the app maker, a role from a log written before roles said where they start):
+ * the line goes under the step that holds the run, found by its id. A run no step holds yet goes under the step that is
+ * running ([stepsAfterNested]), which keeps the run from then on, so its later lines and its end find it there.
  */
 internal fun stepsAfterRunStatus(steps: List<ChatStep>, run: String?, text: String): List<ChatStep> {
-  if (run == null || !hasRun(steps, run)) return stepsAfterNested(steps, text)
-  return steps.map { if (it.run == run) it.copy(children = stepsAfterStatus(it.children, text)) else if (hasRun(it.children, run)) it.copy(children = stepsAfterRunStatus(it.children, run, text)) else it }
+  if (run == null || !hasRun(steps, run)) return stepsAfterNested(steps, text, run)
+  return steps.map { if (holds(it, run)) it.copy(children = stepsAfterStatus(it.children, text)) else if (hasRun(it.children, run)) it.copy(children = stepsAfterRunStatus(it.children, run, text)) else it }
 }
 
-/** The steps once the nested run [run] ended: its block is done (or failed) with what its agent said, and so is all inside it. */
-internal fun stepsAfterWorkEnd(steps: List<ChatStep>, run: String, ok: Boolean, said: String): List<ChatStep> =
+/**
+ * The steps once the nested run [run] ended. An agent's block is done (or failed) with what its agent said, and so is all
+ * inside it. A role's run ends inside the call it worked for: its steps are over, and when it delivered nothing and said
+ * why ([why], the builder), the call failed, so the conversation shows it failed and why, live and opened again.
+ */
+internal fun stepsAfterWorkEnd(steps: List<ChatStep>, run: String, ok: Boolean, said: String, why: String? = null): List<ChatStep> =
   steps.map {
     when {
       it.run == run -> it.copy(state = if (ok) StepState.Done else StepState.Error, said = said, children = stepsSettled(it.children, failed = !ok))
-      hasRun(it.children, run) -> it.copy(children = stepsAfterWorkEnd(it.children, run, ok, said))
+      run in it.roles -> {
+        val failed = !ok && why != null
+        it.copy(state = if (failed) StepState.Error else it.state, why = if (failed) why else it.why, children = stepsSettled(it.children, failed))
+      }
+      hasRun(it.children, run) -> it.copy(children = stepsAfterWorkEnd(it.children, run, ok, said, why))
       else -> it
     }
   }
@@ -87,17 +133,23 @@ internal fun stepsAfterStatus(steps: List<ChatStep>, text: String): List<ChatSte
  * The steps after a sub-agent's status line arrives: it goes under the step that is running (the call that handed the
  * work over), which keeps running; with no step running it starts one of its own.
  */
-internal fun stepsAfterNested(steps: List<ChatStep>, text: String): List<ChatStep> {
+internal fun stepsAfterNested(steps: List<ChatStep>, text: String, run: String? = null): List<ChatStep> {
   val last = steps.lastOrNull()
   if (text.isBlank()) return steps
-  if (last == null || last.state != StepState.Working) return stepsAfterStatus(steps, text)
-  return steps.dropLast(1) + last.copy(children = stepsAfterStatus(last.children, text))
+  if (last == null || last.state != StepState.Working) return stepsSettled(steps) + ChatStep(text, roles = listOfNotNull(run))
+  val roles = if (run == null || run in last.roles || last.run == run) last.roles else last.roles + run
+  return steps.dropLast(1) + last.copy(children = stepsAfterStatus(last.children, text), roles = roles)
 }
 
-/** The steps once the turn stops working: the one running is done, or failed when the turn did, and so are its own. */
+/**
+ * The steps once the turn stops working: the one running is done, or failed when the turn did, and so is anything still
+ * running inside any step (a role's last line under a call that already ended).
+ */
 internal fun stepsSettled(steps: List<ChatStep>, failed: Boolean = false): List<ChatStep> =
   steps.map {
-    if (it.state == StepState.Working) it.copy(state = if (failed) StepState.Error else StepState.Done, children = stepsSettled(it.children, failed)) else it
+    if (it.state == StepState.Working) it.copy(state = if (failed) StepState.Error else StepState.Done, children = stepsSettled(it.children, failed))
+    else if (it.children.any { c -> c.state == StepState.Working || c.children.isNotEmpty() }) it.copy(children = stepsSettled(it.children, failed))
+    else it
   }
 
 /** The steps that are over: they sit in the compartment, and the one still running is the shimmering line. */

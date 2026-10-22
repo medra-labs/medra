@@ -35,8 +35,17 @@ sealed interface AssistantEvent {
    * [title] is what the person reads above its work: the short title the caller gave the task (a log from before titles has the task).
    */
   data class WorkStart(val run: String, val parent: String?, val helper: Helper, val title: String = "") : AssistantEvent
-  /** A nested run ended: [ok] when it gave an answer, and its first line ([said]). The app maker's roles end the same way. */
-  data class WorkEnd(val run: String, val ok: Boolean, val said: String = "") : AssistantEvent
+  /**
+   * One of the app maker's roles (planner, builder) starts its run [run] inside the call of [parent] that made or changes
+   * an app (services/src/medra/maker/agent.py, role_started). [title] is that call's status line. Its steps, questions and
+   * end follow with the same run, so they hang on the call by id wherever the log is read from.
+   */
+  data class RoleStart(val run: String, val parent: String?, val role: String, val title: String = "") : AssistantEvent
+  /**
+   * A nested run ended: [ok] when it gave an answer, and its first line ([said]). The app maker's roles end the same way,
+   * with their [role] and, when the builder delivered nothing, [why] ("steps", "timeout", "error", "not_delivered").
+   */
+  data class WorkEnd(val run: String, val ok: Boolean, val said: String = "", val role: String? = null, val why: String? = null) : AssistantEvent
   /** The person wrote [text] while the turn worked: it waits, as [id], until an agent reads it at its next step. */
   data class Steer(val text: String, val id: String? = null) : AssistantEvent
   /** An agent read the waiting lines [ids]. */
@@ -290,7 +299,10 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
         "work_start" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let { d ->
           val run = o["run"]?.jsonPrimitive?.contentOrNull
           val id = d["agent"]?.jsonPrimitive?.contentOrNull
-          if (run == null || id == null) null
+          val role = d["role"]?.jsonPrimitive?.contentOrNull
+          if (run == null) null
+          else if (id == null && role != null) AssistantEvent.RoleStart(run, o["parent"]?.jsonPrimitive?.contentOrNull, role, d["title"]?.jsonPrimitive?.contentOrNull.orEmpty())
+          else if (id == null) null
           else AssistantEvent.WorkStart(
             run,
             o["parent"]?.jsonPrimitive?.contentOrNull,
@@ -300,7 +312,13 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
         }
         "work_end" -> o["run"]?.jsonPrimitive?.contentOrNull?.let { run ->
           val d = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()
-          AssistantEvent.WorkEnd(run, d?.get("ok")?.jsonPrimitive?.booleanOrNull ?: false, d?.get("said")?.jsonPrimitive?.contentOrNull.orEmpty())
+          AssistantEvent.WorkEnd(
+            run,
+            d?.get("ok")?.jsonPrimitive?.booleanOrNull ?: false,
+            d?.get("said")?.jsonPrimitive?.contentOrNull.orEmpty(),
+            d?.get("role")?.jsonPrimitive?.contentOrNull,
+            d?.get("why")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
+          )
         }
         "steer" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let { d ->
           d["text"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { AssistantEvent.Steer(it, d["id"]?.jsonPrimitive?.contentOrNull) }
