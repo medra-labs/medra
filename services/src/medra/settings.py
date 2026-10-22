@@ -11,9 +11,12 @@ from pathlib import Path
 from typing import Any, Literal
 
 from dotenv import dotenv_values
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from medra.harness.manifest import Autonomy, Permission
+from medra.maker.words import default_texts as default_maker_texts
+from medra.maker.words import default_titles as default_maker_titles
+from medra.maker.words import default_tools as default_maker_tools
 
 ROOT = Path(__file__).parents[3]
 
@@ -736,6 +739,23 @@ class PromptTexts(Strict):
         "Change the plan for it. Ask with ask_person only if what they said leaves something that is theirs to decide open, then call plan_write again."
     )
     plan_unanswered: str = "No answer came to the plan, so nothing is built. End your turn with one short line."
+    app_maker_texts: dict[str, str] = Field(
+        default_factory=default_maker_texts,
+        description="What the planner's and the builder's tools answer the model and the faults the builder's checks name, by key (maker/words.py has them all). "
+        "{name} is filled in. A key given here replaces that one text; the rest keep their defaults.",
+    )
+    app_maker_tools: dict[str, str] = Field(
+        default_factory=default_maker_tools,
+        description="What the model reads about each tool of make_app, change_app, the planner and the builder, by tool name, and about each argument as `tool.argument`. "
+        "A key given here replaces that one; the rest keep their defaults.",
+    )
+
+    @field_validator("app_maker_texts", "app_maker_tools", mode="before")
+    @classmethod
+    def _over_defaults(cls, value: Any, info: Any) -> Any:
+        """A few texts given in medra.toml change those alone, over the defaults."""
+        defaults = default_maker_texts() if info.field_name == "app_maker_texts" else default_maker_tools()
+        return {**defaults, **value} if isinstance(value, dict) else value
 
 
 class Delegation(Strict):
@@ -1480,6 +1500,16 @@ class Settings(Strict):
         default_factory=lambda: ["light", "dark"],
         description="The themes the builder renders, in order. The first is the one app_try runs parts in and the one empty pictures are judged on; the theme check needs both.",
     )
+    app_maker_titles: dict[str, dict[str, str]] = Field(
+        default_factory=default_maker_titles,
+        description="The line the person sees while each tool of the app maker runs (make_app, change_app, the planner's and the builder's), by tool name and language; English is the fallback. A tool given here replaces that one; the rest keep their defaults.",
+    )
+
+    @field_validator("app_maker_titles", mode="before")
+    @classmethod
+    def _titles_over_defaults(cls, value: Any) -> Any:
+        return {**default_maker_titles(), **value} if isinstance(value, dict) else value
+
     app_maker_measure: MakerMeasure = Field(default_factory=MakerMeasure, description="The thresholds of the builder's checks and how much a render lists.")
     app_maker_limits: MakerLimits = Field(default_factory=MakerLimits, description="The size of the planner's and the builder's tool arguments and how much their answers list.")
     app_maker_widget_sizes: dict[str, list[int]] = Field(

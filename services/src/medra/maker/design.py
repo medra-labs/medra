@@ -17,6 +17,7 @@ from typing import Any
 
 from medra.apps.template import AppTemplate
 from medra.maker.pieces import Evaluator, signatures
+from medra.maker.words import say
 
 # Pieces that only hold others: the structure is what they hold.
 CONTAINERS = {"Reply", "Group", "Card", "Detail"}
@@ -109,24 +110,22 @@ def similarity(a: list[str], b: list[str]) -> float:
     return SequenceMatcher(None, a, b, autojunk=False).ratio()
 
 
-def generic_faults(mine: list[str], others: dict[str, list[str]], skeletons: list[list[str]], threshold: float) -> list[str]:
-    """Faults when [mine] is too close to a generic skeleton or to another app of the person's ([others] by name)."""
+def generic_faults(mine: list[str], others: dict[str, list[str]], skeletons: list[list[str]], threshold: float, words: dict[str, str] | None = None) -> list[str]:
+    """Faults when [mine] is too close to a generic skeleton or to another app of the person's ([others] by name), in
+    [words] (prompts.app_maker_texts)."""
     faults: list[str] = []
     if len(mine) < 2:
         return faults  # a screen that is one part, or one piece, is judged by its part's design, not by a skeleton
     closest = max(skeletons, key=lambda s: similarity(mine, s), default=None)
     if closest is not None and similarity(mine, closest) >= threshold:
-        faults.append(
-            f"design: the screen is the generic skeleton ({' > '.join(mine)}, {similarity(mine, closest):.0%} like {' > '.join(closest)}). "
-            "Design it from the plan's design idea: make its main experience the one interaction the plan names, as a part of its own if no piece draws it, and keep pieces for the standard bits"
-        )
+        faults.append(say(words, "generic_skeleton", mine=" > ".join(mine), share=f"{similarity(mine, closest):.0%}", closest=" > ".join(closest)))
     for name, theirs in others.items():
         if len(theirs) >= 2 and similarity(mine, theirs) >= threshold:
-            faults.append(f"design: the screen has the same structure as the person's app {name} ({similarity(mine, theirs):.0%} alike). Give this app a design of its own")
+            faults.append(say(words, "generic_app", name=name, share=f"{similarity(mine, theirs):.0%}"))
     return faults
 
 
-def picture_faults(parts: dict[str, str], placeholders: list[str]) -> list[str]:
+def picture_faults(parts: dict[str, str], placeholders: list[str], words: dict[str, str] | None = None) -> list[str]:
     """Image slots in the parts' HTML that would show no picture: an <img> with no source and no data-find, an empty
     data-find, or a stand-in host."""
     faults: list[str] = []
@@ -135,15 +134,15 @@ def picture_faults(parts: dict[str, str], placeholders: list[str]) -> list[str]:
             attrs = {k.lower(): v.strip("\"'") for k, v in ATTR.findall(match.group(1))}
             src, find = attrs.get("src"), attrs.get("data-find")
             if "data-find" in attrs and not (find or "").strip():
-                faults.append(f"pictures: part {name} has an <img> with an empty data-find; name what it shows (\"Kakashi Hatake anime\")")
+                faults.append(say(words, "picture_empty_find", name=name))
             elif not (src or "").strip() and "data-find" not in attrs and ":src" not in attrs:
-                faults.append(f"pictures: part {name} has an <img> with no picture; give it data-find=\"what it shows\" and the bridge fills it, or take the slot out")
+                faults.append(say(words, "picture_none", name=name))
             elif (src or "").strip() in ("#", "about:blank"):
-                faults.append(f"pictures: part {name} has an <img> whose source is {src!r}; give it data-find or take the slot out")
+                faults.append(say(words, "picture_bad_source", name=name, src=src))
         lowered = html.lower()
         for host in placeholders:
             if host.lower() in lowered:
-                faults.append(f"pictures: part {name} uses stand-in pictures from {host}; use data-find with what each picture shows")
+                faults.append(say(words, "picture_stand_in", name=name, host=host))
                 break
     return faults
 
@@ -182,11 +181,6 @@ def finds_in(tree: Any) -> list[dict[str, str]]:
     return out
 
 
-def find_faults(finds: list[dict[str, str]], found: dict[str, Any]) -> list[str]:
+def find_faults(finds: list[dict[str, str]], found: dict[str, Any], words: dict[str, str] | None = None) -> list[str]:
     """The pieces whose find found nothing: on the phone each would be an empty grey square."""
-    return [
-        f"pictures: {f['piece']} {f['title']!r} names find {f['find']!r}, which finds no picture, so it would show an empty square; "
-        "name the thing more plainly (its full name and what it is), or drop the picture"
-        for f in finds
-        if not found.get(f["find"])
-    ]
+    return [say(words, "find_none", piece=f["piece"], title=f["title"], find=f["find"]) for f in finds if not found.get(f["find"])]

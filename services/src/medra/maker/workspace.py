@@ -24,6 +24,7 @@ from medra.check import Reader, faults_in
 from medra.maker.checks import Found, rules_of, split
 from medra.maker.design import fingerprint, fitting, generic_faults, picture_faults, template_fits
 from medra.maker.pieces import widget_body
+from medra.maker.words import say
 from medra.settings import MakerMeasure, Settings
 
 PART = re.compile(r"\{\{part\.([A-Za-z0-9_]+)\}\}")
@@ -65,6 +66,10 @@ class Workspace:
         if app_id is not None:
             self._copy(app_id)
 
+    def said(self, key: str, **values: Any) -> str:
+        """The text [key] of prompts.app_maker_texts, with [values] filled in."""
+        return say(self.settings.prompts.app_maker_texts, key, **values)
+
     # --- starting ---------------------------------------------------------------------------------------------
 
     def _copy(self, app_id: str) -> None:
@@ -84,21 +89,18 @@ class Workspace:
     def new(self, template: str, params: dict[str, Any], widget: bool, language: str | None) -> dict[str, Any]:
         """Starts the new app in the scratch copy from a template. Starting again throws the earlier start away."""
         if self.target is not None:
-            raise Refused("this job changes an app that exists; it cannot start a new one")
+            raise Refused(self.said("only_change"))
         found = self.real.templates.get(template)
         if found is not None and not template_fits(found, self.kind):
             bases = ", ".join(fitting(self.real.templates, self.kind))
-            raise Refused(
-                f"the {template} template is a base for {', '.join(found.fits) or 'its own kind'} apps, and this app is a {self.kind} app. "
-                f"Start it from one made for it ({bases}): canvas is a blank start for a design of its own. Nothing was started"
-            )
+            raise Refused(self.said("template_misfit", template=template, fits=", ".join(found.fits) or self.said("template_own_kind"), kind=self.kind, bases=bases))
         if self.app is not None:
             shutil.rmtree(self.folder / "apps", ignore_errors=True)
             shutil.rmtree(self.folder / "notes", ignore_errors=True)
         try:
             made = self.book.create(template, params, widget, language, strict=True)
         except AppError as error:
-            raise Refused(f"{error}. Nothing was started") from error
+            raise Refused(self.said("not_started", error=error)) from error
         self.app = made["id"]
         self.given = dict(params)
         self.widget_on = widget
@@ -109,7 +111,7 @@ class Workspace:
 
     def need(self) -> str:
         if self.app is None:
-            raise Refused("there is no app yet: start it with app_new first")
+            raise Refused(self.said("no_app"))
         return self.app
 
     def bump(self) -> None:
@@ -124,7 +126,7 @@ class Workspace:
             return self.screen or ""
         if what == "part":
             if not name or name not in self.parts:
-                raise Refused(f"there is no part called {name}; the parts are: {', '.join(self.parts) or 'none'}")
+                raise Refused(self.said("no_part", name=name, parts=", ".join(self.parts) or self.said("no_parts")))
             return self.parts[name]
         if what == "widget":
             return self.widget or ""
@@ -152,24 +154,24 @@ class Workspace:
             self.screen_written = True
         elif target == "part":
             if not name or not re.fullmatch(r"[A-Za-z0-9_]+", name):
-                raise Refused("a part needs a name of letters, digits and _, used in the screen as {{part.<name>}}")
+                raise Refused(self.said("part_name"))
             self.parts[name] = content
             self.screen_written = True
         elif target == "widget":
             self.widget = content
             self.widget_written = True
         else:
-            raise Refused("target is screen, part or widget")
+            raise Refused(self.said("write_target"))
         self.bump()
-        return f"Written ({len(content)} characters). Version {self.version}; check it again before you deliver."
+        return self.said("written", chars=len(content), version=self.version)
 
     def patch(self, target: str, find: str, replace: str, name: str | None = None) -> str:
         current = {"screen": self.screen, "widget": self.widget, "part": self.parts.get(name or "")}.get(target)
         if current is None:
-            raise Refused(f"there is no {target}{' called ' + name if name else ''} to patch")
+            raise Refused(self.said("nothing_to_patch", target=target, called=self.said("patch_called", name=name) if name else ""))
         count = current.count(find) if find else 0
         if count != 1:
-            raise Refused(f"the text to find appears {count} times in the {target}; it must appear exactly once. Give more of the text around it")
+            raise Refused(self.said("patch_count", count=count, target=target))
         return self.write(target, current.replace(find, replace, 1), name)
 
     def set_params(self, params: dict[str, Any], widget: bool | None, fields: list[dict[str, Any]] | None = None) -> str:
@@ -183,21 +185,21 @@ class Workspace:
             if fields is not None:
                 self.book.set_fields(app_id, fields)
         except (AppError, ValueError) as error:
-            raise Refused(f"{error}. Nothing was changed") from error
+            raise Refused(self.said("not_changed", error=error)) from error
         self.given.update(params)
         if widget is not None:
             self.widget_on = widget
         if fields is not None:
             self.fields = fields
         self.bump()
-        return "Changed. " + self.read("app")
+        return self.said("params_changed") + self.read("app")
 
     def set_tools(self, tools: list[str]) -> str:
         self.need()
         self.tools = list(dict.fromkeys(t for t in tools if isinstance(t, str)))
         self.screen_written = True
         self.bump()
-        return f"The parts may use: {', '.join(self.tools) or 'only the app own data'}."
+        return self.said("tools_set", tools=", ".join(self.tools) or self.said("tools_none"))
 
     # --- what the person would see --------------------------------------------------------------------------
 
@@ -207,7 +209,7 @@ class Workspace:
             return None
         missing = sorted({m for m in PART.findall(self.screen) if m not in self.parts})
         if missing:
-            raise Refused("the screen uses " + ", ".join(f"{{{{part.{m}}}}}" for m in missing) + ", which has no part")
+            raise Refused(self.said("missing_part", parts=", ".join(f"{{{{part.{m}}}}}" for m in missing)))
         return PART.sub(lambda m: literal(self.parts[m.group(1)]), self.screen)
 
     def sync(self) -> dict[str, Any]:
@@ -220,7 +222,7 @@ class Workspace:
                 self.book.set_widget(app_id, self.widget)
             return self.book.get(app_id)
         except AppError as error:
-            raise Refused(f"the app cannot be shown: {error}") from error
+            raise Refused(self.said("cannot_show", error=error)) from error
 
     def check(self) -> list[str]:
         """Every fault of the current version: the library's reader on the screen and the widget, the walls on each
@@ -233,22 +235,22 @@ class Workspace:
         faults: list[str] = []
         widget_notes: list[str] = []
         if self.screen_written and self.screen is not None and not shows(shown["program"], self.program() or ""):
-            faults.append("screen: the app does not show the screen you wrote")
+            faults.append(self.said("screen_not_shown"))
         faults += [f"tools: {f}" for f in sandbox_faults("", s.sandbox_max_chars, self.tools, s.sandbox_max_domains, self.known) if "characters" not in f and "empty" not in f]
         if self.reader is None:
-            faults.append("the library's reader is not available on this server (Node or its bundle is missing), so the screen cannot be checked")
+            faults.append(self.said("no_reader"))
             return faults
         screen = self.reader(shown["program"])
         if screen is None:
-            return faults + ["the reader gave no answer for the screen"]
+            return faults + [self.said("reader_no_screen")]
         faults += [f"screen: {f}" for f in faults_in(screen, s.sandbox_max_chars, s.sandbox_max_domains, s.sandbox_fault_quote_chars, s.sandbox_fault_quotes)]
         if shown.get("widget_program"):
             widget = self.reader(shown["widget_program"])
             if widget is None:
-                faults.append("the reader gave no answer for the widget")
+                faults.append(self.said("reader_no_widget"))
             else:
                 faults += [f"widget: {f}" for f in faults_in(widget, s.sandbox_max_chars, s.sandbox_max_domains, s.sandbox_fault_quote_chars, s.sandbox_fault_quotes)]
-                fits, widget_notes = split(rules_of(s), [("widget_fit", f) for f in widget_faults(widget.get("tree"), widget.get("state") or {}, s.app_maker_widget_sizes, s.app_maker_measure)])
+                fits, widget_notes = split(rules_of(s), [("widget_fit", f) for f in widget_faults(widget.get("tree"), widget.get("state") or {}, s.app_maker_widget_sizes, s.app_maker_measure, s.prompts.app_maker_texts)])
                 faults += fits
         faults += self.design_faults(screen.get("tree"))
         self.notes += widget_notes
@@ -279,15 +281,15 @@ class Workspace:
         self.notes = []
         app = self.book.instance(self.need())
         if self.target is None and self.book.template(app.template).view == "canvas" and not self.screen_written:
-            out.append("design: the canvas template has no screen of its own; write the app's screen from the plan's design idea")
+            out.append(self.said("canvas_empty"))
         if not self.screen_written:
             return out
 
         rules = rules_of(s)
-        found: list[Found] = [("pictures", f) for f in picture_faults(self.parts, s.app_picture_placeholders)]
+        found: list[Found] = [("pictures", f) for f in picture_faults(self.parts, s.app_picture_placeholders, s.prompts.app_maker_texts)]
         if rules["generic"] != "off":
             others = self.others() if s.app_generic_compare_apps else {}
-            found += [("generic", f) for f in generic_faults(fingerprint(tree), others, s.app_generic_skeletons, s.app_generic_threshold)]
+            found += [("generic", f) for f in generic_faults(fingerprint(tree), others, s.app_generic_skeletons, s.app_generic_threshold, s.prompts.app_maker_texts)]
         blocks, self.notes = split(rules, found)
         return out + blocks
 
@@ -314,20 +316,20 @@ class Workspace:
     def ready(self) -> str | None:
         """Why the current version cannot be delivered yet, or None."""
         if self.app is None:
-            return "there is no app yet"
+            return self.said("ready_no_app")
         if self.checked != self.version:
-            return "the current version has not passed app_check; run it and fix every fault"
+            return self.said("ready_unchecked")
         if self.looked != self.version:
-            return "you have not looked at the current version; run app_look and read what it shows"
+            return self.said("ready_unseen")
         if self.look_faults:
-            return "the last look found what has to be fixed first: " + "; ".join(self.look_faults[: self.settings.app_maker_limits.refused_faults_told])
+            return self.said("ready_look", faults="; ".join(self.look_faults[: self.settings.app_maker_limits.refused_faults_told]))
         return None
 
     def deliver(self) -> dict[str, Any]:
         """Saves the job into the person's apps, through the verified calls, and gives the app as the list has it."""
         why = self.ready()
         if why:
-            raise Refused(f"not delivered: {why}")
+            raise Refused(self.said("not_delivered", why=why))
         scratch = self.book.instance(self.need())
         made_now = False
         try:
@@ -349,7 +351,7 @@ class Workspace:
         except (AppError, Refused) as error:
             if made_now:
                 self._undo_new(app_id)
-            raise Refused(f"not delivered: {error}") from error
+            raise Refused(self.said("not_delivered", why=error)) from error
         self.delivered = self.real.row(app_id)
         return self.delivered
 
@@ -378,7 +380,7 @@ def split_parts(program: str, parts: dict[str, str]) -> tuple[str, dict[str, str
     return INLINE.sub(take, program), found
 
 
-def widget_faults(tree: dict[str, Any] | None, state: dict[str, Any], sizes: dict[str, list[int]], measure: MakerMeasure | None = None) -> list[str]:
+def widget_faults(tree: dict[str, Any] | None, state: dict[str, Any], sizes: dict[str, list[int]], measure: MakerMeasure | None = None, words: dict[str, str] | None = None) -> list[str]:
     """Whether the widget's plan fits, estimated from the length of its texts: a key figure exists, and it fits the
     smallest size on one line at Medra's smallest figure size. The render measures it exactly (app_look). [measure] gives
     the sizes of the estimate; without it, their defaults."""
@@ -386,15 +388,15 @@ def widget_faults(tree: dict[str, Any] | None, state: dict[str, Any], sizes: dic
     items = widget_body(tree, state)
     key = next((i for i in items if i["role"] == "key"), None)
     if key is None:
-        return ["widget: it needs a key figure, the first Ring, Stat, Metric or Progress"]
+        return [say(words, "widget_no_key")]
     figure = str(key["props"].get("label") if key["piece"] == "Ring" else key["props"].get("value") or "")
     faults = []
     narrowest = min(w for w, _ in sizes.values()) - m.widget_padding_dp
     if len(figure) * m.widget_char_share * m.widget_figure_px > narrowest:
-        faults.append(f'widget: the figure "{figure}" does not fit the small size at {m.widget_figure_px}; give it a shorter form (keep its unit)')
+        faults.append(say(words, "widget_figure", figure=figure, size=m.widget_figure_px))
     for item in items:
         for word in ("label", "sub", "text"):
             text = str(item["props"].get(word) or "")
             if len(text) * m.widget_char_share * m.widget_line_px > narrowest * 2:
-                faults.append(f'widget: "{text[:40]}" is too long for two lines of the small size; say it in fewer words')
+                faults.append(say(words, "widget_long", text=text[:40]))
     return faults
