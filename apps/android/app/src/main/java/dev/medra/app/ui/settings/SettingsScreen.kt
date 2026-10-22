@@ -110,7 +110,8 @@ fun SettingsContent(
       } else {
         val rows = SETTINGS_ENTRIES.filter { matchesQuery(query, context.getString(it.title), context.getString(it.summary), context.getString(it.keywords)) }
         if (rows.isNotEmpty()) Card { for (entry in rows) EntryRow(entry) { onOpen(entry.place) } }
-        val found = server.orEmpty().filter { matchesSetting(it, query) }
+        // What matches by its name comes before what matches only by its description.
+        val found = server.orEmpty().filter { matchesSetting(it, query) }.sortedBy { if (matchesQuery(query, it.name, settingWords(it.name))) 0 else 1 }
         if (found.isNotEmpty()) {
           Heading(stringResource(R.string.settings_search_in_advanced))
           Card {
@@ -175,7 +176,7 @@ private fun ServerSettingRow(setting: ServerSetting, onClick: () -> Unit) {
     lucide(if (setting.editable) "sliders-horizontal" else "lock")?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
       FadingText(settingWords(setting.name), style = MaterialTheme.typography.bodyLarge)
-      FadingText(setting.description, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+      if (setting.description.isNotBlank()) FadingText(setting.description, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     }
     lucide("chevron-right")?.let { Icon(it, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }
   }

@@ -6,7 +6,13 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +55,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -122,6 +130,11 @@ fun AdvancedContent(
       item("none") { EmptyState(stringResource(R.string.settings_search_none), icon = "search") }
     }
     items(shown, key = { it.name }) { setting ->
+      // A group is the heading of the settings it holds, listed one by one after it.
+      if (setting.kind == "group") {
+        Text(settingWords(setting.name), Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+        return@items
+      }
       SettingRow(
         setting,
         open = state.open == setting.name,
@@ -168,7 +181,10 @@ private fun SettingRow(
         if (setting.changed) Meta(stringResource(R.string.advanced_changed_here))
       }
       when (control) {
-        SettingControl.Switch -> MedraSwitch(isOn(setting.value), { onPick(JsonPrimitive(it)) }, Modifier.testTag("switch:${setting.name}"), label = settingWords(setting.name))
+        SettingControl.Switch -> {
+          val name = settingWords(setting.name)
+          MedraSwitch(isOn(setting.value), { onPick(JsonPrimitive(it)) }, Modifier.testTag("switch:${setting.name}").semantics { contentDescription = name })
+        }
         is SettingControl.ReadOnly -> lucide("lock")?.let { Icon(it, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }
         else -> lucide(if (open) "chevron-up" else "chevron-down")?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
       }
@@ -210,11 +226,14 @@ private fun ChoiceOption(title: String, chosen: Boolean, tag: String, onClick: (
   ) { Text(title, style = MaterialTheme.typography.bodyLarge, color = ink) }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 /** A tray for a number or a short text, with a check that keeps it and an x that leaves it, each named for TalkBack. */
 @Composable
 private fun ValueEditor(setting: ServerSetting, kind: FieldKind, onChange: suspend (JsonElement) -> Boolean, onClose: () -> Unit) {
   val colors = MaterialTheme.colorScheme
-  var text by remember(setting.value) { mutableStateOf(inputOf(setting.value)) }
+  // The cursor starts at the end of what is there, so a change starts where a person expects.
+  var field by remember(setting.value) { mutableStateOf(inputOf(setting.value).let { TextFieldValue(it, TextRange(it.length)) }) }
+  val text = field.text
   val source = remember { MutableInteractionSource() }
   val focused by source.collectIsFocusedAsState()
   val tray by animateColorAsState(if (focused) colors.surfaceContainerHigh else colors.surfaceContainer, LocalMotion.current.press(), label = "tray")
@@ -222,10 +241,14 @@ private fun ValueEditor(setting: ServerSetting, kind: FieldKind, onChange: suspe
   LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
   val parsed = parsedInput(kind, text, setting.optional)
   val name = settingWords(setting.name)
-  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+  // While the keyboard comes up, the tray and its buttons are scrolled into view above it.
+  val seen = remember { BringIntoViewRequester() }
+  val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+  LaunchedEffect(keyboard) { if (keyboard > 0) runCatching { seen.bringIntoView() } }
+  Column(Modifier.bringIntoViewRequester(seen), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     BasicTextField(
-      text,
-      { text = it.replace("\n", " ") },
+      field,
+      { field = it.copy(text = it.text.replace("\n", " ")) },
       Modifier.fillMaxWidth().heightIn(min = 44.dp).background(tray, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp)
         .focusRequester(focus).testTag("field:${setting.name}").semantics { contentDescription = name },
       textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),

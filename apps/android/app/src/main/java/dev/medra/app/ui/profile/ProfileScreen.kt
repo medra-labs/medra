@@ -52,6 +52,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -348,7 +350,9 @@ private fun Option(title: String, chosen: Boolean, tag: String, hint: String? = 
 @Composable
 private fun TextEditor(pref: Preference, onSave: suspend (String?) -> Boolean, onClose: () -> Unit) {
   val colors = MaterialTheme.colorScheme
-  var text by remember(pref.value) { mutableStateOf(pref.value.orEmpty()) }
+  // The cursor starts at the end of what is there, so a change starts where a person expects.
+  var field by remember(pref.value) { mutableStateOf(pref.value.orEmpty().let { TextFieldValue(it, TextRange(it.length)) }) }
+  val text = field.text
   val source = remember { MutableInteractionSource() }
   val focused by source.collectIsFocusedAsState()
   val tray by animateColorAsState(if (focused) colors.surfaceContainerHigh else colors.surfaceContainer, LocalMotion.current.press(), label = "tray")
@@ -361,8 +365,8 @@ private fun TextEditor(pref: Preference, onSave: suspend (String?) -> Boolean, o
   LaunchedEffect(keyboard) { if (keyboard > 0) runCatching { seen.bringIntoView() } }
   Column(Modifier.fillMaxWidth().bringIntoViewRequester(seen), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     BasicTextField(
-      text,
-      { new -> text = (if (pref.multiline) new else new.replace("\n", " ")).take(limit) },
+      field,
+      { new -> field = new.copy(text = (if (pref.multiline) new.text else new.text.replace("\n", " ")).take(limit)) },
       Modifier.fillMaxWidth().heightIn(min = if (pref.multiline) 120.dp else 44.dp).background(tray, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp)
         .focusRequester(focus).testTag("field:${pref.id}").semantics { contentDescription = title },
       textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
