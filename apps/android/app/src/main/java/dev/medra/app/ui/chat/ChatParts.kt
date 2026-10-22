@@ -99,6 +99,14 @@ fun StepsCompartment(steps: List<ChatStep>, modifier: Modifier = Modifier) {
 @Composable
 internal fun StepLine(step: ChatStep, modifier: Modifier = Modifier) {
   val colors = MaterialTheme.colorScheme
+  // A failure that says why goes under the step's own words, so a narrow line never cuts the step's name to make room for it.
+  if (step.state == StepState.Error && step.why != null) {
+    Column(modifier) {
+      FadingText(step.label, Modifier, MaterialTheme.typography.bodyMedium, colors.error)
+      Text(stringResource(failedWords(step.why)), style = MaterialTheme.typography.bodySmall, color = colors.outline)
+    }
+    return
+  }
   Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     FadingText(step.label, Modifier.weight(1f, fill = false), MaterialTheme.typography.bodyMedium, if (step.state == StepState.Error) colors.error else colors.onSurfaceVariant)
     if (step.state == StepState.Error) Text(stringResource(failedWords(step.why)), style = MaterialTheme.typography.bodyMedium, color = colors.outline)
