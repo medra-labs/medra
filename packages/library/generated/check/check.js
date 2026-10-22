@@ -9387,8 +9387,10 @@ const Icon = _enum([
 	"smile",
 	"dumbbell",
 	"flame",
-	"glass-water"
+	"glass-water",
+	"trending-up"
 ]);
+const LeadIcon = Icon.exclude(["arrow-up"]);
 //#endregion
 //#region ../contract/src/pieces.ts
 const Tone = _enum([
@@ -9495,7 +9497,7 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		tone: Tone.optional(),
 		to,
 		app: App.optional(),
-		icon: Icon.optional(),
+		icon: LeadIcon.optional(),
 		photo: string().optional(),
 		image,
 		find,
@@ -9627,7 +9629,7 @@ const Piece = lazy(() => discriminatedUnion("type", [
 			title: string(),
 			text: string().optional(),
 			meta: string().optional(),
-			icon: Icon.optional(),
+			icon: LeadIcon.optional(),
 			photo: string().optional(),
 			image,
 			find,
@@ -9944,6 +9946,13 @@ object({
 	steps: array$1(Step).min(1)
 });
 //#endregion
+//#region ../contract/src/actions.ts
+const OpenParams = object({
+	title: string().min(1),
+	what: string().min(1),
+	context: unknown().optional()
+});
+//#endregion
 //#region ../contract/src/figures.ts
 const NUMBER = /[-−+]?\d(?:[\d.,]|[   ](?=\d{3}(?!\d)))*/;
 /** The number a cell holds, read the way people write it in Spanish or English, or null when it holds none. */
@@ -10089,10 +10098,21 @@ const hiddenProps = /* @__PURE__ */ new Set(["photo"]);
 const hiddenOn = { photo: /* @__PURE__ */ new Set(["name"]) };
 const requiredOn = { photo: /* @__PURE__ */ new Set(["find"]) };
 const isOptional = (s) => def(s).type === "optional";
+function withItemAction(s) {
+	const d = def(s);
+	const shape = def(d.element).shape;
+	const out = array$1(object({
+		...shape,
+		action: action().optional()
+	}));
+	return d.checks?.length ? out.check(...d.checks) : out;
+}
 const isStepIndex = (k, s) => k === "to" && isOptional(s);
 const built = /* @__PURE__ */ new Map();
 const leaves = [];
 const pressed = /* @__PURE__ */ new Set(["button", "row"]);
+const pressedLast = /* @__PURE__ */ new Set(["photo"]);
+const pressedItems = { carousel: "items" };
 const bound = {
 	choice: /* @__PURE__ */ new Set(["selected"]),
 	tabs: /* @__PURE__ */ new Set(["selected"]),
@@ -10113,7 +10133,10 @@ for (const o of options) {
 	const optional = entries.filter(([, v]) => isOptional(v));
 	for (const [k, v] of required) shape[k] = strip(v);
 	if (pressed.has(type)) shape.action = action().optional();
+	const items = pressedItems[type];
+	if (items && shape[items]) shape[items] = withItemAction(shape[items]);
 	for (const [k, v] of optional) shape[k] = strip(v);
+	if (pressedLast.has(type)) shape.action = action().optional();
 	for (const k of bound[type] ?? []) markReactive(shape[k]);
 	const name = type[0].toUpperCase() + type.slice(1);
 	built.set(type, defineComponent({
@@ -10184,10 +10207,16 @@ const components = [
 	Detail,
 	Reply
 ];
+const actions = [defineAction({
+	name: "Open",
+	description: "Opens a page about this one thing over the conversation, with back. title names it, what says what the page shows with the thing's own details, context carries the facts it must keep",
+	params: OpenParams
+})];
 function medraLibrary(root = "Reply") {
 	return createLibrary({
 		components,
-		root
+		root,
+		actions
 	});
 }
 //#endregion

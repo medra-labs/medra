@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Icon } from "./icon.ts";
+import { Icon, LeadIcon } from "./icon.ts";
 
 // The catalogue of pieces a client knows how to draw. A page is a tree of these.
 // Photos and maps are named: the client keeps the files, so a scenario can play with no network.
@@ -40,7 +40,7 @@ export type Piece =
   | { type: "badge"; id?: string; text: string; tone?: Tone }
   | { type: "button"; id?: string; label: string; to?: number; kind?: "solid" | "soft" }
   | { type: "progress"; id?: string; label: string; value: number }
-  | { type: "row"; id?: string; title: string; text?: string; meta?: string; tone?: Tone; to?: number; app?: App; icon?: Icon; photo?: string; image?: string; find?: string; lead?: "picture" | "icon" | "figure"; emphasis?: Emphasis; size?: Size }
+  | { type: "row"; id?: string; title: string; text?: string; meta?: string; tone?: Tone; to?: number; app?: App; icon?: LeadIcon; photo?: string; image?: string; find?: string; lead?: "picture" | "icon" | "figure"; emphasis?: Emphasis; size?: Size }
   | { type: "callout"; id?: string; title: string; text?: string; tone?: Tone; app?: App; variant?: "title" | "quiet" | "tinted"; emphasis?: Emphasis; size?: Size }
   | { type: "choice"; id?: string; label: string; options: string[]; selected: number }
   | { type: "chat"; id?: string; messages: { from: "you" | "other"; name?: string; text: string; time?: string; draft?: boolean; agent?: boolean; icon?: Icon }[] }
@@ -51,7 +51,7 @@ export type Piece =
   | { type: "table"; id?: string; columns: string[]; rows: string[][]; caption?: string; kinds?: ColumnKind[]; highlight?: number; cards?: boolean; fold?: number }
   | { type: "line"; id?: string; label?: string; values: number[]; labels?: string[]; unit?: string }
   | { type: "tabs"; id?: string; options: { label: string; to?: number; selected?: boolean }[]; selected?: number }
-  | { type: "carousel"; id?: string; variant?: "poster" | "tiles" | "list" | "versus" | "lead" | "steps"; selected?: number; items: { title: string; text?: string; meta?: string; icon?: Icon; photo?: string; image?: string; find?: string; selected?: boolean; to?: number }[]; size?: Size }
+  | { type: "carousel"; id?: string; variant?: "poster" | "tiles" | "list" | "versus" | "lead" | "steps"; selected?: number; items: { title: string; text?: string; meta?: string; icon?: LeadIcon; photo?: string; image?: string; find?: string; selected?: boolean; to?: number }[]; size?: Size }
   | { type: "checklist"; id?: string; items: { text: string; done?: boolean }[]; ticked?: string[] }
   | { type: "compare"; id?: string; columns: string[]; rows: { label: string; values: string[]; best?: number; better?: Better }[]; verdict?: string[]; fold?: number }
   | {
@@ -124,7 +124,7 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
     z.object({ type: z.literal("badge"), id, text: z.string(), tone: Tone.optional() }),
     z.object({ type: z.literal("button"), id, label: z.string(), to, kind: z.enum(["solid", "soft"]).optional() }),
     z.object({ type: z.literal("progress"), id, label: z.string(), value: z.number().min(0).max(1) }),
-    z.object({ type: z.literal("row"), id, title: z.string(), text: z.string().optional(), meta: z.string().optional(), tone: Tone.optional(), to, app: App.optional(), icon: Icon.optional(), photo: z.string().optional(), image, find, lead: z.enum(["picture", "icon", "figure"]).optional(), emphasis: Emphasis.optional(), size: Size.optional() }),
+    z.object({ type: z.literal("row"), id, title: z.string(), text: z.string().optional(), meta: z.string().optional(), tone: Tone.optional(), to, app: App.optional(), icon: LeadIcon.optional(), photo: z.string().optional(), image, find, lead: z.enum(["picture", "icon", "figure"]).optional(), emphasis: Emphasis.optional(), size: Size.optional() }),
     z.object({
       type: z.literal("callout"),
       id,
@@ -194,7 +194,7 @@ export const Piece: z.ZodType<Piece> = z.lazy(() =>
       type: z.literal("carousel"),
       id,
       variant: z.enum(["poster", "tiles", "list", "versus", "lead", "steps"]).optional(),
-      items: z.array(z.object({ title: z.string(), text: z.string().optional(), meta: z.string().optional(), icon: Icon.optional(), photo: z.string().optional(), image, find, selected: z.boolean().optional(), to })).min(2),
+      items: z.array(z.object({ title: z.string(), text: z.string().optional(), meta: z.string().optional(), icon: LeadIcon.optional(), photo: z.string().optional(), image, find, selected: z.boolean().optional(), to })).min(2),
       selected: to,
       size: Size.optional(),
     }),

@@ -32,6 +32,7 @@ export const promptOptions: PromptOptions = {
     "Screens: the first line of the block is root = Reply([...]). Reply has no frame, so what you put in it sits on the page one after another. A title goes in a Heading, or in a Card when the screen has several parts and one should read as a unit.",
     'A Button asks you for something you can do here (draft, compare, explain, show more) and carries @ToAssistant("what the person asked"). The person answers by writing, so no button asks whether to continue.',
     "Give a thing the person can look at (a product, a film, a place, a dish) a find in a Carousel item, a Row or a Photo: the exact recognisable subject in 2 to 6 words with what kind of thing it is (\"Everlast Elite 2 12 oz boxing gloves\", \"Alfama Lisbon\", \"Blade Runner 2049 film poster\"). The app looks the picture up, so you write no links; image is only for a link a tool returned. Leave find out when no picture would show the subject, such as an idea or a feeling. A price goes in meta only when a tool returned it. To point at an app the person has, put Shortcut(\"<its id>\") in the screen.",
+    'A thing with more to see than fits here (a place, a film, a product, a figure with a story) can open its own page: give its Row, Photo or Carousel item `@Open("its name", "what the page shows, with this item\'s details", context)`. The page is written when tapped, from this screen, so keep names and figures as here; vary what per item. What this screen can already show goes in a Detail instead.',
     "A Checklist is for tasks the person will tick off, and it keeps the ticks when its ticked is a $variable.",
     "A pick with no $variable (Chips, Slots, Days, a Carousel) comes to you as the person's next message; bind it only when the screen itself uses it.",
     "When the person chooses among things you can already describe, the phone can swap the details without a new message: give a Carousel, Tabs or Chips a $variable in selected, and add right after it a Detail with the same variable and one child per option in the same order. Declare the variable first as a number (`$pick = 0`), or `$pick = null` to show nothing until the first tap. A child of a Detail is a small page for one option, usually a Photo with its find, a Heading, a short Text and a few Rows, as in the examples.",
@@ -81,9 +82,9 @@ Con un día, quédate por el centro y el barrio de Alfama.
 
 \`\`\`openui-lang
 root = Reply([places])
-places = Carousel([{title: "Alfama", text: "Callejuelas y miradores", find: "Alfama Lisbon"}, {title: "Torre de Belém", text: "Mejor por la mañana", find: "Belém Tower Lisbon"}, {title: "Elevador de Santa Justa", text: "Vistas del Rossio", find: "Santa Justa Lift Lisbon"}], "poster")
+places = Carousel([{title: "Alfama", text: "Callejuelas y miradores", find: "Alfama Lisbon", action: @Open("Alfama", "Una ruta a pie por Alfama: miradores, la catedral y dónde comer", {city: "Lisboa"})}, {title: "Torre de Belém", text: "Mejor por la mañana", find: "Belém Tower Lisbon", action: @Open("Torre de Belém", "Cómo visitar la Torre de Belém: horario, entrada y qué ver cerca", {city: "Lisboa"})}, {title: "Elevador de Santa Justa", text: "Vistas del Rossio", find: "Santa Justa Lift Lisbon", action: @Open("Elevador de Santa Justa", "El Elevador de Santa Justa: cuándo ir sin cola y las vistas de arriba", {city: "Lisboa"})}], "poster")
 \`\`\`
-(A place is a find with its name and city. "Un buen plan" would have no find: nothing would show it.)
+(A place is a find with its name and city, and its page opens with a tap. "Un buen plan" would have no find: nothing would show it.)
 </example>`,
     `<example>
 Person: unos guantes de boxeo, ¿cuáles me recomiendas para empezar?

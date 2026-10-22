@@ -1,6 +1,6 @@
-import { action, createLibrary, defineComponent, markReactive } from "@openuidev/lang-core";
+import { action, createLibrary, defineAction, defineComponent, markReactive } from "@openuidev/lang-core";
 import { z } from "zod";
-import { Piece } from "@medra/contract";
+import { OpenParams, Piece } from "@medra/contract";
 import { descriptions } from "./descriptions.ts";
 
 // The library is derived from the contract, so a piece added there shows up here and the two cannot drift.
@@ -33,6 +33,14 @@ const hiddenOn: Record<string, Set<string>> = { photo: new Set(["name"]) };
 const requiredOn: Record<string, Set<string>> = { photo: new Set(["find"]) };
 
 const isOptional = (s: z.ZodType) => def(s).type === "optional";
+
+// A list of objects whose items each take an optional action, as their last field.
+function withItemAction(s: z.ZodType): z.ZodType {
+  const d = def(s);
+  const shape = def(d.element!).shape!;
+  const out = z.array(z.object({ ...shape, action: action().optional() }));
+  return d.checks?.length ? out.check(...(d.checks as Parameters<typeof out.check>)) : out;
+}
 // A step index is an optional integer. The timeline's `to` is a time and stays.
 const isStepIndex = (k: string, s: z.ZodType) => k === "to" && isOptional(s);
 
@@ -41,6 +49,11 @@ type Built = ReturnType<typeof defineComponent>;
 const built = new Map<string, Built>();
 const leaves: string[] = [];
 const pressed = new Set(["button", "row"]);
+// Pieces pressed since screens were already written with them: their action comes last, so the positions of their other
+// arguments stay as they were.
+const pressedLast = new Set(["photo"]);
+// Items inside a piece that can carry an action of their own, by piece and prop: a carousel card that opens its page.
+const pressedItems: Record<string, string> = { carousel: "items" };
 // Props that take a `$variable` and write the person's change back to it (two-way binding). The prompt prints them as
 // `$binding<type>`, and the Kotlin reader finds them there.
 const bound: Record<string, Set<string>> = {
@@ -67,7 +80,10 @@ for (const o of options) {
   const optional = entries.filter(([, v]) => isOptional(v));
   for (const [k, v] of required) shape[k] = strip(v);
   if (pressed.has(type)) shape.action = action().optional();
+  const items = pressedItems[type];
+  if (items && shape[items]) shape[items] = withItemAction(shape[items]!);
   for (const [k, v] of optional) shape[k] = strip(v);
+  if (pressedLast.has(type)) shape.action = action().optional();
   // An optional prop got a wrapper of its own in strip(), and a required one is the contract's schema: the mark on it is harmless.
   for (const k of bound[type] ?? []) markReactive(shape[k]!);
   const name = type[0]!.toUpperCase() + type.slice(1);
@@ -118,6 +134,14 @@ const Reply = defineComponent({
 
 export const components = [...leaves.map((t) => built.get(t)!), Card, Group, Detail, Reply];
 
+// Medra's own actions, from the contract (packages/contract/src/actions.ts).
+const Open = defineAction({
+  name: "Open",
+  description: "Opens a page about this one thing over the conversation, with back. title names it, what says what the page shows with the thing's own details, context carries the facts it must keep",
+  params: OpenParams,
+});
+export const actions = [Open];
+
 export function medraLibrary(root = "Reply") {
-  return createLibrary({ components, root });
+  return createLibrary({ components, root, actions });
 }
