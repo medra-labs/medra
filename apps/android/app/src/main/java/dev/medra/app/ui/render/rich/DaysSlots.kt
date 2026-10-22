@@ -27,7 +27,11 @@ import dev.medra.app.contract.Piece
 import dev.medra.app.ui.motion.LocalMotion
 import dev.medra.app.ui.motion.press
 import dev.medra.app.ui.motion.pressTone
+import dev.medra.app.ui.render.AsksGlyph
 import dev.medra.app.ui.render.LocalGo
+import dev.medra.app.ui.render.TapKind
+import dev.medra.app.ui.render.isBound
+import dev.medra.app.ui.render.tapOf
 import dev.medra.app.ui.render.LocalSay
 import dev.medra.app.ui.render.rememberPicked
 import dev.medra.app.ui.render.ChoiceLook
@@ -56,6 +60,7 @@ fun RichDays(p: Piece.Days) {
   val picked = chosen ?: pick.index
   val colors = MaterialTheme.colorScheme
   val max = (p.max ?: p.items.maxOf { it.free }).coerceAtLeast(1)
+  val bound = isBound(p.id, "selected")
   Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     p.items.forEachIndexed { i, d ->
       val taken = d.free == 0
@@ -71,6 +76,8 @@ fun RichDays(p: Piece.Days) {
         val dim = if (taken) look.takenAlpha else 1f
         Text(d.label, style = MaterialTheme.typography.labelSmall, color = (if (on) colors.onPrimary else colors.onSurfaceVariant).copy(alpha = dim))
         Text(d.day, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = ink.copy(alpha = dim), textDecoration = if (taken) TextDecoration.LineThrough else null)
+        // A day that asks the agent carries the send arrow under its number (ui/render/Taps.kt).
+        if (!taken) AsksGlyph(tapOf(TapKind.Day, d.to, bound, chat = say != null), ink, Modifier.padding(top = 2.dp))
       }
     }
   }
@@ -91,6 +98,7 @@ fun RichSlots(p: Piece.Slots) {
   val back = LocalBasicLook.current.steppedBackAlpha
   val picked = chosen ?: pick.index
   val colors = MaterialTheme.colorScheme
+  val bound = isBound(p.id, "selected")
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     p.items.chunked(4).forEachIndexed { row, items ->
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -99,15 +107,16 @@ fun RichSlots(p: Piece.Slots) {
           val taken = s.taken == true
           val on = i == picked
           val fill by animateColorAsState(if (on) colors.primary else colors.surfaceContainer, motion.press(), label = "slot")
-          Text(
-            s.label,
+          val ink = (if (on) colors.onPrimary else colors.onSurface).copy(alpha = if (taken) look.takenAlpha else 1f)
+          Row(
             Modifier.weight(1f).stepsBack(if (chosen != null && i != chosen && !taken) ChoiceLook.SteppedBack else ChoiceLook.Plain, back).background(fill, Cell)
               .pressTone(Cell, enabled = !taken) { if (!pick.bind(i)) { pick.set(i); s.to?.let(go) ?: say?.let { tell -> press(group, s.label) { tell(s.label) } } } }.padding(vertical = 11.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = (if (on) colors.onPrimary else colors.onSurface).copy(alpha = if (taken) look.takenAlpha else 1f),
-            textAlign = TextAlign.Center,
-            textDecoration = if (taken) TextDecoration.LineThrough else null,
-          )
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text(s.label, style = MaterialTheme.typography.bodyMedium, color = ink, textAlign = TextAlign.Center, textDecoration = if (taken) TextDecoration.LineThrough else null)
+            if (!taken) AsksGlyph(tapOf(TapKind.Slot, s.to, bound, chat = say != null), ink)
+          }
         }
         repeat(4 - items.size) { Box(Modifier.weight(1f)) }
       }

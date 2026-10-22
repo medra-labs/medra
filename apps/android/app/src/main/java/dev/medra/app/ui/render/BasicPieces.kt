@@ -122,24 +122,33 @@ fun PieceButton(p: Piece.Button) {
   val group = LocalChoiceGroup.current
   val choice = rememberChoice(group, p.label)
   val press = rememberPress()
+  val does = tapOf(TapKind.Button, p.to, action = actionOf(p.id), chat = say != null)
   // A button the person chose takes the fill tone, as a chosen thing does; the others of its group step back.
   val solid = p.kind != ButtonKind.Soft || choice == ChoiceLook.Chosen
   val ground by animateColorAsState(if (solid) colors.primary else colors.surfaceContainer, motion.press(), label = "button tone")
   val ink by animateColorAsState(if (solid) colors.onPrimary else colors.onSurface, motion.press(), label = "button ink")
-  val live = p.to != null || p.id != null || say != null
-  Text(
-    p.label,
-    style = MaterialTheme.typography.labelLarge,
-    color = ink,
-    modifier =
-      Modifier.alpha(if (live) 1f else LocalBasicLook.current.inertAlpha).stepsBack(choice, LocalBasicLook.current.steppedBackAlpha).background(ground, CircleShape)
-        .chosenSemantics(choice)
-        .opensFrom("button:${p.id ?: p.label}", 24.dp)
-        .pressTone(CircleShape, enabled = live) {
-          p.to?.let { from("button:${p.id ?: p.label}", it) } ?: p.id?.let { id -> press(group, p.label) { tap(id) } } ?: say?.let { s -> press(group, p.label) { s(p.label) } }
-        }
-        .padding(horizontal = 18.dp, vertical = 11.dp),
-  )
+  val live = does != Tap.None
+  Row(
+    Modifier.alpha(if (live) 1f else LocalBasicLook.current.inertAlpha).stepsBack(choice, LocalBasicLook.current.steppedBackAlpha).background(ground, CircleShape)
+      .chosenSemantics(choice)
+      .opensFrom("button:${p.id ?: p.label}", 24.dp)
+      .then(
+        if (!live) Modifier
+        else Modifier.pressTone(CircleShape) {
+          when {
+            p.to != null -> from("button:${p.id ?: p.label}", p.to)
+            does == Tap.Asks -> p.id?.let { id -> press(group, p.label) { tap(id) } } ?: say?.let { s -> press(group, p.label) { s(p.label) } }
+            else -> p.id?.let(tap)
+          }
+        },
+      )
+      .padding(start = 18.dp, end = if (does == Tap.Asks) 14.dp else 18.dp, top = 11.dp, bottom = 11.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Text(p.label, style = MaterialTheme.typography.labelLarge, color = ink)
+    AsksGlyph(does, ink)
+  }
 }
 
 @Composable
@@ -174,6 +183,7 @@ fun PieceRow(p: Piece.Row) {
   val scale = look.size
   val boxed = look.emphasis != Emphasis.Ghost
   val figure = look.lead == RowLead.Figure && p.meta != null
+  val does = tapOf(TapKind.Row, p.to, action = actionOf(p.id), chat = say != null)
   // A row the person chose sits on a calm tone; the others of its group step back.
   val ground by animateColorAsState(if (choice == ChoiceLook.Chosen) colors.surfaceContainer else colors.surfaceContainer.copy(alpha = 0f), LocalMotion.current.press(), label = "row tone")
   Row(
@@ -182,9 +192,17 @@ fun PieceRow(p: Piece.Row) {
       .drawBehind { val out = if (boxed) 0f else 8.dp.toPx(); drawRoundRect(ground, Offset(-out, 0f), Size(size.width + 2 * out, size.height), CornerRadius(12.dp.toPx())) }
       .then(if (boxed) Modifier.background(ink.ground, RoundedCornerShape(16.dp)) else Modifier)
       .chosenSemantics(choice).opensFrom("row:${p.id ?: p.title}", 12.dp)
-      .pressTone(RoundedCornerShape(12.dp), enabled = p.to != null || p.id != null || say != null) {
-        p.to?.let { from("row:${p.id ?: p.title}", it) } ?: p.id?.let { id -> press(group, p.title) { tap(id) } } ?: say?.let { s -> press(group, p.title) { s(p.title) } }
-      }
+      .then(
+        // A row that is only there to read takes no press, so it does not look like something to tap.
+        if (does == Tap.None) Modifier
+        else Modifier.pressTone(RoundedCornerShape(12.dp)) {
+          when {
+            p.to != null -> from("row:${p.id ?: p.title}", p.to)
+            does == Tap.Asks -> p.id?.let { id -> press(group, p.title) { tap(id) } }
+            else -> p.id?.let(tap)
+          }
+        },
+      )
       .then(if (boxed) Modifier.padding(horizontal = 12.dp, vertical = 10.dp) else Modifier.padding(vertical = v.rowPadY[scale])),
     verticalAlignment = if (figure) Alignment.Top else Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(if (scale == PieceSize.Sm) 10.dp else 12.dp),
@@ -206,6 +224,7 @@ fun PieceRow(p: Piece.Row) {
       if (p.text != null) Meta(p.text, color = ink.muted)
     }
     if (p.meta != null && !figure) Meta(p.meta, color = if (ink.solid) ink.fg else if (toned) toneColor(look.tone) else ink.muted)
+    TapMark(does, ground = if (boxed) ink.raised else MaterialTheme.colorScheme.surfaceContainer, tint = ink.fg)
   }
 }
 
@@ -290,19 +309,27 @@ fun Pills(options: List<Pair<String, Int?>>, selected: Int?, id: String? = null,
   val chosen = chosenIndex(group, labels)
   val press = rememberPress()
   val back = LocalBasicLook.current.steppedBackAlpha
+  val bound = isBound(id, "selected")
+  val chat = say != null
   FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     options.forEachIndexed { i, (label, to) ->
+      val does = tapOf(TapKind.Chip, to, bound, chat = chat)
       val on = i == (chosen ?: pick.index)
       val ground by animateColorAsState(if (on) colors.primary else colors.surfaceContainer, motion.press(), label = "chip tone")
       val ink by animateColorAsState(if (on) colors.onPrimary else colors.onSurface, motion.press(), label = "chip ink")
       val look = choiceLook(LocalChoices.current?.chosen.orEmpty(), group, label)
-      Text(
-        label,
-        style = MaterialTheme.typography.labelLarge,
-        color = ink,
-        modifier = Modifier.stepsBack(look, back).background(ground, CircleShape).chosenSemantics(look)
-          .pressTone(CircleShape) { if (!pick.bind(i)) { pick.set(i); to?.let(go) ?: say?.let { s -> press(group, label) { s(label) } } } }.padding(horizontal = 16.dp, vertical = 9.dp),
-      )
+      Row(
+        Modifier.stepsBack(look, back).background(ground, CircleShape).chosenSemantics(look)
+          .pressTone(CircleShape, role = if (does == Tap.Local) Role.RadioButton else Role.Button) {
+            if (!pick.bind(i)) { pick.set(i); to?.let(go) ?: say?.let { s -> press(group, label) { s(label) } } }
+          }
+          .padding(start = 16.dp, end = if (does == Tap.Asks) 12.dp else 16.dp, top = 9.dp, bottom = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = ink)
+        AsksGlyph(does, ink)
+      }
     }
   }
 }
@@ -317,7 +344,9 @@ fun PieceTabs(p: Piece.Tabs) {
   val group = remember(labels) { optionsGroup(labels) }
   val chosen = chosenIndex(group, labels)
   val press = rememberPress()
-  Segments(labels, chosen ?: pick.index, SegmentStyle.Underline, steppedBack = { chosen != null && it != chosen }) { i ->
+  val bound = isBound(p.id, "selected")
+  val asks = { i: Int -> tapOf(TapKind.Tab, p.options[i].to, bound, chat = say != null) == Tap.Asks }
+  Segments(labels, chosen ?: pick.index, SegmentStyle.Underline, steppedBack = { chosen != null && it != chosen }, asks = asks) { i ->
     if (!pick.bind(i)) {
       pick.set(i)
       p.options[i].to?.let(go) ?: say?.let { s -> press(group, labels[i]) { s(labels[i]) } }
@@ -336,9 +365,10 @@ fun PieceChoice(p: Piece.Choice) {
   val group = remember(p.options) { optionsGroup(p.options) }
   val chosen = chosenIndex(group, p.options)
   val press = rememberPress()
+  val asks = tapOf(TapKind.Choice, bound = isBound(p.id, "selected"), chat = say != null) == Tap.Asks
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Meta(p.label)
-    Segments(p.options, chosen ?: pick.index, SegmentStyle.Pill, steppedBack = { chosen != null && it != chosen }) { i ->
+    Segments(p.options, chosen ?: pick.index, SegmentStyle.Pill, steppedBack = { chosen != null && it != chosen }, asks = { asks }) { i ->
       if (!pick.bind(i)) {
         pick.set(i)
         say?.let { s -> press(group, p.options[i]) { s(p.options[i]) } }
@@ -361,7 +391,8 @@ fun PieceChecklist(p: Piece.Checklist) {
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
   val live = LocalLive.current
-  val interactive = live != null && p.id != null
+  // Ticks that are kept on the screen take a box to tick; a list that keeps nothing is read, so it has no boxes.
+  val interactive = live != null && tapOf(TapKind.Checklist, bound = isBound(p.id, "ticked")) == Tap.Local
   var ticked by remember(p.ticked, p.items) { mutableStateOf(p.ticked?.toSet() ?: p.items.filter { it.done == true }.map { it.text }.toSet()) }
   Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
     p.items.forEach { item ->
@@ -378,10 +409,20 @@ fun PieceChecklist(p: Piece.Checklist) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        CheckBox(done)
+        if (interactive) CheckBox(done) else ReadMark(done)
         Text(item.text, style = MaterialTheme.typography.bodyMedium, color = ink)
       }
     }
+  }
+}
+
+/** A line of a list that is only read: a check when it is done, a dot when it is not. Neither looks like a box to tick. */
+@Composable
+private fun ReadMark(done: Boolean) {
+  val colors = MaterialTheme.colorScheme
+  Box(Modifier.size(LocalBasicLook.current.checkSize), contentAlignment = Alignment.Center) {
+    if (done) lucide("check")?.let { Icon(it, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }
+    else Box(Modifier.size(6.dp).background(colors.onSurfaceVariant, CircleShape))
   }
 }
 

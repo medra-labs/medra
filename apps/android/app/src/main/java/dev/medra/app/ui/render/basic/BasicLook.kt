@@ -27,6 +27,13 @@ data class BasicLook(
   val inertAlpha: Float = 0.45f,
   /** What the person did not choose, in a group where they chose something that answered back, steps back to this. */
   val steppedBackAlpha: Float = 0.45f,
+  /** The mark of what a tap asks the agent: the bar's send arrow. A row carries it in a disc, a chip or a button beside its words. */
+  val asksIcon: String = "arrow-up",
+  /** The mark of what a tap opens. */
+  val opensIcon: String = "chevron-right",
+  /** The disc a row's or a card's mark sits in, and the glyph inside it or beside words. */
+  val markDisc: Dp = 26.dp,
+  val markGlyph: Dp = 14.dp,
   /** A range at least this wide moves by whole numbers; a narrower one by tenths. */
   val wholeStepFrom: Double = 10.0,
   val fineStep: Double = 0.1,

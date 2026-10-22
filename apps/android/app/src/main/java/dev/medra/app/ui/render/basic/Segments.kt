@@ -34,6 +34,8 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.medra.app.ui.motion.LocalMotion
+import dev.medra.app.ui.render.AsksGlyph
+import dev.medra.app.ui.render.Tap
 import dev.medra.app.ui.motion.press
 import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.ui.motion.wipe
@@ -48,7 +50,7 @@ enum class SegmentStyle { Pill, Underline }
  * wipe's time and the one ease, taking its width on the way (elastic-ui's tabs). It is placed without moving the first time.
  */
 @Composable
-fun Segments(options: List<String>, picked: Int, style: SegmentStyle, enabled: (Int) -> Boolean = { true }, steppedBack: (Int) -> Boolean = { false }, onPick: (Int) -> Unit) {
+fun Segments(options: List<String>, picked: Int, style: SegmentStyle, enabled: (Int) -> Boolean = { true }, steppedBack: (Int) -> Boolean = { false }, asks: (Int) -> Boolean = { false }, onPick: (Int) -> Unit) {
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
   val look = LocalBasicLook.current
@@ -104,7 +106,11 @@ fun Segments(options: List<String>, picked: Int, style: SegmentStyle, enabled: (
         }.pressTone(if (pill) CircleShape else RectangleShape, enabled = enabled(i), role = Role.Tab) { onPick(i) }
           .padding(horizontal = if (pill) 14.dp else 0.dp, vertical = if (pill) 7.dp else 9.dp),
       ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = ink)
+        // An option that asks the agent carries the send arrow beside its words (ui/render/Taps.kt).
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          Text(label, style = MaterialTheme.typography.labelLarge, color = ink)
+          AsksGlyph(if (asks(i)) Tap.Asks else Tap.None, ink)
+        }
       }
     }
   }

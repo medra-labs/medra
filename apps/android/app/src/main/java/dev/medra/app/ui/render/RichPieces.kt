@@ -27,6 +27,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Shape
+import dev.medra.app.ui.feedback.glass
+import dev.medra.app.ui.render.basic.LocalBasicLook
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -165,25 +168,27 @@ fun PieceCarousel(p: Piece.Carousel) {
   val size = pieceLook(p).size
   // What the person chose and the model was told stays chosen when the conversation opens again.
   val chosen = chosenIndex(group, titles) ?: picked.index
+  val bound = isBound(p.id, "selected")
+  val does: (CarouselItem) -> Tap = { item -> tapOf(TapKind.CarouselItem, item.to, bound, chat = say != null) }
   val pick: (Int, CarouselItem) -> Unit = { i, item ->
     when {
       item.to != null -> from("$base:$i", item.to)
       picked.bind(i) -> Unit
       say != null -> { picked.set(i); press(group, item.title) { say(item.title) } }
-      hasPicture(item.image, item.photo, item.find) -> picked.set(i)
+      else -> picked.set(i)
     }
   }
   // A text card is as wide as a photo card at the size each variant had, and follows the web's widths at the others.
   fun text(width: Dp) = if (size == null || size == PieceSize.Md) width else v.carouselText[size]
   when (p.variant) {
-    CarouselVariant.Poster -> v.carouselPoster[size].let { (w, h) -> Cards(base, p.items, chosen, w, h, 22.dp, true, pick, text(w)) }
-    CarouselVariant.Tiles -> v.carouselPhoto[size].let { (w, h) -> Cards(base, p.items, chosen, w, h, 20.dp, true, pick, text(w)) }
-    CarouselVariant.Steps -> v.carouselStep[size].let { (w, h) -> Cards(base, p.items, chosen, w, h, 20.dp, true, pick, text(w), numbered = true) }
+    CarouselVariant.Poster -> v.carouselPoster[size].let { (w, h) -> Cards(base, p.items, chosen, w, h, 22.dp, true, pick, text(w), does = does) }
+    CarouselVariant.Tiles -> v.carouselPhoto[size].let { (w, h) -> Cards(base, p.items, chosen, w, h, 20.dp, true, pick, text(w), does = does) }
+    CarouselVariant.Steps -> v.carouselStep[size].let { (w, h) -> Cards(base, p.items, chosen, w, h, 20.dp, true, pick, text(w), numbered = true, does = does) }
     CarouselVariant.Versus ->
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         p.items.chunked(2).forEachIndexed { r, row ->
           Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            row.forEachIndexed { j, item -> Box(Modifier.weight(1f)) { PhotoCard("$base:${r * 2 + j}", item, chosen == r * 2 + j, null, v.carouselVersus[size], 22.dp, true) { pick(r * 2 + j, item) } } }
+            row.forEachIndexed { j, item -> Box(Modifier.weight(1f)) { PhotoCard("$base:${r * 2 + j}", item, chosen == r * 2 + j, null, v.carouselVersus[size], 22.dp, true, tap = does(item)) { pick(r * 2 + j, item) } } }
             if (row.size == 1) Box(Modifier.weight(1f)) {}
           }
         }
@@ -191,16 +196,16 @@ fun PieceCarousel(p: Piece.Carousel) {
     CarouselVariant.List -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
       p.items.forEachIndexed { i, item ->
         val alpha by animateFloatAsState(cardAlpha(i, chosen, LocalRichLook.current.dimmedAlpha), LocalMotion.current.press(), label = "chosen")
-        Box(Modifier.alpha(alpha)) { ListCard("$base:$i", item, chosen == i, v.carouselList[size]) { pick(i, item) } }
+        Box(Modifier.alpha(alpha)) { ListCard("$base:$i", item, chosen == i, v.carouselList[size], does(item)) { pick(i, item) } }
       }
     }
-    CarouselVariant.Lead -> LeadCards(base, p.items, chosen, v.carouselLead[size], pick)
-    null -> v.carouselPhoto[size].let { (w, h) -> Cards(base, p.items, chosen, w, h, 20.dp, false, pick, text(w)) }
+    CarouselVariant.Lead -> LeadCards(base, p.items, chosen, v.carouselLead[size], pick, does)
+    null -> v.carouselPhoto[size].let { (w, h) -> Cards(base, p.items, chosen, w, h, 20.dp, false, pick, text(w), does = does) }
   }
 }
 
 @Composable
-private fun Cards(base: String, items: List<CarouselItem>, chosen: Int, width: Dp, photoHeight: Dp, radius: Dp, chips: Boolean, pick: (Int, CarouselItem) -> Unit, textWidth: Dp = width, numbered: Boolean = false) {
+private fun Cards(base: String, items: List<CarouselItem>, chosen: Int, width: Dp, photoHeight: Dp, radius: Dp, chips: Boolean, pick: (Int, CarouselItem) -> Unit, textWidth: Dp = width, numbered: Boolean = false, does: (CarouselItem) -> Tap = { Tap.None }) {
   val look = LocalRichLook.current
   val state = rememberLazyListState()
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -210,7 +215,7 @@ private fun Cards(base: String, items: List<CarouselItem>, chosen: Int, width: D
         val alpha by animateFloatAsState(cardAlpha(i, chosen, look.dimmedAlpha), LocalMotion.current.press(), label = "chosen")
         Box(Modifier.alpha(alpha)) {
           val step = if (numbered) i + 1 else null
-          if (hasPicture(item.image, item.photo, item.find)) PhotoCard("$base:$i", item, chosen == i, width, photoHeight, radius, chips, step) { pick(i, item) } else TextCard("$base:$i", item, textWidth, step) { pick(i, item) }
+          if (hasPicture(item.image, item.photo, item.find)) PhotoCard("$base:$i", item, chosen == i, width, photoHeight, radius, chips, step, does(item)) { pick(i, item) } else TextCard("$base:$i", item, textWidth, step, chosen == i, does(item)) { pick(i, item) }
         }
       }
     }
@@ -219,13 +224,13 @@ private fun Cards(base: String, items: List<CarouselItem>, chosen: Int, width: D
 }
 
 @Composable
-private fun PhotoCard(key: String, item: CarouselItem, on: Boolean, width: Dp?, photoHeight: Dp, radius: Dp, chip: Boolean, step: Int? = null, onClick: () -> Unit) {
+private fun PhotoCard(key: String, item: CarouselItem, on: Boolean, width: Dp?, photoHeight: Dp, radius: Dp, chip: Boolean, step: Int? = null, tap: Tap = Tap.Local, onClick: () -> Unit) {
   val colors = MaterialTheme.colorScheme
   val image = item.photo?.let { rememberAsset("photos", it) }
-  Column((if (width != null) Modifier.width(width) else Modifier.fillMaxWidth()).opensFrom(key, radius).pressTone(RoundedCornerShape(radius), onClick = onClick), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+  Column((if (width != null) Modifier.width(width) else Modifier.fillMaxWidth()).opensFrom(key, radius).tapped(tap, RoundedCornerShape(radius), onClick), verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Box(Modifier.fillMaxWidth().height(photoHeight).clip(RoundedCornerShape(radius)).background(colors.surfaceContainer)) {
       Picture(item.image, image, item.title, Modifier.matchParentSize(), find = item.find)
-      if (on) lucide("check")?.let { Icon(it, null, Modifier.align(Alignment.TopEnd).padding(8.dp).size(26.dp).background(colors.primary, CircleShape).padding(6.dp), tint = colors.onPrimary) }
+      PickMark(tap, on, Modifier.align(Alignment.TopEnd).padding(8.dp), overPhoto = true)
       // A step's number sits at the foot of its photo, so its meta moves to the top.
       if (chip && item.meta != null) Mark(item.meta, Modifier.align(if (step != null) Alignment.TopStart else Alignment.BottomStart))
       if (step != null) StepNumber(step, Modifier.align(Alignment.BottomEnd).padding(8.dp))
@@ -237,11 +242,16 @@ private fun PhotoCard(key: String, item: CarouselItem, on: Boolean, width: Dp?, 
 }
 
 @Composable
-private fun TextCard(key: String, item: CarouselItem, width: Dp?, step: Int? = null, onClick: () -> Unit) {
+private fun TextCard(key: String, item: CarouselItem, width: Dp?, step: Int? = null, on: Boolean = false, tap: Tap = Tap.Local, onClick: () -> Unit) {
   val colors = MaterialTheme.colorScheme
-  Column((if (width != null) Modifier.width(width) else Modifier.fillMaxWidth()).background(colors.surfaceVariant, RoundedCornerShape(18.dp)).opensFrom(key, 18.dp).pressTone(RoundedCornerShape(18.dp), onClick = onClick).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    if (step != null) StepNumber(step, size = 36.dp)
-    else lucide(item.icon)?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
+  Column((if (width != null) Modifier.width(width) else Modifier.fillMaxWidth()).background(if (on) colors.surfaceContainer else colors.surfaceVariant, RoundedCornerShape(18.dp)).opensFrom(key, 18.dp).tapped(tap, RoundedCornerShape(18.dp), onClick).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+      Box(Modifier.weight(1f)) {
+        if (step != null) StepNumber(step, size = 36.dp)
+        else lucide(item.icon)?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
+      }
+      PickMark(tap, on, Modifier, overPhoto = false)
+    }
     Text(item.title, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
     if (item.text != null) Meta(item.text)
     if (item.meta != null) Text(item.meta, style = MaterialTheme.typography.labelSmall, modifier = Modifier.background(colors.surfaceContainer, CircleShape).padding(horizontal = 10.dp, vertical = 3.dp))
@@ -250,19 +260,19 @@ private fun TextCard(key: String, item: CarouselItem, width: Dp?, step: Int? = n
 
 /** The first one in front, with its photo across the width, and the others waiting below it as small rows. Nothing dims. */
 @Composable
-private fun LeadCards(base: String, items: List<CarouselItem>, chosen: Int, photoHeight: Dp, pick: (Int, CarouselItem) -> Unit) {
+private fun LeadCards(base: String, items: List<CarouselItem>, chosen: Int, photoHeight: Dp, pick: (Int, CarouselItem) -> Unit, does: (CarouselItem) -> Tap) {
   val colors = MaterialTheme.colorScheme
   val small = LocalVariantLook.current.carouselLeadSmall
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     items.forEachIndexed { i, item ->
       val key = "$base:$i"
       if (i == 0) {
-        if (hasPicture(item.image, item.photo, item.find)) PhotoCard(key, item, chosen == i, null, photoHeight, 20.dp, true) { pick(i, item) }
-        else TextCard(key, item, null) { pick(i, item) }
+        if (hasPicture(item.image, item.photo, item.find)) PhotoCard(key, item, chosen == i, null, photoHeight, 20.dp, true, tap = does(item)) { pick(i, item) }
+        else TextCard(key, item, null, on = chosen == i, tap = does(item)) { pick(i, item) }
       } else {
         val image = item.photo?.let { rememberAsset("photos", it) }
         Row(
-          Modifier.fillMaxWidth().opensFrom(key, 14.dp).pressTone(RoundedCornerShape(14.dp)) { pick(i, item) },
+          Modifier.fillMaxWidth().opensFrom(key, 14.dp).tapped(does(item), RoundedCornerShape(14.dp)) { pick(i, item) },
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -277,6 +287,7 @@ private fun LeadCards(base: String, items: List<CarouselItem>, chosen: Int, phot
             Text(item.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
             if (item.text != null) Meta(item.text)
           }
+          TapMark(does(item))
         }
       }
     }
@@ -284,12 +295,12 @@ private fun LeadCards(base: String, items: List<CarouselItem>, chosen: Int, phot
 }
 
 @Composable
-private fun ListCard(key: String, item: CarouselItem, on: Boolean, picture: Dp, onClick: () -> Unit) {
+private fun ListCard(key: String, item: CarouselItem, on: Boolean, picture: Dp, tap: Tap = Tap.Local, onClick: () -> Unit) {
   val colors = MaterialTheme.colorScheme
   val image = item.photo?.let { rememberAsset("photos", it) }
   Row(
     // Chosen is a tone, not an outline (docs/DESIGN.md).
-    Modifier.fillMaxWidth().background(if (on) colors.surfaceContainerHighest else colors.surfaceVariant, RoundedCornerShape(22.dp)).opensFrom(key, 22.dp).pressTone(RoundedCornerShape(22.dp), onClick = onClick).padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 14.dp),
+    Modifier.fillMaxWidth().background(if (on) colors.surfaceContainerHighest else colors.surfaceVariant, RoundedCornerShape(22.dp)).opensFrom(key, 22.dp).tapped(tap, RoundedCornerShape(22.dp), onClick).padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 14.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
@@ -299,6 +310,31 @@ private fun ListCard(key: String, item: CarouselItem, on: Boolean, picture: Dp, 
       if (item.text != null) Meta(item.text)
     }
     if (item.meta != null) Text(item.meta, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+    TapMark(tap)
+  }
+}
+
+/** A press on what can be tapped, and none on what cannot (ui/render/Taps.kt). */
+@Composable
+internal fun Modifier.tapped(tap: Tap, shape: Shape, onClick: () -> Unit): Modifier =
+  if (tap == Tap.None) this else pressTone(shape, onClick = onClick)
+
+/**
+ * The corner of a card that can be picked: the chosen one carries a check on the fill tone; one that can be picked here
+ * carries a plain disc, the place the check will take; one that asks the agent carries the send arrow. Over a photo the
+ * disc is glass. A card that opens or does nothing has no mark.
+ */
+@Composable
+private fun PickMark(tap: Tap, on: Boolean, modifier: Modifier, overPhoto: Boolean) {
+  val colors = MaterialTheme.colorScheme
+  val look = LocalBasicLook.current
+  val disc = Modifier.size(look.markDisc)
+  val ground = if (overPhoto) disc.glass(CircleShape, strong = true) else disc.background(colors.surfaceContainer, CircleShape)
+  when {
+    on -> lucide("check")?.let { Icon(it, null, modifier.then(disc).background(colors.primary, CircleShape).padding(6.dp), tint = colors.onPrimary) }
+    tap == Tap.Asks -> Box(modifier.then(ground), contentAlignment = Alignment.Center) { lucide(look.asksIcon)?.let { Icon(it, null, Modifier.size(look.markGlyph), tint = colors.onSurface) } }
+    tap == Tap.Local -> Box(modifier.then(ground))
+    else -> Unit
   }
 }
 
@@ -318,7 +354,8 @@ fun PieceProfile(p: Piece.Profile) {
       p.actions?.forEach { a ->
         val primary = a.primary == true
         Row(
-          Modifier.height(34.dp).background(if (primary) colors.primary else colors.surfaceContainer, CircleShape).pressTone(CircleShape, enabled = a.to != null) { a.to?.let(go) }.padding(horizontal = if (primary) 14.dp else 9.dp),
+          Modifier.height(34.dp).alpha(if (tapOf(TapKind.ProfileAction, a.to) == Tap.None) dev.medra.app.ui.render.basic.LocalBasicLook.current.inertAlpha else 1f)
+            .background(if (primary) colors.primary else colors.surfaceContainer, CircleShape).pressTone(CircleShape, enabled = a.to != null) { a.to?.let(go) }.padding(horizontal = if (primary) 14.dp else 9.dp),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -329,7 +366,8 @@ fun PieceProfile(p: Piece.Profile) {
     }
     if (p.voice != null) Text("“${p.voice}”", style = MaterialTheme.typography.bodyMedium)
     if (p.text != null) Text(p.text, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-    p.tags?.let { tags -> FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { tags.forEach { Text(it, Modifier.background(colors.surfaceContainer, CircleShape).padding(horizontal = 10.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall) } } }
+    // Tags are read, not tapped, so they are words in a line and not pills that look like options.
+    p.tags?.takeIf { it.isNotEmpty() }?.let { tags -> Meta(tags.joinToString(" · ")) }
     p.facts?.let { facts ->
       FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         facts.forEach { f -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) { lucide(f.icon)?.let { Icon(it, null, Modifier.size(14.dp), tint = colors.onSurfaceVariant) }; Meta(f.text) } }

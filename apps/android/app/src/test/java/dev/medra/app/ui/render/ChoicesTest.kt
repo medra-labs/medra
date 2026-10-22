@@ -54,7 +54,6 @@ class ChoicesTest {
   /** Each kind that answers back, with the group and the label a tap on it is kept as. */
   private val kinds: List<Triple<Piece, String, Pair<String, String>>> = listOf(
     Triple(Piece.Button(label = "Rojo"), "Rojo", "g:root" to "Rojo"),
-    Triple(Piece.Row(title = "Hotel Mar"), "Hotel Mar", "g:root" to "Hotel Mar"),
     Triple(Piece.Chips(options = listOf(TabOption("Hoy"), TabOption("Mañana"))), "Mañana", optionsGroup(listOf("Hoy", "Mañana")) to "Mañana"),
     Triple(Piece.Choice(label = "Talla", options = listOf("S", "M"), selected = 0), "M", optionsGroup(listOf("S", "M")) to "M"),
     Triple(Piece.Tabs(options = listOf(TabOption("Uno"), TabOption("Dos"))), "Dos", optionsGroup(listOf("Uno", "Dos")) to "Dos"),
@@ -64,7 +63,8 @@ class ChoicesTest {
 
   @Test
   fun everyKindThatAnswersBackKeepsItsTapAsAChoice() {
-    var turn by mutableStateOf(withPieces(*kinds.map { it.first }.toTypedArray()))
+    // A row with no action is there to read (ui/render/Taps.kt), so it is beside them and keeps nothing.
+    var turn by mutableStateOf(withPieces(*(kinds.map { it.first } + Piece.Row(title = "Hotel Mar")).toTypedArray()))
     val said = ArrayList<String>()
     val pressed = ArrayList<Pair<String, String>>()
     rule.setContent {
@@ -76,14 +76,13 @@ class ChoicesTest {
       }
     }
     for ((_, text, _) in kinds) rule.onNodeWithText(text).performClick()
+    rule.onNodeWithText("Hotel Mar").performClick()
     assertEquals(kinds.map { it.third }, pressed)
-    assertEquals(7, said.size)
+    assertEquals(kinds.size, said.size)
     // Kept in the turn, the chosen one says so and the one beside it does not.
     turn = turn.copy(chosen = kinds.associate { it.third })
     rule.waitForIdle()
-    // The button and the row are one group: the row was tapped last, so the button stepped back.
-    rule.onNodeWithText("Rojo").assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
-    rule.onNodeWithText("Hotel Mar").assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
+    rule.onNodeWithText("Rojo").assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
     rule.onNodeWithText("Mañana").assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
     rule.onNodeWithText("Hoy").assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
   }
