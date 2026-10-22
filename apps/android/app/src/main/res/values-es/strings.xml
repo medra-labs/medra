@@ -14,6 +14,8 @@
     <string name="copied">Copiado</string>
     <string name="steps_taken">%1$d pasos dados</string>
     <string name="step_failed">no funcionó</string>
+    <string name="step_failed_steps">se quedó sin pasos</string>
+    <string name="step_failed_timeout">se quedó sin tiempo</string>
     <string name="make_it">Hacerlo</string>
     <string name="offer_reads">Lee %1$s</string>
     <string name="offer_unlocks">Permite %1$s</string>

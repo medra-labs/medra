@@ -64,7 +64,11 @@ fun StepsCompartment(steps: List<ChatStep>, modifier: Modifier = Modifier) {
     Column {
       // Only a line that holds more than its own words opens.
       val expandable = done.size > 1 || done.any { it.state == StepState.Error || it.children.isNotEmpty() }
-      val label = if (done.size == 1) done.first().label else stringResource(R.string.steps_taken, done.size)
+      // One step that failed says so on its own line, so the failure shows before the line is opened.
+      val only = done.singleOrNull()
+      val label = if (only == null) stringResource(R.string.steps_taken, done.size)
+      else if (only.state == StepState.Error) "${only.label} · ${stringResource(failedWords(only.why))}"
+      else only.label
       val turn by animateFloatAsState(if (open && expandable) 90f else 0f, motion.tweenOrSnap(LocalContainerMotion.current.disclosureOpenMillis, 0, EaseEmphasized), label = "chevron")
       Row(
         Modifier.heightIn(min = 40.dp).let { if (expandable) it.pressTone(CircleShape, role = Role.Button) { open = !open } else it },
@@ -97,8 +101,15 @@ internal fun StepLine(step: ChatStep, modifier: Modifier = Modifier) {
   val colors = MaterialTheme.colorScheme
   Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     FadingText(step.label, Modifier.weight(1f, fill = false), MaterialTheme.typography.bodyMedium, if (step.state == StepState.Error) colors.error else colors.onSurfaceVariant)
-    if (step.state == StepState.Error) Text(stringResource(R.string.step_failed), style = MaterialTheme.typography.bodyMedium, color = colors.outline)
+    if (step.state == StepState.Error) Text(stringResource(failedWords(step.why)), style = MaterialTheme.typography.bodyMedium, color = colors.outline)
   }
+}
+
+/** What a failed step's line adds: why it failed when the backend said ([ChatStep.why]), or that it did not work. */
+internal fun failedWords(why: String?): Int = when (why) {
+  "steps" -> R.string.step_failed_steps
+  "timeout" -> R.string.step_failed_timeout
+  else -> R.string.step_failed
 }
 
 /**
