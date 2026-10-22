@@ -1,25 +1,26 @@
 {
-  "title": "Tocar respuestas sin perder nada, y apps que sí se terminan",
+  "title": "Toca para abrir, Ajustes a mano y tu resumen de la mañana",
   "items": [
     {
-      "icon": "corner-down-right",
-      "text": "Lo que se puede tocar se ve: una flecha si el agente va a responder, otra si abre algo. Su respuesta llega en un mensaje nuevo y la pantalla de antes no se toca."
+      "icon": "panel-top-open",
+      "text": "Toca un sitio, una peli o un producto en una respuesta y se abre su página. «Abriste: …» la vuelve a abrir al momento."
     },
     {
-      "icon": "hammer",
-      "text": "El constructor ya no se queda sin pasos con apps sencillas, y al volver a una conversación ves todo lo que hizo, también si falló."
+      "icon": "settings",
+      "text": "Ajustes está en la barra de abajo, con buscador. Todas las apps: desliza hacia arriba en el inicio."
     },
     {
-      "icon": "search",
-      "text": "Las búsquedas web y de fotos vuelven a funcionar, en español."
+      "icon": "user",
+      "text": "Personalización: elige un estilo y cuéntale a Medra qué debe saber de ti y cómo quieres que responda."
     },
     {
-      "icon": "image",
-      "text": "Las imágenes de las novedades se ven enteras y se abren en grande con zoom."
+      "icon": "sunrise",
+      "text": "Cada mañana, un resumen de tu día. Y en «Mientras no estabas», lo que hicieron tus agentes; lo que espera tu sí se aprueba ahí mismo."
     }
   ],
   "images": [
-    "taps.jpg",
-    "replay.jpg"
+    "page.jpg",
+    "settings.jpg",
+    "home.jpg"
   ]
 }
