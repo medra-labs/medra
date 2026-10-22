@@ -69,7 +69,7 @@
     <string name="wallpaper_dim">Atenuar</string>
     <string name="wallpaper_change_photo">Elegir otra foto</string>
     <string name="wallpaper_not_read">No se ha podido leer esa foto. Prueba con otra.</string>
-    <string name="medra_settings">Ajustes de Medra</string>
+    <string name="medra_settings">Ajustes</string>
     <string name="settings_about">Acerca de</string>
     <string name="settings_version">Versión</string>
 </resources>

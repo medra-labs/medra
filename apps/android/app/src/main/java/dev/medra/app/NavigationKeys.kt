@@ -53,11 +53,14 @@ data class GeneratedPage(
 /** One note of what Medra knows, opened at [line] when the chat's "Remembered" card opened it. */
 @Serializable data class MemoryNotePage(val name: String, val line: Int? = null) : NavKey
 
-/** Medra's own settings and about page: the server, the home's look, the scenarios walk-through and the version. */
+/** Ajustes: every setting in one screen, grouped, with a search (docs/DECISIONS.md, "Personalization and one settings screen with everything"). */
 @Serializable data object MedraSettings : NavKey
 
-/** The person's profile: who they are and how they like answers, read by every agent. */
+/** Personalization: the person's profile, how Medra talks to them, read by every agent. */
 @Serializable data object Profile : NavKey
+
+/** Avanzado: every setting of the person's server; [focus] opens one, found from the Ajustes search. */
+@Serializable data class AdvancedSettings(val focus: String? = null) : NavKey
 
 /** Everything that can notify the person, each with a switch: app reminders, routines and agents. */
 @Serializable data object NotificationSources : NavKey

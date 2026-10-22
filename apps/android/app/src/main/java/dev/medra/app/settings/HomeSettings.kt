@@ -146,8 +146,8 @@ data class DrawerSettings(
   val scrim: Float = 0.32f,
 )
 
-/** The buttons Medra's own bottom bar can hold. Conversations and Agents are the first level of Medra's own places. */
-enum class BarButton { Back, Home, AllApps, Conversations, Agents }
+/** The buttons Medra's own bottom bar can hold. Conversations, Agents and Settings are the first level of Medra's own places. */
+enum class BarButton { Back, Home, AllApps, Conversations, Agents, Settings }
 
 /**
  * Medra's bottom bar, which takes the place of the system navigation bar while Medra is in front (the system's comes back
@@ -157,10 +157,12 @@ enum class BarButton { Back, Home, AllApps, Conversations, Agents }
 data class BarSettings(
   val enabled: Boolean = true,
   /**
-   * In order, left to right, as Samsung's own bar: back on the right. The All apps button lives in the dock when it is not
-   * here. Conversations and Agents sit beside Home, so they can be reached from anywhere even when their blocks are off the home.
+   * In order, left to right, as Samsung's own bar: back on the right, Home in the centre (docs/DECISIONS.md, "The bottom
+   * bar and the settings pages"). Conversations and Agents sit beside Home, so they can be reached from anywhere even when
+   * their blocks are off the home, and Settings is always one tap away. All apps is not here by default: the drawer opens
+   * with a swipe up on the home, and the dock holds its button whenever the bar does not.
    */
-  val buttons: List<BarButton> = listOf(BarButton.AllApps, BarButton.Conversations, BarButton.Home, BarButton.Agents, BarButton.Back),
+  val buttons: List<BarButton> = listOf(BarButton.Conversations, BarButton.Agents, BarButton.Home, BarButton.Settings, BarButton.Back),
   val heightDp: Int = 48,
   /** Hide the bar while the keyboard is up. */
   val hideWithKeyboard: Boolean = true,
