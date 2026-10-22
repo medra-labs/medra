@@ -38,6 +38,10 @@ class TapsTest {
       add(Case(it, bound = false, chat = true, tap = Tap.Asks))
       add(Case(it, bound = false, chat = false, tap = Tap.Local))
     }
+    // A card of words or a step is read, unless its pick is kept on the screen.
+    add(Case(TapKind.CarouselText, bound = true, chat = true, tap = Tap.Local))
+    add(Case(TapKind.CarouselText, bound = false, chat = true, tap = Tap.None))
+    add(Case(TapKind.CarouselText, bound = false, chat = false, tap = Tap.None))
     // Ticks stay on the screen when they are kept, and a list that keeps none is to read.
     add(Case(TapKind.Checklist, bound = true, chat = true, tap = Tap.Local))
     add(Case(TapKind.Checklist, bound = false, chat = true, tap = Tap.None))

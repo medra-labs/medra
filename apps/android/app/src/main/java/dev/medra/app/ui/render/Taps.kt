@@ -40,7 +40,10 @@ enum class TapKind {
   Chip,
   Tab,
   Choice,
+  /** A carousel card that stands for a thing (it has a picture): a glove, a place, a film. */
   CarouselItem,
+  /** A carousel card of words or a numbered step: something to read, not an option. */
+  CarouselText,
   Day,
   Slot,
   Pin,
@@ -63,7 +66,8 @@ enum class TapKind {
  *   the app instead, on the page. With none, a button says its words in a conversation (as OpenUI's
  *   button without an action does); a row with none is only there to read.
  * - An option (a chip, a tab, a choice, a carousel item, a day, a time, a pin) bound to a variable picks it on the screen.
- *   Unbound, in a conversation it is said to the agent; elsewhere it is picked where it is.
+ *   Unbound, in a conversation it is said to the agent; elsewhere it is picked where it is. A carousel card of words or
+ *   a step is read unless it is bound: it is not an option.
  * - Ticks, tags, form fields and "show more" stay on the screen. A ticklist that keeps nothing is only to read.
  * - A conversation row, a profile's action and a shortcut open, or a conversation row says its title in a conversation.
  */
@@ -88,6 +92,7 @@ fun tapOf(kind: TapKind, to: Int? = null, bound: Boolean = false, action: Action
         chat -> Tap.Asks
         else -> Tap.Local
       }
+    TapKind.CarouselText -> if (bound) Tap.Local else Tap.None
     TapKind.Checklist -> if (bound) Tap.Local else Tap.None
     TapKind.Tags, TapKind.Field, TapKind.More -> Tap.Local
     TapKind.Thread -> if (chat) Tap.Asks else Tap.None

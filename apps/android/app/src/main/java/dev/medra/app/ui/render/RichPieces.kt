@@ -169,11 +169,16 @@ fun PieceCarousel(p: Piece.Carousel) {
   // What the person chose and the model was told stays chosen when the conversation opens again.
   val chosen = chosenIndex(group, titles) ?: picked.index
   val bound = isBound(p.id, "selected")
-  val does: (CarouselItem) -> Tap = { item -> tapOf(TapKind.CarouselItem, item.to, bound, chat = say != null) }
+  val steps = p.variant == CarouselVariant.Steps
+  val does: (CarouselItem) -> Tap = { item ->
+    val thing = !steps && hasPicture(item.image, item.photo, item.find)
+    tapOf(if (thing) TapKind.CarouselItem else TapKind.CarouselText, item.to, bound, chat = say != null)
+  }
   val pick: (Int, CarouselItem) -> Unit = { i, item ->
     when {
       item.to != null -> from("$base:$i", item.to)
       picked.bind(i) -> Unit
+      does(item) == Tap.None -> Unit
       say != null -> { picked.set(i); press(group, item.title) { say(item.title) } }
       else -> picked.set(i)
     }
