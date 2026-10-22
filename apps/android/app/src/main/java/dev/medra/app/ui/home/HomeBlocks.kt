@@ -22,6 +22,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.alpha
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -261,21 +269,53 @@ private fun AwayRow(entry: AwayEntry, editing: Boolean, actions: BlockActions) {
     ) {
       AgentAvatar(entry.agent, entry.agentIcon, awayAvatar(entry), LocalAvatarSettings.current.lineDp.dp + 4.dp)
       Column(Modifier.weight(1f)) {
-        Meta(listOf(entry.title.ifBlank { who }, whenText(entry.at)).joinToString(" · "))
+        // One line each, so a one-row block holds the entry whole.
+        FadingText(listOf(entry.title.ifBlank { who }, whenText(entry.at)).joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         // What waits for the person takes the colour of what needs care, what failed the colour of what went wrong.
         FadingText(entry.line, style = MaterialTheme.typography.bodyMedium, color = awayTone(entry)?.let { toneColor(it) } ?: colors.onSurface)
       }
     }
     if (!editing) {
       when (awayAction(entry)) {
-        AwayAction.Answer -> Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-          ActionButton(stringResource(R.string.away_allow), stringResource(R.string.away_allowed), stringResource(R.string.away_too_late), icon = "check", size = ActionSize.Compact) { actions.onAnswer(entry, true) }
-          ActionButton(stringResource(R.string.away_decline), stringResource(R.string.away_declined), stringResource(R.string.away_too_late), icon = "x", variant = ActionVariant.Ghost, size = ActionSize.Compact) { actions.onAnswer(entry, false) }
+        AwayAction.Answer -> Row(verticalAlignment = Alignment.CenterVertically) {
+          AwayIcon("check", stringResource(R.string.away_allow), stringResource(R.string.away_too_late), solid = true) { actions.onAnswer(entry, true) }
+          AwayIcon("x", stringResource(R.string.away_decline), stringResource(R.string.away_too_late)) { actions.onAnswer(entry, false) }
         }
-        AwayAction.Retry -> ActionButton(stringResource(R.string.away_retry), stringResource(R.string.away_retried), stringResource(R.string.away_retry_failed), icon = "rotate-ccw", variant = ActionVariant.Ghost, size = ActionSize.Compact) { actions.onRetry(entry) }
+        AwayAction.Retry -> AwayIcon("rotate-ccw", stringResource(R.string.away_retry), stringResource(R.string.away_retry_failed)) { actions.onRetry(entry) }
         AwayAction.None -> Unit
       }
     }
+  }
+}
+
+/**
+ * A small round action of an entry, named for TalkBack. [solid] is the one that does it. While it works it stays pressed and
+ * takes no second tap; when the server did not take it, its name becomes [failed] (it said why) and the icon the danger
+ * colour, until the block reads the entry again.
+ */
+@Composable
+private fun AwayIcon(icon: String, label: String, failed: String, solid: Boolean = false, action: suspend () -> Boolean) {
+  val colors = MaterialTheme.colorScheme
+  val scope = rememberCoroutineScope()
+  var busy by remember { mutableStateOf(false) }
+  var refused by remember { mutableStateOf(false) }
+  val name = if (refused) failed else label
+  Box(
+    Modifier.size(44.dp).semantics { contentDescription = name }.clip(CircleShape)
+      .then(if (solid) Modifier.background(colors.primary) else Modifier)
+      .pressTone(CircleShape, enabled = !busy, role = Role.Button) {
+        busy = true
+        scope.launch { refused = !action(); busy = false }
+      }
+      .alpha(if (busy) 0.5f else 1f),
+    contentAlignment = Alignment.Center,
+  ) {
+    val tint = when {
+      refused -> toneColor(Tone.Danger)
+      solid -> colors.onPrimary
+      else -> colors.onSurfaceVariant
+    }
+    lucide(icon)?.let { Icon(it, null, Modifier.size(18.dp), tint = tint) }
   }
 }
 

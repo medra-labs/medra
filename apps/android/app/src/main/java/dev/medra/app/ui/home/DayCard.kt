@@ -115,7 +115,7 @@ fun DayCardSection(
               }.verticalScroll(scroll),
               verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-              if (tray && morningHere != null) MorningTray(morningHere, onMorning)
+              if (tray && morningHere != null) MorningTray(morningHere, onMorning, onRefresh = onRefresh)
               // What is going on with the card is said above it, where it shows however far the card was scrolled.
               when {
                 state.refreshing -> StatusText(stringResource(R.string.day_card_refreshing), working = true)
@@ -136,8 +136,9 @@ fun DayCardSection(
 private fun DayCardActions(onRefresh: () -> Unit, onAsk: () -> Unit, glass: PhotoGlass, onMorning: (() -> Unit)?) {
   Column(Modifier.photoGlass(glass, corner = 20.dp)) {
     ActionIcon("message-circle", stringResource(R.string.day_card_ask), onAsk)
-    ActionIcon("refresh-cw", stringResource(R.string.day_card_refresh), onRefresh)
-    onMorning?.let { ActionIcon("sunrise", stringResource(R.string.morning_settings), it) }
+    // Two fit a one-row block: with the morning summary, its settings take the second place and the refresh moves into them.
+    if (onMorning != null) ActionIcon("sunrise", stringResource(R.string.morning_settings), onMorning)
+    else ActionIcon("refresh-cw", stringResource(R.string.day_card_refresh), onRefresh)
   }
 }
 

@@ -54,7 +54,7 @@ fun clockOf(moment: String?): String? = moment?.takeIf { it.length >= 16 }?.subs
  * that did not reach it says so and changes nothing. [withSwitch] leaves out the on/off row where a switch is already shown.
  */
 @Composable
-fun MorningTray(state: MorningState, onChange: suspend (MorningChange) -> Boolean, modifier: Modifier = Modifier, withSwitch: Boolean = true) {
+fun MorningTray(state: MorningState, onChange: suspend (MorningChange) -> Boolean, modifier: Modifier = Modifier, withSwitch: Boolean = true, onRefresh: (() -> Unit)? = null) {
   val colors = MaterialTheme.colorScheme
   val scope = rememberCoroutineScope()
   var failed by remember { mutableStateOf(false) }
@@ -79,6 +79,12 @@ fun MorningTray(state: MorningState, onChange: suspend (MorningChange) -> Boolea
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
       Text(stringResource(R.string.morning_notify), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
       MedraSwitch(state.notify, { change(MorningChange(notify = it)) }, Modifier.testTag("morning-notify"), label = stringResource(R.string.morning_notify))
+    }
+    onRefresh?.let { refresh ->
+      Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).pressTone(RoundedCornerShape(16.dp), onClick = refresh), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.day_card_refresh), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        lucide("refresh-cw")?.let { Icon(it, null, Modifier.padding(end = 11.dp).size(18.dp), tint = colors.onSurfaceVariant) }
+      }
     }
     if (failed) Meta(stringResource(R.string.morning_unreachable), color = toneColor(Tone.Danger))
   }
