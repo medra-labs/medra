@@ -268,7 +268,7 @@ private fun AwayBlock(away: List<AwayEntry>, editing: Boolean, actions: BlockAct
     LaunchedEffect(away.map { it.id }) { actions.onAwayShown(away.map { it.id }) }
     val inSheet = BlockActions(onAway = { all = false; actions.onAway(it) }, onAnswer = actions.onAnswer, onRetry = actions.onRetry)
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-      away.forEach { entry -> key(entry.id) { AwayRow(entry, editing = false, actions = inSheet, compact = false) } }
+      away.forEach { entry -> key(entry.id) { AwayRow(entry, editing = false, actions = inSheet, compact = false, lines = Int.MAX_VALUE) } }
     }
   }
 }
@@ -288,12 +288,13 @@ private fun MoreLink(left: Int, enabled: Boolean, onClick: () -> Unit) {
 }
 
 /**
- * One entry: its agent's avatar, what it was and when, and its line in up to two lines, with what can be done in place.
+ * One entry: its agent's avatar, what it was and when, and its line in up to [lines] lines (the sheet that lists them all
+ * shows it whole), with what can be done in place.
  * [compact], for a block too short to hold the entry whole, leaves out the line of what and when (TalkBack still says it),
  * so the line keeps its two lines.
  */
 @Composable
-private fun AwayRow(entry: AwayEntry, editing: Boolean, actions: BlockActions, compact: Boolean) {
+private fun AwayRow(entry: AwayEntry, editing: Boolean, actions: BlockActions, compact: Boolean, lines: Int = 2) {
   val colors = MaterialTheme.colorScheme
   val who = entry.agentName ?: entry.agent
   val meta = listOf(entry.title.ifBlank { who }, whenText(entry.at)).joinToString(" · ")
@@ -315,7 +316,7 @@ private fun AwayRow(entry: AwayEntry, editing: Boolean, actions: BlockActions, c
       Column(Modifier.weight(1f)) {
         if (!compact) FadingText(meta, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         // What waits for the person takes the colour of what needs care, what failed the colour of what went wrong.
-        FadingLines(entry.line, maxLines = 2, style = MaterialTheme.typography.bodyMedium, color = awayTone(entry)?.let { toneColor(it) } ?: colors.onSurface)
+        FadingLines(entry.line, maxLines = lines, style = MaterialTheme.typography.bodyMedium, color = awayTone(entry)?.let { toneColor(it) } ?: colors.onSurface)
       }
     }
     if (!editing) {
