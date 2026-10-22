@@ -271,7 +271,9 @@ def create_app(
 
         async def turn(history: list[Message], _: str):
             # The model is told why it woke; the log keeps the routine's own words, which the person sees as the message.
-            async for event in run_turn(agent, patient, provider, history, message, check, None, tools, approvals, role="routines"):
+            # Nobody sends a locale with a wake: the phone's language, as the last phone told the server, words its questions.
+            locale = settings.language or morning_book.choice().get("language")
+            async for event in run_turn(agent, patient, provider, history, message, check, locale, tools, approvals, role="routines"):
                 if event.type == "done":
                     book.remember(agent.id, event.text)
                 yield event.type, event.text
@@ -295,6 +297,8 @@ def create_app(
     away_seen = Seen(settings, waker.now)
 
     def away_world(language: str | None) -> AwayWorld:
+        # The home asks in the phone's language: what runs with nobody there (routines, the summary) is written in it.
+        morning_book.heard(language)
         return AwayWorld(settings, waker, runs, routines, book, lambda c: titles.row(c).get("title"), away_words(settings, language))
 
     # The morning summary (morning.py): today's card, made at the person's time, and one notification.

@@ -226,9 +226,89 @@ a `schedule`, `events` or both. The code is in `src/medra/wake`.
 | `DELETE /agents/{id}/routines/{rid}` | Deletes it. Its conversation and its log lines stay. Letting an agent go deletes its routines. |
 | `POST /agents/{id}/routines/{rid}/wake` | Wakes it now, by hand, past quiet hours and the cap. |
 | `GET /wakes?agent=&routine=&ran=&hours=&limit=` | The log, newest first. `ran=true` leaves out the skipped ones. |
-| `GET /wakes/away` | The runs of the last `wake_away_hours` (at most `wake_away_max`), with the agent's name and icon, for the home. |
+| `GET /wakes/away` | The runs of the last `wake_away_hours` (at most `wake_away_max`), with the agent's name and icon. Kept for older phones; the home reads `GET /away`. |
 
-The day card stays a mechanism of its own (see docs/DECISIONS.md for why).
+The day card stays a mechanism of its own (see docs/DECISIONS.md for why); the morning summary, below, makes it on a schedule.
+
+## While you were away
+
+The home's "Mientras no estabas" block gathers what agents did in the background since the person last looked
+(`src/medra/wake/away.py`). Five kinds of source feed it, each read by its own function in `READERS`: a routine's latest
+wake, a turn the person started that waits for their yes or failed, work one agent handed to another that ended
+(`work_end`), an app an agent made or changed, and a note an agent kept. `away.sources` chooses which kinds are gathered.
+Each entry has a `status`: `approval`, `failed`, `done` or `info`. One function, `assemble`, orders them for every kind:
+approval, then failed, then done, then info, newest first within each, at most `wake_away_max`. A turn that ended well but
+skipped a question nobody answered in time, or that a restart cut, is `failed`, and says why.
+
+Entries clear once seen and stay listed as `earlier`, which the phone shows in the wake log. Seeing an entry that waits for
+approval does not clear it; answering does. An entry's id carries its status, so a wake seen while it waited is news again
+once it ends. Every event in a conversation's log now carries `at`, which the block reads; older events are never news.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /away?lang=es` | `{entries, earlier}`. Each entry: `id`, `source`, `status`, `title`, `line` (in the language, from `away.words`), `at`, the agent's `agent`, `agent_name` and `agent_icon`, `opens` (`{kind: conversation, id, seq?}`, `{kind: app, id}`, `{kind: note, id, at}` or `{kind: home}`), and when it applies `ask` (`{id, title, detail, kind, in_place}`: a permission is answered in place with `POST /approve`) and `retry` (`{agent, routine}`). |
+| `POST /away/seen` | `{"ids": [...]}` marks entries seen; `{"conversation": id}` marks what happened in it until now. |
+
+A question nobody answers within `run_approval_seconds` is not a no: the `answered` event keeps `expired`, and the model
+is told nobody was there (`prompts.tool_unanswered`). When the server starts, a run a restart cut is closed: each open
+question gets an `answered` with `expired: "restart"`, and the run ends with an `error` whose `cause` is `interrupted`
+(`prompts.run_interrupted`).
+
+| Setting | Default |
+| --- | --- |
+| `away.sources` | `routine`, `run`, `delegated`, `app`, `note` |
+| `away.seen_keep` | `500` |
+| `away.earlier_max` | `20` |
+| `away.line_chars` | `140` |
+| `away.words` | English and Spanish |
+
+## The morning summary
+
+A short card of the day, made at the time the person chose (`src/medra/morning.py`). While it is on, today's day card is
+the summary: `GET /proactive/today` answers 404 before its time (the home shows when it comes), and after it gives the
+summary, made at once if the scheduler has not made it yet. Turned off, the day card works as before.
+
+- **When.** The scheduler looks every `wake_tick_seconds`. The summary is made once a day at the person's time, or when
+  `wake_quiet_hours` end if the time falls inside them, and still within `morning.catch_up_hours` after a server that was
+  down. Today is marked made before the run starts, so a restart never makes it twice. A new time is a new start.
+- **What it is made from.** Facts the server has, put in `prompts.morning` as data: the weather where the person is
+  (`morning.place`, else their weather app's place), each app's goal and reminder for today, and what agents did or wait
+  on (the block above). Then one quiet turn of `morning.agent` (`general`), with the day card's model, that may use the
+  tools in `morning.tools` and, with `morning.connectors`, the connectors given to that agent, only those that do not
+  write and run without asking. The guidance names the connected services it may read; with none, it says nothing of
+  them. The answer is a screen and one plain line.
+- **The notification.** With `notify` on, one notification (`Tu mañana` and the line, opening the home), decided as any
+  agent's: the agent's grant for `notify`, the person's mute, the quiet hours and the daily cap. Its source is `morning`,
+  so "Silenciar esto" turns the summary off.
+- **The log.** Each run is a line in the wake log with `routine: "morning"` and `opens: "home"`.
+- **Choosing.** The person's on, time and notification live in `morning.dir/choice.json`, starting from `morning.on`,
+  `morning.at` and `morning.notify`. The phone's language is kept from the last `GET /morning?lang=` or `GET /away?lang=`; the summary and the
+  routines' questions are written in it.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /morning?lang=es` | `{on, at, notify, enabled, name, next, moved, made_today, quiet_hours}`. |
+| `POST /morning` | `{"on", "at", "notify"}`, any of them; a time that is not `HH:MM` is a 400. Answers as read back. |
+| `POST /debug/morning` | Makes today's summary now. Only with `morning.debug_trigger` on (off by default). |
+
+It is also a source in `GET /notifications/sources` (`id: "morning"`), whose switch turns the summary on or off.
+
+| Setting | Default |
+| --- | --- |
+| `morning.enabled` | `true` |
+| `morning.on` | `true` |
+| `morning.at` | `07:30` |
+| `morning.notify` | `true` |
+| `morning.agent` | `general` |
+| `morning.tools` | `notes_list`, `notes_read`, `notes_search`, `weather_forecast`, `apps_list`, `app_data` |
+| `morning.connectors` | `true` |
+| `morning.place` | unset |
+| `morning.max_rounds` | `4` |
+| `morning.timeout_seconds` | `150` |
+| `morning.catch_up_hours` | `4` |
+| `morning.line_chars` | `140` |
+| `morning.dir` | `data/morning` |
+| `morning.debug_trigger` | `false` |
 
 ## Notifications
 

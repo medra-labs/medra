@@ -175,11 +175,13 @@ def routine_entries(world: World) -> list[dict[str, Any]]:
             except RunError:
                 events = []
             why = "restart" if outcome == "interrupted" else why_failed(events)
+            # When it ended, so a conversation opened while it still worked does not hide how it ended.
+            ended = row.get("ended") or row["at"]
             if outcome == "done" and why == "failed":
-                out.append(entry(Source.ROUTINE, Status.DONE, str(row["id"]), row.get("name") or "", clip(row.get("summary") or world.say("done"), world.settings.away.line_chars), row["at"], face, opens, **common))
+                out.append(entry(Source.ROUTINE, Status.DONE, str(row["id"]), row.get("name") or "", clip(row.get("summary") or world.say("done"), world.settings.away.line_chars), ended, face, opens, **common))
             else:
                 # A run that ended well but skipped what waited for a yes nobody gave did not do its work: it failed, and says why.
-                out.append(entry(Source.ROUTINE, Status.FAILED, str(row["id"]), row.get("name") or "", world.say(why), row["at"], face, opens, retry=retry, **common))
+                out.append(entry(Source.ROUTINE, Status.FAILED, str(row["id"]), row.get("name") or "", world.say(why), ended, face, opens, retry=retry, **common))
     return out
 
 
