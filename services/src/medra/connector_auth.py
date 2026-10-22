@@ -28,7 +28,7 @@ from urllib.parse import urlparse
 
 import httpx2
 from cryptography.fernet import Fernet, InvalidToken
-from mcp.client.auth import OAuthClientProvider
+from mcp.client.auth import OAuthClientProvider, oauth2
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
 
 from medra.settings import Connector, OAuthClient, Settings, secret
@@ -56,6 +56,18 @@ class _Expected(logging.Filter):
 
 
 logging.getLogger("mcp.client.auth.oauth2").addFilter(_Expected())
+
+
+def _validate_issuer(oauth_metadata: Any, expected_issuer: str) -> None:
+    """The SDK's issuer check, with the SDK's own rule that a root issuer with and without its trailing slash names the
+    same server, on every path. Google's resource metadata names `https://accounts.google.com/`, its authorization
+    metadata `https://accounts.google.com`, and the SDK only allowed that on the legacy path, so Calendar never signed in."""
+    if not oauth2.issuers_match(str(oauth_metadata.issuer), expected_issuer):
+        _sdk_validate_issuer(oauth_metadata, expected_issuer)
+
+
+_sdk_validate_issuer = oauth2.validate_metadata_issuer
+oauth2.validate_metadata_issuer = _validate_issuer
 
 
 def origin(url: str) -> str:
