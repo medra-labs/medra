@@ -14,7 +14,7 @@ import jsonschema
 from medra.harness.approvals import ALWAYS, Approval, Approvals, unanswered
 from medra.harness.cards import card_of
 from medra.harness.manifest import AgentManifest, Permission
-from medra.harness.skills import listing, load_skills
+from medra.harness.skills import listing, skills_of
 from medra.harness.steering import steer_reader
 from medra.profile import profile_prompt
 from medra.providers.base import Message, ModelProvider, Reasoning, ToolCall
@@ -154,7 +154,7 @@ def skills_prompt(agent: AgentManifest, settings: Settings) -> str:
     """The one line per skill the agent has, when it can read them: the rest of each skill is loaded only when asked for."""
     if "skill_read" not in agent.tools or not agent.skills:
         return ""
-    lines = listing(load_skills(settings.skills_dir), agent.skills)
+    lines = listing(skills_of(settings), agent.skills)
     return settings.prompts.skills.format(skills=lines) if lines else ""
 
 
@@ -165,6 +165,14 @@ def services_prompt(available: dict[str, ToolEntry], settings: Settings) -> str:
     if "suggest_connector" in available and settings.prompts.connector_suggest:
         said = (said + " " + settings.prompts.connector_suggest).strip()
     return said
+
+
+ADAPTING_TOOLS = ("agent_make", "instructions_edit", "skill_write")
+
+
+def adapting_prompt(agent: AgentManifest, settings: Settings) -> str:
+    """One light line for an agent that can change Medra's own pieces: when it may, never as a reflex."""
+    return settings.prompts.adapting if any(t in agent.tools for t in ADAPTING_TOOLS) else ""
 
 
 def memory_prompt(agent: AgentManifest, settings: Settings) -> str:
@@ -183,7 +191,7 @@ def system_prompt(agent: AgentManifest, settings: Settings, locale: str | None =
         language = words.follow_language + (" " + words.phone_language.format(locale=locale) if locale else "")
     now = date.today()
     profile = profile_prompt(settings, role or f"agent:{agent.id}")
-    parts = (settings.library_prompt.read_text().strip(), agent.instructions.strip(), profile, memory_prompt(agent, settings), skills_prompt(agent, settings), services, language, words.today.format(weekday=now.strftime("%A"), date=now.isoformat()))
+    parts = (settings.library_prompt.read_text().strip(), agent.instructions.strip(), profile, memory_prompt(agent, settings), skills_prompt(agent, settings), adapting_prompt(agent, settings), services, language, words.today.format(weekday=now.strftime("%A"), date=now.isoformat()))
     return "\n\n".join(p for p in parts if p)
 
 

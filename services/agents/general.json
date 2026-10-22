@@ -25,7 +25,11 @@
     "notify",
     "delegate",
     "offer_nudges",
-    "suggest_connector"
+    "suggest_connector",
+    "skill_read",
+    "agent_make",
+    "instructions_edit",
+    "skill_write"
   ],
   "autonomy": {
     "read": "allow",
@@ -55,6 +59,18 @@
     },
     {
       "tool": "notify",
+      "permission": "allow"
+    },
+    {
+      "tool": "agent_make",
+      "permission": "allow"
+    },
+    {
+      "tool": "instructions_edit",
+      "permission": "allow"
+    },
+    {
+      "tool": "skill_write",
       "permission": "allow"
     }
   ],

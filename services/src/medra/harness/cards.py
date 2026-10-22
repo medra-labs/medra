@@ -16,6 +16,9 @@ app card always had; every other card is `{"type": "card", "kind": ..., ...}`:
 - `connector`: a call to a connector's tool, which the phone can open: `connector` (the service's name), `tool` (in
   words), `asked` (what was asked, a line per argument), `answer` (what came back, cut at connector_card_chars), `cut`
   and `failed`.
+- `change`: an agent proposed or made a change to Medra's own pieces (adapt/): `id`, `change_kind` (new_agent,
+  agent_instructions, new_skill, skill_edit), `subject`, `name`, `why`, `diff` (`removed`, `added`, `more`) and `state` as
+  it was kept; the phone reads its state now from `GET /changes/{id}` and approves, declines or undoes it in place.
 - `connector_offer`: an agent suggests connecting a service from the catalog: `entry` (its catalog row, as
   `GET /connectors/catalog` has it) and `why`.
 
@@ -96,6 +99,13 @@ def connector_offer_card(_: dict[str, Any], facts: Facts) -> Card | None:
     return {"type": "card", "kind": "connector_offer", "entry": entry, "why": str(facts.get("why", ""))}
 
 
+def change_card(_: dict[str, Any], facts: Facts) -> Card | None:
+    change = facts.get("change")
+    if not isinstance(change, dict) or not change.get("id"):
+        return None
+    return {"type": "card", **{k: v for k, v in change.items() if k != "kind"}, "kind": "change", "change_kind": change.get("kind")}
+
+
 # Every tool that changes something has a card here, and a search shows where its answer came from.
 CARDS: dict[str, Callable[[dict[str, Any], Facts], Card | None]] = {
     "app_make": app_card("made"),
@@ -108,6 +118,9 @@ CARDS: dict[str, Callable[[dict[str, Any], Facts], Card | None]] = {
     "notify": notice_card,
     "connector": connector_card,
     "suggest_connector": connector_offer_card,
+    "agent_make": change_card,
+    "instructions_edit": change_card,
+    "skill_write": change_card,
 }
 
 

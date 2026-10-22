@@ -410,6 +410,20 @@ class PromptTexts(Strict):
     connector_timeout: str = "{connector} did not answer within {seconds} seconds, so the call did not finish. Say so; do not assume it was done."
     connector_unreachable: str = "{connector} cannot be reached right now. Say so; do not assume it was done."
     connector_needs_sign_in: str = "{connector} needs the person to sign in again, in Connections on the phone. Say so; do not assume it was done."
+    adapting: str = Field(
+        default="When you see the person need the same thing again and again, you may add or improve an agent, a skill or an agent's instructions with your tools for that; not as a reflex, and the person's setting says whether it is proposed or done.",
+        description="The one line an agent with a tool that changes Medra's own pieces is told about them.",
+    )
+    adapting_done: dict[str, str] = Field(
+        default_factory=lambda: {
+            "applied": "Done: {what}. The person sees it with a way to undo it.",
+            "proposed": "Proposed: {what}. The person sees it with approve and decline; nothing changes until they approve. Say so in a line.",
+            "fixed": "Not done: the person keeps {kind} for themselves. Tell them what you would change and why, so they can do it.",
+            "not_granted": "Not done: you may not make this change.",
+            "not_theirs": "Not done: you can only change your own pieces this way.",
+        },
+        description="What a tool that changes Medra's own pieces tells the model, by outcome.",
+    )
     connector_suggest: str = "If a service the person has not connected would help, you can suggest it with suggest_connector; the person decides."
     connector_suggested: str = "The person sees a card to add {connector}. Do not assume it is connected; answer without it for now."
     connector_already: str = "{connector} is already connected. Use its tools."
@@ -744,9 +758,9 @@ def _away_words() -> dict[str, dict[str, str]]:
 class Away(Strict):
     """The home's "Mientras no estabas" block: what agents did in the background since the person last looked (away.py)."""
 
-    sources: list[Literal["routine", "run", "delegated", "app", "note"]] = Field(
-        default_factory=lambda: ["routine", "run", "delegated", "app", "note"],
-        description="The kinds of background work the block gathers: routines' wakes, turns that wait or failed, work handed to another agent, apps made or changed, notes kept.",
+    sources: list[Literal["routine", "run", "delegated", "app", "note", "change"]] = Field(
+        default_factory=lambda: ["routine", "run", "delegated", "app", "note", "change"],
+        description="The kinds of background work the block gathers: routines' wakes, turns that wait or failed, work handed to another agent, apps made or changed, notes kept, and changes the system proposed or made to its own pieces.",
     )
     seen_keep: int = Field(default=500, ge=10, description="How many entries the person has seen are remembered, so they do not come back. The oldest go first.")
     earlier_max: int = Field(default=20, ge=0, description="How many entries already seen the wake log still lists under 'already seen'.")
@@ -782,6 +796,60 @@ class Morning(Strict):
     debug_trigger: bool = Field(default=False, description="Whether POST /debug/morning makes the summary now, for trying it out. Off on a real server.")
 
 
+Who = Literal["fixed", "propose", "adapt"]
+
+
+def _adapting_words() -> dict[str, dict[str, str]]:
+    return {
+        "en": {
+            "new_agent": "New agent: {name}",
+            "agent_instructions": "{name}'s instructions",
+            "new_skill": "New skill: {name}",
+            "skill_edit": "The skill {name}",
+            "proposed": "Proposes: {what}",
+            "applied": "Changed: {what}",
+            "undo": "Undo of {what}",
+            "restored": "Back to version {version}",
+            "archived": "Archived",
+        },
+        "es": {
+            "new_agent": "Agente nuevo: {name}",
+            "agent_instructions": "Instrucciones de {name}",
+            "new_skill": "Habilidad nueva: {name}",
+            "skill_edit": "La habilidad {name}",
+            "proposed": "Propone: {what}",
+            "applied": "Cambió: {what}",
+            "undo": "Deshecho: {what}",
+            "restored": "Vuelta a la versión {version}",
+            "archived": "Archivada",
+        },
+    }
+
+
+class Adapting(Strict):
+    """The system changing its own pieces (adapt/): a new agent, an agent's instructions, a new skill, a skill edited. Each
+    kind has the second dial of "everything is a setting": who may change it. `fixed`, only the person; `propose`, the
+    system proposes and the person decides; `adapt`, the system changes it and tells the person. The person's own choice is
+    kept apart (`dir`) and starts from these defaults."""
+
+    new_agent: Who = Field(default="propose", description="Who may add a new agent: fixed (only the person), propose (an agent proposes, the person decides) or adapt (an agent adds it and tells the person).")
+    agent_instructions: Who = Field(default="propose", description="Who may change an agent's instructions.")
+    new_skill: Who = Field(default="propose", description="Who may add a new skill.")
+    skill_edit: Who = Field(default="propose", description="Who may change a skill that exists.")
+    dir: Path = Field(default=ROOT / "data" / "adapting", description="Where the person's choices, every proposal and change, each agent's and skill's history and the agents made this way are kept.")
+    skills_dir: Path = Field(default=ROOT / "data" / "skills", description="The person's own skills, made or changed this way. One here with the name of a shipped skill is used instead of it.")
+    instructions_chars: int = Field(default=6000, ge=200, description="The longest instructions an agent may be given this way.")
+    skill_chars: int = Field(default=20_000, ge=200, description="The longest SKILL.md written this way.")
+    why_chars: int = Field(default=300, ge=20, description="The longest reason a change carries, as the person reads it.")
+    diff_lines: int = Field(default=40, ge=4, description="How many changed lines the diff of a change keeps for the person; it says how many more there are.")
+    new_agent_tools: list[str] = Field(
+        default_factory=lambda: ["notes_list", "notes_read", "notes_search", "notes_add", "weather_forecast", "web_search", "skill_read", "notify", "delegate", "offer_nudges"],
+        description="The tools an agent made this way may be given. Anything else it asks for is left out and the change says so.",
+    )
+    new_agent_icon: str = Field(default="bot", description="The icon of a new agent whose proposal names none.")
+    words: dict[str, dict[str, str]] = Field(default_factory=_adapting_words, description="What a change is called in the block and on its card, by language code; English is the fallback.")
+
+
 class Settings(Strict):
     @model_validator(mode="before")
     @classmethod
@@ -798,6 +866,7 @@ class Settings(Strict):
     delegation: Delegation = Field(default_factory=Delegation)
     notify_sources: NotifySources = Field(default_factory=NotifySources)
     away: Away = Field(default_factory=Away)
+    adapting: Adapting = Field(default_factory=Adapting)
     morning: Morning = Field(default_factory=Morning)
     steering: Steering = Field(default_factory=Steering)
     providers: dict[str, Provider] = Field(
@@ -823,7 +892,7 @@ class Settings(Strict):
     )
     default_autonomy_mode: str = Field(default="ask", description="The mode a hire starts in. It must be one of `autonomy_modes`.")
     tool_sources: dict[str, str] = Field(
-        default_factory=lambda: {"notes": "notes", "weather": "weather", "web": "web", "image": "web", "notify": "notifications", "offer": "", "delegate": ""},
+        default_factory=lambda: {"notes": "notes", "weather": "weather", "web": "web", "image": "web", "notify": "notifications", "offer": "", "delegate": "", "skill": "", "instructions": "", "agent": ""},
         description="What a tool reads, by the first word of its name. The app says it in its own words. A tool not listed here is shown by that first word; an empty one reads nothing of the person's and is left out (offering nudges, asking another agent, who says what it reads itself).",
     )
     report_max_chars: int = Field(default=200, ge=1, description="The last thing an agent said is kept as one line, cut to this many characters.")
@@ -950,6 +1019,9 @@ class Settings(Strict):
             "delegate": {"en": "hand this to {agent}", "es": "pasarle esto a {agent}"},
             "connector": {"en": "use {connector}: {tool}", "es": "usar {connector}: {tool}"},
             "suggest_connector": {"en": "suggest connecting {connector}", "es": "proponerte conectar {connector}"},
+            "agent_make": {"en": "add the agent {name}", "es": "añadir el agente {name}"},
+            "instructions_edit": {"en": "change {agent}'s instructions", "es": "cambiar las instrucciones de {agent}"},
+            "skill_write": {"en": "write the skill {name}", "es": "escribir la habilidad {name}"},
             "tool": {"en": "use {tool}", "es": "usar {tool}"},
         },
         description="What a call would do, by tool (or tool.action) and language, as the question card says it after ask_title: the action and a few words for its details. "

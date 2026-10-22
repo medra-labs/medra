@@ -1,5 +1,6 @@
 """The tool that loads a skill into the conversation: the whole guide, or one of its references."""
 
+from collections.abc import Callable
 from typing import Any
 
 from medra.harness.manifest import Effect
@@ -7,8 +8,11 @@ from medra.harness.skills import Skill
 from medra.tools.registry import ToolEntry, define, says
 
 
-def skill_tools(skills: dict[str, Skill]) -> list[ToolEntry]:
+def skill_tools(skills_now: dict[str, Skill] | Callable[[], dict[str, Skill]]) -> list[ToolEntry]:
+    """[skills_now] is the skills, or a way to read them now, so a skill made or changed during a turn is read as it is."""
+
     async def read(args: dict[str, Any]) -> str:
+        skills = skills_now() if callable(skills_now) else skills_now
         skill = skills.get(str(args.get("name", "")).strip())
         if skill is None:
             return "There is no skill called {}. The skills are: {}.".format(args.get("name"), ", ".join(sorted(skills)) or "none")

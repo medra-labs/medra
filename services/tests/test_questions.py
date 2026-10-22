@@ -10,6 +10,8 @@ import pytest
 from mcp.types import Tool
 
 from medra.apps.book import AppBook
+from medra.adapt.book import ChangeBook
+from medra.adapt.tools import change_tools
 from medra.connectors import Connectors, Live
 from medra.harness.agents import AgentBook
 from medra.harness.delegation import delegation_tools
@@ -86,6 +88,7 @@ def every_tool(tmp_path):
     agents = AgentBook(s, tools=tools)
     agents.hire("planner")
     tools |= {e.tool.name: e for e in delegation_tools(s, agents, tools, lambda *_: None)}
+    tools |= {e.tool.name: e for e in change_tools(ChangeBook(s, agents))}
     tools["cal__create_event"] = connector_entry(s)
     return s, tools
 
@@ -99,7 +102,7 @@ def raw(text: str, tool_keys: set[str]) -> list[str]:
 
 def test_every_tool_an_agent_can_be_asked_about_says_its_call_in_the_persons_words(tmp_path):
     s, tools = every_tool(tmp_path)
-    assert "delegate" in tools and "app_data" in tools and "cal__create_event" in tools
+    assert "delegate" in tools and "app_data" in tools and "agent_make" in tools and "cal__create_event" in tools
     for name, entry in tools.items():
         assert entry.describe is not None, f"{name} has no words for its question"
         args = SAMPLES.get(name) or sample(entry.tool.input_schema)

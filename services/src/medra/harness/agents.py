@@ -3,6 +3,10 @@
 Templates ship with the backend (`services/agents`). Hiring copies one into the person's own folder with an end date,
 so what the person changes about a hire never touches the template. Pausing keeps everything; letting go removes the hire.
 
+Agents the system made (adapt/) are templates too, kept in the person's data (`adapting.dir/agents`), and an agent's
+instructions and skills changed that way come from its history (adapt/versions.py) over its manifest, for the agent that
+is always there as for a hire.
+
 The level each agent has in each of the person's apps is kept apart (apps/access.py), for the agent that is always there
 as for a hire, and set on every agent this book hands out (`AgentManifest.access`; the rule is apps/reach.py).
 """
@@ -12,6 +16,7 @@ import re
 from datetime import date, timedelta
 from pathlib import Path
 
+from medra.adapt.versions import Versions
 from medra.apps.access import AccessBook, AccessError
 from medra.harness.manifest import AgentManifest, AgentState, AppAccess, AppLevel, Effect, Runs, tool_meta
 from medra.settings import Settings
@@ -41,9 +46,34 @@ class AgentBook:
         self.settings = settings
         self.tools = tools or {}
         self._working: dict[str, int] = {}
-        self.templates = load_templates() if templates is None else templates
+        self.shipped = load_templates() if templates is None else templates
         self.today = today
         self.access = AccessBook(settings)
+        self.versions = Versions(settings.adapting.dir / "history")
+
+    @property
+    def made_dir(self) -> Path:
+        """Where the agents the system made are kept as templates; `archived/` holds the ones undone."""
+        return self.settings.adapting.dir / "agents"
+
+    @property
+    def templates(self) -> dict[str, AgentManifest]:
+        """What the person can have: the shipped templates, then the agents the system made for them, read now."""
+        made = load_templates(self.made_dir) if self.made_dir.is_dir() else {}
+        return {**self.shipped, **{k: v for k, v in made.items() if k not in self.shipped}}
+
+    def taken(self, agent_id: str) -> bool:
+        """Whether an id is already used by a template, a hire or an agent made and archived, so a new one never reuses it."""
+        return agent_id in self.templates or agent_id in self._hired() or (self.made_dir / "archived" / f"{agent_id}.json").exists()
+
+    def edited(self, agent: AgentManifest) -> AgentManifest:
+        """[agent] with the instructions and skills its history says now. An agent with skills can read them."""
+        now = self.versions.current(f"agent:{agent.id}")
+        if not now:
+            return agent
+        skills = [str(s) for s in now.get("skills", agent.skills)]
+        tools = agent.tools if not skills or "skill_read" in agent.tools else [*agent.tools, "skill_read"]
+        return agent.model_copy(update={"instructions": str(now.get("instructions", agent.instructions)), "skills": skills, "tools": tools})
 
     def _today(self) -> date:
         return self.today or date.today()
@@ -77,7 +107,7 @@ class AgentBook:
         return [self.settings.core_agent, *[a for a in self._hired() if a != self.settings.core_agent]]
 
     def _reaching(self, agent: AgentManifest) -> AgentManifest:
-        return agent.model_copy(update={"access": self.access_of(agent.id)})
+        return self.edited(agent).model_copy(update={"access": self.access_of(agent.id)})
 
     def is_core(self, agent_id: str) -> bool:
         return agent_id == self.settings.core_agent

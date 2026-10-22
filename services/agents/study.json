@@ -14,11 +14,22 @@
     "notes_add",
     "notify",
     "delegate",
-    "offer_nudges"
+    "offer_nudges",
+    "skill_read",
+    "instructions_edit",
+    "skill_write"
   ],
   "grants": [
     {
       "tool": "notify",
+      "permission": "allow"
+    },
+    {
+      "tool": "instructions_edit",
+      "permission": "allow"
+    },
+    {
+      "tool": "skill_write",
       "permission": "allow"
     }
   ]

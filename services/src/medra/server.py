@@ -12,6 +12,9 @@ from fastapi import Body, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
+from medra.adapt.api import add_change_routes
+from medra.adapt.book import ChangeBook
+from medra.adapt.tools import change_tools
 from medra.apps.context import mark, marked, with_app
 from medra.apps.book import AppBook
 from medra.apps.migrate import migrate_all
@@ -239,6 +242,10 @@ def create_app(
         # Agents hand tasks to each other through the same registry, so an agent asked for help works with its own tools,
         # grants, connectors, profile and model route, as when the person talks to it (harness/delegation.py).
         tools.update({e.tool.name: e for e in delegation_tools(settings, book, tools, lambda agent: roles.route(provider_of, f"agent:{agent.id}", agent))})
+    # The system changing its own pieces under the person's setting: agents, their instructions, skills (medra/adapt).
+    changes = ChangeBook(settings, book)
+    for entry in change_tools(changes):
+        tools.setdefault(entry.tool.name, entry)
     finder = finder or (ImageFinder(settings) if settings.image_find_enabled else None)
     # Every conversation gets a title in the background from its first message (harness/titles.py).
     titles = Titles(settings, runs, lambda model: roles.route(provider_of, "titler"))
@@ -310,7 +317,7 @@ def create_app(
     def away_world(language: str | None) -> AwayWorld:
         # The home asks in the phone's language: what runs with nobody there (routines, the summary) is written in it.
         morning_book.heard(language)
-        return AwayWorld(settings, waker, runs, routines, book, lambda c: titles.row(c).get("title"), away_words(settings, language))
+        return AwayWorld(settings, waker, runs, routines, book, lambda c: titles.row(c).get("title"), away_words(settings, language), changes, language)
 
     # The morning summary (morning.py): today's card, made at the person's time, and one notification.
     morning_book = MorningBook(settings)
@@ -493,6 +500,7 @@ def create_app(
 
     add_wake_routes(app, waker, routines, book, authorize)
     add_away_routes(app, away_world, away_seen, authorize)
+    add_change_routes(app, changes, authorize)
     add_notify_routes(app, notices, book, routines, waker, apps, authorize, morning)
 
     @app.get("/morning", dependencies=[Depends(authorize)])

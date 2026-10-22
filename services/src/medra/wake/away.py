@@ -1,8 +1,9 @@
 """What agents did in the background since the person last looked: the home's "Mientras no estabas" block.
 
-Five kinds of source feed it, each read by its own function in `READERS`: a routine's wake (from the wake log), a turn the
+Six kinds of source feed it, each read by its own function in `READERS`: a routine's wake (from the wake log), a turn the
 person started that now waits for their yes or failed, work handed to another agent that finished, an app an agent made or
-changed, and a note an agent kept. Each gives entries with a `status`: `approval` (it waits for the person's yes before
+changed, a note an agent kept, and a change the system proposed or made to its own pieces (adapt/), with approve and
+decline, or undo, in place. Each gives entries with a `status`: `approval` (it waits for the person's yes before
 anything goes out), `failed`, `done` or `info`.
 
 One function, `assemble`, decides what the block shows and in which order, for every kind alike: what waits for approval
@@ -41,6 +42,7 @@ class Source(StrEnum):
     DELEGATED = "delegated"  # work handed to another agent finished
     APP = "app"  # an agent made or changed an app
     NOTE = "note"  # an agent kept something in a note
+    CHANGE = "change"  # an agent proposed or made a change to an agent or a skill
 
 
 class Status(StrEnum):
@@ -66,6 +68,9 @@ class World:
     agents: AgentBook
     title_of: Callable[[str], str | None]
     words: dict[str, str] = field(default_factory=dict)
+    # The system's changes to its own pieces (adapt/book.ChangeBook), and the language the block is read in.
+    changes: Any = None
+    language: str | None = None
 
     def since(self) -> datetime:
         return self.waker.now() - timedelta(hours=self.settings.wake_away_hours)
@@ -300,12 +305,37 @@ def note_entries(world: World) -> list[dict[str, Any]]:
     return out
 
 
+def change_entries(world: World) -> list[dict[str, Any]]:
+    """A change that waits for the person's yes, whenever it was proposed, and one an agent made by itself in the window,
+    which can be undone in place. What the person decided themselves is not news."""
+    if world.changes is None:
+        return []
+    out = []
+    since = world.since()
+    for change in world.changes.every():
+        state = change.get("state")
+        made_by_agent = state == "applied" and change.get("decided_by") not in (None, "person")
+        if state != "proposed" and not (made_by_agent and (moment(change.get("decided")) or since) >= since):
+            continue
+        shown = world.changes.shown(change, world.language)
+        face = world.face(str(change.get("by") or world.settings.core_agent))
+        conversation = change.get("conversation")
+        opens = {"kind": "conversation", "id": conversation} if conversation else {"kind": "home", "id": None}
+        status = Status.APPROVAL if state == "proposed" else Status.DONE
+        at = str(change.get("made") if state == "proposed" else change.get("decided"))
+        line = clip(shown["why"] or shown["title"], world.settings.away.line_chars)
+        more = {"change": {"id": shown["id"], "kind": shown["kind"], "actions": shown["actions"]}}
+        out.append(entry(Source.CHANGE, status, str(change["id"]), shown["title"], line, at, face, opens, **({"conversation": conversation} if conversation else {}), **more))
+    return out
+
+
 READERS: dict[Source, Callable[[World], list[dict[str, Any]]]] = {
     Source.ROUTINE: routine_entries,
     Source.RUN: run_entries,
     Source.DELEGATED: delegated_entries,
     Source.APP: app_entries,
     Source.NOTE: note_entries,
+    Source.CHANGE: change_entries,
 }
 
 

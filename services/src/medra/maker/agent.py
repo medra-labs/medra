@@ -34,7 +34,7 @@ from medra.harness.asking import PLANNING, SPEAKER, Planning
 from medra.harness.loop import run_turn
 from medra.harness.manifest import AgentManifest, Effect, Permission
 from medra.harness.runs import CURRENT, Child
-from medra.harness.skills import load_skills
+from medra.harness.skills import skills_of
 from medra.maker.pictures import Pictures
 from medra.maker.planner import design_text, load_planner, planner_message, run_planner
 from medra.maker.render import Renderer
@@ -148,7 +148,7 @@ async def run_job(
     pictures = pictures or Pictures(settings)
     renderer = renderer or Renderer(settings, folder)
     renderer.pictures = pictures
-    skills = load_skills(settings.skills_dir)
+    skills = skills_of(settings)
     skill = skills.get(settings.app_maker_skill)
     catalogue = " ".join(t.for_model() for t in book.templates.values())
     tools = maker_tools(ws, renderer, settings, ref.vision, skill, catalogue, pictures)

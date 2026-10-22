@@ -1,6 +1,6 @@
 import pytest
 
-from medra.settings import Morning, Settings
+from medra.settings import Adapting, Morning, Settings
 
 
 @pytest.fixture(autouse=True)
@@ -26,5 +26,9 @@ def agents_in_a_temporary_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(Morning.model_fields["on"], "default", False)
     monkeypatch.setattr(Morning.model_fields["dir"], "default", tmp_path / "morning")
     monkeypatch.setattr(Settings.model_fields["proactive_dir"], "default", tmp_path / "proactive")
+    # What the system changes of its own pieces, and the skills it writes, never land in the real data folder.
+    monkeypatch.setattr(Adapting.model_fields["dir"], "default", tmp_path / "adapting")
+    monkeypatch.setattr(Adapting.model_fields["skills_dir"], "default", tmp_path / "own-skills")
+    Adapting.model_rebuild(force=True)
     Morning.model_rebuild(force=True)
     Settings.model_rebuild(force=True)
