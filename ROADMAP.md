@@ -30,7 +30,9 @@ Provisional. Each step should leave something that works on its own. Decisions a
    - The builder's look catches text that a part's height or a box cuts, and text drawn over other text, before it delivers. Done.
    - Inside an app, the face opens Medra with the app in context: an ordinary conversation, kept in Conversaciones marked with the app and taken up again from it, that can log in the app and change it through `change_app`. Done; tried on Jose's apps (a weekly chart, a colour, the reminder). Talking to another agent from an app is later.
 6. **Waking agents.** An agent can be woken in several ways.
-   - In progress: crons and server events, with a log of every wake and its reason, and a "while you were away" block on the home.
+   - Done: crons and server events, with a log of every wake and its reason.
+   - Done: a "while you were away" block on the home that gathers routines, turns that wait or failed, delegated work, apps changed and notes kept, ordered by one rule (what needs a yes, what failed, what was done, what is worth knowing), with permissions answered in place; and work that waits for a yes is never lost or ended silently.
+   - Done: a morning summary at the person's time (after the quiet hours): the weather, the calendar when one is connected, the apps' goals and reminders, and what agents did or wait on, as today's day card and one notification, switched and moved from the block and from Notificaciones.
    - Done: agents and routines send notifications (`notify`), held by the grant, a mute per agent, quiet hours and a daily cap, each logged with its reason; the phone fetches them, and with a self-hosted ntfy gets them at once through UnifiedPush.
    - Done: one place for everything that notifies the person. "Notificaciones" in Medra settings lists app reminders, routines and agents, with when, why and a switch, and every notification carries "Silenciar esto".
    - Later: small specific models that wake an agent on a signal or keep watching (the watcher in `VISION.md`), first on the server, then on the phone for what should not leave it; signals from the phone (a notification, a place, charging) and from connectors.
