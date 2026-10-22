@@ -65,7 +65,8 @@ A generated screen is something to look at before it is something to read. Text 
 - The back arrow is at the top left, with no fill.
 - A new answer opens at its first line, with the person's message just above it. The thread ends where the answer ends: there is no empty room to scroll into below it, so a short answer sits where it falls.
 - A reply is text, a screen made for the request, or both. A screen sits between two stretches of text, and the text around it stays text.
-- What you tap inside a screen changes that screen where it is. A film, a place or a glove opens a full page, made when you tap it.
+- A tap either stays on the screen or asks the agent, and it says which before it is tapped. A tick, a slider or a pick that shows its details changes the screen where it is. A tap that asks becomes the person's next message, and the agent answers below it with new words and a new screen; the screen it came from is never rewritten.
+- What asks carries the send arrow of the bar: beside a button's or a chip's words, in a disc at the end of a row, at the corner of a picture. What opens carries a chevron. A picture card that can be picked carries an empty disc where its check will go. What does nothing has no press, no box and no mark.
 - A tap that answers back (an option, a button, a row, a chip) shows it was chosen: it takes the chosen tone and the others of its group step back, on the opening curve, at once with less motion. The choice is kept with the conversation, so it looks the same when it opens again.
 - No button asks whether to continue. The person answers by writing.
 - A message is written in the bar and sent, and it is simply there in the thread as a bubble: it does not fly up from the bar, as in elastic-ui's chat. A suggestion that is tapped becomes the message the same way. Then a line of status shows, the agent's text arrives a word at a time, and the pieces come into focus one after another.
