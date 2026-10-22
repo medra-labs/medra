@@ -11,7 +11,7 @@
 /* Same tokens as index.html: depth through tones, few boxes, five type sizes, three weights. */
 :root {
   --ground: #eceef1; --surface: #f5f6f8; --raised: #ffffff; --line: rgba(16,18,20,.09);
-  --fg: #101214; --fg2: #4a5058; --muted: #868d96;
+  --fg: #101214; --fg2: #4a5058; --muted: #666c75;
   --danger: #d6453d; --ok: #2f9e66; --remote: #6a8bd8; --logo: #7c5cf0;
   --font: "Geist", system-ui, sans-serif; --mono: "Geist Mono", ui-monospace, monospace;
   --ease: cubic-bezier(.32,.72,0,1);
@@ -20,12 +20,12 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --ground: #0b0c0e; --surface: #141619; --raised: #1c1f23; --line: rgba(255,255,255,.08);
-    --fg: #f2f3f5; --fg2: #a3a9b1; --muted: #6b727a; --remote: #8aa6ea; --fill: #e3e6ea; --fill-ink: #101214; --warn: #e2a24e; color-scheme: dark;
+    --fg: #f2f3f5; --fg2: #a3a9b1; --muted: #80878f; --remote: #8aa6ea; --fill: #e3e6ea; --fill-ink: #101214; --warn: #e2a24e; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --ground: #0b0c0e; --surface: #141619; --raised: #1c1f23; --line: rgba(255,255,255,.08);
-  --fg: #f2f3f5; --fg2: #a3a9b1; --muted: #6b727a; --remote: #8aa6ea; --fill: #e3e6ea; --fill-ink: #101214; --warn: #e2a24e; color-scheme: dark;
+  --fg: #f2f3f5; --fg2: #a3a9b1; --muted: #80878f; --remote: #8aa6ea; --fill: #e3e6ea; --fill-ink: #101214; --warn: #e2a24e; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 :root { --ta: color-mix(in srgb, #7aa7ff 24%, var(--raised)); --tb: color-mix(in srgb, #ff9fc6 26%, var(--raised)); --tc: color-mix(in srgb, #6fe0d0 26%, var(--raised)); --td: color-mix(in srgb, #b58cff 24%, var(--raised)); --te: color-mix(in srgb, #ffb27a 28%, var(--raised)); }

@@ -5,7 +5,7 @@
    the dark ones out-weighed a part's, and a builder changed its dark colours again and again to no effect. */
 :where(:root) {
   --ground: #eceef1; --surface: #f5f6f8; --raised: #ffffff; --line: rgba(16, 18, 20, 0.09);
-  --fg: #101214; --fg2: #4a5058; --muted: #868d96;
+  --fg: #101214; --fg2: #4a5058; --muted: #666c75;
   --fill: #2e343c; --fill-ink: #ffffff;
   --ok: #2f9e66; --warn: #c98a1b; --danger: #d6453d;
   /* The better-or-worse scale: coral, soft orange, gold, sage-emerald. Mix it in oklab. */
@@ -24,7 +24,7 @@
 }
 :where(:root[data-theme="dark"]) {
   --ground: #0b0c0e; --surface: #141619; --raised: #1c1f23; --line: rgba(255, 255, 255, 0.08);
-  --fg: #f2f3f5; --fg2: #a3a9b1; --muted: #6b727a;
+  --fg: #f2f3f5; --fg2: #a3a9b1; --muted: #80878f;
   --fill: #e3e6ea; --fill-ink: #101214; --warn: #e0a640; --data: #6db3e3;
   --agent: #9d86f5; --agent-tint: #d9cffb;
   color-scheme: dark;

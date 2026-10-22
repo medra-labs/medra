@@ -17,8 +17,8 @@ CSS variables, light and dark (`<html data-theme="light|dark">`):
 - Shape and motion: `--radius`, `--radius-s`, `--ease`, `--open` (500 ms), `--close` (300 ms).
 - Ready-made classes: `.m-meta`, `.m-figure`, `.m-tray`, `.m-chip` (with `aria-pressed`), `.m-button` and
   `.m-button.soft`.
-- `--muted` (and `.m-meta`, which uses it) is quieter than the look's 4.5:1 for small text, in light and dark: use it
-  for text of 20 px and up or for marks, and `--fg2` for small text that has to be read. A part may set any of these
+- `--muted` (and `.m-meta`, which uses it) is the quietest text tone. It reaches 4.5:1 on `--ground`, `--surface`
+  and `--raised` in light and dark, so it can carry small meta text; `--fg2` sits between it and `--fg`. A part may set any of these
   variables for itself in `:root` and `html[data-theme="dark"]`; its own always win.
 
 `data-motion="reduced"` on `<html>` stops animations and transitions. A part may override any of it.
