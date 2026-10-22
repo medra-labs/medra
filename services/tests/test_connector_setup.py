@@ -353,8 +353,16 @@ def test_a_bearer_token_from_a_registry_entry_connects(tmp_path, fake, caplog):
         assert row["setup"]["kind"] == "token" and row["setup"]["guide"]["id"] == "token"
         answer = client.post(f"/connectors/{name}/setup", json={"values": {"token": WRONG}}).json()
         assert answer["reason"] == "refused" and "401" in answer["error"]
+        # The refused token is kept and marked refused, so the card says so and offers to replace it.
+        token = {f["name"]: f for f in answer["setup"]["fields"]}["token"]
+        assert token["set"] is True and token["refused"] is True and token["value"] is None
+    # Still marked after a restart, until the person replaces it.
+    with TestClient(app_for(tmp_path)) as client:
+        row = wait_state(client, name, "needs_setup")
+        assert row["reason"] == "refused" and {f["name"]: f for f in row["setup"]["fields"]}["token"]["refused"] is True
         answer = client.post(f"/connectors/{name}/setup", json={"values": {"token": API_KEY}}).json()
         assert answer["state"] == "connected" and answer["signs_in"] is False
+        assert {f["name"]: f for f in answer["setup"]["fields"]}["token"]["refused"] is False
         assert API_KEY not in json.dumps(client.get("/connectors").json())
     assert API_KEY not in caplog.text
     assert_kept_only_encrypted(tmp_path, [API_KEY, WRONG])

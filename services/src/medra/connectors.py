@@ -547,6 +547,13 @@ class Connectors:
             return {}
         return dict(self.vault.record(name).get("values") or {})
 
+    def refused_fields(self, name: str) -> list[str]:
+        """The fields whose kept values the service last refused (a 401 or 403 to them). They stay kept, so the card says
+        they are set and refused, until the person types new ones."""
+        if cipher(self.settings) is None:
+            return []
+        return list(self.vault.record(name).get("refused") or [])
+
     def kinds(self, name: str) -> list[str]:
         """The ways [name] can be set up that a person wrote down: its own first, then the alternatives."""
         config = self.live[name].config
@@ -628,8 +635,13 @@ class Connectors:
             if given and setup.kind in (SetupKind.TOKEN, SetupKind.HEADERS):
                 # Then with the person's values, to see that the service takes them.
                 checked = await probe(url, {**own_headers, **given}, http)
+                # The values the service refused stay kept, marked, until the person gives new ones (refused_fields).
+                sent = sorted(f.name for f in setup.fields if f.header and self.values(name).get(f.name))
                 if checked.status in (401, 403):
+                    self.vault.update(name, refused=sent)
                     return Reason.REFUSED, f"the service answered {checked.status} to the values given"
+                if self.vault.record(name).get("refused"):
+                    self.vault.update(name, refused=[])
         if setup.kind is SetupKind.OWN_CLIENT and cipher(self.settings) is not None and self.vault.record(name).get("client_refused"):
             return Reason.UNKNOWN_CLIENT, "the service does not know this client ID, or the secret does not match it"
         return None
@@ -661,7 +673,9 @@ class Connectors:
                 record.pop(key, None)
             else:
                 record[key] = value
-        self.vault.update(name, values=record, client_refused=False)
+        # A value given anew is no longer the refused one; checking it again marks it if the service refuses it too.
+        refused = [] if forget else [f for f in self.refused_fields(name) if f not in kept]
+        self.vault.update(name, values=record, client_refused=False, refused=refused)
         if setup.kind is SetupKind.OWN_CLIENT and record.get(CLIENT_ID):
             if await self._client_known(self.live[name], record) is False:
                 self.vault.update(name, client_refused=True)
@@ -1295,6 +1309,7 @@ class Connectors:
         address a service sends the person back to. Never a secret's value."""
         setup = self.setup_of(name)
         values = self.values(name)
+        refused = set(self.refused_fields(name))
         config = self.live[name].config
         fields = []
         for spec in setup.fields:
@@ -1305,6 +1320,7 @@ class Connectors:
             else:
                 row["set"] = bool(given)
                 row["value"] = given if given and not spec.secret else None
+            row["refused"] = bool(given) and spec.name in refused
             fields.append(row)
         return {
             "kind": setup.kind.value,
