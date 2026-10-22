@@ -8,7 +8,7 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
-from medra.connector_registry import Registry, compact, fields_of, rank
+from medra.connector_registry import Registry, compact, fields_of, fold_key, order_catalog, program_entry, rank
 from medra.connectors import Connectors
 from medra.server import create_app
 from medra.settings import Settings
@@ -46,6 +46,18 @@ REGIONAL = {
 }
 
 
+PROGRAM = {
+    "server": {
+        "name": "io.github.pkg/files",
+        "title": "Local files",
+        "description": "Reads files on the machine",
+        "version": "2.1.0",
+        "packages": [{"registryType": "npm", "identifier": "@pkg/files-mcp", "version": "2.1.0", "transport": {"type": "stdio"}, "environmentVariables": [{"name": "FILES_ROOT"}]}],
+    },
+    "_meta": {OFFICIAL: {"status": "active", "isLatest": True, "updatedAt": "2026-10-01T00:00:00Z"}},
+}
+
+
 class Stand:
     """A registry with two pages, and what changed since, that records what it was asked."""
 
@@ -58,6 +70,7 @@ class Stand:
                     server("ai.example/old", "Old one", status="deprecated"),
                     server("ai.example/sse-only", "SSE only", remotes=[{"type": "sse", "url": "https://sse.example/sse"}]),
                     server("ai.example/no-remote", "Package only", remotes=[]),
+                    PROGRAM,
                     server("ai.autorfp/mcp", "AutoRFP", "Search RFP projects", remotes=[REGIONAL]),
                     server("com.notion/mcp", "Notion again", remotes=[{"type": "streamable-http", "url": "https://mcp.notion.com/mcp"}]),
                 ],
@@ -88,12 +101,12 @@ async def test_the_registry_is_read_whole_then_only_what_changed(tmp_path):
     registry = Registry(settings_for(tmp_path), httpx2.MockTransport(stand.handler))
     assert registry.stale()
     await registry.refresh()
-    assert sorted(registry.servers) == ["ai.autorfp/mcp", "com.apify/web", "com.notion/mcp", "io.github.acme/weather"]
+    assert sorted(registry.servers) == ["ai.autorfp/mcp", "com.apify/web", "com.notion/mcp", "io.github.acme/weather", "io.github.pkg/files"]
     assert registry.complete and not registry.stale()
     assert all(q.get("version") == "latest" for q in stand.asked)
     # Kept on disk: a restart does not read it again.
     again = Registry(settings_for(tmp_path), httpx2.MockTransport(stand.handler))
-    assert again.complete and len(again.servers) == 4
+    assert again.complete and len(again.servers) == 5
     # The next read asks only for what changed: a deleted one goes, a new one comes.
     await again.refresh()
     assert "updated_since" in stand.asked[-1]
@@ -190,3 +203,147 @@ async def test_until_the_first_read_is_complete_the_registrys_own_search_helps(t
     rows = await hub.search("live")
     assert "io.github.live/only" in [r["id"] for r in rows]
     assert json.dumps(rows)  # what the phone reads is plain JSON
+
+
+def row(name, title=None, updated=None, url=None, description="", packages=None):
+    return {
+        "name": name,
+        "title": title,
+        "description": description,
+        "updated": updated,
+        "remotes": [] if packages else [{"type": "streamable-http", "url": url or f"https://{name.replace('/', '.')}.example/mcp"}],
+        **({"packages": packages} if packages else {}),
+    }
+
+
+CURATED = Settings().connector_catalog
+
+
+@pytest.mark.parametrize(
+    ("case", "query", "rows", "expected"),
+    [
+        (
+            "curated first, then the registry by how recently each was updated",
+            "",
+            [row("a/old", "Old", "2025-01-01T00:00:00Z"), row("a/new", "New", "2026-09-01T00:00:00Z"), row("a/unknown", "Unknown")],
+            [e.id for e in CURATED] + ["a/new", "a/old", "a/unknown"],
+        ),
+        (
+            "a search finds GitHub's own entry on top, and the registry's GitHubs fold into the newest",
+            "git",
+            [
+                row("com.gateway/github", "GitHub", "2026-01-01T00:00:00Z"),
+                row("com.gateway/github-v2", "GitHub MCP Server v2", "2026-08-01T00:00:00Z"),
+                row("io.github.someone/github-mcp", None, "2026-03-01T00:00:00Z"),
+                row("x/gitlab", "GitLab", "2026-02-01T00:00:00Z"),
+            ],
+            ["github", "com.gateway/github-v2", "x/gitlab"],
+        ),
+        (
+            "a match in the title or name beats a newer one that matches only in its description",
+            "weather",
+            [row("a/forecast", "Forecast", "2026-10-01T00:00:00Z", description="weather for any city"), row("b/weather", "Weather", "2025-05-01T00:00:00Z")],
+            ["b/weather", "a/forecast"],
+        ),
+        (
+            "the same address under two names shows once, and a curated address is the curated entry",
+            "notes",
+            [
+                row("a/notes", "Notes", "2026-01-01T00:00:00Z", url="https://same.example/mcp"),
+                row("b/jotter", "Jotter notes", "2026-02-01T00:00:00Z", url="https://same.example/mcp"),
+                row("c/notion-notes", "Notion notes", "2026-03-01T00:00:00Z", url="https://mcp.notion.com/mcp"),
+            ],
+            ["notion", "b/jotter"],
+        ),
+        (
+            "a server that only runs as a program is not shown",
+            "files",
+            [row("p/files", "Files", "2026-10-01T00:00:00Z", packages=[{"registry": "npm", "identifier": "files"}]), row("r/files", "Files remote", "2026-01-01T00:00:00Z")],
+            ["google_drive", "r/files"],
+        ),
+    ],
+)
+def test_the_catalog_order_over_every_case(case, query, rows, expected):
+    ordered = order_catalog(query, CURATED, rows, 40)
+    assert [getattr(item, "id", None) or item["name"] for item in ordered] == expected, case
+
+
+def test_the_catalog_order_stops_at_the_limit():
+    rows = [row(f"a/s{i}", f"Service {chr(97 + i)}", f"2026-01-{i + 1:02d}T00:00:00Z") for i in range(9)]
+    ordered = order_catalog("", CURATED, rows, len(CURATED) + 2)
+    assert [getattr(i, "id", None) or i["name"] for i in ordered][-2:] == ["a/s8", "a/s7"]
+    assert len(order_catalog("", CURATED, rows, 3)) == 3
+
+
+@pytest.mark.parametrize(
+    ("title", "name", "same_as"),
+    [
+        ("GitHub", "a/github", ("GitHub MCP Server", "b/github-mcp")),
+        ("GitHub", "a/github", (None, "c/github-mcp-v2")),
+        ("Weather 1.2", "a/weather", ("weather", "z/weather")),
+        ("Notion", "a/notion", ("Notion-API", "b/notion")),
+    ],
+)
+def test_near_duplicate_names_fold_into_one_key(title, name, same_as):
+    assert fold_key(row(name, title)) == fold_key(row(same_as[1], same_as[0]))
+
+
+@pytest.mark.parametrize(("one", "other"), [(("GitHub", "a/github"), ("GitLab", "a/gitlab")), (("Google Drive", "a/drive"), ("Google Calendar", "a/cal"))])
+def test_different_services_keep_their_own_keys(one, other):
+    assert fold_key(row(one[1], one[0])) != fold_key(row(other[1], other[0]))
+
+
+def test_a_server_that_only_runs_as_a_program_is_listed_for_medra_toml_not_for_the_phone(tmp_path):
+    stand = Stand()
+    settings = settings_for(tmp_path, connector_key_env="MEDRA_TEST_NO_KEY")
+    app = create_app(settings=settings, provider_of=lambda s, n: None)
+    hub: Connectors = app.state.connectors
+    hub.directory.transport = httpx2.MockTransport(stand.handler)
+    with TestClient(app) as client:
+        import asyncio
+
+        asyncio.run(hub.directory.refresh())
+        assert "io.github.pkg/files" not in [r["id"] for r in client.get("/connectors/catalog", params={"q": "files"}).json()]
+        programs = client.get("/connectors/registry/programs", params={"q": "files"}).json()
+        assert [p["name"] for p in programs] == ["io.github.pkg/files"]
+        assert programs[0]["medra_toml"] == {"transport": "stdio", "command": "npx", "args": ["-y", "@pkg/files-mcp@2.1.0"], "env": {"FILES_ROOT": "${FILES_ROOT}"}}
+        assert client.post("/connectors", json={"registry": "io.github.pkg/files"}).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("package", "command", "args"),
+    [
+        ({"registry": "npm", "identifier": "@a/b", "version": "1.0.0"}, "npx", ["-y", "@a/b@1.0.0"]),
+        ({"registry": "pypi", "identifier": "b-mcp", "version": "0.3"}, "uvx", ["b-mcp==0.3"]),
+        ({"registry": "oci", "identifier": "ghcr.io/a/b", "version": "2"}, "docker", ["run", "-i", "--rm", "ghcr.io/a/b:2"]),
+        ({"registry": "nuget", "identifier": "B"}, None, None),
+    ],
+)
+def test_each_kind_of_package_is_written_as_medra_toml_would_run_it(package, command, args):
+    entry = program_entry({"packages": [{"transport": "stdio", "env": [], **package}]})
+    assert (entry and entry["command"], entry and entry["args"]) == (command, args)
+
+
+def test_a_registry_copy_kept_in_an_older_form_is_read_again(tmp_path):
+    settings = settings_for(tmp_path)
+    settings.connectors_dir.mkdir(parents=True)
+    (settings.connectors_dir / "registry.json").write_text(json.dumps({"source": SOURCE, "complete": True, "servers": [row("a/b")]}))
+    assert Registry(settings).servers == {}
+
+
+@pytest.mark.parametrize(("entry_id", "first", "other"), [("home_assistant", "token", "sign_in"), ("github", "token", "own_client")])
+def test_home_assistant_and_github_start_with_a_token(entry_id, first, other, tmp_path):
+    hub = Connectors(Settings(connectors_dir=tmp_path / "connectors", connector_registry_url=""), {})
+    entry = next(e for e in hub.settings.connector_catalog if e.id == entry_id)
+    shown = hub.catalog_row(entry)
+    assert (shown["setup"], shown["alternatives"]) == (first, [other])
+    assert [f["name"] for f in shown["fields"]] == ["token"]
+    assert shown["guide"]["id"] == f"{entry_id}.token"
+
+
+def test_githubs_token_guide_names_its_scopes_and_links_to_the_tokens_page(tmp_path):
+    hub = Connectors(Settings(connectors_dir=tmp_path / "connectors", connector_registry_url=""), {})
+    guide = hub.catalog_row(next(e for e in hub.settings.connector_catalog if e.id == "github"))["guide"]
+    assert any((s["link"] or "").startswith("https://github.com/settings/tokens") for s in guide["steps"])
+    words = " ".join(s["text"]["en"] for s in guide["steps"])
+    assert "repo" in words and "read:org" in words

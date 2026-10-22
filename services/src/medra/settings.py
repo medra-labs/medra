@@ -1063,6 +1063,10 @@ class Settings(Strict):
     connector_registry_max_servers: int = Field(default=60000, ge=0, description="The most servers kept from the registry.")
     connector_registry_timeout_seconds: float = Field(default=30.0, gt=0, description="How long one request to the registry may take.")
     connector_registry_transports: list[str] = Field(default_factory=lambda: ["streamable-http"], description="The kinds of remote a registry server must offer to be listed. Medra speaks Streamable HTTP.")
+    connector_registry_programs: bool = Field(
+        default=True,
+        description="Also keep the registry's servers that only run as a program (an npm, PyPI or container package). The phone never shows them; GET /connectors/registry/programs lists them, written as a medra.toml entry.",
+    )
     connector_catalog_results: int = Field(default=40, ge=1, description="The most results one search of the catalog returns.")
     connector_value_max_chars: int = Field(default=4096, ge=1, description="The longest value the phone may give a connector (a key, a token, a client secret).")
     connector_setup_wait_seconds: float = Field(default=20.0, gt=0, description="How long setting a connector up waits for it to connect before answering with its state.")

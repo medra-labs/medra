@@ -69,7 +69,7 @@ from medra.connector_auth import (
     own_client,
     revoke,
 )
-from medra.connector_registry import Registry, fields_of, folded, rank, shown_title
+from medra.connector_registry import Registry, fields_of, order_catalog, shown_title
 from medra.connector_setup import (
     CLIENT_ID,
     CLIENT_SECRET,
@@ -448,30 +448,16 @@ class Connectors:
 
     async def search(self, query: str = "", limit: int | None = None) -> list[dict[str, Any]]:
         """The catalog's search: the curated services that match first, then the MCP registry's, best first, up to
-        [limit] (connector_catalog_results). A registry server at the address of a curated one is left out."""
+        [limit] (connector_catalog_results), in the order order_catalog gives."""
         limit = limit or self.settings.connector_catalog_results
-        curated = []
-        for index, entry in enumerate(self.settings.connector_catalog):
-            score = rank(query, entry.title, entry.id, " ".join([*entry.keywords, *entry.about.values()]))
-            if score is not None:
-                curated.append((score if query.strip() else 0, index, entry))
-        curated.sort(key=lambda c: (c[0], c[1]))
-        rows = [self.catalog_row(entry) for _, _, entry in curated][:limit]
-        room = limit - len(rows)
-        if room <= 0 or not self.directory.source:
-            return rows
-        found = self.directory.search(query, room)
-        if query.strip() and not self.directory.complete:
-            names = {r["name"] for r in found}
-            found += [r for r in await self.directory.search_live(query, room) if r["name"] not in names]
-        taken = {e.url for e in self.settings.connector_catalog if e.url}
-        for row in found:
-            if len(rows) >= limit:
-                break
-            if row["remotes"][0]["url"] in taken:
-                continue
-            rows.append(self.registry_row(row))
-        return rows
+        found: list[dict[str, Any]] = []
+        if self.directory.source:
+            found = list(self.directory.servers.values())
+            if query.strip() and not self.directory.complete:
+                names = set(self.directory.servers)
+                found += [r for r in await self.directory.search_live(query, limit) if r["name"] not in names]
+        ordered = order_catalog(query, self.settings.connector_catalog, found, limit)
+        return [self.catalog_row(item) if isinstance(item, CatalogEntry) else self.registry_row(item) for item in ordered]
 
     def guide_view(self, guide: str | None) -> dict[str, Any] | None:
         """A guide as the phone shows it, with this server's own addresses put in: {callback_url} in its words, and the

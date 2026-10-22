@@ -168,21 +168,24 @@ def guides() -> dict[str, ConnectorGuide]:
         "github.token": guide(
             "GitHub: a personal access token",
             "GitHub: un token de acceso personal",
-            "GitHub's MCP server takes a fine-grained personal access token. You choose which repositories it reaches and what it may do.",
-            "El servidor MCP de GitHub acepta un token de acceso personal de grano fino. Tú eliges a qué repositorios llega y qué puede hacer.",
+            "GitHub's MCP server takes a personal access token. Its scopes say what your agents may reach.",
+            "El servidor MCP de GitHub acepta un token de acceso personal. Sus permisos (scopes) dicen a qué llegan tus agentes.",
             [
                 step(
-                    "Open the page to make a fine-grained token.",
-                    "Abre la página para crear un token de grano fino.",
-                    "https://github.com/settings/personal-access-tokens/new",
+                    "Open GitHub's page for tokens. The link starts a classic token with the scopes below already ticked.",
+                    "Abre la página de tokens de GitHub. El enlace empieza un token clásico con los permisos de abajo ya marcados.",
+                    "https://github.com/settings/tokens/new?scopes=repo,read:org&description=Medra",
                     "New token",
                     "Nuevo token",
                 ),
                 step(
-                    "Give it a name and an expiry, pick the repositories, and the permissions Medra may use. Read-only for Contents, Issues and Pull requests is enough to read.",
-                    "Ponle un nombre y una caducidad, elige los repositorios y los permisos que Medra puede usar. Solo lectura en Contents, Issues y Pull requests basta para leer.",
+                    "Keep the scopes repo (your repositories, issues and pull requests, private ones too) and read:org (your organizations). Add others only for what you want Medra to do. Pick an expiry.",
+                    "Deja los permisos repo (tus repositorios, issues y pull requests, también los privados) y read:org (tus organizaciones). Añade otros solo para lo que quieras que haga Medra. Elige una caducidad.",
                 ),
-                step("Generate it, copy it, paste it below and tap Save and check.", "Genéralo, cópialo, pégalo abajo y toca Guardar y comprobar."),
+                step(
+                    "Generate it, copy it, paste it below and tap Save and check. A fine-grained token works too, from the same page.",
+                    "Genéralo, cópialo, pégalo abajo y toca Guardar y comprobar. Un token de grano fino también sirve, desde la misma página.",
+                ),
             ],
             docs="https://github.com/github/github-mcp-server",
         ),

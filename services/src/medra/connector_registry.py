@@ -3,15 +3,21 @@ kept on this server and searched here, under the entries of connector_catalog, w
 
 The registry is read whole once, a page at a time, and then only for what changed since the last time (`updated_since`),
 every connector_registry_refresh_hours; what was read is kept in `connectors_dir/registry.json`, so a restart does not
-read it again and a first read that stops halfway goes on from where it was. Only servers that offer a remote Medra can
-speak (connector_registry_transports) and that are not deprecated or deleted are kept, each reduced to what the catalog
-shows and what adding it needs: its name, title, description, links, and its remotes with the headers and the parts of
-the address a person fills in. Until the first read is complete, a search also asks the registry's own search.
+read it again and a first read that stops halfway goes on from where it was. Servers that are not deprecated or deleted
+are kept, each reduced to what the catalog shows and what adding it needs: its name, title, description, links, when it
+was last updated, its remotes Medra can speak (connector_registry_transports) with the headers and the parts of the
+address a person fills in, and its packages. Only the ones with a remote reach the phone's catalog; the ones that only run
+as a program (connector_registry_programs) are listed for a medra.toml (`programs`), since only medra.toml may run a
+program on the server. Until the first read is complete, a search also asks the registry's own search.
+
+`order_catalog` is the one rule for the order the catalog shows: curated entries first, then the registry's servers by
+how recently they were updated, near-duplicates folded into the newest.
 """
 
 import asyncio
 import json
 import logging
+import re
 import time
 import unicodedata
 from datetime import UTC, datetime
@@ -28,6 +34,8 @@ log = logging.getLogger("medra")
 
 OFFICIAL = "io.modelcontextprotocol.registry/official"
 GONE = {"deprecated", "deleted"}
+# The form of registry.json: a copy kept in another one is read again whole.
+FORMAT = 2
 
 
 def folded(text: str | None) -> str:
@@ -62,23 +70,135 @@ def rank(query: str, title: str, name: str = "", words: str = "") -> int | None:
     return total
 
 
-def compact(server: dict[str, Any], transports: list[str]) -> dict[str, Any] | None:
-    """One server of the registry reduced to what the catalog needs, or None when Medra cannot reach any of its remotes."""
+def _package(package: Any) -> dict[str, Any] | None:
+    """A package of server.json reduced to what a medra.toml entry needs: where it is published, its name and version,
+    how it speaks, and the names of the variables it reads."""
+    if not isinstance(package, dict) or not package.get("identifier"):
+        return None
+    transport = package.get("transport") or {}
+    variables = [str(v.get("name")) for v in package.get("environmentVariables") or [] if isinstance(v, dict) and v.get("name")]
+    return {
+        "registry": package.get("registryType") or None,
+        "identifier": str(package["identifier"]),
+        "version": package.get("version") or None,
+        "transport": transport.get("type") if isinstance(transport, dict) else None,
+        "env": variables[:20],
+    }
+
+
+def compact(server: dict[str, Any], transports: list[str], updated: str | None = None, programs: bool = False) -> dict[str, Any] | None:
+    """One server of the registry reduced to what the catalog needs, or None when Medra can neither reach one of its
+    remotes nor, with [programs], list a package of it for medra.toml. [updated] is when the registry last changed it."""
+    if not server.get("name"):
+        return None
     remotes = [r for r in server.get("remotes") or [] if r.get("type") in transports and r.get("url")]
-    if not remotes or not server.get("name"):
+    packages = [p for p in (_package(p) for p in server.get("packages") or []) if p] if programs else []
+    if not remotes and not packages:
         return None
     repository = server.get("repository") or {}
     icons = [i.get("src") for i in server.get("icons") or [] if isinstance(i, dict) and str(i.get("src", "")).startswith("https://")]
-    return {
+    row = {
         "name": server["name"],
         "title": server.get("title") or None,
         "description": (server.get("description") or "")[:300],
         "version": server.get("version"),
+        "updated": updated or None,
         "website": server.get("websiteUrl") or None,
         "repository": repository.get("url") or None,
         "icon": icons[0] if icons else None,
         "remotes": [{k: r[k] for k in ("type", "url", "headers", "variables") if r.get(k)} for r in remotes],
     }
+    if packages:
+        row["packages"] = packages[:3]
+    return row
+
+
+def updated_of(entry: dict[str, Any]) -> str | None:
+    """When the registry last changed a server: its official updatedAt, else when it was published."""
+    meta = (entry.get("_meta") or {}).get(OFFICIAL) or {}
+    return meta.get("updatedAt") or meta.get("publishedAt") or None
+
+
+# Words that tell one service from another in nothing: "GitHub MCP Server v2" is GitHub.
+NOISE = {"mcp", "server", "servers", "remote", "official", "the", "for", "api"}
+VERSION = re.compile(r"^v?\d+(\.\d+)*$")
+
+
+def fold_key(row: dict[str, Any]) -> str:
+    """What a server is called without the words that tell nothing apart (MCP, server, versions, punctuation), so the
+    same service published under several names or versions has one key."""
+    words = re.split(r"[^a-z0-9]+", folded(shown_title(row)))
+    kept = [w for w in words if w and w not in NOISE and not VERSION.match(w)]
+    return " ".join(kept) if kept else folded(row["name"])
+
+
+def _newest_first(updated: str) -> tuple[int, str]:
+    """A sort key that puts the latest ISO time first and an unknown one last."""
+    if not updated:
+        return (1, "")
+    return (0, "".join(chr(0x10FFFF - ord(c)) for c in updated))
+
+
+def order_catalog(query: str, curated: list[Any], rows: list[dict[str, Any]], limit: int) -> list[Any]:
+    """The order the catalog shows, the one rule for it. The curated entries that match [query] come first, the better
+    match first, then in their own order. Then the registry's servers the phone can add (with a remote): those whose title
+    or name has every word of the query before those that match only in their description, and in each the most recently
+    updated first. Near-duplicates fold into their newest: servers with the same `fold_key`, or at the same address. A
+    server at the address of a curated entry is that entry and is left out. Up to [limit] in all.
+
+    [curated] are CatalogEntry (title, id, keywords, about, url); [rows] are the registry's servers as `compact` keeps them."""
+    picked = []
+    for index, entry in enumerate(curated):
+        score = rank(query, entry.title, entry.id, " ".join([*entry.keywords, *entry.about.values()]))
+        if score is not None:
+            picked.append((score if query.strip() else 0, index, entry))
+    picked.sort(key=lambda c: (c[0], c[1]))
+    shown: list[Any] = [entry for _, _, entry in picked][:limit]
+    if len(shown) >= limit:
+        return shown
+    matched = []
+    for row in rows:
+        if not row.get("remotes"):
+            continue  # it only runs as a program: the phone cannot add it
+        if rank(query, shown_title(row), row["name"], row.get("description", "")) is None:
+            continue
+        tier = 0 if rank(query, shown_title(row), row["name"]) is not None else 1
+        matched.append((tier, row.get("updated") or "", row))
+    # Newest first, so the one kept of each group is its newest.
+    matched.sort(key=lambda m: (_newest_first(m[1]), m[2]["name"]))
+    urls = {e.url for e in curated if getattr(e, "url", None)}
+    keys: set[str] = set()
+    kept = []
+    for tier, updated, row in matched:
+        url, key = row["remotes"][0]["url"], fold_key(row)
+        if url in urls or key in keys:
+            continue
+        urls.add(url)
+        keys.add(key)
+        kept.append((tier, updated, row))
+    kept.sort(key=lambda k: (k[0], _newest_first(k[1]), k[2]["name"]))
+    return shown + [row for _, _, row in kept[: limit - len(shown)]]
+
+
+def program_entry(row: dict[str, Any]) -> dict[str, Any] | None:
+    """How a server that only runs as a program would be written in medra.toml's `connectors`, from its first package
+    Medra knows how to start (npm with npx, PyPI with uvx, a container with docker), or None. Variables it reads are
+    written as `${NAME}`, to keep in `.env`."""
+    for package in row.get("packages") or []:
+        ident, version = package["identifier"], package.get("version")
+        if package.get("transport") not in (None, "stdio"):
+            continue
+        kind = package.get("registry")
+        if kind == "npm":
+            command, args = "npx", ["-y", f"{ident}@{version}" if version else ident]
+        elif kind == "pypi":
+            command, args = "uvx", [f"{ident}=={version}" if version else ident]
+        elif kind == "oci":
+            command, args = "docker", ["run", "-i", "--rm", f"{ident}:{version}" if version and ":" not in ident else ident]
+        else:
+            continue
+        return {"transport": "stdio", "command": command, "args": args, "env": {name: "${" + name + "}" for name in package.get("env") or []}}
+    return None
 
 
 def shown_title(row: dict[str, Any]) -> str:
@@ -163,8 +283,8 @@ class Registry:
             data = json.loads(self.file.read_text())
         except (FileNotFoundError, ValueError):
             return
-        if not isinstance(data, dict) or data.get("source") != self.source:
-            return  # read from another registry: start again
+        if not isinstance(data, dict) or data.get("source") != self.source or data.get("format") != FORMAT:
+            return  # read from another registry, or kept in an older form: start again
         self.servers = {row["name"]: row for row in data.get("servers", []) if isinstance(row, dict) and row.get("name")}
         self.fetched_at = data.get("fetched_at")
         self.complete = bool(data.get("complete"))
@@ -173,7 +293,7 @@ class Registry:
     def _save(self) -> None:
         self.settings.connectors_dir.mkdir(parents=True, exist_ok=True)
         tmp = self.file.with_suffix(".tmp")
-        data = {"source": self.source, "fetched_at": self.fetched_at, "complete": self.complete, "cursor": self.cursor, "servers": list(self.servers.values())}
+        data = {"format": FORMAT, "source": self.source, "fetched_at": self.fetched_at, "complete": self.complete, "cursor": self.cursor, "servers": list(self.servers.values())}
         tmp.write_text(json.dumps(data, ensure_ascii=False))
         tmp.replace(self.file)
 
@@ -190,7 +310,7 @@ class Registry:
             if meta.get("status") in GONE:
                 self.servers.pop(name, None)
             return
-        row = compact(server, self.settings.connector_registry_transports)
+        row = compact(server, self.settings.connector_registry_transports, updated_of(entry), self.settings.connector_registry_programs)
         if row is None:
             self.servers.pop(name, None)
         elif name in self.servers or len(self.servers) < self.settings.connector_registry_max_servers:
@@ -264,14 +384,21 @@ class Registry:
             self._task = None
 
     def search(self, query: str, limit: int) -> list[dict[str, Any]]:
-        """The kept servers that match [query], best first."""
+        """The kept servers the phone can add (with a remote) that match [query], in the catalog's order."""
+        return order_catalog(query, [], list(self.servers.values()), limit)
+
+    def programs(self, query: str, limit: int) -> list[dict[str, Any]]:
+        """The kept servers that only run as a program and match [query], the better match and then the newer first, each
+        with how it would be written in medra.toml. The phone never gets these; a person reads them to add one there."""
         scored = []
         for row in self.servers.values():
+            if row.get("remotes") or not row.get("packages"):
+                continue
             score = rank(query, shown_title(row), row["name"], row.get("description", ""))
             if score is not None:
-                scored.append((score, folded(shown_title(row)), row))
-        scored.sort(key=lambda s: (s[0], s[1]))
-        return [row for _, _, row in scored[:limit]]
+                scored.append((score, _newest_first(row.get("updated") or ""), row["name"], row))
+        scored.sort(key=lambda s: s[:3])
+        return [{**row, "medra_toml": program_entry(row)} for *_, row in scored[:limit]]
 
     async def search_live(self, query: str, limit: int) -> list[dict[str, Any]]:
         """The registry's own search (by name), for while the first read is not complete. Nothing when it fails."""
@@ -290,7 +417,7 @@ class Registry:
             meta = (entry.get("_meta") or {}).get(OFFICIAL) or {}
             if meta.get("status") in GONE:
                 continue
-            row = compact(entry.get("server") or {}, self.settings.connector_registry_transports)
+            row = compact(entry.get("server") or {}, self.settings.connector_registry_transports, updated_of(entry))
             if row is not None:
                 rows.append(row)
         return rows
@@ -309,4 +436,4 @@ class Registry:
                 entry = response.json()
         except Exception:
             return None
-        return compact(entry.get("server") or entry, self.settings.connector_registry_transports)
+        return compact(entry.get("server") or entry, self.settings.connector_registry_transports, updated_of(entry))

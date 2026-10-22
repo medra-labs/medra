@@ -90,6 +90,14 @@ def add_connector_routes(app: FastAPI, connectors: Connectors, book: AgentBook, 
             raise HTTPException(422, "limit must be at least 1")
         return await connectors.search(q[:200], min(limit or settings.connector_catalog_results, settings.connector_catalog_results))
 
+    @app.get("/connectors/registry/programs", dependencies=[Depends(authorize)])
+    async def programs(q: str = "", limit: int | None = None) -> list[dict[str, Any]]:
+        """The registry's servers that only run as a program, which the phone's catalog leaves out because only medra.toml
+        may run one. Each comes with how it would be written there (`medra_toml`), to read and copy by hand."""
+        if limit is not None and limit < 1:
+            raise HTTPException(422, "limit must be at least 1")
+        return connectors.directory.programs(q[:200], min(limit or settings.connector_catalog_results, settings.connector_catalog_results))
+
     @app.post("/connectors", dependencies=[Depends(authorize)])
     async def add_connector(request: ConnectorAdd) -> dict[str, Any]:
         """Adds a connector from the catalog, or a remote one by its address. Only the catalog can add one that runs a
@@ -115,6 +123,8 @@ def add_connector_routes(app: FastAPI, connectors: Connectors, book: AgentBook, 
             row = await connectors.directory.find(request.registry)
             if row is None:
                 raise HTTPException(404, "there is no such server in the registry")
+            if not row.get("remotes"):
+                raise HTTPException(422, "this server only runs as a program on the server: add it in medra.toml")
             remote = row["remotes"][0]
             title = shown_title(row)[:60]
             config = Connector(name=connectors.free_name(title), title=title, transport="http", url=remote["url"], fields=fields_of(remote), registry=row["name"])
