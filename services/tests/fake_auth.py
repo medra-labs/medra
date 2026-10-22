@@ -18,14 +18,14 @@ from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Re
 
 
 class FakeAuth:
-    def __init__(self, base: str, cimd: bool = False, ttl: float = 3600.0, bad_iss: bool = False, cimd_fails: str | None = None):
-        self.base, self.cimd, self.ttl, self.bad_iss = base, cimd, ttl, bad_iss
+    def __init__(self, base: str, cimd: bool = False, ttl: float = 3600.0, bad_iss: bool = False, cimd_fails: str | None = None, dcr: bool = True):
+        self.base, self.cimd, self.ttl, self.bad_iss, self.dcr = base, cimd, ttl, bad_iss, dcr
         # How a service that says it takes a Client ID Metadata Document fails with one it cannot fetch: `page` shows its
         # own error page and never redirects, `refuse` sends the browser back with invalid_client, and `token` rejects the
         # client at the token exchange.
         self.cimd_fails = cimd_fails
         # A client the person made at the service themselves, as with Google or GitHub.
-        self.clients: dict[str, dict] = {"own-client": {"redirect_uris": []}}
+        self.clients: dict[str, dict] = {"own-client": {"redirect_uris": [], "secret": "own-secret"}}
         self.codes: dict[str, dict] = {}
         self.access: dict[str, dict] = {}
         self.refresh: dict[str, dict] = {}
@@ -42,7 +42,7 @@ class FakeAuth:
     # The authorization server's side.
 
     def metadata(self) -> dict:
-        return {
+        data = {
             "issuer": self.base,
             "authorization_endpoint": f"{self.base}/authorize",
             "token_endpoint": f"{self.base}/token",
@@ -56,6 +56,9 @@ class FakeAuth:
             "client_id_metadata_document_supported": self.cimd,
             "authorization_response_iss_parameter_supported": True,
         }
+        if not self.dcr:
+            data.pop("registration_endpoint")
+        return data
 
     def _issue(self, client: str) -> dict:
         access, refresh = "at-" + secrets.token_urlsafe(16), "rt-" + secrets.token_urlsafe(16)
@@ -70,6 +73,8 @@ class FakeAuth:
 
         @server.custom_route("/register", methods=["POST"])
         async def register(request: Request) -> Response:
+            if not self.dcr:
+                return JSONResponse({"error": "not_found"}, status_code=404)
             body = await request.json()
             client = "dcr-" + secrets.token_hex(4)
             self.clients[client] = {"redirect_uris": body.get("redirect_uris", [])}
@@ -101,6 +106,11 @@ class FakeAuth:
         @server.custom_route("/token", methods=["POST"])
         async def token(request: Request) -> Response:
             form = await request.form()
+            client = str(form.get("client_id", ""))
+            known = self.clients.get(client)
+            # A client this server does not know, or the person's own client with a wrong secret, is refused as RFC 6749 says.
+            if client and not client.startswith("https://") and (known is None or (known.get("secret") and form.get("client_secret") and form.get("client_secret") != known["secret"])):
+                return JSONResponse({"error": "invalid_client", "error_description": "The OAuth client was not found."}, status_code=401)
             if form.get("grant_type") == "authorization_code":
                 held = self.codes.pop(str(form.get("code")), None)
                 verifier = str(form.get("code_verifier", ""))

@@ -9,8 +9,11 @@ import dev.medra.app.data.Connector
 import dev.medra.app.data.ConnectorAnswer
 import dev.medra.app.data.ConnectorsClient
 import dev.medra.app.data.SignInAnswer
+import dev.medra.app.settings.PickerSettings
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -26,9 +29,21 @@ interface ConnectorsApi {
 
   suspend fun agents(): List<Agent>?
 
-  suspend fun catalog(): List<CatalogEntry>? = emptyList()
+  /** The catalog's entries that match [query], best first: the server's own, then the MCP registry's. */
+  suspend fun catalog(query: String = ""): List<CatalogEntry>? = emptyList()
 
-  suspend fun add(catalog: String? = null, url: String? = null, title: String? = null, command: String? = null): ConnectorAnswer = ConnectorAnswer.Refused(null)
+  suspend fun add(
+    catalog: String? = null,
+    url: String? = null,
+    title: String? = null,
+    command: String? = null,
+    registry: String? = null,
+    values: Map<String, String> = emptyMap(),
+    setup: String? = null,
+  ): ConnectorAnswer = ConnectorAnswer.Refused(null)
+
+  /** Gives [name] the values that set it up; the answer is the connector as it is after the server tried them. */
+  suspend fun setup(name: String, values: Map<String, String?>, setup: String? = null): ConnectorAnswer = ConnectorAnswer.Refused(null)
 
   suspend fun remove(name: String): Boolean = false
 
@@ -45,8 +60,10 @@ interface ConnectorsApi {
         override suspend fun change(name: String, enabled: Boolean?, agents: List<String>?) = client.change(name, enabled, agents)
         override suspend fun reconnect(name: String) = client.reconnect(name)
         override suspend fun agents() = agents.list()
-        override suspend fun catalog() = client.catalog()
-        override suspend fun add(catalog: String?, url: String?, title: String?, command: String?) = client.add(catalog, url, title, command)
+        override suspend fun catalog(query: String) = client.catalog(query)
+        override suspend fun add(catalog: String?, url: String?, title: String?, command: String?, registry: String?, values: Map<String, String>, setup: String?) =
+          client.add(catalog, url, title, command, registry, values, setup)
+        override suspend fun setup(name: String, values: Map<String, String?>, setup: String?) = client.setup(name, values, setup)
         override suspend fun remove(name: String) = client.remove(name)
         override suspend fun choose(name: String, tool: String, choice: String?) = client.choose(name, tool, choice)
         override suspend fun signIn(name: String) = client.signIn(name)
@@ -65,31 +82,46 @@ data class ConnectionsState(
   val open: String? = null,
   /** The last change did not reach the server, or it did not take it. */
   val failed: Boolean = false,
-  /** The services that can be added, from the server's catalog. */
+  /** The services that can be added that match [catalogQuery], from the server's catalog and the MCP registry. */
   val catalog: List<CatalogEntry> = emptyList(),
-  /** Whether the panel to add one is open, and which of its entries is open in it ("url" for one by its address). */
+  val catalogQuery: String = "",
+  val catalogLoading: Boolean = false,
+  /** Whether the list of services is open to pick from. */
+  val pickerOpen: Boolean = false,
+  /** Whether the panel to add one is open, and which entry is picked in it ("url" for one by its address). */
   val adding: Boolean = false,
   val addOpen: String? = null,
+  /** The entry picked, kept even when a later search no longer lists it. */
+  val picked: CatalogEntry? = null,
   /** Why the last add or sign-in was not taken, as the server said it. */
   val addError: String? = null,
   val signInError: Pair<String, String?>? = null,
+  /** Why the last setup of a connector was not taken, by connector. */
+  val setupError: Pair<String, String?>? = null,
   /** The connector whose sign-in is out in the browser, so the screen reads it again until it connects. */
   val signingIn: String? = null,
 )
 
 /**
  * The person's connectors: on or off, which of their agents may use each, each tool's Siempre, Preguntar or Nunca,
- * signing in, and adding one from the catalog or by its address. Every change shows what the server answered, never what
- * was asked for, so the screen says what the server holds. With [agentId] the connectors given to that agent come first,
- * as the screen opened from its card; with [addEntry] the panel to add opens at that entry (a card in a conversation).
+ * setting them up, signing in, and adding one from the catalog (searched on the server, which adds the MCP registry) or by
+ * its address. Every change shows what the server answered, never what was asked for, so the screen says what the server
+ * holds. With [agentId] the connectors given to that agent come first, as the screen opened from its card; with
+ * [addEntry] the panel to add opens at that entry (a card in a conversation).
  */
-class ConnectionsViewModel(private val agentId: String? = null, private val api: ConnectorsApi = ConnectorsApi.of(), addEntry: String? = null) : ViewModel() {
+class ConnectionsViewModel(
+  private val agentId: String? = null,
+  private val api: ConnectorsApi = ConnectorsApi.of(),
+  addEntry: String? = null,
+  private val pickerSettings: PickerSettings = PickerSettings(),
+) : ViewModel() {
   private val _state = MutableStateFlow(ConnectionsState(adding = addEntry != null, addOpen = addEntry))
   val state: StateFlow<ConnectionsState> = _state
+  private var searching: Job? = null
 
   init {
     viewModelScope.launch { api.agents()?.let { all -> _state.update { it.copy(agents = all.filter { a -> a.hired }) } } }
-    viewModelScope.launch { api.catalog()?.let { all -> _state.update { it.copy(catalog = all) } } }
+    viewModelScope.launch { api.catalog()?.let { all -> _state.update { s -> s.copy(catalog = all, picked = s.picked ?: all.firstOrNull { it.id == s.addOpen }) } } }
     load()
   }
 
@@ -141,29 +173,79 @@ class ConnectionsViewModel(private val agentId: String? = null, private val api:
     return answer
   }
 
-  fun setAdding(on: Boolean) = _state.update { it.copy(adding = on, addOpen = if (on) it.addOpen else null, addError = null) }
+  /** Opens or closes the panel to add one. Closed, its search starts again from the whole catalog the next time. */
+  fun setAdding(on: Boolean) {
+    _state.update { it.copy(adding = on, addOpen = if (on) it.addOpen else null, picked = if (on) it.picked else null, pickerOpen = false, addError = null) }
+    if (!on && _state.value.catalogQuery.isNotEmpty()) search("")
+  }
 
-  fun openAdd(entry: String?) = _state.update { it.copy(addOpen = if (it.addOpen == entry) null else entry, addError = null) }
+  /** Searches the catalog as the person types, a moment after the last key, and keeps only the newest answer. */
+  fun search(query: String) {
+    _state.update { it.copy(catalogQuery = query, catalogLoading = true) }
+    searching?.cancel()
+    searching =
+      viewModelScope.launch {
+        delay(pickerSettings.searchDelayMillis)
+        val found = api.catalog(query)
+        _state.update { s -> if (s.catalogQuery != query) s else s.copy(catalog = found ?: s.catalog, catalogLoading = false) }
+      }
+  }
 
-  /** Adds one from the catalog or by its address. Added, its card opens at the top of the list as the server holds it. */
-  fun add(catalog: String? = null, url: String? = null, title: String? = null, command: String? = null): Deferred<Boolean> =
+  fun setPickerOpen(open: Boolean) = _state.update { it.copy(pickerOpen = open) }
+
+  /** Picks an entry of the catalog, or "url" for one by its address: the list folds and its details open below it. */
+  fun pick(key: String?) =
+    _state.update { s -> s.copy(addOpen = key, picked = s.catalog.firstOrNull { it.id == key } ?: s.picked?.takeIf { it.id == key }, pickerOpen = false, addError = null) }
+
+  fun openAdd(entry: String?) = pick(if (_state.value.addOpen == entry) null else entry)
+
+  /**
+   * Adds one from the catalog, the MCP [registry] or by its address, with the [values] that set it up. Added, its card
+   * opens at the top of the list as the server holds it, which may still need something, with why.
+   */
+  fun add(
+    catalog: String? = null,
+    url: String? = null,
+    title: String? = null,
+    command: String? = null,
+    registry: String? = null,
+    values: Map<String, String> = emptyMap(),
+    setup: String? = null,
+  ): Deferred<Boolean> =
     viewModelScope.async {
-      when (val answer = api.add(catalog, url, title, command)) {
+      when (val answer = api.add(catalog, url, title, command, registry, values, setup)) {
         is ConnectorAnswer.Done -> {
           _state.update { s ->
             s.copy(
               connectors = listOf(answer.connector) + s.connectors.orEmpty().filter { it.name != answer.connector.name },
               adding = false,
               addOpen = null,
+              picked = null,
               addError = null,
               open = answer.connector.name,
-              catalog = s.catalog.map { if (it.id == catalog) it.copy(added = true) else it },
+              catalog = s.catalog.map { if (it.id == (catalog ?: registry)) it.copy(added = true) else it },
             )
           }
+          if (_state.value.catalogQuery.isNotEmpty()) search("")
           true
         }
         is ConnectorAnswer.Refused -> {
           _state.update { it.copy(addError = answer.why ?: "") }
+          false
+        }
+      }
+    }
+
+  /** Gives [name] what sets it up; the card shows what the server reached with it (connected, a sign-in, or why not). */
+  fun setup(name: String, values: Map<String, String?>, setup: String? = null): Deferred<Boolean> =
+    viewModelScope.async {
+      when (val answer = api.setup(name, values, setup)) {
+        is ConnectorAnswer.Done -> {
+          _state.update { s -> s.copy(setupError = null, connectors = s.connectors?.map { if (it.name == name) answer.connector else it }) }
+          true
+        }
+        is ConnectorAnswer.Refused -> {
+          _state.update { it.copy(setupError = name to answer.why) }
           false
         }
       }
@@ -174,7 +256,7 @@ class ConnectionsViewModel(private val agentId: String? = null, private val api:
       val removed = api.remove(name)
       if (removed) {
         val gone = _state.value.connectors?.firstOrNull { it.name == name }
-        _state.update { s -> s.copy(connectors = s.connectors?.filter { it.name != name }, open = null, catalog = s.catalog.map { if (it.id == gone?.catalog) it.copy(added = false) else it }) }
+        _state.update { s -> s.copy(connectors = s.connectors?.filter { it.name != name }, open = null, catalog = s.catalog.map { if (it.id == (gone?.catalog ?: gone?.registry)) it.copy(added = false) else it }) }
       } else {
         _state.update { it.copy(failed = true) }
       }

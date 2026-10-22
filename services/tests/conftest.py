@@ -18,6 +18,8 @@ def agents_in_a_temporary_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(Settings.model_fields["model_choices_file"], "default", tmp_path / "models.json")
     monkeypatch.setattr(Settings.model_fields["profile_file"], "default", tmp_path / "profile.json")
     monkeypatch.setattr(Settings.model_fields["settings_overrides_file"], "default", tmp_path / "settings.json")
+    # The catalog's search reads the MCP registry over the internet; its tests give it a stand-in.
+    monkeypatch.setattr(Settings.model_fields["connector_registry_url"], "default", "")
     # Most tests talk to an open development server; the pairing tests turn the requirement back on.
     monkeypatch.setattr(Settings.model_fields["auth_required"], "default", False)
     # The titler would ask the tests' scripted providers for a title and take their answers; the title tests turn it on.

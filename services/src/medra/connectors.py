@@ -17,6 +17,12 @@ the phone asks for the sign-in address (`sign_in`), opens it in the browser, and
 this server (`complete`), which keeps the tokens encrypted and refreshes them (connector_auth.py). A token never reaches
 the phone, the model or a log.
 
+What a connector needs set up (nothing, a sign-in, the person's own OAuth client, a token, header values, a program's
+variables) is decided by one rule, connector_setup.needed_setup, from what its server says when it starts and what its
+catalog entry or the MCP registry declares. One that lacks a value waits as "needs setup" (State.NEEDS_SETUP) with why,
+until the person gives it from the phone (`setup`); the values are kept encrypted with the sign-ins and checked by
+connecting.
+
 A connector that does not start is reported and tried again later, with a growing wait; it never stops the server.
 Secrets are put in only when a server starts, and are taken out of every error before it is kept or shown.
 """
@@ -63,8 +69,27 @@ from medra.connector_auth import (
     own_client,
     revoke,
 )
+from medra.connector_registry import Registry, fields_of, folded, rank, shown_title
+from medra.connector_setup import (
+    CLIENT_ID,
+    CLIENT_SECRET,
+    OAUTH,
+    Declared,
+    Evidence,
+    Reason,
+    Setup,
+    SetupKind,
+    apply_values,
+    check_client,
+    check_values,
+    fields_for,
+    guide_for,
+    missing,
+    needed_setup,
+    probe,
+)
 from medra.harness.manifest import META_KEY, Effect, Permission, Runs
-from medra.settings import CatalogEntry, Connector, Settings, secret
+from medra.settings import CatalogEntry, Connector, SetupField, Settings, secret
 from medra.tools.registry import CALLING, Always, Said, ToolEntry, Told, Words, define, in_language, plain_line
 
 log = logging.getLogger("medra")
@@ -81,6 +106,7 @@ class State(StrEnum):
     CONNECTING = "connecting"
     CONNECTED = "connected"
     NEEDS_SIGN_IN = "needs_sign_in"
+    NEEDS_SETUP = "needs_setup"
     FAILED = "failed"
 
 
@@ -90,6 +116,14 @@ class MissingSecret(Exception):
 
 class SignInError(Exception):
     """A sign-in that cannot start, with why in a few words for the phone (no HTTPS address, no key, an address refused)."""
+
+
+class SetupError(Exception):
+    """Values the server will not keep, with why in a few words for the phone, and the Reason when there is one."""
+
+    def __init__(self, why: str, reason: Reason | None = None):
+        super().__init__(why)
+        self.reason = reason
 
 
 @dataclass
@@ -120,9 +154,13 @@ class Live:
     # The error a service sent the browser back with, for the next choice of identity (choose_identity).
     callback_error: str | None = None
     refreshed: bool = False
+    # What its server said when it last started, and why it is where it is, for the phone to say what to do.
+    evidence: Evidence | None = None
+    reason: Reason | None = None
 
-    def becomes(self, state: State, error: str | None = None) -> None:
+    def becomes(self, state: State, error: str | None = None, reason: Reason | None = None) -> None:
         self.state, self.error, self.since = state, error, datetime.now(UTC).isoformat(timespec="seconds")
+        self.reason = reason
 
 
 def secrets_named(config: Connector) -> list[str]:
@@ -214,6 +252,20 @@ def http_signs_in(config: Connector) -> bool:
     return config.transport == "http" and not any(k.lower() == "authorization" for k in config.headers)
 
 
+def field_view(spec: SetupField) -> dict[str, Any]:
+    """A field as the phone shows it, with no value."""
+    return {
+        "name": spec.name,
+        "label": spec.label,
+        "about": spec.about,
+        "secret": spec.secret,
+        "required": spec.required,
+        "default": spec.default if not spec.secret else None,
+        "choices": spec.choices,
+        "placeholder": spec.placeholder,
+    }
+
+
 class Connectors:
     """The person's connectors: each one started, watched and started again when it fails, its tools kept in [registry]."""
 
@@ -221,6 +273,8 @@ class Connectors:
         self.settings = settings
         self.registry = registry
         self.vault = Vault(settings)
+        # The MCP registry, the catalog's long tail; the server keeps it fresh (server.py runs directory.run).
+        self.directory = Registry(settings)
         self._added = self._read_added()
         self.live: dict[str, Live] = {c.name: Live(c) for c in [*settings.connectors, *self._added]}
         self._choices = self._read_choices()
@@ -334,26 +388,122 @@ class Connectors:
     # Adding and removing from the phone.
 
     def catalog(self) -> list[dict[str, Any]]:
-        """The services the phone can add, each with whether it is added and, for a stdio one, its whole command."""
-        rows = []
-        for entry in self.settings.connector_catalog:
-            row: dict[str, Any] = {
-                "id": entry.id,
-                "title": entry.title,
-                "kind": entry.kind,
-                "transport": entry.transport,
-                "url": entry.url,
-                "url_hint": entry.url_hint,
-                "about": entry.about,
-                "own_client": entry.own_client,
-                "has_client": entry.id in self.settings.connector_oauth_clients,
-                "docs": entry.docs,
-                "added": any(live.config.catalog == entry.id for live in self.live.values()),
-            }
-            if entry.transport == "stdio":
-                row["command"] = entry.shown_command()
-            rows.append(row)
+        """The services of connector_catalog, as the phone shows them."""
+        return [self.catalog_row(entry) for entry in self.settings.connector_catalog]
+
+    def catalog_row(self, entry: CatalogEntry) -> dict[str, Any]:
+        """One curated service: whether it is added, what it needs set up with the fields the phone asks and the guide it
+        shows, and for a stdio one its whole command."""
+        declared = Declared(SetupKind(entry.setup) if entry.setup else None, tuple(entry.fields))
+        kind = needed_setup(Evidence(transport=entry.transport), declared, client_document_url(self.settings) is not None)
+        row: dict[str, Any] = {
+            "id": entry.id,
+            "source": "medra",
+            "title": entry.title,
+            "kind": entry.kind,
+            "transport": entry.transport,
+            "url": entry.url,
+            "url_hint": entry.url_hint,
+            "about": entry.about,
+            "own_client": kind is SetupKind.OWN_CLIENT,
+            "has_client": entry.id in self.settings.connector_oauth_clients,
+            "docs": entry.docs,
+            "added": any(live.config.catalog == entry.id for live in self.live.values()),
+            "setup": kind.value,
+            "alternatives": [k for k in entry.alternatives if k != kind.value],
+            "fields": [field_view(f) for f in fields_for(kind, declared)],
+            "guide": self.guide_view(guide_for(kind, entry.guide, self.settings.connector_guides)),
+        }
+        if entry.transport == "stdio":
+            row["command"] = entry.shown_command()
+        return row
+
+    def registry_row(self, row: dict[str, Any]) -> dict[str, Any]:
+        """One server of the MCP registry as the catalog shows it. What it needs is what the registry declares; for the
+        rest, Medra asks the server once it is added."""
+        remote = row["remotes"][0]
+        fields = fields_of(remote)
+        declared = Declared(None, tuple(fields))
+        kind = needed_setup(Evidence(status=None), declared, client_document_url(self.settings) is not None)
+        description = row.get("description") or ""
+        return {
+            "id": row["name"],
+            "source": "registry",
+            "title": shown_title(row),
+            "kind": "other",
+            "transport": "http",
+            "url": remote["url"],
+            "url_hint": None,
+            "about": {"en": description} if description else {},
+            "own_client": False,
+            "has_client": False,
+            "docs": row.get("website") or row.get("repository"),
+            "added": any(live.config.registry == row["name"] for live in self.live.values()),
+            "setup": kind.value,
+            "alternatives": [],
+            "fields": [field_view(f) for f in fields_for(kind, declared)],
+            "guide": self.guide_view(guide_for(kind, None, self.settings.connector_guides)),
+            "icon": row.get("icon"),
+        }
+
+    async def search(self, query: str = "", limit: int | None = None) -> list[dict[str, Any]]:
+        """The catalog's search: the curated services that match first, then the MCP registry's, best first, up to
+        [limit] (connector_catalog_results). A registry server at the address of a curated one is left out."""
+        limit = limit or self.settings.connector_catalog_results
+        curated = []
+        for index, entry in enumerate(self.settings.connector_catalog):
+            score = rank(query, entry.title, entry.id, " ".join([*entry.keywords, *entry.about.values()]))
+            if score is not None:
+                curated.append((score if query.strip() else 0, index, entry))
+        curated.sort(key=lambda c: (c[0], c[1]))
+        rows = [self.catalog_row(entry) for _, _, entry in curated][:limit]
+        room = limit - len(rows)
+        if room <= 0 or not self.directory.source:
+            return rows
+        found = self.directory.search(query, room)
+        if query.strip() and not self.directory.complete:
+            names = {r["name"] for r in found}
+            found += [r for r in await self.directory.search_live(query, room) if r["name"] not in names]
+        taken = {e.url for e in self.settings.connector_catalog if e.url}
+        for row in found:
+            if len(rows) >= limit:
+                break
+            if row["remotes"][0]["url"] in taken:
+                continue
+            rows.append(self.registry_row(row))
         return rows
+
+    def guide_view(self, guide: str | None) -> dict[str, Any] | None:
+        """A guide as the phone shows it, with this server's own addresses put in: {callback_url} in its words, and the
+        value each step lets the person copy (None when this server has no HTTPS address yet)."""
+        if guide is None or guide not in self.settings.connector_guides:
+            return None
+        spec = self.settings.connector_guides[guide]
+        values = {
+            "callback_url": callback_url(self.settings),
+            "public_url": (self.settings.public_url or "").rstrip("/") or None,
+            "client_document_url": client_document_url(self.settings),
+        }
+        unset = {"en": "(your server's https address)", "es": "(la dirección https de tu servidor)"}
+
+        def words(texts: dict[str, str]) -> dict[str, str]:
+            out = {}
+            for lang, text in texts.items():
+                for key, value in values.items():
+                    text = text.replace("{" + key + "}", value or unset.get(lang, unset["en"]))
+                out[lang] = text
+            return out
+
+        return {
+            "id": guide,
+            "title": spec.title,
+            "intro": words(spec.intro),
+            "steps": [
+                {"text": words(s.text), "link": s.link, "link_label": s.link_label, "copy": values.get(s.copy_value) if s.copy_value else None, "copies": s.copy_value}
+                for s in spec.steps
+            ],
+            "docs": spec.docs,
+        }
 
     def free_name(self, wanted: str) -> str:
         base = re.sub(r"[^a-z0-9_]", "_", wanted.lower()).strip("_") or "connector"
@@ -365,14 +515,27 @@ class Connectors:
             name, n = f"{base}_{n}", n + 1
         return name
 
-    async def add(self, config: Connector) -> str:
-        """Keeps a connector the person added, next to the medra.toml ones, and starts it."""
+    def check_new(self, config: Connector, given: dict[str, str | None], kind: str | None = None) -> None:
+        """SetupError when [given] does not fit what [config] would need, before it is added."""
+        if given and cipher(self.settings) is None:
+            raise SetupError(f"{self.settings.connector_key_env} is not set on the server, so it cannot keep the values", Reason.NO_KEY)
+        chosen = kind or config.setup
+        declared = Declared(SetupKind(chosen) if chosen else None, tuple(config.fields))
+        found = needed_setup(Evidence(transport=config.transport), declared, client_document_url(self.settings) is not None)
+        try:
+            check_values(fields_for(found, declared), given, self.settings.connector_value_max_chars)
+        except ValueError as error:
+            raise SetupError(str(error)) from None
+
+    async def add(self, config: Connector, start: bool = True) -> str:
+        """Keeps a connector the person added, next to the medra.toml ones, and starts it (unless [start] is False, when
+        its setup starts it)."""
         if config.name in self.live:
             raise ValueError(f"there is already a connector called {config.name}")
         self._added.append(config)
         self._write(self._added_file, [c.model_dump(mode="json", exclude_defaults=True) | {"transport": c.transport} for c in self._added])
         self.live[config.name] = Live(config)
-        if self.enabled(config.name):
+        if start and self.enabled(config.name):
             self._launch(config.name)
         self._refresh_suggest()
         return config.name
@@ -389,6 +552,159 @@ class Connectors:
         if self._choices.pop(name, None) is not None:
             self._write_choices()
         self._refresh_suggest()
+
+    # Setting up: what each connector needs, the values the person gave, and checking them by connecting.
+
+    def values(self, name: str) -> dict[str, str]:
+        """The values the person gave [name] from the phone, from the vault. Nothing without the key."""
+        if cipher(self.settings) is None:
+            return {}
+        return dict(self.vault.record(name).get("values") or {})
+
+    def kinds(self, name: str) -> list[str]:
+        """The ways [name] can be set up that a person wrote down: its own first, then the alternatives."""
+        config = self.live[name].config
+        return list(dict.fromkeys(k for k in [config.setup, *config.alternatives] if k))
+
+    def declared(self, name: str) -> Declared:
+        config = self.live[name].config
+        chosen = self._choices.get(name, {}).get("setup")
+        kind = chosen if chosen in self.kinds(name) else config.setup
+        return Declared(SetupKind(kind) if kind else None, tuple(config.fields))
+
+    def setup_of(self, name: str) -> Setup:
+        """What [name] needs set up, from what its server said when it last started and what was declared for it."""
+        live = self.live[name]
+        evidence = live.evidence or Evidence(transport=live.config.transport)
+        declared = self.declared(name)
+        kind = needed_setup(evidence, declared, client_document_url(self.settings) is not None)
+        return Setup(kind, fields_for(kind, declared))
+
+    def _has_own_client(self, name: str) -> bool:
+        config = self.live[name].config
+        return name in self.settings.connector_oauth_clients or (config.catalog is not None and config.catalog in self.settings.connector_oauth_clients)
+
+    def _lacking(self, name: str, setup: Setup) -> list[str]:
+        lacking = missing(setup.fields, self.values(name))
+        if setup.kind is SetupKind.OWN_CLIENT and self._has_own_client(name):
+            lacking = [f for f in lacking if f not in (CLIENT_ID, CLIENT_SECRET)]
+        return lacking
+
+    def _applied(self, name: str) -> tuple[str | None, dict[str, str], dict[str, str], list[str]]:
+        """The connector's address, headers and variables with the person's values in, and the secrets that went in."""
+        return apply_values(self.live[name].config, self.setup_of(name).fields, self.values(name))
+
+    def signs_in(self, name: str) -> bool:
+        """Whether [name] signs in with OAuth: a remote one that is not set up with a token or headers, and that carries
+        no Authorization header of its own."""
+        live = self.live[name]
+        if not http_signs_in(live.config):
+            return False
+        if self.setup_of(name).kind in (SetupKind.TOKEN, SetupKind.HEADERS):
+            return False
+        _, headers, _, _ = self._applied(name)
+        return not any(k.lower() == "authorization" for k in headers)
+
+    def _guard(self, url: str) -> httpx2.AsyncClient:
+        return httpx2.AsyncClient(timeout=self.settings.connector_start_timeout_seconds, transport=Guard(origin(url), self.settings.connector_allow_private))
+
+    async def _prepare(self, live: Live) -> tuple[Reason, str] | None:
+        """What stops [live] from starting before it is tried: a value it needs, or, asked over the network, a service
+        that refuses the values given or does not know the person's client. None when it can be tried."""
+        name = live.config.name
+        setup = self.setup_of(name)
+        lacking = self._lacking(name, setup)
+        if lacking and cipher(self.settings) is None:
+            return Reason.NO_KEY, f"{self.settings.connector_key_env} is not set on the server, so it cannot keep the values this connector needs"
+        if lacking:
+            return Reason.MISSING, "it needs " + ", ".join(lacking)
+        if live.config.transport != "http":
+            return None
+        url = self._applied(name)[0] or ""
+        own_headers: dict[str, str] = {}
+        try:
+            for key, value in live.config.headers.items():
+                own_headers[key], _ = fill(value)
+        except MissingSecret:
+            return None  # said when it starts, as before
+        async with self._guard(url) as http:
+            # Asked first as medra.toml has it, without what the person gave, so what it needs is known whatever they gave.
+            live.evidence = await probe(url, own_headers, http)
+            if own_headers and live.evidence.status in (401, 403) and not self.signs_in(name):
+                return Reason.REFUSED, f"the service answered {live.evidence.status} to the headers in medra.toml"
+            setup = self.setup_of(name)
+            lacking = self._lacking(name, setup)
+            if lacking and cipher(self.settings) is None:
+                return Reason.NO_KEY, f"{self.settings.connector_key_env} is not set on the server, so it cannot keep the values this connector needs"
+            if lacking:
+                return Reason.MISSING, "it needs " + ", ".join(lacking)
+            _, given, _, _ = self._applied(name)
+            if given and setup.kind in (SetupKind.TOKEN, SetupKind.HEADERS):
+                # Then with the person's values, to see that the service takes them.
+                checked = await probe(url, {**own_headers, **given}, http)
+                if checked.status in (401, 403):
+                    return Reason.REFUSED, f"the service answered {checked.status} to the values given"
+        if setup.kind is SetupKind.OWN_CLIENT and cipher(self.settings) is not None and self.vault.record(name).get("client_refused"):
+            return Reason.UNKNOWN_CLIENT, "the service does not know this client ID, or the secret does not match it"
+        return None
+
+    async def setup(self, name: str, given: dict[str, str | None], kind: str | None = None, forget: bool = False) -> None:
+        """Keeps the values the person gave [name] (encrypted, with its sign-ins), checks a client they made at the
+        service's token endpoint, and starts it again, waiting up to connector_setup_wait_seconds for it to settle, so the
+        answer is the state it reached. [kind] picks another way to set it up; [forget] drops what was given before. A
+        value that does not fit is SetupError, and nothing is kept."""
+        if cipher(self.settings) is None:
+            raise SetupError(f"{self.settings.connector_key_env} is not set on the server, so it cannot keep the values", Reason.NO_KEY)
+        if kind is not None and kind not in self.kinds(name):
+            raise SetupError("this connector cannot be set up that way")
+        previous = self._choices.get(name, {}).get("setup")
+        if kind is not None:
+            self._choices.setdefault(name, {})["setup"] = kind
+        setup = self.setup_of(name)
+        try:
+            kept = check_values(setup.fields, given, self.settings.connector_value_max_chars)
+        except ValueError as error:
+            if kind is not None:
+                self._choices[name]["setup"] = previous
+            raise SetupError(str(error)) from None
+        if kind is not None:
+            self._write_choices()
+        record = {} if forget else self.values(name)
+        for key, value in kept.items():
+            if value is None:
+                record.pop(key, None)
+            else:
+                record[key] = value
+        self.vault.update(name, values=record, client_refused=False)
+        if setup.kind is SetupKind.OWN_CLIENT and record.get(CLIENT_ID):
+            if await self._client_known(self.live[name], record) is False:
+                self.vault.update(name, client_refused=True)
+        if kept and setup.kind is SetupKind.OWN_CLIENT:
+            # A new client signs in again: the old tokens were made for the old one.
+            self.vault.update(name, tokens=None, expires_at=None, attempt=None)
+        if self.enabled(name):
+            await self.reconnect(name)
+            await self._settle_after_setup(name)
+
+    async def _client_known(self, live: Live, record: dict[str, str]) -> bool | None:
+        """Whether the service knows the client in [record], asked at its token endpoint (check_client)."""
+        url, headers, _, _ = self._applied(live.config.name)
+        async with self._guard(url or "") as http:
+            evidence = live.evidence
+            if evidence is None or not evidence.token_endpoint:
+                evidence = live.evidence = await probe(url or "", headers, http)
+            if not evidence.token_endpoint:
+                return None
+            try:
+                return await check_client(http, evidence.token_endpoint, record[CLIENT_ID], record.get(CLIENT_SECRET))
+            except Exception:  # the check is a help; signing in says the rest
+                return None
+
+    async def _settle_after_setup(self, name: str) -> None:
+        loop = asyncio.get_running_loop()
+        end = loop.time() + self.settings.connector_setup_wait_seconds
+        while loop.time() < end and self.live[name].state in (State.CONNECTING, State.OFF):
+            await asyncio.sleep(0.05)
 
     # Starting and stopping.
 
@@ -445,8 +761,26 @@ class Connectors:
         sign-in is tried once more with a refreshed token when there is one, and otherwise waits for the person."""
         wait = self.settings.connector_retry_seconds
         while True:
-            live.becomes(State.CONNECTING, live.error if live.state is not State.NEEDS_SIGN_IN else None)
+            kept = live.state not in (State.NEEDS_SIGN_IN, State.NEEDS_SETUP)
+            live.becomes(State.CONNECTING, live.error if kept else None, live.reason if kept else None)
             live.lost = asyncio.Event()
+            try:
+                async with asyncio.timeout(self.settings.connector_start_timeout_seconds):
+                    problem = await self._prepare(live)
+            except asyncio.CancelledError:
+                raise
+            except Exception as error:  # asking the server is a help; connecting says the rest
+                log.warning("connector %s: asking what it needs failed: %s", live.config.name, type(error).__name__)
+                problem = None
+            if problem is not None:
+                reason, why = problem
+                self._unregister(live)
+                live.tools = []
+                live.becomes(State.NEEDS_SETUP, scrub(why, live.secrets + self._applied(live.config.name)[3])[:300], reason)
+                live.url_ready.set()
+                live.wake = asyncio.Event()
+                await live.wake.wait()
+                continue
             try:
                 async with AsyncExitStack() as stack:
                     async with asyncio.timeout(self.settings.connector_start_timeout_seconds) as deadline:
@@ -480,14 +814,14 @@ class Connectors:
                     self._unregister(live)
                     live.tools = []
                     live.interactive = False
-                    live.becomes(State.NEEDS_SIGN_IN, scrub(str(wanted), live.secrets)[:300] or None)
+                    live.becomes(State.NEEDS_SIGN_IN, scrub(str(wanted), live.secrets)[:300] or None, Reason.SIGN_IN)
                     live.url_ready.set()
                     live.wake = asyncio.Event()
                     await live.wake.wait()
                     continue
                 said = self._describe(error, live)
                 log.warning("connector %s failed: %s", live.config.name, said)
-                live.becomes(State.FAILED, said)
+                live.becomes(State.FAILED, said, self._reason_of(error))
                 live.url_ready.set()
             await asyncio.sleep(wait)
             wait = min(wait * 2, self.settings.connector_retry_max_seconds)
@@ -516,7 +850,7 @@ class Connectors:
         once; when they asked, the address is handed to the phone and the code waited for (connector_sign_in_seconds)."""
         config = live.config
         redirect = callback_url(self.settings)
-        own, used = own_client(self.settings, config, redirect)
+        own, used = own_client(self.settings, config, redirect, self.values(config.name))
         live.secrets += used
         document = client_document_url(self.settings)
         storage = Storage(self.vault, config.name, own, live.secrets, document)
@@ -583,11 +917,14 @@ class Connectors:
         config = live.config
         live.secrets = []
         async with AsyncExitStack() as stack:
+            url, given_headers, given_env, given = self._applied(config.name)
+            live.secrets += given
             if config.transport == "stdio":
                 env: dict[str, str] = {}
                 for key, value in config.env.items():
                     env[key], used = fill(value)
                     live.secrets += used
+                env.update(given_env)
                 self.settings.connectors_dir.mkdir(parents=True, exist_ok=True)
                 # The server's own messages go to its log on the server, never to the phone or the model.
                 errlog = stack.enter_context(open(self.settings.connectors_dir / f"{config.name}.log", "a"))
@@ -598,7 +935,8 @@ class Connectors:
                 for key, value in config.headers.items():
                     headers[key], used = fill(value)
                     live.secrets += used
-                if http_signs_in(config):
+                headers.update(given_headers)
+                if self.signs_in(config.name):
                     # Every request the sign-in makes, besides those to the connector's own address, goes only where
                     # check_address allows.
                     http = await stack.enter_async_context(
@@ -606,13 +944,13 @@ class Connectors:
                             headers=headers or None,
                             timeout=httpx2.Timeout(MCP_DEFAULT_TIMEOUT, read=MCP_DEFAULT_SSE_READ_TIMEOUT),
                             auth=self._oauth(live),
-                            transport=Guard(origin(config.url or ""), self.settings.connector_allow_private),
+                            transport=Guard(origin(url or ""), self.settings.connector_allow_private),
                         )
                     )
                 else:
                     live.storage = None
                     http = await stack.enter_async_context(create_mcp_http_client(headers=headers or None))
-                transport = streamable_http_client(config.url or "", http_client=http)
+                transport = streamable_http_client(url or "", http_client=http)
             timeout = config.call_timeout_seconds or self.settings.connector_call_timeout_seconds
             client = await stack.enter_async_context(Client(transport, read_timeout_seconds=timeout))
             yield client
@@ -626,6 +964,20 @@ class Connectors:
             cursor = page.next_cursor
             if not cursor:
                 return tools
+
+    def _reason_of(self, error: BaseException) -> Reason:
+        while isinstance(error, BaseExceptionGroup) and error.exceptions:
+            error = error.exceptions[0]
+        if isinstance(error, TimeoutError):
+            return Reason.TIMEOUT
+        if isinstance(error, MissingSecret):
+            return Reason.MISSING
+        if isinstance(error, FileNotFoundError):
+            return Reason.NOT_FOUND
+        chain = [error, error.__cause__, error.__context__]
+        if any(isinstance(e, (httpx2.ConnectError, ConnectionRefusedError, OSError)) and not isinstance(e, FileNotFoundError) for e in chain if e is not None):
+            return Reason.UNREACHABLE
+        return Reason.ERROR
 
     def _describe(self, error: BaseException, live: Live) -> str:
         while isinstance(error, BaseExceptionGroup) and error.exceptions:
@@ -651,8 +1003,7 @@ class Connectors:
         """Starts the sign-in the person asked for and gives back the address to open in the browser, or None when the
         connector connected without one (its tokens were still good)."""
         live = self.live[name]
-        config = live.config
-        if not http_signs_in(config):
+        if not self.signs_in(name):
             raise SignInError("this connector does not sign in")
         if callback_url(self.settings) is None:
             raise SignInError("the server needs an HTTPS address (public_url) for sign-in")
@@ -704,9 +1055,9 @@ class Connectors:
     async def sign_out(self, name: str, restart: bool = True) -> None:
         """Revokes the tokens at the service, when it says where, and forgets them here."""
         live = self.live[name]
-        if not http_signs_in(live.config):
+        if not self.signs_in(name):
             return
-        own, _ = own_client(self.settings, live.config, callback_url(self.settings)) if live.config.transport == "http" else (None, [])
+        own, _ = own_client(self.settings, live.config, callback_url(self.settings), self.values(name))
         try:
             await revoke(self.settings, self.vault, live.config, own)
         except Exception as error:  # forgetting here matters more than the service hearing it
@@ -943,8 +1294,37 @@ class Connectors:
             "agents": self.agents(name),
             "tools": tools,
             "secrets": [{"name": s, "set": secret(s) is not None} for s in secrets_named(config)],
-            "signs_in": http_signs_in(config),
-            "signed_in": http_signs_in(config) and self.signed_in(name),
+            "signs_in": self.signs_in(name),
+            "signed_in": self.signs_in(name) and self.signed_in(name),
             "added": self.added(name),
             "catalog": config.catalog,
+            "registry": config.registry,
+            "reason": live.reason.value if live.reason else None,
+            "setup": self.setup_view(name),
+        }
+
+    def setup_view(self, name: str) -> dict[str, Any]:
+        """What [name] needs set up, as the phone shows it: the kind, the other ways it could be, each field with whether
+        it is given (and its value only when it is not secret), the guide with this server's addresses in it, and the
+        address a service sends the person back to. Never a secret's value."""
+        setup = self.setup_of(name)
+        values = self.values(name)
+        config = self.live[name].config
+        fields = []
+        for spec in setup.fields:
+            row = field_view(spec)
+            given = values.get(spec.name)
+            if spec.name in (CLIENT_ID, CLIENT_SECRET) and not given and self._has_own_client(name):
+                row["set"], row["value"], row["in_settings"] = True, None, True
+            else:
+                row["set"] = bool(given)
+                row["value"] = given if given and not spec.secret else None
+            fields.append(row)
+        return {
+            "kind": setup.kind.value,
+            "alternatives": [k for k in self.kinds(name) if k != setup.kind.value],
+            "fields": fields,
+            "guide": self.guide_view(guide_for(setup.kind, config.guide, self.settings.connector_guides)),
+            "callback_url": callback_url(self.settings) if setup.kind in OAUTH else None,
+            "can_keep": cipher(self.settings) is not None,
         }

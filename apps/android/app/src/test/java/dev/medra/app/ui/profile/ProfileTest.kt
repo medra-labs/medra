@@ -4,12 +4,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -150,16 +152,37 @@ class ProfileTest {
       MaterialTheme { ProfileContent(state, {}, model::toggle, model::choose, model::save) }
     }
     rule.onNodeWithText("Language").performScrollTo().performClick()
-    rule.onNodeWithTag("language:Español").performScrollTo().assertIsSelected()
-    rule.onNodeWithTag("language:English").assertIsNotSelected()
-    rule.onNodeWithTag("language:Català").performScrollTo().performClick()
+    // The picker shows what is chosen, and opens into a search over every language.
+    rule.onNodeWithTag("languages-trigger").performScrollTo().assertTextContains("Español").performClick()
+    rule.onNodeWithTag("languages-item-language:Español").assertIsSelected()
+    rule.onNodeWithTag("languages-item-language:English").assertIsNotSelected()
+    // Typed in Spanish, in English or in its own words, the search finds it.
+    rule.onNodeWithTag("languages-search").performTextReplacement("catalan")
+    rule.onNodeWithTag("languages-item-language:Català").assertExists()
+    rule.onNodeWithTag("languages-item-language:Español").assertDoesNotExist()
+    rule.onNodeWithTag("languages-item-language:Català").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
     rule.waitForIdle()
     assertEquals(listOf("language" to "Català"), api.sent)
-    rule.onNodeWithTag("language:Català").assertIsSelected()
-    rule.onNodeWithTag("language:Español").assertIsNotSelected()
+    rule.onNodeWithTag("languages-trigger").performScrollTo().assertTextContains("Català")
     rule.onNodeWithTag("none:language").performScrollTo().performClick()
     rule.waitForIdle()
     rule.onNodeWithTag("value:language", useUnmergedTree = true).assertTextEquals("Automatic")
+  }
+
+  @Test
+  fun every_language_is_offered_in_its_own_name_and_found_by_its_name_in_spanish_and_english() {
+    val all = languageList(null)
+    assertEquals(listOf("Español", "English", "Català", "Galego", "Euskara", "Português", "Français", "Deutsch", "Italiano"), all.take(9).map { it.name })
+    assert(all.size > 60) { "only ${all.size} languages" }
+    assertEquals(all.size, all.map { it.name.lowercase() }.distinct().size)
+    val items = all.map { dev.medra.app.ui.components.PickerItem(it.name, it.name, null, it.otherNames) }
+    fun found(query: String) = dev.medra.app.ui.components.PickerSearch.filter(query, items).map { it.key }
+    assertEquals("Deutsch", found("alemán").first())
+    assertEquals("Deutsch", found("german").first())
+    assertEquals("Deutsch", found("deu").first())
+    assertEquals("Euskara", found("euskera").first())
+    assert("日本語" in found("japones")) { found("japones").toString() }
+    assertEquals(emptyList<String>(), found("klingon"))
   }
 
   @Test

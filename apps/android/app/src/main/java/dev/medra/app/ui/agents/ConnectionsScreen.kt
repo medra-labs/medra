@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -79,6 +80,8 @@ import dev.medra.app.ui.actions.ConfirmButton
 import dev.medra.app.ui.actions.ConfirmVariant
 import dev.medra.app.ui.actions.MedraSwitch
 import dev.medra.app.ui.components.FadingText
+import dev.medra.app.ui.components.PickerItem
+import dev.medra.app.ui.components.SearchPicker
 import dev.medra.app.ui.feedback.AnimatedList
 import dev.medra.app.ui.feedback.scrollIndicator
 import dev.medra.app.ui.motion.Disclosure
@@ -128,8 +131,15 @@ fun openSignIn(context: Context, url: String): Boolean {
  * agent come first; from a card in a conversation ([addEntry]), the panel opens at that service. Secrets are never typed here.
  */
 @Composable
-fun ConnectionsScreen(agentId: String?, onBack: () -> Unit, modifier: Modifier = Modifier, addEntry: String? = null, api: ConnectorsApi? = null) {
-  val viewModel: ConnectionsViewModel = viewModel(key = "connections:$agentId:$addEntry") { ConnectionsViewModel(agentId, api ?: ConnectorsApi.of(), addEntry) }
+fun ConnectionsScreen(
+  agentId: String?,
+  onBack: () -> Unit,
+  modifier: Modifier = Modifier,
+  addEntry: String? = null,
+  api: ConnectorsApi? = null,
+  pickerSettings: dev.medra.app.settings.PickerSettings = dev.medra.app.settings.PickerSettings(),
+) {
+  val viewModel: ConnectionsViewModel = viewModel(key = "connections:$agentId:$addEntry") { ConnectionsViewModel(agentId, api ?: ConnectorsApi.of(), addEntry, pickerSettings) }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val colors = MaterialTheme.colorScheme
   val scroll = rememberScrollState()
@@ -174,12 +184,12 @@ fun ConnectionsScreen(agentId: String?, onBack: () -> Unit, modifier: Modifier =
     Text(hint, Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
     Disclosure(state.adding) {
       AddPanel(
-        state.catalog,
-        open = state.addOpen,
-        error = state.addError,
+        state,
         language = language,
-        onOpen = viewModel::openAdd,
-        onAdd = { catalog, url, title, command -> viewModel.add(catalog, url, title, command).await() },
+        onQuery = viewModel::search,
+        onPickerOpen = viewModel::setPickerOpen,
+        onPick = viewModel::pick,
+        onAdd = { request -> viewModel.add(request.catalog, request.url, request.title, request.command, request.registry, request.values, request.setup).await() },
       )
     }
     if (connectors == null && !state.loading) EmptyState(stringResource(R.string.connections_unreachable), icon = "cloud-off")
@@ -194,6 +204,9 @@ fun ConnectionsScreen(agentId: String?, onBack: () -> Unit, modifier: Modifier =
         open = state.open == connector.name,
         signingIn = state.signingIn == connector.name,
         signInError = state.signInError?.takeIf { it.first == connector.name }?.let { it.second ?: "" },
+        setupError = state.setupError?.takeIf { it.first == connector.name }?.let { it.second ?: "" },
+        language = language,
+        onSetup = { values, way -> viewModel.setup(connector.name, values, way).await() },
         onToggle = { viewModel.toggle(connector.name) },
         onEnabled = { viewModel.setEnabled(connector.name, it) },
         onAgent = { id, on -> viewModel.setAgent(connector.name, id, on) },
@@ -223,6 +236,7 @@ private fun stateLine(connector: Connector): Pair<String, androidx.compose.ui.gr
     !connector.enabled -> stringResource(R.string.connector_state_off) to grey
     connector.connected -> stringResource(R.string.connector_state_connected) to toneColor(Tone.Ok)
     connector.needsSignIn -> stringResource(R.string.connector_state_sign_in) to toneColor(Tone.Warn)
+    connector.needsSetup -> stringResource(R.string.connector_state_setup) to setupTone(connector)
     connector.failed -> stringResource(R.string.connector_state_failed) to toneColor(Tone.Danger)
     else -> stringResource(R.string.connector_state_connecting) to grey
   }
@@ -236,6 +250,9 @@ private fun ConnectorCard(
   open: Boolean,
   signingIn: Boolean,
   signInError: String?,
+  setupError: String?,
+  language: String,
+  onSetup: suspend (Map<String, String?>, String?) -> Boolean,
   onToggle: () -> Unit,
   onEnabled: (Boolean) -> Unit,
   onAgent: (String, Boolean) -> Unit,
@@ -270,11 +287,19 @@ private fun ConnectorCard(
         Modifier.testTag("connector-switch-${connector.name}").semantics { contentDescription = connector.title },
       )
     }
-    // Why it does not connect, once: a secret the server lacks is said in the person's words, anything else as the server said it.
+    // Why it does not connect, once: a secret the server lacks, or the reason in the person's words with what to do, or,
+    // when there are none for it, as the server said it.
+    val because = reasonLine(connector.reason)
     if (connector.enabled && connector.missing.isNotEmpty()) {
       Meta(stringResource(R.string.connector_missing, connector.missing.joinToString(", ")), Modifier.padding(horizontal = 4.dp), color = toneColor(Tone.Danger))
-    } else if (connector.enabled && (connector.failed || connector.needsSignIn)) {
+    } else if (connector.enabled && because != null && (connector.failed || connector.needsSetup)) {
+      Meta(stringResource(because), Modifier.padding(horizontal = 4.dp).testTag("connector-reason-${connector.name}"), color = if (connector.failed) toneColor(Tone.Danger) else setupTone(connector))
+    } else if (connector.enabled && (connector.failed || connector.needsSignIn || connector.needsSetup)) {
       connector.error?.let { Meta(it, Modifier.padding(horizontal = 4.dp), color = toneColor(if (connector.failed) Tone.Danger else Tone.Warn)) }
+    }
+    // Setting it up is on the card itself while it needs it, as signing in is; open, it is there to change what was given.
+    if (connector.enabled && (connector.needsSetup || (open && connector.setup.fields.isNotEmpty()))) {
+      SetupPanel(connector, language, setupError, onSetup)
     }
     // Signing in is on the card itself, open or not: it is what the connector waits for.
     if (connector.enabled && connector.needsSignIn) {
@@ -348,9 +373,17 @@ private fun ConnectorCard(
             )
           }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          Meta(stringResource(R.string.connector_how))
-          Text(stringResource(howTo(connector.kind)), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        // The guide is in the setup above when it asks for something; otherwise it is here, or the short words for its kind.
+        if (connector.setup.fields.isEmpty()) {
+          val guide = connector.setup.guide
+          if (guide != null) {
+            GuideView(guide, language, open = false, tag = "guide-${connector.name}")
+          } else {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              Meta(stringResource(R.string.connector_how))
+              Text(stringResource(howTo(connector.kind)), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            }
+          }
         }
       }
     }
@@ -387,34 +420,73 @@ private fun ChoiceChip(label: String, chosen: Boolean, modifier: Modifier = Modi
   }
 }
 
+/** What adding a connector sends: which entry (of the catalog or the MCP registry) or address, and the values that set it up. */
+data class AddRequest(
+  val catalog: String? = null,
+  val registry: String? = null,
+  val url: String? = null,
+  val title: String? = null,
+  val command: String? = null,
+  val values: Map<String, String> = emptyMap(),
+  val setup: String? = null,
+)
+
 /**
- * The services the server's catalog offers, each opening in place with what it unlocks and its one action, and a remote
- * server by its address. A service that runs a program on the server shows the whole command, and adding it is a second
- * yes in its own button.
+ * The panel to add a connector: a picker with a search over the server's catalog (its own services first, with their
+ * guides, then the MCP registry's), and a last row to add one by its address. The service picked opens below the picker
+ * with what it unlocks, what it needs, its guide and the fields it asks for, and one action that adds it with them. A
+ * service that runs a program on the server shows the whole command, and adding it is a second yes in its own button.
  */
 @Composable
 private fun AddPanel(
-  catalog: List<CatalogEntry>,
-  open: String?,
-  error: String?,
+  state: ConnectionsState,
   language: String,
-  onOpen: (String?) -> Unit,
-  onAdd: suspend (catalog: String?, url: String?, title: String?, command: String?) -> Boolean,
+  onQuery: (String) -> Unit,
+  onPickerOpen: (Boolean) -> Unit,
+  onPick: (String?) -> Unit,
+  onAdd: suspend (AddRequest) -> Boolean,
 ) {
   val colors = MaterialTheme.colorScheme
+  val registryLine = stringResource(R.string.connections_add_from_registry)
+  val addedLine = stringResource(R.string.connections_add_already)
+  val byUrl = stringResource(R.string.connections_add_by_url)
   Column(
     Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(colors.surfaceVariant).padding(14.dp).testTag("connections-add-panel"),
-    verticalArrangement = Arrangement.spacedBy(6.dp),
+    verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     // In line with the rows below, which carry 4 dp of their own for their press tone.
     Text(stringResource(R.string.connections_add_title), Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleMedium)
     Text(stringResource(R.string.connections_add_hint), Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-    catalog.forEach { entry ->
-      AddRow(entry.title, if (entry.added) stringResource(R.string.connections_add_already) else entry.aboutIn(language), open == entry.id, "add-${entry.id}", dim = entry.added) { onOpen(entry.id) }
-      Disclosure(open == entry.id && !entry.added) { CatalogDetail(entry, language, onAdd) }
+    val items =
+      state.catalog.map { entry ->
+        val about = entry.aboutIn(language)
+        val line = if (entry.added) addedLine else if (entry.source == "registry") listOf(registryLine, about).filter { it.isNotBlank() }.joinToString(" · ") else about
+        PickerItem(entry.id, entry.title, line.ifBlank { null }, dim = entry.added)
+      }
+    val picked = state.picked?.takeIf { it.id == state.addOpen }
+    SearchPicker(
+      label = stringResource(R.string.connections_add_service),
+      items = items,
+      chosen = state.addOpen,
+      chosenTitle = if (state.addOpen == "url") byUrl else picked?.title,
+      query = state.catalogQuery,
+      onQuery = onQuery,
+      open = state.pickerOpen,
+      onOpen = onPickerOpen,
+      onPick = onPick,
+      placeholder = stringResource(R.string.connections_add_choose),
+      searchLabel = stringResource(R.string.connections_add_search),
+      tag = "add-catalog",
+      loading = state.catalogLoading,
+      footer = {
+        AddRow(byUrl, stringResource(R.string.connections_add_by_url_line), state.addOpen == "url", "add-url") { onPick("url") }
+      },
+    )
+    if (picked != null) {
+      key(picked.id) { CatalogDetail(picked, language, onAdd) }
     }
-    AddRow(stringResource(R.string.connections_add_by_url), stringResource(R.string.connections_add_by_url_line), open == "url", "add-url") { onOpen("url") }
-    Disclosure(open == "url") { UrlDetail(onAdd) }
+    if (state.addOpen == "url") UrlDetail(onAdd)
+    val error = state.addError
     if (error != null) {
       Meta(if (error.isBlank()) stringResource(R.string.connections_add_failed) else stringResource(R.string.connections_add_refused, error), Modifier.padding(horizontal = 4.dp), color = toneColor(Tone.Danger))
     }
@@ -422,29 +494,35 @@ private fun AddPanel(
 }
 
 @Composable
-private fun AddRow(title: String, line: String, open: Boolean, tag: String, dim: Boolean = false, onClick: () -> Unit) {
+private fun AddRow(title: String, line: String, open: Boolean, tag: String, onClick: () -> Unit) {
   val colors = MaterialTheme.colorScheme
   Row(
-    Modifier.fillMaxWidth().heightIn(min = 56.dp).alpha(if (dim) 0.55f else 1f).clip(RoundedCornerShape(16.dp)).pressTone(RoundedCornerShape(16.dp), role = Role.Button, onClick = onClick).padding(horizontal = 4.dp, vertical = 6.dp).testTag(tag),
+    Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).pressTone(RoundedCornerShape(12.dp), role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp).testTag(tag),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
   ) {
+    lucide("link")?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-      Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
-      Text(line, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+      Text(title, style = MaterialTheme.typography.bodyLarge)
+      Text(line, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     }
-    lucide(if (open) "chevron-up" else "chevron-down")?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.outline) }
+    if (open) lucide("check")?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurface) }
   }
 }
 
 @Composable
-private fun CatalogDetail(entry: CatalogEntry, language: String, onAdd: suspend (String?, String?, String?, String?) -> Boolean) {
+private fun CatalogDetail(entry: CatalogEntry, language: String, onAdd: suspend (AddRequest) -> Boolean) {
   val colors = MaterialTheme.colorScheme
   var url by rememberSaveable(entry.id) { mutableStateOf("") }
-  Column(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    if (entry.ownClient) {
-      Meta(stringResource(if (entry.hasClient) R.string.connections_add_own_client_set else R.string.connections_add_own_client), color = if (entry.hasClient) colors.onSurfaceVariant else toneColor(Tone.Warn))
-    }
+  var way by rememberSaveable(entry.id) { mutableStateOf(entry.setup) }
+  var values by remember(entry.id) { mutableStateOf(mapOf<String, String>()) }
+  // The fields of another way are not known here; picking one adds it that way, and its card asks for the rest.
+  val fields = if (way == entry.setup) entry.fields else emptyList()
+  Column(Modifier.padding(horizontal = 4.dp).testTag("add-detail-${entry.id}"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    entry.aboutIn(language).takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+    if (entry.added) Meta(stringResource(R.string.connections_add_already_line))
+    Meta(stringResource(setupLine(way)), Modifier.testTag("add-needs-${entry.id}"), color = if (way in setOf("none", "sign_in", "unknown")) colors.onSurfaceVariant else toneColor(Tone.Warn))
+    SetupWays(way, entry.alternatives.filter { it != way } + listOf(entry.setup).filter { it != way }, "add-way-${entry.id}") { way = it }
     if (entry.runsProgram) {
       // The whole command, never cut, before the person says yes to running it (the MCP security guidance asks for this).
       Text(stringResource(R.string.connections_add_runs), style = MaterialTheme.typography.bodyMedium)
@@ -453,39 +531,47 @@ private fun CatalogDetail(entry: CatalogEntry, language: String, onAdd: suspend 
         Modifier.fillMaxWidth().background(colors.surfaceContainer, RoundedCornerShape(12.dp)).padding(12.dp).testTag("add-command-${entry.id}"),
         style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
       )
-      // The yes says what it does, right under the command it runs.
-      ActionButton(
-        label = stringResource(R.string.connections_add_run),
-        workingLabel = stringResource(R.string.connections_adding),
-        doneLabel = stringResource(R.string.connections_added),
-        errorLabel = stringResource(R.string.connections_add_failed),
-        icon = "terminal",
-        modifier = Modifier.testTag("add-run-${entry.id}"),
-        action = { onAdd(entry.id, null, null, entry.command) },
-      )
-    } else {
-      if (entry.url == null) Field(stringResource(R.string.connections_add_url), url, entry.urlHint.orEmpty(), "add-url-${entry.id}") { url = it }
-      ActionButton(
-        label = stringResource(R.string.connections_add_do),
-        workingLabel = stringResource(R.string.connections_adding),
-        doneLabel = stringResource(R.string.connections_added),
-        errorLabel = stringResource(R.string.connections_add_failed),
-        icon = "plus",
-        enabled = entry.url != null || url.isNotBlank(),
-        modifier = Modifier.testTag("add-do-${entry.id}"),
-        action = { onAdd(entry.id, url.takeIf { entry.url == null }, null, null) },
-      )
     }
+    if (way == entry.setup) entry.guide?.let { GuideView(it, language, open = fields.isNotEmpty(), tag = "add-guide-${entry.id}") }
+    if (!entry.runsProgram && entry.url == null) Field(stringResource(R.string.connections_add_url), url, entry.urlHint.orEmpty(), "add-url-${entry.id}", KeyboardType.Uri) { url = it }
+    if (fields.isNotEmpty()) {
+      SetupFields(fields, values, language, "add-field-${entry.id}") { name, value -> values = values + (name to value) }
+      Meta(stringResource(R.string.setup_secret_note))
+    }
+    val ready = (entry.runsProgram || entry.url != null || url.isNotBlank()) && fields.all { !it.required || it.default != null || !values[it.name].isNullOrBlank() }
+    ActionButton(
+      label = stringResource(if (entry.runsProgram) R.string.connections_add_run else if (fields.isNotEmpty()) R.string.setup_save else R.string.connections_add_do),
+      workingLabel = stringResource(if (fields.isNotEmpty()) R.string.setup_saving else R.string.connections_adding),
+      doneLabel = stringResource(R.string.connections_added),
+      errorLabel = stringResource(R.string.connections_add_failed),
+      icon = if (entry.runsProgram) "terminal" else "plus",
+      enabled = ready,
+      modifier = Modifier.testTag(if (entry.runsProgram) "add-run-${entry.id}" else "add-do-${entry.id}"),
+      action = {
+        val fromRegistry = entry.source == "registry"
+        onAdd(
+          AddRequest(
+            catalog = entry.id.takeUnless { fromRegistry },
+            registry = entry.id.takeIf { fromRegistry },
+            url = url.takeIf { !entry.runsProgram && entry.url == null },
+            command = entry.command.takeIf { entry.runsProgram },
+            values = values.filterValues { it.isNotBlank() },
+            setup = way.takeIf { it != entry.setup },
+          )
+        )
+      },
+    )
   }
 }
 
 @Composable
-private fun UrlDetail(onAdd: suspend (String?, String?, String?, String?) -> Boolean) {
+private fun UrlDetail(onAdd: suspend (AddRequest) -> Boolean) {
   var url by rememberSaveable { mutableStateOf("") }
   var title by rememberSaveable { mutableStateOf("") }
-  Column(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+  Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Field(stringResource(R.string.connections_add_url), url, "https://", "add-url-field", KeyboardType.Uri) { url = it }
     Field(stringResource(R.string.connections_add_name), title, "", "add-name-field") { title = it }
+    Meta(stringResource(R.string.connections_add_url_checks))
     ActionButton(
       label = stringResource(R.string.connections_add_do),
       workingLabel = stringResource(R.string.connections_adding),
@@ -494,10 +580,51 @@ private fun UrlDetail(onAdd: suspend (String?, String?, String?, String?) -> Boo
       icon = "plus",
       enabled = url.isNotBlank(),
       modifier = Modifier.testTag("add-url-do"),
-      action = { onAdd(null, url, title, null) },
+      action = { onAdd(AddRequest(url = url, title = title)) },
     )
   }
 }
+
+/**
+ * Setting a connector up on its card: what it needs and why it is not there yet, its guide (open while it needs setting
+ * up), the fields it asks for, the other ways it can be set up, and one action that sends what was typed. What the
+ * server answers is the card's new state: connected, a sign-in, or the reason it is still not.
+ */
+@Composable
+private fun SetupPanel(connector: Connector, language: String, error: String?, onSetup: suspend (Map<String, String?>, String?) -> Boolean) {
+  val setup = connector.setup
+  var values by remember(connector.name, setup.kind) { mutableStateOf(mapOf<String, String>()) }
+  val scope = rememberCoroutineScope()
+  Column(Modifier.padding(horizontal = 4.dp).testTag("setup-${connector.name}"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Meta(stringResource(setupLine(setup.kind)))
+    SetupWays(setup.kind, setup.alternatives, "setup-way-${connector.name}") { way ->
+      // Another way is kept at once, and then asks for its own fields.
+      values = emptyMap()
+      scope.launch { onSetup(emptyMap(), way) }
+    }
+    setup.guide?.let { GuideView(it, language, open = connector.needsSetup, tag = "setup-guide-${connector.name}") }
+    if (setup.fields.isNotEmpty()) {
+      SetupFields(setup.fields, values, language, "setup-field-${connector.name}") { name, value -> values = values + (name to value) }
+      Meta(stringResource(R.string.setup_secret_note))
+      ActionButton(
+        label = stringResource(R.string.setup_save),
+        workingLabel = stringResource(R.string.setup_saving),
+        doneLabel = stringResource(R.string.setup_saved),
+        errorLabel = stringResource(R.string.setup_save_failed),
+        icon = "check",
+        enabled = readyToSend(setup.fields, values),
+        modifier = Modifier.testTag("setup-save-${connector.name}"),
+        action = {
+          val ok = onSetup(values.filterValues { it.isNotBlank() }, null)
+          if (ok) values = emptyMap()
+          ok
+        },
+      )
+    }
+    if (!error.isNullOrBlank()) Meta(stringResource(R.string.setup_refused, error), color = toneColor(Tone.Danger))
+  }
+}
+
 
 /** A field as a tray: a tone off its surroundings, a step lighter while it has the focus, and no line. */
 @Composable

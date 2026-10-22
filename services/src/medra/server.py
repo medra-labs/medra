@@ -455,6 +455,9 @@ def create_app(
         # Conversations from before titles existed are named once, in the background, so startup never waits for the titler.
         tasks.append(asyncio.create_task(titles.backfill()))
         await connectors.start()
+        # The MCP registry, the catalog's long tail, is read in the background and kept fresh (connector_registry.py).
+        if settings.connector_registry_url:
+            tasks.append(asyncio.create_task(connectors.directory.run()))
         try:
             yield
         finally:

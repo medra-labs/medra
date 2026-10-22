@@ -37,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -78,6 +80,10 @@ import dev.medra.app.ui.motion.timeline
 import dev.medra.app.ui.render.Meta
 import dev.medra.app.ui.render.lucide
 import dev.medra.app.ui.render.rich.EmptyState
+import dev.medra.app.ui.components.PickerItem
+import dev.medra.app.ui.components.PickerSearch
+import dev.medra.app.ui.components.SearchPicker
+import java.util.Locale
 
 /**
  * Personalization: how Medra talks to the person, read by every agent (docs/DECISIONS.md, "Personalization and one settings
@@ -127,7 +133,7 @@ fun ProfileContent(
               pref,
               open = state.open == pref.id,
               failed = state.failed == pref.id,
-              languages = if (pref.id == settings.languagePreference) languageChoices(pref.value, settings) else null,
+              languages = if (pref.id == settings.languagePreference) languageList(pref.value, settings) else null,
               onToggle = { onToggle(pref.id) },
               onChoose = { onChoose(pref.id, it) },
               onSave = { onSave(pref.id, it) },
@@ -172,11 +178,44 @@ fun sectionsOf(prefs: List<Preference>, settings: PersonalizationSettings = Pers
   }.filter { it.second.isNotEmpty() }
 }
 
-/** The languages the list offers: the settings' own, with one the person set before that is not among them first. */
-fun languageChoices(current: String?, settings: PersonalizationSettings = PersonalizationSettings()): List<String> {
-  val names = settings.languages.map { it.name }
-  return if (current.isNullOrBlank() || names.any { sameLanguage(it, current) }) names else listOf(current) + names
+/** A language as the picker shows it: its [name] in its own language (what is kept and told to the agents) and its names in other languages, which the search also finds. */
+data class LanguageChoice(val code: String, val name: String, val otherNames: List<String>)
+
+private fun ownName(code: String): String {
+  val locale = Locale.forLanguageTag(code)
+  return locale.getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }
 }
+
+/**
+ * Every language the picker offers: the settings' own first, then (with allLanguages) every other the system can name in
+ * its own language, in alphabetical order. A language set before that is not among them comes first, as it was written.
+ */
+fun languageList(current: String?, settings: PersonalizationSettings = PersonalizationSettings()): List<LanguageChoice> {
+  fun choice(code: String) =
+    LanguageChoice(code, ownName(code), settings.searchNamesIn.map { Locale.forLanguageTag(code).getDisplayLanguage(Locale.forLanguageTag(it)) }.distinct())
+  val first = settings.languages.map { choice(it.code) }
+  val rest =
+    if (!settings.allLanguages) emptyList()
+    else Locale.getISOLanguages().asSequence().filter { code -> settings.languages.none { it.code == code } }.map(::choice)
+      .filter { it.name.isNotBlank() && !it.name.equals(it.code, ignoreCase = true) && namedInItself(it.code) }
+      .distinctBy { it.name.lowercase() }.sortedBy { PickerSearch.fold(it.name) }.toList()
+  val all = (first + rest).distinctBy { it.name.lowercase() }
+  return if (current.isNullOrBlank() || all.any { sameLanguage(it.name, current) }) all else listOf(LanguageChoice("", current.trim(), emptyList())) + all
+}
+
+/**
+ * Whether the system has a name for [code] in that language itself. Without one it falls back to the name in another
+ * language ("Alto alemán antiguo"), which would offer a language under a name that is not its own.
+ */
+private fun namedInItself(code: String): Boolean {
+  val locale = Locale.forLanguageTag(code)
+  val own = locale.getDisplayLanguage(locale)
+  val fallbacks = listOf(Locale.ENGLISH, Locale.getDefault()).filter { it.language != code }.map { locale.getDisplayLanguage(it) }
+  return own !in fallbacks
+}
+
+/** The names the language list offers, in order. */
+fun languageChoices(current: String?, settings: PersonalizationSettings = PersonalizationSettings()): List<String> = languageList(current, settings).map { it.name }
 
 /** "español" set before the list existed is the list's "Español". */
 fun sameLanguage(a: String?, b: String?): Boolean = a != null && b != null && a.trim().equals(b.trim(), ignoreCase = true)
@@ -278,7 +317,7 @@ private fun PreferenceRow(
   pref: Preference,
   open: Boolean,
   failed: Boolean,
-  languages: List<String>?,
+  languages: List<LanguageChoice>?,
   onToggle: () -> Unit,
   onChoose: (String?) -> Unit,
   onSave: suspend (String?) -> Boolean,
@@ -310,7 +349,7 @@ private fun PreferenceRow(
         when {
           languages != null -> {
             Option(stringResource(R.string.profile_language_auto), chosen = pref.value == null, tag = "none:${pref.id}", hint = stringResource(R.string.profile_language_auto_hint)) { onChoose(null) }
-            for (language in languages) Option(language, chosen = sameLanguage(pref.value, language), tag = "language:$language") { onChoose(language) }
+            LanguagePicker(pref.value, languages, onChoose)
           }
           pref.kind == "choice" -> {
             Option(stringResource(R.string.profile_none), chosen = pref.value == null, tag = "none:${pref.id}") { onChoose(null) }
@@ -322,6 +361,40 @@ private fun PreferenceRow(
       }
     }
   }
+}
+
+/** The languages, in a picker with a search that finds each by its own name and by its name in Spanish and English. */
+@Composable
+private fun LanguagePicker(value: String?, languages: List<LanguageChoice>, onChoose: (String?) -> Unit) {
+  var query by rememberSaveable { mutableStateOf("") }
+  var open by rememberSaveable { mutableStateOf(false) }
+  val chosen = languages.firstOrNull { sameLanguage(it.name, value) }
+  // Under each language, its name in the language the phone shows, when that is another.
+  val shown = LocalConfiguration.current.locales[0]
+  val items =
+    remember(languages, shown) {
+      languages.map { language ->
+        val here = if (language.code.isEmpty()) null else Locale.forLanguageTag(language.code).getDisplayLanguage(shown)
+        PickerItem("language:${language.name}", language.name, here?.takeUnless { it.equals(language.name, ignoreCase = true) }, language.otherNames)
+      }
+    }
+  SearchPicker(
+    label = stringResource(R.string.profile_language_pick),
+    items = PickerSearch.filter(query, items),
+    chosen = chosen?.let { "language:${it.name}" },
+    chosenTitle = chosen?.name,
+    query = query,
+    onQuery = { query = it },
+    open = open,
+    onOpen = { open = it },
+    onPick = { key ->
+      onChoose(key.removePrefix("language:"))
+      open = false
+      query = ""
+    },
+    placeholder = stringResource(R.string.profile_language_choose),
+    tag = "languages",
+  )
 }
 
 /** A choice: chosen is the fill tone (docs/DESIGN.md), the rest sit on a surface tone; a style says what it does under its name. */

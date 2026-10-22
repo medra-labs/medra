@@ -246,4 +246,6 @@
     <string name="trend_steady">estable</string>
     <string name="trend_described">%1$s: %2$s, de %3$s a %4$s, mínimo %5$s, máximo %6$s</string>
     <string name="no_conversations_match">Ninguna conversación habla de «%1$s».</string>
+    <string name="picker_choose">Elige…</string>
+    <string name="picker_nothing">Nada coincide con «%1$s».</string>
 </resources>

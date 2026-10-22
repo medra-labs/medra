@@ -143,12 +143,31 @@ each, the tools it brings, which agents may use it, and an on switch.
 
 ### Adding one from the phone
 
-In Connections, the + opens the services the server knows (`connector_catalog`: Google Calendar, Home Assistant, GitHub
-and Notion by default, each at the address its own documentation gives) and a field for any remote MCP server's
-address. What you add is kept on the server in `data/connectors/added.json`, next to the ones in `medra.toml`, and the
-phone shows what the server kept. A remote server is reached over HTTP. A connector that runs a program on the server
-(stdio) can only come from the catalog, which you write in `medra.toml`; the phone shows its whole command and asks
-before it is added.
+In Connections, the + opens a list you can search. First come the services Medra knows, each with a guide
+(`connector_catalog`: Google Calendar, Google Drive, Gmail, Home Assistant, GitHub, Notion and Slack by default), then
+every remote server in the official [MCP Registry](https://registry.modelcontextprotocol.io). Your server keeps a copy of
+the registry in `data/connectors/registry.json` and refreshes it every 6 hours (`connector_registry_refresh_hours`);
+`connector_registry_url = ""` turns it off. The last row adds any remote MCP server by its address.
+
+Picking a service shows what it needs, and the phone asks only for that:
+
+| What the server needs | What the phone asks |
+| --- | --- |
+| Nothing | Nothing. |
+| A sign-in where the service registers Medra by itself (Notion, Linear) | Nothing; then "Iniciar sesión". |
+| Your own OAuth client (Google, Slack, GitHub's sign-in) | The client ID and secret, with a guide and the callback URL to paste. |
+| A token or API key (Home Assistant, GitHub's token) | The token, sent as `Authorization: Bearer`. |
+| Header values (an `X-API-Key`) | The values the registry or the service names. |
+| Variables for a program on the server | The variables the catalog entry names. |
+
+Medra works this out by asking the server itself when it starts, and from what the catalog or the registry says. What
+you type is kept encrypted on the server with the sign-ins (it needs `MEDRA_CONNECTOR_KEY`, below) and never comes back
+to the phone. "Guardar y comprobar" connects with it straight away, and the card shows what happened: connected, ready to
+sign in, or why not, such as a key the service refused or a client ID it does not know.
+
+What you add is kept on the server in `data/connectors/added.json`, next to the ones in `medra.toml`. A connector that
+runs a program on the server (stdio) can only come from the catalog, which you write in `medra.toml`; the phone shows its
+whole command and asks before it is added.
 
 ### Signing in
 
@@ -174,7 +193,8 @@ to forget them (when it says where) and deletes them here.
 
 How Medra presents itself to the service, in this order:
 
-1. **Your own OAuth client**, when you made one at the service. Google Calendar and GitHub only work this way. Put it in
+1. **Your own OAuth client**, when you made one at the service. Google, Slack and GitHub's sign-in only work this way.
+   The phone asks for it, with a guide for each service and the callback URL to copy. You can also put it in
    `medra.toml`, by the connector's name or the catalog entry's id, with the secret in `.env`:
 
    ```toml
@@ -249,17 +269,22 @@ Writing `connector_catalog` replaces the default list, so copy the entries you w
 
 ### Google Calendar
 
-Google runs an MCP server for Calendar at `https://calendarmcp.googleapis.com/mcp/v1`
-([its guide](https://developers.google.com/workspace/calendar/api/guides/configure-mcp-server)). It signs in only with
-your own OAuth client:
+Google runs MCP servers for Calendar (`https://calendarmcp.googleapis.com/mcp/v1`), Drive
+(`https://drivemcp.googleapis.com/mcp/v1`) and Gmail (`https://gmailmcp.googleapis.com/mcp/v1`)
+([its guide](https://developers.google.com/workspace/guides/configure-mcp-servers)). They are in the Workspace Developer
+Preview and sign in only with your own OAuth client. The phone walks you through it when you pick one:
 
-1. In the [Google Cloud Console](https://console.cloud.google.com/), pick a project and enable the Google Calendar API
-   and the Google Calendar MCP API. Set up the consent screen and add your own address as a test user.
-2. Create an OAuth client of type **Web application**, with `<public_url>/connectors/oauth/callback` as its authorized
-   redirect URI, and add the Calendar scopes the guide lists.
-3. Put the client in `medra.toml` under `[connector_oauth_clients.google_calendar]` (above) and its secret in `.env`, and
-   restart Medra.
-4. On the phone, add Google Calendar from the + and tap "Iniciar sesión".
+1. Join the [Workspace Developer Preview](https://developers.google.com/workspace/preview) and pick or create a project
+   in the [Google Cloud Console](https://console.cloud.google.com/).
+2. Enable the service's API and its MCP API (for Calendar, `calendar-json.googleapis.com` and
+   `calendarmcp.googleapis.com`).
+3. In Google Auth Platform, choose External as the audience and add your own address as a test user.
+4. Create a client of type **Web application**, with `<public_url>/connectors/oauth/callback` as its authorized redirect
+   URI. Google takes only a public domain name there, never a bare IP; a Tailscale `ts.net` name works.
+5. On the phone, type the client ID and secret and tap "Guardar y comprobar". Medra asks Google whether it knows the
+   client (nothing is signed in for that), then shows "Iniciar sesión".
+
+While the app is in Testing, Google ends the sign-in after 7 days and Medra asks for it again.
 
 The older way still works: [`@cocal/google-calendar-mcp`](https://github.com/nspady/google-calendar-mcp) over stdio, with
 the table above, a Desktop app client and a sign-in run once on a computer with a browser
@@ -275,9 +300,11 @@ Home Assistant, go to Settings, Devices & services, Add integration, and add **M
 reach only the entities exposed to voice assistants (Settings, Voice assistants, Expose), so expose only what Medra may
 see and control. By default only an administrator may use `/api/mcp`.
 
-- **Signing in from the phone.** Add Home Assistant from the +, give it the address where the Medra server reaches it
-  (such as `http://192.168.1.20:8123/api/mcp`), and tap "Iniciar sesión". Home Assistant takes a Client ID Metadata
-  Document; if it cannot fetch your server's, tap "Iniciar sesión" once more and Medra registers instead.
+- **From the phone, with a token.** Make a long-lived access token (your profile, Security, at the bottom), add Home
+  Assistant from the +, give it the address where the Medra server reaches it (such as
+  `http://192.168.1.20:8123/api/mcp`) and paste the token. The guide in the app has links that open each page.
+- **From the phone, signing in.** Pick "Iniciando sesión" under "Cómo" on its card. Home Assistant takes a Client ID
+  Metadata Document; if it cannot fetch your server's, tap "Iniciar sesión" once more and Medra registers instead.
 - **With a token.** Make a long-lived access token (your profile, Security, Long-lived access tokens), put it in `.env`
   as `MEDRA_HA_TOKEN=eyJ...`, and add the connector in `medra.toml`:
 
@@ -295,14 +322,26 @@ see and control. By default only an administrator may use `/api/mcp`.
 ### GitHub and Notion
 
 - **GitHub** runs its MCP server at `https://api.githubcopilot.com/mcp/`
-  ([github-mcp-server](https://github.com/github/github-mcp-server)). It signs in only with an OAuth app of your own (put
-  it under `[connector_oauth_clients.github]`, with the callback above), or with a personal access token as an
-  `Authorization = "Bearer ${GITHUB_TOKEN}"` header in `medra.toml`.
+  ([github-mcp-server](https://github.com/github/github-mcp-server)). From the phone, paste a fine-grained personal access
+  token, or pick "Tu cliente OAuth" and give it an OAuth app of your own, with the callback above.
+- **Slack** runs its MCP server at `https://mcp.slack.com/mcp`. It signs in only with a Slack app you create for your
+  workspace; the guide in the app gives the steps and the redirect URL.
 - **Notion** runs its MCP server at `https://mcp.notion.com/mcp`
   ([its guide](https://developers.notion.com/docs/get-started-with-mcp)) and signs in on its own: add it from the + and
   tap "Iniciar sesión".
 
 ### Any other MCP server
 
-A remote one is added from the + by its address. One that runs on the server goes in `medra.toml`, as a connector or a
-catalog entry, with `kind = "other"`. Its secrets go in `.env`, named with `${NAME}`.
+A remote one is found in the + by searching the registry, or added by its address; Medra asks it what it needs. One that
+runs on the server goes in `medra.toml`, as a connector or a catalog entry, with `kind = "other"`. Its secrets go in
+`.env`, named with `${NAME}`, or the catalog entry names them as fields the phone asks for:
+
+```toml
+[[connector_catalog]]
+id = "weather_local"
+title = "Weather (on the server)"
+transport = "stdio"
+command = "npx"
+args = ["-y", "some-weather-mcp@1.2.0"]
+fields = [{ name = "api_key", env = "WEATHER_API_KEY", label = { en = "API key", es = "Clave de API" } }]
+```
