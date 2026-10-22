@@ -43,6 +43,19 @@ class LiveScreenTest {
   }
 
   @Test
+  fun theScreenSaysBeforeATapWhatEachPieceIsWiredTo() {
+    val screen = OpenUiMapper.screen(open(sample("gloves")))
+    val live = screen.live!!
+    val carousel = group(screen).children[0] as Piece.Carousel
+    val more = group(screen).children[2] as Piece.Button
+    // The carousel keeps its pick on the screen, and the button asks the agent.
+    assertTrue(live.binds(carousel.id!!, "selected"))
+    assertNull(live.action(carousel.id!!))
+    assertEquals(ActionReach.Asks, live.action(more.id!!))
+    assertFalse(live.binds(more.id!!, "selected"))
+  }
+
+  @Test
   fun theButtonSendsTheNameOfThePickedGloveAsContext() {
     val said = ArrayList<String>()
     val session = open(sample("gloves"), said = said)

@@ -28,7 +28,6 @@ import dev.medra.app.data.OpenUiSessions
 import dev.medra.app.data.ReplySplit
 import dev.medra.app.data.Turn
 import dev.medra.app.settings.AssistantSettings
-import dev.openui.lang.Editing
 import dev.openui.lang.Library
 import dev.openui.lang.Session
 import kotlinx.coroutines.Dispatchers
@@ -97,12 +96,6 @@ data class ChatTurn(
 /** The turn once it stops working: the step still running is over, or failed when the turn did. */
 internal fun ChatTurn.settled(failed: Boolean = false): ChatTurn =
   copy(working = false, status = null, asking = null, steps = stepsSettled(steps, failed), exchanges = exchangesSettled(exchanges), nudges = emptyList())
-
-/** What the person chose in a screen, as the line that shimmers while it is answered: its first line, kept short. */
-internal fun choiceLine(chose: String, max: Int = 60): String {
-  val line = chose.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
-  return if (line.length <= max) line else line.take(max).trimEnd() + "…"
-}
 
 /** What the model is given of the conversation so far: only exchanges that were answered. */
 internal fun historyOf(turns: List<ChatTurn>): List<Turn> = turns.filter { it.text.isNotEmpty() }.flatMap { listOf(Turn("user", it.said), Turn("assistant", it.text)) }
@@ -446,7 +439,7 @@ class ChatViewModel(
       is AssistantEvent.Card -> followCard(event.card)
       is AssistantEvent.Failed, AssistantEvent.Stopped -> { showNow(index, lib, final = true); persist() }
       is AssistantEvent.OfferMade, is AssistantEvent.OfferDeclined, is AssistantEvent.Chose -> persist()
-      // The screen the model changed after a choice is drawn again where it is, in its own turn.
+      // Only in a conversation kept before answers to a tap came as new messages: the screen as the model changed it then.
       is AssistantEvent.Edited -> { show(event.turn, lib, event.text, final = true); persist() }
       is AssistantEvent.Title -> { _title.value = event.title; titleBy = event.by; persist() }
       else -> Unit
@@ -529,7 +522,7 @@ class ChatViewModel(
   private fun show(index: Int, lib: Library, text: String, final: Boolean) {
     val parts = ReplySplit.of(text)
     val screen = parts.code?.let { code ->
-      // A button the person presses with an action tells the model, and the screen changes where it is.
+      // A tap that asks the agent sends a new message; the screen it was on keeps its session, so its picks and ticks stay.
       val session = OpenUiSessions.open(lib, sessions[index], app = { call -> viewModelScope.launch { apps.entry(call) } }) { interact(index, it) }
       session.push(code)
       if (final) session.end()
@@ -540,50 +533,21 @@ class ChatViewModel(
   }
 
   /**
-   * The person acted inside a screen. Nothing is written in the thread: the model is told what they chose, and
-   * the screen of that turn changes where it is, once the model's patch has finished arriving.
+   * The person acted inside a screen of turn [index] in a way that asks the agent ([chose] is what the tap says, with its
+   * context). It answers as a new message, the tap's words as the person's bubble, and the screen it came from stays as it
+   * was (docs/DECISIONS.md, "Acting on a screen is never destructive"): only what was tapped takes the chosen tone, and
+   * that is kept in the log so it looks the same when the conversation opens again.
    */
   fun interact(index: Int, chose: String): Boolean {
-    // One at a time: a second tap while the first is answered does nothing.
-    if (_turns.value.any { it.working }) return false
-    val turn = _turns.value.getOrNull(index) ?: return false
-    val code = ReplySplit.of(turn.text).code ?: return false
-    val history = background + historyOf(_turns.value.take(index + 1))
-    // What was tapped shows it was chosen at once, and is kept in the log so the screen looks the same when it opens again.
+    // One at a time: a tap while an answer is being written does nothing.
+    if (!canSend(chose)) return false
+    if (_turns.value.getOrNull(index) == null) return false
     val picked = pressed?.takeIf { it.first == index }
-    // At once, before the server answers: the turn works (the light comes on) and its line says what was chosen.
-    change(index) { t ->
-      t.copy(working = true, failure = null, steps = emptyList(), answered = null, complete = false, status = choiceLine(chose), chosen = picked?.let { t.chosen + (it.second to it.third) } ?: t.chosen)
+    picked?.let { (turnAt, group, label) ->
+      change(index) { it.copy(chosen = it.chosen + (group to label)) }
+      record("chose", JsonObject(mapOf("turn" to JsonPrimitive(turnAt + logOffset), "group" to JsonPrimitive(group), "label" to JsonPrimitive(label))))
     }
-    picked?.let { (turnAt, group, label) -> record("chose", JsonObject(mapOf("turn" to JsonPrimitive(turnAt + logOffset), "group" to JsonPrimitive(group), "label" to JsonPrimitive(label)))) }
-    running = viewModelScope.launch {
-      val lib = library()
-      var answer: String? = null
-      client.chat("The person chose: $chose", history, edit = true, agent = agentId).collect { event ->
-        when (event) {
-          is AssistantEvent.Done -> answer = event.text
-          is AssistantEvent.Status, is AssistantEvent.Ask -> change(index) { turnAfter(it, event) }
-          is AssistantEvent.Card -> { change(index) { turnAfter(it, event) }; followCard(event.card); appChangeOf(event)?.let(tell) }
-          is AssistantEvent.App -> { change(index) { turnAfter(it, event) }; appChangeOf(event)?.let(tell) }
-          is AssistantEvent.Failed -> { val why = event.message ?: failureWords(); change(index) { it.copy(failure = why) } }
-          is AssistantEvent.Unavailable -> change(index) { it.copy(failure = unavailable(event)) }
-          else -> Unit
-        }
-      }
-      answer?.let { reply ->
-        val patch = ReplySplit.of(reply)
-        val now = _turns.value[index]
-        val merged = patch.code?.let { Editing.merge(code, it, lib) } ?: code
-        val text = listOf(patch.before.ifEmpty { now.before }, "```openui-lang\n$merged\n```", patch.after.ifEmpty { now.after }).filter { it.isNotEmpty() }.joinToString("\n\n")
-        show(index, lib, text, final = true)
-        change(index) { it.copy(text = text, complete = true) }
-        // The changed screen is the answer now, for this phone when it opens the conversation again and for the model.
-        record("edited", JsonObject(mapOf("turn" to JsonPrimitive(index + logOffset), "text" to JsonPrimitive(text))))
-      }
-      change(index) { it.copy(working = false, status = null, steps = stepsSettled(it.steps)) }
-      persist()
-    }
-    return true
+    return send(chose)
   }
 
   private suspend fun library(): Library =

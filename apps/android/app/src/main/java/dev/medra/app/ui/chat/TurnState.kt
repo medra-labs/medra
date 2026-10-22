@@ -85,7 +85,7 @@ internal fun ChatLog.after(seq: Long, event: AssistantEvent): ChatLog {
     // What the person decided about an offer belongs to the turn that offered it, which may be an earlier one.
     event is AssistantEvent.OfferMade -> turns.map { t -> if (t.offers.any { it.id == event.id }) t.copy(offers = if (event.app != null) offersMade(t.offers, event.id, event.app) else offersAfter(t.offers, event.id, make = true)) else t }
     event is AssistantEvent.OfferDeclined -> turns.map { t -> if (t.offers.any { it.id == event.id }) t.copy(offers = offersAfter(t.offers, event.id, make = false)) else t }
-    // What the person chose in a screen, and the screen the model changed for it, belong to the turn of that screen.
+    // What the person chose in a screen belongs to the turn of that screen, and so does a screen an older log says the model changed in place.
     event is AssistantEvent.Chose -> turns.mapIndexed { i, t -> if (i == event.turn) t.copy(chosen = t.chosen + (event.group to event.label)) else t }
     event is AssistantEvent.Edited -> turns.mapIndexed { i, t -> if (i == event.turn) t.copy(text = event.text) else t }
     // The conversation's title belongs to no turn: the header takes it (ChatViewModel.title).

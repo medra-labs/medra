@@ -27,6 +27,15 @@ import kotlin.math.roundToInt
 private val bubbleSide = 16.dp
 private val bubbleTop = 10.dp
 
+/**
+ * What the bubble shows of a message: a tap that asked the agent sends its words and then `Context:` with what the screen
+ * held (data/OpenUiSessions.say). The agent reads both; the person sees their words.
+ */
+internal fun spoken(said: String): String {
+  val at = said.lastIndexOf(dev.medra.app.data.OpenUiSessions.CONTEXT)
+  return if (at > 0) said.substring(0, at) else said
+}
+
 /** The person's words, in their bubble. It just shows: they wrote it, so there is nothing to reveal. */
 @Composable
 fun SentBubble(text: String, modifier: Modifier = Modifier) {

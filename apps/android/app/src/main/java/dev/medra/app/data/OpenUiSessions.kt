@@ -10,7 +10,7 @@ import kotlinx.serialization.json.JsonElement
 object OpenUiSessions {
   /**
    * A session for a screen text that was just read again. It keeps the person's values from [previous], the session
-   * the same screen had before, so a tick or a pick survives the next chunk of the stream and the model's next patch.
+   * the same screen had before, so a tick or a pick survives the next chunk of the stream.
    * [send] receives what a button asked the assistant, with the context it carries. A button whose context names an app
    * and an entry (`{app, entry}`, services/README.md) logs that entry: it goes to [app] instead of the model when given.
    * [fresh] starts the values again, as after an entry was logged and the field should be empty.
@@ -24,7 +24,10 @@ object OpenUiSessions {
       }
     })
 
+  /** What comes between a tap's words and its context, so a bubble can show only the words. */
+  const val CONTEXT = "\n\nContext: "
+
   /** The button's words, then its context as JSON when it has one: `Context: ["Passport","Charger"]`. */
   fun say(message: String, context: Any?): String =
-    if (context == null) message else message + "\n\nContext: " + Json.encodeToString(JsonElement.serializer(), OpenUiMapper.value(context))
+    if (context == null) message else message + CONTEXT + Json.encodeToString(JsonElement.serializer(), OpenUiMapper.value(context))
 }

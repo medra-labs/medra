@@ -55,8 +55,6 @@ class ChatRunTest {
   private val reads = ArrayList<Long>()
   /** The steers an agent read, which can no longer be taken back. */
   private val readSteers = HashSet<String>()
-  /** What the stand-in's /chat answers when the person acts on a screen: the model's patch of it. */
-  @Volatile private var edit = ""
   private lateinit var http: HttpServer
   private val scope = CoroutineScope(SupervisorJob())
   private lateinit var connection: Connection
@@ -81,16 +79,6 @@ class ChatRunTest {
       running = true
       event("message", body.getValue("message").jsonPrimitive.content)
       val reply = buildJsonObject { put("conversation", "c1"); put("run", "r1"); put("after", after) }.toString().toByteArray()
-      exchange.responseHeaders.add("connection", "close")
-      exchange.sendResponseHeaders(200, reply.size.toLong())
-      exchange.responseBody.use { it.write(reply) }
-    }
-    // What the person decided on the phone is added to the log, as the server does.
-    http.createContext("/chat") { exchange ->
-      exchange.requestBody.readBytes()
-      val done = buildJsonObject { put("type", "done"); put("text", edit) }.toString()
-      val reply = "data: $done\n\n".toByteArray()
-      exchange.responseHeaders.add("content-type", "text/event-stream")
       exchange.responseHeaders.add("connection", "close")
       exchange.sendResponseHeaders(200, reply.size.toLong())
       exchange.responseBody.use { it.write(reply) }
@@ -350,30 +338,55 @@ class ChatRunTest {
   }
 
   @Test
-  fun whatThePersonChoseInAScreenAndTheScreenItChangedAreThereWhenItOpensAgain() {
-    val screenText = "```openui-lang\nroot = Reply([red, blue])\nred = Button(\"Rojo\", @ToAssistant(\"Rojo\"))\nblue = Button(\"Azul\", @ToAssistant(\"Azul\"))\n```"
-    val changed = "```openui-lang\nroot = Reply([red, blue, note])\nnote = Text(\"Buena elección\")\n```"
-    edit = changed
+  fun aTapThatAsksTheAgentIsANewMessageAndTheScreenItCameFromStaysAsItWas() {
+    val screenText = "```openui-lang\nroot = Reply([red, blue])\nred = Button(\"Rojo\", @ToAssistant(\"Rojo\"))\nblue = Button(\"Azul\", @ToAssistant(\"Azul\", \"tono frío\"))\n```"
     val (screen, first) = open(null)
     first.send("¿rojo o azul?")
     until("the message in the log") { synchronized(log) { log.isNotEmpty() } }
     event("done", screenText)
     until("the screen") { first.turns.value.singleOrNull()?.let { it.complete && it.screen.piece != null } == true }
-    // The person taps Azul: the tap tells the model, and what was tapped is the turn's choice at once.
+    // The person taps Azul: it goes as their next message, with its context, and what was tapped is chosen at once.
     first.press(0, "g:root", "Azul") { first.tap(0, "blue") }
-    assertEquals(mapOf("g:root" to "Azul"), first.turns.value.single().chosen)
-    until("the changed screen") { !first.turns.value.single().working && first.turns.value.single().text.contains("Buena elección") }
-    until("the choice and the screen in the log") { synchronized(log) { log.any { it.contains("\"edited\"") } } }
+    assertEquals(mapOf("g:root" to "Azul"), first.turns.value.first().chosen)
+    until("the tap as a new message") { messages() == listOf("¿rojo o azul?", "Azul\n\nContext: \"tono frío\"") }
+    until("the new turn") { first.turns.value.size == 2 }
+    assertEquals("Azul", spoken(first.turns.value[1].said))
+    event("done", "Buena elección.")
+    until("the answer in its own turn") { first.turns.value.getOrNull(1)?.complete == true }
+    // The screen the agent made first is the same text, and only says what was chosen.
+    assertEquals(screenText, first.turns.value[0].text)
+    assertEquals("Buena elección.", first.turns.value[1].text)
+    until("the choice in the log") { synchronized(log) { log.any { it.contains("\"chose\"") } } }
+    assertFalse(synchronized(log) { log.any { it.contains("\"edited\"") } })
     val kept = synchronized(log) { log.map { Json.parseToJsonElement(it).jsonObject } }
     val chose = kept.first { it["type"]!!.jsonPrimitive.content == "chose" }
     assertEquals(buildJsonObject { put("turn", 0); put("group", "g:root"); put("label", "Azul") }, Json.parseToJsonElement(chose["text"]!!.jsonPrimitive.content))
     screen.clear()
-    // Opened again, it is drawn from the log: the same choice, and the screen as the model left it.
+    // Opened again, it is drawn from the log: the same choice on the same screen, and the answer after it.
     val (_, back) = open("c1")
-    until("the conversation drawn again") { back.turns.value.singleOrNull()?.chosen?.isNotEmpty() == true && back.turns.value.single().text.contains("Buena elección") }
-    assertEquals(mapOf("g:root" to "Azul"), back.turns.value.single().chosen)
-    // A tap that tells nothing to the model (here, nothing at all) is no choice.
+    until("the conversation drawn again") { back.turns.value.size == 2 && back.turns.value[0].chosen.isNotEmpty() && back.turns.value[1].complete }
+    assertEquals(mapOf("g:root" to "Azul"), back.turns.value[0].chosen)
+    assertEquals(screenText, back.turns.value[0].text)
+    // A tap that tells nothing to the agent (here, nothing at all) is no choice.
     back.press(0, "g:root", "Rojo") {}
+    assertEquals(mapOf("g:root" to "Azul"), back.turns.value[0].chosen)
+  }
+
+  @Test
+  fun aConversationKeptWhenATapPatchedTheScreenStillOpensWithThatScreen() {
+    // Before taps answered as new messages, the phone kept the screen the model changed (`edited`). Such a log opens as it was.
+    val screenText = "```openui-lang\nroot = Reply([red, blue])\nred = Button(\"Rojo\", @ToAssistant(\"Rojo\"))\nblue = Button(\"Azul\", @ToAssistant(\"Azul\"))\n```"
+    val changed = "```openui-lang\nroot = Reply([red, blue, note])\nred = Button(\"Rojo\", @ToAssistant(\"Rojo\"))\nblue = Button(\"Azul\", @ToAssistant(\"Azul\"))\nnote = Text(\"Buena elección\")\n```"
+    val (screen, first) = open(null)
+    first.send("¿rojo o azul?")
+    until("the message in the log") { synchronized(log) { log.isNotEmpty() } }
+    event("done", screenText)
+    until("the screen") { first.turns.value.singleOrNull()?.complete == true }
+    screen.clear()
+    event("chose", buildJsonObject { put("turn", 0); put("group", "g:root"); put("label", "Azul") }.toString())
+    event("edited", buildJsonObject { put("turn", 0); put("text", changed) }.toString())
+    val (_, back) = open("c1")
+    until("the old conversation drawn again") { back.turns.value.singleOrNull()?.let { it.text == changed && it.chosen.isNotEmpty() && it.screen.piece != null } == true }
     assertEquals(mapOf("g:root" to "Azul"), back.turns.value.single().chosen)
   }
 

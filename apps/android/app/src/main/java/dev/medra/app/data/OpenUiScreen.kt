@@ -44,6 +44,22 @@ interface LiveHandle {
 
   /** Sets a `$variable` by name, as a free-form part does. False when the screen declares none by that name. */
   fun set(name: String, value: Any?): Boolean = false
+
+  /** Whether [key] of the piece [id] is bound to a `$variable`, so a pick or a tick there stays on the screen. */
+  fun binds(id: String, key: String): Boolean = false
+
+  /** What the action of the piece [id] does when it is tapped, or null when it has none. */
+  fun action(id: String): ActionReach? = null
+}
+
+/** Where the action a model gave a piece reaches: this screen only, the agent (a new message), or somewhere else. */
+enum class ActionReach { Local, Asks, Opens }
+
+/** `@ToAssistant` asks the agent, `@OpenUrl` opens a page, and `@Set`, `@Reset` and `@Run` stay on the screen. */
+fun reachOf(action: ActionValue): ActionReach = when {
+  action.actions.any { it.name == "ToAssistant" } -> ActionReach.Asks
+  action.actions.any { it.name == "OpenUrl" } -> ActionReach.Opens
+  else -> ActionReach.Local
 }
 
 /** The piece a session shows now, kept up to date as the session's state changes. */
@@ -69,6 +85,10 @@ class LiveScreen internal constructor(private val session: Session) : LiveHandle
   override fun variables(): Map<String, Any?> = session.state.mapKeys { it.key.removePrefix("$") }
 
   override fun set(name: String, value: Any?): Boolean = session.set(name, value)
+
+  override fun binds(id: String, key: String): Boolean = key in shown.bound[id].orEmpty()
+
+  override fun action(id: String): ActionReach? = shown.actions[id]
 }
 
 /**
@@ -83,7 +103,11 @@ object OpenUiMapper {
     return OpenUiScreen(live.piece, live.errors, live)
   }
 
-  internal class Read(val piece: Piece?, val errors: List<OpenUiError>)
+  /**
+   * [bound] holds, by piece id, the props bound to a `$variable`; [actions], by piece id, where its action reaches. Both
+   * say before a tap what it will do, so the piece can look like it (ui/render/Taps.kt).
+   */
+  internal class Read(val piece: Piece?, val errors: List<OpenUiError>, val bound: Map<String, Set<String>> = emptyMap(), val actions: Map<String, ActionReach> = emptyMap())
 
   /** The components that hold others and group the buttons and rows inside them. */
   private val containers = setOf("Reply", "Card", "Group")
@@ -92,8 +116,9 @@ object OpenUiMapper {
     val rendered = session.render()
     val root = rendered.root?.takeIf { it.rendered }
     val rejected = ArrayList<OpenUiError>()
-    val piece = root?.let { clean(piece(it, Address.ROOT, rendered.state), rejected) }?.let { Contract.json.decodeFromJsonElement(Piece.serializer(), it) }
-    return Read(piece, rendered.errors + rejected)
+    val wiring = Wiring()
+    val piece = root?.let { clean(piece(it, Address.ROOT, rendered.state, wiring), rejected) }?.let { Contract.json.decodeFromJsonElement(Piece.serializer(), it) }
+    return Read(piece, rendered.errors + rejected, wiring.bound, wiring.actions)
   }
 
   /**
@@ -115,20 +140,34 @@ object OpenUiMapper {
     }
   }
 
-  private fun piece(c: Component, address: String, state: Map<String, Any?>): JsonObject {
+  /** What the pieces read so far are wired to, by id. */
+  private class Wiring {
+    val bound = HashMap<String, Set<String>>()
+    val actions = HashMap<String, ActionReach>()
+  }
+
+  private fun piece(c: Component, address: String, state: Map<String, Any?>, wiring: Wiring? = null): JsonObject {
     val out = LinkedHashMap<String, JsonElement>()
     // The reply has no frame: it is a group, one piece under another.
     out["type"] = JsonPrimitive(if (c.type == "Reply") "group" else c.type.replaceFirstChar { it.lowercase() })
     val interactive = c.props["action"] is ActionValue || c.props.values.any { it is Binding } || c.refs.isNotEmpty()
-    if (interactive) out["id"] = JsonPrimitive(c.statementId ?: address)
-    // A container keeps its statement as its id, so what the person chose among its buttons stays chosen through an edit.
+    if (interactive) {
+      val id = c.statementId ?: address
+      out["id"] = JsonPrimitive(id)
+      if (wiring != null) {
+        val keys = c.props.filterValues { it is Binding }.keys + c.refs.keys
+        if (keys.isNotEmpty()) wiring.bound[id] = keys
+        (c.props["action"] as? ActionValue)?.let { wiring.actions[id] = reachOf(it) }
+      }
+    }
+    // A container keeps its statement as its id, so what the person chose among its buttons is kept by that name.
     else if (c.statementId != null && c.type in containers) out["id"] = JsonPrimitive(c.statementId)
     for ((k, v) in c.props) {
       if (k == "action") continue
       val value = when (v) {
         is Binding -> bound(c, k, state[v.name])
-        is Component -> if (v.rendered) piece(v, Address.child(address, k), state) else JsonNull
-        is List<*> -> JsonArray(v.mapIndexedNotNull { i, x -> (if (x is Component) (if (x.rendered) piece(x, Address.child(address, k, i), state) else JsonNull) else value(x)).takeIf { it !is JsonNull } })
+        is Component -> if (v.rendered) piece(v, Address.child(address, k), state, wiring) else JsonNull
+        is List<*> -> JsonArray(v.mapIndexedNotNull { i, x -> (if (x is Component) (if (x.rendered) piece(x, Address.child(address, k, i), state, wiring) else JsonNull) else value(x)).takeIf { it !is JsonNull } })
         else -> value(v)
       }
       if (value !is JsonNull) out[k] = value

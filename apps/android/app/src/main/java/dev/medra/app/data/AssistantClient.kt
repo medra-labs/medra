@@ -83,9 +83,9 @@ sealed interface AssistantEvent {
   data class OfferMade(val id: String, val app: MedraApp?) : AssistantEvent
   /** The person turned the offer [id] down. */
   data class OfferDeclined(val id: String) : AssistantEvent
-  /** The person chose [label] in [group] of the screen of the conversation's turn [turn] (0 is the first), and the model was told. */
+  /** The person chose [label] in [group] of the screen of the conversation's turn [turn] (0 is the first), which asked the agent. */
   data class Chose(val turn: Int, val group: String, val label: String) : AssistantEvent
-  /** The screen of turn [turn] as the model changed it after a choice: its whole text. */
+  /** The screen of turn [turn] as the model changed it after a choice: its whole text. Only in logs from before a tap answered as a new message; nothing writes it now. */
   data class Edited(val turn: Int, val text: String) : AssistantEvent
   /**
    * The conversation's title, as the server named it or as the person did ([by]: model, fallback, app, plan or person). It
@@ -118,14 +118,13 @@ data class Logged(val seq: Long, val event: AssistantEvent)
 
 /** Asks the backend and gives back its server-sent events as they arrive. */
 class AssistantClient(private val connection: Connection = Connection.shared(), private val settings: AssistantSettings = AssistantSettings()) {
-  /** [edit] says the person acted on a screen, and the assistant should answer with a patch of it. */
-  fun chat(message: String, history: List<Turn>, edit: Boolean = false, agent: String = settings.agent): Flow<AssistantEvent> =
+  /** One answer streamed outside a conversation's log, from [history]. Conversations run on the server (start, follow). */
+  fun chat(message: String, history: List<Turn>, agent: String = settings.agent): Flow<AssistantEvent> =
     flow {
       val body = JsonObject(
         mapOf(
           "message" to JsonPrimitive(message),
           "agent" to JsonPrimitive(agent),
-          "edit" to JsonPrimitive(edit),
           // The phone's language only breaks a tie: the assistant follows the language of each message.
           "locale" to JsonPrimitive(java.util.Locale.getDefault().toLanguageTag()),
           "history" to JsonArray(history.map { JsonObject(mapOf("role" to JsonPrimitive(it.role), "content" to JsonPrimitive(it.content))) }),

@@ -139,7 +139,7 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
                 face,
                 turns,
                 onBack = onExit,
-                title = titleFor(title, turns.firstOrNull()?.said, settings.titleWords),
+                title = titleFor(title, turns.firstOrNull()?.said?.let(::spoken), settings.titleWords),
                 renaming = renaming,
                 onRename = { name -> viewModel.rename(name) { toasts?.show(context.getString(R.string.rename_failed)) } },
                 onRenameEnd = { renaming = false },
@@ -159,7 +159,7 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
           TurnView(
             turn,
             canRetry = i == turns.lastIndex,
-            // Acting on a screen answers in that turn: the thread follows it, as it does a message.
+            // A tap that asks the agent is a new message: the thread follows it, as it does one written in the bar.
             onSay = { if (viewModel.interact(i, it)) follow.on = true },
             onTap = { viewModel.tap(i, it) },
             onAnswer = { viewModel.answer(i, it) },
@@ -222,7 +222,7 @@ internal fun TurnView(
   val stagger = remember { Stagger(motion.staggerMillis) }
   Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-      SentBubble(turn.said)
+      SentBubble(spoken(turn.said))
     }
     // What the person wrote while the turn worked, once an agent read it, stays on their side, under their message.
     SteerLines(turn.steers.filter { it.read }.map { it.text }, Modifier.align(Alignment.End))
