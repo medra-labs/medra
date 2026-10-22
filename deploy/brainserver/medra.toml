@@ -2,3 +2,6 @@
 # He searches in Spanish: es-es asks es.wikipedia.org and Spanish results first (checked from inside the container:
 # every text and image search answered, where the old wt-wt default failed on half of them).
 web_region = "es-es"
+
+# The address phones and connector sign-ins reach this server at (Tailscale serve, port 8444).
+public_url = "https://brainserver.tail4e1627.ts.net:8444"

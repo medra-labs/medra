@@ -74,6 +74,9 @@ if ! ssh "$HOST" "test -s $DEST/deploy/brainserver/.env"; then
   echo "Falta la clave: copia tu .env con  scp .env $HOST:$DEST/deploy/brainserver/.env  y vuelve a lanzar esto." >&2
   exit 2
 fi
+# Connector sign-ins are kept encrypted with a key of this server's own. Made once, if missing, on the server itself;
+# it is never printed nor copied off it.
+ssh "$HOST" "cd $DEST/deploy/brainserver && grep -q '^MEDRA_CONNECTOR_KEY=' .env || printf 'MEDRA_CONNECTOR_KEY=%s\\n' \"\$(python3 -c 'import base64,os;print(base64.urlsafe_b64encode(os.urandom(32)).decode())')\" >> .env"
 ssh "$HOST" "cd $DEST/deploy/brainserver && docker compose up -d --build"
 # HTTPS inside the tailnet only. Always another port: 443 is Vaultwarden and 8443 Armario.
 ssh "$HOST" "tailscale serve --bg --https=$PORT http://127.0.0.1:8000"
