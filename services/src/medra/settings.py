@@ -870,7 +870,12 @@ class Settings(Strict):
     web_max_results: int = Field(default=6, ge=1, description="How many results a search returns when the model does not say.")
     web_max_results_limit: int = Field(default=12, ge=1, description="The most results a search may return, whatever the model asks for.")
     web_timeout_seconds: float = Field(default=15.0, gt=0, description="How long the search service may take.")
-    web_region: str = Field(default="wt-wt", description="The region results favour, as the service names it (wt-wt is no region, es-es is Spain).")
+    web_region: str = Field(
+        default="us-en",
+        pattern=r"^[a-z]{2}-[a-z]{2}$",
+        description="The region results favour, as country-language (us-en, es-es for Spain). ddgs builds hosts from it, such as "
+        "<language>.wikipedia.org, so the old `wt-wt` (no region) reached wt.wikipedia.org, which does not exist, and searches failed.",
+    )
     web_safesearch: Literal["on", "moderate", "off"] = Field(default="moderate", description="How strictly the search service filters adult results.")
     web_max_query_chars: int = Field(default=200, ge=1, description="The longest search the model may send.")
     web_max_title_chars: int = Field(default=200, ge=1, description="A result's title is cut to this.")
@@ -1152,6 +1157,12 @@ class Settings(Strict):
     conversations_list_max: int = Field(default=200, ge=1, description="How many conversations GET /conversations returns at most, the latest first.")
     app_release_notes_dir: Path = Field(default=ROOT / "data" / "app" / "notes", description="The pictures the release notes name (`whats_new.images`), served at GET /app/notes/<name>.")
     app_release_notes_items: int = Field(default=8, ge=1, description="At most this many items of the release notes are offered.")
+
+    @model_validator(mode="after")
+    def real_region(self) -> "Settings":
+        if self.web_region.startswith("wt-"):
+            raise ValueError("web_region: `wt-wt` makes the search ask hosts that do not exist (wt.wikipedia.org); use a country-language pair such as us-en or es-es")
+        return self
 
     @model_validator(mode="after")
     def known_color(self) -> "Settings":

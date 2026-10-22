@@ -1,0 +1,4 @@
+# Jose's settings over the defaults in services/src/medra/settings.py. The container reads it as /app/medra.toml.
+# He searches in Spanish: es-es asks es.wikipedia.org and Spanish results first (checked from inside the container:
+# every text and image search answered, where the old wt-wt default failed on half of them).
+web_region = "es-es"

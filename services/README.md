@@ -135,7 +135,7 @@ Both tools reach out, so a call asks first, like the weather would without its g
 | `web_max_results` | `6` |
 | `web_max_results_limit` | `12` |
 | `web_timeout_seconds` | `15` |
-| `web_region` | `wt-wt` (no region; `es-es` favours Spain) |
+| `web_region` | `us-en` (country-language; `es-es` favours Spain; `wt-wt` is refused: ddgs turns it into hosts that do not exist) |
 | `web_safesearch` | `moderate` (`on`, `moderate` or `off`) |
 | `web_max_query_chars`, `web_max_title_chars`, `web_max_snippet_chars`, `web_max_url_chars` | `200`, `200`, `400`, `2000` |
 
