@@ -1,9 +1,25 @@
 {
-  "title": "Respuestas con más color, conexiones con inicio de sesión y cambios al momento",
+  "title": "Tocar respuestas sin perder nada, y apps que sí se terminan",
   "items": [
-    {"icon": "chart-bar", "text": "Las cifras se comparan con su meta en una línea de color, dicen respecto a qué cambian y tienen tendencia. Filas, avisos, carruseles y tablas tienen variantes nuevas."},
-    {"icon": "plug", "text": "Conexiones: inicia sesión en un servicio desde el móvil, añade conectores con + y elige por herramienta Siempre, Preguntar o Nunca."},
-    {"icon": "zap", "text": "Cambiar la meta, el aviso, el color, el nombre o el widget de una app tarda segundos."}
+    {
+      "icon": "corner-down-right",
+      "text": "Lo que se puede tocar se ve: una flecha si el agente va a responder, otra si abre algo. Su respuesta llega en un mensaje nuevo y la pantalla de antes no se toca."
+    },
+    {
+      "icon": "hammer",
+      "text": "El constructor ya no se queda sin pasos con apps sencillas, y al volver a una conversación ves todo lo que hizo, también si falló."
+    },
+    {
+      "icon": "search",
+      "text": "Las búsquedas web y de fotos vuelven a funcionar, en español."
+    },
+    {
+      "icon": "image",
+      "text": "Las imágenes de las novedades se ven enteras y se abren en grande con zoom."
+    }
   ],
-  "images": ["pieces.jpg", "connectors.jpg"]
+  "images": [
+    "taps.jpg",
+    "replay.jpg"
+  ]
 }
