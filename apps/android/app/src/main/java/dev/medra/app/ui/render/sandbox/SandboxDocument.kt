@@ -48,7 +48,7 @@ object SandboxDocument {
    */
   fun hueCss(hue: AppHue?, dark: Boolean): String {
     val tone = (if (dark) hue?.dark else hue?.light)?.takeIf { HEX.matches(it) } ?: return ""
-    return "\n:root, :root[data-theme=\"dark\"] { --data: $tone; }"
+    return "\n:where(:root, :root[data-theme=\"dark\"]) { --data: $tone; }"
   }
 
   private val HOST = Regex("^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$")
