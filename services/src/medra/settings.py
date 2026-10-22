@@ -468,7 +468,7 @@ class PromptTexts(Strict):
     page: str = (
         "The person tapped \"{title}\" in a screen you wrote, and it opens as a page of its own over the conversation; the phone has back. "
         "Write that page: {what}\n"
-        "Start with one sentence or none, then one screen whose first piece is a Heading that names it. Keep the names, prices and figures "
+        "Start with one sentence or none, then one screen. The phone shows its name at the top, so the screen does not repeat it. Keep the names, prices and figures "
         "of the screens below, and add what this page is for. Nothing on it goes back, closes or returns. A thing on it with a page of its "
         "own can carry @Open too. Use a tool only for a fact the page needs and the screens do not have; here you can only read."
     )
