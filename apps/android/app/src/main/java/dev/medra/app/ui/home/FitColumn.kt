@@ -2,6 +2,8 @@ package dev.medra.app.ui.home
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -63,6 +65,9 @@ fun FitColumn(
   tail: (@Composable (left: Int) -> Unit)? = null,
   item: @Composable (index: Int, compact: Boolean) -> Unit,
 ) {
+  // A slot of an item that just went (the list got shorter) may draw once more before it is let go: it draws nothing then.
+  val latest by rememberUpdatedState(count)
+  val drawn: @Composable (Int, Boolean) -> Unit = { i, compact -> if (i < latest) item(i, compact) }
   SubcomposeLayout(modifier) { constraints ->
     val gapPx = gap.roundToPx()
     val loose = Constraints(maxWidth = constraints.maxWidth)
@@ -75,13 +80,13 @@ fun FitColumn(
     // The head and the tail are a line each, as tall whatever the count they say, so their height is known before the fit.
     val headHeight = head?.let { h -> measure("head") { h(null) }.sumOf { it.height } + gapPx } ?: 0
     val tailHeight = tail?.let { t -> measure("tail") { t(1) }.sumOf { it.height } }
-    val heights = (0 until count).map { i -> measure("item-$i") { item(i, false) }.sumOf { it.height } }
+    val heights = (0 until count).map { i -> measure("item-$i") { drawn(i, false) }.sumOf { it.height } }
     val itemsRoom = room - headHeight
     val plain = blockFit(heights, gapPx, itemsRoom, tailHeight, null)
     // The compact form is measured only when it is needed: not even the first item fits at its full size.
-    val compactHeight = if (count > 0 && plain.shown == 0) measure("item-0-compact") { item(0, true) }.sumOf { it.height } else null
+    val compactHeight = if (count > 0 && plain.shown == 0) measure("item-0-compact") { drawn(0, true) }.sumOf { it.height } else null
     val fit = if (compactHeight != null) blockFit(heights, gapPx, itemsRoom, tailHeight, compactHeight) else plain
-    val shown = if (fit.compact) listOf(show("item-0-compact") { item(0, true) }) else (0 until fit.shown).map { i -> show("item-$i") { item(i, false) } }
+    val shown = if (fit.compact) listOf(show("item-0-compact") { drawn(0, true) }) else (0 until fit.shown).map { i -> show("item-$i") { drawn(i, false) } }
     val headParts = head?.let { h -> show("head") { h(fit) } }.orEmpty()
     val tailParts = if (fit.tail && tail != null) show("tail") { tail(count - fit.shown) } else emptyList()
     val blocks = buildList {

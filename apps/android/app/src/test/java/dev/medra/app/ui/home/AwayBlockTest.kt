@@ -162,6 +162,26 @@ class AwayBlockUiTest {
   }
 
   @Test
+  fun `an entry that goes while the block is drawn takes nothing down with it`() {
+    val away = androidx.compose.runtime.mutableStateOf(listOf(entry("d", "routine", "done", "Llevas 1,5 litros"), entry("e", "app", "info", "Hizo la app Agua", AwayOpens("app", "agua"))))
+    rule.mainClock.autoAdvance = false
+    rule.setContent {
+      MaterialTheme {
+        Box(Modifier.size(360.dp, 88.dp)) {
+          BlockContent(BlockKind.Away, editing = false, feed = HomeFeed(away = away.value), minis = emptyList<AppEntry>(), look = HomeLook(), iconSize = 52.dp, recentWords = 6, actions = BlockActions(), dayCard = null)
+        }
+      }
+    }
+    rule.mainClock.advanceTimeBy(1_000)
+    away.value = away.value.take(1)
+    rule.mainClock.advanceTimeBy(1_000)
+    rule.onNodeWithText("Llevas 1,5 litros").assertExists()
+    away.value = emptyList()
+    rule.mainClock.advanceTimeBy(1_000)
+    rule.onNodeWithText("What your agents do on their own shows here.").assertExists()
+  }
+
+  @Test
   fun `with nothing yet it says what will show there`() {
     show(emptyList())
     rule.onNodeWithText("What your agents do on their own shows here.").assertExists()
