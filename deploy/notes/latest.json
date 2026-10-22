@@ -1,26 +1,9 @@
 {
-  "title": "Toca para abrir, Ajustes a mano y tu resumen de la mañana",
+  "title": "El inicio, sin nada cortado",
   "items": [
-    {
-      "icon": "panel-top-open",
-      "text": "Toca un sitio, una peli o un producto en una respuesta y se abre su página. «Abriste: …» la vuelve a abrir al momento."
-    },
-    {
-      "icon": "settings",
-      "text": "Ajustes está en la barra de abajo, con buscador. Todas las apps: desliza hacia arriba en el inicio."
-    },
-    {
-      "icon": "user",
-      "text": "Personalización: elige un estilo y cuéntale a Medra qué debe saber de ti y cómo quieres que responda."
-    },
-    {
-      "icon": "sunrise",
-      "text": "Cada mañana, un resumen de tu día. Y en «Mientras no estabas», lo que hicieron tus agentes; lo que espera tu sí se aprueba ahí mismo."
-    }
+    {"icon": "sunrise", "text": "La tarjeta del día y tu resumen de la mañana ya no se cortan: enseñan lo que cabe entero y el resto se abre tocándola."},
+    {"icon": "check", "text": "En «Mientras no estabas» cada aviso se lee entero, con botones pequeños para aprobar o no, y «N más» abre todos."},
+    {"icon": "settings", "text": "Los ajustes del resumen de la mañana se abren en una hoja propia."}
   ],
-  "images": [
-    "page.jpg",
-    "settings.jpg",
-    "home.jpg"
-  ]
+  "images": ["home-fix.jpg"]
 }

@@ -14,6 +14,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -69,6 +71,42 @@ fun FadingText(
   color: Color = Color.Unspecified,
   textAlign: TextAlign = TextAlign.Unspecified,
 ) = FadingText(AnnotatedString(text), style, modifier, if (color == Color.Unspecified) LocalContentColor.current else color, textAlign)
+
+/**
+ * Up to [maxLines] lines of [text]. When the words run past them, the last line ends in the same fading edge as
+ * [FadingText], never an ellipsis; text that fits keeps every letter.
+ */
+@Composable
+fun FadingLines(
+  text: String,
+  maxLines: Int,
+  modifier: Modifier = Modifier,
+  style: TextStyle = LocalTextStyle.current,
+  color: Color = Color.Unspecified,
+) {
+  val look = LocalFeedbackMotion.current
+  val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+  // Where the last line shown starts, while the text runs past it; null while it fits.
+  var lastTop by remember { mutableStateOf<Float?>(null) }
+  Text(
+    text = text,
+    style = style,
+    color = if (color == Color.Unspecified) LocalContentColor.current else color,
+    maxLines = maxLines.coerceAtLeast(1),
+    overflow = TextOverflow.Clip,
+    onTextLayout = { lastTop = if (it.hasVisualOverflow) it.getLineTop(it.lineCount - 1) else null },
+    modifier = modifier.fillMaxWidth().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+      drawContent()
+      val top = lastTop ?: return@drawWithContent
+      val fade = look.fadeEdge.toPx().coerceAtMost(size.width)
+      val brush =
+        if (rtl) Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = fade)
+        else Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - fade, endX = size.width)
+      // Only the last line fades; the lines above it are whole.
+      drawRect(brush, topLeft = Offset(0f, top), size = Size(size.width, size.height - top), blendMode = BlendMode.DstIn)
+    },
+  )
+}
 
 /**
  * Fades the end of whatever it draws while [cut] is true, for an element that already owns its text and cannot be
