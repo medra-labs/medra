@@ -47,6 +47,8 @@ data class SetupField(
   val set: Boolean = false,
   val value: String? = null,
   @SerialName("in_settings") val inSettings: Boolean = false,
+  /** The service refused the value kept for it (a 401 or 403). It stays kept, marked, until the person types a new one. */
+  val refused: Boolean = false,
 ) {
   /** Its name in [language], or in English, or the name the server gave it. */
   fun labelIn(language: String): String = label[language] ?: label["en"] ?: name.replace('_', ' ').replaceFirstChar { it.uppercase() }

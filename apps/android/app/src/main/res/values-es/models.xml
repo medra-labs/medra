@@ -19,6 +19,7 @@
     <string name="models_cost">≈ %1$s por millón de tokens</string>
     <string name="models_fallbacks">Si falla: %1$s</string>
     <string name="models_not_saved">No se pudo guardar. Prueba otra vez.</string>
+    <string name="models_search">Buscar modelos</string>
     <string name="model_switched">Respondió %1$s: %2$s %3$s.</string>
     <string name="model_why_timeout">tardaba demasiado</string>
     <string name="model_why_connection">no estaba disponible</string>

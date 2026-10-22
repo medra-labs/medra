@@ -30,6 +30,7 @@
     <string name="rotate_off">Dejar de rotar según la hora</string>
     <string name="add_to_phone_home">Añadir a la pantalla de inicio del móvil</string>
     <string name="add_sheet_title">Añadir al inicio</string>
+    <string name="add_sheet_search">Buscar bloques, widgets y apps</string>
     <string name="add_section_medra">Medra</string>
     <string name="add_section_widgets">Widgets</string>
     <string name="add_section_your_apps">Tus apps</string>

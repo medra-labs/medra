@@ -4,6 +4,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -107,22 +109,29 @@ class ModelsTest {
       val state by model.state.collectAsStateWithLifecycle()
       MaterialTheme { ModelsContent(state, {}, model::toggle, model::choose) }
     }
+    val role = "role:agent:general"
     rule.onNodeWithText("Medra").assertExists()
     rule.onNodeWithText("Conversation titles").performScrollTo().assertExists()
-    rule.onNodeWithText("Medra").performClick()
-    rule.onNodeWithTag("default:agent:general").assertIsSelected()
+    rule.onNodeWithTag("$role-trigger").performScrollTo().performClick()
+    rule.onNodeWithTag("$role-item-default").assertIsSelected()
     rule.onNodeWithText("deepseek-v4-pro · sees images").assertExists()
     rule.onNodeWithText("deepseek-flash · ≈ 0.28 / 0.42 USD per million tokens").assertExists()
-    rule.onNodeWithTag("option:agent:general:strong").performClick()
+    // The search finds a model by its model's name too, as every searchable list does.
+    rule.onNodeWithTag("$role-search").performTextInput("v4")
+    rule.onNodeWithTag("$role-item-default").assertDoesNotExist()
+    rule.onNodeWithTag("$role-item-model:strong").performClick()
     rule.waitForIdle()
     assertEquals(listOf("agent:general" to "strong"), api.chosen)
-    rule.onNodeWithTag("option:agent:general:strong").assertIsSelected()
-    rule.onNodeWithTag("default:agent:general").assertIsNotSelected()
+    // Picked, it folds and says what the server kept.
+    rule.onNodeWithTag("$role-trigger").assertTextContains("Pro")
+    rule.onNodeWithTag("$role-trigger").performClick()
+    rule.onNodeWithTag("$role-item-model:strong").assertIsSelected()
+    rule.onNodeWithTag("$role-item-default").assertIsNotSelected()
 
     api.refuse = true
-    rule.onNodeWithTag("default:agent:general").performClick()
+    rule.onNodeWithTag("$role-item-default").performClick()
     rule.waitForIdle()
     rule.onNodeWithText("It could not be saved. Try again.").assertExists()
-    rule.onNodeWithTag("option:agent:general:strong").assertIsSelected()
+    rule.onNodeWithTag("$role-trigger").assertTextContains("Pro")
   }
 }

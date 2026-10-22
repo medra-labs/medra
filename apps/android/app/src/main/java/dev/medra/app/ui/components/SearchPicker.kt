@@ -97,9 +97,12 @@ object PickerSearch {
   private fun words(text: String): List<String> = text.split(' ', '-', '/', '(', ')').filter { it.isNotEmpty() }
 
   /** The items that match [query], best first, keeping their order among equals. */
-  fun filter(query: String, items: List<PickerItem>): List<PickerItem> =
+  fun filter(query: String, items: List<PickerItem>): List<PickerItem> = filterBy(query, items) { listOf(it.title) + it.names }
+
+  /** Any list's things that match [query] by their [names] (the first is the title), best first, keeping their order among equals. */
+  fun <T> filterBy(query: String, items: List<T>, names: (T) -> List<String>): List<T> =
     if (query.isBlank()) items
-    else items.mapIndexedNotNull { i, item -> rank(query, listOf(item.title) + item.names)?.let { Triple(it, i, item) } }.sortedWith(compareBy({ it.first }, { it.second })).map { it.third }
+    else items.mapIndexedNotNull { i, item -> rank(query, names(item))?.let { Triple(it, i, item) } }.sortedWith(compareBy({ it.first }, { it.second })).map { it.third }
 }
 
 /**
@@ -108,6 +111,9 @@ object PickerSearch {
  * tone with a check, and picking one folds the tray back. [items] are already filtered by the caller (with
  * [PickerSearch.filter] for a list on the phone, or a server's answer to [query]); [footer] is a last row that is always
  * there, such as "add by address". The open tray takes the focus to its field, so the keyboard comes up ready.
+ *
+ * With [many], it picks several: every key in it takes the fill tone with a check, a tap on one turns it on or off through
+ * [onPick], and the tray stays open until it is tapped closed.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -122,6 +128,7 @@ fun SearchPicker(
   onOpen: (Boolean) -> Unit,
   onPick: (String) -> Unit,
   modifier: Modifier = Modifier,
+  many: Set<String>? = null,
   placeholder: String = stringResource(R.string.picker_choose),
   searchLabel: String = stringResource(R.string.search),
   emptyText: String = stringResource(R.string.picker_nothing, query.trim()),
@@ -134,7 +141,6 @@ fun SearchPicker(
   val motion = LocalMotion.current
   val shape = RoundedCornerShape(16.dp)
   val focus = remember { FocusRequester() }
-  val focusManager = LocalFocusManager.current
   val source = remember { MutableInteractionSource() }
   val focused by source.collectIsFocusedAsState()
   val tray by animateColorAsState(if (open || focused) colors.surfaceContainerHigh else colors.surfaceContainer, motion.press(), label = "picker tray")
@@ -167,38 +173,15 @@ fun SearchPicker(
       }
       Disclosure(open) {
         Column(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-          // The search: a tray a tone above the open one, with its icon and a cross to clear it.
-          Row(
-            Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(12.dp)).background(colors.surfaceContainerHighest).padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            lucide("search")?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-              if (query.isEmpty()) Text(searchLabel, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
-              BasicTextField(
-                query,
-                onQuery,
-                Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = searchLabel }.testTag("$tag-search"),
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
-                cursorBrush = SolidColor(colors.onSurface),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-                interactionSource = source,
-              )
-            }
-            if (query.isNotEmpty()) {
-              lucide("x")?.let {
-                Icon(it, stringResource(R.string.clear), Modifier.size(28.dp).clip(RoundedCornerShape(50)).pressTone(RoundedCornerShape(50)) { onQuery(""); runCatching { focus.requestFocus() } }.padding(5.dp), tint = colors.onSurfaceVariant)
-              }
-            }
-          }
+          PickerSearchField(query, onQuery, searchLabel, "$tag-search", focus = focus, source = source)
           if (items.isEmpty() && !loading) {
             Text(emptyText, Modifier.padding(horizontal = 10.dp, vertical = 14.dp).testTag("$tag-empty"), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
           }
           LazyColumn(Modifier.fillMaxWidth().heightIn(max = settings.listMaxHeightDp.dp).testTag("$tag-list"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            items(items, key = { it.key }) { item -> PickerRow(item, item.key == chosen, "$tag-item-${item.key}") { onPick(item.key) } }
+            items(items, key = { it.key }) { item ->
+              val on = if (many != null) item.key in many else item.key == chosen
+              PickerRow(item, on, "$tag-item-${item.key}", if (many != null) Role.Checkbox else Role.RadioButton) { onPick(item.key) }
+            }
           }
           footer?.invoke()
         }
@@ -207,9 +190,53 @@ fun SearchPicker(
   }
 }
 
+/**
+ * The search field of a picker, for any list searched by typing (a picker's tray, a sheet's list): a tray a tone above
+ * what it sits on, with its icon and a cross to clear it. What it finds is [PickerSearch]'s rule, applied by the caller.
+ */
+@Composable
+fun PickerSearchField(
+  query: String,
+  onQuery: (String) -> Unit,
+  label: String,
+  tag: String,
+  modifier: Modifier = Modifier,
+  focus: FocusRequester = remember { FocusRequester() },
+  source: MutableInteractionSource = remember { MutableInteractionSource() },
+) {
+  val colors = MaterialTheme.colorScheme
+  val focusManager = LocalFocusManager.current
+  Row(
+    modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(12.dp)).background(colors.surfaceContainerHighest).padding(horizontal = 10.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    lucide("search")?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
+    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+      if (query.isEmpty()) Text(label, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+      BasicTextField(
+        query,
+        onQuery,
+        Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = label }.testTag(tag),
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
+        cursorBrush = SolidColor(colors.onSurface),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+        interactionSource = source,
+      )
+    }
+    if (query.isNotEmpty()) {
+      lucide("x")?.let {
+        Icon(it, stringResource(R.string.clear), Modifier.size(28.dp).clip(RoundedCornerShape(50)).pressTone(RoundedCornerShape(50)) { onQuery(""); runCatching { focus.requestFocus() } }.padding(5.dp), tint = colors.onSurfaceVariant)
+      }
+    }
+  }
+}
+
 /** One option: chosen is the fill tone with a check (docs/DESIGN.md), the rest sit on the tray and take a tone when pressed. */
 @Composable
-private fun PickerRow(item: PickerItem, chosen: Boolean, tag: String, onClick: () -> Unit) {
+private fun PickerRow(item: PickerItem, chosen: Boolean, tag: String, role: Role, onClick: () -> Unit) {
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
   val ground by animateColorAsState(if (chosen) colors.primary else colors.surfaceContainerHigh.copy(alpha = 0f), motion.press(), label = "option tone")
@@ -217,7 +244,7 @@ private fun PickerRow(item: PickerItem, chosen: Boolean, tag: String, onClick: (
   val shape = RoundedCornerShape(12.dp)
   Row(
     Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(ground).semantics { selected = chosen }
-      .pressTone(shape, role = Role.RadioButton, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp).testTag(tag),
+      .pressTone(shape, role = role, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp).testTag(tag),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
   ) {

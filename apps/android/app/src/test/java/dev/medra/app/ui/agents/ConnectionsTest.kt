@@ -4,6 +4,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -290,6 +292,26 @@ class ConnectionsScreenUiTest {
   }
 
   @Test
+  fun `once the agents outgrow the chips, who can use it is the searchable picker, picking several`() {
+    val server = FakeConnectors(calendar)
+    val settings = dev.medra.app.settings.PickerSettings(chipsUpTo = 1)
+    assertTrue(agentsNeedPicker(2, settings))
+    assertFalse(agentsNeedPicker(6, dev.medra.app.settings.PickerSettings()))
+    rule.setContent { MaterialTheme { ConnectionsScreen(agentId = null, onBack = {}, api = server, pickerSettings = settings) } }
+    rule.waitUntil(3_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Google Calendar")).fetchSemanticsNodes().isNotEmpty() }
+    rule.onNodeWithText("Google Calendar").performClick()
+    rule.onNodeWithTag("connector-agents-calendar-trigger").performScrollTo().assertTextContains("Medra").performClick()
+    rule.onNodeWithTag("connector-agents-calendar-search").performTextInput("plan")
+    rule.onNodeWithTag("connector-agents-calendar-item-general").assertDoesNotExist()
+    rule.onNodeWithTag("connector-agents-calendar-item-planner").assertIsNotSelected().performClick()
+    rule.waitUntil(3_000) { server.changes.isNotEmpty() }
+    assertEquals(Triple("calendar", null, listOf("general", "planner")), server.changes.last())
+    // It stays open to pick more, and both are checked now.
+    rule.onNodeWithTag("connector-agents-calendar-item-planner").assertIsSelected()
+    rule.onNodeWithTag("connector-agents-calendar-trigger").assertTextContains("Medra, Planner")
+  }
+
+  @Test
   fun `opened from an agent, the switch gives that agent the connector and the failure is said once`() {
     val server = FakeConnectors(calendar, home)
     // The agent's avatar breathes forever; with less motion it stands still, so the test can wait for the screen to settle.
@@ -345,7 +367,7 @@ class ConnectionsScreenUiTest {
         added = true,
         setup = ConnectorSetup("token", fields = listOf(SetupField("token", mapOf("en" to "Token or API key"))), guide = guide),
       )
-    val server = FakeConnectors(keyed).apply { setupAnswer = { name, values -> if (values["token"] == "sk-good") held.getValue(name).copy(state = "connected", reason = null, setup = held.getValue(name).setup.copy(fields = listOf(SetupField("token", set = true)))) else held.getValue(name).copy(reason = "refused") } }
+    val server = FakeConnectors(keyed).apply { setupAnswer = { name, values -> if (values["token"] == "sk-good") held.getValue(name).copy(state = "connected", reason = null, setup = held.getValue(name).setup.copy(fields = listOf(SetupField("token", set = true)))) else held.getValue(name).copy(reason = "refused", setup = held.getValue(name).setup.copy(fields = listOf(SetupField("token", mapOf("en" to "Token or API key"), set = true, refused = true)))) } }
     rule.setContent { MaterialTheme { ConnectionsScreen(agentId = null, onBack = {}, api = server) } }
     rule.waitUntil(3_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Needs setting up")).fetchSemanticsNodes().isNotEmpty() }
     rule.onNodeWithText("It needs what is asked below.").assertExists()
@@ -354,8 +376,11 @@ class ConnectionsScreenUiTest {
     rule.onNodeWithTag("setup-field-keyed-token").performScrollTo().performTextInput("sk-bad")
     rule.onNodeWithTag("setup-save-keyed").performScrollTo().performClick()
     rule.waitUntil(3_000) { server.setups.isNotEmpty() }
-    rule.waitUntil(3_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("The service did not accept that key or token. Check it and save it again.")).fetchSemanticsNodes().isNotEmpty() }
-    rule.waitUntil(5_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Save and check")).fetchSemanticsNodes().isNotEmpty() }
+    rule.waitUntil(3_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("The service refused the key or token you saved. It stays kept until you type a new one below.")).fetchSemanticsNodes().isNotEmpty() }
+    // The refused token stays kept and marked, and the action replaces it in place.
+    rule.onNodeWithText("Token or API key · refused").assertExists()
+    rule.onNodeWithText("Refused. Type a new one to replace it").assertExists()
+    rule.waitUntil(5_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Replace and check")).fetchSemanticsNodes().isNotEmpty() }
     rule.onNodeWithTag("setup-field-keyed-token").performScrollTo().performTextInput("sk-good")
     rule.onNodeWithTag("setup-save-keyed").performScrollTo().performClick()
     rule.waitUntil(3_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Connected")).fetchSemanticsNodes().isNotEmpty() }
@@ -403,6 +428,8 @@ class ConnectionsScreenUiTest {
     assertEquals(listOf("b", "c", "a"), PickerSearch.filter("cal", items).map { it.key })
     assertEquals(emptyList<String>(), PickerSearch.filter("zzz", items).map { it.key })
     assertEquals(items, PickerSearch.filter("  ", items))
+    // Any list takes the same rule by the names it gives (the home's Add sheet: blocks, widgets, apps).
+    assertEquals(listOf("Calendário", "My calendar"), PickerSearch.filterBy("cal", listOf("Weather", "My calendar", "Calendário")) { listOf(it) })
   }
 
   @Test

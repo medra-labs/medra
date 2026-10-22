@@ -1,16 +1,8 @@
 package dev.medra.app.ui.models
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -24,16 +16,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -41,15 +32,11 @@ import dev.medra.app.R
 import dev.medra.app.data.ModelRole
 import dev.medra.app.data.ModelsListing
 import dev.medra.app.data.ServerModel
+import dev.medra.app.ui.components.PickerItem
+import dev.medra.app.ui.components.PickerSearch
+import dev.medra.app.ui.components.SearchPicker
 import dev.medra.app.ui.feedback.scrollIndicator
-import dev.medra.app.ui.motion.LocalMotion
-import dev.medra.app.ui.motion.LocalOpenMotion
-import dev.medra.app.ui.motion.MedraEase
-import dev.medra.app.ui.motion.close
-import dev.medra.app.ui.motion.open
-import dev.medra.app.ui.motion.press
 import dev.medra.app.ui.motion.pressTone
-import dev.medra.app.ui.motion.timeline
 import dev.medra.app.ui.render.Meta
 import dev.medra.app.ui.render.lucide
 import dev.medra.app.ui.render.rich.EmptyState
@@ -106,39 +93,45 @@ private fun roleName(role: ModelRole): String =
     else -> role.id
   }
 
-/** One role: its name and the model it uses; open, the default and every model to choose from. */
+/** The key of "the default" among a role's options; a model's key is [MODEL_KEY] and its name, so none can be mistaken for it. */
+internal const val DEFAULT_KEY = "default"
+internal const val MODEL_KEY = "model:"
+
+/**
+ * One role: its name over the searchable picker every long list uses (SearchPicker), which says the model it uses and,
+ * open, finds the default and every model by its label, model or provider. Picking one folds it, and what shows is what
+ * the server kept.
+ */
 @Composable
 private fun RoleCard(role: ModelRole, listing: ModelsListing, open: Boolean, failed: Boolean, onToggle: () -> Unit, onChoose: (String?) -> Unit) {
   val colors = MaterialTheme.colorScheme
-  val motion = LocalMotion.current
-  val t = LocalOpenMotion.current.timeline(motion)
+  var query by rememberSaveable(role.id) { mutableStateOf("") }
   val current = labelOf(role.model, listing.models) ?: stringResource(R.string.models_each_agent)
-  Column(
-    Modifier.fillMaxWidth().animateContentSize(if (open) motion.open() else motion.close()).clip(RoundedCornerShape(22.dp)).background(colors.surfaceVariant).padding(10.dp).testTag("role:${role.id}"),
-    verticalArrangement = Arrangement.spacedBy(6.dp),
-  ) {
-    Row(
-      Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).pressTone(RoundedCornerShape(16.dp), role = Role.Button, onClick = onToggle).padding(horizontal = 6.dp, vertical = 6.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(roleName(role), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
-        Text(current, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-      }
-      lucide(if (open) "chevron-up" else "chevron-down")?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
+  val byDefault = labelOf(role.default, listing.models)?.let { stringResource(R.string.models_default_is, it) } ?: stringResource(R.string.models_each_agent)
+  val items = listOf(PickerItem(DEFAULT_KEY, stringResource(R.string.models_default), byDefault)) +
+    listing.models.map { PickerItem(MODEL_KEY + it.name, it.label, details(it).ifBlank { null }, listOf(it.model, it.provider, it.name)) }
+  Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    SearchPicker(
+      label = roleName(role),
+      items = PickerSearch.filter(query, items),
+      chosen = role.chosen?.let { MODEL_KEY + it } ?: DEFAULT_KEY,
+      chosenTitle = current,
+      query = query,
+      onQuery = { query = it },
+      open = open,
+      onOpen = { if (it != open) onToggle() },
+      onPick = { key ->
+        if (open) onToggle()
+        query = ""
+        onChoose(if (key == DEFAULT_KEY) null else key.removePrefix(MODEL_KEY))
+      },
+      searchLabel = stringResource(R.string.models_search),
+      tag = "role:${role.id}",
+    )
+    if (role.fallbacks.isNotEmpty()) {
+      Meta(stringResource(R.string.models_fallbacks, role.fallbacks.joinToString(", ") { labelOf(it, listing.models) ?: it }), Modifier.padding(start = 4.dp))
     }
-    AnimatedVisibility(open, enter = fadeIn(tween(t.contentOpen, t.contentDelay, MedraEase)), exit = fadeOut(tween(t.contentLeave, easing = MedraEase))) {
-      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        val byDefault = labelOf(role.default, listing.models)?.let { stringResource(R.string.models_default_is, it) } ?: stringResource(R.string.models_each_agent)
-        Option(stringResource(R.string.models_default), byDefault, chosen = role.chosen == null, tag = "default:${role.id}") { onChoose(null) }
-        for (model in listing.models) Option(model.label, details(model), chosen = role.chosen == model.name, tag = "option:${role.id}:${model.name}") { onChoose(model.name) }
-        if (role.fallbacks.isNotEmpty()) {
-          Meta(stringResource(R.string.models_fallbacks, role.fallbacks.joinToString(", ") { labelOf(it, listing.models) ?: it }), Modifier.padding(start = 12.dp, top = 4.dp))
-        }
-        if (failed) Meta(stringResource(R.string.models_not_saved), Modifier.padding(start = 12.dp), color = colors.error)
-      }
-    }
+    if (failed) Meta(stringResource(R.string.models_not_saved), Modifier.padding(start = 4.dp).testTag("role-failed:${role.id}"), color = colors.error)
   }
 }
 
@@ -150,19 +143,3 @@ private fun details(model: ServerModel): String =
     model.cost?.let { stringResource(R.string.models_cost, costText(it)) },
   ).joinToString(" · ")
 
-/** A model to choose: chosen is the fill tone (docs/DESIGN.md), the rest sit on a surface tone. */
-@Composable
-private fun Option(title: String, line: String, chosen: Boolean, tag: String, onClick: () -> Unit) {
-  val colors = MaterialTheme.colorScheme
-  val motion = LocalMotion.current
-  val ground by animateColorAsState(if (chosen) colors.primary else colors.surfaceContainer, motion.press(), label = "model tone")
-  val ink by animateColorAsState(if (chosen) colors.onPrimary else colors.onSurface, motion.press(), label = "model ink")
-  Column(
-    Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp)).background(ground).semantics { selected = chosen }
-      .pressTone(RoundedCornerShape(16.dp), role = Role.RadioButton, onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp).testTag(tag),
-    verticalArrangement = Arrangement.spacedBy(2.dp),
-  ) {
-    Text(title, style = MaterialTheme.typography.bodyLarge, color = ink)
-    if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.7f))
-  }
-}

@@ -221,6 +221,7 @@ fun ConnectionsScreen(
         },
         onSignOut = { viewModel.signOut(connector.name).await() },
         onRemove = { scope.launch { viewModel.remove(connector.name).await() } },
+        pickerSettings = pickerSettings,
       )
     }
     if (state.failed) Meta(stringResource(R.string.connector_change_failed), Modifier.padding(start = 8.dp), color = toneColor(Tone.Danger))
@@ -261,6 +262,7 @@ private fun ConnectorCard(
   onSignIn: suspend () -> Boolean,
   onSignOut: suspend () -> Boolean,
   onRemove: () -> Unit,
+  pickerSettings: dev.medra.app.settings.PickerSettings,
 ) {
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
@@ -331,12 +333,7 @@ private fun ConnectorCard(
             tools.forEach { tool -> ToolRow(connector.name, tool) { onChoose(tool.name, it) } }
           }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-          Meta(stringResource(R.string.connector_agents))
-          FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            agents.forEach { agent -> AgentChip(agent.name, agent.id in connector.agents) { onAgent(agent.id, it) } }
-          }
-        }
+        AgentChooser(stringResource(R.string.connector_agents), agents, connector.agents, onAgent, "connector-agents-${connector.name}", pickerSettings)
         if (forAgent != null) MedraSwitch(connector.enabled, onEnabled, label = stringResource(R.string.connector_on), modifier = Modifier.testTag("connector-on-${connector.name}"))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           if (connector.enabled && connector.failed) {
@@ -607,7 +604,8 @@ private fun SetupPanel(connector: Connector, language: String, error: String?, o
       SetupFields(setup.fields, values, language, "setup-field-${connector.name}") { name, value -> values = values + (name to value) }
       Meta(stringResource(R.string.setup_secret_note))
       ActionButton(
-        label = stringResource(R.string.setup_save),
+        // A value the service refused is replaced in place, by what is typed over it.
+        label = stringResource(if (setup.fields.any { it.refused }) R.string.setup_replace else R.string.setup_save),
         workingLabel = stringResource(R.string.setup_saving),
         doneLabel = stringResource(R.string.setup_saved),
         errorLabel = stringResource(R.string.setup_save_failed),
@@ -658,17 +656,3 @@ fun howTo(kind: String): Int =
     "home_assistant" -> R.string.connector_how_home_assistant
     else -> R.string.connector_how_other
   }
-
-/** One agent that can be given the connector: chosen is the fill tone, as a choice is elsewhere. */
-@Composable
-private fun AgentChip(label: String, chosen: Boolean, onChange: (Boolean) -> Unit) {
-  val colors = MaterialTheme.colorScheme
-  val fill by animateColorAsState(if (chosen) colors.primary else colors.surfaceContainer, LocalMotion.current.open(), label = "chip")
-  val ink by animateColorAsState(if (chosen) colors.onPrimary else colors.onSurfaceVariant, LocalMotion.current.open(), label = "chipInk")
-  Box(
-    Modifier.height(34.dp).clip(CircleShape).background(fill).toggleable(chosen, role = Role.Checkbox, onValueChange = onChange).padding(horizontal = 14.dp),
-    contentAlignment = Alignment.Center,
-  ) {
-    Text(label, style = MaterialTheme.typography.labelLarge, color = ink)
-  }
-}

@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,7 +52,10 @@ import dev.medra.app.R
 import dev.medra.app.data.AppEntry
 import dev.medra.app.data.MedraApp
 import dev.medra.app.ui.actions.MedraSwitch
+import dev.medra.app.settings.PickerSettings
 import dev.medra.app.ui.components.FadingText
+import dev.medra.app.ui.components.PickerSearch
+import dev.medra.app.ui.components.PickerSearchField
 import dev.medra.app.ui.motion.LocalMotion
 import dev.medra.app.ui.motion.MedraEase
 import dev.medra.app.ui.motion.pressTone
@@ -126,6 +130,8 @@ private fun SectionTitle(text: String) {
 /**
  * What can be put on the home from the edit mode, in one list: Medra's blocks that are not there, the widgets (Medra's own,
  * one for each of the person's apps, then the other apps'), the person's apps made by agents, and the installed apps.
+ * Once there are [PickerSettings.addSearchFrom] or more, a search field over them finds any by name, with the rule every
+ * searchable list uses (PickerSearch), and each section keeps only what matches.
  */
 @Composable
 internal fun AddSheet(
@@ -139,12 +145,26 @@ internal fun AddSheet(
   onMini: (MedraApp) -> Unit,
   onApp: (AppEntry) -> Unit,
   onDismiss: () -> Unit,
+  pickerSettings: PickerSettings = PickerSettings(),
 ) {
   HomeSheet(visible, stringResource(R.string.add_sheet_title), onDismiss) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val searchable = blocks.size + widgetOffers.size + minis.size + apps.size >= pickerSettings.addSearchFrom
+    val blockNames = blocks.associateWith { stringResource(blockName(it)) }
+    val blocks = PickerSearch.filterBy(query, blocks) { listOf(blockNames.getValue(it)) }
+    val widgetOffers = PickerSearch.filterBy(query, widgetOffers) { listOf(it.label) }
+    val minis = PickerSearch.filterBy(query, minis) { listOf(it.name) }
+    val apps = PickerSearch.filterBy(query, apps) { listOf(it.label, it.packageName) }
+    if (searchable) {
+      PickerSearchField(query, { query = it }, stringResource(R.string.add_sheet_search), "add-sheet-search", Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+    }
+    if (searchable && blocks.isEmpty() && widgetOffers.isEmpty() && minis.isEmpty() && apps.isEmpty()) {
+      Text(stringResource(R.string.picker_nothing, query.trim()), Modifier.padding(horizontal = 20.dp, vertical = 16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     LazyColumn(Modifier.fillMaxWidth()) {
       if (blocks.isNotEmpty()) {
         item(key = "t-blocks") { SectionTitle(stringResource(R.string.add_section_medra)) }
-        items(blocks, key = { "b-" + it.name }) { kind -> SheetRow({ IconTone(blockIcon(kind)) }, stringResource(blockName(kind))) { onBlock(kind) } }
+        items(blocks, key = { "b-" + it.name }) { kind -> SheetRow({ IconTone(blockIcon(kind)) }, blockNames.getValue(kind)) { onBlock(kind) } }
       }
       if (widgetOffers.isNotEmpty()) {
         item(key = "t-widgets") { SectionTitle(stringResource(R.string.add_section_widgets)) }

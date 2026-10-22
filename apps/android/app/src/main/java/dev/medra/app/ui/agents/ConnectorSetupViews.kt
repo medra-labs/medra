@@ -237,11 +237,15 @@ private fun SecretField(field: SetupField, value: String, language: String, tag:
   val hint =
     when {
       field.inSettings -> stringResource(R.string.setup_in_settings)
+      field.refused -> stringResource(R.string.setup_refused_hint)
       field.secret && field.set -> stringResource(R.string.setup_kept)
       else -> field.placeholder ?: field.default.orEmpty()
     }
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Meta(if (field.required) label else stringResource(R.string.setup_optional, label))
+    // A refused value says so on its label, in the danger tone, while it is the one kept; typing a new one replaces it.
+    val named = if (field.required) label else stringResource(R.string.setup_optional, label)
+    if (field.refused && value.isEmpty()) Meta(stringResource(R.string.setup_field_refused, named), Modifier.testTag("$tag-refused"), color = toneColor(Tone.Danger))
+    else Meta(named)
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).background(tray, RoundedCornerShape(14.dp)).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
       Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
         if (value.isEmpty() && hint.isNotEmpty()) Text(hint, style = MaterialTheme.typography.bodyMedium, color = colors.outline)

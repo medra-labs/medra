@@ -31,6 +31,7 @@
     <string name="rotate_off">Stop rotating by time of day</string>
     <string name="add_to_phone_home">Add to the phone\'s home screen</string>
     <string name="add_sheet_title">Add to home</string>
+    <string name="add_sheet_search">Search blocks, widgets and apps</string>
     <string name="add_section_medra">Medra</string>
     <string name="add_section_widgets">Widgets</string>
     <string name="add_section_your_apps">Your apps</string>
