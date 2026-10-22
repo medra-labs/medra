@@ -241,13 +241,13 @@ class Workspace:
         screen = self.reader(shown["program"])
         if screen is None:
             return faults + ["the reader gave no answer for the screen"]
-        faults += [f"screen: {f}" for f in faults_in(screen, s.sandbox_max_chars, s.sandbox_max_domains)]
+        faults += [f"screen: {f}" for f in faults_in(screen, s.sandbox_max_chars, s.sandbox_max_domains, s.sandbox_fault_quote_chars, s.sandbox_fault_quotes)]
         if shown.get("widget_program"):
             widget = self.reader(shown["widget_program"])
             if widget is None:
                 faults.append("the reader gave no answer for the widget")
             else:
-                faults += [f"widget: {f}" for f in faults_in(widget, s.sandbox_max_chars, s.sandbox_max_domains)]
+                faults += [f"widget: {f}" for f in faults_in(widget, s.sandbox_max_chars, s.sandbox_max_domains, s.sandbox_fault_quote_chars, s.sandbox_fault_quotes)]
                 faults += widget_faults(widget.get("tree"), widget.get("state") or {}, s.app_maker_widget_sizes)
         faults += self.design_faults(screen.get("tree"))
         if not faults:

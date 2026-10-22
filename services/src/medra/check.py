@@ -14,14 +14,14 @@ from medra.settings import Settings
 FENCE = re.compile(r"```openui-lang\n(.*?)(?:```|\Z)", re.DOTALL)
 
 
-def faults_in(verdict: dict, sandbox_limit: int = 120_000, max_domains: int = 8) -> list[str]:
+def faults_in(verdict: dict, sandbox_limit: int = 120_000, max_domains: int = 8, quote: int = 80, quotes: int = 3) -> list[str]:
     """The reader's verdict as sentences the model can act on, with what is wrong in each free-form part."""
     found = [f"{e.get('component') or 'screen'}: {e.get('message') or e.get('code')}" for e in verdict.get("errors", [])]
     found += [f"{name} is used but never defined" for name in verdict.get("unresolved", [])]
     for n, part in enumerate(verdict.get("sandboxes", []), start=1):
         html = part.get("html") if isinstance(part.get("html"), str) else ""
         tools = [d for d in part.get("tools") or [] if isinstance(d, str)]
-        found += [f"Sandbox {n}: {fault}" for fault in sandbox_faults(html, sandbox_limit, tools, max_domains)]
+        found += [f"Sandbox {n}: {fault}" for fault in sandbox_faults(html, sandbox_limit, tools, max_domains, quote=quote, quotes=quotes)]
     return found
 
 
@@ -58,6 +58,6 @@ def library_check(settings: Settings, run: Callable[..., subprocess.CompletedPro
             return []
         verdict = read(block.group(1))
         # a reader that cannot answer never blocks an answer
-        return faults_in(verdict, settings.sandbox_max_chars, settings.sandbox_max_domains) if verdict is not None else []
+        return faults_in(verdict, settings.sandbox_max_chars, settings.sandbox_max_domains, settings.sandbox_fault_quote_chars, settings.sandbox_fault_quotes) if verdict is not None else []
 
     return check
