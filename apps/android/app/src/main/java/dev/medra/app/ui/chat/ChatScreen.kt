@@ -64,6 +64,9 @@ import dev.medra.app.ui.render.Meta
 import dev.medra.app.ui.render.ProvideLive
 import dev.medra.app.ui.render.ProvideSay
 import dev.medra.app.ui.render.ProvideTap
+import dev.medra.app.GeneratedPage
+import dev.medra.app.ui.pages.OpenedLine
+import dev.medra.app.ui.pages.PageAsks
 import dev.medra.app.ui.render.ProvideChoices
 import dev.medra.app.ui.render.Choices
 import dev.medra.app.ui.render.lucide
@@ -87,7 +90,7 @@ import dev.medra.app.data.titleFor
 
 /** The person asks and the assistant answers with a screen that fills in as it is written. */
 @Composable
-fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modifier: Modifier = Modifier, onNew: () -> Unit = {}, onConversations: () -> Unit = {}, opening: String? = null, about: String? = null) {
+fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modifier: Modifier = Modifier, onNew: () -> Unit = {}, onConversations: () -> Unit = {}, opening: String? = null, about: String? = null, onOpenPage: (GeneratedPage) -> Unit = {}) {
   val context = LocalContext.current
   val viewModel: ChatViewModel = viewModel(key = conversationId ?: "new-${rememberSaveable { System.nanoTime() }}") { ChatViewModel(context.applicationContext, conversationId, agent, opening = opening, about = about) }
   val turns by viewModel.turns.collectAsStateWithLifecycle()
@@ -104,7 +107,20 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
   val settings = LocalChatSettings.current
   val activity = auroraActivity(turns)
   val feedback = LocalFeedbackMotion.current
+  val follow = remember { ThreadFollow() }
   BackHandler { onExit() }
+  // A tap on something that carries @Open opens its page over the conversation (docs/DECISIONS.md, "Tapping opens a page").
+  LaunchedEffect(viewModel) { viewModel.pages.collect(onOpenPage) }
+  LaunchedEffect(viewModel) { viewModel.notices.collect { toasts?.show(context.getString(it)) } }
+  // What a tap inside one of its pages asked the agent comes back here as the next message.
+  LaunchedEffect(viewModel) {
+    PageAsks.asked.collect { asked ->
+      if (asked.conversation == viewModel.conversation) {
+        PageAsks.taken()
+        if (viewModel.say(asked.text)) follow.on = true
+      }
+    }
+  }
   // What is on screen: a question this conversation waits on needs no notification while the person looks at it.
   val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
   androidx.compose.runtime.DisposableEffect(lifecycle, viewModel) {
@@ -122,7 +138,6 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
     }
   }
   QuestionPermission(asking = turns.any { it.asking != null || it.exchanges.any { e -> e.pending } })
-  val follow = remember { ThreadFollow() }
   // The conversation grows out of the home's bar: its box starts on the bar and its content, laid out at the screen's size,
   // comes into focus block by block from halfway (header, thread, bar) and leaves first when it folds back.
   ChatMorph(blocks = 3, modifier) { morph ->
@@ -168,6 +183,7 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
             onOffer = { id, make -> viewModel.decideOffer(i, id, make) },
             onRetry = viewModel::retry,
             onPress = { group, label, act -> viewModel.press(i, group, label, act) },
+            onReopen = { viewModel.reopen(i, it) },
             // Only the turn that works now can be steered; a nudge goes as if it were written in the bar.
             onSteer = if (i == turns.lastIndex) { line -> viewModel.queue(line) } else null,
           )
@@ -213,6 +229,8 @@ internal fun TurnView(
   modifier: Modifier = Modifier,
   /** The person steers the turn while it works with a nudge the agent offered; null where it cannot be steered. */
   onSteer: ((String) -> Unit)? = null,
+  /** The person tapped the line of a page opened from this turn's screen. */
+  onReopen: (OpenedPage) -> Unit = {},
 ) {
   val motion = LocalMotion.current
   val settings = LocalChatSettings.current
@@ -240,6 +258,8 @@ internal fun TurnView(
     val choices = remember(turn.chosen, onPress) { Choices(turn.chosen, onPress) }
     turn.screen.piece?.let { piece -> ProvideLive(turn.screen.live) { ProvideSay(onSay) { ProvideTap(onTap) { ProvideChoices(choices) { ScreenIn(piece, arriving, stagger) } } } } }
     if (turn.after.isNotEmpty()) SelectionContainer { WordsIn(turn.after, MaterialTheme.typography.bodyLarge, animate = arriving) }
+    // The pages opened from this screen: a quiet line each, under the answer, that opens it again from what the server kept.
+    turn.opened.forEach { page -> OpenedLine(page.title) { onReopen(page) } }
     if (turn.asking != null || turn.answered != null) Proposal(turn.asking, turn.answered, progress.proposalRunning, onAnswer = onAnswer, onAlways = onAlways)
     turn.offers.forEach { offer -> OfferCard(offer, { onOffer(offer.id, it) }) }
     turn.apps.forEach { made -> AppCard(made.app, appCardLine(made)) }

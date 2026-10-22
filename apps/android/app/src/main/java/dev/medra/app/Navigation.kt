@@ -160,6 +160,8 @@ import dev.medra.app.ui.memory.MemoryNoteScreen
 import dev.medra.app.ui.memory.MemoryScreen
 import dev.medra.app.data.RoutinesClient
 import dev.medra.app.ui.chat.ChatScreen
+import dev.medra.app.ui.pages.PageAsks
+import dev.medra.app.ui.pages.PageScreen
 import dev.medra.app.ui.chat.ConversationsScreen
 import dev.medra.app.ui.demo.OpenUiPreview
 import dev.medra.app.ui.demo.ScenarioListScreen
@@ -608,7 +610,21 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
               // One mechanism for the insets, as the Android edge-to-edge guide asks: safeDrawing already holds the keyboard, so nothing
               // else (imePadding) is added below it, or the composer would sit too high.
               entry<Chat>(metadata = mapOf(TravelMetadata to TravelChat)) { key ->
-                ChatScreen(key.id, key.agent, opening = key.say, about = key.about, onExit = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), onNew = { backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) })
+                ChatScreen(key.id, key.agent, opening = key.say, about = key.about, onExit = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), onNew = { backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) }, onOpenPage = { backStack.add(it) })
+              }
+              // A page opened by a tap goes over its conversation, with back; a page tapped inside it goes over it in turn.
+              entry<GeneratedPage> { key ->
+                PageScreen(
+                  key,
+                  onBack = { backStack.pop() },
+                  onOpen = { backStack.add(it) },
+                  // A tap inside a page that asks the agent closes the pages and goes to the conversation as its next message.
+                  onAsk = { said ->
+                    while (backStack.lastOrNull() is GeneratedPage && backStack.pop()) Unit
+                    PageAsks.ask(key.conversation, said)
+                  },
+                  modifier = Modifier.safeDrawingPadding(),
+                )
               }
               entry<Preview> { key -> OpenUiPreview(key.sample, onExit = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Player> { key -> ScenarioPlayer(key.id, key.step, key.chrome, onExit = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }

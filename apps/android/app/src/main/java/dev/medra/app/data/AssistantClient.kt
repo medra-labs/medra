@@ -94,6 +94,8 @@ sealed interface AssistantEvent {
   data class OfferDeclined(val id: String) : AssistantEvent
   /** The person chose [label] in [group] of the screen of the conversation's turn [turn] (0 is the first), which asked the agent. */
   data class Chose(val turn: Int, val group: String, val label: String) : AssistantEvent
+  /** The person opened the page [page], titled [title], from the screen of the conversation's turn [turn] (0 is the first). */
+  data class Opened(val turn: Int, val page: String, val title: String) : AssistantEvent
   /** The screen of turn [turn] as the model changed it after a choice: its whole text. Only in logs from before a tap answered as a new message; nothing writes it now. */
   data class Edited(val turn: Int, val text: String) : AssistantEvent
   /**
@@ -349,6 +351,12 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
           val group = o["group"]?.jsonPrimitive?.contentOrNull
           val label = o["label"]?.jsonPrimitive?.contentOrNull
           if (turn == null || group == null || label == null) null else AssistantEvent.Chose(turn, group, label)
+        }
+        "opened" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let { o ->
+          val turn = o["turn"]?.jsonPrimitive?.intOrNull
+          val page = o["page"]?.jsonPrimitive?.contentOrNull
+          val title = o["title"]?.jsonPrimitive?.contentOrNull
+          if (turn == null || page == null || title.isNullOrBlank()) null else AssistantEvent.Opened(turn, page, title)
         }
         "edited" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let { o ->
           val turn = o["turn"]?.jsonPrimitive?.intOrNull

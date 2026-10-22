@@ -142,13 +142,14 @@ fun PieceButton(p: Piece.Button) {
           }
         },
       )
-      .padding(start = 18.dp, end = if (does == Tap.Asks) 14.dp else 18.dp, top = 11.dp, bottom = 11.dp),
+      .padding(start = 18.dp, end = if (does == Tap.Asks || does == Tap.Opens) 14.dp else 18.dp, top = 11.dp, bottom = 11.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     // The words give way first, so the arrow stays when a long label fills the line.
     Text(p.label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge, color = ink)
     AsksGlyph(does, ink)
+    OpensGlyph(does, ink)
   }
 }
 

@@ -52,15 +52,25 @@ interface LiveHandle {
   fun action(id: String): ActionReach? = null
 }
 
-/** Where the action a model gave a piece reaches: this screen only, the agent (a new message), or somewhere else. */
-enum class ActionReach { Local, Asks, Opens }
+/**
+ * Where the action a model gave a piece reaches: this screen only, the agent (a new message), somewhere else (a link), or
+ * a page written for the thing, over the conversation ([Page], `@Open`).
+ */
+enum class ActionReach { Local, Asks, Opens, Page }
 
-/** `@ToAssistant` asks the agent, `@OpenUrl` opens a page, and `@Set`, `@Reset` and `@Run` stay on the screen. */
+/**
+ * `@Open` opens a page about the thing, `@ToAssistant` asks the agent, `@OpenUrl` opens a link, and `@Set`, `@Reset` and
+ * `@Run` stay on the screen.
+ */
 fun reachOf(action: ActionValue): ActionReach = when {
+  action.actions.any { it.name == "Open" } -> ActionReach.Page
   action.actions.any { it.name == "ToAssistant" } -> ActionReach.Asks
   action.actions.any { it.name == "OpenUrl" } -> ActionReach.Opens
   else -> ActionReach.Local
 }
+
+/** How an item that carries its own action is named, for [LiveHandle.action] and a tap: `places#items/2`. */
+fun itemKey(id: String, prop: String, index: Int) = "$id#$prop/$index"
 
 /** The piece a session shows now, kept up to date as the session's state changes. */
 class LiveScreen internal constructor(private val session: Session) : LiveHandle {
@@ -150,7 +160,9 @@ object OpenUiMapper {
     val out = LinkedHashMap<String, JsonElement>()
     // The reply has no frame: it is a group, one piece under another.
     out["type"] = JsonPrimitive(if (c.type == "Reply") "group" else c.type.replaceFirstChar { it.lowercase() })
-    val interactive = c.props["action"] is ActionValue || c.props.values.any { it is Binding } || c.refs.isNotEmpty()
+    // Items that carry an action of their own (a carousel card that opens its page), by prop and index.
+    val itemActions = c.props.flatMap { (k, v) -> (v as? List<*>)?.mapIndexedNotNull { i, x -> ((x as? Map<*, *>)?.get("action") as? ActionValue)?.let { Triple(k, i, it) } }.orEmpty() }
+    val interactive = c.props["action"] is ActionValue || c.props.values.any { it is Binding } || c.refs.isNotEmpty() || itemActions.isNotEmpty()
     if (interactive) {
       val id = c.statementId ?: address
       out["id"] = JsonPrimitive(id)
@@ -158,6 +170,7 @@ object OpenUiMapper {
         val keys = c.props.filterValues { it is Binding }.keys + c.refs.keys
         if (keys.isNotEmpty()) wiring.bound[id] = keys
         (c.props["action"] as? ActionValue)?.let { wiring.actions[id] = reachOf(it) }
+        itemActions.forEach { (k, i, a) -> wiring.actions[itemKey(id, k, i)] = reachOf(a) }
       }
     }
     // A container keeps its statement as its id, so what the person chose among its buttons is kept by that name.

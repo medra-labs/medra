@@ -19,6 +19,23 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object Conversations : NavKey
 
+/**
+ * A page opened by tapping something that carries `@Open` (docs/DECISIONS.md, "Tapping opens a page"): over [conversation],
+ * from its answer [turn] and from the page [parent] when it was tapped inside one. [page] is set when it is opened again by
+ * its id (the line "Abriste" under the answer); otherwise [title], [what] and [context] (JSON text) say what it asks for.
+ */
+@Serializable
+data class GeneratedPage(
+  val conversation: String,
+  val turn: Int,
+  val title: String,
+  val what: String = "",
+  val context: String? = null,
+  val parent: String? = null,
+  val agent: String = "general",
+  val page: String? = null,
+) : NavKey
+
 @Serializable data object Agents : NavKey
 
 /** An agent's routines: what wakes it with nobody talking to it, made and changed here. */

@@ -32,7 +32,12 @@ import dev.openui.lang.Library
 import dev.openui.lang.Session
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import dev.medra.app.GeneratedPage
+import dev.medra.app.data.PageAsk
+import dev.medra.app.data.PagesClient
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.combine
@@ -91,6 +96,8 @@ data class ChatTurn(
   val steers: List<SteerLine> = emptyList(),
   /** Directions the working agent offers to steer it with a tap. They go once the turn is done. */
   val nudges: List<String> = emptyList(),
+  /** Pages the person opened from this turn's screen, each a quiet line under the answer that opens it again. */
+  val opened: List<OpenedPage> = emptyList(),
 )
 
 /** The turn once it stops working: the step still running is over, or failed when the turn did. */
@@ -145,6 +152,9 @@ class ChatViewModel(
     about?.let { listOf(Turn("user", context.getString(R.string.day_card_prompt)), Turn("assistant", "```openui-lang\n$it\n```")) }.orEmpty()
 
   private var id: String? = conversationId
+
+  /** The conversation's id on the server, once it has one. */
+  val conversation: String? get() = id
   private var agentId: String = agent ?: AssistantSettings().agent
   private var appId: String = app.orEmpty()
   private var appLabel: String = appName.orEmpty()
@@ -415,6 +425,7 @@ class ChatViewModel(
     val event = when (logged) {
       is AssistantEvent.Chose -> logged.copy(turn = logged.turn - logOffset)
       is AssistantEvent.Edited -> logged.copy(turn = logged.turn - logOffset)
+      is AssistantEvent.Opened -> logged.copy(turn = logged.turn - logOffset)
       else -> logged
     }
     val before = ChatLog(_turns.value, seq)
@@ -523,7 +534,7 @@ class ChatViewModel(
     val parts = ReplySplit.of(text)
     val screen = parts.code?.let { code ->
       // A tap that asks the agent sends a new message; the screen it was on keeps its session, so its picks and ticks stay.
-      val session = OpenUiSessions.open(lib, sessions[index], app = { call -> viewModelScope.launch { apps.entry(call) } }) { interact(index, it) }
+      val session = OpenUiSessions.open(lib, sessions[index], app = { call -> viewModelScope.launch { apps.entry(call) } }, page = { openPage(index, it) }) { interact(index, it) }
       session.push(code)
       if (final) session.end()
       sessions[index] = session
@@ -651,8 +662,41 @@ class ChatViewModel(
     }
   }
 
-  /** The person pressed a piece of an earlier screen. */
-  fun tap(turn: Int, statement: String) { sessions[turn]?.click(statement) }
+  /** The person pressed a piece of an earlier screen, or an item of one that carries its own action. */
+  fun tap(turn: Int, statement: String) { sessions[turn]?.let { OpenUiSessions.click(it, statement) } }
+
+  private val _pages = MutableSharedFlow<GeneratedPage>(extraBufferCapacity = 2)
+
+  /** Pages to open over the conversation, as the person taps things that carry `@Open` (docs/DECISIONS.md, "Tapping opens a page"). */
+  val pages: SharedFlow<GeneratedPage> = _pages
+
+  private val _notices = MutableSharedFlow<Int>(extraBufferCapacity = 2)
+
+  /** Short notices for the person, as string resources: a page tapped while its answer is still being written. */
+  val notices: SharedFlow<Int> = _notices
+
+  /**
+   * The person tapped something in the screen of turn [index] that opens a page about it. The page opens over the
+   * conversation; the turn keeps a quiet line that opens it again. A tap while the answer is still being written is said,
+   * not lost: the page needs the whole screen it came from.
+   */
+  fun openPage(index: Int, ask: PageAsk) {
+    val key = id ?: return
+    val turn = _turns.value.getOrNull(index) ?: return
+    if (turn.working || turn.pending) {
+      _notices.tryEmit(R.string.page_wait)
+      return
+    }
+    val context = PagesClient.contextText(ask.context)
+    change(index) { it.copy(opened = openedWith(it.opened, OpenedPage(ask.title, what = ask.what, context = context))) }
+    _pages.tryEmit(GeneratedPage(key, index + logOffset, ask.title, ask.what, context, agent = agentId))
+  }
+
+  /** The person tapped the line of a page opened from turn [index]: it opens again from what the server kept. */
+  fun reopen(index: Int, opened: OpenedPage) {
+    val key = id ?: return
+    _pages.tryEmit(GeneratedPage(key, index + logOffset, opened.title, opened.what, opened.context, agent = agentId, page = opened.page.takeIf { opened.what.isEmpty() }))
+  }
 
   private suspend fun readApps() { apps.list()?.let { _apps.value = it } }
 
