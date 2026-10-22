@@ -34,6 +34,8 @@ data class BasicLook(
   /** The disc a row's or a card's mark sits in, and the glyph inside it or beside words. */
   val markDisc: Dp = 26.dp,
   val markGlyph: Dp = 14.dp,
+  /** Over a photo a mark's disc takes the page's tone at this strength, so it reads on a white product shot and on a dark one. */
+  val markOverPhoto: Float = 0.88f,
   /** A range at least this wide moves by whole numbers; a narrower one by tenths. */
   val wholeStepFrom: Double = 10.0,
   val fineStep: Double = 0.1,

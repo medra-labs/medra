@@ -146,7 +146,8 @@ fun PieceButton(p: Piece.Button) {
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    Text(p.label, style = MaterialTheme.typography.labelLarge, color = ink)
+    // The words give way first, so the arrow stays when a long label fills the line.
+    Text(p.label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge, color = ink)
     AsksGlyph(does, ink)
   }
 }
@@ -327,7 +328,7 @@ fun Pills(options: List<Pair<String, Int?>>, selected: Int?, id: String? = null,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
       ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = ink)
+        Text(label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge, color = ink)
         AsksGlyph(does, ink)
       }
     }

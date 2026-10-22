@@ -28,7 +28,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Shape
-import dev.medra.app.ui.feedback.glass
 import dev.medra.app.ui.render.basic.LocalBasicLook
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -334,7 +333,8 @@ private fun PickMark(tap: Tap, on: Boolean, modifier: Modifier, overPhoto: Boole
   val colors = MaterialTheme.colorScheme
   val look = LocalBasicLook.current
   val disc = Modifier.size(look.markDisc)
-  val ground = if (overPhoto) disc.glass(CircleShape, strong = true) else disc.background(colors.surfaceContainer, CircleShape)
+  // Over a photo the disc takes the page's own tone, so it reads on a white product shot as on a dark one.
+  val ground = if (overPhoto) disc.background(colors.background.copy(alpha = look.markOverPhoto), CircleShape) else disc.background(colors.surfaceContainer, CircleShape)
   when {
     on -> lucide("check")?.let { Icon(it, null, modifier.then(disc).background(colors.primary, CircleShape).padding(6.dp), tint = colors.onPrimary) }
     tap == Tap.Asks -> Box(modifier.then(ground), contentAlignment = Alignment.Center) { lucide(look.asksIcon)?.let { Icon(it, null, Modifier.size(look.markGlyph), tint = colors.onSurface) } }
