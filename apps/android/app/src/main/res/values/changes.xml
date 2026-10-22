@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="change_new_agent">New agent: %1$s</string>
+    <string name="change_agent_instructions">%1$s\'s instructions</string>
+    <string name="change_new_skill">New skill: %1$s</string>
+    <string name="change_skill_edit">The skill %1$s</string>
+    <string name="change_state_proposed">Proposed · waits for your yes</string>
+    <string name="change_state_applied">Done</string>
+    <string name="change_state_declined">Declined</string>
+    <string name="change_state_undone">Undone</string>
+    <string name="change_approve">Approve</string>
+    <string name="change_decline">Decline</string>
+    <string name="change_undo">Undo</string>
+    <string name="change_show_diff">See what changes</string>
+    <string name="change_hide_diff">Hide what changes</string>
+    <string name="change_failed">It did not go through. Try again.</string>
+    <plurals name="change_more">
+        <item quantity="one">%1$d more line</item>
+        <item quantity="other">%1$d more lines</item>
+    </plurals>
+
+    <string name="settings_autonomy">Autonomy</string>
+    <string name="settings_autonomy_words">autonomy adapt propose fixed agents skills instructions changes by itself</string>
+    <string name="autonomy_new_agent">New agents</string>
+    <string name="autonomy_agent_instructions">Agents\' instructions</string>
+    <string name="autonomy_new_skill">New skills</string>
+    <string name="autonomy_skill_edit">Changes to skills</string>
+    <string name="who_fixed">Only you</string>
+    <string name="who_fixed_hint">Medra does not change it. You can, whenever you want.</string>
+    <string name="who_propose">Medra proposes</string>
+    <string name="who_propose_hint">You see the change and why, and decide.</string>
+    <string name="who_adapt">Medra does it and tells you</string>
+    <string name="who_adapt_hint">You see what it changed and can undo it.</string>
+    <string name="autonomy_unreachable">Could not reach your Medra; nothing changed</string>
+</resources>

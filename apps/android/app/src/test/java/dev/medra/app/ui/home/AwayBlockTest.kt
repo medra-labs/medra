@@ -14,6 +14,7 @@ import dev.medra.app.contract.Tone
 import dev.medra.app.data.AppEntry
 import dev.medra.app.data.AwayAsk
 import dev.medra.app.data.AwayBlock
+import dev.medra.app.data.AwayChange
 import dev.medra.app.data.AwayClient
 import dev.medra.app.data.AwayEntry
 import dev.medra.app.data.AwayOpens
@@ -74,6 +75,19 @@ class AwayLogicTest {
     assertEquals(listOf("d") to "w_general_x", seenOnOpen(done))
     assertEquals(emptyList<String>() to "w_general_x", seenOnOpen(waiting))
     assertEquals(listOf("e") to null, seenOnOpen(info))
+  }
+
+  @Test
+  fun `a proposed change is approved or declined in place, and one made by itself is undone`() {
+    val proposed = entry("p", "change", "approval", "Me lo pediste").copy(change = AwayChange("ch1", "new_agent", listOf("approve", "decline")))
+    val made = entry("m", "change", "done", "Lo repites").copy(change = AwayChange("ch2", "new_skill", listOf("undo")))
+    val gone = entry("g", "change", "done", "Ya decidido").copy(change = AwayChange("ch3", "new_skill", emptyList()))
+    assertEquals(listOf(AwayAction.Answer, AwayAction.Undo, AwayAction.None), listOf(proposed, made, gone).map(::awayAction))
+    assertEquals(listOf("approve", "decline"), listOf(true, false).map(::changeAnswer))
+    // A proposal waits for the person, so leaving the home does not see it.
+    assertEquals(listOf("m", "g"), seenOnLeave(listOf(proposed, made, gone)))
+    val read = AwayClient.block("""{"entries": [{"id": "change:ch1:approval", "source": "change", "status": "approval", "title": "Agente nuevo: Entrevistas", "line": "Me lo pediste", "change": {"id": "ch1", "kind": "new_agent", "actions": ["approve", "decline"]}}]}""")
+    assertEquals(AwayChange("ch1", "new_agent", listOf("approve", "decline")), read.entries.single().change)
   }
 
   @Test

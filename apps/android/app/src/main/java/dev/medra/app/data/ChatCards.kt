@@ -41,6 +41,13 @@ sealed interface ChatCard {
   /** An agent suggests connecting a service from the server's catalog ([id], [title], what it unlocks by language), and why. */
   @Serializable @SerialName("connector_offer") data class ConnectorOffer(val id: String, val title: String, val about: Map<String, String> = emptyMap(), val why: String = "") : ChatCard
 
+  /**
+   * An agent proposed or made a change to an agent or a skill (services/src/medra/adapt): its [kind], what it is about
+   * ([name]), why, what it takes out and puts in ([diff]) and its [state] when it was written. The card reads the state
+   * now and approves, declines or undoes it in place.
+   */
+  @Serializable @SerialName("change") data class Change(val id: String, val kind: String, val name: String, val why: String, val diff: ChangeDiff, val state: String) : ChatCard
+
   /** The answer went on with another model ([to]) because the chosen one ([from]) kept failing, and why ([reason]). */
   @Serializable @SerialName("model") data class ModelSwitch(val from: String, val to: String, val reason: String) : ChatCard
 }
@@ -98,6 +105,21 @@ object ChatCards {
         val title = (entry["title"] as? JsonPrimitive)?.contentOrNull
         val about = (entry["about"] as? JsonObject)?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.contentOrNull?.let { k to it } }?.toMap().orEmpty()
         if (id.isNullOrBlank() || title.isNullOrBlank()) null else ChatCard.ConnectorOffer(id, title, about, text("why").orEmpty())
+      }
+      "change" -> {
+        val id = text("id")
+        val kind = text("change_kind")
+        if (id.isNullOrBlank() || kind.isNullOrBlank()) null
+        else {
+          val diff = (o["diff"] as? JsonObject)?.let { d ->
+            ChangeDiff(
+              (d["removed"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty(),
+              (d["added"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty(),
+              (d["more"] as? JsonPrimitive)?.intOrNull ?: 0,
+            )
+          } ?: ChangeDiff()
+          ChatCard.Change(id, kind, text("name") ?: text("subject").orEmpty(), text("why").orEmpty(), diff, text("state") ?: "proposed")
+        }
       }
       "model" -> {
         val from = text("from")

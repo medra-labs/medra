@@ -6,6 +6,8 @@
     <string name="away_declined">Descartado</string>
     <string name="away_too_late">Ya no esperaba</string>
     <string name="away_retry">Repetir</string>
+    <string name="away_approve">Aprobar</string>
+    <string name="away_undo">Deshacer</string>
     <string name="away_retried">En marcha</string>
     <string name="away_retry_failed">No se pudo</string>
     <string name="away_open">Abrir: %1$s</string>

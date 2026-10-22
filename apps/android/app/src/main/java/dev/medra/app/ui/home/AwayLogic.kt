@@ -38,14 +38,22 @@ fun awayTone(entry: AwayEntry): Tone? = when (entry.status) {
   else -> null
 }
 
-/** What the block can do in place for an entry, besides opening it: answer a permission, or wake a failed routine again. */
-enum class AwayAction { Answer, Retry, None }
+/**
+ * What the block can do in place for an entry, besides opening it: answer a permission or a proposed change (yes or no),
+ * undo a change an agent made by itself, or wake a failed routine again.
+ */
+enum class AwayAction { Answer, Undo, Retry, None }
 
 fun awayAction(entry: AwayEntry): AwayAction = when {
   entry.needsYou && entry.ask?.inPlace == true -> AwayAction.Answer
+  entry.change != null && "approve" in entry.change.actions -> AwayAction.Answer
+  entry.change != null && "undo" in entry.change.actions -> AwayAction.Undo
   entry.status == "failed" && entry.retry != null -> AwayAction.Retry
   else -> AwayAction.None
 }
+
+/** The server's action for a yes or a no to an entry: a proposed change is approved or declined; anything else is a permission. */
+fun changeAnswer(allow: Boolean): String = if (allow) "approve" else "decline"
 
 /**
  * The entries the person has seen once they leave the home with them on screen: everything shown, except what still waits

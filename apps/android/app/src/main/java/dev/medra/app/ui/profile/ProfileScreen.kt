@@ -326,7 +326,7 @@ private fun PreferenceRow(
 
 /** A choice: chosen is the fill tone (docs/DESIGN.md), the rest sit on a surface tone; a style says what it does under its name. */
 @Composable
-private fun Option(title: String, chosen: Boolean, tag: String, hint: String? = null, onClick: () -> Unit) {
+internal fun Option(title: String, chosen: Boolean, tag: String, hint: String? = null, onClick: () -> Unit) {
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
   val ground by animateColorAsState(if (chosen) colors.primary else colors.surfaceContainer, motion.press(), label = "choice tone")

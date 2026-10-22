@@ -78,6 +78,8 @@ class BlockActions(
   val onAnswer: suspend (AwayEntry, Boolean) -> Boolean = { _, _ -> false },
   /** A failed routine, woken again. True when it started. */
   val onRetry: suspend (AwayEntry) -> Boolean = { false },
+  /** Undoes a change an agent made by itself. True when the server took it. */
+  val onUndo: suspend (AwayEntry) -> Boolean = { false },
   /** The entries the block has on screen, so leaving the home can count them as seen. */
   val onAwayShown: (List<String>) -> Unit = {},
   /** The header of that block: the log of every wake. */
@@ -278,9 +280,10 @@ private fun AwayRow(entry: AwayEntry, editing: Boolean, actions: BlockActions) {
     if (!editing) {
       when (awayAction(entry)) {
         AwayAction.Answer -> Row(verticalAlignment = Alignment.CenterVertically) {
-          AwayIcon("check", stringResource(R.string.away_allow), stringResource(R.string.away_too_late), solid = true) { actions.onAnswer(entry, true) }
+          AwayIcon("check", stringResource(if (entry.change != null) R.string.away_approve else R.string.away_allow), stringResource(R.string.away_too_late), solid = true) { actions.onAnswer(entry, true) }
           AwayIcon("x", stringResource(R.string.away_decline), stringResource(R.string.away_too_late)) { actions.onAnswer(entry, false) }
         }
+        AwayAction.Undo -> AwayIcon("undo-2", stringResource(R.string.away_undo), stringResource(R.string.away_retry_failed)) { actions.onUndo(entry) }
         AwayAction.Retry -> AwayIcon("rotate-ccw", stringResource(R.string.away_retry), stringResource(R.string.away_retry_failed)) { actions.onRetry(entry) }
         AwayAction.None -> Unit
       }

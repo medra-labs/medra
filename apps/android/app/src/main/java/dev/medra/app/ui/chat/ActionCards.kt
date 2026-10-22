@@ -20,7 +20,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -35,12 +38,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.os.ConfigurationCompat
 import dev.medra.app.R
 import dev.medra.app.contract.Tone
+import dev.medra.app.data.ChangeDiff
+import dev.medra.app.data.ChangesClient
+import dev.medra.app.data.ChangesSource
 import dev.medra.app.data.ChatCard
 import dev.medra.app.ui.actions.ButtonSize
 import dev.medra.app.ui.actions.ButtonVariant
@@ -80,6 +89,7 @@ fun ChatCardView(card: ChatCard, modifier: Modifier = Modifier) {
     is ChatCard.ModelSwitch -> ModelLine(card, modifier)
     is ChatCard.ConnectorCall -> ConnectorCallCard(card, modifier)
     is ChatCard.ConnectorOffer -> ConnectorOfferCard(card, modifier)
+    is ChatCard.Change -> ChangeCard(card, modifier)
   }
 }
 
@@ -159,6 +169,96 @@ private fun ConnectorOfferCard(card: ChatCard.ConnectorOffer, modifier: Modifier
       MedraButton({ open(card.id) }, label = stringResource(R.string.connector_offer_add), icon = "plus", variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
       MedraButton({ dismissed = true }, label = stringResource(R.string.not_now), icon = "x", variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
     }
+  }
+}
+
+/** What a change is called, in the person's words, by its kind. */
+@Composable
+fun changeTitle(kind: String, name: String): String =
+  when (kind) {
+    "new_agent" -> stringResource(R.string.change_new_agent, name)
+    "agent_instructions" -> stringResource(R.string.change_agent_instructions, name)
+    "new_skill" -> stringResource(R.string.change_new_skill, name)
+    else -> stringResource(R.string.change_skill_edit, name)
+  }
+
+/**
+ * A change an agent proposed or made to an agent or a skill, where it came up: what it is, why, what it takes out and puts
+ * in (folded), and what can be done now. The state comes from the server when the card is shown, so a change approved from
+ * the home reads as made here too; every answer shows what the server kept.
+ */
+@Composable
+private fun ChangeCard(card: ChatCard.Change, modifier: Modifier, source: ChangesSource = remember { ChangesClient() }) {
+  val colors = MaterialTheme.colorScheme
+  val scope = rememberCoroutineScope()
+  var state by rememberSaveable(card.id) { mutableStateOf(card.state) }
+  var busy by remember { mutableStateOf(false) }
+  var failed by remember { mutableStateOf(false) }
+  var open by rememberSaveable(card.id + ":diff") { mutableStateOf(false) }
+  LaunchedEffect(card.id) { source.change(card.id)?.let { state = it.state } }
+  fun act(action: String) {
+    busy = true
+    scope.launch {
+      val kept = source.act(card.id, action)
+      failed = kept == null
+      kept?.let { state = it.state }
+      busy = false
+    }
+  }
+  Column(modifier.fillMaxWidth().clip(cardShape).background(colors.surfaceVariant, cardShape).padding(16.dp).testTag("change:${card.id}"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+      IconTile(if (card.kind == "new_agent") "user-plus" else if (card.kind.endsWith("skill") || card.kind == "skill_edit") "book-open" else "file-pen-line")
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(changeTitle(card.kind, card.name), style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+        Text(
+          stringResource(changeStateText(state)),
+          Modifier.testTag("change-state:${card.id}"),
+          style = MaterialTheme.typography.bodySmall,
+          color = if (state == "proposed") toneColor(Tone.Warn) else colors.onSurfaceVariant,
+        )
+      }
+    }
+    if (card.why.isNotBlank()) Text(card.why, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
+    if (card.diff.added.isNotEmpty() || card.diff.removed.isNotEmpty()) {
+      Text(
+        stringResource(if (open) R.string.change_hide_diff else R.string.change_show_diff),
+        Modifier.clip(RoundedCornerShape(12.dp)).pressTone(RoundedCornerShape(12.dp), role = Role.Button) { open = !open }.padding(horizontal = 4.dp, vertical = 6.dp),
+        style = MaterialTheme.typography.labelLarge,
+        color = colors.primary,
+      )
+      Disclosure(open) { DiffLines(card.diff) }
+    }
+    if (failed) Text(stringResource(R.string.change_failed), style = MaterialTheme.typography.bodySmall, color = toneColor(Tone.Danger))
+    Row(Modifier.offset(x = (-8).dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+      when (state) {
+        "proposed" -> {
+          MedraButton({ act("approve") }, label = stringResource(R.string.change_approve), icon = "check", variant = ButtonVariant.Solid, size = ButtonSize.Sm, enabled = !busy)
+          MedraButton({ act("decline") }, label = stringResource(R.string.change_decline), icon = "x", variant = ButtonVariant.Ghost, size = ButtonSize.Sm, enabled = !busy)
+        }
+        "applied" -> MedraButton({ act("undo") }, label = stringResource(R.string.change_undo), icon = "undo-2", variant = ButtonVariant.Ghost, size = ButtonSize.Sm, enabled = !busy)
+        else -> Unit
+      }
+    }
+  }
+}
+
+/** The state of a change in words. */
+fun changeStateText(state: String): Int =
+  when (state) {
+    "proposed" -> R.string.change_state_proposed
+    "applied" -> R.string.change_state_applied
+    "declined" -> R.string.change_state_declined
+    else -> R.string.change_state_undone
+  }
+
+/** What a change takes out (struck through, quiet) and puts in, a line each, and how many more lines it changes. */
+@Composable
+private fun DiffLines(diff: ChangeDiff) {
+  val colors = MaterialTheme.colorScheme
+  Column(Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(12.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    for (line in diff.removed) Text("− $line", style = MaterialTheme.typography.bodySmall.copy(textDecoration = TextDecoration.LineThrough), color = colors.onSurfaceVariant)
+    for (line in diff.added) Text("+ $line", style = MaterialTheme.typography.bodySmall, color = colors.onSurface)
+    if (diff.more > 0) Text(pluralStringResource(R.plurals.change_more, diff.more, diff.more), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
   }
 }
 

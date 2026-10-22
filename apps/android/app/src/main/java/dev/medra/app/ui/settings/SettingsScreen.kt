@@ -71,7 +71,7 @@ class SettingsSearchModel(private val api: ServerSettingsApi = ServerSettingsApi
 fun SettingsScreen(onBack: () -> Unit, onOpen: (SettingsPlace) -> Unit, onSetting: (String) -> Unit, modifier: Modifier = Modifier) {
   val search: SettingsSearchModel = viewModel { SettingsSearchModel() }
   val server by search.settings.collectAsStateWithLifecycle()
-  SettingsContent(onBack, onOpen, onSetting, server, search::need, modifier)
+  SettingsContent(onBack, onOpen, onSetting, server, search::need, modifier, autonomy = { AutonomyGroup() })
 }
 
 @Composable
@@ -82,6 +82,8 @@ fun SettingsContent(
   server: List<ServerSetting>?,
   onSearching: () -> Unit,
   modifier: Modifier = Modifier,
+  /** The Autonomía group, after the main card: who may change each kind of Medra's own pieces. */
+  autonomy: (@Composable () -> Unit)? = null,
 ) {
   val colors = MaterialTheme.colorScheme
   val context = LocalContext.current
@@ -106,10 +108,19 @@ fun SettingsContent(
             for (entry in entries) EntryRow(entry) { onOpen(entry.place) }
             if (section == SettingsSection.About) VersionRow()
           }
+          if (section == SettingsSection.Main && autonomy != null) {
+            Heading(stringResource(R.string.settings_autonomy))
+            Card { autonomy() }
+          }
         }
       } else {
         val rows = SETTINGS_ENTRIES.filter { matchesQuery(query, context.getString(it.title), context.getString(it.summary), context.getString(it.keywords)) }
         if (rows.isNotEmpty()) Card { for (entry in rows) EntryRow(entry) { onOpen(entry.place) } }
+        val autonomyFound = autonomy != null && matchesQuery(query, context.getString(R.string.settings_autonomy), context.getString(R.string.settings_autonomy_words))
+        if (autonomyFound) {
+          Heading(stringResource(R.string.settings_autonomy))
+          Card { autonomy?.invoke() }
+        }
         // What matches by its name comes before what matches only by its description.
         val found = server.orEmpty().filter { matchesSetting(it, query) }.sortedBy { if (matchesQuery(query, it.name, settingWords(it.name))) 0 else 1 }
         if (found.isNotEmpty()) {
@@ -121,7 +132,7 @@ fun SettingsContent(
             Text(stringResource(R.string.settings_search_more, found.size - SEARCH_SHOWN), Modifier.padding(start = 8.dp, top = 4.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
           }
         }
-        if (rows.isEmpty() && found.isEmpty() && server != null) EmptyState(stringResource(R.string.settings_search_none), icon = "search")
+        if (rows.isEmpty() && found.isEmpty() && !autonomyFound && server != null) EmptyState(stringResource(R.string.settings_search_none), icon = "search")
       }
       Box(Modifier.heightIn(min = 24.dp))
     }

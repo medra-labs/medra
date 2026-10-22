@@ -6,6 +6,8 @@
     <string name="away_decline">Not now</string>
     <string name="away_declined">Left out</string>
     <string name="away_too_late">No longer waiting</string>
+    <string name="away_approve">Approve</string>
+    <string name="away_undo">Undo</string>
     <string name="away_retry">Try again</string>
     <string name="away_retried">On its way</string>
     <string name="away_retry_failed">Could not start</string>

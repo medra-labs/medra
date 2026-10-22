@@ -23,6 +23,10 @@ data class AwayAsk(
 @Serializable
 data class AwayOpens(val kind: String, val id: String? = null, val seq: Long? = null, val at: Int? = null)
 
+/** A change to an agent or a skill (services/src/medra/adapt): approved or declined in place, or undone ([actions]). */
+@Serializable
+data class AwayChange(val id: String, val kind: String = "", val actions: List<String> = emptyList())
+
 /** A routine that failed can be woken again. */
 @Serializable
 data class AwayRetry(val agent: String, val routine: String)
@@ -49,6 +53,7 @@ data class AwayEntry(
   val ask: AwayAsk? = null,
   val retry: AwayRetry? = null,
   val icon: String? = null,
+  val change: AwayChange? = null,
 ) {
   val needsYou: Boolean get() = status == "approval"
 }
@@ -71,6 +76,9 @@ class AwayClient(private val connection: Connection = Connection.shared()) {
   suspend fun answer(ask: AwayAsk, allow: Boolean): Boolean =
     connection.request("POST", "/approve", AssistantClient.approveBody(ask.id, allow, false))?.takeIf { it.code == 200 }
       ?.let { runCatching { json.parseToJsonElement(it.body).jsonObject["accepted"]?.jsonPrimitive?.booleanOrNull }.getOrNull() } == true
+
+  /** Approves or declines a proposed change, or undoes one made by itself. True when the server took it. */
+  suspend fun change(change: AwayChange, action: String): Boolean = ChangesClient(connection).act(change.id, action) != null
 
   /** Wakes a failed routine again. True when it started. */
   suspend fun retry(retry: AwayRetry): Boolean = RoutinesClient(connection).wake(retry.agent, retry.routine)

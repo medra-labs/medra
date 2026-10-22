@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="change_new_agent">Agente nuevo: %1$s</string>
+    <string name="change_agent_instructions">Instrucciones de %1$s</string>
+    <string name="change_new_skill">Habilidad nueva: %1$s</string>
+    <string name="change_skill_edit">La habilidad %1$s</string>
+    <string name="change_state_proposed">Propuesto · espera tu sí</string>
+    <string name="change_state_applied">Hecho</string>
+    <string name="change_state_declined">Rechazado</string>
+    <string name="change_state_undone">Deshecho</string>
+    <string name="change_approve">Aprobar</string>
+    <string name="change_decline">Rechazar</string>
+    <string name="change_undo">Deshacer</string>
+    <string name="change_show_diff">Ver qué cambia</string>
+    <string name="change_hide_diff">Ocultar qué cambia</string>
+    <string name="change_failed">No se pudo. Vuelve a intentarlo.</string>
+    <plurals name="change_more">
+        <item quantity="one">%1$d línea más</item>
+        <item quantity="other">%1$d líneas más</item>
+    </plurals>
+
+    <string name="settings_autonomy">Autonomía</string>
+    <string name="settings_autonomy_words">autonomía adaptar proponer fijo agentes habilidades instrucciones cambios solo por sí mismo</string>
+    <string name="autonomy_new_agent">Agentes nuevos</string>
+    <string name="autonomy_agent_instructions">Instrucciones de los agentes</string>
+    <string name="autonomy_new_skill">Habilidades nuevas</string>
+    <string name="autonomy_skill_edit">Cambios en las habilidades</string>
+    <string name="who_fixed">Solo tú</string>
+    <string name="who_fixed_hint">Medra no lo cambia. Tú sí, cuando quieras.</string>
+    <string name="who_propose">Medra lo propone</string>
+    <string name="who_propose_hint">Ves el cambio y por qué, y decides tú.</string>
+    <string name="who_adapt">Medra lo hace y te avisa</string>
+    <string name="who_adapt_hint">Ves qué cambió y puedes deshacerlo.</string>
+    <string name="autonomy_unreachable">No se pudo llegar a tu Medra; no ha cambiado nada</string>
+</resources>

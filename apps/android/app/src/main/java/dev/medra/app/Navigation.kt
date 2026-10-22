@@ -69,6 +69,7 @@ import dev.medra.app.data.Connection
 import dev.medra.app.data.AwayClient
 import dev.medra.app.ui.home.AwayTarget
 import dev.medra.app.ui.home.awayTarget
+import dev.medra.app.ui.home.changeAnswer
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.LifecycleEventObserver
 import dev.medra.app.data.Reach
@@ -512,7 +513,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
             AwayTarget.Home -> Unit
           }
         },
-        onAnswer = { entry, allow -> (entry.ask?.let { awayClient.answer(it, allow) } ?: false).also { homeModel.refreshFeed() } },
+        onAnswer = { entry, allow -> (entry.change?.let { awayClient.change(it, changeAnswer(allow)) } ?: entry.ask?.let { awayClient.answer(it, allow) } ?: false).also { homeModel.refreshFeed() } },
+        onUndo = { entry -> (entry.change?.let { awayClient.change(it, "undo") } ?: false).also { homeModel.refreshFeed() } },
         onRetry = { entry -> (entry.retry?.let { awayClient.retry(it) } ?: false).also { homeModel.refreshFeed() } },
         onAwayShown = homeModel::showingAway,
         onWakeLog = { backStack.add(WakeLog()) },

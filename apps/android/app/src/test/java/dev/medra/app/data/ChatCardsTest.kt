@@ -32,6 +32,8 @@ class ChatCardsTest {
       ChatCard.ReminderSet(StoredApp("agua", "Agua", "glass-water", "Hidratación"), on = true, times = listOf("09:00", "11:00"), days = listOf(1, 3)),
     """{"type": "card", "kind": "search", "query": "tiempo en Vigo", "sources": [{"title": "Vigo", "url": "https://example.org/vigo"}]}""" to
       ChatCard.Search("tiempo en Vigo", listOf(Source("Vigo", "https://example.org/vigo"))),
+    """{"type": "card", "kind": "change", "change_kind": "new_agent", "id": "ch1", "subject": "entrevistas", "name": "Entrevistas", "why": "Me lo pediste.", "diff": {"removed": [], "added": ["Ayudas."], "more": 2}, "state": "proposed"}""" to
+      ChatCard.Change("ch1", "new_agent", "Entrevistas", "Me lo pediste.", ChangeDiff(added = listOf("Ayudas."), more = 2), "proposed"),
   )
 
   @Test
@@ -42,6 +44,7 @@ class ChatCardsTest {
   @Test
   fun aCardThePhoneCannotShowIsLeftOut() {
     assertNull(event("""{"type": "card", "kind": "hologram"}"""))
+    assertNull(event("""{"type": "card", "kind": "change", "id": "ch1"}"""))
     assertNull(event("""{"type": "card", "kind": "note", "name": ""}"""))
     // A search whose pages are not web links shows no card at all.
     assertNull(event("""{"type": "card", "kind": "search", "query": "x", "sources": [{"title": "x", "url": "javascript:alert(1)"}]}"""))
