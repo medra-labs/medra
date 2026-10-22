@@ -18,6 +18,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -302,6 +303,33 @@ def app_bar(name: str) -> str:
     return f'<div class="bar"><i></i><span>{html.escape(name)}</span></div>'
 
 
+# How long a killed browser gets to let go of its output. Not a setting: it only bounds a cleanup nobody waits on.
+STOP_GRACE_SECONDS = 5.0
+
+
+async def stop_browser(process: asyncio.subprocess.Process) -> None:
+    """Kills a browser and everything it started, and never waits for it without end.
+
+    Killing only the browser's own process is not enough: its renderer and helpers keep its stdout and stderr open, and
+    on Python 3.12 `process.wait()` returns only once every pipe is closed, so a render that timed out on a busy machine
+    could hang the server (and the test suite) for good."""
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        try:
+            process.kill()
+        except ProcessLookupError:
+            pass
+    try:
+        await asyncio.wait_for(asyncio.shield(process.wait()), STOP_GRACE_SECONDS)
+    except TimeoutError:
+        # Something outside the group still holds a pipe. Let go of it rather than wait.
+        for stream in (process.stdout, process.stderr):
+            transport = getattr(stream, "_transport", None)
+            if transport is not None:
+                transport.close()
+
+
 class Renderer:
     """Renders one app's screen and widget, and runs its parts, with the browser found in the settings."""
 
@@ -340,12 +368,12 @@ class Renderer:
                 f"--screenshot={out}" if out else "--dump-dom",
                 file.resolve().as_uri(),
             ]
-            process = await asyncio.create_subprocess_exec(*args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+            # Its own session, so a render that runs out of time takes the renderer and helper processes with it.
+            process = await asyncio.create_subprocess_exec(*args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, start_new_session=True)
             try:
                 stdout, _ = await asyncio.wait_for(process.communicate(), s.app_maker_render_timeout_seconds)
-            except TimeoutError:
-                process.kill()
-                await process.wait()
+            except BaseException:
+                await stop_browser(process)
                 raise
             return stdout.decode("utf-8", errors="replace")
 
