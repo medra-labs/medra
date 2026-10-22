@@ -35,7 +35,6 @@ import dev.medra.app.contract.Tone
 import dev.medra.app.data.MorningChange
 import dev.medra.app.data.MorningState
 import dev.medra.app.data.shiftTime
-import dev.medra.app.ui.actions.MedraSwitch
 import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.ui.render.Meta
 import dev.medra.app.ui.render.lucide
@@ -49,7 +48,7 @@ const val MORNING_STEP_MINUTES = 15
 fun clockOf(moment: String?): String? = moment?.takeIf { it.length >= 16 }?.substring(11, 16)
 
 /**
- * The morning summary's choices, as a tray in place: whether it comes every morning, its time in steps of
+ * The morning summary's choices, as a tray (in a sheet over the home, and in place in Notificaciones): whether it comes every morning, its time in steps of
  * [MORNING_STEP_MINUTES], and whether it also arrives as a notification. Each change shows what the server read back; one
  * that did not reach it says so and changes nothing. [withSwitch] leaves out the on/off row where a switch is already shown.
  */
@@ -64,10 +63,8 @@ fun MorningTray(state: MorningState, onChange: suspend (MorningChange) -> Boolea
     verticalArrangement = Arrangement.spacedBy(2.dp),
   ) {
     if (withSwitch) {
-      Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.morning_every_day), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        MedraSwitch(state.on, { change(MorningChange(on = it)) }, Modifier.testTag("morning-on"), label = stringResource(R.string.morning_every_day))
-      }
+      // The whole row is the switch, with its name said once (the switch's own label would print it a second time).
+      Box(Modifier.testTag("morning-on")) { ToggleRow(stringResource(R.string.morning_every_day), state.on) { change(MorningChange(on = it)) } }
     }
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
       Text(stringResource(R.string.morning_time), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
@@ -76,10 +73,7 @@ fun MorningTray(state: MorningState, onChange: suspend (MorningChange) -> Boolea
       StepIcon("chevron-right", stringResource(R.string.morning_later)) { change(MorningChange(at = shiftTime(state.at, MORNING_STEP_MINUTES))) }
     }
     if (state.on && state.moved) clockOf(state.next)?.let { Meta(stringResource(R.string.morning_moved, it)) }
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-      Text(stringResource(R.string.morning_notify), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-      MedraSwitch(state.notify, { change(MorningChange(notify = it)) }, Modifier.testTag("morning-notify"), label = stringResource(R.string.morning_notify))
-    }
+    Box(Modifier.testTag("morning-notify")) { ToggleRow(stringResource(R.string.morning_notify), state.notify) { change(MorningChange(notify = it)) } }
     onRefresh?.let { refresh ->
       Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).pressTone(RoundedCornerShape(16.dp), onClick = refresh), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.day_card_refresh), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
