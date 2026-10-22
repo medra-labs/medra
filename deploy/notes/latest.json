@@ -1,21 +1,26 @@
 {
-  "title": "Medra se adapta, con tu permiso",
+  "title": "Conecta casi cualquier servicio",
   "items": [
     {
-      "icon": "sparkles",
-      "text": "Tus agentes pueden proponer un agente nuevo, crear o mejorar una habilidad o cambiar sus instrucciones. Ves el cambio exacto y lo apruebas o no; todo se puede deshacer."
+      "icon": "plug",
+      "text": "Conexiones tiene un catálogo con buscador: los servicios de siempre con su guía y miles más del registro oficial de MCP, o cualquiera por su dirección."
     },
     {
-      "icon": "sliders-horizontal",
-      "text": "En Ajustes → Autonomía eliges para cada cosa: solo tú, te lo proponen, o lo hacen y te avisan."
+      "icon": "key-round",
+      "text": "Medra ve qué necesita cada uno y te pide solo eso: nada, iniciar sesión, una clave o tu propio cliente. Lo que pegas queda cifrado en tu servidor."
     },
     {
-      "icon": "calendar",
-      "text": "Google Calendar ya puede iniciar sesión."
+      "icon": "book-open",
+      "text": "Guías paso a paso dentro de la app, con la dirección para copiar y enlaces que se abren directos."
+    },
+    {
+      "icon": "languages",
+      "text": "El idioma se elige con un buscador: «alemán» o «German» encuentran Deutsch. Y los textos grises se leen mejor."
     }
   ],
   "images": [
-    "adapt.jpg",
-    "autonomy.jpg"
+    "catalog.jpg",
+    "guide.jpg",
+    "language.jpg"
   ]
 }
