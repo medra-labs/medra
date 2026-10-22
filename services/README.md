@@ -377,7 +377,9 @@ notifications"). The code is in `src/medra/notify` and `src/medra/tools/notify.p
 
 A connector is an outside service whose tools come over MCP (docs/DECISIONS.md, "Tools, connectors and skills are
 separate"). The code is in `src/medra/connectors.py`, `src/medra/connector_auth.py` (signing in) and
-`src/medra/connectors_api.py`; setup is in `docs/SELF-HOSTING.md`, "Connectors".
+`src/medra/connectors_api.py`, with what each one needs set up in `src/medra/connector_setup.py`, the MCP registry in
+`src/medra/connector_registry.py` and the in-app guides in `src/medra/connector_guides.py`; setup is in
+`docs/SELF-HOSTING.md`, "Connectors".
 
 - **Data.** `Settings.connectors` holds the ones in `medra.toml`: `name`, `title`, `kind`, `transport` (`stdio` with
   `command`, `args`, `env`, or `http` with `url`, `headers`), `enabled`, `agents`, `effects`, `scopes`, `catalog` and
@@ -388,7 +390,28 @@ separate"). The code is in `src/medra/connectors.py`, `src/medra/connector_auth.
 - **Life.** Each one runs in its own task with the official MCP SDK (`mcp` 2.3): it connects within
   `connector_start_timeout_seconds`, lists its tools, and reads them again every `connector_ping_seconds`. A failure is
   kept with its reason and tried again after `connector_retry_seconds`, doubling up to `connector_retry_max_seconds`. It
-  never stops the server. States: `off`, `connecting`, `connected`, `needs_sign_in`, `failed`.
+  never stops the server. States: `off`, `connecting`, `connected`, `needs_setup`, `needs_sign_in`, `failed`, each with a
+  `reason` the phone turns into what to do: `missing`, `refused`, `unknown_client`, `no_key`, `sign_in`, `unreachable`,
+  `timeout`, `not_found` or `error`.
+- **What it needs set up.** `needed_setup` (`connector_setup.py`) is the one rule, with a table test
+  (`tests/test_connector_setup.py`), for every kind of server: `none`, `sign_in` (OAuth where the service registers
+  Medra by itself, through dynamic registration or this server's Client ID Metadata Document), `own_client` (OAuth with a
+  client the person makes at the service: Google, GitHub, Slack), `token` (`Authorization: Bearer`), `headers` (an API
+  key header or others) and `env` (a program on the server). A catalog entry's `setup` comes first, then the header
+  fields the registry declares, then what the server says when it starts: before connecting, `probe` asks it without the
+  person's sign-in and reads the 401, its `WWW-Authenticate` and the OAuth metadata (RFC 9728 and RFC 8414, in the order
+  the spec gives, and also after a 200, since Google answers the first requests and wants a sign-in only for a call).
+  `fields_for` says what the phone asks for each kind; an entry's `fields` (`SetupField`: a header with a template such as
+  `Bearer {token}`, an env variable, or a part of the address) add to them. `alternatives` lets an entry be set up another
+  way (GitHub with a token or an OAuth app). A connector that lacks a value waits as `needs_setup` before anything is
+  tried.
+- **Values from the phone.** `POST /connectors/{name}/setup` checks them (`check_values`: known fields only, no line
+  break or control character, at most `connector_value_max_chars`, a choice among its choices, a plain header name and
+  address part), keeps them in the vault with the sign-ins, encrypted with the same key, and starts the connector again,
+  waiting up to `connector_setup_wait_seconds`, so the answer is the state it reached. A token or header is checked by
+  asking the server with it (a 401 or 403 is `refused`); a client the person made is checked at the service's token
+  endpoint with a code that cannot be good (`check_client`: `invalid_client` is `unknown_client`, and nothing signs in).
+  A secret value never goes back: the view says `set` and gives `value` only for a field that is not secret.
 - **Signing in.** An `http` connector with no `Authorization` header of its own signs in with OAuth when the service
   answers 401 (or 403 `insufficient_scope`) with `WWW-Authenticate`. Until the person asks, that is `needs_sign_in` and
   nothing waits. `POST /connectors/{name}/sign-in` starts the SDK's flow (`OAuthClientProvider`, with discovery, PKCE
@@ -421,23 +444,34 @@ separate"). The code is in `src/medra/connectors.py`, `src/medra/connector_auth.
 - **Cards.** Every call leaves a `connector` card the phone opens in place: what was asked (a line per argument, up to
   `connector_card_lines`) and what came back (up to `connector_card_chars`, with `cut` when it was longer). The model
   still gets the whole answer, up to `max_tool_result_chars`.
-- **Catalog and suggestions.** `connector_catalog` lists the services the phone can add with a tap: Google Calendar,
-  Home Assistant, GitHub and Notion by default, each at the remote endpoint its own documentation gives. Only the catalog
-  can add a `stdio` connector, and only with the command the person was shown. `suggest_connector` (given to Medra) shows
+- **Catalog and suggestions.** `connector_catalog` lists the services Medra knows, with their guides: Google Calendar,
+  Google Drive, Gmail, Home Assistant, GitHub, Notion and Slack by default, each at the remote endpoint its own
+  documentation gives. `GET /connectors/catalog?q=` searches them first and then the official MCP registry
+  (`connector_registry_url`): the server reads it whole once, a page at a time, keeps it in `connectors_dir/registry.json`
+  (only servers with a Streamable HTTP remote, `connector_registry_transports`, and not deprecated or deleted), and then
+  every `connector_registry_refresh_hours` asks only for what changed (`updated_since`). Until the first read is complete,
+  a search also asks the registry's own search. `rank` is the one search rule (words without accents or case). Only the
+  catalog can add a `stdio` connector, and only with the command the person was shown.
+- **Guides.** `connector_guides` holds the steps the phone shows inside the app, by id: one per service
+  (`google_calendar`, `google_drive`, `gmail`, `github.token`, `github.own_client`, `home_assistant.token`, `notion`,
+  `slack`) and one per kind (`sign_in`, `own_client`, `token`, `headers`, `env`). `guide_for` picks the service's own for
+  that way, then the service's, then the kind's. A step may open a page and may let the person copy one of this server's
+  addresses (`copy_value`, such as `callback_url`), filled in from `public_url`. `suggest_connector` (given to Medra) shows
   a `connector_offer` card that opens the phone's add panel at that entry; the prompt has one line about it
   (`prompts.connector_suggest`).
 - **Prompt.** An agent that has a connector's tools is told the names of the services in one line (`prompts.connectors`).
 
 | Endpoint | What it does |
 | --- | --- |
-| `GET /connectors` | Each connector: `name, title, kind, transport, enabled, state, error, since, agents, tools [{name, title, effect, choice, chosen, new, destructive}], secrets [{name, set}], signs_in, signed_in, added, catalog`. Never a secret, a token, a command or an address. |
+| `GET /connectors` | Each connector: `name, title, kind, transport, enabled, state, error, reason, since, agents, tools [{name, title, effect, choice, chosen, new, destructive}], secrets [{name, set}], signs_in, signed_in, added, catalog, registry, setup {kind, alternatives, fields [{name, label, about, secret, required, default, choices, placeholder, set, value}], guide, callback_url, can_keep}`. Never a secret, a token, a command or an address. |
+| `POST /connectors/{name}/setup` | `{"values": {field: value \| null}, "setup"?: kind, "forget"?: bool}`: keeps them encrypted, checks them by connecting, and answers with the connector as it is then. 422 with why for a value that does not fit, or without the key. |
 | `POST /connectors/{name}` | `{"enabled": bool, "agents": [...]}`, either or both; answers with the connector as it is after the change. |
 | `POST /connectors/{name}/reconnect` | Starts it again now. |
 | `POST /connectors/{name}/tools/{tool}` | `{"choice": "allow" \| "ask" \| "deny" \| null}` for every agent; null goes back to the tool's hints. Answers with the connector. |
 | `POST /connectors/{name}/sign-in` | `{"url": ..., "connector": {...}}`: the page to open in the browser, or `url: null` when it connected without one. 409 with why when it cannot start (no HTTPS `public_url`, no key). |
 | `POST /connectors/{name}/sign-out` | Revokes and forgets the tokens; answers with the connector. |
-| `GET /connectors/catalog` | The catalog, each entry with `added`, and a `stdio` one with its whole `command`. |
-| `POST /connectors` | `{"catalog": id, "url"?, "command"?}` or `{"url", "title"?}`; answers with the new connector. |
+| `GET /connectors/catalog?q=&limit=` | The catalog's entries that match `q`, best first: Medra's own (`source: medra`) then the registry's (`source: registry`), each with `added`, `setup`, `alternatives`, `fields`, `guide`, and a `stdio` one with its whole `command`. |
+| `POST /connectors` | `{"catalog": id, "url"?, "command"?}`, `{"registry": name}` or `{"url", "title"?}`, each with `"values"?` and `"setup"?`; values that do not fit are refused before anything is added. Answers with the new connector. |
 | `DELETE /connectors/{name}` | Removes one added from the phone, after revoking its sign-in. |
 | `GET /connectors/oauth/callback` | No device token: where a service sends the person back. Only a state the server is waiting for goes on. |
 | `GET /connectors/oauth/client.json` | No device token: this server's Client ID Metadata Document. |
