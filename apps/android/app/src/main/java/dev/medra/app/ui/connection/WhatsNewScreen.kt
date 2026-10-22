@@ -10,6 +10,14 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.stateDescription
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -184,32 +192,67 @@ private val maxHeight = 560.dp
 
 /**
  * The pictures full screen over a dark ground: swipe between them, pinch or double-tap to zoom, drag to look around
- * once zoomed, and back or the close button to leave.
+ * once zoomed, and back or the close button to leave. Each picture fits between the system bars, so none of it hides
+ * under the clock or the navigation; zoomed in, it can be looked at edge to edge. With more than one, a quiet "2 / 3"
+ * across from the close button says there are others to swipe to.
  */
 @Composable
 private fun PictureViewer(images: List<ImageBitmap>, start: Int, onClose: () -> Unit) {
   Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
     val pager = rememberPagerState(start.coerceIn(0, (images.size - 1).coerceAtLeast(0))) { images.size }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-      HorizontalPager(pager, Modifier.fillMaxSize()) { page -> Zoomable(images[page]) }
+      HorizontalPager(pager, Modifier.fillMaxSize()) { page -> Zoomable(images[page], Modifier.windowInsetsPadding(WindowInsets.systemBars)) }
       val close = stringResource(R.string.close)
       Box(
-        Modifier.align(Alignment.TopEnd).padding(16.dp).size(48.dp).background(Color.White.copy(alpha = 0.16f), CircleShape).pressTone(CircleShape, onClick = onClose).semantics { contentDescription = close },
+        Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.statusBars).padding(16.dp).size(48.dp).background(Color.White.copy(alpha = 0.16f), CircleShape)
+          .pressTone(CircleShape, onClick = onClose).semantics { contentDescription = close },
         contentAlignment = Alignment.Center,
       ) { lucide("x")?.let { Icon(it, null, Modifier.size(22.dp), tint = Color.White) } }
+      if (images.size > 1) {
+        Text(
+          "${pager.currentPage + 1} / ${images.size}",
+          Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.statusBars).padding(start = 20.dp, top = 28.dp)
+            .background(Color.Black.copy(alpha = 0.5f), CircleShape).padding(horizontal = 12.dp, vertical = 4.dp),
+          style = MaterialTheme.typography.labelMedium,
+          color = Color.White,
+        )
+      }
     }
   }
 }
 
+/** How far a picture zoomed [scale] times may move each way and still fill what it filled: half of what it grew by. */
+internal fun panLimit(size: IntSize, scale: Float): Offset = Offset(size.width * (scale - 1f) / 2f, size.height * (scale - 1f) / 2f)
+
+/** [offset] kept inside [panLimit], so a zoomed picture never slides off and leaves the screen black. */
+internal fun clampPan(offset: Offset, size: IntSize, scale: Float): Offset {
+  val limit = panLimit(size, scale)
+  return Offset(offset.x.coerceIn(-limit.x, limit.x), offset.y.coerceIn(-limit.y, limit.y))
+}
+
+/** One picture of the viewer. A screen reader hears how far it is zoomed, as a percentage. */
 @Composable
-private fun Zoomable(image: ImageBitmap) {
+internal fun Zoomable(image: ImageBitmap, modifier: Modifier = Modifier) {
   var scale by remember { mutableFloatStateOf(1f) }
   var offset by remember { mutableStateOf(Offset.Zero) }
+  var size by remember { mutableStateOf(IntSize.Zero) }
   Image(
     image,
     null,
-    Modifier.fillMaxSize()
-      .pointerInput(Unit) { detectTapGestures(onDoubleTap = { if (scale > 1f) { scale = 1f; offset = Offset.Zero } else scale = 2.5f }) }
+    modifier.fillMaxSize()
+      .semantics { stateDescription = "${(scale * 100).roundToInt()} %" }
+      .onSizeChanged { size = it }
+      .pointerInput(Unit) {
+        detectTapGestures(onDoubleTap = { tap ->
+          if (scale > 1f) { scale = 1f; offset = Offset.Zero }
+          else {
+            // The point tapped comes to where the finger is, as in a gallery.
+            scale = 2.5f
+            val centre = Offset(size.width / 2f, size.height / 2f)
+            offset = clampPan((centre - tap) * (scale - 1f), size, scale)
+          }
+        })
+      }
       .pointerInput(Unit) {
         awaitEachGesture {
           awaitFirstDown(requireUnconsumed = false)
@@ -219,7 +262,7 @@ private fun Zoomable(image: ImageBitmap) {
             // One finger at rest belongs to the pager; two fingers, or one once zoomed, belong to the picture.
             if (event.changes.size > 1 || scale > 1f) {
               scale = (scale * zoom).coerceIn(1f, 5f)
-              offset = if (scale == 1f) Offset.Zero else offset + event.calculatePan()
+              offset = if (scale == 1f) Offset.Zero else clampPan(offset + event.calculatePan(), size, scale)
               event.changes.forEach { if (it.positionChanged()) it.consume() }
             }
           } while (event.changes.any { it.pressed })
