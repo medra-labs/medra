@@ -329,12 +329,14 @@ async def _get_json(http: httpx2.AsyncClient, url: str) -> Any | None:
         return None
 
 
-async def check_client(http: httpx2.AsyncClient, token_endpoint: str, client_id: str, client_secret: str | None, redirect: str) -> bool | None:
+async def check_client(http: httpx2.AsyncClient, token_endpoint: str, client_id: str, client_secret: str | None) -> bool | None:
     """Whether the service knows the client the person made, asked at its token endpoint with a code that cannot be good:
     a service that does not know the client, or whose secret does not match, answers `invalid_client` (RFC 6749, 5.2);
     one that knows it answers about the code (`invalid_grant`). True when it knows it, False when it does not, None when
     the answer says neither. Nothing is signed in and no token is made."""
-    data = {"grant_type": "authorization_code", "code": "medra-client-check", "redirect_uri": redirect, "client_id": client_id}
+    # No redirect_uri: the client is checked before the code, and a service may judge the address first (Google refuses
+    # one on a reserved domain with invalid_request, which says nothing about the client).
+    data = {"grant_type": "authorization_code", "code": "medra-client-check", "client_id": client_id}
     if client_secret:
         data["client_secret"] = client_secret
     try:

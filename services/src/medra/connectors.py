@@ -695,9 +695,8 @@ class Connectors:
                 evidence = live.evidence = await probe(url or "", headers, http)
             if not evidence.token_endpoint:
                 return None
-            redirect = callback_url(self.settings) or "https://localhost/connectors/oauth/callback"
             try:
-                return await check_client(http, evidence.token_endpoint, record[CLIENT_ID], record.get(CLIENT_SECRET), redirect)
+                return await check_client(http, evidence.token_endpoint, record[CLIENT_ID], record.get(CLIENT_SECRET))
             except Exception:  # the check is a help; signing in says the rest
                 return None
 
