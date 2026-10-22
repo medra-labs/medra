@@ -519,7 +519,9 @@ error; catalogue pieces are drawn by `maker/pieces.py`, an approximation of the 
 prints (`tree` and `state` in its verdict). Renders are offline unless `app_maker_render_network` is on.
 
 When the calling turn is a run, each role's work is a run inside it: its `status` events go into the conversation's log
-with their own `run` and `parent` set to the calling run, and a `work_end` event closes it (`{ok, role: "planner", shown,
+with their own `run` and `parent` set to the calling run, after a `work_start` that opens it (`{role, title}`, `title`
+being the call's own status line, so a client reading the log from any point hangs the role's steps, questions and end
+on the call by run id), and a `work_end` event closes it (`{ok, role: "planner", shown,
 asked}` and `{ok, role: "builder", app, steps, why}`, where `steps` says the person asked to see each step and `why` is
 `null` for an app delivered, or what stopped it: `steps`, `timeout`, `error` or `not_delivered`). A client that does not
 know `parent` shows them as plain steps. When `app_maker_steps_warning` steps are left the builder is told, so it delivers
