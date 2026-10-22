@@ -1,9 +1,21 @@
 {
-  "title": "El inicio, sin nada cortado",
+  "title": "Medra se adapta, con tu permiso",
   "items": [
-    {"icon": "sunrise", "text": "La tarjeta del día y tu resumen de la mañana ya no se cortan: enseñan lo que cabe entero y el resto se abre tocándola."},
-    {"icon": "check", "text": "En «Mientras no estabas» cada aviso se lee entero, con botones pequeños para aprobar o no, y «N más» abre todos."},
-    {"icon": "settings", "text": "Los ajustes del resumen de la mañana se abren en una hoja propia."}
+    {
+      "icon": "sparkles",
+      "text": "Tus agentes pueden proponer un agente nuevo, crear o mejorar una habilidad o cambiar sus instrucciones. Ves el cambio exacto y lo apruebas o no; todo se puede deshacer."
+    },
+    {
+      "icon": "sliders-horizontal",
+      "text": "En Ajustes → Autonomía eliges para cada cosa: solo tú, te lo proponen, o lo hacen y te avisan."
+    },
+    {
+      "icon": "calendar",
+      "text": "Google Calendar ya puede iniciar sesión."
+    }
   ],
-  "images": ["home-fix.jpg"]
+  "images": [
+    "adapt.jpg",
+    "autonomy.jpg"
+  ]
 }
