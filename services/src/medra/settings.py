@@ -417,6 +417,63 @@ def default_profile_preferences() -> list[ProfilePreference]:
     ]
 
 
+Rule = Literal["block", "warn", "off"]
+
+
+class MakerMeasure(Strict):
+    """What the builder's renders measure and how (maker/render.py, maker/workspace.py): the thresholds of its checks and
+    how much of what it found it lists. They mirror the phone where they say so; change both together."""
+
+    contrast_min: float = Field(default=4.5, ge=1, le=21, description="The least contrast text in a part may have on its ground (WCAG AA for body text). Below it, the text is too faint to read.")
+    contrast_large_min: float = Field(default=3.0, ge=1, le=21, description="The least contrast for large text (from large_text_px on).")
+    large_text_px: float = Field(default=20.0, gt=0, description="From this font size on, in px, text counts as large for the contrast check.")
+    overlap_share: float = Field(default=0.25, gt=0, le=1, description="How much of the smaller of two texts the other may cover before they count as drawn over each other.")
+    overlap_boxes: int = Field(default=300, ge=1, description="How many texts of one page are compared with each other for overlap. A longer page is checked in its first ones.")
+    items_listed: int = Field(default=8, ge=1, description="How many cases of each kind (past the edge, clipped, cut, faint...) one render lists.")
+    palette_samples: int = Field(default=16, ge=1, description="How many text colours of a part are compared between light and dark to tell whether it follows the theme.")
+    part_height_dp: int = Field(default=240, ge=1, description="The height of a part that names none, in dp. The phone's is SandboxLook.boxHeightDp; keep them the same.")
+    tap_start_ms: int = Field(default=300, ge=0, description="When app_try taps the first selector after a part loads, in ms.")
+    tap_gap_ms: int = Field(default=250, ge=0, description="The time between two taps of app_try, in ms.")
+    max_screens: int = Field(default=4, ge=1, description="The tallest picture of a screen, in screen heights. A longer page is cut there.")
+    widget_char_share: float = Field(default=0.56, gt=0, le=2, description="A rough width of a character, as a share of its font size, for the widget estimate of app_check when nothing is rendered.")
+    widget_figure_px: int = Field(default=20, ge=1, description="The smallest size a widget's key figure is drawn at, for that estimate.")
+    widget_line_px: int = Field(default=12, ge=1, description="The size of a widget's other lines, for that estimate.")
+    widget_padding_dp: int = Field(default=32, ge=0, description="The room a widget's padding takes from its width, both sides, for that estimate.")
+
+
+class MakerLimits(Strict):
+    """How much the planner and the builder may send and are told: the size of their tools' arguments and how many faults
+    an answer lists. A tool's argument over its limit is refused before it runs; a text is cut to it."""
+
+    request_chars: int = Field(default=4000, ge=100, description="The longest request make_app and change_app take.")
+    request_shown_chars: int = Field(default=400, ge=20, description="How much of the request the permission card and the step show.")
+    app_name_chars: int = Field(default=80, ge=10, description="The longest app name or id change_app takes.")
+    doubt_chars: int = Field(default=1000, ge=20, description="The longest doubt the builder may send the planner.")
+    plan_name_chars: int = Field(default=40, ge=5, description="The longest app name a plan may give.")
+    plan_subject_chars: int = Field(default=60, ge=5, description="The longest subject a plan may give (what names the conversation).")
+    plan_assumed_items: int = Field(default=6, ge=0, description="How many big choices of its own a plan may list.")
+    plan_assumed_chars: int = Field(default=160, ge=10, description="How long each of them may be.")
+    plan_design_chars: int = Field(default=300, ge=20, description="How long each line of the plan's design idea may be.")
+    plan_title_chars: int = Field(default=60, ge=10, description="How much of the plan's first line titles its card when it has no name.")
+    plan_detail_chars: int = Field(default=200, ge=10, description="How much of the plan's first line the card's notification says.")
+    replan_note_chars: int = Field(default=1000, ge=10, description="The longest note the person may give when they keep planning.")
+    history_line_chars: int = Field(default=400, ge=20, description="How much of each earlier message of the conversation the planner reads.")
+    write_chars: int = Field(default=200_000, ge=1000, description="The longest file the builder may write at once (app_write, the replace of app_patch).")
+    patch_find_chars: int = Field(default=50_000, ge=100, description="The longest text app_patch may look for.")
+    fields_max: int = Field(default=12, ge=0, description="How many fields of its own an app's entries may add (app_params).")
+    tools_max: int = Field(default=16, ge=0, description="How many tools the builder may give an app's parts (app_tools).")
+    try_calls: int = Field(default=20, ge=0, description="How many app_data calls one app_try makes.")
+    try_taps: int = Field(default=10, ge=0, description="How many taps one app_try makes in each part.")
+    data_entries_read: int = Field(default=10, ge=0, description="How many of the latest entries app_read data gives.")
+    data_told_chars: int = Field(default=1500, ge=100, description="How much of the scratch data's figures app_try tells.")
+    bridge_call_chars: int = Field(default=160, ge=20, description="How much of each call a part made through the bridge app_try tells.")
+    check_faults_told: int = Field(default=30, ge=1, description="How many faults app_check lists at once.")
+    notes_told: int = Field(default=8, ge=0, description="How many points that do not stop delivery app_check and app_look list.")
+    look_faults_told: int = Field(default=12, ge=1, description="How many faults that stop delivery app_look lists.")
+    theme_notes_told: int = Field(default=6, ge=0, description="How many parts that ignore the theme app_look lists when that check only warns.")
+    refused_faults_told: int = Field(default=6, ge=1, description="How many of the look's faults a refused app_deliver repeats.")
+
+
 class PromptTexts(Strict):
     """The words the harness adds to a prompt, so they can be changed without touching code."""
 
@@ -1395,14 +1452,36 @@ class Settings(Strict):
     app_maker_width_dp: int = Field(default=360, ge=200, description="The width the app is rendered at, in dp: Medra's narrowest phone.")
     app_maker_height_dp: int = Field(default=780, ge=300, description="The height of the screen it is rendered in, in dp. A longer screen is rendered whole.")
     app_maker_scale: float = Field(default=2.0, gt=0, le=4, description="Pixels per dp in the pictures.")
-    app_maker_theme_ignored: Literal["block", "warn", "off"] = Field(
+    app_maker_theme_ignored: Rule = Field(
         default="warn",
         description="What a part that looks the same in light and dark does: stops delivery, is pointed out to the maker, or is not checked. Jose (2026-10-19): an app dark on purpose is fine, so it only warns.",
     )
-    app_maker_text_cut: Literal["block", "warn", "off"] = Field(
+    app_maker_text_cut: Rule = Field(
         default="block",
         description="What text in a part that is cut (by the part's own height or by a box that hides what overflows it) or drawn over other text does: stops delivery, is pointed out to the maker, or is not checked. Agua's week chart lost the bottom of its day letters to a part height that was too short, and only a picture showed it.",
     )
+    app_maker_contrast_check: Rule = Field(
+        default="block",
+        description="What text in a part below app_maker_measure.contrast_min (contrast_large_min for large text) does, once its own alpha and its ancestors' opacity are counted: stops delivery, is only measured, or is not checked.",
+    )
+    app_maker_script_check: Rule = Field(
+        default="block",
+        description="What a part whose script throws, rejects a promise or writes console.error in a render does: stops delivery, is only measured, or is not checked.",
+    )
+    app_maker_sideways_check: Rule = Field(
+        default="block",
+        description="What a screen that scrolls sideways at app_maker_width_dp does: stops delivery, is only measured, or is not checked.",
+    )
+    app_maker_widget_fit_check: Rule = Field(
+        default="block",
+        description="What app_check does when the widget has no key figure or its texts would not fit the smallest size by the estimate (app_maker_measure.widget_*): stops delivery, is pointed out, or is not checked. The render measures the widget exactly either way.",
+    )
+    app_maker_themes: list[Literal["light", "dark"]] = Field(
+        default_factory=lambda: ["light", "dark"],
+        description="The themes the builder renders, in order. The first is the one app_try runs parts in and the one empty pictures are judged on; the theme check needs both.",
+    )
+    app_maker_measure: MakerMeasure = Field(default_factory=MakerMeasure, description="The thresholds of the builder's checks and how much a render lists.")
+    app_maker_limits: MakerLimits = Field(default_factory=MakerLimits, description="The size of the planner's and the builder's tool arguments and how much their answers list.")
     app_maker_widget_sizes: dict[str, list[int]] = Field(
         default_factory=lambda: {"small": [170, 170], "medium": [350, 170], "large": [350, 350]},
         description="The widget sizes it renders, width and height in dp: 2 by 2, 4 by 2 and 4 by 4 cells on a 360 dp phone.",
@@ -1431,7 +1510,7 @@ class Settings(Strict):
         },
         description="The kinds of app the planner names in a plan's design. A template says which kinds it is a base for (`fits`), and the builder may not start an app of another kind from it.",
     )
-    app_generic_check: Literal["block", "warn", "off"] = Field(
+    app_generic_check: Rule = Field(
         default="block",
         description="What a screen too close to the default skeleton, or to one of the person's other apps, does: stops delivery until the builder makes it its own, is pointed out, or is not checked (maker/design.py).",
     )
@@ -1446,7 +1525,7 @@ class Settings(Strict):
         description="Structures that read as generic, as sequences of piece kinds: the skeleton every app fell into (2026-10-19). A screen too close to one is a fault.",
     )
     app_generic_compare_apps: bool = Field(default=True, description="Whether a new screen is compared with the person's other apps too, not only with the skeletons.")
-    app_pictures_check: Literal["block", "warn", "off"] = Field(
+    app_pictures_check: Rule = Field(
         default="block",
         description="What an image slot with no picture does (an <img> with no source, a find that found nothing, a grey box where a photo should be): stops delivery, is pointed out, or is not checked.",
     )

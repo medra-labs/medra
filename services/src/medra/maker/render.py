@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from medra.maker.pieces import CSS, screen_body, widget_body
-from medra.settings import ROOT, Settings
+from medra.settings import ROOT, MakerMeasure, Settings
 
 SANDBOX = ROOT / "packages" / "contract" / "sandbox"
 REPORT_ID = "__medra_report"
@@ -34,7 +34,7 @@ REPORT_ID = "__medra_report"
 # asks for and what goes wrong, taps what it is told to, and measures the page. It runs before bridge.js.
 HOST_JS = r"""
 (function () {
-  var CTX = __CTX__, TAPS = __TAPS__, WAIT = __WAIT__, GROUND = __GROUND__, IMAGES = __IMAGES__;
+  var CTX = __CTX__, TAPS = __TAPS__, WAIT = __WAIT__, GROUND = __GROUND__, IMAGES = __IMAGES__, M = __MEASURE__;
   var faults = [], calls = [];
   window.__medraFaults = faults; window.__medraCalls = calls;
   window.addEventListener("error", function (e) { faults.push("error: " + (e.message || "a script failed") + (e.lineno ? " (line " + e.lineno + ")" : "")); });
@@ -147,47 +147,47 @@ HOST_JS = r"""
       var cs = getComputedStyle(el); if (cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) === 0) continue;
       if (tag === "CANVAS" || tag === "svg" || tag === "SVG" || tag === "IMG" || tag === "IFRAME") out.drawn++;
       var hole = emptyPicture(el, cs, r);
-      if (hole && out.empty_pictures.length < 8) out.empty_pictures.push(label(el) + (el.getAttribute("alt") ? " (" + el.getAttribute("alt").slice(0, 30) + ")" : "") + " " + hole);
+      if (hole && out.empty_pictures.length < M.items) out.empty_pictures.push(label(el) + (el.getAttribute("alt") ? " (" + el.getAttribute("alt").slice(0, 30) + ")" : "") + " " + hole);
       var right = r.right;
       for (var up = el.parentElement; up && up !== document.body; up = up.parentElement) {
         var ov = getComputedStyle(up).overflowX; if (ov !== "visible") right = Math.min(right, up.getBoundingClientRect().right);
       }
-      if (right > W + 1 && out.wide.length < 8 && cs.position !== "fixed") out.wide.push(label(el) + " reaches " + Math.round(r.right) + " dp of " + W);
+      if (right > W + 1 && out.wide.length < M.items && cs.position !== "fixed") out.wide.push(label(el) + " reaches " + Math.round(r.right) + " dp of " + W);
       if (ownText(el)) {
         out.texts++;
         var clips = cs.overflowX === "hidden" || cs.overflowX === "clip" || cs.textOverflow === "ellipsis";
-        if (clips && el.scrollWidth > el.clientWidth + 1 && out.clipped.length < 8) out.clipped.push(label(el));
+        if (clips && el.scrollWidth > el.clientWidth + 1 && out.clipped.length < M.items) out.clipped.push(label(el));
         var tb = textBox(el);
         if (tb) {
           var s = shown(el, tb), tall = tb.bottom - tb.top, seen = Math.max(0, s.box.bottom - s.box.top);
           var wideEnough = s.box.right - s.box.left > 0;
-          if (s.by && wideEnough && seen < tall - 1 && (seen > 0 || s.by === "the part's height") && out.cut.length < 8)
+          if (s.by && wideEnough && seen < tall - 1 && (seen > 0 || s.by === "the part's height") && out.cut.length < M.items)
             out.cut.push(label(el) + (seen > 0 ? " shows " + Math.round(seen) + " of its " + Math.round(tall) + " dp" : " is below") + ", cut by " + s.by);
           if (seen >= tall - 1) boxes.push({ el: el, box: tb });
         }
         var fg = rgba(cs.color), bg = window.__medraTop && !window.__medraPart ? null : ground(el);
-        if (fg && out.palette.length < 16) out.palette.push(cs.color + " on " + own(el));
+        if (fg && out.palette.length < M.palette) out.palette.push(cs.color + " on " + own(el));
         if (fg && bg) {
           // What the eye gets: the text's colour, faded by its own alpha and every ancestor's opacity, over its ground.
           var alpha = fg[3];
           for (var o = el; o && o.nodeType === 1; o = o.parentElement) alpha *= Number(getComputedStyle(o).opacity);
           var seen = [0, 1, 2].map(function (k) { return fg[k] * alpha + bg[k] * (1 - alpha); });
           var a = lum(seen), b = lum(bg), ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-          var big = parseFloat(cs.fontSize) >= 20;
-          if (ratio < (big ? 3 : 4.5) && out.faint.length < 8) out.faint.push(label(el) + " has contrast " + ratio.toFixed(1) + ":1");
+          var big = parseFloat(cs.fontSize) >= M.large_px;
+          if (ratio < (big ? M.contrast_large : M.contrast) && out.faint.length < M.items) out.faint.push(label(el) + " has contrast " + ratio.toFixed(1) + ":1");
         }
       }
     }
     // Two texts drawn over each other: neither reads. Nested elements share their box on purpose, so they do not count,
     // nor do a few dp of touching line boxes.
-    for (var a = 0; a < boxes.length && a < 300 && out.overlap.length < 8; a++) {
-      for (var b = a + 1; b < boxes.length && b < 300; b++) {
+    for (var a = 0; a < boxes.length && a < M.boxes && out.overlap.length < M.items; a++) {
+      for (var b = a + 1; b < boxes.length && b < M.boxes; b++) {
         var p = boxes[a], q = boxes[b];
         if (p.el.contains(q.el) || q.el.contains(p.el)) continue;
         var w = Math.min(p.box.right, q.box.right) - Math.max(p.box.left, q.box.left), h = Math.min(p.box.bottom, q.box.bottom) - Math.max(p.box.top, q.box.top);
         if (w < 2 || h < 3) continue;
         var small = Math.min((p.box.right - p.box.left) * (p.box.bottom - p.box.top), (q.box.right - q.box.left) * (q.box.bottom - q.box.top));
-        if (w * h > 0.25 * small) { out.overlap.push(label(p.el) + " and " + label(q.el)); if (out.overlap.length >= 8) break; }
+        if (w * h > M.overlap * small) { out.overlap.push(label(p.el) + " and " + label(q.el)); if (out.overlap.length >= M.items) break; }
       }
     }
     return out;
@@ -211,14 +211,35 @@ HOST_JS = r"""
     (document.body || document.documentElement).appendChild(s);
   }
   window.addEventListener("load", function () {
-    var at = 300;
-    TAPS.forEach(function (sel) { setTimeout(function () { tap(sel); }, at); at += 250; });
+    var at = M.tap_start;
+    TAPS.forEach(function (sel) { setTimeout(function () { tap(sel); }, at); at += M.tap_gap; });
     if (window.__medraTop) setTimeout(report, Math.max(at + 100, WAIT - 150));
   });
 })();
 """.replace("__REPORT__", REPORT_ID)
 
-GROUNDS = {"light": "rgb(236, 238, 241)", "dark": "rgb(11, 12, 14)"}
+def grounds() -> dict[str, str]:
+    """The ground of each theme as `rgb(...)`, read from Medra's stylesheet (`--ground`), so the contrast is measured on
+    the colour the phone paints and there is one place to change it."""
+    css = (SANDBOX / "medra.css").read_text()
+    out: dict[str, str] = {}
+    for theme, selector in (("light", r":where\(:root\)"), ("dark", r":where\(:root\[data-theme=\"dark\"\]\)")):
+        block = re.search(selector + r"\s*\{([^}]*)\}", css)
+        tone = re.search(r"--ground:\s*#([0-9a-fA-F]{6})", block.group(1)) if block else None
+        if tone is None:
+            raise ValueError(f"medra.css has no --ground for {theme}")
+        r, g, b = (int(tone.group(1)[i : i + 2], 16) for i in (0, 2, 4))
+        out[theme] = f"rgb({r}, {g}, {b})"
+    return out
+
+
+def measure_js(measure: MakerMeasure | None) -> str:
+    """The thresholds the page's measure uses (app_maker_measure), as the host script reads them."""
+    m = measure or MakerMeasure()
+    return json.dumps({
+        "items": m.items_listed, "palette": m.palette_samples, "large_px": m.large_text_px, "contrast": m.contrast_min,
+        "contrast_large": m.contrast_large_min, "boxes": m.overlap_boxes, "overlap": m.overlap_share, "tap_start": m.tap_start_ms, "tap_gap": m.tap_gap_ms,
+    })
 
 
 def find_browser(settings: Settings) -> str | None:
@@ -247,22 +268,23 @@ class Render:
     error: str | None = None
 
 
-def host_js(context: dict[str, Any], taps: list[str], wait: int, theme: str, images: dict[str, str | None] | None = None) -> str:
+def host_js(context: dict[str, Any], taps: list[str], wait: int, theme: str, images: dict[str, str | None] | None = None, measure: MakerMeasure | None = None) -> str:
     return (
         HOST_JS.replace("__CTX__", json.dumps(context, ensure_ascii=False))
         .replace("__TAPS__", json.dumps(taps))
         .replace("__WAIT__", str(wait))
-        .replace("__GROUND__", json.dumps(GROUNDS[theme]))
+        .replace("__GROUND__", json.dumps(grounds()[theme]))
+        .replace("__MEASURE__", measure_js(measure))
         .replace("__IMAGES__", json.dumps({k.strip().lower(): v for k, v in (images or {}).items()}))
     )
 
 
-def shell(fragment: str, context: dict[str, Any], theme: str, tools: list[str], taps: list[str], wait: int, network: bool, top: bool, images: dict[str, str | None] | None = None) -> str:
+def shell(fragment: str, context: dict[str, Any], theme: str, tools: list[str], taps: list[str], wait: int, network: bool, top: bool, images: dict[str, str | None] | None = None, measure: MakerMeasure | None = None) -> str:
     """A free-form part in the real sandbox shell, with the stand-in host before the bridge."""
     template = (SANDBOX / "shell.html").read_text()
     hosts = [t[len("network:") :] for t in tools if t.startswith("network:")]
     allowed = " ".join(f"https://{h}" for h in hosts) if network else ""
-    host = host_js(context, taps, wait, theme, images)
+    host = host_js(context, taps, wait, theme, images, measure)
     head = ("window.__medraTop = true;" if top else "") + "window.__medraPart = true;"
     values = {
         "theme": theme,
@@ -288,15 +310,19 @@ def hue_css(color: Any, theme: str) -> str:
     return f'\n:where(:root, :root[data-theme="dark"]) {{ --data: {tone}; }}'
 
 
-def page(body: str, theme: str, title: str, context: dict[str, Any], wait: int) -> str:
+def page(body: str, theme: str, title: str, context: dict[str, Any], wait: int, measure: MakerMeasure | None = None) -> str:
     """A page of catalogue pieces in Medra's tones, with the app's bar on top and the measuring host."""
     css = (SANDBOX / "medra.css").read_text()
-    host = "window.__medraTop = true;" + host_js(context, [], wait, theme)
+    host = "window.__medraTop = true;" + host_js(context, [], wait, theme, None, measure)
     return (
         f'<!doctype html><html data-theme="{theme}" lang="{html.escape(str(context.get("lang") or "en"))}"><head><meta charset="utf-8">'
         f'<meta name="viewport" content="width=device-width, initial-scale=1"><title>{html.escape(title)}</title>'
         f"<style>{css}{CSS} body {{ background: var(--ground); }}</style><script>{host}</script></head><body>{body}</body></html>"
     )
+
+
+# The height of the app's bar drawn above the screen: the `.bar` of pieces.CSS, the approximation of the phone's own bar.
+BAR_DP = 56
 
 
 def app_bar(name: str) -> str:
@@ -406,7 +432,7 @@ class Renderer:
                 report = self.report_of(await self._browser(file, width, height, None))
             tall = height
             if grow:
-                tall = max(height, min(int((report.get("measure") or {}).get("height") or height) + 8, height * 4))
+                tall = max(height, min(int((report.get("measure") or {}).get("height") or height) + 8, height * self.settings.app_maker_measure.max_screens))
             picture = self.folder / f"{name}-{theme}.png"
             await self._browser(file, width, tall, picture)
             return Render(name, theme, picture if picture.exists() else None, report, None if picture.exists() else "no picture was written")
@@ -414,8 +440,9 @@ class Renderer:
             return Render(name, theme, None, {}, f"the browser failed: {type(error).__name__}")
 
     def part_frame(self, props: dict[str, Any], context: dict[str, Any], theme: str, tools: list[str], wait: int, height: int | None = None) -> str:
-        document = shell(str(props.get("html") or ""), context, theme, tools + list(props.get("tools") or []), [], wait, self.settings.app_maker_render_network, False, self.images)
-        size = height or int(props.get("height") or 240)
+        m = self.settings.app_maker_measure
+        document = shell(str(props.get("html") or ""), context, theme, tools + list(props.get("tools") or []), [], wait, self.settings.app_maker_render_network, False, self.images, m)
+        size = height or int(props.get("height") or m.part_height_dp)
         style = f"height:{size}px" if (props.get("layout") or "box") != "background" else "position:fixed;inset:0;height:100%;z-index:-1"
         return f'<iframe title="{html.escape(str(props.get("title") or "part"))}" style="{style}" srcdoc="{html.escape(document, quote=True)}"></iframe>'
 
@@ -425,14 +452,14 @@ class Renderer:
         width, height, wait = s.app_maker_width_dp, s.app_maker_height_dp, s.app_maker_render_wait_ms
         renders: list[Render] = []
         about: dict[str, Any] = {}
-        for theme in ("light", "dark"):
+        for theme in s.app_maker_themes:
             ctx = {**context, "theme": theme}
 
             def build(ctx: dict[str, Any] = ctx, theme: str = theme) -> tuple[str, Any, Any]:
                 body, drawn, full = screen_body(tree, state, lambda p, n: self.part_frame(p, ctx, theme, tools, wait), self.found)
                 if full is not None:
-                    return page(app_bar(name) + self.part_frame(full, ctx, theme, tools, wait, height - 56), theme, name, ctx, wait), drawn, full
-                return page(app_bar(name) + f'<div class="page">{body}</div>', theme, name, ctx, wait), drawn, None
+                    return page(app_bar(name) + self.part_frame(full, ctx, theme, tools, wait, height - BAR_DP), theme, name, ctx, wait, s.app_maker_measure), drawn, full
+                return page(app_bar(name) + f'<div class="page">{body}</div>', theme, name, ctx, wait, s.app_maker_measure), drawn, None
 
             _, drawn, full = build()
             renders.append(await self.shot("screen", theme, lambda build=build: build()[0], width, height, full is None))
@@ -447,18 +474,19 @@ class Renderer:
         items = widget_body(tree, state)
         renders = []
         for size, (w, h) in self.settings.app_maker_widget_sizes.items():
-            for theme in ("light", "dark"):
-                document = page(widget_html(items, size, w, h), theme, f"{name} {size}", {"lang": lang, "theme": theme}, self.settings.app_maker_render_wait_ms)
+            for theme in self.settings.app_maker_themes:
+                document = page(widget_html(items, size, w, h), theme, f"{name} {size}", {"lang": lang, "theme": theme}, self.settings.app_maker_render_wait_ms, self.settings.app_maker_measure)
                 renders.append(await self.shot(f"widget-{size}", theme, document, w + 24, h + 24, False))
         return renders
 
     async def run_part(self, props: dict[str, Any], context: dict[str, Any], tools: list[str], taps: list[str]) -> dict[str, Any]:
         """Runs one free-form part on its own, taps what [taps] names, and gives back its faults and the calls it made."""
         s = self.settings
-        document = shell(str(props.get("html") or ""), {**context, "theme": "light"}, "light", tools + list(props.get("tools") or []), taps, s.app_maker_render_wait_ms, s.app_maker_render_network, True, self.images)
+        theme = s.app_maker_themes[0]
+        document = shell(str(props.get("html") or ""), {**context, "theme": theme}, theme, tools + list(props.get("tools") or []), taps, s.app_maker_render_wait_ms, s.app_maker_render_network, True, self.images, s.app_maker_measure)
         file = self.folder / "try.html"
         file.write_text(document)
-        height = s.app_maker_height_dp if props.get("layout") == "full" else int(props.get("height") or 240)
+        height = s.app_maker_height_dp if props.get("layout") == "full" else int(props.get("height") or s.app_maker_measure.part_height_dp)
         try:
             return self.report_of(await self._browser(file, s.app_maker_width_dp, height, None))
         except (OSError, TimeoutError) as error:

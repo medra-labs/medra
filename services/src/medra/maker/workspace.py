@@ -21,14 +21,13 @@ from medra.apps.book import AppBook, Instance, shows
 from medra.apps.sandbox import sandbox_faults
 from medra.apps.template import AppError, literal
 from medra.check import Reader, faults_in
+from medra.maker.checks import Found, rules_of, split
 from medra.maker.design import fingerprint, fitting, generic_faults, picture_faults, template_fits
 from medra.maker.pieces import widget_body
-from medra.settings import Settings
+from medra.settings import MakerMeasure, Settings
 
 PART = re.compile(r"\{\{part\.([A-Za-z0-9_]+)\}\}")
 INLINE = re.compile(r'^(\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*Sandbox\(\s*)("(?:[^"\\]|\\.)*")', re.M)
-# A rough width of a character, as a share of the font size, for the widget estimate when nothing is rendered.
-CHAR = 0.56
 
 
 class Refused(Exception):
@@ -132,7 +131,7 @@ class Workspace:
         shown = self.book.get(app_id)
         if what == "data":
             data = shown["data"]
-            return json.dumps({"figures": data.get("summary"), "entries": (data.get("entries") or [])[-10:]}, ensure_ascii=False, default=str)
+            return json.dumps({"figures": data.get("summary"), "entries": latest(data.get("entries") or [], self.settings.app_maker_limits.data_entries_read)}, ensure_ascii=False, default=str)
         starter = self.book.starter(app.template, app.lang)
         return json.dumps(
             {
@@ -232,6 +231,7 @@ class Workspace:
             return [str(error)]
         s = self.settings
         faults: list[str] = []
+        widget_notes: list[str] = []
         if self.screen_written and self.screen is not None and not shows(shown["program"], self.program() or ""):
             faults.append("screen: the app does not show the screen you wrote")
         faults += [f"tools: {f}" for f in sandbox_faults("", s.sandbox_max_chars, self.tools, s.sandbox_max_domains, self.known) if "characters" not in f and "empty" not in f]
@@ -248,8 +248,10 @@ class Workspace:
                 faults.append("the reader gave no answer for the widget")
             else:
                 faults += [f"widget: {f}" for f in faults_in(widget, s.sandbox_max_chars, s.sandbox_max_domains, s.sandbox_fault_quote_chars, s.sandbox_fault_quotes)]
-                faults += widget_faults(widget.get("tree"), widget.get("state") or {}, s.app_maker_widget_sizes)
+                fits, widget_notes = split(rules_of(s), [("widget_fit", f) for f in widget_faults(widget.get("tree"), widget.get("state") or {}, s.app_maker_widget_sizes, s.app_maker_measure)])
+                faults += fits
         faults += self.design_faults(screen.get("tree"))
+        self.notes += widget_notes
         if not faults:
             self.checked = self.version
         return faults
@@ -281,17 +283,13 @@ class Workspace:
         if not self.screen_written:
             return out
 
-        def put(rule: str, found: list[str]) -> None:
-            if rule == "block":
-                out.extend(found)
-            elif rule == "warn":
-                self.notes.extend(found)
-
-        put(s.app_pictures_check, picture_faults(self.parts, s.app_picture_placeholders))
-        if s.app_generic_check != "off":
+        rules = rules_of(s)
+        found: list[Found] = [("pictures", f) for f in picture_faults(self.parts, s.app_picture_placeholders)]
+        if rules["generic"] != "off":
             others = self.others() if s.app_generic_compare_apps else {}
-            put(s.app_generic_check, generic_faults(fingerprint(tree), others, s.app_generic_skeletons, s.app_generic_threshold))
-        return out
+            found += [("generic", f) for f in generic_faults(fingerprint(tree), others, s.app_generic_skeletons, s.app_generic_threshold)]
+        blocks, self.notes = split(rules, found)
+        return out + blocks
 
     def context(self, shown: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
         """What window.medra.ready gives a part of this app, from the scratch data."""
@@ -322,7 +320,7 @@ class Workspace:
         if self.looked != self.version:
             return "you have not looked at the current version; run app_look and read what it shows"
         if self.look_faults:
-            return "the last look found what has to be fixed first: " + "; ".join(self.look_faults[:6])
+            return "the last look found what has to be fixed first: " + "; ".join(self.look_faults[: self.settings.app_maker_limits.refused_faults_told])
         return None
 
     def deliver(self) -> dict[str, Any]:
@@ -360,6 +358,11 @@ class Workspace:
         self.real.delete(app_id, keep_data=False)
 
 
+def latest(entries: list[Any], count: int) -> list[Any]:
+    """The last [count] of [entries]; none for 0."""
+    return entries[-count:] if count > 0 else []
+
+
 def split_parts(program: str, parts: dict[str, str]) -> tuple[str, dict[str, str]]:
     """The screen with each inline Sandbox's HTML taken out into a part named after its statement."""
     found = dict(parts)
@@ -375,21 +378,23 @@ def split_parts(program: str, parts: dict[str, str]) -> tuple[str, dict[str, str
     return INLINE.sub(take, program), found
 
 
-def widget_faults(tree: dict[str, Any] | None, state: dict[str, Any], sizes: dict[str, list[int]]) -> list[str]:
+def widget_faults(tree: dict[str, Any] | None, state: dict[str, Any], sizes: dict[str, list[int]], measure: MakerMeasure | None = None) -> list[str]:
     """Whether the widget's plan fits, estimated from the length of its texts: a key figure exists, and it fits the
-    smallest size on one line at Medra's smallest figure size. The render measures it exactly (app_look)."""
+    smallest size on one line at Medra's smallest figure size. The render measures it exactly (app_look). [measure] gives
+    the sizes of the estimate; without it, their defaults."""
+    m = measure or MakerMeasure()
     items = widget_body(tree, state)
     key = next((i for i in items if i["role"] == "key"), None)
     if key is None:
         return ["widget: it needs a key figure, the first Ring, Stat, Metric or Progress"]
     figure = str(key["props"].get("label") if key["piece"] == "Ring" else key["props"].get("value") or "")
     faults = []
-    narrowest = min(w for w, _ in sizes.values()) - 32
-    if len(figure) * CHAR * 20 > narrowest:
-        faults.append(f'widget: the figure "{figure}" does not fit the small size at 20; give it a shorter form (keep its unit)')
+    narrowest = min(w for w, _ in sizes.values()) - m.widget_padding_dp
+    if len(figure) * m.widget_char_share * m.widget_figure_px > narrowest:
+        faults.append(f'widget: the figure "{figure}" does not fit the small size at {m.widget_figure_px}; give it a shorter form (keep its unit)')
     for item in items:
         for word in ("label", "sub", "text"):
             text = str(item["props"].get(word) or "")
-            if len(text) * CHAR * 12 > narrowest * 2:
+            if len(text) * m.widget_char_share * m.widget_line_px > narrowest * 2:
                 faults.append(f'widget: "{text[:40]}" is too long for two lines of the small size; say it in fewer words')
     return faults
