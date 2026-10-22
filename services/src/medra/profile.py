@@ -28,6 +28,40 @@ log = logging.getLogger("medra")
 Source = Literal["person", "learned", "default"]
 
 
+# Preferences the first profile had, and where their values went when Personalization replaced "Tu perfil"
+# (docs/DECISIONS.md, "Personalization and one settings screen with everything"). Tone and directness became the base
+# style: the first that says something wins, tone before directness; "calm" and "balanced" were the plain middle, which is
+# the default style now, so they say nothing. "more", the person's own lines, became "about" word for word.
+MOVED: list[tuple[str, str, dict[str, str] | None]] = [
+    ("tone", "style", {"warm": "warm", "playful": "playful", "formal": "professional"}),
+    ("directness", "style", {"direct": "direct", "gentle": "explanatory"}),
+    ("more", "about", None),
+]
+
+
+def migrated(prefs: dict[str, Any]) -> bool:
+    """Moves the values of an older profile ([MOVED]) into the preferences that took their place, layer by layer, without
+    covering anything the new preference already holds. True when something changed."""
+    changed = False
+    for old, new, values in MOVED:
+        entry = prefs.pop(old, None)
+        if entry is None:
+            continue
+        changed = True
+        if not isinstance(entry, dict):
+            continue
+        target = dict(prefs[new]) if isinstance(prefs.get(new), dict) else {}
+        for layer, kept in entry.items():
+            if not isinstance(kept, dict) or layer in target or not isinstance(kept.get("value"), str):
+                continue
+            value = kept["value"] if values is None else values.get(kept["value"])
+            if value:
+                target[layer] = {**kept, "value": value, "via": f"moved:{old}"}
+        if target:
+            prefs[new] = target
+    return changed
+
+
 class ProfileError(Exception):
     def __init__(self, message: str, status: int = 400):
         super().__init__(message)
@@ -77,7 +111,13 @@ class Profile:
             raw = {}
         prefs = raw.get("preferences") if isinstance(raw.get("preferences"), dict) else {}
         proposals = [p for p in raw.get("proposals", []) if isinstance(p, dict)] if isinstance(raw.get("proposals"), list) else []
-        return {"preferences": prefs, "proposals": proposals}
+        data = {"preferences": prefs, "proposals": proposals}
+        if migrated(prefs):
+            try:
+                self._write(data)  # once: the file holds the new preferences from now on
+            except OSError:
+                log.warning("the profile in %s was moved to the new preferences but could not be written back", self.path)
+        return data
 
     def _write(self, data: dict[str, Any]) -> None:
         """Written to a temporary file in the same folder and renamed, so a reader never sees half of it."""
@@ -259,6 +299,6 @@ def profile_prompt(settings: Settings, role: str) -> str:
                 sentences.append(f"\0{pref.group}")  # the group's sentence goes where its first preference is
             groups[pref.group].append(said)
         else:
-            sentences.append(said if pref.kind == "text" else f"{said}.")
+            sentences.append(said if said.endswith((".", "!", "?", "…")) else f"{said}.")
     about = " ".join(words.profile_groups[s[1:]].replace("{items}", joined(groups[s[1:]], words.profile_and)) if s.startswith("\0") else s for s in sentences)
     return words.profile.replace("{about}", about) if about else ""

@@ -288,15 +288,22 @@ class ProfilePreference(Strict):
 
 
 def default_profile_preferences() -> list[ProfilePreference]:
+    """Personalization (docs/USER_MODEL.md): who the person is, a base style, how long and how visual they like answers,
+    and two texts of their own. The style folds in the tone and the directness the first profile had (profile.MOVED)."""
     return [
         ProfilePreference(id="name", kind="text", words="Their name is {value}.", max_chars=60),
         ProfilePreference(id="address", kind="text", words="They like to be addressed as {value}.", max_chars=80),
         ProfilePreference(id="language", kind="text", words="They speak {value}: use it unless they write to you in another language.", max_chars=40),
         ProfilePreference(
-            id="tone",
+            id="style",
             kind="choice",
-            group="answers",
-            choices={"warm": "warm and close", "calm": "calm and neutral", "playful": "light, with some humour", "formal": "formal"},
+            choices={
+                "warm": "Talk to them warmly and closely, as someone who knows them would",
+                "professional": "Keep a professional, polished tone",
+                "direct": "Be direct: lead with the answer and leave out the preamble",
+                "explanatory": "Explain as you go: give the reasons and the steps, so they understand and do not only get a result",
+                "playful": "Keep it light, with some humour where it fits",
+            },
         ),
         ProfilePreference(id="length", kind="choice", group="answers", choices={"short": "short", "medium": "of a middle length", "long": "full, with the detail"}),
         ProfilePreference(
@@ -305,13 +312,8 @@ def default_profile_preferences() -> list[ProfilePreference]:
             group="answers",
             choices={"words": "mostly in words", "mixed": "with a picture or a figure where it helps", "visual": "shown more than told"},
         ),
-        ProfilePreference(
-            id="directness",
-            kind="choice",
-            group="answers",
-            choices={"direct": "straight to the point", "balanced": "to the point, with the reason", "gentle": "gentle, with some context first"},
-        ),
-        ProfilePreference(id="more", kind="text", words="They also told you: {value}", max_chars=500, multiline=True),
+        ProfilePreference(id="about", kind="text", words="What they want you to know about them: {value}", max_chars=1500, multiline=True),
+        ProfilePreference(id="answers", kind="text", words="How they want you to answer: {value}", max_chars=1500, multiline=True),
     ]
 
 
