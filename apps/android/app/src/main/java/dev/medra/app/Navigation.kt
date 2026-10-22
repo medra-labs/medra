@@ -124,7 +124,9 @@ import dev.medra.app.data.AssistantClient
 import dev.medra.app.ui.home.BlockActions
 import dev.medra.app.ui.home.HomeItem
 import dev.medra.app.ui.home.HomeWallpaper
-import dev.medra.app.ui.home.MedraSettingsScreen
+import dev.medra.app.ui.settings.AdvancedScreen
+import dev.medra.app.ui.settings.SettingsPlace
+import dev.medra.app.ui.settings.SettingsScreen
 import dev.medra.app.ui.models.ModelsScreen
 import dev.medra.app.ui.profile.ProfileScreen
 import dev.medra.app.ui.home.Wallpaper
@@ -165,6 +167,8 @@ import dev.medra.app.ui.memory.MemoryNoteScreen
 import dev.medra.app.ui.memory.MemoryScreen
 import dev.medra.app.data.RoutinesClient
 import dev.medra.app.ui.chat.ChatScreen
+import dev.medra.app.ui.pages.PageAsks
+import dev.medra.app.ui.pages.PageScreen
 import dev.medra.app.ui.chat.ConversationsScreen
 import dev.medra.app.ui.demo.OpenUiPreview
 import dev.medra.app.ui.demo.ScenarioListScreen
@@ -334,6 +338,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       WidgetLaunch.Drawer -> { homeModel.setEditing(false); while (backStack.pop()) Unit; drawer.open() }
       WidgetLaunch.Conversations -> { drawer.close(); if (backStack.lastOrNull() !is Conversations) backStack.add(Conversations) }
       WidgetLaunch.Agents -> { drawer.close(); if (backStack.lastOrNull() !is Agents) backStack.add(Agents) }
+      WidgetLaunch.Settings -> { drawer.close(); if (backStack.lastOrNull() !is MedraSettings) backStack.add(MedraSettings) }
       WidgetLaunch.Connections -> { drawer.close(); if (backStack.lastOrNull() !is Connections) backStack.add(Connections()) }
       is WidgetLaunch.App -> AppLaunch.open(context, target.id, reduced = motion.reduced)
       is WidgetLaunch.Pair -> { drawer.close(); backStack.add(Connect(target.invite.url, target.invite.code)) }
@@ -402,8 +407,11 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   val barOn = barSettings.enabled && barSettings.buttons.isNotEmpty()
   HideSystemNavigationBar(barOn)
 
-  // The dock folds away in a conversation; the handle brings it back until the person moves on.
-  val mode = if (dockApps.isEmpty() && barSettings.buttons.contains(BarButton.AllApps).not()) DockMode.Gone else dockModeFor(backStack.lastOrNull().place(), homeSettings.hideDockInConversation)
+  // The dock holds the All apps button whenever Medra's bar does not, so the drawer has a visible way in besides the swipe up.
+  val dockHasAllApps = !(barOn && BarButton.AllApps in barSettings.buttons)
+  // The dock folds away in a conversation; the handle brings it back until the person moves on. With no apps and no All apps
+  // button it has nothing to show.
+  val mode = if (dockApps.isEmpty() && !dockHasAllApps) DockMode.Gone else dockModeFor(backStack.lastOrNull().place(), homeSettings.hideDockInConversation)
   var peeking by remember { mutableStateOf(false) }
   LaunchedEffect(backStack.size, mode) { peeking = false }
   val dockOpen = mode.isOpen(peeking)
@@ -419,7 +427,6 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   val barShown = barOn && !(keyboardUp && barSettings.hideWithKeyboard)
   val barFraction by animateFloatAsState(if (barShown) 1f else 0f, tween(look.pageOutMillis.coerceAtLeast(1)), label = "bar")
   val barHeightPx = with(density) { barSettings.heightDp.dp.roundToPx() }
-  val dockHasAllApps = !(barOn && BarButton.AllApps in barSettings.buttons)
   // Home, from Medra's bar or the system's button (the system sends Medra its home intent again), closes what is open and
   // goes back to Today.
   val goHome = { menus.dismiss(); drawer.close(); homeModel.setEditing(false); while (backStack.pop()) Unit; homeModel.showToday() }
@@ -636,20 +643,31 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                 )
               }
               entry<MedraSettings> {
-                MedraSettingsScreen(
-                  onBack = { backStack.pop() }, onServer = { backStack.add(Connect()) }, onScenarios = { backStack.add(Scenarios) },
-                  onConnections = { backStack.add(Connections()) },
-                  onMemory = { backStack.add(Memory()) },
-                  onModels = { backStack.add(Models) },
-                  onProfile = { backStack.add(Profile) },
-                  onNotifications = { backStack.add(NotificationSources) },
-                  onCustomize = { while (backStack.pop()) Unit; homeModel.openCustomize() },
+                SettingsScreen(
+                  onBack = { backStack.pop() },
+                  onOpen = { place ->
+                    when (place) {
+                      SettingsPlace.Personalization -> backStack.add(Profile)
+                      SettingsPlace.Models -> backStack.add(Models)
+                      SettingsPlace.Connections -> backStack.add(Connections())
+                      SettingsPlace.Notifications -> backStack.add(NotificationSources)
+                      // The home's look is changed on the home itself, with the panel at its foot.
+                      SettingsPlace.Appearance -> { while (backStack.pop()) Unit; homeModel.openCustomize() }
+                      SettingsPlace.Agents -> backStack.add(Agents)
+                      SettingsPlace.Memory -> backStack.add(Memory())
+                      SettingsPlace.Server -> backStack.add(Connect())
+                      SettingsPlace.Advanced -> backStack.add(AdvancedSettings())
+                      SettingsPlace.Scenarios -> backStack.add(Scenarios)
+                    }
+                  },
+                  onSetting = { backStack.add(AdvancedSettings(it)) },
                   modifier = Modifier.safeDrawingPadding(),
                 )
               }
               entry<NotificationSources> { dev.medra.app.ui.notifications.NotificationsScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Models> { ModelsScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
-              entry<Profile> { ProfileScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
+              entry<Profile> { ProfileScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), onKnown = { backStack.add(Memory()) }) }
+              entry<AdvancedSettings> { key -> AdvancedScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), focus = key.focus) }
               entry<WhatsNewPage> { key -> WhatsNewScreen(key.installed, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Connect> { key -> PairScreen(onDone = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), url = key.url, code = key.code) }
               entry<Scenarios> { ScenarioListScreen(onOpen = { backStack.add(Player(it)) }, modifier = Modifier.safeDrawingPadding()) }
@@ -658,7 +676,21 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
               // One mechanism for the insets, as the Android edge-to-edge guide asks: safeDrawing already holds the keyboard, so nothing
               // else (imePadding) is added below it, or the composer would sit too high.
               entry<Chat>(metadata = mapOf(TravelMetadata to TravelChat)) { key ->
-                ChatScreen(key.id, key.agent, opening = key.say, about = key.about, onExit = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), onNew = { backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) })
+                ChatScreen(key.id, key.agent, opening = key.say, about = key.about, onExit = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), onNew = { backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) }, onOpenPage = { backStack.add(it) })
+              }
+              // A page opened by a tap goes over its conversation, with back; a page tapped inside it goes over it in turn.
+              entry<GeneratedPage> { key ->
+                PageScreen(
+                  key,
+                  onBack = { backStack.pop() },
+                  onOpen = { backStack.add(it) },
+                  // A tap inside a page that asks the agent closes the pages and goes to the conversation as its next message.
+                  onAsk = { said ->
+                    while (backStack.lastOrNull() is GeneratedPage && backStack.pop()) Unit
+                    PageAsks.ask(key.conversation, said)
+                  },
+                  modifier = Modifier.safeDrawingPadding(),
+                )
               }
               entry<Preview> { key -> OpenUiPreview(key.sample, onExit = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Player> { key -> ScenarioPlayer(key.id, key.step, key.chrome, onExit = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
@@ -676,6 +708,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
             modifier = Modifier.graphicsLayer { alpha = barFraction },
             onConversations = { menus.dismiss(); drawer.close(); if (backStack.lastOrNull() !is Conversations) backStack.add(Conversations) },
             onAgents = { menus.dismiss(); drawer.close(); if (backStack.lastOrNull() !is Agents) backStack.add(Agents) },
+            onSettings = { menus.dismiss(); drawer.close(); homeModel.setEditing(false); if (backStack.lastOrNull() !is MedraSettings) backStack.add(MedraSettings) },
             glass = homeSettings.photoGlass(homeLayout.layout.look, wallpaperShown),
           )
         }

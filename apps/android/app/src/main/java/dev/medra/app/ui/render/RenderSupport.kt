@@ -48,6 +48,15 @@ fun rememberAsset(folder: String, name: String): ImageBitmap? {
   }
 }
 
+/** Icons a row or a card cannot lead with: the send arrow is Medra's mark for what asks the agent (packages/contract/src/icon.ts). */
+private val notLeading = setOf("arrow-up")
+
+/**
+ * The icon a row or a carousel card leads with: the model's icon, or none when it is one a lead cannot take (an older screen
+ * written before the rule; docs/DECISIONS.md, "Arrows on rows and the group after a choice"). Nothing is guessed in its place.
+ */
+fun leadIcon(name: String?): String? = name?.takeUnless { it in notLeading }
+
 /** Icons the Lucide set renamed since the contract named them. */
 private val renamed = mapOf("sliders" to "sliders-horizontal", "circle-help" to "circle-question-mark")
 

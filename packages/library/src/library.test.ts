@@ -66,3 +66,24 @@ describe("state", () => {
     for (const name of ["gloves", "tool"]) expect(prompt, name).toContain(readFileSync(new URL(`../samples/${name}.openui`, import.meta.url), "utf8"));
   });
 });
+
+describe("opening a page", () => {
+  const sig = (name: string) => (spec.components as Record<string, { signature: string }>)[name]!.signature;
+
+  it("has @Open as an action of its own, beside @ToAssistant", () => {
+    expect((spec as unknown as { actions: Record<string, { signature: string }> }).actions.Open!.signature).toBe("Open(title: string, what: string, context?: any)");
+  });
+
+  it("lets a row, a button, a photo and a carousel card carry it", () => {
+    for (const name of ["Row", "Button", "Photo"]) expect(sig(name), name).toContain("action?: ActionExpression");
+    expect(sig("Carousel")).toMatch(/items: \{[^}]*action\?: ActionExpression\}\[\]/);
+    // A photo was written before it took an action: the action comes last, so older screens keep their arguments' places.
+    expect(sig("Photo")).toMatch(/action\?: ActionExpression\)$/);
+  });
+
+  it("keeps the send arrow off a row's and a card's lead", () => {
+    expect(sig("Row")).not.toContain('"arrow-up"');
+    expect(sig("Carousel")).not.toContain('"arrow-up"');
+    expect(sig("Row")).toContain('"trending-up"');
+  });
+});

@@ -288,15 +288,22 @@ class ProfilePreference(Strict):
 
 
 def default_profile_preferences() -> list[ProfilePreference]:
+    """Personalization (docs/USER_MODEL.md): who the person is, a base style, how long and how visual they like answers,
+    and two texts of their own. The style folds in the tone and the directness the first profile had (profile.MOVED)."""
     return [
         ProfilePreference(id="name", kind="text", words="Their name is {value}.", max_chars=60),
         ProfilePreference(id="address", kind="text", words="They like to be addressed as {value}.", max_chars=80),
         ProfilePreference(id="language", kind="text", words="They speak {value}: use it unless they write to you in another language.", max_chars=40),
         ProfilePreference(
-            id="tone",
+            id="style",
             kind="choice",
-            group="answers",
-            choices={"warm": "warm and close", "calm": "calm and neutral", "playful": "light, with some humour", "formal": "formal"},
+            choices={
+                "warm": "Talk to them warmly and closely, as someone who knows them would",
+                "professional": "Keep a professional, polished tone",
+                "direct": "Be direct: lead with the answer and leave out the preamble",
+                "explanatory": "Explain as you go: give the reasons and the steps, so they understand and do not only get a result",
+                "playful": "Keep it light, with some humour where it fits",
+            },
         ),
         ProfilePreference(id="length", kind="choice", group="answers", choices={"short": "short", "medium": "of a middle length", "long": "full, with the detail"}),
         ProfilePreference(
@@ -305,13 +312,8 @@ def default_profile_preferences() -> list[ProfilePreference]:
             group="answers",
             choices={"words": "mostly in words", "mixed": "with a picture or a figure where it helps", "visual": "shown more than told"},
         ),
-        ProfilePreference(
-            id="directness",
-            kind="choice",
-            group="answers",
-            choices={"direct": "straight to the point", "balanced": "to the point, with the reason", "gentle": "gentle, with some context first"},
-        ),
-        ProfilePreference(id="more", kind="text", words="They also told you: {value}", max_chars=500, multiline=True),
+        ProfilePreference(id="about", kind="text", words="What they want you to know about them: {value}", max_chars=1500, multiline=True),
+        ProfilePreference(id="answers", kind="text", words="How they want you to answer: {value}", max_chars=1500, multiline=True),
     ]
 
 
@@ -491,6 +493,18 @@ class PromptTexts(Strict):
         "Your model cannot see pictures, so app_look describes each render in words (what overflows, what is clipped, text that is hard to read, "
         "how much of the screen is empty, its structure, the pictures found) instead of showing it. Say in your report that you checked the renders from that description."
     )
+    page: str = (
+        "The person tapped \"{title}\" in a screen you wrote, and it opens as a page of its own over the conversation; the phone has back. "
+        "Write that page: {what}\n"
+        "Start with one sentence or none, then one screen. The phone shows its name at the top, so the screen does not repeat it. Keep the names, prices and figures "
+        "of the screens below, and add what this page is for. Nothing on it goes back, closes or returns. A thing on it with a page of its "
+        "own can carry @Open too. Use a tool only for a fact the page needs and the screens do not have; here you can only read."
+    )
+    page_context: str = "What the tapped thing carries: {context}"
+    page_asked: str = "What the person asked: {asked}"
+    page_parent: str = "The screen it was tapped in:\n{screen}"
+    page_earlier: str = "A page opened before this one, \"{title}\":\n{screen}"
+    page_answer: str = "The answer the pages started from:\n{screen}"
     title_follow_language: str = "Write the title in the language of the message."
     title_fixed_language: str = "Write the title in {language}."
     app_maker_skill: str = (
@@ -953,6 +967,15 @@ class Settings(Strict):
     max_history_chars: int = Field(default=400_000, ge=0, description="The most text all earlier messages of a request may hold together.")
     max_concurrent_turns: int = Field(default=8, ge=0, description="How many turns may run at once. 0 means no limit. Over it, a request is refused with 429.")
     provider_timeout_seconds: float = Field(default=60.0, gt=0, description="How long a call to a model provider may wait for a reply before it fails.")
+    settings_overrides_file: Path = Field(
+        default=ROOT / "data" / "settings.json",
+        description="The settings the person changed from the phone's Advanced section, applied over medra.toml when the server starts and at once when changed (medra/overrides.py).",
+    )
+    settings_server_only: list[str] = Field(
+        default_factory=lambda: ["core_agent", "proactive_agent", "app_live_agent", "memory_default_group", "app_migrate_notes", "app_migrated_notes", "app_keep_deleted_data", "prompts.", "notify_sources."],
+        description="Settings the phone shows but does not change, besides the ones the rules already keep on the server (secrets, security, network, paths, lists and long texts). A name ending in a dot is a whole group (`prompts.`).",
+    )
+    settings_short_text_chars: int = Field(default=80, ge=1, description="The longest text setting the phone may change; a longer one, such as a prompt, is changed on the server.")
     model_choices_file: Path = Field(default=ROOT / "data" / "models.json", description="The model the person chose for each role on the phone's Models screen. A choice wins over the role's setting and the agent's manifest.")
     profile_file: Path = Field(default=ROOT / "data" / "profile.json", description="The person's profile: each preference with its value, where it came from, how sure, and when it changed, and what is proposed to them (medra/profile.py).")
     profile_preferences: list[ProfilePreference] = Field(default_factory=default_profile_preferences, description="The preferences the profile has, in the order the phone shows them and the prompt says them.")
@@ -1263,6 +1286,12 @@ class Settings(Strict):
     )
     title_person_max_chars: int = Field(default=80, ge=1, description="The longest name the person may give a conversation.")
     conversations_list_max: int = Field(default=200, ge=1, description="How many conversations GET /conversations returns at most, the latest first.")
+    pages_enabled: bool = Field(default=True, description="Whether tapping something that carries @Open in an answer opens a page written for it (medra/pages.py). Off, the route answers 404.")
+    page_model: str = Field(default="default", description="The model that writes a page opened by a tap, by its name in `models`. The person can choose another on the Models screen (role `page`).")
+    page_context_depth: int = Field(default=2, ge=0, description="How many of the pages opened before this one, nearest first, the page writer reads besides the screen it was tapped in.")
+    page_prefetch: int = Field(default=0, ge=0, le=6, description="How many of the pages a finished page can open are written ahead, in the background, before they are tapped. 0 writes none: each costs a call.")
+    page_max_chars: int = Field(default=40_000, ge=1000, description="The longest text a page may have. A page that grows past it stops and says it failed.")
+    page_tool_rounds: int = Field(default=2, ge=0, description="How many times the page writer may ask for tools (only tools that read) before it has to write the page.")
     app_release_notes_dir: Path = Field(default=ROOT / "data" / "app" / "notes", description="The pictures the release notes name (`whats_new.images`), served at GET /app/notes/<name>.")
     app_release_notes_items: int = Field(default=8, ge=1, description="At most this many items of the release notes are offered.")
 

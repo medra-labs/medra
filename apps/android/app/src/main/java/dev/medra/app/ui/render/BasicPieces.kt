@@ -142,13 +142,14 @@ fun PieceButton(p: Piece.Button) {
           }
         },
       )
-      .padding(start = 18.dp, end = if (does == Tap.Asks) 14.dp else 18.dp, top = 11.dp, bottom = 11.dp),
+      .padding(start = 18.dp, end = if (does == Tap.Asks || does == Tap.Opens) 14.dp else 18.dp, top = 11.dp, bottom = 11.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     // The words give way first, so the arrow stays when a long label fills the line.
     Text(p.label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge, color = ink)
     AsksGlyph(does, ink)
+    OpensGlyph(does, ink)
   }
 }
 
@@ -209,7 +210,7 @@ fun PieceRow(p: Piece.Row) {
     horizontalArrangement = Arrangement.spacedBy(if (scale == PieceSize.Sm) 10.dp else 12.dp),
   ) {
     val photo = p.photo?.let { rememberAsset("photos", it) }
-    val icon = lucide(p.icon ?: appIcon(p.app))
+    val icon = lucide(leadIcon(p.icon) ?: appIcon(p.app))
     val toned = look.tone != null && look.tone != Tone.Neutral
     when {
       figure -> Text(p.meta!!, Modifier.widthIn(min = v.rowFigureMin[scale]), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum", fontSize = v.rowFigure[scale]), fontWeight = FontWeight.SemiBold, color = ink.fg)
@@ -282,6 +283,8 @@ fun PieceCallout(p: Piece.Callout) {
         lucide(toneSign(tone))?.let { Icon(it, null, Modifier.size(14.dp), tint = if (named) tint else ink.fg2) }
       }
     }
+    // The app it comes from leads, after its sign: the end of a card is kept for the marks of what a tap does (Taps.kt).
+    if (icon != null) Icon(icon, null, Modifier.size(20.dp).then(if (sm) Modifier else Modifier.padding(top = 1.dp)), tint = ink.muted)
     if (sm) FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
       Text(p.title, style = title, fontWeight = FontWeight.SemiBold, color = titleColor)
       if (p.text != null) Text(p.text, style = body, color = ink.fg2)
@@ -290,7 +293,6 @@ fun PieceCallout(p: Piece.Callout) {
       Text(p.title, style = title, fontWeight = FontWeight.SemiBold, color = titleColor)
       if (p.text != null) Text(p.text, style = body, color = if (old) colors.onSurfaceVariant else ink.fg2)
     }
-    if (icon != null) Icon(icon, null, Modifier.size(20.dp), tint = ink.muted)
   }
 }
 

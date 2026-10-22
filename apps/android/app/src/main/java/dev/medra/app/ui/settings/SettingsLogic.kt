@@ -1,0 +1,130 @@
+package dev.medra.app.ui.settings
+
+import androidx.annotation.StringRes
+import dev.medra.app.R
+import dev.medra.app.data.ServerSetting
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+
+/** The places the Ajustes screen opens, one per row. */
+enum class SettingsPlace { Personalization, Models, Connections, Notifications, Appearance, Agents, Memory, Server, Advanced, Scenarios }
+
+/** The parts of the Ajustes screen, in order: the main card has no heading. */
+enum class SettingsSection { Main, Data, Advanced, About }
+
+/** One row of the Ajustes screen: where it goes, its icon, its name, a line that says what is there, and words it is found by. */
+data class SettingsEntry(
+  val place: SettingsPlace,
+  val icon: String,
+  @StringRes val title: Int,
+  @StringRes val summary: Int,
+  @StringRes val keywords: Int,
+  val section: SettingsSection,
+)
+
+/** Every row of the Ajustes screen (docs/DECISIONS.md, "Personalization and one settings screen with everything"). */
+val SETTINGS_ENTRIES: List<SettingsEntry> =
+  listOf(
+    SettingsEntry(SettingsPlace.Personalization, "user", R.string.profile_title, R.string.settings_personalization_summary, R.string.settings_personalization_words, SettingsSection.Main),
+    SettingsEntry(SettingsPlace.Models, "cpu", R.string.models_title, R.string.settings_models_summary, R.string.settings_models_words, SettingsSection.Main),
+    SettingsEntry(SettingsPlace.Connections, "plug", R.string.connections, R.string.settings_connections_summary, R.string.settings_connections_words, SettingsSection.Main),
+    SettingsEntry(SettingsPlace.Notifications, "bell", R.string.sources_title, R.string.settings_notifications_summary, R.string.settings_notifications_words, SettingsSection.Main),
+    SettingsEntry(SettingsPlace.Appearance, "palette", R.string.settings_appearance, R.string.settings_appearance_summary, R.string.settings_appearance_words, SettingsSection.Main),
+    SettingsEntry(SettingsPlace.Agents, "users", R.string.agents_and_apps, R.string.settings_agents_summary, R.string.settings_agents_words, SettingsSection.Main),
+    SettingsEntry(SettingsPlace.Memory, "notebook-text", R.string.memory_title, R.string.settings_memory_summary, R.string.settings_memory_words, SettingsSection.Data),
+    SettingsEntry(SettingsPlace.Server, "server", R.string.pair_link, R.string.settings_server_summary, R.string.settings_server_words, SettingsSection.Data),
+    SettingsEntry(SettingsPlace.Advanced, "sliders-horizontal", R.string.settings_advanced_title, R.string.settings_advanced_summary, R.string.settings_advanced_words, SettingsSection.Advanced),
+    SettingsEntry(SettingsPlace.Scenarios, "play", R.string.scenarios, R.string.settings_scenarios_summary, R.string.settings_scenarios_words, SettingsSection.About),
+  )
+
+/** Lower case and without accents, so "configuracion" finds "Configuración". */
+fun folded(text: String): String =
+  java.text.Normalizer.normalize(text.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+
+/** Every word of [query] is somewhere in [texts]. An empty query matches everything. */
+fun matchesQuery(query: String, vararg texts: String): Boolean {
+  val words = folded(query).split(' ').filter { it.isNotBlank() }
+  if (words.isEmpty()) return true
+  val haystack = folded(texts.joinToString(" "))
+  return words.all { it in haystack }
+}
+
+/** A server setting's name as words: `delegation.max_depth` reads "delegation · max depth". */
+fun settingWords(name: String): String = name.split('.').joinToString(" · ") { it.replace('_', ' ') }
+
+/** A server setting is found by its name (as words or as written) and what it is for. */
+fun matchesSetting(setting: ServerSetting, query: String): Boolean = matchesQuery(query, setting.name, settingWords(setting.name), setting.description)
+
+/** How a server setting is shown and changed on the phone. One function decides it for every kind, tested over all of them. */
+sealed interface SettingControl {
+  data object Switch : SettingControl
+
+  data class Choice(val choices: List<String>) : SettingControl
+
+  /** A tray to write in: a whole number, a decimal or a short text. */
+  data class Field(val kind: FieldKind) : SettingControl
+
+  /** Shown, not changed here, with the reason in the person's words. */
+  data class ReadOnly(@StringRes val reason: Int) : SettingControl
+}
+
+enum class FieldKind { Number, Decimal, Text }
+
+fun controlOf(setting: ServerSetting): SettingControl {
+  if (!setting.editable) return SettingControl.ReadOnly(reasonOf(setting.reason))
+  return when (setting.kind) {
+    "switch" -> SettingControl.Switch
+    "choice" -> SettingControl.Choice(setting.choices)
+    "number" -> SettingControl.Field(FieldKind.Number)
+    "decimal" -> SettingControl.Field(FieldKind.Decimal)
+    "text" -> SettingControl.Field(FieldKind.Text)
+    // A kind the phone does not know how to change yet is shown and left to the server.
+    else -> SettingControl.ReadOnly(R.string.advanced_why_server)
+  }
+}
+
+/** Why a setting stays on the server, in the person's words. */
+@StringRes
+fun reasonOf(reason: String?): Int =
+  when (reason) {
+    "secret" -> R.string.advanced_why_secret
+    "security" -> R.string.advanced_why_security
+    "network" -> R.string.advanced_why_network
+    "path" -> R.string.advanced_why_path
+    "complex" -> R.string.advanced_why_complex
+    "long_text" -> R.string.advanced_why_long_text
+    else -> R.string.advanced_why_server
+  }
+
+/** What the person wrote, as the value the setting takes, or null when it is not one. Empty is "no value" for one that may have none. */
+fun parsedInput(kind: FieldKind, text: String, optional: Boolean): JsonElement? {
+  val t = text.trim()
+  if (t.isEmpty()) return if (optional) JsonNull else if (kind == FieldKind.Text) JsonPrimitive("") else null
+  return when (kind) {
+    FieldKind.Number -> t.toLongOrNull()?.let { JsonPrimitive(it) }
+    FieldKind.Decimal -> t.replace(',', '.').toDoubleOrNull()?.let { JsonPrimitive(it) }
+    FieldKind.Text -> JsonPrimitive(t)
+  }
+}
+
+/** A value as text in a tray: a primitive as it is, none as empty. */
+fun inputOf(value: JsonElement?): String = (value as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content.orEmpty()
+
+/** A switch's state. */
+fun isOn(value: JsonElement?): Boolean = (value as? JsonPrimitive)?.booleanOrNull == true
+
+/** A value in a line: a primitive as it is, a list by its items and a map by its keys, at most [max] characters (the row fades what does not fit). Null is none. */
+fun shownValue(value: JsonElement?, max: Int = 200): String? {
+  val text =
+    when (value) {
+      null, JsonNull -> return null
+      is JsonPrimitive -> value.content
+      is JsonArray -> value.joinToString(", ") { shownValue(it, max) ?: "—" }
+      is JsonObject -> value.keys.joinToString(", ")
+    }
+  return text.take(max)
+}

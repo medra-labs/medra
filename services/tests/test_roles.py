@@ -33,6 +33,7 @@ DEFAULTS = [
     ("app_planner", "default"),
     ("app_builder", "default"),
     ("titler", "default"),
+    ("page", "default"),
 ]
 
 

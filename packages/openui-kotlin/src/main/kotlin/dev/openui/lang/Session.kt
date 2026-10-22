@@ -81,6 +81,21 @@ class Session(
     changed(before)
   }
 
+  /**
+   * A click on an item of a component that carries an action of its own, such as a carousel card: the action under
+   * `action` in the item at [index] of the list in [prop] of the component at [address]. Nothing happens when it has none.
+   */
+  fun clickItem(address: String, prop: String, index: Int) {
+    val p = program
+    val root = render().root ?: return
+    val path = pathTo(root, address) ?: return
+    val item = (path.last().props[prop] as? List<*>)?.getOrNull(index) as? Map<*, *> ?: return
+    val action = item["action"] as? ActionValue ?: return
+    val before = LinkedHashMap(runtime.state)
+    run(p, action, formOf(path))
+    changed(before)
+  }
+
   /** Typing into an input, named by its address: a bound `$variable` takes the text, and the field is kept. */
   fun type(address: String, text: String) {
     val p = program

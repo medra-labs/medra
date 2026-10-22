@@ -17,7 +17,7 @@ from medra.apps.book import AppBook
 from medra.apps.migrate import migrate_all
 from medra.apps.live import LiveApps, run_live_schedule
 from medra.apps.template import AppError as AppsError
-from medra.check import library_check
+from medra.check import library_check, library_reader
 from medra.connectors import SUGGEST, Connectors
 from medra.connectors_api import add_connector_routes
 from medra.harness.agents import AgentBook, AgentError, load_templates
@@ -33,6 +33,7 @@ from medra.memory.book import MemoryBook
 from medra.notify.api import add_notify_routes
 from medra.notify.book import NoticeBook
 from medra.notify.push import Pusher
+from medra.pages import Pages, add_page_routes
 from medra.images import RATIOS, ImageFinder, ImageFindError, RateLimited
 from medra.proactive import ProactiveError, prepare_day_card, quiet_turn, read_card, run_schedule, write_card
 from medra.devices import PairingRefused
@@ -40,6 +41,7 @@ from medra.pair import devices_of
 from medra.release import ReleaseMissing, Releases, notes_image
 from medra.providers.base import Message, ModelProvider
 from medra.providers.openai_compatible import provider_for
+from medra.overrides import OverrideError, Overrides
 from medra.profile import Profile, ProfileError, profile_prompt
 from medra.roles import ModelRoles
 from medra.settings import Settings, auth_token, load_settings, provider_secrets
@@ -161,6 +163,11 @@ class TermsRequest(BaseModel):
     autonomy: str | None = None
 
 
+class SettingChange(BaseModel):
+    # null gives the setting back to the server's own value (medra.toml, or its default).
+    value: Any = None
+
+
 class PreferenceChange(BaseModel):
     # null or empty forgets the person's value: what was learned, or the default, counts again.
     value: str | None = None
@@ -184,6 +191,10 @@ def create_app(
     forecast: Forecast | None = None,
 ) -> FastAPI:
     settings = settings or load_settings()
+    # What the person changed from the phone's Advanced section goes over medra.toml before anything reads the settings.
+    overrides = Overrides(settings)
+    for name in overrides.apply_stored():
+        log.info("setting changed from the phone: %s", name)
     check = check if check is not None else library_check(settings)
     apps = AppBook(settings)
     if settings.apps_enabled and settings.app_migrate_notes:
@@ -565,6 +576,21 @@ def create_app(
         except ValueError:
             raise HTTPException(400, "no such model") from None
 
+    @app.get("/settings", dependencies=[Depends(authorize)])
+    async def get_settings() -> dict[str, object]:
+        """Every server setting with its description, kind and value, and whether the phone may change it (`editable`) or
+        why not (`reason`). A secret is listed without its value, and secrets inside a value are masked."""
+        return {"settings": overrides.rows()}
+
+    @app.post("/settings/{name}", dependencies=[Depends(authorize)])
+    async def change_setting(name: str, request: SettingChange) -> dict[str, object]:
+        """The person's value for one setting the phone may change, or null to give it back to the server's own. Applied at
+        once and kept over medra.toml; answers with the setting as read back from the file and the live settings."""
+        try:
+            return {"setting": overrides.set(name, request.value)}
+        except OverrideError as error:
+            raise HTTPException(error.status, str(error)) from None
+
     profile = Profile(settings)
 
     def told() -> str:
@@ -881,6 +907,11 @@ def create_app(
             raise HTTPException(409, "that agent is paused")
         # Every turn's agent is told who else it can hand a task to (harness/delegation.py).
         return with_team(agent, book, settings)
+
+    # Pages opened by tapping something that carries @Open in an answer (medra/pages.py), written by the `page` role.
+    pages = Pages(settings, runs)
+    app.state.pages = pages
+    add_page_routes(app, settings, pages, agent_for_turn, lambda agent: roles.route(provider_of, "page", agent), check, tools, authorize, library_reader(settings))
 
     @app.post("/runs", dependencies=[Depends(authorize)])
     async def start_run(request: RunRequest) -> dict[str, object]:

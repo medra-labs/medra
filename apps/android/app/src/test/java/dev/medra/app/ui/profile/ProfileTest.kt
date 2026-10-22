@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -36,11 +37,11 @@ private const val EMPTY = """
 {"preferences": [{"id": "name", "kind": "text", "value": null, "source": "default", "confidence": null, "changed": null, "default": null, "choices": [], "max_chars": 60, "multiline": false},
  {"id": "address", "kind": "text", "value": null, "source": "default", "confidence": null, "changed": null, "default": null, "choices": [], "max_chars": 80, "multiline": false},
  {"id": "language", "kind": "text", "value": null, "source": "default", "confidence": null, "changed": null, "default": null, "choices": [], "max_chars": 40, "multiline": false},
- {"id": "tone", "kind": "choice", "value": null, "source": "default", "confidence": null, "changed": null, "default": null, "choices": ["warm", "calm", "playful", "formal"], "max_chars": null, "multiline": false},
+ {"id": "style", "kind": "choice", "value": null, "source": "default", "confidence": null, "changed": null, "default": null, "choices": ["warm", "professional", "direct", "explanatory", "playful"], "max_chars": null, "multiline": false},
  {"id": "length", "kind": "choice", "value": null, "source": "default", "confidence": null, "changed": null, "default": null, "choices": ["short", "medium", "long"], "max_chars": null, "multiline": false},
  {"id": "visual", "kind": "choice", "value": null, "source": "default", "confidence": null, "changed": null, "default": null, "choices": ["words", "mixed", "visual"], "max_chars": null, "multiline": false},
- {"id": "directness", "kind": "choice", "value": null, "source": "default", "confidence": null, "changed": null, "default": null, "choices": ["direct", "balanced", "gentle"], "max_chars": null, "multiline": false},
- {"id": "more", "kind": "text", "value": null, "source": "default", "confidence": null, "changed": null, "default": null, "choices": [], "max_chars": 500, "multiline": true},
+ {"id": "about", "kind": "text", "value": null, "source": "default", "confidence": null, "changed": null, "default": null, "choices": [], "max_chars": 1500, "multiline": true},
+ {"id": "answers", "kind": "text", "value": null, "source": "default", "confidence": null, "changed": null, "default": null, "choices": [], "max_chars": 1500, "multiline": true},
  {"id": "something_new", "kind": "choice", "value": "a", "source": "learned", "confidence": 0.6, "choices": ["a", "b"]}],
  "proposals": [], "prompt": ""}
 """
@@ -81,8 +82,12 @@ class ProfileTest {
       assertNotNull(pref.id, titleOf(pref.id))
       for (choice in pref.choices) assertNotNull("${pref.id}.$choice", choiceOf(pref.id, choice))
     }
-    assertEquals(listOf(ProfileGroup.You, ProfileGroup.Answers), grouped(listing.preferences).map { it.first })
-    assertEquals(listOf("name", "address", "language", "more"), grouped(listing.preferences).first().second.map(Preference::id))
+    // Every shipped preference has its place, and one the app does not know yet goes in the last section.
+    val sections = sectionsOf(listing.preferences)
+    assertEquals(listOf("style", "you", "answers"), sections.map { it.first })
+    assertEquals(listOf("name", "address", "language", "about"), sections[1].second.map(Preference::id))
+    assertEquals(listOf("answers", "length", "visual", "something_new"), sections[2].second.map(Preference::id))
+    for (choice in listOf<String?>(null) + listing.preferences.first { it.id == "style" }.choices) assertNotNull("style hint $choice", styleHintOf(choice))
   }
 
   @Test
@@ -95,9 +100,11 @@ class ProfileTest {
     }
     rule.onNodeWithTag("value:name", useUnmergedTree = true).assertTextEquals("Not set")
     rule.onNodeWithTag("profile-told", useUnmergedTree = true).assertTextEquals("You have not told them anything yet, so they answer as they usually do.")
-    rule.onNodeWithText("How to address you").performClick()
+    rule.onNodeWithText("How to address you").performScrollTo().performClick()
+    // The actions are icons with their names for TalkBack, not words.
+    rule.onNodeWithContentDescription("Cancel").assertExists()
     rule.onNodeWithTag("field:address").performTextReplacement("Jose,   de tú")
-    rule.onNodeWithTag("save:address").performClick()
+    rule.onNodeWithTag("save:address").performScrollTo().performClick()
     rule.waitForIdle()
     assertEquals(listOf("address" to "Jose,   de tú"), api.sent)
     // What the server kept, not what was typed; the editor folded back.
@@ -114,21 +121,52 @@ class ProfileTest {
       val state by model.state.collectAsStateWithLifecycle()
       MaterialTheme { ProfileContent(state, {}, model::toggle, model::choose, model::save) }
     }
-    rule.onNodeWithText("Tone").performScrollTo().performClick()
-    rule.onNodeWithTag("none:tone").assertIsSelected()
-    rule.onNodeWithTag("option:tone:warm").performScrollTo().performClick()
+    // The base style is in sight without opening anything.
+    rule.onNodeWithTag("none:style").assertIsSelected()
+    rule.onNodeWithTag("option:style:warm").performScrollTo().performClick()
     rule.waitForIdle()
-    assertEquals(listOf("tone" to "warm"), api.sent)
-    rule.onNodeWithTag("option:tone:warm").assertIsSelected()
-    rule.onNodeWithTag("none:tone").assertIsNotSelected()
-    rule.onNodeWithTag("value:tone", useUnmergedTree = true).assertTextEquals("Warm")
+    assertEquals(listOf("style" to "warm"), api.sent)
+    rule.onNodeWithTag("option:style:warm").assertIsSelected()
+    rule.onNodeWithTag("none:style").assertIsNotSelected()
 
     api.refuse = true
-    rule.onNodeWithTag("option:tone:formal").performScrollTo().performClick()
+    rule.onNodeWithTag("option:style:professional").performScrollTo().performClick()
     rule.waitForIdle()
     rule.onNodeWithText("It could not be saved. Try again.").performScrollTo().assertExists()
-    rule.onNodeWithTag("option:tone:warm").assertIsSelected()
+    rule.onNodeWithTag("option:style:warm").assertIsSelected()
     // A preference the app does not know yet is shown by its id, and a learned value says so.
     rule.onNodeWithTag("value:something_new", useUnmergedTree = true).performScrollTo().assertTextEquals("Learned · a")
+  }
+
+  @Test
+  fun the_language_is_picked_from_languages_named_in_their_own_language() {
+    // A language written before the list existed is found in it; one that is not there is offered first, chosen.
+    assertEquals("Español", languageChoices("español").first())
+    assertEquals(listOf("Klingon", "Español"), languageChoices("Klingon").take(2))
+    val api = FakeApi(listing.copy(preferences = listing.preferences.map { if (it.id == "language") it.copy(value = "español", source = "person") else it }))
+    val model = ProfileViewModel(api)
+    rule.setContent {
+      val state by model.state.collectAsStateWithLifecycle()
+      MaterialTheme { ProfileContent(state, {}, model::toggle, model::choose, model::save) }
+    }
+    rule.onNodeWithText("Language").performScrollTo().performClick()
+    rule.onNodeWithTag("language:Español").performScrollTo().assertIsSelected()
+    rule.onNodeWithTag("language:English").assertIsNotSelected()
+    rule.onNodeWithTag("language:Català").performScrollTo().performClick()
+    rule.waitForIdle()
+    assertEquals(listOf("language" to "Català"), api.sent)
+    rule.onNodeWithTag("language:Català").assertIsSelected()
+    rule.onNodeWithTag("language:Español").assertIsNotSelected()
+    rule.onNodeWithTag("none:language").performScrollTo().performClick()
+    rule.waitForIdle()
+    rule.onNodeWithTag("value:language", useUnmergedTree = true).assertTextEquals("Automatic")
+  }
+
+  @Test
+  fun what_medra_knows_is_one_tap_away() {
+    var opened = 0
+    rule.setContent { MaterialTheme { ProfileContent(ProfileState(listing, loading = false), {}, {}, { _, _ -> }, { _, _ -> true }, onKnown = { opened++ }) } }
+    rule.onNodeWithTag("profile-known").performScrollTo().performClick()
+    assertEquals(1, opened)
   }
 }

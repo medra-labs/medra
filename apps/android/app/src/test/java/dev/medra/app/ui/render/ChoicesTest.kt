@@ -88,6 +88,19 @@ class ChoicesTest {
   }
 
   @Test
+  fun afterAChoiceTheOtherOptionsStillAnswerSoThePersonCanChangeTheirMind() {
+    // docs/DECISIONS.md, "Arrows on rows and the group after a choice": the ones not chosen step back, quieter, but stay live.
+    val others = listOf("Azul" to Piece.Button(label = "Azul"), "Hoy" to Piece.Chips(options = listOf(TabOption("Hoy"), TabOption("Mañana"))), "S" to Piece.Choice(label = "Talla", options = listOf("S", "M"), selected = 1), "Uno" to Piece.Tabs(options = listOf(TabOption("Uno"), TabOption("Dos"))), "10:00" to Piece.Slots(items = listOf(Slot("10:00"), Slot("11:00"))))
+    val turn = withPieces(*(listOf(Piece.Button(label = "Rojo")) + others.map { it.second }).toTypedArray())
+      .copy(chosen = mapOf("g:root" to "Rojo", optionsGroup(listOf("Hoy", "Mañana")) to "Mañana", optionsGroup(listOf("S", "M")) to "M", optionsGroup(listOf("Uno", "Dos")) to "Dos", optionsGroup(listOf("10:00", "11:00")) to "11:00"))
+    val said = ArrayList<String>()
+    rule.setContent { MaterialTheme { TurnView(turn, canRetry = false, onSay = { said += it }, onTap = {}, onAnswer = {}, onOffer = { _, _ -> }, onRetry = {}) } }
+    rule.onNodeWithText("Azul").assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
+    for ((text, _) in others) rule.onNodeWithText(text).performClick()
+    assertEquals(others.map { it.first }, said)
+  }
+
+  @Test
   fun aTapThatGoesNowhereIsNoChoice() {
     val turn = withPieces(Piece.Group(layout = Layout.Row, children = listOf(Piece.Button(label = "Sí"), Piece.Button(label = "No"))))
     val pressed = ArrayList<String>()

@@ -28,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Shape
+import dev.medra.app.data.itemKey
 import dev.medra.app.ui.render.basic.LocalBasicLook
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -102,9 +103,13 @@ private fun GlassCaption(title: String, sub: String?, modifier: Modifier = Modif
 fun PiecePhoto(p: Piece.Photo) {
   val image = p.name?.let { rememberAsset("photos", it) }
   val ratio = when (p.ratio) { Ratio.Square -> 1f; Ratio.Cover -> 4f / 3f; else -> 16f / 9f }
-  Box(Modifier.fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainer)) {
+  // A photo that carries an action (`@Open`) opens its page, and carries the mark for it in its corner.
+  val does = tapOf(TapKind.Photo, action = actionOf(p.id), chat = LocalSay.current != null)
+  val tap = LocalTap.current
+  Box(Modifier.fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainer).tapped(does, RoundedCornerShape(20.dp)) { p.id?.let(tap) }) {
     Picture(p.image, image, p.alt ?: p.name ?: p.title, Modifier.matchParentSize(), find = p.find, ratio = p.ratio?.name?.lowercase())
     if (p.title != null) GlassCaption(p.title, p.sub, Modifier.align(Alignment.BottomStart))
+    PickMark(does.takeIf { it == Tap.Opens } ?: Tap.None, false, Modifier.align(Alignment.TopEnd).padding(8.dp), overPhoto = true)
   }
 }
 
@@ -169,13 +174,18 @@ fun PieceCarousel(p: Piece.Carousel) {
   val chosen = chosenIndex(group, titles) ?: picked.index
   val bound = isBound(p.id, "selected")
   val steps = p.variant == CarouselVariant.Steps
+  // A card can carry an action of its own (`@Open`), read by its place in the list.
+  val live = LocalLive.current
+  val tap = LocalTap.current
+  val acts = p.items.indices.map { i -> p.id?.let { live?.action(itemKey(it, "items", i)) } }
   val does: (CarouselItem) -> Tap = { item ->
     val thing = !steps && hasPicture(item.image, item.photo, item.find)
-    tapOf(if (thing) TapKind.CarouselItem else TapKind.CarouselText, item.to, bound, chat = say != null)
+    tapOf(if (thing) TapKind.CarouselItem else TapKind.CarouselText, item.to, bound, acts.getOrNull(p.items.indexOfFirst { it === item }), chat = say != null)
   }
   val pick: (Int, CarouselItem) -> Unit = { i, item ->
     when {
       item.to != null -> from("$base:$i", item.to)
+      acts.getOrNull(i) != null -> if (does(item) != Tap.None) p.id?.let { tap(itemKey(it, "items", i)) }
       picked.bind(i) -> Unit
       does(item) == Tap.None -> Unit
       say != null -> { picked.set(i); press(group, item.title) { say(item.title) } }
@@ -252,7 +262,7 @@ private fun TextCard(key: String, item: CarouselItem, width: Dp?, step: Int? = n
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
       Box(Modifier.weight(1f)) {
         if (step != null) StepNumber(step, size = 36.dp)
-        else lucide(item.icon)?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
+        else lucide(leadIcon(item.icon))?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
       }
       PickMark(tap, on, Modifier, overPhoto = false)
     }
@@ -285,7 +295,7 @@ private fun LeadCards(base: String, items: List<CarouselItem>, chosen: Int, phot
             if (chosen == i) lucide("check")?.let { Icon(it, null, Modifier.align(Alignment.Center).size(22.dp).background(colors.primary, CircleShape).padding(5.dp), tint = colors.onPrimary) }
           }
           else Box(Modifier.size(small).background(colors.surfaceContainer, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-            lucide(item.icon)?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
+            lucide(leadIcon(item.icon))?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
           }
           Column(Modifier.weight(1f)) {
             Text(item.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -326,7 +336,7 @@ internal fun Modifier.tapped(tap: Tap, shape: Shape, onClick: () -> Unit): Modif
 /**
  * The corner of a card that can be picked: the chosen one carries a check on the fill tone; one that can be picked here
  * carries a plain disc, the place the check will take; one that asks the agent carries the send arrow. Over a photo the
- * disc is glass. A card that opens or does nothing has no mark.
+ * disc is glass. One that opens a page carries the chevron. A card that does nothing has no mark.
  */
 @Composable
 private fun PickMark(tap: Tap, on: Boolean, modifier: Modifier, overPhoto: Boolean) {
@@ -339,6 +349,7 @@ private fun PickMark(tap: Tap, on: Boolean, modifier: Modifier, overPhoto: Boole
     on -> lucide("check")?.let { Icon(it, null, modifier.then(disc).background(colors.primary, CircleShape).padding(6.dp), tint = colors.onPrimary) }
     tap == Tap.Asks -> Box(modifier.then(ground), contentAlignment = Alignment.Center) { lucide(look.asksIcon)?.let { Icon(it, null, Modifier.size(look.markGlyph), tint = colors.onSurface) } }
     tap == Tap.Local -> Box(modifier.then(ground))
+    tap == Tap.Opens -> Box(modifier.then(ground), contentAlignment = Alignment.Center) { lucide(look.opensIcon)?.let { Icon(it, null, Modifier.size(look.markGlyph + 2.dp), tint = colors.onSurface) } }
     else -> Unit
   }
 }

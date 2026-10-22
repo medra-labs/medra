@@ -5,6 +5,7 @@ import {
   columnKinds,
   compareBars,
   compareRow,
+  leadIcon,
   pieceLook,
   scaleShares,
   statGroup,
@@ -256,7 +257,7 @@ const vFade = {
     <b v-if="pieceLook(piece).lead === 'figure' && piece.meta" class="rfigure">{{ piece.meta }}</b>
     <span v-else-if="pieceLook(piece).lead === 'picture' && (piece.photo || piece.image)" class="rphoto" :style="photoStyle(piece.photo)" aria-hidden="true"><RemoteImage v-if="piece.image" :src="piece.image" /></span>
     <AppLogo v-else-if="piece.app" :app="piece.app" class="lead" />
-    <span v-else-if="piece.icon" class="lead leadmark"><component :is="icons[piece.icon]" :size="16" :stroke-width="1.75" class="leadicon" /></span>
+    <span v-else-if="leadIcon(piece.icon)" class="lead leadmark"><component :is="icons[leadIcon(piece.icon)!]" :size="16" :stroke-width="1.75" class="leadicon" /></span>
     <span class="rtext">
       <span class="rtitle">{{ piece.title }}</span>
       <span v-if="piece.text" class="meta">{{ piece.text }}</span>
@@ -276,7 +277,8 @@ const vFade = {
 
   <div v-else-if="piece.type === 'callout'" class="callout" :class="[piece.tone ?? 'neutral', ...lookClass(piece)]">
     <span v-if="pieceLook(piece).variant !== 'title' || pieceLook(piece).size === 'sm'" class="cmark" aria-hidden="true"><component :is="toneMark[pieceLook(piece).tone!]" :size="14" :stroke-width="2.2" /></span>
-    <AppLogo v-if="piece.app" :app="piece.app" class="corner" />
+    <!-- The app it comes from leads, after its sign: the end of a card is kept for the marks of what a tap does. -->
+    <AppLogo v-if="piece.app" :app="piece.app" class="capp" />
     <span class="ctext">
       <b>{{ piece.title }}</b>
       <span v-if="piece.text">{{ piece.text }}</span>
@@ -425,7 +427,7 @@ const vFade = {
     >
       <span v-if="item.photo || item.image" class="cphoto" :style="photoStyle(item.photo)"><RemoteImage v-if="item.image" :src="item.image" /><Check v-if="chosen !== null ? ci === chosen : piece.selected !== undefined ? ci === piece.selected : item.selected" :size="14" :stroke-width="2.6" class="ctick" /><i v-else-if="item.to === undefined" class="cpick" aria-hidden="true" /><span v-if="item.meta && piece.variant && piece.variant !== 'list'" class="cchip">{{ item.meta }}</span><span v-if="piece.variant === 'steps'" class="cnum">{{ ci + 1 }}</span></span>
       <span v-else-if="piece.variant === 'steps'" class="cicon cnumplain">{{ ci + 1 }}</span>
-      <component :is="icons[item.icon]" v-else-if="item.icon" :size="18" :stroke-width="1.6" class="cicon" />
+      <component :is="icons[leadIcon(item.icon)!]" v-else-if="leadIcon(item.icon)" :size="18" :stroke-width="1.6" class="cicon" />
       <b>{{ item.title }}</b>
       <span v-if="item.text" class="meta">{{ item.text }}</span>
       <span v-if="item.meta && !item.photo && !item.image" class="ctag">{{ item.meta }}</span>
@@ -874,7 +876,7 @@ const vFade = {
 .callout.e-ghost { padding: 4px 0; }
 .ctext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .corner { position: absolute; top: 14px; right: 14px; }
-.callout:has(.corner) b { padding-right: 24px; }
+.capp { flex: none; margin-top: 1px; }
 .row .lead { margin-top: 2px; align-self: flex-start; }
 .row { align-items: flex-start; }
 .callout b { font-weight: 600; }

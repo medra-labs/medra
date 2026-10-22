@@ -26,6 +26,9 @@ def answer(**changes) -> dict:
         ("screen", answer(unbarred=["Batería", "Precio"]), ["compare rows of figures without bars: Batería, Precio"]),
         ("screen", answer(words_outside=120), ["120 words outside the screen"]),
         ("text", answer(has_screen=False, pieces={}, pictures=0, words_outside=120), []),
+        ("picture", answer(openable=3, opens=0), ["no @Open: 3 things to open"]),
+        ("picture", answer(openable=3, opens=1), []),
+        ("screen", answer(openable=0, opens=0), []),
     ],
 )
 def test_flags(expects: str, m: dict, flags: list[str]) -> None:

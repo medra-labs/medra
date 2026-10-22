@@ -29,7 +29,7 @@ enum class Tap {
   /** The agent answers it in a new message, with its own words and screen. The screen it was on stays as it was. */
   Asks,
 
-  /** It opens something: a step of a scenario, a page, an app, a link. */
+  /** It opens something: a step of a scenario, a page written for the thing (`@Open`), an app, a link. */
   Opens,
 }
 
@@ -44,6 +44,8 @@ enum class TapKind {
   CarouselItem,
   /** A carousel card of words or a numbered step: something to read, not an option. */
   CarouselText,
+  /** A photo: there to look at, unless it carries an action (`@Open`). */
+  Photo,
   Day,
   Slot,
   Pin,
@@ -62,9 +64,11 @@ enum class TapKind {
  * conversation, where a pick that is not kept on the screen is said to the agent.
  *
  * - A step to go to opens it, whatever the piece.
- * - A button or a row does what its action does; outside a conversation (an app's page) an action that would ask logs to
- *   the app instead, on the page. With none, a button says its words in a conversation (as OpenUI's
- *   button without an action does); a row with none is only there to read.
+ * - A button, a row or a photo does what its action does; outside a conversation (an app's page) an action that would ask
+ *   logs to the app instead, on the page, and `@Open` does nothing, since a page opens over a conversation. With none, a
+ *   button says its words in a conversation (as OpenUI's button without an action does); a row or a photo with none is
+ *   only there to read.
+ * - A carousel card that carries its own action does what it says, as a row does; otherwise it is an option.
  * - An option (a chip, a tab, a choice, a carousel item, a day, a time, a pin) bound to a variable picks it on the screen.
  *   Unbound, in a conversation it is said to the agent; elsewhere it is picked where it is. A carousel card of words or
  *   a step is read unless it is bound: it is not an option.
@@ -73,26 +77,30 @@ enum class TapKind {
  */
 fun tapOf(kind: TapKind, to: Int? = null, bound: Boolean = false, action: ActionReach? = null, chat: Boolean = false): Tap {
   if (to != null) return Tap.Opens
+  // What a piece's own action does. A page opens over a conversation, so outside one (an app's page) it does nothing.
+  fun acted(reach: ActionReach): Tap = when (reach) {
+    ActionReach.Asks -> if (chat) Tap.Asks else Tap.Local
+    ActionReach.Opens -> Tap.Opens
+    ActionReach.Page -> if (chat) Tap.Opens else Tap.None
+    ActionReach.Local -> Tap.Local
+  }
   return when (kind) {
-    TapKind.Button -> when (action) {
-      ActionReach.Asks -> if (chat) Tap.Asks else Tap.Local
-      ActionReach.Opens -> Tap.Opens
-      ActionReach.Local -> Tap.Local
-      null -> if (chat) Tap.Asks else Tap.None
+    TapKind.Button -> action?.let(::acted) ?: if (chat) Tap.Asks else Tap.None
+    TapKind.Row, TapKind.Photo -> action?.let(::acted) ?: Tap.None
+    // A card that carries an action of its own (`@Open`) does what it says, as a row does; otherwise it is an option.
+    TapKind.CarouselItem, TapKind.CarouselText -> when {
+      action != null -> acted(action)
+      bound -> Tap.Local
+      kind == TapKind.CarouselText -> Tap.None
+      chat -> Tap.Asks
+      else -> Tap.Local
     }
-    TapKind.Row -> when (action) {
-      ActionReach.Asks -> if (chat) Tap.Asks else Tap.Local
-      ActionReach.Opens -> Tap.Opens
-      ActionReach.Local -> Tap.Local
-      null -> Tap.None
-    }
-    TapKind.Chip, TapKind.Tab, TapKind.Choice, TapKind.CarouselItem, TapKind.Day, TapKind.Slot, TapKind.Pin ->
+    TapKind.Chip, TapKind.Tab, TapKind.Choice, TapKind.Day, TapKind.Slot, TapKind.Pin ->
       when {
         bound -> Tap.Local
         chat -> Tap.Asks
         else -> Tap.Local
       }
-    TapKind.CarouselText -> if (bound) Tap.Local else Tap.None
     TapKind.Checklist -> if (bound) Tap.Local else Tap.None
     TapKind.Tags, TapKind.Field, TapKind.More -> Tap.Local
     TapKind.Thread -> if (chat) Tap.Asks else Tap.None
@@ -132,6 +140,14 @@ fun TapMark(tap: Tap, modifier: Modifier = Modifier, ground: Color = MaterialThe
     Tap.Opens -> lucide(look.opensIcon)?.let { Icon(it, null, modifier.size(look.markGlyph + 4.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     else -> Unit
   }
+}
+
+/** The chevron beside the words of a button that opens something (a page written for the thing); nothing for any other tap. */
+@Composable
+fun OpensGlyph(tap: Tap, tint: Color, modifier: Modifier = Modifier) {
+  if (tap != Tap.Opens) return
+  val look = LocalBasicLook.current
+  lucide(look.opensIcon)?.let { Icon(it, null, modifier.size(look.markGlyph + 2.dp), tint = tint) }
 }
 
 /** The send arrow beside the words of a chip or a button that asks the agent; nothing for any other tap. */

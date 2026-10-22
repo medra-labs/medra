@@ -129,7 +129,9 @@ class WidgetFacesTest {
     assertEquals(WidgetLaunch.App("agua"), parseLaunch("medra://app/agua"))
     assertNull(parseLaunch("medra://app/..%2Fsecret"))
     assertNull(parseLaunch("https://chat"))
-    assertNull(parseLaunch("medra://settings"))
+    // Ajustes, for the bar inside an app's own task.
+    assertEquals(WidgetLaunch.Settings, parseLaunch("medra://settings"))
+    assertNull(parseLaunch("medra://somewhere"))
     assertNull(parseLaunch(null))
   }
 }

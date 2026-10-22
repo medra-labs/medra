@@ -31,6 +31,18 @@ class TapsTest {
     add(Case(TapKind.Row, action = ActionReach.Opens, chat = true, tap = Tap.Opens))
     add(Case(TapKind.Row, chat = true, tap = Tap.None))
     add(Case(TapKind.Row, chat = false, tap = Tap.None))
+    // @Open opens a page over the conversation, with the chevron, on every piece that can carry it; with no conversation
+    // to open it over (an app's page) it does nothing.
+    listOf(TapKind.Button, TapKind.Row, TapKind.Photo, TapKind.CarouselItem, TapKind.CarouselText).forEach {
+      add(Case(it, action = ActionReach.Page, chat = true, tap = Tap.Opens))
+      add(Case(it, action = ActionReach.Page, chat = false, tap = Tap.None))
+    }
+    // A card's own action wins over its being an option, even a bound one: it opens rather than picks.
+    add(Case(TapKind.CarouselItem, bound = true, action = ActionReach.Page, chat = true, tap = Tap.Opens))
+    add(Case(TapKind.CarouselItem, action = ActionReach.Asks, chat = true, tap = Tap.Asks))
+    // A photo is there to look at, unless it carries an action.
+    add(Case(TapKind.Photo, chat = true, tap = Tap.None))
+    add(Case(TapKind.Photo, chat = false, tap = Tap.None))
     // An option: bound, it picks on the screen; unbound, it asks in a conversation and picks in place elsewhere.
     options.forEach {
       add(Case(it, bound = true, chat = true, tap = Tap.Local))
@@ -70,7 +82,7 @@ class TapsTest {
   @Test
   fun aPickThatIsKeptOnTheScreenNeverAsksTheAgent() {
     // The heart of the decision: a pick bound to a variable (a Detail swap, a tick, a slider) is local in every case.
-    TapKind.entries.filter { it != TapKind.Button && it != TapKind.Row && it != TapKind.Thread && it != TapKind.ProfileAction && it != TapKind.Shortcut }.forEach { k ->
+    TapKind.entries.filter { it != TapKind.Button && it != TapKind.Row && it != TapKind.Photo && it != TapKind.Thread && it != TapKind.ProfileAction && it != TapKind.Shortcut }.forEach { k ->
       listOf(true, false).forEach { chat -> assertEquals("$k chat=$chat", Tap.Local, tapOf(k, bound = true, chat = chat)) }
     }
   }

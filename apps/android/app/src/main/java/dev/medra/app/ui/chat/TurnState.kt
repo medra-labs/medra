@@ -66,7 +66,21 @@ internal fun turnAfter(turn: ChatTurn, event: AssistantEvent): ChatTurn = when (
   }
   AssistantEvent.Stopped -> turn.settled()
   // A message starts the next turn, and a decision on an offer finds its own turn: the log's business (ChatLog).
-  is AssistantEvent.Message, is AssistantEvent.OfferMade, is AssistantEvent.OfferDeclined, is AssistantEvent.Chose, is AssistantEvent.Edited, is AssistantEvent.Title -> turn
+  is AssistantEvent.Message, is AssistantEvent.OfferMade, is AssistantEvent.OfferDeclined, is AssistantEvent.Chose, is AssistantEvent.Edited, is AssistantEvent.Title, is AssistantEvent.Opened -> turn
+}
+
+/**
+ * A page the person opened from a turn's screen (docs/DECISIONS.md, "Tapping opens a page"): the quiet line under the
+ * answer that opens it again. [page] is its id once the server named it; until then [what] and [context] ask for it again,
+ * which the server answers from the same page it kept.
+ */
+data class OpenedPage(val title: String, val page: String? = null, val what: String = "", val context: String? = null)
+
+/** The pages of a turn after one more was opened: one line per title, and the server's id fills in the one opened here. */
+internal fun openedWith(pages: List<OpenedPage>, next: OpenedPage): List<OpenedPage> {
+  val at = pages.indexOfFirst { it.title == next.title }
+  if (at < 0) return pages + next
+  return pages.mapIndexed { i, p -> if (i == at) p.copy(page = next.page ?: p.page, what = p.what.ifEmpty { next.what }, context = p.context ?: next.context) else p }
 }
 
 /** The turns of a conversation as the server's log has them, up to its event number [seq]. */
@@ -89,6 +103,8 @@ internal fun ChatLog.after(seq: Long, event: AssistantEvent): ChatLog {
     // What the person chose in a screen belongs to the turn of that screen, and so does a screen an older log says the model changed in place.
     event is AssistantEvent.Chose -> turns.mapIndexed { i, t -> if (i == event.turn) t.copy(chosen = t.chosen + (event.group to event.label)) else t }
     event is AssistantEvent.Edited -> turns.mapIndexed { i, t -> if (i == event.turn) t.copy(text = event.text) else t }
+    // A page opened from a screen belongs to the turn of that screen: a quiet line under its answer.
+    event is AssistantEvent.Opened -> turns.mapIndexed { i, t -> if (i == event.turn) t.copy(opened = openedWith(t.opened, OpenedPage(event.title, event.page))) else t }
     // The conversation's title belongs to no turn: the header takes it (ChatViewModel.title).
     event is AssistantEvent.Title -> turns
     last == null -> turns

@@ -38,8 +38,8 @@ import dev.medra.app.ui.render.lucide
 /**
  * Medra's own bottom bar, which stands in for the system navigation bar while Medra is in front: icons only, each with its
  * name on a long press. Back asks the activity's back dispatcher, exactly as the system's button does, so predictive back
- * and every back handler keep working; Home goes to the first page of the home; All apps opens the drawer; Conversations
- * and Agents open those lists, Medra's own first level, from anywhere. A button that cannot do
+ * and every back handler keep working; Home goes to the first page of the home; All apps, when it is there, opens the
+ * drawer; Conversations, Agents and Settings open Medra's own first level from anywhere. A button that cannot do
  * anything now (Back on the home, with nothing to go back from) is dimmed and does not press. There is no recents button.
  */
 @Composable
@@ -52,6 +52,7 @@ fun MedraBar(
   modifier: Modifier = Modifier,
   onConversations: () -> Unit = {},
   onAgents: () -> Unit = {},
+  onSettings: () -> Unit = {},
   /** Over a photo wallpaper the bar sits on glass, as the blocks and the page dots do, so its icons read on the picture. */
   glass: PhotoGlass = PhotoGlass(),
 ) {
@@ -63,6 +64,7 @@ fun MedraBar(
         BarButton.AllApps -> BarButtonView("layout-grid", stringResource(R.string.all_apps), onClick = onAllApps, opensDrawer = true)
         BarButton.Conversations -> BarButtonView("messages-square", stringResource(R.string.conversations), onClick = onConversations)
         BarButton.Agents -> BarButtonView("users", stringResource(R.string.agents_and_apps), onClick = onAgents)
+        BarButton.Settings -> BarButtonView("settings", stringResource(R.string.medra_settings), onClick = onSettings)
       }
     }
   }

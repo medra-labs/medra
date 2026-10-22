@@ -5707,7 +5707,7 @@ const ZodLiteral = /*@__PURE__*/ $constructor("ZodLiteral", (inst, def) => {
 		return def.values[0];
 	} });
 });
-function literal(value, params) {
+function literal$1(value, params) {
 	return new ZodLiteral({
 		type: "literal",
 		values: Array.isArray(value) ? value : [value],
@@ -6273,7 +6273,7 @@ function defineFunction(config) {
 function defineAction(config) {
 	assertParamsObject(config.params, config.name);
 	const data = object({
-		type: literal(config.name),
+		type: literal$1(config.name),
 		params: config.params
 	});
 	return {
@@ -6484,11 +6484,11 @@ function named(id) {
 	return schema;
 }
 const openUrlData = () => object({
-	type: literal("open_url"),
+	type: literal$1("open_url"),
 	url: string()
 });
 const toAssistantData = () => object({
-	type: literal("continue_conversation"),
+	type: literal$1("continue_conversation"),
 	context: string().optional()
 });
 const actionSchema = union([
@@ -6506,7 +6506,7 @@ tagSchemaId(actionSchema, "ActionExpression");
 * Action([...]) for several). Its JSON schema describes the legacy `{ type, ... }`
 * action objects, which also still work. Returns the same schema on every call.
 */
-function action() {
+function action$1() {
 	return actionSchema;
 }
 /** Refs of the built-in steps that have a legacy JSON shape, for restricted action slots. */
@@ -9387,8 +9387,10 @@ const Icon = _enum([
 	"smile",
 	"dumbbell",
 	"flame",
-	"glass-water"
+	"glass-water",
+	"trending-up"
 ]);
+const LeadIcon = Icon.exclude(["arrow-up"]);
 //#endregion
 //#region ../contract/src/pieces.ts
 const Tone = _enum([
@@ -9434,21 +9436,21 @@ const SANDBOX_MAX = 12e4;
 const ToolName = string().regex(/^(?:[a-z][a-z0-9_]{0,63}|network:(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63})$/);
 const Piece = lazy(() => discriminatedUnion("type", [
 	object({
-		type: literal("text"),
+		type: literal$1("text"),
 		id,
 		text: string(),
 		muted: boolean().optional(),
 		center: boolean().optional()
 	}),
 	object({
-		type: literal("heading"),
+		type: literal$1("heading"),
 		id,
 		text: string(),
-		level: union([literal(1), literal(2)]).optional(),
+		level: union([literal$1(1), literal$1(2)]).optional(),
 		center: boolean().optional()
 	}),
 	object({
-		type: literal("stat"),
+		type: literal$1("stat"),
 		id,
 		label: string(),
 		value: string(),
@@ -9468,26 +9470,26 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		values: array$1(number$1()).min(2).optional()
 	}),
 	object({
-		type: literal("badge"),
+		type: literal$1("badge"),
 		id,
 		text: string(),
 		tone: Tone.optional()
 	}),
 	object({
-		type: literal("button"),
+		type: literal$1("button"),
 		id,
 		label: string(),
 		to,
 		kind: _enum(["solid", "soft"]).optional()
 	}),
 	object({
-		type: literal("progress"),
+		type: literal$1("progress"),
 		id,
 		label: string(),
 		value: number$1().min(0).max(1)
 	}),
 	object({
-		type: literal("row"),
+		type: literal$1("row"),
 		id,
 		title: string(),
 		text: string().optional(),
@@ -9495,7 +9497,7 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		tone: Tone.optional(),
 		to,
 		app: App.optional(),
-		icon: Icon.optional(),
+		icon: LeadIcon.optional(),
 		photo: string().optional(),
 		image,
 		find,
@@ -9508,7 +9510,7 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		size: Size.optional()
 	}),
 	object({
-		type: literal("callout"),
+		type: literal$1("callout"),
 		id,
 		title: string(),
 		text: string().optional(),
@@ -9523,14 +9525,14 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		size: Size.optional()
 	}),
 	object({
-		type: literal("choice"),
+		type: literal$1("choice"),
 		id,
 		label: string(),
 		options: array$1(string()).min(2),
 		selected: number$1().int().nonnegative()
 	}),
 	object({
-		type: literal("chat"),
+		type: literal$1("chat"),
 		id,
 		messages: array$1(object({
 			from: _enum(["you", "other"]),
@@ -9543,7 +9545,7 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		})).min(1)
 	}),
 	object({
-		type: literal("hero"),
+		type: literal$1("hero"),
 		id,
 		icon: Icon,
 		title: string(),
@@ -9551,7 +9553,7 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		scene: _enum(["rain", "night"]).optional()
 	}),
 	object({
-		type: literal("timeline"),
+		type: literal$1("timeline"),
 		id,
 		from: time,
 		to: time,
@@ -9563,7 +9565,7 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		})).min(1)
 	}),
 	object({
-		type: literal("bars"),
+		type: literal$1("bars"),
 		id,
 		label: string().optional(),
 		values: array$1(number$1().min(0)).min(1),
@@ -9575,7 +9577,7 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		scores: array$1(number$1().min(0).max(1)).optional()
 	}),
 	object({
-		type: literal("note"),
+		type: literal$1("note"),
 		id,
 		title: string(),
 		lines: array$1(object({
@@ -9584,7 +9586,7 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		})).min(1)
 	}),
 	object({
-		type: literal("table"),
+		type: literal$1("table"),
 		id,
 		columns: array$1(string()).min(1),
 		rows: array$1(array$1(string())),
@@ -9595,7 +9597,7 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		fold: number$1().int().positive().optional()
 	}),
 	object({
-		type: literal("line"),
+		type: literal$1("line"),
 		id,
 		label: string().optional(),
 		values: array$1(number$1()).min(2),
@@ -9603,7 +9605,7 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		unit: string().optional()
 	}),
 	object({
-		type: literal("tabs"),
+		type: literal$1("tabs"),
 		id,
 		options: array$1(object({
 			label: string(),
@@ -9613,7 +9615,7 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		selected: to
 	}),
 	object({
-		type: literal("carousel"),
+		type: literal$1("carousel"),
 		id,
 		variant: _enum([
 			"poster",
@@ -9627,7 +9629,7 @@ const Piece = lazy(() => discriminatedUnion("type", [
 			title: string(),
 			text: string().optional(),
 			meta: string().optional(),
-			icon: Icon.optional(),
+			icon: LeadIcon.optional(),
 			photo: string().optional(),
 			image,
 			find,
@@ -9638,7 +9640,7 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		size: Size.optional()
 	}),
 	object({
-		type: literal("checklist"),
+		type: literal$1("checklist"),
 		id,
 		items: array$1(object({
 			text: string(),
@@ -9647,7 +9649,7 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		ticked: array$1(string()).optional()
 	}),
 	object({
-		type: literal("compare"),
+		type: literal$1("compare"),
 		id,
 		columns: array$1(string()).min(2).max(3),
 		rows: array$1(object({
@@ -9660,21 +9662,21 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		fold: number$1().int().positive().optional()
 	}),
 	object({
-		type: literal("form"),
+		type: literal$1("form"),
 		id,
 		fields: array$1(discriminatedUnion("kind", [
 			object({
-				kind: literal("select"),
+				kind: literal$1("select"),
 				label: string(),
 				value: string()
 			}),
 			object({
-				kind: literal("text"),
+				kind: literal$1("text"),
 				label: string(),
 				value: string()
 			}),
 			object({
-				kind: literal("slider"),
+				kind: literal$1("slider"),
 				label: string(),
 				value: number$1(),
 				min: number$1(),
@@ -9682,20 +9684,20 @@ const Piece = lazy(() => discriminatedUnion("type", [
 				unit: string().optional()
 			}),
 			object({
-				kind: literal("switch"),
+				kind: literal$1("switch"),
 				label: string(),
 				on: boolean()
 			})
 		])).min(1)
 	}),
 	object({
-		type: literal("ask"),
+		type: literal$1("ask"),
 		id,
 		text: string(),
 		typing: boolean().optional()
 	}),
 	object({
-		type: literal("chips"),
+		type: literal$1("chips"),
 		id,
 		options: array$1(object({
 			label: string(),
@@ -9705,7 +9707,7 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		selected: to
 	}),
 	object({
-		type: literal("profile"),
+		type: literal$1("profile"),
 		id,
 		name: string(),
 		role: string(),
@@ -9732,7 +9734,7 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		small: boolean().optional()
 	}),
 	object({
-		type: literal("route"),
+		type: literal$1("route"),
 		id,
 		hops: array$1(object({
 			label: string(),
@@ -9741,7 +9743,7 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		})).min(1)
 	}),
 	object({
-		type: literal("photo"),
+		type: literal$1("photo"),
 		id,
 		name: string().min(1).optional(),
 		image,
@@ -9759,7 +9761,7 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		path: ["name"]
 	}),
 	object({
-		type: literal("meter"),
+		type: literal$1("meter"),
 		id,
 		rows: array$1(object({
 			label: string(),
@@ -9773,7 +9775,7 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		})).min(1)
 	}),
 	object({
-		type: literal("metric"),
+		type: literal$1("metric"),
 		id,
 		label: string(),
 		value: string(),
@@ -9792,12 +9794,12 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		size: Size.optional()
 	}),
 	object({
-		type: literal("search"),
+		type: literal$1("search"),
 		id,
 		text: string()
 	}),
 	object({
-		type: literal("threads"),
+		type: literal$1("threads"),
 		id,
 		items: array$1(object({
 			title: string(),
@@ -9811,7 +9813,7 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		})).min(1)
 	}),
 	object({
-		type: literal("ring"),
+		type: literal$1("ring"),
 		id,
 		value: number$1().min(0).max(1),
 		label: string(),
@@ -9819,12 +9821,12 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		score: number$1().min(0).max(1).optional()
 	}),
 	object({
-		type: literal("scale"),
+		type: literal$1("scale"),
 		id,
 		labels: array$1(string()).min(2).max(5)
 	}),
 	object({
-		type: literal("days"),
+		type: literal$1("days"),
 		id,
 		items: array$1(object({
 			label: string(),
@@ -9836,7 +9838,7 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		max: number$1().int().positive().optional()
 	}),
 	object({
-		type: literal("slots"),
+		type: literal$1("slots"),
 		id,
 		items: array$1(object({
 			label: string(),
@@ -9846,7 +9848,7 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		selected: number$1().int().nonnegative().optional()
 	}),
 	object({
-		type: literal("map"),
+		type: literal$1("map"),
 		id,
 		image: string().min(1),
 		pins: array$1(object({
@@ -9860,7 +9862,7 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		sub: string().optional()
 	}),
 	object({
-		type: literal("calendar"),
+		type: literal$1("calendar"),
 		id,
 		values: array$1(number$1().min(0).max(1)).min(28).max(31),
 		first: number$1().int().min(0).max(6),
@@ -9871,19 +9873,19 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		off: array$1(number$1().int().nonnegative()).optional()
 	}),
 	object({
-		type: literal("tags"),
+		type: literal$1("tags"),
 		id,
 		options: array$1(string()).min(1),
 		picked: array$1(string()).optional()
 	}),
 	object({
-		type: literal("shortcut"),
+		type: literal$1("shortcut"),
 		id,
 		app: string().min(1).max(80),
 		text: string().max(200).optional()
 	}),
 	object({
-		type: literal("sandbox"),
+		type: literal$1("sandbox"),
 		id,
 		html: string().min(1).max(SANDBOX_MAX),
 		title: string().optional(),
@@ -9896,27 +9898,27 @@ const Piece = lazy(() => discriminatedUnion("type", [
 		tools: array$1(ToolName).max(16).optional()
 	}),
 	object({
-		type: literal("card"),
+		type: literal$1("card"),
 		id,
 		title: string().optional(),
 		app: App.optional(),
 		children: array$1(Piece)
 	}),
 	object({
-		type: literal("group"),
+		type: literal$1("group"),
 		id,
 		layout: _enum(["column", "row"]).optional(),
 		children: array$1(Piece)
 	}),
 	object({
-		type: literal("detail"),
+		type: literal$1("detail"),
 		id,
 		children: array$1(Piece),
 		selected: to
 	})
 ]));
 const Page = object({
-	type: literal("page"),
+	type: literal$1("page"),
 	title: string().optional(),
 	blocks: array$1(Piece)
 });
@@ -9942,6 +9944,13 @@ object({
 	summary: string().min(1),
 	tour: array$1(number$1().int().nonnegative()).min(1),
 	steps: array$1(Step).min(1)
+});
+//#endregion
+//#region ../contract/src/actions.ts
+const OpenParams = object({
+	title: string().min(1),
+	what: string().min(1),
+	context: unknown().optional()
 });
 //#endregion
 //#region ../contract/src/figures.ts
@@ -10089,10 +10098,21 @@ const hiddenProps = /* @__PURE__ */ new Set(["photo"]);
 const hiddenOn = { photo: /* @__PURE__ */ new Set(["name"]) };
 const requiredOn = { photo: /* @__PURE__ */ new Set(["find"]) };
 const isOptional = (s) => def(s).type === "optional";
+function withItemAction(s) {
+	const d = def(s);
+	const shape = def(d.element).shape;
+	const out = array$1(object({
+		...shape,
+		action: action$1().optional()
+	}));
+	return d.checks?.length ? out.check(...d.checks) : out;
+}
 const isStepIndex = (k, s) => k === "to" && isOptional(s);
 const built = /* @__PURE__ */ new Map();
 const leaves = [];
 const pressed = /* @__PURE__ */ new Set(["button", "row"]);
+const pressedLast = /* @__PURE__ */ new Set(["photo"]);
+const pressedItems = { carousel: "items" };
 const bound = {
 	choice: /* @__PURE__ */ new Set(["selected"]),
 	tabs: /* @__PURE__ */ new Set(["selected"]),
@@ -10112,8 +10132,11 @@ for (const o of options) {
 	const required = entries.filter(([, v]) => !isOptional(v));
 	const optional = entries.filter(([, v]) => isOptional(v));
 	for (const [k, v] of required) shape[k] = strip(v);
-	if (pressed.has(type)) shape.action = action().optional();
+	if (pressed.has(type)) shape.action = action$1().optional();
+	const items = pressedItems[type];
+	if (items && shape[items]) shape[items] = withItemAction(shape[items]);
 	for (const [k, v] of optional) shape[k] = strip(v);
+	if (pressedLast.has(type)) shape.action = action$1().optional();
 	for (const k of bound[type] ?? []) markReactive(shape[k]);
 	const name = type[0].toUpperCase() + type.slice(1);
 	built.set(type, defineComponent({
@@ -10184,10 +10207,16 @@ const components = [
 	Detail,
 	Reply
 ];
+const actions = [defineAction({
+	name: "Open",
+	description: "Opens a page about this one thing over the conversation, with back. title names it, what says what the page shows with the thing's own details, context carries the facts it must keep",
+	params: OpenParams
+})];
 function medraLibrary(root = "Reply") {
 	return createLibrary({
 		components,
-		root
+		root,
+		actions
 	});
 }
 //#endregion
@@ -10198,6 +10227,28 @@ for await (const chunk of process.stdin) text += chunk;
 const parsed = parser.parse(text);
 const sandboxes = [];
 const unbarred = [];
+const opens = [];
+let openable = 0;
+const literal = (a) => {
+	if (!a || typeof a !== "object") return null;
+	if (a.k === "Str" || a.k === "Num" || a.k === "Bool") return a.v;
+	if (a.k === "Obj") return Object.fromEntries((a.entries ?? []).map(([k, v]) => [k, literal(v)]));
+	if (a.k === "Arr") return (a.els ?? []).map(literal);
+	return null;
+};
+const pictured = (x) => !!x && (typeof x.find === "string" || typeof x.image === "string");
+const action = (a) => {
+	const node = a;
+	if (!node || typeof node !== "object") return;
+	if (node.k === "Comp" && node.name === "Open") {
+		const m = node.mappedProps ?? {};
+		opens.push({
+			title: literal(m.title ?? node.args?.[0]),
+			what: literal(m.what ?? node.args?.[1]),
+			context: literal(m.context ?? node.args?.[2]) ?? void 0
+		});
+	} else if (node.k === "Comp" && node.name === "Action") (node.args ?? []).forEach((x) => x.k === "Arr" ? (x.els ?? []).forEach(action) : action(x));
+};
 const STARTS_WITH_NUMBER = /^[~≈<>±€$£\s]*[-−+]?\d/;
 const walk = (node) => {
 	if (Array.isArray(node)) return node.forEach(walk);
@@ -10207,6 +10258,15 @@ const walk = (node) => {
 		html: n.props?.html ?? "",
 		tools: n.props?.tools ?? []
 	});
+	if (n.type === "element") {
+		const p = n.props ?? {};
+		action(p.action);
+		if (n.typeName === "Row" && pictured(p) || n.typeName === "Photo") openable++;
+		if (n.typeName === "Carousel" && Array.isArray(p.items) && p.variant !== "steps") for (const item of p.items) {
+			if (pictured(item)) openable++;
+			action(item?.action);
+		}
+	}
 	if (n.type === "element" && n.typeName === "Compare" && Array.isArray(n.props?.rows)) for (const r of n.props.rows) {
 		const values = Array.isArray(r?.values) ? r.values.map(String) : [];
 		if (values.length > 1 && values.every((v) => STARTS_WITH_NUMBER.test(v)) && !compareRow({
@@ -10227,6 +10287,8 @@ console.log(JSON.stringify({
 	unresolved: meta.unresolved,
 	sandboxes,
 	unbarred,
+	opens,
+	openable,
 	tree: parsed.root ?? null,
 	state: parsed.stateDeclarations ?? {}
 }));

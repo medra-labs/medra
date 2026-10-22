@@ -190,6 +190,7 @@ class AppActivity : ComponentActivity() {
               onAllApps = { toMedra("medra://drawer") },
               onConversations = { toMedra("medra://conversations") },
               onAgents = { toMedra("medra://agents") },
+              onSettings = { toMedra("medra://settings") },
             )
             Box(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing))
           }

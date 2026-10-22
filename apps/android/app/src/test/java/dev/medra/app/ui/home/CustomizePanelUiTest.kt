@@ -114,7 +114,7 @@ class CustomizePanelUiTest {
     rule.onNodeWithText("Icons").performClick(); settle()
     rule.onNodeWithText("Show app names").assertIsDisplayed()
     rule.onNodeWithText("Theme").performClick(); settle()
-    rule.onNodeWithContentDescription("Medra settings").performClick()
+    rule.onNodeWithContentDescription("Settings").performClick()
     assertEquals(1, settingsOpened)
     assertEquals(0, dockTouched)
   }

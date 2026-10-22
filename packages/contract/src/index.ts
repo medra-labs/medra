@@ -1,5 +1,7 @@
 export { Piece, Page, Tone, App, ImageUrl, ColumnKind, Better, Emphasis, Size } from "./pieces.ts";
 export { Scenario, Step, Icon, checkScenario } from "./scenario.ts";
+export { LeadIcon, leadIcon } from "./icon.ts";
+export { Actions, OpenParams, type ActionName } from "./actions.ts";
 export { readFigure, isFigure, columnKinds, barShares, scaleShares, compareBars, leadFigure, compareRow, unitOf } from "./figures.ts";
 export {
   LOOKS,

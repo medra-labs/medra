@@ -102,6 +102,7 @@ private fun roleName(role: ModelRole): String =
     "app_planner" -> stringResource(R.string.models_role_app_planner)
     "app_builder" -> stringResource(R.string.models_role_app_builder)
     "titler" -> stringResource(R.string.models_role_titler)
+    "page" -> stringResource(R.string.models_role_page)
     else -> role.id
   }
 

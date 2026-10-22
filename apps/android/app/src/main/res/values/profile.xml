@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="profile_title">Your profile</string>
-    <string name="profile_hint">How you like your agents to talk to you. All of them read it before they answer, and you can change it any time.</string>
-    <string name="profile_unreachable">Your Medra is not answering, so your profile cannot be read.</string>
+    <string name="profile_title">Personalization</string>
+    <string name="profile_hint">How Medra talks to you. Every agent reads it before answering, and you can change it any time.</string>
+    <string name="profile_unreachable">Your Medra is not answering, so your personalization cannot be read.</string>
+    <string name="profile_group_style">Base style</string>
     <string name="profile_group_you">About you</string>
     <string name="profile_group_answers">How you like answers</string>
     <string name="profile_unsaid">Not set</string>
@@ -12,6 +13,7 @@
     <string name="profile_saving">Saving</string>
     <string name="profile_saved">Saved</string>
     <string name="profile_not_saved">It could not be saved. Try again.</string>
+    <string name="profile_count">%1$d / %2$d</string>
     <string name="profile_told">What your agents read</string>
     <string name="profile_told_empty">You have not told them anything yet, so they answer as they usually do.</string>
     <string name="profile_name">Name</string>
@@ -20,11 +22,21 @@
     <string name="profile_address_hint">For example: “Jose, informal” or “by your first name”.</string>
     <string name="profile_language">Language</string>
     <string name="profile_language_hint">The one they use unless you write in another.</string>
-    <string name="profile_tone">Tone</string>
-    <string name="profile_tone_warm">Warm</string>
-    <string name="profile_tone_calm">Calm</string>
-    <string name="profile_tone_playful">With some humour</string>
-    <string name="profile_tone_formal">Formal</string>
+    <string name="profile_language_auto">Automatic</string>
+    <string name="profile_language_auto_hint">The language you write in</string>
+    <string name="profile_style">Style</string>
+    <string name="profile_style_default">Default</string>
+    <string name="profile_style_default_hint">Balanced, as Medra answers out of the box</string>
+    <string name="profile_style_warm">Warm</string>
+    <string name="profile_style_warm_hint">Close, like someone who knows you</string>
+    <string name="profile_style_professional">Professional</string>
+    <string name="profile_style_professional_hint">Polished and careful</string>
+    <string name="profile_style_direct">Direct</string>
+    <string name="profile_style_direct_hint">The answer first, no preamble</string>
+    <string name="profile_style_explanatory">Explanatory</string>
+    <string name="profile_style_explanatory_hint">With the reasons and the steps</string>
+    <string name="profile_style_playful">With humour</string>
+    <string name="profile_style_playful_hint">Light, with a joke where it fits</string>
     <string name="profile_length">Length</string>
     <string name="profile_length_short">Short</string>
     <string name="profile_length_medium">Medium</string>
@@ -33,10 +45,8 @@
     <string name="profile_visual_words">Mostly words</string>
     <string name="profile_visual_mixed">A picture or a figure where it helps</string>
     <string name="profile_visual_visual">Shown more than told</string>
-    <string name="profile_directness">How direct</string>
-    <string name="profile_directness_direct">Straight to the point</string>
-    <string name="profile_directness_balanced">To the point, with the reason</string>
-    <string name="profile_directness_gentle">Some context first</string>
-    <string name="profile_more">Anything else</string>
-    <string name="profile_more_hint">Something your agents should keep in mind, in your words.</string>
+    <string name="profile_about">What Medra should know about you</string>
+    <string name="profile_about_hint">What you do, what you care about, what is worth keeping in mind.</string>
+    <string name="profile_answers">How you want it to answer</string>
+    <string name="profile_answers_hint">For example: “with code examples” or “no long lists”.</string>
 </resources>

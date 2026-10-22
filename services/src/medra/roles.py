@@ -1,7 +1,7 @@
 """Which model each role uses, and the person's choices of it.
 
 A role is a job a model does: each agent the person talks to (`agent:<id>`), the routines, the day card, live apps, the app
-planner and builder, and the titler. Each has a default from the settings or the agent's manifest, and the person may choose
+planner and builder, the titler, and the writer of a page opened by a tap. Each has a default from the settings or the agent's manifest, and the person may choose
 another model for it on the phone (`GET /models`, `POST /models/roles/{role}`), kept in `model_choices_file`. `model_for`
 is the one function that answers which model a role uses, for every kind of role; the order is always the person's choice,
 then the role's default. A role whose default lives in a setting (`app_planner_model`, `app_maker_model`, `title_model`) has
@@ -20,7 +20,7 @@ from medra.settings import Settings
 
 log = logging.getLogger("medra")
 
-Kind = Literal["agent", "routines", "day_card", "app_live", "app_planner", "app_builder", "titler"]
+Kind = Literal["agent", "routines", "day_card", "app_live", "app_planner", "app_builder", "titler", "page"]
 
 
 @dataclass(frozen=True)
@@ -43,6 +43,7 @@ KINDS: dict[str, RoleKind] = {
     "app_planner": RoleKind("app_planner", setting="app_planner_model"),
     "app_builder": RoleKind("app_builder", setting="app_maker_model"),
     "titler": RoleKind("titler", setting="title_model"),
+    "page": RoleKind("page", setting="page_model"),
 }
 
 

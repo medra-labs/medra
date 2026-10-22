@@ -63,7 +63,8 @@
         "smile",
         "dumbbell",
         "flame",
-        "glass-water"
+        "glass-water",
+        "trending-up"
       ]
     },
     "summary": {
@@ -507,7 +508,6 @@
                 "circle-help",
                 "users",
                 "compass",
-                "arrow-up",
                 "sparkles",
                 "mic",
                 "image",
@@ -523,7 +523,8 @@
                 "smile",
                 "dumbbell",
                 "flame",
-                "glass-water"
+                "glass-water",
+                "trending-up"
               ]
             },
             "photo": {
@@ -767,7 +768,8 @@
                       "smile",
                       "dumbbell",
                       "flame",
-                      "glass-water"
+                      "glass-water",
+                      "trending-up"
                     ]
                   }
                 },
@@ -849,7 +851,8 @@
                 "smile",
                 "dumbbell",
                 "flame",
-                "glass-water"
+                "glass-water",
+                "trending-up"
               ]
             },
             "title": {
@@ -1260,7 +1263,6 @@
                       "circle-help",
                       "users",
                       "compass",
-                      "arrow-up",
                       "sparkles",
                       "mic",
                       "image",
@@ -1276,7 +1278,8 @@
                       "smile",
                       "dumbbell",
                       "flame",
-                      "glass-water"
+                      "glass-water",
+                      "trending-up"
                     ]
                   },
                   "photo": {
@@ -1707,7 +1710,8 @@
                 "smile",
                 "dumbbell",
                 "flame",
-                "glass-water"
+                "glass-water",
+                "trending-up"
               ]
             },
             "back": {
@@ -1785,7 +1789,8 @@
                       "smile",
                       "dumbbell",
                       "flame",
-                      "glass-water"
+                      "glass-water",
+                      "trending-up"
                     ]
                   },
                   "text": {
@@ -1857,7 +1862,8 @@
                       "smile",
                       "dumbbell",
                       "flame",
-                      "glass-water"
+                      "glass-water",
+                      "trending-up"
                     ]
                   },
                   "label": {
@@ -2262,7 +2268,8 @@
                       "smile",
                       "dumbbell",
                       "flame",
-                      "glass-water"
+                      "glass-water",
+                      "trending-up"
                     ]
                   },
                   "time": {

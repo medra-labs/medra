@@ -19,6 +19,23 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object Conversations : NavKey
 
+/**
+ * A page opened by tapping something that carries `@Open` (docs/DECISIONS.md, "Tapping opens a page"): over [conversation],
+ * from its answer [turn] and from the page [parent] when it was tapped inside one. [page] is set when it is opened again by
+ * its id (the line "Abriste" under the answer); otherwise [title], [what] and [context] (JSON text) say what it asks for.
+ */
+@Serializable
+data class GeneratedPage(
+  val conversation: String,
+  val turn: Int,
+  val title: String,
+  val what: String = "",
+  val context: String? = null,
+  val parent: String? = null,
+  val agent: String = "general",
+  val page: String? = null,
+) : NavKey
+
 @Serializable data object Agents : NavKey
 
 /** An agent's routines: what wakes it with nobody talking to it, made and changed here. */
@@ -36,11 +53,14 @@ import kotlinx.serialization.Serializable
 /** One note of what Medra knows, opened at [line] when the chat's "Remembered" card opened it. */
 @Serializable data class MemoryNotePage(val name: String, val line: Int? = null) : NavKey
 
-/** Medra's own settings and about page: the server, the home's look, the scenarios walk-through and the version. */
+/** Ajustes: every setting in one screen, grouped, with a search (docs/DECISIONS.md, "Personalization and one settings screen with everything"). */
 @Serializable data object MedraSettings : NavKey
 
-/** The person's profile: who they are and how they like answers, read by every agent. */
+/** Personalization: the person's profile, how Medra talks to them, read by every agent. */
 @Serializable data object Profile : NavKey
+
+/** Avanzado: every setting of the person's server; [focus] opens one, found from the Ajustes search. */
+@Serializable data class AdvancedSettings(val focus: String? = null) : NavKey
 
 /** Everything that can notify the person, each with a switch: app reminders, routines and agents. */
 @Serializable data object NotificationSources : NavKey

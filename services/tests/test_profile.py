@@ -23,7 +23,16 @@ from medra.server import create_app, load_agents
 from medra.settings import Settings
 from tests.test_maker import StubRenderer
 
-JOSE = {"name": "José", "address": "Jose, de tú", "language": "español", "tone": "warm", "length": "short", "visual": "mixed", "directness": "direct", "more": "Estudio DAW y entreno por las mañanas."}
+JOSE = {
+    "name": "José",
+    "address": "Jose, de tú",
+    "language": "Español",
+    "style": "warm",
+    "length": "short",
+    "visual": "mixed",
+    "about": "Estudio DAW y entreno por las mañanas.",
+    "answers": "Ve al grano y usa ejemplos de código",
+}
 
 
 def config(tmp_path, **kw) -> Settings:
@@ -73,7 +82,7 @@ def test_a_value_the_person_sets_is_kept_on_disk_and_read_back(tmp_path):
 
 @pytest.mark.parametrize(
     ("pref", "value", "status"),
-    [("tone", "angry", 400), ("name", "x" * 61, 400), ("nobody", "x", 404), ("name", 3, 400)],
+    [("style", "angry", 400), ("name", "x" * 61, 400), ("about", "x" * 1501, 400), ("answers", "x" * 1501, 400), ("nobody", "x", 404), ("name", 3, 400)],
 )
 def test_a_value_the_preference_does_not_take_is_refused(tmp_path, pref, value, status):
     with pytest.raises(ProfileError) as error:
@@ -84,19 +93,20 @@ def test_a_value_the_preference_does_not_take_is_refused(tmp_path, pref, value, 
 def test_a_single_line_preference_keeps_one_line_and_the_free_text_keeps_its_lines(tmp_path):
     profile = Profile(config(tmp_path))
     assert profile.set("address", "Jose\n de  tú")["value"] == "Jose de tú"
-    assert profile.set("more", "Uno.\n\nDos.")["value"] == "Uno.\n\nDos."
+    assert profile.set("about", "Uno.\n\nDos.")["value"] == "Uno.\n\nDos."
+    assert profile.set("answers", "Corto.\nCon ejemplos.")["value"] == "Corto.\nCon ejemplos."
 
 
 def test_the_persons_value_wins_over_a_learned_one_which_wins_over_the_default(tmp_path):
-    s = config(tmp_path, profile_preferences=[p.model_copy(update={"default": "calm"}) if p.id == "tone" else p for p in Settings().profile_preferences])
+    s = config(tmp_path, profile_preferences=[p.model_copy(update={"default": "direct"}) if p.id == "style" else p for p in Settings().profile_preferences])
     profile = Profile(s)
-    assert profile.row("tone")["source"] == "default" and profile.row("tone")["value"] == "calm"
-    learned = profile.learn("tone", "playful", 0.6)
+    assert profile.row("style")["source"] == "default" and profile.row("style")["value"] == "direct"
+    learned = profile.learn("style", "playful", 0.6)
     assert (learned["value"], learned["source"], learned["confidence"]) == ("playful", "learned", 0.6)
-    assert profile.set("tone", "formal")["value"] == "formal"
-    profile.learn("tone", "warm", 0.9)  # learned later, still under what the person said
-    assert profile.row("tone")["value"] == "formal" and profile.row("tone")["source"] == "person"
-    assert profile.set("tone", None)["value"] == "warm"  # forgetting theirs lets the learned one count again
+    assert profile.set("style", "professional")["value"] == "professional"
+    profile.learn("style", "warm", 0.9)  # learned later, still under what the person said
+    assert profile.row("style")["value"] == "professional" and profile.row("style")["source"] == "person"
+    assert profile.set("style", None)["value"] == "warm"  # forgetting theirs lets the learned one count again
 
 
 def test_a_proposal_waits_for_the_person_and_applies_only_when_accepted(tmp_path):
@@ -113,7 +123,7 @@ def test_a_proposal_waits_for_the_person_and_applies_only_when_accepted(tmp_path
     with pytest.raises(ProfileError) as error:
         profile.decide(made["id"], accept=False)
     assert error.value.status == 409
-    other = profile.propose("tone", "formal", 0.4, "x")
+    other = profile.propose("style", "professional", 0.4, "x")
     assert profile.decide(other["id"], accept=False)["preference"]["value"] is None
 
 
@@ -123,15 +133,39 @@ def test_a_broken_file_is_read_as_an_empty_profile(tmp_path):
     assert Profile(s).row("name")["source"] == "default" and profile_prompt(s, "agent:general") == ""
 
 
+def test_an_older_profile_moves_into_the_new_preferences_once(tmp_path):
+    s = config(tmp_path)
+    old = {
+        "preferences": {
+            "name": {"person": {"value": "José", "changed": "2026-10-20T10:00:00+02:00"}},
+            "tone": {"person": {"value": "formal", "changed": "2026-10-20T10:00:00+02:00"}, "learned": {"value": "calm", "confidence": 0.5}},
+            "directness": {"person": {"value": "direct"}, "learned": {"value": "gentle", "confidence": 0.4}},
+            "more": {"person": {"value": "Entreno por las mañanas.", "changed": "2026-10-20T10:00:00+02:00"}},
+        },
+        "proposals": [],
+    }
+    s.profile_file.write_text(json.dumps(old))
+    profile = Profile(s)
+    style = profile.row("style")
+    assert (style["value"], style["source"]) == ("professional", "person")  # tone first; calm said nothing, so the learned layer took directness
+    stored = json.loads(s.profile_file.read_text())["preferences"]
+    assert stored["style"]["learned"]["value"] == "explanatory" and stored["style"]["person"]["via"] == "moved:tone"
+    assert profile.row("about")["value"] == "Entreno por las mañanas."
+    assert {"tone", "directness", "more"}.isdisjoint(stored) and stored["name"]["person"]["value"] == "José"
+    assert "Keep a professional, polished tone." in profile_prompt(s, "agent:general")
+
+
 # --- what the agents read ---------------------------------------------------------------------------------------
 
 
 def test_the_prompt_is_a_few_sentences_of_guidance_not_a_list_of_rules(tmp_path):
     told = profile_prompt(seeded(tmp_path), "agent:general")
     assert "Their name is José." in told and "They like to be addressed as Jose, de tú." in told
-    assert "They speak español" in told
-    assert "They like their answers warm and close, short, with a picture or a figure where it helps and straight to the point." in told
-    assert "They also told you: Estudio DAW y entreno por las mañanas." in told
+    assert "They speak Español" in told
+    assert "Talk to them warmly and closely, as someone who knows them would." in told
+    assert "They like their answers short and with a picture or a figure where it helps." in told
+    assert "What they want you to know about them: Estudio DAW y entreno por las mañanas." in told
+    assert "How they want you to answer: Ve al grano y usa ejemplos de código." in told
     assert "not as rules" in told
     assert "\n-" not in told and "\n" not in told.strip() and len(told) < 700
 
@@ -144,8 +178,8 @@ def test_only_what_the_person_said_is_told(tmp_path):
 
 def test_the_words_and_which_role_takes_what_are_settings(tmp_path):
     s = seeded(tmp_path, profile_roles={"titler": ["language"], "agent:study": ["name"]})
-    assert "José" not in profile_prompt(s, "titler") and "español" in profile_prompt(s, "titler")
-    assert "José" in profile_prompt(s, "agent:study") and "español" not in profile_prompt(s, "agent:study")
+    assert "José" not in profile_prompt(s, "titler") and "Español" in profile_prompt(s, "titler")
+    assert "José" in profile_prompt(s, "agent:study") and "Español" not in profile_prompt(s, "agent:study")
     s.prompts.profile = "Sobre la persona: {about}"
     assert profile_prompt(s, "agent:general").startswith("Sobre la persona: Their name is José.")
 
@@ -158,12 +192,14 @@ def test_the_endpoints_read_the_profile_and_answer_a_change_with_what_was_stored
     with TestClient(create_app(s)) as client:
         read = client.get("/profile").json()
         assert [r["id"] for r in read["preferences"]][:3] == ["name", "address", "language"] and read["prompt"] == "" and read["proposals"] == []
-        tone = next(r for r in read["preferences"] if r["id"] == "tone")
-        assert tone["choices"] == ["warm", "calm", "playful", "formal"] and tone["max_chars"] is None
+        style = next(r for r in read["preferences"] if r["id"] == "style")
+        assert style["choices"] == ["warm", "professional", "direct", "explanatory", "playful"] and style["max_chars"] is None
+        about = next(r for r in read["preferences"] if r["id"] == "about")
+        assert about["max_chars"] == 1500 and about["multiline"]
         changed = client.post("/profile/preferences/name", json={"value": " José "}).json()
         assert changed["preference"]["value"] == "José" and changed["preference"]["source"] == "person"
         assert "Their name is José." in changed["prompt"]
-        assert client.post("/profile/preferences/tone", json={"value": "angry"}).status_code == 400
+        assert client.post("/profile/preferences/style", json={"value": "angry"}).status_code == 400
         assert client.post("/profile/preferences/nobody", json={"value": "x"}).status_code == 404
         assert client.post("/profile/preferences/name", json={"value": None}).json()["preference"]["value"] is None
         proposal = Profile(s).propose("visual", "visual", 0.5, "You open pictures often.")
@@ -257,6 +293,19 @@ def builder(s: Settings, model: Recorder) -> None:
     asyncio.run(run_job(s, AppBook(s, today=date(2026, 10, 20)), lambda _, name: model, library_reader(s), set(), "una app para el agua", "es", renderer=StubRenderer()))
 
 
+def page(s: Settings, model: Recorder) -> None:
+    """A page opened by tapping something in an answer (medra/pages.py): the answer, then the page."""
+    with TestClient(create_app(s, provider_of=lambda _, name: model, check=lambda text: [])) as client:
+        conversation = client.post("/runs", json={"message": "qué ver en Lisboa"}).json()["conversation"]
+        end = time.monotonic() + 5
+        while time.monotonic() < end and client.get(f"/conversations/{conversation}").json()["running"]:
+            time.sleep(0.02)
+        model.systems.clear()  # only the page's own prompt counts here
+        with client.stream("POST", f"/conversations/{conversation}/pages", json={"turn": 0, "title": "Alfama", "what": "Una ruta"}) as response:
+            assert response.status_code == 200
+            list(response.iter_lines())
+
+
 # Every kind of role in roles.py, with the real path its prompt is made on. A new kind fails the first test until it is here.
 PATHS = {
     "agent": [("agent:general", chat_as("general")), ("agent:planner", chat_as("planner")), ("agent:general", in_app)],
@@ -266,6 +315,7 @@ PATHS = {
     "app_planner": [("app_planner", planner)],
     "app_builder": [("app_builder", builder)],
     "titler": [("titler", titler)],
+    "page": [("page", page)],
 }
 
 
