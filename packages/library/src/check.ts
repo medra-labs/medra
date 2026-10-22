@@ -8,12 +8,35 @@ import { medraLibrary } from "./library.ts";
 // (services/src/medra/apps/sandbox.py). tree is the screen as the reader resolved it (elements with their props) and state
 // the $variables with their first values, so the backend can draw an approximation of it (services/src/medra/maker/render.py).
 // unbarred names the comparison rows whose values all start with a number but are drawn as words, which the visual eval flags.
+// opens lists the pages the screen can open (@Open, with the literal values of its arguments), and openable counts the things
+// it shows that could have one (a row, a photo or a carousel card with a picture of a thing), so the visual eval can flag a
+// screen full of things to open that opens none, and the backend can prefetch the first pages.
 const parser = createParser(medraLibrary().toJSONSchema());
 let text = "";
 for await (const chunk of process.stdin) text += chunk;
 const parsed = parser.parse(text);
 const sandboxes: { html: unknown; tools: unknown }[] = [];
 const unbarred: string[] = [];
+const opens: { title: unknown; what: unknown; context?: unknown }[] = [];
+let openable = 0;
+// The value of a literal argument as the reader keeps it (`{k: "Str", v}`), or null for one known only at runtime.
+type Ast = { k?: string; v?: unknown; entries?: [string, Ast][]; els?: Ast[]; name?: string; args?: Ast[]; mappedProps?: Record<string, Ast> };
+const literal = (a: Ast | undefined): unknown => {
+  if (!a || typeof a !== "object") return null;
+  if (a.k === "Str" || a.k === "Num" || a.k === "Bool") return a.v;
+  if (a.k === "Obj") return Object.fromEntries((a.entries ?? []).map(([k, v]) => [k, literal(v)]));
+  if (a.k === "Arr") return (a.els ?? []).map(literal);
+  return null;
+};
+const pictured = (x: Record<string, unknown> | undefined) => !!x && (typeof x.find === "string" || typeof x.image === "string");
+const action = (a: unknown): void => {
+  const node = a as Ast;
+  if (!node || typeof node !== "object") return;
+  if (node.k === "Comp" && node.name === "Open") {
+    const m = node.mappedProps ?? {};
+    opens.push({ title: literal(m.title ?? node.args?.[0]), what: literal(m.what ?? node.args?.[1]), context: literal(m.context ?? node.args?.[2]) ?? undefined });
+  } else if (node.k === "Comp" && node.name === "Action") (node.args ?? []).forEach((x) => (x as Ast).k === "Arr" ? ((x as Ast).els ?? []).forEach(action) : action(x));
+};
 const STARTS_WITH_NUMBER = /^[~≈<>±€$£\s]*[-−+]?\d/;
 type Row = { label?: unknown; values?: unknown; best?: number; better?: "more" | "less" };
 const walk = (node: unknown): void => {
@@ -21,6 +44,16 @@ const walk = (node: unknown): void => {
   if (!node || typeof node !== "object") return;
   const n = node as { type?: string; typeName?: string; props?: Record<string, unknown> };
   if (n.type === "element" && n.typeName === "Sandbox") sandboxes.push({ html: n.props?.html ?? "", tools: n.props?.tools ?? [] });
+  if (n.type === "element") {
+    const p = n.props ?? {};
+    action(p.action);
+    if ((n.typeName === "Row" && pictured(p)) || n.typeName === "Photo") openable++;
+    if (n.typeName === "Carousel" && Array.isArray(p.items) && p.variant !== "steps")
+      for (const item of p.items as Record<string, unknown>[]) {
+        if (pictured(item)) openable++;
+        action(item?.action);
+      }
+  }
   if (n.type === "element" && n.typeName === "Compare" && Array.isArray(n.props?.rows))
     for (const r of n.props.rows as Row[]) {
       const values = Array.isArray(r?.values) ? r.values.map(String) : [];
@@ -36,6 +69,8 @@ console.log(
     unresolved: meta.unresolved,
     sandboxes,
     unbarred,
+    opens,
+    openable,
     tree: parsed.root ?? null,
     state: parsed.stateDeclarations ?? {},
   }),

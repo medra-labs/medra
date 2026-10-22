@@ -1,6 +1,7 @@
 """How visual the answers are. Asks the running backend a spread of requests and measures what comes back: is there a
 screen, which pieces it uses, whether something that can be seen comes with a picture (find, image or a photo), whether a
-comparison draws its rows of figures as bars, and how many words stand outside the screen. The reader of the library checks
+comparison draws its rows of figures as bars, whether things that could open a page of their own (a place, a film, a
+product with its picture) carry @Open, and how many words stand outside the screen. The reader of the library checks
 that every screen is valid and names the comparison rows that start with numbers but stay words. Tables and comparisons are
 pieces like any other: they are counted, not flagged. It prints a table and a summary; a flag marks something to read and
 weigh against docs/DESIGN.md, not a broken rule. Compare runs before and after a prompt change.
@@ -114,6 +115,8 @@ def measure(text: str) -> dict:
         "words_outside": len(outside.split()),
         "valid": not verdict.get("errors") and not verdict.get("unresolved"),
         "unbarred": verdict.get("unbarred") or [],
+        "opens": len(verdict.get("opens") or []),
+        "openable": verdict.get("openable") or 0,
         "errors": (verdict.get("errors") or [])[:2] + (verdict.get("unresolved") or [])[:2],
     }
 
@@ -132,6 +135,8 @@ def judge(expects: str, m: dict) -> list[str]:
         flags.append("no picture")
     if m.get("unbarred"):
         flags.append("compare rows of figures without bars: " + ", ".join(m["unbarred"]))
+    if m.get("openable") and not m.get("opens"):
+        flags.append(f"no @Open: {m['openable']} things to open")
     if wants_screen and m["words_outside"] > WORDS_OUTSIDE:
         flags.append(f"{m['words_outside']} words outside the screen")
     return flags
@@ -167,7 +172,7 @@ async def main() -> None:
     for r in results:
         pieces = ", ".join(f"{k}x{v}" for k, v in r.get("pieces", {}).items()) or "-"
         mark = "ok " if not r["flags"] else "!! "
-        print(f"{mark}{r['name']:<16} pics={r.get('pictures', 0)} words={r.get('words_outside', 0):<4} {pieces}")
+        print(f"{mark}{r['name']:<16} pics={r.get('pictures', 0)} opens={r.get('opens', 0)}/{r.get('openable', 0)} words={r.get('words_outside', 0):<4} {pieces}")
         if r["flags"]:
             print(f"     {'; '.join(r['flags'])}")
     screens = [r for r in results if r["expects"] in ("screen", "picture")]
