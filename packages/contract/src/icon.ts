@@ -21,6 +21,6 @@ export type LeadIcon = z.infer<typeof LeadIcon>;
 
 // What a client draws for an icon a row or a card leads with: the icon, or nothing when it is one a lead cannot take (an
 // older screen written before the rule). Nothing is guessed: an up arrow may mean "send", "up" or "rising".
-export function leadIcon(name: string | undefined): string | undefined {
+export function leadIcon<T extends string>(name: T | undefined): T | undefined {
   return name && !(NOT_LEADING as readonly string[]).includes(name) ? name : undefined;
 }

@@ -262,7 +262,7 @@ private fun TextCard(key: String, item: CarouselItem, width: Dp?, step: Int? = n
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
       Box(Modifier.weight(1f)) {
         if (step != null) StepNumber(step, size = 36.dp)
-        else lucide(item.icon)?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
+        else lucide(leadIcon(item.icon))?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
       }
       PickMark(tap, on, Modifier, overPhoto = false)
     }
@@ -295,7 +295,7 @@ private fun LeadCards(base: String, items: List<CarouselItem>, chosen: Int, phot
             if (chosen == i) lucide("check")?.let { Icon(it, null, Modifier.align(Alignment.Center).size(22.dp).background(colors.primary, CircleShape).padding(5.dp), tint = colors.onPrimary) }
           }
           else Box(Modifier.size(small).background(colors.surfaceContainer, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-            lucide(item.icon)?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
+            lucide(leadIcon(item.icon))?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
           }
           Column(Modifier.weight(1f)) {
             Text(item.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
