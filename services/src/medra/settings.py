@@ -855,6 +855,15 @@ class Settings(Strict):
     max_history_chars: int = Field(default=400_000, ge=0, description="The most text all earlier messages of a request may hold together.")
     max_concurrent_turns: int = Field(default=8, ge=0, description="How many turns may run at once. 0 means no limit. Over it, a request is refused with 429.")
     provider_timeout_seconds: float = Field(default=60.0, gt=0, description="How long a call to a model provider may wait for a reply before it fails.")
+    settings_overrides_file: Path = Field(
+        default=ROOT / "data" / "settings.json",
+        description="The settings the person changed from the phone's Advanced section, applied over medra.toml when the server starts and at once when changed (medra/overrides.py).",
+    )
+    settings_server_only: list[str] = Field(
+        default_factory=lambda: ["core_agent", "proactive_agent", "app_live_agent", "memory_default_group", "app_migrate_notes", "app_migrated_notes", "app_keep_deleted_data", "prompts.", "notify_sources."],
+        description="Settings the phone shows but does not change, besides the ones the rules already keep on the server (secrets, security, network, paths, lists and long texts). A name ending in a dot is a whole group (`prompts.`).",
+    )
+    settings_short_text_chars: int = Field(default=80, ge=1, description="The longest text setting the phone may change; a longer one, such as a prompt, is changed on the server.")
     model_choices_file: Path = Field(default=ROOT / "data" / "models.json", description="The model the person chose for each role on the phone's Models screen. A choice wins over the role's setting and the agent's manifest.")
     profile_file: Path = Field(default=ROOT / "data" / "profile.json", description="The person's profile: each preference with its value, where it came from, how sure, and when it changed, and what is proposed to them (medra/profile.py).")
     profile_preferences: list[ProfilePreference] = Field(default_factory=default_profile_preferences, description="The preferences the profile has, in the order the phone shows them and the prompt says them.")

@@ -41,6 +41,7 @@ from medra.pair import devices_of
 from medra.release import ReleaseMissing, Releases, notes_image
 from medra.providers.base import Message, ModelProvider
 from medra.providers.openai_compatible import provider_for
+from medra.overrides import OverrideError, Overrides
 from medra.profile import Profile, ProfileError, profile_prompt
 from medra.roles import ModelRoles
 from medra.settings import Settings, auth_token, load_settings, provider_secrets
@@ -157,6 +158,11 @@ class TermsRequest(BaseModel):
     autonomy: str | None = None
 
 
+class SettingChange(BaseModel):
+    # null gives the setting back to the server's own value (medra.toml, or its default).
+    value: Any = None
+
+
 class PreferenceChange(BaseModel):
     # null or empty forgets the person's value: what was learned, or the default, counts again.
     value: str | None = None
@@ -180,6 +186,10 @@ def create_app(
     forecast: Forecast | None = None,
 ) -> FastAPI:
     settings = settings or load_settings()
+    # What the person changed from the phone's Advanced section goes over medra.toml before anything reads the settings.
+    overrides = Overrides(settings)
+    for name in overrides.apply_stored():
+        log.info("setting changed from the phone: %s", name)
     check = check if check is not None else library_check(settings)
     apps = AppBook(settings)
     if settings.apps_enabled and settings.app_migrate_notes:
@@ -411,6 +421,21 @@ def create_app(
             raise HTTPException(404, "no such role") from None
         except ValueError:
             raise HTTPException(400, "no such model") from None
+
+    @app.get("/settings", dependencies=[Depends(authorize)])
+    async def get_settings() -> dict[str, object]:
+        """Every server setting with its description, kind and value, and whether the phone may change it (`editable`) or
+        why not (`reason`). A secret is listed without its value, and secrets inside a value are masked."""
+        return {"settings": overrides.rows()}
+
+    @app.post("/settings/{name}", dependencies=[Depends(authorize)])
+    async def change_setting(name: str, request: SettingChange) -> dict[str, object]:
+        """The person's value for one setting the phone may change, or null to give it back to the server's own. Applied at
+        once and kept over medra.toml; answers with the setting as read back from the file and the live settings."""
+        try:
+            return {"setting": overrides.set(name, request.value)}
+        except OverrideError as error:
+            raise HTTPException(error.status, str(error)) from None
 
     profile = Profile(settings)
 
