@@ -627,8 +627,7 @@ read through an `AppBook` of its own, so nothing it tries reaches the person's d
 | `app_try` | `app_data` calls on the copy (add, undo, params, reminder), then runs each part with the given taps and replays what it sent through the bridge |
 | `app_deliver` | Saves into the person's apps through `create`, `update`, `set_screen` and `set_widget`; refused unless the current version passed `app_check`, was looked at, and the look found nothing that stops it |
 
-What stops delivery from a look (`maker/tools.py`, `blocking`): a part that paints the same colours in light and dark (it
-ignores the theme), text in a part below 4.5:1 contrast (3:1 from 20 px) once its own alpha and its ancestors' opacity are
+What stops delivery from a look by default (`maker/tools.py`, `measured`; each check has its setting, below): text in a part below 4.5:1 contrast (3:1 from 20 px) once its own alpha and its ancestors' opacity are
 counted, a script error in a part, a page that scrolls sideways at 360 dp, and, with `app_maker_text_cut = "block"` (the
 default), text in a part that is cut or drawn over other text. Cut means the glyphs of a text reach past the part's own
 height (the phone gives a box part exactly the height it asks for and does not scroll it) or past a box with `overflow:
@@ -673,6 +672,77 @@ what works before they run out, and a build that delivers nothing tells the call
 | `app_maker_render_wait_ms`, `app_maker_render_timeout_seconds` | `1500`, `30` |
 | `app_maker_render_network` | `false` |
 | `models.<name>.vision` | `false` |
+| `app_maker_themes` | `light`, `dark` (the first is the one `app_try` runs in) |
+| `app_maker_measure.*` | the checks' thresholds, below |
+| `app_maker_limits.*` | the size of the planner's and the builder's tool arguments, and how much their answers list |
+
+### Changing the builder
+
+Everything the planner and the builder use is a setting or a file on the server. Nothing needs a code change.
+
+| What | Where it lives | From the phone |
+| --- | --- | --- |
+| Their models | `app_planner_model`, `app_maker_model`; the Models screen (roles `app_planner`, `app_builder`) | Yes, on Models |
+| Their instructions | `agents/sub/app-planner.json` and `agents/sub/app-maker.json` (`instructions`), or other files named by `app_planner_agent` and `app_maker_agent` | Shown, changed on the server |
+| The guide | The `app-maker` skill in `skills/app-maker/` (`SKILL.md`, `references/sectors.md`, `layouts.md`, `widgets.md`, `bridge.md`). A skill of the same name in `adapting.skills_dir` (`data/skills/app-maker/`) replaces `SKILL.md` and keeps the shipped references it does not replace, so the guide can change without touching the repository. `app_maker_skill`, `app_maker_sector_guide` and `app_maker_layout_guide` name what is loaded | Changed on the server |
+| What the job, the plan and the doubts say to the model | `prompts.app_maker_*`, `prompts.app_planner_*`, `prompts.app_builder_*`, `prompts.plan_*`, `prompts.ask_*` | Shown, changed on the server |
+| What their tools answer and the faults the checks name | `prompts.app_maker_texts`, by key (the defaults are in `maker/words.py`) | Shown, changed on the server |
+| The tools' descriptions | `prompts.app_maker_tools`, by tool name and `tool.argument`; `app_look`'s takes `{themes}` and `{width}` | Shown, changed on the server |
+| The status line of each step | `app_maker_titles`, by tool name and language | Shown, changed on the server |
+| Templates | One JSON file each in `app_templates_dir` (`services/apps/`), with their parts in `services/apps/parts/` | Changed on the server |
+| Kinds of app | `app_kinds` | Shown, changed on the server |
+| Questions and the plan | `app_plan`, `app_plan_max_questions`, `ask_*` | Yes |
+| Which checks stop delivery | One setting per check, each `block`, `warn` or `off` (below) | Yes |
+| Thresholds | `app_maker_measure.*`, `app_generic_threshold` | Yes |
+| Limits | `app_maker_max_steps`, `app_maker_timeout_seconds`, `app_planner_max_steps`, `app_builder_max_doubts`, `app_plan_max_chars`, `app_maker_limits.*` | Yes |
+| Renders | `app_maker_look`, `app_maker_width_dp`, `app_maker_height_dp`, `app_maker_scale`, `app_maker_render_*` | Yes, but for the browser and its flags |
+| Colours an app may take | `app_colors`, `app_color_default` | The default only |
+| The parts' look (colours, sizes, the motion curve and timing) | `packages/contract/sandbox/medra.css`. The phone builds it into the app, so a change reaches the phone with the next build; the builder's renders read it at once, including the grounds the contrast is measured on | No |
+| Pictures | `app_pictures_check`, `app_picture_placeholders`, `app_picture_max_bytes`, `image_find_*` | The switches and numbers |
+
+A text in `prompts.app_maker_texts`, `prompts.app_maker_tools` or `app_maker_titles` can be changed alone in
+`medra.toml`; the others keep their defaults:
+
+```toml
+[prompts.app_maker_texts]
+look_fine = "Nothing to fix was measured. Judge the pictures against the guide before you deliver."
+
+[app_maker_titles.app_look]
+en = "Looking at it"
+es = "Mirándola"
+```
+
+A text with `{name}` gets that value filled in; write `{{` and `}}` for a brace. The phone's Ajustes → Avanzado lists
+all of these with their values. It does not change prompts, lists, maps, paths or long texts: those are the rules in
+`medra/overrides.py` (`access`), because a prompt is long text that is easy to break on a phone keyboard and a map holds
+many values at once.
+
+The checks, each through `maker/checks.py` (`split`), with a test over every check and rule:
+
+| Check | Setting | Default |
+| --- | --- | --- |
+| A part that looks the same in light and dark | `app_maker_theme_ignored` | `warn` |
+| Text cut by a part's height or a box, or drawn over other text | `app_maker_text_cut` | `block` |
+| Text too faint to read | `app_maker_contrast_check` | `block` |
+| A part's script error | `app_maker_script_check` | `block` |
+| A screen that scrolls sideways | `app_maker_sideways_check` | `block` |
+| An image slot with no picture | `app_pictures_check` | `block` |
+| A screen too close to the generic skeleton or another app | `app_generic_check` | `block` |
+| A widget with no key figure, or texts too long for its smallest size (estimate) | `app_maker_widget_fit_check` | `block` |
+
+`warn` points a fault out without stopping delivery, and `off` leaves it out of what the builder is told. The walls on a
+part, the library's reader and the declared tools always stop delivery: they keep the person safe, or the app would not
+show.
+
+| `app_maker_measure.` | Default |
+| --- | --- |
+| `contrast_min`, `contrast_large_min`, `large_text_px` | `4.5`, `3.0`, `20` |
+| `overlap_share`, `overlap_boxes` | `0.25`, `300` |
+| `items_listed`, `palette_samples` | `8`, `16` |
+| `part_height_dp` | `240` (the phone's `SandboxLook.boxHeightDp`) |
+| `tap_start_ms`, `tap_gap_ms` | `300`, `250` |
+| `max_screens` | `4` |
+| `widget_char_share`, `widget_figure_px`, `widget_line_px`, `widget_padding_dp` | `0.56`, `20`, `12`, `32` |
 
 ## Live apps
 
