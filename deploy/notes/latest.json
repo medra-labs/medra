@@ -1,26 +1,21 @@
 {
-  "title": "Conecta casi cualquier servicio",
+  "title": "Conexiones más fáciles",
   "items": [
     {
-      "icon": "plug",
-      "text": "Conexiones tiene un catálogo con buscador: los servicios de siempre con su guía y miles más del registro oficial de MCP, o cualquiera por su dirección."
+      "icon": "search",
+      "text": "El catálogo pone primero los conocidos y junta los duplicados: buscar «git» da GitHub arriba."
     },
     {
       "icon": "key-round",
-      "text": "Medra ve qué necesita cada uno y te pide solo eso: nada, iniciar sesión, una clave o tu propio cliente. Lo que pegas queda cifrado en tu servidor."
+      "text": "Home Assistant y GitHub empiezan con un token, con guía y enlace directo para crearlo. Si se rechaza, se marca y lo cambias ahí mismo."
     },
     {
-      "icon": "book-open",
-      "text": "Guías paso a paso dentro de la app, con la dirección para copiar y enlaces que se abren directos."
-    },
-    {
-      "icon": "languages",
-      "text": "El idioma se elige con un buscador: «alemán» o «German» encuentran Deutsch. Y los textos grises se leen mejor."
+      "icon": "cpu",
+      "text": "En Modelos, cada papel se elige con buscador."
     }
   ],
   "images": [
-    "catalog.jpg",
-    "guide.jpg",
-    "language.jpg"
+    "git-search.jpg",
+    "refused.jpg"
   ]
 }
