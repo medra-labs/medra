@@ -23,7 +23,7 @@ import StreamText from "./StreamText.vue";
 import { icons } from "../icons";
 import { computed, inject, ref } from "vue";
 import { vt } from "../motion";
-import { Check, ChevronDown, Cloud, Info, OctagonAlert, Smartphone, TriangleAlert } from "@lucide/vue";
+import { Check, ChevronDown, ChevronRight, Cloud, Info, OctagonAlert, Smartphone, TriangleAlert } from "@lucide/vue";
 
 defineOptions({ name: "PieceView" });
 // shared is what a stat takes from the stats drawn beside it (contract statGroup): one look and one sparkline scale.
@@ -31,6 +31,9 @@ const props = defineProps<{ piece: Piece; stream?: boolean; shared?: StatShared 
 // What is tapped inside an answer (a day, an hour, a pin, a photo card) is picked in place, as a field would be.
 const chosen = ref<number | null>(null);
 const pickedOf = (selected?: number) => chosen.value ?? selected;
+// The option shown as picked: the one tapped here, or else the one the piece names.
+const optionOn = (p: { selected?: number; options: { selected?: boolean }[] }, i: number) =>
+  chosen.value !== null ? i === chosen.value : p.selected !== undefined ? i === p.selected : !!p.options[i]?.selected;
 function linePoints(values: number[]) {
   const lo = Math.min(...values);
   const hi = Math.max(...values);
@@ -259,6 +262,7 @@ const vFade = {
       <span v-if="piece.text" class="meta">{{ piece.text }}</span>
     </span>
     <span v-if="piece.meta && !(pieceLook(piece).lead === 'figure')" class="meta rmeta">{{ piece.meta }}</span>
+    <ChevronRight v-if="piece.to !== undefined" :size="18" :stroke-width="1.8" class="rgo" aria-hidden="true" />
   </component>
 
   <!-- The demo has none of the person's apps, so a shortcut shows the name it was given, as a row with the apps' glyph. -->
@@ -282,14 +286,15 @@ const vFade = {
   <div v-else-if="piece.type === 'choice'" class="choice">
     <span class="meta">{{ piece.label }}</span>
     <div class="options" role="radiogroup" :aria-label="piece.label">
-      <span
+      <button
         v-for="(option, i) in piece.options"
         :key="option"
         role="radio"
-        :aria-checked="i === piece.selected"
+        :aria-checked="i === pickedOf(piece.selected)"
         class="option"
-        :class="{ on: i === piece.selected }"
-      >{{ option }}</span>
+        :class="{ on: i === pickedOf(piece.selected) }"
+        @click="chosen = i"
+      >{{ option }}</button>
     </div>
   </div>
 
@@ -403,10 +408,9 @@ const vFade = {
       :key="o.label"
       class="tab"
       role="tab"
-      :aria-selected="piece.selected !== undefined ? oi === piece.selected : !!o.selected"
-      :class="{ on: piece.selected !== undefined ? oi === piece.selected : o.selected, tap: tapTo === o.to }"
-      :disabled="o.to === undefined"
-      @click="o.to !== undefined && emit('go', o.to)"
+      :aria-selected="optionOn(piece, oi)"
+      :class="{ on: optionOn(piece, oi), tap: tapTo === o.to }"
+      @click="o.to !== undefined ? emit('go', o.to) : (chosen = oi)"
     >{{ o.label }}</button>
   </div>
 
@@ -419,7 +423,7 @@ const vFade = {
       :class="{ photo: item.photo || item.image, on: chosen !== null ? ci === chosen : piece.selected !== undefined ? ci === piece.selected : item.selected, tap: tapTo === item.to && item.to !== undefined }"
       @click="item.to !== undefined ? tapCard($event, item.to, !!(item.photo || item.image)) : (item.photo || item.image) && (chosen = ci)"
     >
-      <span v-if="item.photo || item.image" class="cphoto" :style="photoStyle(item.photo)"><RemoteImage v-if="item.image" :src="item.image" /><Check v-if="chosen !== null ? ci === chosen : piece.selected !== undefined ? ci === piece.selected : item.selected" :size="14" :stroke-width="2.6" class="ctick" /><span v-if="item.meta && piece.variant && piece.variant !== 'list'" class="cchip">{{ item.meta }}</span><span v-if="piece.variant === 'steps'" class="cnum">{{ ci + 1 }}</span></span>
+      <span v-if="item.photo || item.image" class="cphoto" :style="photoStyle(item.photo)"><RemoteImage v-if="item.image" :src="item.image" /><Check v-if="chosen !== null ? ci === chosen : piece.selected !== undefined ? ci === piece.selected : item.selected" :size="14" :stroke-width="2.6" class="ctick" /><i v-else-if="item.to === undefined" class="cpick" aria-hidden="true" /><span v-if="item.meta && piece.variant && piece.variant !== 'list'" class="cchip">{{ item.meta }}</span><span v-if="piece.variant === 'steps'" class="cnum">{{ ci + 1 }}</span></span>
       <span v-else-if="piece.variant === 'steps'" class="cicon cnumplain">{{ ci + 1 }}</span>
       <component :is="icons[item.icon]" v-else-if="item.icon" :size="18" :stroke-width="1.6" class="cicon" />
       <b>{{ item.title }}</b>
@@ -432,7 +436,7 @@ const vFade = {
 
   <div v-else-if="piece.type === 'checklist'" class="checklist">
     <div v-for="item in piece.items" :key="item.text" class="citemrow" :class="{ done: piece.ticked ? piece.ticked.includes(item.text) : item.done }">
-      <span class="box"><Check v-if="piece.ticked ? piece.ticked.includes(item.text) : item.done" :size="12" :stroke-width="3" /></span>
+      <span class="readmark"><Check v-if="piece.ticked ? piece.ticked.includes(item.text) : item.done" :size="14" :stroke-width="2.4" /><i v-else /></span>
       <span>{{ item.text }}</span>
     </div>
   </div>
@@ -491,9 +495,8 @@ const vFade = {
       v-for="(o, oi) in piece.options"
       :key="o.label"
       class="chip"
-      :class="{ on: piece.selected !== undefined ? oi === piece.selected : o.selected, tap: tapTo === o.to }"
-      :disabled="o.to === undefined"
-      @click="o.to !== undefined && emit('go', o.to)"
+      :class="{ on: optionOn(piece, oi), tap: tapTo === o.to }"
+      @click="o.to !== undefined ? emit('go', o.to) : (chosen = oi)"
     >{{ o.label }}</button>
   </div>
 
@@ -781,6 +784,8 @@ const vFade = {
 
 .checklist { display: flex; flex-direction: column; }
 .citemrow { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 14px; }
+.readmark { width: 18px; height: 18px; flex: none; display: grid; place-items: center; color: var(--muted); }
+.readmark i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
 .box { width: 18px; height: 18px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--muted); display: grid; place-items: center; color: var(--ground); transition: background 0.3s; }
 .citemrow.done .box { background: var(--fill); box-shadow: none; }
 .citemrow.done > span:last-child { color: var(--muted); text-decoration: line-through; }
@@ -915,6 +920,15 @@ const vFade = {
 .chip.on { background: var(--fill); color: var(--fill-ink); }
 .chip.tap { transform: scale(0.95); box-shadow: 0 0 0 4px color-mix(in srgb, var(--fg) 18%, transparent); }
 .chip:disabled { cursor: default; }
+/* A press is a tone, as on the phone (motion/PressTone.kt): no ripple, no bounce. */
+.chip:active { background: color-mix(in srgb, var(--raised) 70%, var(--fg) 14%); }
+.chip.on:active { background: color-mix(in srgb, var(--fill) 88%, var(--ground)); }
+.row.tappable:active { background: color-mix(in srgb, var(--raised) 80%, var(--fg) 8%); box-shadow: -8px 0 0 color-mix(in srgb, var(--raised) 80%, var(--fg) 8%), 8px 0 0 color-mix(in srgb, var(--raised) 80%, var(--fg) 8%); }
+.btn:active:not(:disabled) { filter: brightness(0.92); }
+.option { cursor: pointer; }
+.option:active:not(.on) { color: var(--fg); }
+.rgo { flex: none; color: var(--muted); }
+.cpick { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%; background: color-mix(in srgb, var(--raised) 55%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 .msg { max-width: 82%; font-size: 14px; line-height: 1.4; padding: 8px 12px 6px; border-radius: 18px; display: flex; flex-direction: column; gap: 2px; }
 .msg.other { align-self: flex-start; background: var(--raised); border-bottom-left-radius: 6px; }
 .msg.you { align-self: flex-end; background: var(--fill); color: var(--fill-ink); border-bottom-right-radius: 6px; }
