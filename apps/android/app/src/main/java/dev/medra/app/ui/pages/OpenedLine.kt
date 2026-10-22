@@ -13,7 +13,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
 import dev.medra.app.ui.motion.pressTone
@@ -34,7 +33,7 @@ fun OpenedLine(title: String, modifier: Modifier = Modifier, onOpen: () -> Unit)
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(4.dp),
   ) {
-    Text(stringResource(R.string.page_opened, title), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+    Text(stringResource(R.string.page_opened, title), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, modifier = Modifier.weight(1f, fill = false))
     lucide(LocalBasicLook.current.opensIcon)?.let { Icon(it, null, Modifier.size(14.dp), tint = colors.onSurfaceVariant) }
   }
 }
