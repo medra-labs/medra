@@ -67,6 +67,12 @@ data class GeneratedPage(
 /** What Medra knows about the person: the notes by group; with [agent], only the notes that agent used. */
 @Serializable data class Memory(val agent: String? = null) : NavKey
 
+/** Ajustes → Habilidades: every skill the agents can have. */
+@Serializable data object Skills : NavKey
+
+/** One skill to read and edit, or a new one when [name] is null. */
+@Serializable data class SkillPage(val name: String? = null) : NavKey
+
 /** One note of what Medra knows, opened at [line] when the chat's "Remembered" card opened it. */
 @Serializable data class MemoryNotePage(val name: String, val line: Int? = null) : NavKey
 

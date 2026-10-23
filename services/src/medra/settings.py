@@ -1043,6 +1043,7 @@ def _adapting_words() -> dict[str, dict[str, str]]:
             "undo": "Undo of {what}",
             "restored": "Back to version {version}",
             "archived": "Archived",
+            "by_hand": "Changed by hand",
         },
         "es": {
             "new_agent": "Agente nuevo: {name}",
@@ -1054,6 +1055,7 @@ def _adapting_words() -> dict[str, dict[str, str]]:
             "undo": "Deshecho: {what}",
             "restored": "Vuelta a la versión {version}",
             "archived": "Archivada",
+            "by_hand": "Cambiada a mano",
         },
     }
 
@@ -1468,6 +1470,14 @@ class Settings(Strict):
     hired_agent_apps: Literal["none", "read", "change"] = Field(
         default="none",
         description="A hired agent's level in every app the person did not give it when hiring or set later on its card. Jose (2026-10-20): a hire has only the apps given when hired and asks for the rest. A stored \"all\" from before reads as change.",
+    )
+    agent_other_skills: bool = Field(
+        default=False,
+        description="Whether an agent has every skill the person did not give it or take from it one by one, skills made later included. Off keeps what was there before: an agent has only the skills given to it.",
+    )
+    agent_other_connections: bool = Field(
+        default=False,
+        description="Whether an agent may use every connection the person did not give it or take from it one by one, connections added later included. Off keeps what was there before: an agent has only the connections given to it.",
     )
     hired_agent_given_level: Literal["read", "change"] = Field(
         default="change",

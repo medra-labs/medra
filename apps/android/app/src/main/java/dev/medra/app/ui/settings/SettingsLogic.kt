@@ -11,7 +11,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
 /** The places the Ajustes screen opens, one per row. */
-enum class SettingsPlace { Personalization, Models, Connections, Notifications, Appearance, Agents, Memory, Server, Advanced, WhatsNew, Scenarios }
+enum class SettingsPlace { Personalization, Models, Connections, Notifications, Appearance, Agents, Skills, Memory, Server, Advanced, WhatsNew, Scenarios }
 
 /** The parts of the Ajustes screen, in order: the main card has no heading. */
 enum class SettingsSection { Main, Data, Advanced, About }
@@ -35,6 +35,7 @@ val SETTINGS_ENTRIES: List<SettingsEntry> =
     SettingsEntry(SettingsPlace.Notifications, "bell", R.string.sources_title, R.string.settings_notifications_summary, R.string.settings_notifications_words, SettingsSection.Main),
     SettingsEntry(SettingsPlace.Appearance, "palette", R.string.settings_appearance, R.string.settings_appearance_summary, R.string.settings_appearance_words, SettingsSection.Main),
     SettingsEntry(SettingsPlace.Agents, "users", R.string.agents_and_apps, R.string.settings_agents_summary, R.string.settings_agents_words, SettingsSection.Main),
+    SettingsEntry(SettingsPlace.Skills, "book-open", R.string.skills_title, R.string.settings_skills_summary, R.string.settings_skills_words, SettingsSection.Main),
     SettingsEntry(SettingsPlace.Memory, "notebook-text", R.string.memory_title, R.string.settings_memory_summary, R.string.settings_memory_words, SettingsSection.Data),
     SettingsEntry(SettingsPlace.Server, "server", R.string.pair_link, R.string.settings_server_summary, R.string.settings_server_words, SettingsSection.Data),
     SettingsEntry(SettingsPlace.Advanced, "sliders-horizontal", R.string.settings_advanced_title, R.string.settings_advanced_summary, R.string.settings_advanced_words, SettingsSection.Advanced),

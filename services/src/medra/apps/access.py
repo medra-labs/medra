@@ -61,7 +61,9 @@ class AccessBook:
         file = self._file(agent_id)
         file.parent.mkdir(parents=True, exist_ok=True)
         fresh = file.with_suffix(".tmp")
-        body = {"levels": {k: v.value for k, v in levels.items()}, **({"others": others.value} if others is not None else {})}
+        # What else the file holds (the choice for every other connection) stays as it is.
+        kept = {k: v for k, v in self._kept(agent_id).items() if k not in ("levels", "others", "apps")}
+        body = {**kept, "levels": {k: v.value for k, v in levels.items()}, **({"others": others.value} if others is not None else {})}
         fresh.write_text(json.dumps(body, ensure_ascii=False) + "\n")
         fresh.replace(file)
 
@@ -79,6 +81,45 @@ class AccessBook:
         if read.level(app_id) is not wanted:
             raise AccessError("the level was saved but the agent does not show it")
         return read
+
+    def unset_level(self, agent_id: str, app_id: str) -> AppAccess:
+        """Takes the person's level in one app away, so the app follows [others] again, and gives back the levels as read."""
+        kept = self._kept(agent_id)
+        levels = {k: v for k, v in self.of(agent_id).levels.items() if k != app_id}
+        self._write(agent_id, levels, AppLevel(kept["others"]) if kept.get("others") in {a.value for a in AppLevel} else None)
+        read = self.of(agent_id)
+        if app_id in read.levels:
+            raise AccessError("the level was taken away but the agent still shows it")
+        return read
+
+    def set_others(self, agent_id: str, level: str | AppLevel) -> AppAccess:
+        """Keeps the agent's level in every app the person did not set one by one, apps made later included."""
+        try:
+            wanted = AppLevel(level)
+        except ValueError as error:
+            raise AccessError("a level is none, read or change") from error
+        self._write(agent_id, self.of(agent_id).levels, wanted)
+        read = self.of(agent_id)
+        if read.others is not wanted:
+            raise AccessError("the level was saved but the agent does not show it")
+        return read
+
+    def other_connections(self, agent_id: str) -> bool:
+        """Whether the agent has every connection the person did not give it or take from it one by one: the person's
+        choice, or `agent_other_connections`."""
+        kept = self._kept(agent_id).get("connections_others")
+        return kept if isinstance(kept, bool) else self.settings.agent_other_connections
+
+    def set_other_connections(self, agent_id: str, on: bool) -> bool:
+        kept = self._kept(agent_id)
+        file = self._file(agent_id)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        fresh = file.with_suffix(".tmp")
+        fresh.write_text(json.dumps({**kept, "connections_others": on}, ensure_ascii=False) + "\n")
+        fresh.replace(file)
+        if self.other_connections(agent_id) is not on:
+            raise AccessError("the choice was saved but the agent does not show it")
+        return on
 
     def set_all(self, agent_id: str, levels: dict[str, AppLevel], others: AppLevel | None = None) -> AppAccess:
         """Sets every level at once (a hire's apps), others following the default when None."""
