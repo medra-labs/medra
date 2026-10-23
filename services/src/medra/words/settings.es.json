@@ -2431,6 +2431,10 @@
   "title": "Iconos por significado",
   "description": ""
  },
+ "prompts.thinking_status": {
+  "title": "Línea mientras piensa",
+  "description": "La línea discreta que ve la persona mientras un modelo que piensa antes de escribir está pensando, por código de idioma."
+ },
  "app_weather_icon_fallback": {
   "title": "Icono de reserva del tiempo",
   "description": "El significado (app_icon_meanings.icons) cuyo icono muestra la cabecera del tiempo cuando las piezas no pueden dibujar el icono del propio cielo. La fila de un día no muestra icono entonces."
@@ -2470,5 +2474,9 @@
  "app_old_notes_delete": {
   "title": "Borrar las notas viejas de las apps",
   "description": "Si el servidor borra, una sola vez, las notas viejas donde las apps guardaban sus datos antes de tener su propio almacén («App - Agua»), cuando el almacén de la app tiene cada entrada de la nota o la app ya no está. Se guarda una copia de cada una en `apps_dir/migrated/<id>` y se apunta lo borrado."
+ },
+ "stream_steps": {
+  "title": "Decir los pasos antes de responder",
+  "description": "Si un turno dice los pasos que da antes de sus primeras palabras: un evento `step` por cada llamada con lo que hace («Buscar «vuelos» en tus notas»), la línea de la herramienta en cuanto el modelo empieza a escribir la llamada, y una línea mientras el modelo piensa."
  }
 }

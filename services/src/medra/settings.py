@@ -673,6 +673,10 @@ class PromptTexts(Strict):
         "Tell the person plainly in a sentence or two what failed, in everyday words and without the names of tools, and offer to try again. "
         "Do not call make_app or change_app again unless they say yes, and do not say the app exists."
     )
+    thinking_status: dict[str, str] = Field(
+        default_factory=lambda: {"en": "Thinking", "es": "Pensando"},
+        description="The quiet line the person sees while a model that thinks before it writes is thinking, by language code.",
+    )
     retry_status: dict[str, str] = Field(
         default_factory=lambda: {"en": "The model did not answer, trying again", "es": "El modelo no respondió, lo intento otra vez"},
         description="The quiet line the person sees when a call to the model failed in passing and is made again, by language code.",
@@ -1690,6 +1694,7 @@ class Settings(Strict):
         "The app builder has its own (app_maker_steps_warning).",
     )
     max_tool_rounds: int = Field(default=4, ge=0, description="How many times in one turn the model may ask for tools before it has to answer.")
+    stream_steps: bool = Field(default=True, description="Whether a turn says the steps it takes before its first words: a `step` event for each call with what it does (\"Buscar «vuelos» en tus notas\"), the tool's line as soon as the model starts writing the call, and a line while the model thinks.")
     library_prompt: Path = ROOT / "packages/library/generated/prompt.txt"
     skills_dir: Path = Field(default=ROOT / "services" / "skills", description="The skills agents can load, one folder each with a SKILL.md (see harness/skills.py).")
     check_enabled: bool = Field(default=True, description="Read every screen the model writes with the library's reader and ask the model to correct the faults (up to repair_attempts times). Needs Node.")

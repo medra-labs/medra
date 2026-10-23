@@ -42,7 +42,9 @@ class Event:
     # app was made or changed in this turn, as soon as it was (see services/README.md); `card` is another thing a tool did
     # (a note written, a reminder set, a search), from harness/cards.py. `answered` follows an `ask` with
     # `{id, allow}` once the person answered it, or the wait ran out (a no).
-    type: Literal["delta", "retry", "status", "ask", "answered", "offer", "app", "card", "done"]
+    # `step` is one call the turn makes before its answer, as JSON `{id, tool, title, line}`: the tool's line and what this
+    # call does in the person's words ("Buscar «vuelos» en tus notas"), for the phone to list the steps under the status.
+    type: Literal["delta", "retry", "status", "step", "ask", "answered", "offer", "app", "card", "done"]
     text: str = ""
     # Why a `done` came: "steps" when the turn used all its tool rounds and had to answer without tools. Not sent to a client.
     cause: str = ""
@@ -115,6 +117,24 @@ def offer_always(entry: ToolEntry, agent: AgentManifest, arguments: str, languag
     except Exception:
         log.exception("offering to keep a yes for %s failed", entry.tool.name)
         return None
+
+
+def step_line(entry: ToolEntry, arguments: str, settings: Settings, language: str | None) -> str:
+    """What one call does, as one line in the person's words with its first letter up ("Buscar «vuelos» en tus
+    notas"), from the same words as its question (`tool_questions`). The tool's own line when it has no words."""
+    try:
+        values = json.loads(arguments)
+        said = entry.describe(values, language) if entry.describe and isinstance(values, dict) else None
+    except Exception:
+        said = None
+    words = settings.tool_questions.get(said.what) if said is not None else None
+    if said is None or not words:
+        return entry.title_in(language)
+    try:
+        line = (in_lang(words, said.language or language) or "").format(**{k: plain(v) for k, v in said.fields.items()})
+    except (KeyError, IndexError):
+        return entry.title_in(language)
+    return line[:1].upper() + line[1:] if line else entry.title_in(language)
 
 
 def offer_never(entry: ToolEntry, agent: AgentManifest, arguments: str, language: str | None) -> str | None:
@@ -300,10 +320,13 @@ async def run_turn(
                 elif isinstance(item, ToolCall):
                     calls.append(item)
                 elif isinstance(item, Reasoning):
+                    if settings.stream_steps and not thought and not text:
+                        # A model that thinks before it writes says so, instead of a line that has not moved for seconds.
+                        yield Event("status", in_language(settings.prompts.thinking_status, language))
                     thought += item.text
                 elif isinstance(item, Preparing):
                     coming = available.get(item.name)
-                    if early_status and coming is not None and not (approvals and decide_entry(agent, coming, "{}") is Permission.ASK):
+                    if (early_status or settings.stream_steps) and coming is not None and not (approvals and decide_entry(agent, coming, "{}") is Permission.ASK):
                         said_early.append(item.name)
                         yield Event("status", coming.title_in(language))
                 else:
@@ -399,6 +422,8 @@ async def run_turn(
                         tell_refused(entry, call.arguments)
                         messages.append({"role": "tool", "tool_call_id": call.id, "content": settings.prompts.tool_refused.format(name=call.name)})
                         continue
+                if entry is not None and settings.stream_steps:
+                    yield Event("step", json.dumps({"id": call.id, "tool": call.name, "title": entry.title_in(language), "line": step_line(entry, call.arguments, settings, language)}, ensure_ascii=False))
                 if entry is not None and call.name in said_early and label == entry.title_in(language):
                     said_early.remove(call.name)  # the line already says it, from when the model began to write the call
                 else:

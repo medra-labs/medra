@@ -109,6 +109,13 @@ which `define` takes by language (`{"en": "Looking at your notes", "es": "Mirand
 title is chosen by the conversation's language, which is `language` when it is a code and otherwise the phone's locale, and a
 language a tool has no title in gets the English one. `test_tool_titles.py` fails when a tool has no Spanish title.
 
+**Before the first words** (`stream_steps`, on). A model that thinks first sends a `status` with `prompts.thinking_status`
+("Pensando") once per step. As soon as the model starts writing a tool call that will not ask, the `status` is that
+tool's line, and it is not said again when the call runs. Each call that runs is also a `step` event, just before its
+`status`: `{id, tool, title, line}`, where `line` is what this call does in the person's words, from the same
+`tool_questions` as its question ("Leer tu nota Compra", "Buscar «vuelos» en tus notas"). Steps are kept in the log like
+any event, so a conversation opened again can show them.
+
 **Question cards.** A call that asks first is put to the person as an `ask` event `{id, title, detail, always?}`, worded in
 one place, `question_for` in `harness/loop.py`: each tool's `describe` says what its call would do as a `Said` (the key of
 its words, the fields that fill them, a few plain lines of detail), the words come from `tool_questions` by language, and
