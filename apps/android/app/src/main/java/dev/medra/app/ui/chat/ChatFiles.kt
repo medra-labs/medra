@@ -169,6 +169,14 @@ fun WaitingFiles(files: List<ChatFile>, uploads: List<Upload>, onRemove: (ChatFi
   // Several files never push the bar down: past a third of the screen they scroll above it.
   val scroll = androidx.compose.foundation.rememberScrollState()
   val most = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp / 3
+  // The newest chip is the one to see: a file on its way, or the server's refusal of it, never hidden under the others.
+  val count = files.size + uploads.size
+  val refused = uploads.count { it.error != null }
+  androidx.compose.runtime.LaunchedEffect(count, refused) {
+    // The end follows the newest chip while it grows into place (its words arrive with a change of size), until the
+    // next file or refusal.
+    androidx.compose.runtime.snapshotFlow { scroll.maxValue }.collect { scroll.scrollTo(it) }
+  }
   Column(
     modifier.fillMaxWidth().heightIn(max = most).verticalScroll(scroll),
     verticalArrangement = Arrangement.spacedBy(6.dp),

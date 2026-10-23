@@ -396,6 +396,12 @@ class AppViewModel(
       _state.update { it.copy(restoring = n) }
       val done = backTo(n)
       _state.update { it.copy(restoring = null) }
+      // Going back to how it already looks changes nothing and adds no version: it says so, with nothing to undo.
+      val now = _state.value.versions?.firstOrNull { it.current }?.n
+      if (done && before != null && now == before) {
+        _state.update { it.copy(notice = AppNotice(env.text(R.string.app_restore_same).format(_state.value.detail?.app?.name.orEmpty()))) }
+        return@launch
+      }
       if (done && before != null) {
         val name = _state.value.detail?.app?.name.orEmpty()
         val plan = dev.medra.app.ui.actions.removalPlan(RemovalKind.AppRestored)
