@@ -98,6 +98,7 @@ fun ExchangeCard(exchange: Exchange, onAnswer: (CardAnswer) -> Unit, modifier: M
   when (val card = exchange.card) {
     is AskCard.Questions -> QuestionCard(card, exchange, onAnswer, modifier)
     is AskCard.Plan -> PlanCard(card, exchange, onAnswer, modifier)
+    is AskCard.Phone -> PhoneActionCard(card, exchange, modifier)
   }
 }
 

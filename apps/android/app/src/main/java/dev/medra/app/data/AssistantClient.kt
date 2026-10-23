@@ -302,6 +302,16 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
   suspend fun answer(id: String, answer: CardAnswer): Boolean =
     connection.request("POST", "/approve", JsonObject(mapOf("id" to JsonPrimitive(id), "answer" to AskCards.json(answer))).toString())?.code == 200
 
+  /**
+   * Whether a turn still waits on the question [id]: asked before the phone performs an action ([AskCard.Phone]), so one
+   * read again from the log, already done or given up, is never done twice. Null when the server could not be asked.
+   */
+  suspend fun waiting(id: String): Boolean? {
+    val reply = connection.request("GET", "/approve/" + java.net.URLEncoder.encode(id, "UTF-8")) ?: return null
+    if (reply.code != 200) return null
+    return runCatching { Json.parseToJsonElement(reply.body).jsonObject["waiting"]?.jsonPrimitive?.booleanOrNull }.getOrNull()
+  }
+
   /** The person's answer to an [AssistantEvent.Ask]; [always] keeps the yes for what the call reaches. True when the server took it. */
   suspend fun answer(id: String, allow: Boolean, always: Boolean = false): Boolean =
     // When it does not arrive, the turn waiting for the answer times out and counts it as a no.

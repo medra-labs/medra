@@ -97,6 +97,8 @@ class Calling:
 
     agent: Any
     approved: bool = False
+    # The conversation's language as a code ("es"), for a tool that words what it shows the person (a phone action's line).
+    language: str | None = None
 
 
 # Set by the turn around each call (harness/loop.run_tool). None outside a turn: an app's call, a test that runs a tool alone.
@@ -169,14 +171,15 @@ def define(
     scope: Scope | None = None,
     owner: Owner | None = None,
     always: Always | None = None,
+    runs: Runs = Runs.BACKEND,
 ) -> ToolEntry:
-    """A tool that runs on the backend. Its effect says what a call does, which is what its permission is decided by.
+    """A tool that runs on the backend, or whose call the phone performs ([runs] PHONE, medra/tools/phone.py). Its effect says what a call does, which is what its permission is decided by.
 
     [title] is what the status line says while it runs, by language, in English at least (a plain text is English)."""
     title = {"en": title} if isinstance(title, str) else title
     if "en" not in title:
         raise ValueError(f"the tool {name} needs an English title")
-    meta = {"runs": Runs.BACKEND.value, "effect": effect.value, "connections": connections or [], "undoable": False, "source": origin}
+    meta = {"runs": runs.value, "effect": effect.value, "connections": connections or [], "undoable": False, "source": origin}
     schema = {"type": "object", "properties": params, "required": required or [], "additionalProperties": False}
     return ToolEntry(Tool(name=name, title=title["en"], description=description, input_schema=schema, meta={META_KEY: meta}), run, describe, refused, scope, dict(title), owner, always=always)
 

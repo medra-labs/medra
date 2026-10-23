@@ -160,7 +160,8 @@ fun ChatScreen(
       viewModel.onScreen(false)
     }
   }
-  QuestionPermission(asking = turns.any { it.asking != null || it.exchanges.any { e -> e.pending } })
+  // A phone action is no question for the person: the phone answers it itself.
+  QuestionPermission(asking = turns.any { it.asking != null || it.exchanges.any { e -> e.pending && e.card !is dev.medra.app.data.AskCard.Phone } })
   // The conversation grows out of the home's bar: its box starts on the bar and its content, laid out at the screen's size,
   // comes into focus block by block from halfway (header, thread, bar) and leaves first when it folds back.
   ChatMorph(blocks = 3, modifier) { morph ->

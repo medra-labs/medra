@@ -18,6 +18,9 @@ a stream and plays a fixed script, slowly enough to see each status line.
   Jose's server, which the server fixes by itself) and names a piece it never writes (which the model must correct). Told
   to correct only the statements with faults, it writes the missing one after STEP_PAUSE * 2 seconds, so the screen held
   while it is fixed can be seen; told to write the whole screen, it writes it again.
+- A message that asks the phone to do something calls the phone action for it (services/src/medra/tools/phone.py):
+  "alarma", "temporizador", "calendario", "llegar", "llama", "comparte", "correo", "sms", "ajustes", "enlace" or
+  "abre la app <name>". Then it says in a line what the phone answered.
 - Anything else reads the notes (notes_list, which needs no question) and answers in a few words.
 
 Run: python3 stand_in_model.py <port>. Point a backend at it with a provider whose base_url is http://127.0.0.1:<port>/v1.
@@ -112,6 +115,32 @@ def builder(messages: list[dict]) -> list[bytes]:
     return words("Hecha: un vaso que se llena con tus vasos de 250 y 330 ml. La comprobé, la probé con un vaso y la miré en claro y oscuro.")
 
 
+# Words in a message, and the phone action each one asks for (services/src/medra/tools/phone.py).
+PHONE = [
+    ("alarma", "phone_alarm", {"hour": 7, "minute": 0, "label": "Gimnasio"}),
+    ("temporizador", "phone_timer", {"seconds": 600, "label": "Pasta"}),
+    ("calendario", "phone_event", {"title": "Dentista", "start": "2026-10-24T18:00", "end": "2026-10-24T19:00", "location": "Rúa Urzaiz 5, Vigo"}),
+    ("llegar", "phone_map", {"place": "Praza de España, Vigo", "directions": True, "mode": "walking"}),
+    ("llama", "phone_dial", {"number": "+34 600 123 456"}),
+    ("comparte", "phone_share", {"text": "Nos vemos a las 8 en la plaza"}),
+    ("correo", "phone_email", {"to": ["ana@example.org"], "subject": "La cena", "body": "¿Te va el viernes?"}),
+    ("sms", "phone_sms", {"to": "600123456", "body": "Llego en 10 minutos"}),
+    ("ajustes", "phone_settings", {"page": "wifi"}),
+    ("enlace", "phone_open_url", {"url": "https://developer.android.com/guide/components/intents-common"}),
+]
+
+
+def phone(asked: str) -> list[bytes] | None:
+    """The phone action a message asks for, or None."""
+    found = re.search(r"abre la app (.+)", asked)
+    if found:
+        return tool_call("phone_open_app", {"name": found.group(1).strip()})
+    for word, name, args in PHONE:
+        if word in asked:
+            return tool_call(name, args)
+    return None
+
+
 def script(messages: list[dict]) -> list[bytes]:
     last = messages[-1]
     system = messages[0].get("content") or ""
@@ -124,6 +153,9 @@ def script(messages: list[dict]) -> list[bytes]:
         return inside_app(messages, asked)
     routine = "your routine" in asked  # a turn a routine woke (services/src/medra/wake)
     notifies = routine and ("avísame" in asked or "notify" in asked)
+    if last.get("role") == "tool" and tools_done(messages)[-1:] and tools_done(messages)[-1].startswith("phone_"):
+        told = last.get("content") or ""
+        return words("Hecho: lo tienes en pantalla." if told.startswith("Done on the phone") else "No ha salido: " + told[:120])
     if last.get("role") == "tool":
         if notifies:
             sent = "Sent to" in (last.get("content") or "")
@@ -142,6 +174,9 @@ def script(messages: list[dict]) -> list[bytes]:
         return tool_call("notes_add", {"name": "Compra", "text": "pan"})
     if routine:
         return tool_call("notes_list", {})
+    asked_phone = phone(asked) if not routine else None
+    if asked_phone is not None:
+        return asked_phone
     if "write only the statements" in asked:
         time.sleep(STEP_PAUSE * 2)
         return words('```openui-lang\ntip = Callout("Te faltan 2 vasos", "Uno con la comida y otro a media tarde.", "neutral", null, "quiet")\n```')

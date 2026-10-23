@@ -32,7 +32,18 @@
     "skill_read",
     "agent_make",
     "instructions_edit",
-    "skill_write"
+    "skill_write",
+    "phone_open_app",
+    "phone_alarm",
+    "phone_timer",
+    "phone_event",
+    "phone_map",
+    "phone_share",
+    "phone_dial",
+    "phone_email",
+    "phone_sms",
+    "phone_open_url",
+    "phone_settings"
   ],
   "autonomy": {
     "read": "allow",

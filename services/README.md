@@ -638,6 +638,14 @@ An approved plan also adds `plan_approved` (`{subject, name}`), which the titler
 It waits up to `run_approval_seconds`, across disconnects, and a turn no one follows (`/chat`) cannot ask: the model is told
 to decide with the recommended options. Inside a job the events carry `parent`, like the job's steps.
 
+**Phone actions** (`tools/phone.py`) go to the phone the same way. A `phone_*` tool, once its permission allows it, puts
+an `ask` with `kind: phone`, `action` (`open_app`, `alarm`, `timer`, `event`, `map`, `share`, `dial`, `email`, `sms`,
+`url` or `settings`), `params` (the call's fields) and `title` (what it does, in the conversation's language: "Poner una
+alarma a las 7:00 «Gimnasio»"). The phone performs it while the conversation is on screen, after `GET /approve/{id}`
+says `{waiting: true}`, and answers `POST /approve {id, answer: {done, app?, why?, name?, candidates?, error?}}`. `why`
+is `no_app`, `no_match`, `several`, `not_shown` or `failed`. The model is told it is done only when `done` is true, which
+the phone says only once another app's screen came up; what it is told for each result is `phone_actions.told`.
+
 | Setting | Default |
 | --- | --- |
 | `app_plan` | `when_missing` (`always`, `when_missing`, `never`) |
