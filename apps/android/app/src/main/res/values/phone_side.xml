@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The phone side of the 2026-10-23 answers: phone actions, their permissions, signals turned off, notes renamed and deleted. -->
+<resources>
+    <!-- A phone action whose turn moved on and waits for Medra to be in front; %1$s is the time it may still be done by. -->
+    <string name="phone_waiting">Waiting for you to open Medra, until %1$s</string>
+    <string name="phone_expired">Not done: its time passed</string>
+    <!-- What came of an action done later from the queue: %1$s is what came of it ("Open in Clock"). -->
+    <string name="phone_later">%1$s, later</string>
+
+    <string name="tools_title">Phone actions</string>
+    <string name="tools_none">It has no phone actions.</string>
+    <string name="tools_follow">As its autonomy says</string>
+    <string name="tool_allow">Always</string>
+    <string name="tool_ask">Ask</string>
+    <string name="tool_deny">Never</string>
+
+    <!-- %1$s is the signal, in lower case ("screen use"). -->
+    <string name="signal_off_question">Also delete what was kept from %1$s?</string>
+    <string name="signal_off_keep_hint">If you keep it, it goes by itself after %1$d days.</string>
+    <string name="signal_off_remember">Remember my answer</string>
+    <string name="signal_off_delete">Delete</string>
+    <string name="signal_off_keep">Keep</string>
+    <string name="signal_off_stay">Leave it on</string>
+    <string name="signal_off_remembered_delete">Turning it off deletes what was kept</string>
+    <string name="signal_off_remembered_keep">Turning it off keeps what was kept</string>
+    <string name="signal_off_forget">Ask again</string>
+
+    <string name="memory_note_menu">More for %1$s</string>
+    <string name="memory_note_rename">Rename</string>
+    <string name="memory_note_delete">Delete note</string>
+    <string name="memory_note_name_field">Name of the note</string>
+    <string name="memory_name_taken">Another note already has that name.</string>
+    <string name="memory_name_app">An app keeps its data in this note. Change it from the app.</string>
+    <string name="removed_note">Deleted the note %1$s</string>
+    <string name="removed_note_detail">Agents won\'t read it any more. Your server keeps a copy.</string>
+</resources>

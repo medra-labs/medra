@@ -35,7 +35,7 @@ import kotlinx.serialization.json.intOrNull
  * which is found when it starts. None needs a `<queries>` entry: the apps that handle these intents have a launcher icon,
  * which Medra already sees, and one that does not is still started; only its name is not known.
  */
-enum class PhoneKind(val wire: String, val needs: String? = null) {
+enum class PhoneKind(val wire: String, val needs: String? = null, val tool: String = "phone_$wire") {
   OpenApp("open_app"),
   Alarm("alarm", "com.android.alarm.permission.SET_ALARM"),
   Timer("timer", "com.android.alarm.permission.SET_ALARM"),
@@ -45,16 +45,54 @@ enum class PhoneKind(val wire: String, val needs: String? = null) {
   Dial("dial"),
   Email("email"),
   Sms("sms"),
-  Url("url"),
+  Url("url", tool = "phone_open_url"),
   Settings("settings");
 
   companion object {
     fun of(wire: String): PhoneKind? = entries.firstOrNull { it.wire == wire }
+
+    /** The kind a server tool does (`phone_alarm`, `phone_open_url`). */
+    fun ofTool(tool: String): PhoneKind? = entries.firstOrNull { it.tool == tool }
   }
 }
 
-/** What an agent asks the phone to do: the kind, its fields as the server sent them, and the line that says it. */
-data class PhoneAction(val kind: String, val params: JsonObject, val title: String)
+/**
+ * Which app an `open_app` means, as the server found it (services/README.md, "Phone actions"): one of the person's apps in
+ * Medra by its whole name, or one installed on the phone, found here by its name.
+ */
+sealed interface PhoneTarget {
+  data class Medra(val id: String, val name: String) : PhoneTarget
+  data object Installed : PhoneTarget
+
+  companion object {
+    /** The `target` the server sent; a kind this phone does not know, or a Medra app without an id, is an installed one. */
+    fun of(o: JsonObject?): PhoneTarget {
+      if (o == null) return Installed
+      val kind = (o["kind"] as? JsonPrimitive)?.contentOrNull
+      val id = (o["id"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+      return if (kind == "medra" && id.isNotEmpty()) Medra(id, (o["name"] as? JsonPrimitive)?.contentOrNull.orEmpty()) else Installed
+    }
+  }
+}
+
+/**
+ * What an agent asks the phone to do: the kind, its fields as the server sent them, the line that says it, which app an
+ * `open_app` means ([target]) and until when it may still be done ([until], ISO 8601 with its offset, null when not said).
+ */
+data class PhoneAction(val kind: String, val params: JsonObject, val title: String, val target: PhoneTarget = PhoneTarget.Installed, val until: String? = null) {
+  companion object {
+    /**
+     * An action as the server writes it, in an `ask` event of `kind: phone` or a row of `GET /phone/actions`: the one
+     * reader for both, so a queued action is the same action the conversation shows. Null without a kind or fields.
+     */
+    fun of(o: JsonObject): PhoneAction? {
+      val kind = (o["action"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
+      val params = o["params"] as? JsonObject ?: return null
+      val until = (o["until"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+      return PhoneAction(kind, params, (o["title"] as? JsonPrimitive)?.contentOrNull.orEmpty(), PhoneTarget.of(o["target"] as? JsonObject), until)
+    }
+  }
+}
 
 /**
  * What came of an action, as the phone saw it: [done] with the [app] that showed it (null when it is the system's chooser or
@@ -79,6 +117,8 @@ data class PhoneResult(val done: Boolean, val why: String? = null, val app: Stri
 /** An intent ready to start (with a [fallback] for a page some phones do not have), or the result when there is none. */
 sealed interface Built {
   data class Ready(val intent: Intent, val fallback: Intent? = null, val app: String? = null, val chooser: Boolean = false) : Built
+  /** One of the person's apps in Medra, opened inside Medra the way every one of them opens (ui/apps/AppLaunch.kt). */
+  data class Inside(val id: String, val name: String) : Built
   data class Refused(val result: PhoneResult) : Built
 }
 
@@ -87,10 +127,13 @@ object MedraForeground {
   private val resumed = MutableStateFlow(0)
   val count: StateFlow<Int> get() = resumed
 
+  /** The link of the Medra screen resumed last (an app's `medra://app/<id>`), or null for one opened without a link. */
+  private val front = MutableStateFlow<String?>(null)
+
   /** Counts Medra's resumed activities, from the application, for every screen at once. */
   fun track(application: Application) {
     application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
-      override fun onActivityResumed(activity: Activity) { resumed.value += 1 }
+      override fun onActivityResumed(activity: Activity) { front.value = activity.intent?.dataString; resumed.value += 1 }
       override fun onActivityPaused(activity: Activity) { resumed.value = maxOf(0, resumed.value - 1) }
       override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
       override fun onActivityStarted(activity: Activity) {}
@@ -102,6 +145,12 @@ object MedraForeground {
 
   /** Waits up to [millis] for Medra to leave the front. True when another screen came up over it. */
   suspend fun left(millis: Long): Boolean = withTimeoutOrNull(millis) { resumed.first { it == 0 } } != null
+
+  /** Waits up to [millis] for the Medra screen of [link] to be in front. True when it came up. */
+  suspend fun showing(link: String, millis: Long): Boolean = withTimeoutOrNull(millis) { front.first { it == link } } != null
+
+  /** Waits up to [millis] for a Medra screen to be in front, so an action starts another screen from the front. */
+  suspend fun inFront(millis: Long): Boolean = withTimeoutOrNull(millis) { resumed.first { it > 0 } } != null
 }
 
 /**
@@ -132,7 +181,12 @@ object PhoneActions {
     return if (top.size == 1) top.first() to null else null to PhoneResult(false, PhoneResult.SEVERAL, name = name, candidates = top.map { it.label }.take(settings.candidates))
   }
 
-  fun openApp(p: JsonObject, apps: List<AppEntry>, launch: (String) -> Intent?, settings: PhoneActionSettings): Built {
+  /**
+   * The app to open: one of the person's apps in Medra when the server found it by its whole name ([target]), which wins
+   * over an installed app of the same name, or else the installed app the name means.
+   */
+  fun openApp(p: JsonObject, apps: List<AppEntry>, launch: (String) -> Intent?, settings: PhoneActionSettings, target: PhoneTarget = PhoneTarget.Installed): Built {
+    if (target is PhoneTarget.Medra) return Built.Inside(target.id, target.name.ifBlank { p.text("name").orEmpty() })
     val name = p.text("name") ?: return unreadable("name")
     val (app, refused) = findApp(name, apps, settings)
     if (app == null) return Built.Refused(refused ?: PhoneResult(false, PhoneResult.NO_MATCH, name = name))
@@ -250,8 +304,8 @@ object PhoneActions {
   }
 
   /** The intent for [action], by its kind: the one place that turns a kind into the function that builds it. */
-  fun build(kind: PhoneKind, p: JsonObject, apps: List<AppEntry>, launch: (String) -> Intent?, settings: PhoneActionSettings = PhoneActionSettings()): Built = when (kind) {
-    PhoneKind.OpenApp -> openApp(p, apps, launch, settings)
+  fun build(kind: PhoneKind, p: JsonObject, apps: List<AppEntry>, launch: (String) -> Intent?, settings: PhoneActionSettings = PhoneActionSettings(), target: PhoneTarget = PhoneTarget.Installed): Built = when (kind) {
+    PhoneKind.OpenApp -> openApp(p, apps, launch, settings, target)
     PhoneKind.Alarm -> alarm(p, settings)
     PhoneKind.Timer -> timer(p, settings)
     PhoneKind.Event -> event(p)
@@ -275,8 +329,9 @@ object PhoneActions {
 
   /**
    * Does [action]: builds its intent, starts it (its fallback when the phone has no such page), and waits for another
-   * screen to come up over Medra ([shown]). It reports done only when one did; otherwise why not. [start], [shown] and
-   * [launch] are the phone's own unless a test gives its stand-ins.
+   * screen to come up over Medra ([shown]). It reports done only when one did; otherwise why not. One of the person's apps
+   * in Medra opens inside Medra ([inside]) and is done once its own screen is in front ([insideShown]). [start], [shown],
+   * [launch], [inside] and [insideShown] are the phone's own unless a test gives its stand-ins.
    */
   suspend fun perform(
     context: Context,
@@ -286,14 +341,24 @@ object PhoneActions {
     start: (Intent) -> Unit = { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
     shown: suspend () -> Boolean = { MedraForeground.left(settings.shownMillis) },
     launch: (String) -> Intent? = { context.packageManager.getLaunchIntentForPackage(it) },
+    inside: (String) -> Unit = { dev.medra.app.ui.apps.AppLaunch.open(context, it) },
+    insideShown: suspend (String) -> Boolean = { MedraForeground.showing(dev.medra.app.ui.apps.AppLaunch.link(it).toString(), settings.shownMillis) },
   ): PhoneResult {
     val kind = PhoneKind.of(action.kind) ?: return PhoneResult(false, PhoneResult.FAILED, error = "unknown action ${action.kind}")
     if (kind.needs != null && context.checkSelfPermission(kind.needs) != PackageManager.PERMISSION_GRANTED) {
       return PhoneResult(false, PhoneResult.FAILED, error = "Medra lacks ${kind.needs}")
     }
-    val needsApps = kind == PhoneKind.OpenApp || kind == PhoneKind.Share && action.params.text("app") != null
-    val built = build(kind, action.params, if (needsApps) apps() else emptyList(), launch, settings)
+    val needsApps = kind == PhoneKind.OpenApp && action.target !is PhoneTarget.Medra || kind == PhoneKind.Share && action.params.text("app") != null
+    val built = build(kind, action.params, if (needsApps) apps() else emptyList(), launch, settings, action.target)
     if (built is Built.Refused) return built.result
+    if (built is Built.Inside) {
+      try {
+        inside(built.id)
+      } catch (e: RuntimeException) {
+        return PhoneResult(false, PhoneResult.FAILED, name = built.name, error = e.message ?: "refused")
+      }
+      return if (insideShown(built.id)) PhoneResult(true, app = built.name) else PhoneResult(false, PhoneResult.NOT_SHOWN, name = built.name)
+    }
     val ready = built as Built.Ready
     val started = listOfNotNull(ready.intent, ready.fallback).firstOrNull { intent ->
       try {

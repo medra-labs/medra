@@ -207,6 +207,51 @@ class PhoneActionsTest {
     assertEquals("WhatsApp", result.app)
   }
 
+  /** Every target an `open_app` can carry, and what opening it does: inside Medra, or the installed app by its name. */
+  @Test
+  fun everyTargetOfOpeningAnAppGoesTheWayItSays() {
+    data class Target(val json: String, val target: PhoneTarget, val inside: String?)
+    val table = listOf(
+      Target("""{"kind":"medra","id":"agua","name":"Agua"}""", PhoneTarget.Medra("agua", "Agua"), "agua"),
+      Target("""{"kind":"installed"}""", PhoneTarget.Installed, null),
+      // A Medra app without an id, or a kind this phone does not know, is looked for among the installed apps.
+      Target("""{"kind":"medra","name":"Agua"}""", PhoneTarget.Installed, null),
+      Target("""{"kind":"web"}""", PhoneTarget.Installed, null),
+    )
+    for (row in table) {
+      val asked = params("""{"id":"q","kind":"phone","action":"open_app","params":{"name":"WhatsApp"},"title":"Abrir","target":${row.json},"until":"2026-10-23T22:00:00+02:00"}""")
+      val action = PhoneAction.of(asked)!!
+      assertEquals(row.json, row.target, action.target)
+      assertEquals("2026-10-23T22:00:00+02:00", action.until)
+      val opened = ArrayList<String>()
+      val started = ArrayList<Intent>()
+      val result = runBlocking { PhoneActions.perform(context, action, { apps }, start = { started += it }, shown = { true }, launch = launch, inside = { opened += it }, insideShown = { it == "agua" }) }
+      assertTrue(row.json, result.done)
+      if (row.inside != null) {
+        assertEquals(listOf(row.inside), opened)
+        assertTrue("nothing installed is started for one of Medra's apps", started.isEmpty())
+        assertEquals("Agua", result.app)
+      } else {
+        assertTrue(opened.isEmpty())
+        assertEquals("WhatsApp", result.app)
+      }
+    }
+    // Opened, but its screen never came up: it says so, and is not done.
+    val agua = PhoneAction("open_app", params("""{"name":"Agua"}"""), "Abrir Agua", PhoneTarget.Medra("agua", "Agua"))
+    val unseen = runBlocking { PhoneActions.perform(context, agua, { apps }, inside = {}, insideShown = { false }) }
+    assertEquals(PhoneResult.NOT_SHOWN, unseen.why)
+    // One of the person's apps wins over an installed app of the same name, and needs no list of installed apps.
+    val both = runBlocking { PhoneActions.perform(context, agua, { error("the installed apps are not read") }, inside = {}, insideShown = { true }) }
+    assertTrue(both.done)
+  }
+
+  @Test
+  fun everyServerToolNamesItsKind() {
+    for (kind in PhoneKind.entries) assertEquals(kind, PhoneKind.ofTool(kind.tool))
+    assertEquals(PhoneKind.Url, PhoneKind.ofTool("phone_open_url"))
+    assertNull(PhoneKind.ofTool("phone_teleport"))
+  }
+
   @Test
   fun anActionAndWhatCameOfItReadAsTheServerWritesThem() {
     val asked = params("""{"id":"ask_1","kind":"phone","action":"alarm","params":{"hour":7,"minute":0},"title":"Poner una alarma a las 7:00","detail":""}""")

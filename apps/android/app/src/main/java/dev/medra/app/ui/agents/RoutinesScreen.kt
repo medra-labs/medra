@@ -115,6 +115,7 @@ fun RoutinesScreen(agentId: String, onBack: () -> Unit, onLog: () -> Unit, modif
         routine,
         open = state.open == routine.id,
         refused = state.refused.takeIf { state.open == routine.id },
+        advanced = state.advanced,
         onToggle = { viewModel.toggle(routine.id) },
         onSave = { viewModel.save(routine.id, it).await() },
         onPause = { viewModel.setPaused(routine.id, !routine.paused).await() },
@@ -136,7 +137,7 @@ fun RoutinesScreen(agentId: String, onBack: () -> Unit, onLog: () -> Unit, modif
     if (routines != null) {
       if (state.open == NEW_ROUTINE) {
         CardShell(open = true) {
-          RoutineEditor(RoutineDraft(), refused = state.refused, onSave = { viewModel.save(null, it).await() }, onClose = { viewModel.toggle(NEW_ROUTINE) })
+          RoutineEditor(RoutineDraft(), refused = state.refused, onSave = { viewModel.save(null, it).await() }, onClose = { viewModel.toggle(NEW_ROUTINE) }, advanced = state.advanced)
         }
       } else {
         MedraButton(onClick = { viewModel.toggle(NEW_ROUTINE) }, label = stringResource(R.string.routine_add), icon = "plus", variant = ButtonVariant.Tonal, modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 24.dp))
@@ -175,6 +176,7 @@ private fun RoutineCard(
   onPause: suspend () -> Boolean,
   onWake: suspend () -> Boolean,
   onDelete: () -> Unit,
+  advanced: Set<String> = emptySet(),
 ) {
   val t = LocalOpenMotion.current.timeline(LocalMotion.current)
   CardShell(open) {
@@ -194,7 +196,7 @@ private fun RoutineCard(
     }
     AnimatedVisibility(open, enter = fadeIn(tween(t.contentOpen, t.contentDelay, MedraEase)), exit = fadeOut(tween(t.contentLeave, easing = MedraEase))) {
       Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        RoutineEditor(RoutineDraft.of(routine), refused = refused, onSave = onSave, onClose = onToggle)
+        RoutineEditor(RoutineDraft.of(routine), refused = refused, onSave = onSave, onClose = onToggle, advanced = advanced, startAdvanced = routine.advanced)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           ActionButton(
             label = stringResource(R.string.routine_wake_now),
@@ -225,7 +227,19 @@ private fun RoutineCard(
  * Save checks the draft first and says next to it what is missing; the server's own refusal shows below.
  */
 @Composable
-internal fun RoutineEditor(initial: RoutineDraft, refused: String?, onSave: suspend (RoutineDraft) -> Boolean, onClose: () -> Unit, modifier: Modifier = Modifier) {
+internal fun RoutineEditor(
+  initial: RoutineDraft,
+  refused: String?,
+  onSave: suspend (RoutineDraft) -> Boolean,
+  onClose: () -> Unit,
+  modifier: Modifier = Modifier,
+  /** The kinds of schedule the server calls advanced: they are under Avanzado, not choices under "Cuándo". */
+  advanced: Set<String> = emptySet(),
+  /** The routine uses an advanced kind already, as its row says: Avanzado starts open. */
+  startAdvanced: Boolean = false,
+) {
+  val choices = whenChoices(advanced)
+  val extra = advancedChoices(advanced)
   var draft by remember(initial) { mutableStateOf(initial) }
   var tried by remember { mutableStateOf(false) }
   val problems = if (tried) draft.problems() else emptyList()
@@ -242,37 +256,58 @@ internal fun RoutineEditor(initial: RoutineDraft, refused: String?, onSave: susp
     )
     TrayField(stringResource(R.string.routine_name), draft.name, "routine-name") { draft = draft.copy(name = it) }
     TrayField(stringResource(R.string.routine_prompt), draft.prompt, "routine-prompt", lines = 3) { draft = draft.copy(prompt = it) }
-    // Cron is not a choice here: a routine that uses one shows no choice taken, a line that says so, and its expression in Avanzado.
-    ToneChoice(stringResource(R.string.routine_when), WHEN_CHOICES.map { whenLabel(it) to (it == draft.whenKind) }) { i -> draft = draft.copy(whenKind = WHEN_CHOICES[i]) }
-    when (draft.whenKind) {
-      WhenKind.Day, WhenKind.Weekdays -> TimeStepper(stringResource(R.string.routine_at), draft.at, "routine-at") { draft = draft.copy(at = it) }
-      WhenKind.Hours -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // The text is kept as typed, so clearing the field leaves it empty rather than a 0 to type after.
-        var every by remember(initial) { mutableStateOf(draft.every.toString()) }
-        TrayField(stringResource(R.string.routine_every), every, "routine-every", number = true) { every = it; draft = draft.copy(every = it.trim().toIntOrNull() ?: 0) }
-        TimeStepper(stringResource(R.string.routine_from), draft.start, "routine-start") { draft = draft.copy(start = it) }
-        TimeStepper(stringResource(R.string.routine_to), draft.end, "routine-end") { draft = draft.copy(end = it) }
-      }
-      WhenKind.Cron -> Meta(stringResource(R.string.routine_when_cron_in_use))
-      WhenKind.None -> Unit
-    }
+    // An advanced kind is not a choice here: a routine that uses one shows no choice taken, a line that says so, and its
+    // fields in Avanzado. Which kinds are advanced is the server's word, not the phone's.
+    ToneChoice(stringResource(R.string.routine_when), choices.map { whenLabel(it) to (it == draft.whenKind) }) { i -> draft = draft.copy(whenKind = choices[i]) }
+    if (draft.whenKind in extra) Meta(stringResource(R.string.routine_when_cron_in_use)) else WhenFields(draft, initial, choices) { draft = it }
     Meta(stringResource(R.string.routine_events))
     WakeEvent.entries.forEach { event ->
       val on = event in draft.events
       EventSwitch(eventName(event), on) { draft = draft.copy(events = if (it) draft.events + (event to "") else draft.events - event) }
       if (on) TrayField(matchLabel(event), draft.events[event].orEmpty(), "routine-match-${event.key}") { draft = draft.copy(events = draft.events + (event to it)) }
     }
-    // Avanzado: the cron expression, folded away unless the routine already uses one.
-    var advanced by remember(initial) { mutableStateOf(initial.whenKind == WhenKind.Cron) }
-    AdvancedToggle(advanced) { advanced = !advanced }
-    Disclosure(advanced) {
-      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        TrayField(stringResource(R.string.routine_cron), draft.cron, "routine-cron") { draft = draft.withCron(it) }
-        Meta(stringResource(R.string.routine_cron_hint))
+    // Avanzado: the advanced kinds, folded away unless the routine already uses one. Cron is written, and writing it
+    // chooses it; any other advanced kind is a choice of its own there, with its fields.
+    if (extra.isNotEmpty()) {
+      var open by remember(initial) { mutableStateOf(startAdvanced || initial.whenKind in extra) }
+      AdvancedToggle(open) { open = !open }
+      Disclosure(open) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          val others = extra.filter { it != WhenKind.Cron }
+          if (others.isNotEmpty()) {
+            ToneChoice(stringResource(R.string.routine_when), others.map { whenLabel(it) to (it == draft.whenKind) }) { i -> draft = draft.copy(whenKind = others[i]) }
+            if (draft.whenKind in others) WhenFields(draft, initial, choices) { draft = it }
+          }
+          if (WhenKind.Cron in extra) {
+            TrayField(stringResource(R.string.routine_cron), draft.cron, "routine-cron") { draft = draft.withCron(it, choices) }
+            Meta(stringResource(R.string.routine_cron_hint))
+          }
+        }
       }
     }
     problems.forEach { Meta(problemText(it), color = toneColor(Tone.Danger)) }
     refused?.let { Meta(stringResource(R.string.routine_refused, it), color = toneColor(Tone.Danger)) }
+  }
+}
+
+/** The fields of the schedule [draft] has, whichever place shows them: a time, every few hours, or a cron expression. */
+@Composable
+private fun WhenFields(draft: RoutineDraft, initial: RoutineDraft, choices: List<WhenKind>, onChange: (RoutineDraft) -> Unit) {
+  when (draft.whenKind) {
+    WhenKind.Day, WhenKind.Weekdays -> TimeStepper(stringResource(R.string.routine_at), draft.at, "routine-at") { onChange(draft.copy(at = it)) }
+    WhenKind.Hours -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      // The text is kept as typed, so clearing the field leaves it empty rather than a 0 to type after.
+      var every by remember(initial) { mutableStateOf(draft.every.toString()) }
+      TrayField(stringResource(R.string.routine_every), every, "routine-every", number = true) { every = it; onChange(draft.copy(every = it.trim().toIntOrNull() ?: 0)) }
+      TimeStepper(stringResource(R.string.routine_from), draft.start, "routine-start") { onChange(draft.copy(start = it)) }
+      TimeStepper(stringResource(R.string.routine_to), draft.end, "routine-end") { onChange(draft.copy(end = it)) }
+    }
+    // Cron as a plain choice, when the server does not call it advanced.
+    WhenKind.Cron -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+      TrayField(stringResource(R.string.routine_cron), draft.cron, "routine-cron") { onChange(draft.copy(cron = it)) }
+      Meta(stringResource(R.string.routine_cron_hint))
+    }
+    WhenKind.None -> Unit
   }
 }
 

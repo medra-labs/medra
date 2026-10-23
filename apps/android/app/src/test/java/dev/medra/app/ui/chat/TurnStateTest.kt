@@ -27,7 +27,7 @@ class TurnStateTest {
       turn = turnAfter(turn, event)
       val parts = ReplySplit.of(turn.text)
       turn = turn.copy(before = parts.before, after = parts.after)
-      answers[i]?.let { turn = turn.answeredWith(it) }
+      answers[i]?.let { turn = turn.answeredWith(if (it) dev.medra.app.data.AskReply.Once else dev.medra.app.data.AskReply.No) }
       seen += turn
     }
     return seen

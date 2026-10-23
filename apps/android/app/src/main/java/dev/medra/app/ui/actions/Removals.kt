@@ -58,6 +58,8 @@ fun removalPlan(kind: RemovalKind, settings: RemovalSettings = RemovalSettings()
     // Forgotten is not learned again, until the person allows it in "Lo que sé de ti".
     RemovalKind.Fact -> R.string.removed_fact to R.string.removed_fact_detail
     RemovalKind.FactKind -> R.string.removed_fact_kind to R.string.removed_fact_detail
+    // A whole note: no agent or app reads it any more, and the server keeps a copy in its memory folder.
+    RemovalKind.Note -> R.string.removed_note to R.string.removed_note_detail
   }
   return RemovalPlan(kind, way, words, detail)
 }

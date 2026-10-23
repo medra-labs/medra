@@ -3,6 +3,7 @@ package dev.medra.app.ui.agents
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.medra.app.data.Agent
+import dev.medra.app.data.AgentTool
 import dev.medra.app.data.AgentsClient
 import dev.medra.app.data.AppLevel
 import dev.medra.app.data.Outcome
@@ -46,6 +47,8 @@ data class AgentsState(
   val skills: List<Skill> = emptyList(),
   /** The person's connectors. Empty until the backend answers. */
   val connectors: List<Connector> = emptyList(),
+  /** The phone actions of each agent whose card was opened, with Siempre, Preguntar or Nunca; missing until read. */
+  val tools: Map<String, List<AgentTool>> = emptyMap(),
 ) {
   /** Everything of each kind the person has, as an agent's card offers it. */
   val uses: Map<UseKind, List<UseItem>>
@@ -138,8 +141,22 @@ class AgentsViewModel(
       }
     }
 
-  /** Opens the row in place, or closes it when it is the open one. Only one is open at a time. */
-  fun toggle(id: String) = _state.update { it.copy(open = if (it.open == id) null else id, failed = false) }
+  /** Opens the row in place, or closes it when it is the open one. Only one is open at a time. Opened, its phone actions are read. */
+  fun toggle(id: String) {
+    _state.update { it.copy(open = if (it.open == id) null else id, failed = false) }
+    if (_state.value.open == id) viewModelScope.launch { client.tools(id)?.let { tools -> _state.update { s -> s.copy(tools = s.tools + (id to tools)) } } }
+  }
+
+  /**
+   * The person's Siempre, Preguntar or Nunca for [tool] of [id] ([permission] null gives it back). True once the server read
+   * it back as chosen; what shows is always what it read back.
+   */
+  fun setTool(id: String, tool: String, permission: String?): Deferred<Boolean> =
+    viewModelScope.async {
+      val kept = client.setTool(id, tool, permission) ?: return@async false
+      _state.update { s -> s.copy(tools = s.tools + (id to kept)) }
+      kept.firstOrNull { it.tool == tool }?.let { it.chosen == (permission != null) && (permission == null || it.permission == permission) } == true
+    }
 
   /**
    * The changes below say whether they worked, for a button that shows how it went. They run on the model's own scope, so

@@ -439,7 +439,7 @@ class ChatRunTest {
     event("ask", buildJsonObject { put("id", "ask_1"); put("title", "Saving to a note"); put("detail", "name: Compra") }.toString())
     val (_, back) = open("c1")
     until("the question") { back.turns.value.lastOrNull()?.asking?.id == "ask_1" }
-    back.answer(0, true)
+    back.answer(0, dev.medra.app.data.AskReply.Once)
     event("answered", buildJsonObject { put("id", "ask_1"); put("allow", JsonPrimitive(true)) }.toString())
     event("status", "Saving to a note")
     event("done", "Apuntado.")

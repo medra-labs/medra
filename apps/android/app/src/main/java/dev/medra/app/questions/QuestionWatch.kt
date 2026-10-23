@@ -136,7 +136,7 @@ class QuestionWatcher(
    * waiting for the log to say so (Medra may be frozen in the background and not following it).
    */
   suspend fun answer(conversation: String, id: String, allow: Boolean): Boolean {
-    if (!client.answer(id, allow)) return false
+    if (!client.answer(id, if (allow) dev.medra.app.data.AskReply.Once else dev.medra.app.data.AskReply.No)) return false
     waiting.update { all -> if (all[conversation]?.id == id) all - conversation else all }
     return true
   }

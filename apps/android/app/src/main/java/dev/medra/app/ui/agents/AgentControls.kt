@@ -74,6 +74,10 @@ fun AgentControls(
   onUse: suspend (UseKind, String?, String?) -> Boolean = { _, _, _ -> false },
   /** Opens one thing the agent has, to change it: a skill in its editor, an MCP server on its page. */
   onOpenUse: (UseKind, String) -> Unit = { _, _ -> },
+  /** The phone actions it has, with Siempre, Preguntar or Nunca; null until read, and left out when it has none. */
+  tools: List<dev.medra.app.data.AgentTool>? = null,
+  /** Where the person's choice for one goes (null gives it back); true once the server read it back. */
+  onTool: suspend (String, String?) -> Boolean = { _, _ -> false },
 ) {
   Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
     // The agent that is always there has no terms.
@@ -92,6 +96,7 @@ fun AgentControls(
       for (kind in UseKind.entries) {
         agent.given(kind)?.let { given -> AgentUse(kind, given, uses[kind].orEmpty(), onSet = { key, level -> onUse(kind, key, level) }, onEdit = { onOpenUse(kind, it) }) }
       }
+      if (!tools.isNullOrEmpty()) ToolList(tools, onSet = onTool)
     }
   }
 }

@@ -74,7 +74,7 @@ class AwayClient(private val connection: Connection = Connection.shared()) {
 
   /** Yes or no to the permission an entry waits on. True when the server took the answer (it was still waiting). */
   suspend fun answer(ask: AwayAsk, allow: Boolean): Boolean =
-    connection.request("POST", "/approve", AssistantClient.approveBody(ask.id, allow, false))?.takeIf { it.code == 200 }
+    connection.request("POST", "/approve", AssistantClient.approveBody(ask.id, if (allow) AskReply.Once else AskReply.No))?.takeIf { it.code == 200 }
       ?.let { runCatching { json.parseToJsonElement(it.body).jsonObject["accepted"]?.jsonPrimitive?.booleanOrNull }.getOrNull() } == true
 
   /** Approves or declines a proposed change, or undoes one made by itself. True when the server took it. */

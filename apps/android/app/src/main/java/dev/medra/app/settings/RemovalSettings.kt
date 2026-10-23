@@ -21,6 +21,8 @@ enum class RemovalKind {
   AppRestored,
   /** A fact of "Lo que sé de ti", forgotten. */
   Fact,
+  /** A whole note of the memory, deleted from its page (the server keeps a copy). */
+  Note,
   /** Every fact of one kind (sleep, routines, apps, the day), forgotten. */
   FactKind,
 }

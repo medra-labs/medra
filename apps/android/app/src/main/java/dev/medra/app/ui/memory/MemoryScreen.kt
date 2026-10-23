@@ -60,6 +60,12 @@ import dev.medra.app.data.MemoryNote
 import dev.medra.app.data.NoteChange
 import dev.medra.app.data.NoteLogEntry
 import dev.medra.app.data.NoteRow
+import dev.medra.app.data.RenameResult
+import dev.medra.app.ui.actions.Removals
+import dev.medra.app.ui.motion.MenuItem
+import dev.medra.app.ui.motion.PopoverMenu
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.saveable.rememberSaveable
 import dev.medra.app.ui.actions.ActionButton
 import dev.medra.app.ui.actions.ButtonVariant
 import dev.medra.app.ui.actions.ConfirmButton
@@ -103,7 +109,11 @@ fun MemoryScreen(agentId: String?, onBack: () -> Unit, onOpen: (String) -> Unit,
   val lang = ConfigurationCompat.getLocales(LocalConfiguration.current)[0]?.language
   val viewModel: MemoryViewModel = viewModel(key = "memory:${agentId.orEmpty()}") { MemoryViewModel(agentId, lang) }
   val state by viewModel.state.collectAsStateWithLifecycle()
-  MemoryList(state, onBack, onOpen, modifier)
+  // A note deleted on its page leaves the list at once, and the list is read again once the delete is made.
+  val hidden by NoteHides.hidden.collectAsStateWithLifecycle()
+  val version by NoteHides.version.collectAsStateWithLifecycle()
+  LaunchedEffect(version) { if (version > 0) viewModel.load() }
+  MemoryList(state.copy(listing = state.listing?.without(hidden)), onBack, onOpen, modifier)
 }
 
 @Composable
@@ -187,9 +197,10 @@ private fun whoText(by: String?, agent: String?): String? =
  * in place to be changed or deleted; a new one is written at the end. Below, who uses the note and the log of its changes.
  */
 @Composable
-fun MemoryNoteScreen(name: String, focus: Int?, onBack: () -> Unit, modifier: Modifier = Modifier, settings: MemorySettings = MemorySettings()) {
+fun MemoryNoteScreen(name: String, focus: Int?, onBack: () -> Unit, modifier: Modifier = Modifier, settings: MemorySettings = MemorySettings(), removals: Removals = Removals.shared) {
   val viewModel: NoteViewModel = viewModel(key = "memory-note:$name") { NoteViewModel(name, focus) }
   val state by viewModel.state.collectAsStateWithLifecycle()
+  val context = LocalContext.current
   NotePage(
     state,
     focus = viewModel.focus,
@@ -200,6 +211,21 @@ fun MemoryNoteScreen(name: String, focus: Int?, onBack: () -> Unit, modifier: Mo
     onDelete = { viewModel.delete(it).await() },
     onAdd = { viewModel.add(it).await() },
     modifier = modifier,
+    onRename = { viewModel.rename(it).await().also { renamed -> if (renamed) NoteHides.changed() } },
+    onNaming = viewModel::clearNaming,
+    // The note leaves at once with Undo, and is deleted once Undo's time is over (ui/actions/Removals.kt): nothing reaches
+    // the server before, so Undo needs no copy back. The server still keeps one in its memory folder.
+    onDeleteNote = {
+      val gone = viewModel.name
+      val plan = removalPlan(RemovalKind.Note, removals.settings)
+      removals.remove(
+        RemovalKind.Note,
+        context.getString(plan.words, gone),
+        plan.detail?.let { context.getString(it) },
+        hide = { NoteHides.hide(gone); onBack() },
+        restore = { NoteHides.show(gone) },
+      ) { viewModel.delete().also { if (it) NoteHides.gone(gone) } }
+    },
   )
 }
 
@@ -214,17 +240,42 @@ internal fun NotePage(
   onDelete: suspend (Int) -> Boolean,
   onAdd: suspend (String) -> Boolean,
   modifier: Modifier = Modifier,
+  /** A new name for the note; true once the server gave it. */
+  onRename: suspend (String) -> Boolean = { false },
+  /** The name editor closed. */
+  onNaming: () -> Unit = {},
+  /** The person deletes the whole note. */
+  onDeleteNote: () -> Unit = {},
 ) {
   val colors = MaterialTheme.colorScheme
   val scroll = rememberScrollState()
+  var naming by rememberSaveable { mutableStateOf(false) }
   Column(modifier.fillMaxSize().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Header(onBack)
     val note = state.note
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+      Header(onBack)
+      Box(Modifier.weight(1f))
+      // The note's own actions sit under its "…", as an app's do: rename it, or delete it.
+      if (note != null) {
+        PopoverMenu(
+          label = stringResource(R.string.memory_note_menu, note.name),
+          items = listOf(
+            MenuItem(stringResource(R.string.memory_note_rename), "pencil", tag = "note-rename") { naming = true },
+            MenuItem(stringResource(R.string.memory_note_delete), "trash-2", tag = "note-delete") { onDeleteNote() },
+          ),
+          modifier = Modifier.padding(top = 8.dp).testTag("note-menu"),
+        ) { lucide("ellipsis")?.let { Icon(it, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant) } }
+      }
+    }
     if (note == null) {
       if (!state.loading) EmptyState(stringResource(R.string.memory_note_missing), icon = "notebook-text")
       return@Column
     }
-    Text(note.name, Modifier.padding(start = 8.dp, top = 4.dp), style = MaterialTheme.typography.headlineMedium)
+    if (naming) {
+      NameEditor(note.name, state.naming, onSave = { onRename(it).also { kept -> if (kept) naming = false } }, onClose = { naming = false; onNaming() })
+    } else {
+      Text(note.name, Modifier.padding(start = 8.dp, top = 4.dp), style = MaterialTheme.typography.headlineMedium)
+    }
     Column(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
       note.changed?.let { Meta(changedText(it)) }
       if (note.usedBy.isNotEmpty()) Meta(stringResource(R.string.memory_used_by, note.usedBy.joinToString(", ") { it.name }))
@@ -247,6 +298,46 @@ internal fun NotePage(
     Box(Modifier.padding(bottom = 24.dp))
   }
 }
+
+/**
+ * The note's name opened in place of its title: a tray with the name, the cross that leaves it and the shared save. A name
+ * the server would not give says why right under it: taken by another note, or the note is an app's.
+ */
+@Composable
+private fun NameEditor(initial: String, naming: RenameResult?, onSave: suspend (String) -> Boolean, onClose: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  var text by remember(initial) { mutableStateOf(initial) }
+  val source = remember { MutableInteractionSource() }
+  val focused by source.collectIsFocusedAsState()
+  val focus = remember { FocusRequester() }
+  LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+  val field = stringResource(R.string.memory_note_name_field)
+  Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp).testTag("note-name-editor"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    EditorHeader(changed = text.isNotBlank() && text.trim() != initial, onSave = { onSave(text) }, onClose = onClose, tag = "note-name")
+    BasicTextField(
+      text,
+      { text = it.replace("\n", " ") },
+      Modifier.fillMaxWidth().heightIn(min = 44.dp).background(if (focused) colors.surfaceContainerHigh else colors.surfaceContainer, RoundedCornerShape(14.dp))
+        .padding(horizontal = 14.dp, vertical = 12.dp).focusRequester(focus).testTag("note-name-field").semantics { contentDescription = field },
+      textStyle = MaterialTheme.typography.titleMedium.copy(color = colors.onSurface),
+      cursorBrush = SolidColor(colors.onSurface),
+      interactionSource = source,
+      singleLine = true,
+    )
+    namingText(naming)?.let { Meta(it, Modifier.padding(start = 6.dp).testTag("note-name-problem"), color = toneColor(Tone.Danger)) }
+  }
+}
+
+/** Why a new name was not given, in the person's words; null when nothing went wrong. */
+@Composable
+internal fun namingText(naming: RenameResult?): String? =
+  when (naming) {
+    null, is RenameResult.Renamed -> null
+    RenameResult.Taken -> stringResource(R.string.memory_name_taken)
+    RenameResult.AppKeeps -> stringResource(R.string.memory_name_app)
+    is RenameResult.Refused -> stringResource(R.string.memory_problem_refused, naming.why)
+    RenameResult.Unreachable -> stringResource(R.string.memory_problem_unreachable)
+  }
 
 @Composable
 private fun problemText(state: NoteState): String? =

@@ -28,6 +28,7 @@ import dev.medra.app.widgets.parseLaunch
 import dev.medra.app.widgets.WidgetLaunch
 import dev.medra.app.ui.apps.AppLaunch
 import dev.medra.app.questions.QuestionWatch
+import dev.medra.app.phone.PhoneQueue
 import dev.medra.app.notifications.AgentNotices
 import dev.medra.app.notifications.Push
 import androidx.lifecycle.lifecycleScope
@@ -48,7 +49,11 @@ class MainActivity : ComponentActivity() {
     super.onNewIntent(intent)
     open = playerFrom(intent)
     launch = launchFrom(intent)
-    questionFrom(intent)?.let { question = it }
+    questionFrom(intent)?.let {
+      question = it
+      // A notification about a phone action opens its conversation: what waits for the phone is done now (phone/PhoneQueue.kt).
+      PhoneQueue.soon(this)
+    }
     if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) homePressed = System.nanoTime()
   }
 
@@ -75,6 +80,8 @@ class MainActivity : ComponentActivity() {
     Connection.shared().recheck()
     // Runs watched for questions are read again, in case the reads stopped while Medra was in the background.
     QuestionWatch.resume()
+    // At start and on coming back to the front, what agents asked the phone to do while it could not is done now.
+    PhoneQueue.soon(this)
     // What agents sent is fetched now and every minute while Medra is in front, and the push follows what the server says.
     AgentNotices.inFront(this, true)
     lifecycleScope.launch { Push.follow(this@MainActivity) }

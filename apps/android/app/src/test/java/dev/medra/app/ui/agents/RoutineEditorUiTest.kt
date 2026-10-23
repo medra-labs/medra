@@ -48,7 +48,7 @@ class RoutineEditorUiTest {
     rule.setContent {
       MaterialTheme {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-          RoutineEditor(initial, refused = null, onSave = { saved += it; true }, onClose = {})
+          RoutineEditor(initial, refused = null, onSave = { saved += it; true }, onClose = {}, advanced = setOf("cron"), startAdvanced = initial.whenKind == WhenKind.Cron)
         }
       }
     }

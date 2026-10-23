@@ -110,10 +110,23 @@ class LearningViewModel(
     }
   }
 
-  fun signalOff(kind: SignalKind) {
+  /**
+   * Turns [kind] off. [delete] is the person's answer to whether what was kept goes too (null when a remembered answer
+   * decides, [SignalOff.of]), and [remember] keeps that answer for next time.
+   */
+  fun signalOff(kind: SignalKind, delete: Boolean? = null, remember: Boolean = false) {
     viewModelScope.launch {
-      val row = api.setSignal(kind.id, false)
-      _state.update { it.copy(failed = row == null || row.on) }
+      val row = api.signalOff(kind.id, delete, remember && delete != null)
+      _state.update { it.copy(failed = row == null || row.on || (remember && delete != null && row.deleteOnOff != delete)) }
+      load()
+    }
+  }
+
+  /** Forgets the remembered answer for turning [kind] off: the next time asks again. */
+  fun forgetOffAnswer(kind: SignalKind) {
+    viewModelScope.launch {
+      val ok = api.forgetOffAnswer(kind.id)
+      _state.update { it.copy(failed = !ok) }
       load()
     }
   }

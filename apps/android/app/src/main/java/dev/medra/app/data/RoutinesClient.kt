@@ -78,7 +78,16 @@ data class Routine(
   val next: String? = null,
   /** Its last wake. */
   val last: Wake? = null,
+  /** Its schedule's kind is an advanced one (the server's `wake_advanced_schedules`): the editor keeps it under Avanzado. */
+  val advanced: Boolean = false,
 )
+
+/** One kind of schedule as the server lists it (`GET /routines/schedules`): its name, its fields and whether it is advanced. */
+@Serializable
+data class ScheduleKind(val kind: String, val fields: List<String> = emptyList(), val advanced: Boolean = false)
+
+@Serializable
+private data class ScheduleKinds(val schedules: List<ScheduleKind> = emptyList())
 
 /** What came of a change: done, refused with the server's words, or the server was not reached. */
 sealed interface RoutineResult {
@@ -89,6 +98,9 @@ sealed interface RoutineResult {
 
 /** Reads and changes an agent's routines and the log of their wakes. */
 class RoutinesClient(private val connection: Connection = Connection.shared()) {
+  /** Every kind of schedule the server knows, in order, with which are advanced; null when it cannot be read. */
+  suspend fun schedules(): List<ScheduleKind>? = get("/routines/schedules")?.let { runCatching { json.decodeFromString<ScheduleKinds>(it).schedules }.getOrNull() }
+
   /** The agent's routines; null when the server cannot be reached. */
   suspend fun list(agent: String): List<Routine>? = get("/agents/$agent/routines")?.let { runCatching { json.decodeFromString<List<Routine>>(it) }.getOrNull() }
 

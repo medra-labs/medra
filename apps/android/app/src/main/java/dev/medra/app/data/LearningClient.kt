@@ -74,7 +74,23 @@ data class SignalRow(
   val permission: String = "",
   val days: Int = 0,
   @SerialName("last_day") val lastDay: String? = null,
+  /** What turning it off does with what was kept, as the person chose to remember it: delete it (true), keep it (false), or ask (null). */
+  @SerialName("delete_on_off") val deleteOnOff: Boolean? = null,
 )
+
+/**
+ * Turning a signal off, by what the person remembered (docs/DECISIONS.md, "The phone side of the 2026-10-23 answers"):
+ * with nothing remembered the phone asks whether to delete what was kept ([Ask]); with a remembered answer it just turns it
+ * off and the server follows that answer ([Send]).
+ */
+sealed interface SignalOff {
+  data object Ask : SignalOff
+  data class Send(val remembered: Boolean) : SignalOff
+
+  companion object {
+    fun of(row: SignalRow): SignalOff = row.deleteOnOff?.let { Send(it) } ?: Ask
+  }
+}
 
 @Serializable
 data class SignalsState(val enabled: Boolean = false, val kinds: List<SignalRow> = emptyList())
@@ -89,6 +105,15 @@ interface LearningApi {
   suspend fun signals(): SignalsState?
   /** Turns a kind of signal on or off; its row as read back, or null. */
   suspend fun setSignal(kind: String, on: Boolean): SignalRow?
+
+  /**
+   * Turns a kind of signal off: [delete] what was kept or not (null: as the remembered answer says), and [remember] that
+   * answer for next time. Its row as read back, or null.
+   */
+  suspend fun signalOff(kind: String, delete: Boolean?, remember: Boolean): SignalRow? = setSignal(kind, false)
+
+  /** Forgets the remembered answer for turning [kind] off, so the next time asks again. True when the server kept it. */
+  suspend fun forgetOffAnswer(kind: String): Boolean = false
   suspend fun setLearner(name: String, on: Boolean): LearnerRow?
   /** The person's words for a fact; the fact as read back, or null. Empty words go back to what was learned. */
   suspend fun correct(id: String, text: String): Fact?
@@ -114,6 +139,12 @@ class LearningClient(private val connection: Connection = Connection.shared(), p
 
   override suspend fun setSignal(kind: String, on: Boolean): SignalRow? =
     connection.request("POST", "/signals/kinds/$kind", onBody(on))?.ok()?.let { runCatching { json.decodeFromString<SignalRow>(it) }.getOrNull() }
+
+  override suspend fun signalOff(kind: String, delete: Boolean?, remember: Boolean): SignalRow? =
+    connection.request("POST", "/signals/kinds/$kind", offBody(delete, remember))?.ok()?.let { runCatching { json.decodeFromString<SignalRow>(it) }.getOrNull() }
+
+  override suspend fun forgetOffAnswer(kind: String): Boolean =
+    connection.request("POST", "/settings/learning.$kind.delete_on_off", JsonObject(mapOf("value" to kotlinx.serialization.json.JsonNull)).toString())?.code in 200..299
 
   override suspend fun setLearner(name: String, on: Boolean): LearnerRow? =
     connection.request("POST", "/learning/learners/$name", onBody(on))?.ok()?.let { runCatching { json.decodeFromString<LearnerRow>(it) }.getOrNull() }
@@ -141,5 +172,17 @@ class LearningClient(private val connection: Connection = Connection.shared(), p
     fun offersOf(text: String): List<AddOffer>? = runCatching { json.decodeFromString<OffersReply>(text).offers }.getOrNull()
 
     fun onBody(on: Boolean): String = JsonObject(mapOf("on" to JsonPrimitive(on))).toString()
+
+    /** `{on: false}`, with `delete` and `remember` when the person answered the question; a remembered answer sends neither. */
+    fun offBody(delete: Boolean?, remember: Boolean): String =
+      JsonObject(
+        buildMap {
+          put("on", JsonPrimitive(false))
+          if (delete != null) {
+            put("delete", JsonPrimitive(delete))
+            if (remember) put("remember", JsonPrimitive(true))
+          }
+        },
+      ).toString()
   }
 }

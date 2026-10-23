@@ -58,6 +58,7 @@ import dev.medra.app.contract.Tone
 import dev.medra.app.data.Fact
 import dev.medra.app.data.LearnerRow
 import dev.medra.app.data.LearningApi
+import dev.medra.app.data.SignalOff
 import dev.medra.app.learning.Permissions
 import dev.medra.app.learning.PhonePermission
 import dev.medra.app.learning.SignalKind
@@ -97,6 +98,8 @@ fun LearningScreen(onBack: () -> Unit, onOffers: () -> Unit, onAdviser: (hired: 
     onPauseOrDispose {}
   }
   var editing by rememberSaveable { mutableStateOf<String?>(null) }
+  // The signal whose switch was turned off and asks, in place, whether what was kept goes too.
+  var askingOff by rememberSaveable { mutableStateOf<String?>(null) }
   val scroll = rememberScrollState()
   val colors = MaterialTheme.colorScheme
   val learning = state.learning
@@ -162,9 +165,29 @@ fun LearningScreen(onBack: () -> Unit, onOffers: () -> Unit, onAdviser: (hired: 
       Card(Modifier.testTag("signals")) {
         for (kind in SignalKind.entries) {
           val row = signals.kinds.firstOrNull { it.kind == kind.id } ?: continue
-          SignalRow(kind, row.on, kind.permission in granted, onSwitch = { on ->
-            if (on) { val turn = model.signalOn(kind); flow.ask(turn.needs) { model.finish(turn) } } else model.signalOff(kind)
-          }, onAllow = { flow.ask(listOf(kind.permission.id)) { granted = Permissions.granted(context); model.load() } })
+          SignalRow(
+            kind,
+            row.on,
+            kind.permission in granted,
+            onSwitch = { on ->
+              if (on) {
+                val turn = model.signalOn(kind)
+                flow.ask(turn.needs) { model.finish(turn) }
+              } else {
+                when (SignalOff.of(row)) {
+                  SignalOff.Ask -> askingOff = kind.id
+                  is SignalOff.Send -> model.signalOff(kind)
+                }
+              }
+            },
+            onAllow = { flow.ask(listOf(kind.permission.id)) { granted = Permissions.granted(context); model.load() } },
+            remembered = row.deleteOnOff,
+            asking = askingOff == kind.id && row.on,
+            retention = row.retentionDays,
+            onOff = { delete, remember -> askingOff = null; model.signalOff(kind, delete, remember) },
+            onStay = { askingOff = null },
+            onForget = { model.forgetOffAnswer(kind) },
+          )
         }
       }
     }
@@ -277,7 +300,21 @@ private fun FactEditor(fact: Fact, onSave: suspend (String) -> Boolean, onClose:
  * settings) it says so, with a way to give it again: its collector does not run meanwhile.
  */
 @Composable
-private fun SignalRow(kind: SignalKind, on: Boolean, granted: Boolean, onSwitch: (Boolean) -> Unit, onAllow: () -> Unit) {
+private fun SignalRow(
+  kind: SignalKind,
+  on: Boolean,
+  granted: Boolean,
+  onSwitch: (Boolean) -> Unit,
+  onAllow: () -> Unit,
+  /** What turning it off does with what was kept, as remembered (true deletes), or null when it asks. */
+  remembered: Boolean? = null,
+  /** It was switched off and asks, in place, whether what was kept goes too. */
+  asking: Boolean = false,
+  retention: Int = 0,
+  onOff: (delete: Boolean, remember: Boolean) -> Unit = { _, _ -> },
+  onStay: () -> Unit = {},
+  onForget: () -> Unit = {},
+) {
   val colors = MaterialTheme.colorScheme
   val name = stringResource(signalName(kind))
   Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp).testTag("signal-${kind.id}")) {
@@ -293,6 +330,41 @@ private fun SignalRow(kind: SignalKind, on: Boolean, granted: Boolean, onSwitch:
         Meta(stringResource(R.string.signal_not_granted), Modifier.weight(1f), color = toneColor(Tone.Warn))
         MedraButton(onAllow, label = stringResource(R.string.signal_allow), variant = ButtonVariant.Ghost, size = ButtonSize.Sm, modifier = Modifier.testTag("signal-allow-${kind.id}"))
       }
+    }
+    // Off asks in place whether what was kept goes too, once, unless the answer was remembered.
+    AnimatedVisibility(asking, enter = fadeIn(tween(300)) + expandVertically(tween(500, easing = ElasticEase.Out)), exit = fadeOut(tween(150)) + shrinkVertically(tween(300, easing = ElasticEase.Out))) {
+      OffQuestion(kind, name, retention, onOff, onStay)
+    }
+    // A remembered answer says what turning it off does, with a way to be asked again.
+    AnimatedVisibility(remembered != null && !asking, enter = fadeIn(tween(300)) + expandVertically(tween(500, easing = ElasticEase.Out)), exit = fadeOut(tween(150)) + shrinkVertically(tween(300, easing = ElasticEase.Out))) {
+      Row(Modifier.fillMaxWidth().padding(bottom = 2.dp).testTag("signal-remembered-${kind.id}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Meta(stringResource(if (remembered == true) R.string.signal_off_remembered_delete else R.string.signal_off_remembered_keep), Modifier.weight(1f))
+        MedraButton(onForget, label = stringResource(R.string.signal_off_forget), variant = ButtonVariant.Ghost, size = ButtonSize.Sm, modifier = Modifier.testTag("signal-forget-${kind.id}"))
+      }
+    }
+  }
+}
+
+/**
+ * The question a signal's switch asks as it goes off, in place under its row: whether what was kept goes too, how long it
+ * stays otherwise, and "Recordar mi respuesta". Leaving it on is a quiet answer of its own.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun OffQuestion(kind: SignalKind, name: String, retention: Int, onOff: (delete: Boolean, remember: Boolean) -> Unit, onStay: () -> Unit) {
+  var remember by rememberSaveable(kind.id) { mutableStateOf(false) }
+  val label = stringResource(R.string.signal_off_remember)
+  Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp).testTag("signal-off-${kind.id}"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Text(stringResource(R.string.signal_off_question, name.lowercase()), style = MaterialTheme.typography.bodyMedium)
+    if (retention > 0) Meta(stringResource(R.string.signal_off_keep_hint, retention))
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+      Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      MedraSwitch(remember, { remember = it }, Modifier.testTag("signal-off-remember-${kind.id}").semantics { contentDescription = label })
+    }
+    androidx.compose.foundation.layout.FlowRow(Modifier.padding(start = 0.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+      MedraButton({ onOff(true, remember) }, label = stringResource(R.string.signal_off_delete), icon = "trash-2", variant = ButtonVariant.Ghost, size = ButtonSize.Sm, modifier = Modifier.testTag("signal-off-delete-${kind.id}"))
+      MedraButton({ onOff(false, remember) }, label = stringResource(R.string.signal_off_keep), icon = "archive", variant = ButtonVariant.Ghost, size = ButtonSize.Sm, modifier = Modifier.testTag("signal-off-keep-${kind.id}"))
+      MedraButton(onStay, label = stringResource(R.string.signal_off_stay), icon = "x", variant = ButtonVariant.Ghost, size = ButtonSize.Sm, modifier = Modifier.testTag("signal-off-stay-${kind.id}"))
     }
   }
 }

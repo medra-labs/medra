@@ -35,6 +35,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
 import dev.medra.app.data.AssistantEvent
+import dev.medra.app.data.AskReply
+import dev.medra.app.data.askReplies
+import dev.medra.app.data.keptWords
+import androidx.compose.ui.platform.testTag
 import dev.medra.app.ui.actions.ActionButtonFace
 import dev.medra.app.ui.actions.ActionLabels
 import dev.medra.app.ui.actions.ActionPhase
@@ -62,11 +66,13 @@ import kotlinx.coroutines.delay
  * into a line, shimmering while what was allowed still runs, so what was decided stays in the thread. The backend's approval
  * has no way to edit the details first, so there is no Edit.
  *
- * When the yes can be kept for what the call reaches (an app), there are three answers, as Claude Code asks: just this
- * time, always there ("Siempre en Agua", the words the server sent), or no. A kept yes stays on the line once answered.
+ * Which answers it has is [askReplies], the one rule for every question: when the yes can be kept for what the call
+ * reaches (an app) there are three, as Claude Code asks: just this time, always there ("Siempre en Agua", the words the
+ * server sent), or no; the first time a phone action comes up, "Siempre", "Solo esta vez" and "Nunca". A kept answer stays
+ * on the line once answered.
  */
 @Composable
-fun Proposal(ask: AssistantEvent.Ask?, answered: Answered?, working: Boolean, onAnswer: (Boolean) -> Unit, modifier: Modifier = Modifier, onAlways: () -> Unit = {}) {
+fun Proposal(ask: AssistantEvent.Ask?, answered: Answered?, working: Boolean, onAnswer: (AskReply) -> Unit, modifier: Modifier = Modifier) {
   val look = actionSettings()
   val colors = MaterialTheme.colorScheme
   // The card keeps its words while it folds away.
@@ -105,12 +111,7 @@ fun Proposal(ask: AssistantEvent.Ask?, answered: Answered?, working: Boolean, on
     }
     // The decision leaves as soon as it is made, and the line is what stays.
     AnimatedVisibility(deciding, enter = disclosureIn(), exit = disclosureOut()) {
-      val always = last?.always
-      if (always != null) {
-        KeptAnswers(always, again, onAnswer, onAlways, Modifier.padding(top = 8.dp))
-      } else {
-        Answers(stringResource(R.string.allow), stringResource(R.string.not_now), again, onAnswer, Modifier.padding(top = 8.dp))
-      }
+      last?.let { Replies(it, again, onAnswer, Modifier.padding(top = 8.dp)) }
     }
   }
 }
@@ -143,23 +144,37 @@ private fun Answers(yes: String, no: String, confirmTwice: Boolean, onAnswer: (B
 }
 
 /**
- * The three answers of a question whose yes can be kept: just this time, always there, and no, quiet ones that wrap onto a
- * second line when the words do not fit in one. The two yeses are confirmed twice as [Answers] does for a risky call.
+ * The answers of a question, in [askReplies]' order: quiet ones that wrap onto a second line when the words do not fit in
+ * one. When there are two, they are the plain yes and no; with a kept one among them, "Solo esta vez" and "No" say which
+ * is not kept. A yes that must be confirmed twice asks again in its own square, as [Answers] does for a risky call.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun KeptAnswers(always: String, confirmTwice: Boolean, onAnswer: (Boolean) -> Unit, onAlways: () -> Unit, modifier: Modifier = Modifier) {
+private fun Replies(ask: AssistantEvent.Ask, confirmTwice: Boolean, onReply: (AskReply) -> Unit, modifier: Modifier = Modifier) {
   val size = actionSettings().smallSize
+  val replies = askReplies(ask)
+  val kept = replies.any { it == AskReply.Always || it == AskReply.Never }
+  val no = stringResource(if (kept) R.string.ask_no else R.string.not_now)
   FlowRow(modifier.offset(x = (-8).dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    if (confirmTwice) {
-      val once = stringResource(R.string.ask_once)
-      ConfirmButton(label = once, confirmLabel = once, cancelLabel = stringResource(R.string.ask_no), tone = ConfirmTone.Danger, variant = ConfirmVariant.Ghost, size = size, glyph = { _, color, m -> Glyph("check", color, m, size = 18.dp) }, onConfirm = { onAnswer(true) })
-      ConfirmButton(label = always, confirmLabel = always, cancelLabel = stringResource(R.string.ask_no), tone = ConfirmTone.Danger, variant = ConfirmVariant.Ghost, size = size, glyph = { _, color, m -> Glyph("check-check", color, m, size = 18.dp) }, onConfirm = onAlways)
-    } else {
-      MedraButton({ onAnswer(true) }, label = stringResource(R.string.ask_once), icon = "check", variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
-      MedraButton(onAlways, label = always, icon = "check-check", variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
+    for (reply in replies) {
+      val label = when (reply) {
+        AskReply.Once -> stringResource(if (kept) R.string.ask_once else R.string.allow)
+        AskReply.No -> no
+        else -> keptWords(ask, reply).orEmpty()
+      }
+      val icon = when (reply) {
+        AskReply.Once -> "check"
+        AskReply.Always -> "check-check"
+        AskReply.Never -> "ban"
+        AskReply.No -> "x"
+      }
+      val tag = Modifier.testTag("ask-reply-${reply.name.lowercase()}")
+      if (confirmTwice && reply.allow) {
+        ConfirmButton(label = label, confirmLabel = label, cancelLabel = no, tone = ConfirmTone.Danger, variant = ConfirmVariant.Ghost, size = size, glyph = { _, color, m -> Glyph(icon, color, m, size = 18.dp) }, onConfirm = { onReply(reply) }, modifier = tag)
+      } else {
+        MedraButton({ onReply(reply) }, label = label, icon = icon, variant = ButtonVariant.Ghost, size = ButtonSize.Sm, modifier = tag)
+      }
     }
-    MedraButton({ onAnswer(false) }, label = stringResource(R.string.ask_no), icon = "x", variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
   }
 }
 

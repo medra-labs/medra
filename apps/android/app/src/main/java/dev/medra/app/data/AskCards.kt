@@ -68,7 +68,7 @@ object AskCards {
       }
       if (questions.isEmpty()) null else AskCard.Questions(questions, o.text("recommended"), (o["previews"] as? JsonPrimitive)?.booleanOrNull == true)
     }
-    "phone" -> (o["params"] as? JsonObject)?.let { params -> o.text("action").takeIf { it.isNotBlank() }?.let { AskCard.Phone(PhoneAction(it, params, o.text("title"))) } }
+    "phone" -> PhoneAction.of(o)?.let { AskCard.Phone(it) }
     "plan" -> AskCard.Plan(o.text("name").ifBlank { o.text("title") }, o.text("plan"), (o["assumed"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull })
     else -> null
   }

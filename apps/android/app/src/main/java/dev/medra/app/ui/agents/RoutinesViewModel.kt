@@ -33,6 +33,9 @@ interface RoutinesApi {
 
   suspend fun agent(id: String): Agent?
 
+  /** The kinds of schedule the server calls advanced; null when it could not say. */
+  suspend fun advanced(): Set<String>? = null
+
   companion object {
     fun of(client: RoutinesClient = RoutinesClient(), agents: AgentsClient = AgentsClient()): RoutinesApi =
       object : RoutinesApi {
@@ -43,6 +46,7 @@ interface RoutinesApi {
         override suspend fun wake(agent: String, id: String) = client.wake(agent, id)
         override suspend fun log(agent: String?) = client.log(agent)
         override suspend fun agent(id: String) = agents.get(id)
+        override suspend fun advanced() = client.schedules()?.filter { it.advanced }?.map { it.kind }?.toSet()
       }
   }
 }
@@ -61,6 +65,8 @@ data class RoutinesState(
   val refused: String? = null,
   /** Routines deleted here whose Undo still waits (ui/actions/Removals.kt): out of the list, back if it is undone. */
   val hidden: Set<String> = emptySet(),
+  /** The kinds of schedule the server calls advanced, which the editor keeps under Avanzado (`GET /routines/schedules`). */
+  val advanced: Set<String> = emptySet(),
 )
 
 /** One agent's routines: listed, made, changed, paused, woken by hand and deleted, each change read back from the server. */
@@ -75,8 +81,11 @@ class RoutinesViewModel(private val agentId: String, private val api: RoutinesAp
 
   fun load() {
     viewModelScope.launch {
+      // Which kinds are advanced comes with the list, so the editor never shows one as a plain choice first.
+      val advanced = async { api.advanced() }
       val routines = api.list(agentId)
-      _state.update { it.copy(routines = routines ?: it.routines, loading = false) }
+      val kinds = advanced.await()
+      _state.update { it.copy(routines = routines ?: it.routines, loading = false, advanced = kinds ?: it.advanced) }
     }
   }
 

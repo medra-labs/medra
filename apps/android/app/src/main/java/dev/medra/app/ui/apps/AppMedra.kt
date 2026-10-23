@@ -145,7 +145,6 @@ fun AppMedraSheet(
             onSay = { if (chat.interact(i, it)) follow.on = true },
             onTap = { chat.tap(i, it) },
             onAnswer = { chat.answer(i, it) },
-            onAlways = { chat.answer(i, allow = true, always = true) },
             onCard = { id, answer -> chat.answerCard(i, id, answer) },
             onOffer = { id, make -> chat.decideOffer(i, id, make) },
             onRetry = chat::retry,

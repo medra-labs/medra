@@ -34,6 +34,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
 import dev.medra.app.data.Given
+import dev.medra.app.data.AgentTool
+import dev.medra.app.data.TOOL_PERMISSIONS
 import dev.medra.app.data.UseKind
 import dev.medra.app.ui.actions.ButtonSize
 import dev.medra.app.ui.actions.ButtonVariant
@@ -335,21 +337,120 @@ private fun UseRow(kind: UseKind, title: String, icon: String?, level: String, s
 /** The level as a pill with a chevron; tapped, it grows into the kind's levels, the chosen one checked, and "Como las demás" for an exception. */
 @Composable
 private fun LevelMenu(kind: UseKind, title: String, level: String, canFollow: Boolean, tag: String, onChoose: (String?) -> Unit) {
+  ChoicePill(
+    title,
+    kind.levels.map { it to useLevel(kind, it) },
+    level,
+    follow = if (canFollow) stringResource(R.string.use_follow) else null,
+    quiet = level == kind.levels.first(),
+    tag = tag,
+    onChoose = onChoose,
+  )
+}
+
+/**
+ * A choice in sight as a pill with a chevron, the one every list of an agent's things uses: tapped, it grows into its
+ * [options] (key and words), [chosen] checked, and [follow] (when given) to take the person's choice back.
+ */
+@Composable
+private fun ChoicePill(title: String, options: List<Pair<String, String>>, chosen: String, follow: String?, quiet: Boolean, tag: String, onChoose: (String?) -> Unit) {
   val colors = MaterialTheme.colorScheme
-  val items = kind.levels.map { option -> MenuItem(useLevel(kind, option), if (option == level) "check" else "", tag = "$tag-option-$option") { onChoose(option) } } +
-    if (canFollow) listOf(MenuItem(stringResource(R.string.use_follow), "undo-2", tag = "$tag-follow") { onChoose(null) }) else emptyList()
+  val words = options.firstOrNull { it.first == chosen }?.second ?: chosen
+  val items = options.map { (key, said) -> MenuItem(said, if (key == chosen) "check" else "", tag = "$tag-option-$key") { onChoose(key) } } +
+    if (follow != null) listOf(MenuItem(follow, "undo-2", tag = "$tag-follow") { onChoose(null) }) else emptyList()
   PopoverMenu(
-    label = stringResource(R.string.use_level_of, title, useLevel(kind, level)),
+    label = stringResource(R.string.use_level_of, title, words),
     items = items,
     modifier = Modifier.testTag(tag),
     align = PopoverAlign.End,
-    width = 220.dp,
+    width = 240.dp,
     triggerModifier = Modifier.height(36.dp).background(colors.surfaceContainer, CircleShape).padding(start = 14.dp, end = 10.dp),
     triggerShape = CircleShape,
   ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-      Text(useLevel(kind, level), style = MaterialTheme.typography.labelLarge, color = if (level == kind.levels.first()) colors.onSurfaceVariant else colors.onSurface)
+      Text(words, style = MaterialTheme.typography.labelLarge, color = if (quiet) colors.onSurfaceVariant else colors.onSurface)
       lucide("chevron-down")?.let { Icon(it, null, Modifier.size(14.dp), tint = colors.onSurfaceVariant) }
+    }
+  }
+}
+
+/** How many of [tools] get each answer, in the order the answers show, leaving out the ones none gets. */
+fun toolCounts(tools: List<AgentTool>): List<Pair<String, Int>> =
+  TOOL_PERMISSIONS.map { p -> p to tools.count { it.permission == p } }.filter { it.second > 0 }
+
+/** The words for Siempre, Preguntar and Nunca, the same wherever a phone action's answer shows. */
+@Composable
+fun toolPermission(permission: String): String =
+  stringResource(
+    when (permission) {
+      "allow" -> R.string.tool_allow
+      "deny" -> R.string.tool_deny
+      else -> R.string.tool_ask
+    },
+  )
+
+/**
+ * The phone actions an agent has, each with Siempre, Preguntar or Nunca (docs/DESIGN.md, a list of what an agent has).
+ * Folded, its name and how many get each answer ("Siempre 1 · Preguntar 10"); open, each action with its answer in
+ * sight as a pill, one tap from the three and, once the person chose one, "Como diga su autonomía", which gives it back.
+ * A change goes through [onSet]: the row says it is saving, and what shows after is [tools] as the server read them back,
+ * or a line that says it was not kept.
+ */
+@Composable
+fun ToolList(tools: List<AgentTool>, onSet: suspend (tool: String, permission: String?) -> Boolean, modifier: Modifier = Modifier, startOpen: Boolean = false) {
+  var open by remember { mutableStateOf(startOpen) }
+  var saving by remember { mutableStateOf<String?>(null) }
+  var failed by remember { mutableStateOf<String?>(null) }
+  val scope = rememberCoroutineScope()
+  val motion = LocalMotion.current
+  val colors = MaterialTheme.colorScheme
+  val options = TOOL_PERMISSIONS.map { it to toolPermission(it) }
+  Column(modifier.fillMaxWidth().animateContentSize(if (open) motion.open() else motion.close()).testTag("use-tools")) {
+    Row(
+      Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp))
+        .pressTone(RoundedCornerShape(12.dp), role = Role.Button) { open = !open }
+        .semantics { stateDescription = if (open) "expanded" else "collapsed" }
+        .padding(horizontal = 4.dp)
+        .testTag("use-tools-summary"),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Text(stringResource(R.string.tools_title), style = MaterialTheme.typography.bodyLarge)
+      Text(toolCounts(tools).map { (p, n) -> "${toolPermission(p)} $n" }.joinToString(" · "), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 2)
+      lucide(if (open) "chevron-up" else "chevron-down")?.let { Icon(it, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }
+    }
+    AnimatedVisibility(open, enter = disclosureIn(), exit = disclosureOut()) {
+      Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (tools.isEmpty()) Meta(stringResource(R.string.tools_none), Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
+        for (tool in tools) {
+          Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 4.dp).testTag("use-tools-${tool.tool}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+              lucide(dev.medra.app.ui.chat.toolIcon(tool.tool))?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
+              FadingText(tool.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+              if (saving == tool.tool) StatusText(stringResource(R.string.agent_level_saving), working = true, style = MaterialTheme.typography.labelMedium)
+              ChoicePill(
+                tool.title,
+                options,
+                tool.permission,
+                follow = if (tool.chosen) stringResource(R.string.tools_follow) else null,
+                quiet = tool.permission == "ask",
+                tag = "use-tools-${tool.tool}-pill",
+              ) { permission ->
+                if (saving == null && (permission != tool.permission || !tool.chosen) && (permission != null || tool.chosen)) {
+                  saving = tool.tool
+                  failed = null
+                  scope.launch {
+                    val kept = onSet(tool.tool, permission)
+                    saving = null
+                    if (!kept) failed = tool.tool
+                  }
+                }
+              }
+            }
+            if (failed == tool.tool) StatusText(stringResource(R.string.agent_level_failed), error = true, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+          }
+        }
+      }
     }
   }
 }

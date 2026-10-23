@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_waiting">Espera a que abras Medra, hasta las %1$s</string>
+    <string name="phone_expired">No se hizo: pasó su hora</string>
+    <string name="phone_later">%1$s, más tarde</string>
+
+    <string name="tools_title">Acciones en el teléfono</string>
+    <string name="tools_none">No tiene acciones en el teléfono.</string>
+    <string name="tools_follow">Lo que diga su autonomía</string>
+    <string name="tool_allow">Siempre</string>
+    <string name="tool_ask">Preguntar</string>
+    <string name="tool_deny">Nunca</string>
+
+    <string name="signal_off_question">¿Borrar también lo que se guardó de %1$s?</string>
+    <string name="signal_off_keep_hint">Si lo guardas, se borra solo a los %1$d días.</string>
+    <string name="signal_off_remember">Recordar mi respuesta</string>
+    <string name="signal_off_delete">Borrar</string>
+    <string name="signal_off_keep">Guardar</string>
+    <string name="signal_off_stay">Dejarla activada</string>
+    <string name="signal_off_remembered_delete">Al apagarla, se borra lo guardado</string>
+    <string name="signal_off_remembered_keep">Al apagarla, se guarda lo que hay</string>
+    <string name="signal_off_forget">Preguntar otra vez</string>
+
+    <string name="memory_note_menu">Más de %1$s</string>
+    <string name="memory_note_rename">Renombrar</string>
+    <string name="memory_note_delete">Borrar nota</string>
+    <string name="memory_note_name_field">Nombre de la nota</string>
+    <string name="memory_name_taken">Ya hay otra nota con ese nombre.</string>
+    <string name="memory_name_app">Una app guarda sus datos en esta nota. Cámbiala desde la app.</string>
+    <string name="removed_note">Borraste la nota %1$s</string>
+    <string name="removed_note_detail">Los agentes ya no la leerán. Tu servidor guarda una copia.</string>
+</resources>

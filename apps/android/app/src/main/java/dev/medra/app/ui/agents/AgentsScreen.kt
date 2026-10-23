@@ -174,6 +174,8 @@ fun AgentsScreen(
             uses = state.uses,
             onUse = { kind, key, level -> viewModel.setUse(agent.id, kind, key, level).await() },
             onOpenUse = { kind, key -> if (kind == UseKind.Skills) onSkill(key) else if (kind == UseKind.Connections) onConnection(agent.id, key) },
+            tools = state.tools[agent.id],
+            onTool = { tool, permission -> viewModel.setTool(agent.id, tool, permission).await() },
           )
         }
         if (state.failed) Meta(stringResource(R.string.agent_action_failed), color = MaterialTheme.colorScheme.error)
@@ -388,6 +390,8 @@ private fun AgentCard(
   uses: Map<UseKind, List<UseItem>> = emptyMap(),
   onUse: suspend (UseKind, String?, String?) -> Boolean = { _, _, _ -> false },
   onOpenUse: (UseKind, String) -> Unit = { _, _ -> },
+  tools: List<dev.medra.app.data.AgentTool>? = null,
+  onTool: suspend (String, String?) -> Boolean = { _, _ -> false },
 ) {
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
@@ -423,7 +427,7 @@ private fun AgentCard(
     }
     // The size is the card's to animate, so the controls only fade: after the card on opening, before it on closing.
     AnimatedVisibility(open, enter = fadeIn(tween(t.contentOpen, t.contentDelay, MedraEase)), exit = fadeOut(tween(t.contentLeave, easing = MedraEase))) {
-      AgentControls(agent, settings, onTerms, uses = uses, onUse = onUse, onOpenUse = onOpenUse)
+      AgentControls(agent, settings, onTerms, uses = uses, onUse = onUse, onOpenUse = onOpenUse, tools = tools, onTool = onTool)
     }
   }
 }

@@ -21,6 +21,8 @@ a stream and plays a fixed script, slowly enough to see each status line.
 - A message that asks the phone to do something calls the phone action for it (services/src/medra/tools/phone.py):
   "alarma", "temporizador", "calendario", "llegar", "llama", "comparte", "correo", "sms", "ajustes", "enlace" or
   "abre la app <name>". Then it says in a line what the phone answered.
+- A message with "pasos" or "steps" makes three calls that need no question (list the notes, search them, read one), one
+  every STEP_PAUSE seconds, before its first words, so the steps drawn under the status line can be seen.
 - Anything else reads the notes (notes_list, which needs no question) and answers in a few words.
 
 Run: python3 stand_in_model.py <port>. Point a backend at it with a provider whose base_url is http://127.0.0.1:<port>/v1.
@@ -153,9 +155,17 @@ def script(messages: list[dict]) -> list[bytes]:
         return inside_app(messages, asked)
     routine = "your routine" in asked  # a turn a routine woke (services/src/medra/wake)
     notifies = routine and ("avísame" in asked or "notify" in asked)
+    if "pasos" in asked or "steps" in asked:
+        calls = [("notes_list", {}), ("notes_search", {"query": "vuelos"}), ("notes_read", {"name": "gimnasio"})]
+        since = max((i for i, m in enumerate(messages) if m.get("role") == "user"), default=0)
+        done = len(tools_done(messages[since:]))
+        time.sleep(STEP_PAUSE)
+        if done < len(calls):
+            return tool_call(*calls[done])
+        return words("He mirado tus notas, buscado «vuelos» y leído «gimnasio»: no hay vuelos apuntados todavía.")
     if last.get("role") == "tool" and tools_done(messages)[-1:] and tools_done(messages)[-1].startswith("phone_"):
         told = last.get("content") or ""
-        return words("Hecho: lo tienes en pantalla." if told.startswith("Done on the phone") else "No ha salido: " + told[:120])
+        return words("Hecho: lo tienes en pantalla." if told.startswith(("Done on the phone", "Opened")) else "No ha salido: " + told[:120])
     if last.get("role") == "tool":
         if notifies:
             sent = "Sent to" in (last.get("content") or "")

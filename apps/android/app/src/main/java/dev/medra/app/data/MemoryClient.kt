@@ -8,6 +8,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.put
 
 /** An agent as the memory names it: who read a note, or who changed it. */
@@ -92,6 +94,23 @@ sealed interface NoteResult {
 }
 
 /** Reads and changes what Medra knows about the person (services/README.md, "Memory"). */
+/** What came of renaming a note: renamed (the note under its new name), the name is taken, an app keeps its data in it, or not done. */
+sealed interface RenameResult {
+  data class Renamed(val note: MemoryNote) : RenameResult
+  data object Taken : RenameResult
+  data object AppKeeps : RenameResult
+  data class Refused(val why: String) : RenameResult
+  data object Unreachable : RenameResult
+}
+
+/** What came of deleting a note: gone, an app keeps its data in it, or not done. */
+sealed interface DeleteResult {
+  data object Deleted : DeleteResult
+  data object AppKeeps : DeleteResult
+  data class Refused(val why: String) : DeleteResult
+  data object Unreachable : DeleteResult
+}
+
 class MemoryClient(private val connection: Connection = Connection.shared()) {
   suspend fun listing(agent: String? = null, lang: String? = null): MemoryListing? {
     val query = listOfNotNull(agent?.let { "agent=" + encode(it) }, lang?.let { "lang=" + encode(it) }).joinToString("&")
@@ -101,6 +120,13 @@ class MemoryClient(private val connection: Connection = Connection.shared()) {
   suspend fun note(name: String): MemoryNote? = get(path(name))?.let { runCatching { parseNote(it) }.getOrNull() }
 
   suspend fun change(name: String, change: LineChange): NoteResult = result(connection.request("POST", path(name) + "/lines", change.body()))
+
+  /** Gives the note [name] the name [new] (`POST /memory/notes/{name}/rename`). */
+  suspend fun rename(name: String, new: String): RenameResult =
+    renamed(connection.request("POST", path(name) + "/rename", JsonObject(mapOf("name" to JsonPrimitive(new))).toString()))
+
+  /** Deletes the note [name] (`DELETE /memory/notes/{name}`); the server keeps a copy in its memory folder. */
+  suspend fun delete(name: String): DeleteResult = deleted(connection.request("DELETE", path(name)))
 
   private suspend fun get(path: String): String? = connection.request("GET", path)?.takeIf { it.code == 200 }?.body
 
@@ -114,6 +140,30 @@ class MemoryClient(private val connection: Connection = Connection.shared()) {
     fun parseListing(text: String): MemoryListing = json.decodeFromString(text)
 
     fun parseNote(text: String): MemoryNote = json.decodeFromString(text)
+
+    /**
+     * Whose a 409 on a note is: an app keeps its data in it, or (on a rename) the name is someone else's. The server says
+     * which in its words (services/src/medra/memory/book.py), the app's first, since it is checked first.
+     */
+    private fun appKeeps(body: String): Boolean = RoutinesClient.detailOf(body).contains("app", ignoreCase = true)
+
+    fun renamed(reply: Reply?): RenameResult =
+      when {
+        reply == null -> RenameResult.Unreachable
+        reply.code in 200..299 -> runCatching { RenameResult.Renamed(parseNote(reply.body)) }.getOrDefault(RenameResult.Unreachable)
+        reply.code == 409 -> if (appKeeps(reply.body)) RenameResult.AppKeeps else RenameResult.Taken
+        else -> RenameResult.Refused(RoutinesClient.detailOf(reply.body))
+      }
+
+    fun deleted(reply: Reply?): DeleteResult =
+      when {
+        reply == null -> DeleteResult.Unreachable
+        reply.code in 200..299 ->
+          if (runCatching { Json.parseToJsonElement(reply.body).jsonObject["still_there"]?.jsonPrimitive?.booleanOrNull }.getOrNull() == true) DeleteResult.Refused("still there")
+          else DeleteResult.Deleted
+        reply.code == 409 -> DeleteResult.AppKeeps
+        else -> DeleteResult.Refused(RoutinesClient.detailOf(reply.body))
+      }
 
     /** A change's answer: the note, a 409 with the note as it is now, or the server's words. */
     fun result(reply: Reply?): NoteResult =

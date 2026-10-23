@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -53,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
 import dev.medra.app.data.Stale
+import dev.medra.app.data.AskReply
 import dev.medra.app.data.CardAnswer
 import dev.medra.app.data.AssistantEvent
 import dev.medra.app.ui.components.Aurora
@@ -211,7 +213,6 @@ fun ChatScreen(
             onSay = { if (viewModel.interact(i, it)) follow.on = true },
             onTap = { viewModel.tap(i, it) },
             onAnswer = { viewModel.answer(i, it) },
-            onAlways = { viewModel.answer(i, allow = true, always = true) },
             onCard = { id, answer -> viewModel.answerCard(i, id, answer) },
             onOffer = { id, make -> viewModel.decideOffer(i, id, make) },
             onRetry = viewModel::retry,
@@ -260,10 +261,9 @@ internal fun TurnView(
   canRetry: Boolean,
   onSay: (String) -> Unit,
   onTap: (String) -> Unit,
-  onAnswer: (Boolean) -> Unit,
+  /** The person answered the turn's question: a yes or a no, kept or not ("Siempre en Agua", "Nunca"). */
+  onAnswer: (AskReply) -> Unit,
   onOffer: (String, Boolean) -> Unit,
-  /** The person kept the yes for what the asked call reaches ("Siempre en Agua"). */
-  onAlways: () -> Unit = {},
   onRetry: () -> Unit,
   /** A tap that may answer back, run as a choice of its label in its group (ui/render/Choices.kt). */
   onPress: (group: String, label: String, act: () -> Unit) -> Unit = { _, _, act -> act() },
@@ -312,7 +312,7 @@ internal fun TurnView(
     if (turn.after.isNotEmpty()) SelectionContainer(Modifier.fixing(stale.after)) { WordsIn(turn.after, MaterialTheme.typography.bodyLarge, animate = arriving) }
     // The pages opened from this screen: a quiet line each, under the answer, that opens it again from what the server kept.
     turn.opened.forEach { page -> OpenedLine(page.title) { onReopen(page) } }
-    if (turn.asking != null || turn.answered != null) Proposal(turn.asking, turn.answered, progress.proposalRunning, onAnswer = onAnswer, onAlways = onAlways)
+    if (turn.asking != null || turn.answered != null) Proposal(turn.asking, turn.answered, progress.proposalRunning, onAnswer = onAnswer)
     turn.offers.forEach { offer -> OfferCard(offer, { onOffer(offer.id, it) }) }
     turn.apps.forEach { made -> AppCard(made.app, appCardLine(made)) }
     turn.cards.forEach { card -> ChatCardView(card) }
@@ -322,8 +322,30 @@ internal fun TurnView(
     FailureLine(turn.failure, turn.working, canRetry = turn.retry && canRetry, onRetry = onRetry)
     val line = (progress.line ?: if (progress.makingAnswer) stringResource(R.string.making_answer) else null)?.takeUnless { eachStep || making != null }
     if (line != null) WipeIn(true, null) { StatusText(line, working = true, style = MaterialTheme.typography.labelMedium) }
+    // Before the first words, what the agent did so far, in its own words, under the line: it leaves when the words come.
+    CallLines(if (eachStep || making != null) emptyList() else callsShown(turn, settings.callsShown))
     // By the working line, the directions the agent offers, if it offered any. Writing in the bar is the way to steer it.
     if (onSteer != null && turn.working && !turn.pending && turn.asking == null) SteerControl(turn.nudges, turn.steers.map { it.text }, onSteer)
+  }
+}
+
+/**
+ * The calls the agent made before its words (docs/DECISIONS.md, "Steps before the first words"): a short quiet list under
+ * the status line, each call wiping in as it comes and the list folding away once the answer starts. No marks and no
+ * colour: the status line above says what runs, these say what was done.
+ */
+@Composable
+internal fun CallLines(calls: List<ToolCall>, modifier: Modifier = Modifier) {
+  var last by remember { mutableStateOf(calls) }
+  if (calls.isNotEmpty()) last = calls
+  androidx.compose.animation.AnimatedVisibility(calls.isNotEmpty(), modifier, enter = dev.medra.app.ui.actions.disclosureIn(), exit = dev.medra.app.ui.actions.disclosureOut()) {
+    Column(Modifier.testTag("call-lines"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      last.forEach { call ->
+        androidx.compose.runtime.key(call.at) {
+          WipeIn(true, null) { dev.medra.app.ui.components.FadingText(call.line, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline) }
+        }
+      }
+    }
   }
 }
 

@@ -18,4 +18,6 @@ data class PhoneActionSettings(
   val clockSkipsScreen: Boolean = false,
   /** How many names an app search that matches several gives back to the agent. */
   val candidates: Int = 5,
+  /** How long the queue waits for a Medra screen to be in front before it starts an action (Android starts one only from there). */
+  val frontMillis: Long = 3000,
 )

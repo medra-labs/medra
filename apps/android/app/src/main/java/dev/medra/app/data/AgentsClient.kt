@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -137,6 +138,16 @@ data class Offer(val reads: List<String> = emptyList(), val writes: List<String>
 /** What came of a call that changes something. */
 enum class Outcome { Done, Conflict, Gone, Unreachable }
 
+/**
+ * One phone action an agent has (`GET /agents/{id}/tools`): its [tool], its title in the phone's language, the
+ * [permission] a call of it gets now (`allow`, `ask` or `deny`) and whether that is the person's own choice ([chosen]; false while
+ * they made none, so the agent's grants and autonomy decide).
+ */
+data class AgentTool(val tool: String, val title: String, val permission: String, val chosen: Boolean = false)
+
+/** The three answers a phone action can have for an agent, in the order they show: Siempre, Preguntar, Nunca. */
+val TOOL_PERMISSIONS: List<String> = listOf("allow", "ask", "deny")
+
 /** Reads and changes the agents the person has. */
 class AgentsClient(private val connection: Connection = Connection.shared()) {
   /** Every agent, the person's and the ones that could be hired. Null when the assistant cannot be reached. */
@@ -182,6 +193,17 @@ class AgentsClient(private val connection: Connection = Connection.shared()) {
       else -> Outcome.Conflict
     }
 
+  /** The phone actions [id] has, with what each gets now and the person's choice; null when it could not be read. */
+  suspend fun tools(id: String): List<AgentTool>? =
+    call("GET", "/agents/$id/tools")?.takeIf { it.first == 200 }?.let { runCatching { toolsOf(it.second) }.getOrNull() }
+
+  /**
+   * The person's choice for [tool] of [id]: `allow` (Siempre), `ask` (Preguntar), `deny` (Nunca), or null to give it back.
+   * The tools as the server read them back, or null when it was not done.
+   */
+  suspend fun setTool(id: String, tool: String, permission: String?): List<AgentTool>? =
+    call("POST", "/agents/$id/tools", toolBody(tool, permission))?.takeIf { it.first == 200 }?.let { runCatching { toolsOf(it.second) }.getOrNull() }
+
   private suspend fun call(method: String, path: String, body: String? = null): Pair<Int, String>? =
     connection.request(method, path, body)?.let { it.code to it.body }
 
@@ -198,6 +220,20 @@ class AgentsClient(private val connection: Connection = Connection.shared()) {
       ).toString()
 
     fun levelBody(app: String, level: AppLevel): String = JsonObject(mapOf("app" to JsonPrimitive(app), "level" to JsonPrimitive(level.wire))).toString()
+
+    fun toolBody(tool: String, permission: String?): String =
+      JsonObject(mapOf("tool" to JsonPrimitive(tool), "permission" to (permission?.let { JsonPrimitive(it) } ?: JsonNull))).toString()
+
+    /** `{id, tools}` as the server sends it, each title in [lang] when it has one. A row without a tool is left out. */
+    fun toolsOf(text: String, lang: String = language()): List<AgentTool> =
+      (Json.parseToJsonElement(text).jsonObject["tools"] as? kotlinx.serialization.json.JsonArray).orEmpty().mapNotNull { row ->
+        val o = row as? JsonObject ?: return@mapNotNull null
+        val tool = (o["tool"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        val titles = o["titles"] as? JsonObject
+        val title = (titles?.get(lang) as? JsonPrimitive)?.contentOrNull ?: (o["title"] as? JsonPrimitive)?.contentOrNull ?: tool
+        val permission = (o["permission"] as? JsonPrimitive)?.contentOrNull?.takeIf { it in TOOL_PERMISSIONS } ?: "ask"
+        AgentTool(tool, title, permission, (o["chosen"] as? JsonPrimitive)?.booleanOrNull == true)
+      }
 
     fun hireBody(template: String, days: Int?, apps: Map<String, AppLevel>, others: AppLevel? = null): String =
       JsonObject(

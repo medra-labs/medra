@@ -68,8 +68,24 @@ class RoutinesLogicTest {
   }
 
   @Test
+  fun `which kinds are choices and which are in Advanced is what the server says`() {
+    val table = listOf(
+      setOf("cron") to (listOf(WhenKind.None, WhenKind.Day, WhenKind.Weekdays, WhenKind.Hours) to listOf(WhenKind.Cron)),
+      emptySet<String>() to (WhenKind.entries.toList() to emptyList()),
+      setOf("cron", "hours") to (listOf(WhenKind.None, WhenKind.Day, WhenKind.Weekdays) to listOf(WhenKind.Hours, WhenKind.Cron)),
+      setOf("weekly") to (WhenKind.entries.toList() to emptyList()), // a kind this phone does not know changes nothing
+    )
+    for ((advanced, expected) in table) {
+      assertEquals("$advanced", expected.first, whenChoices(advanced))
+      assertEquals("$advanced", expected.second, advancedChoices(advanced))
+    }
+    val rows = RoutinesClient.json.decodeFromString<List<dev.medra.app.data.ScheduleKind>>("""[{"kind":"day","fields":["at"],"advanced":false},{"kind":"cron","fields":["cron"],"advanced":true}]""")
+    assertEquals(listOf("cron"), rows.filter { it.advanced }.map { it.kind })
+  }
+
+  @Test
   fun `cron is written in Advanced, not chosen, and writing or clearing it sets the schedule`() {
-    assertEquals(listOf(WhenKind.None, WhenKind.Day, WhenKind.Weekdays, WhenKind.Hours), WHEN_CHOICES)
+    val choices = whenChoices(setOf("cron"))
     val table = listOf(
       Triple(RoutineDraft(whenKind = WhenKind.Weekdays), "0 8 * * *", WhenKind.Cron),
       Triple(RoutineDraft(whenKind = WhenKind.Cron, cron = "0 8 * * *"), "", WhenKind.Day),
@@ -78,7 +94,7 @@ class RoutinesLogicTest {
       Triple(RoutineDraft(whenKind = WhenKind.None), "", WhenKind.None),
     )
     for ((draft, text, kind) in table) {
-      val after = draft.withCron(text)
+      val after = draft.withCron(text, choices)
       assertEquals("$draft + '$text'", kind, after.whenKind)
       assertEquals(text, after.cron)
     }

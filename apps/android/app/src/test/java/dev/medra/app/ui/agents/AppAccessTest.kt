@@ -16,6 +16,8 @@ import dev.medra.app.data.AppAccess
 import dev.medra.app.data.AppLevel
 import dev.medra.app.data.AssistantClient
 import dev.medra.app.data.AssistantEvent
+import dev.medra.app.data.AskReply
+import dev.medra.app.data.keptWords
 import dev.medra.app.data.MedraApp
 import dev.medra.app.ui.chat.Answered
 import dev.medra.app.ui.chat.Proposal
@@ -65,7 +67,11 @@ class AppAccessTest {
     var kept = false
     rule.setContent {
       MaterialTheme {
-        Proposal(asking, answered, working = false, onAnswer = { allow -> asking = null; answered = Answered(ask.title, allow) }, onAlways = { kept = true; asking = null; answered = Answered(ask.title, true, ask.always) })
+        Proposal(asking, answered, working = false, onAnswer = { reply ->
+          kept = reply == AskReply.Always
+          asking = null
+          answered = Answered(ask.title, reply.allow, keptWords(ask, reply))
+        })
       }
     }
     rule.onNodeWithText("Medra quiere apuntar 250 ml en Agua").assertIsDisplayed()
@@ -87,9 +93,29 @@ class AppAccessTest {
   }
 
   @Test
+  fun aPhoneActionTheFirstTimeOffersSiempreSoloEstaVezAndNunca() {
+    val ask = AssistantEvent.Ask("ask_3", "Medra quiere poner una alarma a las 7:00", "", always = "Siempre", never = "Nunca")
+    var asking by mutableStateOf<AssistantEvent.Ask?>(ask)
+    var answered by mutableStateOf<Answered?>(null)
+    val replies = ArrayList<AskReply>()
+    rule.setContent {
+      MaterialTheme {
+        Proposal(asking, answered, working = false, onAnswer = { reply -> replies += reply; asking = null; answered = Answered(ask.title, reply.allow, keptWords(ask, reply)) })
+      }
+    }
+    rule.onNodeWithText("Siempre").assertIsDisplayed()
+    rule.onNodeWithText("Solo esta vez").assertIsDisplayed()
+    rule.onNodeWithText("No").assertDoesNotExist()
+    rule.onNodeWithText("Nunca").assertIsDisplayed().performClick()
+    rule.waitForIdle()
+    assertEquals(listOf(AskReply.Never), replies)
+    rule.onNodeWithText("Nunca").assertIsDisplayed() // the kept no stays on the quiet line
+  }
+
+  @Test
   fun theAnswerThatKeepsTheYesIsSentOnlyWithAYes() {
-    assertEquals("""{"id":"a","allow":true,"always":true}""", AssistantClient.approveBody("a", allow = true, always = true))
-    assertEquals("""{"id":"a","allow":false}""", AssistantClient.approveBody("a", allow = false, always = true))
+    assertEquals("""{"id":"a","allow":true,"always":true}""", AssistantClient.approveBody("a", AskReply.Always))
+    assertEquals("""{"id":"a","allow":false}""", AssistantClient.approveBody("a", AskReply.No))
     fun event(type: String, text: String) = AssistantClient.event("data: " + JsonObject(mapOf("type" to JsonPrimitive(type), "text" to JsonPrimitive(text))))
     assertEquals("Siempre en Agua", (event("ask", """{"id": "a", "title": "t", "detail": "", "always": "Siempre en Agua"}""") as AssistantEvent.Ask).always)
     assertEquals(true, (event("answered", """{"id": "a", "allow": true, "always": true}""") as AssistantEvent.Answered).always)

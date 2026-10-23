@@ -7,6 +7,8 @@ import dev.medra.app.data.MemoryClient
 import dev.medra.app.data.MemoryListing
 import dev.medra.app.data.MemoryNote
 import dev.medra.app.data.NoteResult
+import dev.medra.app.data.RenameResult
+import dev.medra.app.data.DeleteResult
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,15 +24,49 @@ interface MemoryApi {
 
   suspend fun change(name: String, change: LineChange): NoteResult
 
+  suspend fun rename(name: String, new: String): RenameResult = RenameResult.Unreachable
+
+  suspend fun delete(name: String): DeleteResult = DeleteResult.Unreachable
+
   companion object {
     fun of(client: MemoryClient = MemoryClient()): MemoryApi =
       object : MemoryApi {
         override suspend fun listing(agent: String?, lang: String?) = client.listing(agent, lang)
         override suspend fun note(name: String) = client.note(name)
         override suspend fun change(name: String, change: LineChange) = client.change(name, change)
+        override suspend fun rename(name: String, new: String) = client.rename(name, new)
+        override suspend fun delete(name: String) = client.delete(name)
       }
   }
 }
+
+/**
+ * Notes deleted on the phone while their Undo waits (ui/actions/Removals.kt): out of every list until the delete is made
+ * or undone. [version] grows each time a delete is made, so the lists read the notes again.
+ */
+object NoteHides {
+  private val _hidden = MutableStateFlow<Set<String>>(emptySet())
+  val hidden: StateFlow<Set<String>> = _hidden
+  private val _version = MutableStateFlow(0)
+  val version: StateFlow<Int> = _version
+
+  fun hide(name: String) = _hidden.update { it + name }
+
+  fun show(name: String) = _hidden.update { it - name }
+
+  /** A note was renamed: the lists read the notes again. */
+  fun changed() = _version.update { it + 1 }
+
+  /** The delete of [name] was made: the lists read the notes again, and the name is free for a new note. */
+  fun gone(name: String) {
+    _version.update { it + 1 }
+    _hidden.update { it - name }
+  }
+}
+
+/** The listing without the notes whose delete waits for its Undo. */
+fun MemoryListing.without(hidden: Set<String>): MemoryListing =
+  if (hidden.isEmpty()) this else copy(groups = groups.map { g -> g.copy(notes = g.notes.filterNot { it.name in hidden }) })
 
 data class MemoryState(val listing: MemoryListing? = null, val loading: Boolean = true)
 
@@ -62,13 +98,18 @@ data class NoteState(
   val open: Int? = null,
   val problem: NoteProblem? = null,
   val refused: String? = null,
+  /** Why the last new name was not given: taken, an app keeps its data in the note, or the server's words. */
+  val naming: RenameResult? = null,
 )
 
 /**
  * One note: its lines, each opened in place to be changed or deleted, and a new one added at the end. Each change goes to
  * the server as the person's, and the note shown afterwards is the one the server answered with, so it is what agents read.
  */
-class NoteViewModel(private val name: String, focus: Int?, private val api: MemoryApi = MemoryApi.of()) : ViewModel() {
+class NoteViewModel(opened: String, focus: Int?, private val api: MemoryApi = MemoryApi.of()) : ViewModel() {
+  /** The note's name now: the one it opened with, or the one the person gave it here. */
+  var name: String = opened
+    private set
   private val _state = MutableStateFlow(NoteState())
   val state: StateFlow<NoteState> = _state
 
@@ -103,6 +144,33 @@ class NoteViewModel(private val name: String, focus: Int?, private val api: Memo
   }
 
   fun add(text: String): Deferred<Boolean> = if (text.isBlank()) done(false) else apply(LineChange.Add(text.trim()))
+
+  /**
+   * Gives the note the name [new]. Renamed, the note shown is the server's under its new name; a name that is taken or a
+   * note an app keeps its data in is said in place ([NoteState.naming]) and nothing changes.
+   */
+  fun rename(new: String): Deferred<Boolean> {
+    val wanted = new.trim()
+    if (wanted.isEmpty()) return done(false)
+    if (wanted == name) return done(true)
+    return viewModelScope.async {
+      val result = api.rename(name, wanted)
+      if (result is RenameResult.Renamed) {
+        name = result.note.name
+        _state.update { it.copy(note = result.note, naming = null) }
+        true
+      } else {
+        _state.update { it.copy(naming = result) }
+        false
+      }
+    }
+  }
+
+  /** The name editor closed: what it said goes with it. */
+  fun clearNaming() = _state.update { it.copy(naming = null) }
+
+  /** Deletes the note for good, once its Undo is over. True when the server no longer has it. */
+  suspend fun delete(): Boolean = api.delete(name) is DeleteResult.Deleted
 
   private fun done(value: Boolean): Deferred<Boolean> = viewModelScope.async { value }
 

@@ -31,6 +31,8 @@ data class ChatSettings(
   val buildStepsShown: Int = 4,
   /** How many key points of a plan the plan card shows before "Show all". */
   val planPoints: Int = 5,
+  /** Before the first words, how many of the calls the agent made show under the status line, the latest last. */
+  val callsShown: Int = 3,
   /** Whether a new, empty conversation opens with the cursor in the bar and the keyboard up, ready to write. */
   val keyboardOnNew: Boolean = true,
   /**

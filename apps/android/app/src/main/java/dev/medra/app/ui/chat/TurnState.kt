@@ -2,6 +2,8 @@ package dev.medra.app.ui.chat
 
 import dev.medra.app.data.AskCard
 import dev.medra.app.data.AskCards
+import dev.medra.app.data.AskReply
+import dev.medra.app.data.keptWords
 import dev.medra.app.data.AssistantEvent
 import dev.medra.app.data.CardAnswer
 import dev.medra.app.data.PlanChoice
@@ -45,6 +47,8 @@ internal fun turnAfter(turn: ChatTurn, event: AssistantEvent): ChatTurn = when (
   is AssistantEvent.WorkStart -> turn.copy(steps = stepsAfterWorkStart(turn.steps, event.run, event.parent, event.helper, event.title))
   is AssistantEvent.RoleStart -> turn.copy(steps = stepsAfterRoleStart(turn.steps, event.run, event.parent, event.title))
   is AssistantEvent.WorkEnd -> turn.copy(steps = stepsAfterWorkEnd(turn.steps, event.run, event.ok, event.said, event.why))
+  // A call of the turn's own agent (a log read again is told apart by its numbers, ChatLog.after; ids are the model's and may repeat). A sub-agent's calls stay in its block.
+  is AssistantEvent.Step -> if (event.nested) turn else turn.copy(calls = turn.calls + ToolCall(event.id, event.tool, event.line, turn.calls.size))
   is AssistantEvent.Steer -> turn.copy(steers = turn.steers + SteerLine(event.text, event.id, read = event.id == null))
   is AssistantEvent.SteerRead -> turn.copy(steers = turn.steers.map { if (it.id in event.ids) it.copy(read = true) else it })
   is AssistantEvent.SteerRemoved -> turn.copy(steers = turn.steers.filterNot { it.id == event.id })
@@ -65,7 +69,7 @@ internal fun turnAfter(turn: ChatTurn, event: AssistantEvent): ChatTurn = when (
   is AssistantEvent.Failed -> turn.settled(failed = true).copy(failure = event.message, retry = true)
   is AssistantEvent.Unavailable -> turn.settled(failed = true)
   is AssistantEvent.Answered -> when {
-    turn.asking?.id == event.id -> turn.answeredWith(event.allow, event.always)
+    turn.asking?.id == event.id -> turn.answeredWith(replyOf(event))
     turn.exchanges.any { it.id == event.id } -> turn.copy(exchanges = exchangesFromServer(turn.exchanges, event), status = null)
     else -> turn
   }
@@ -74,6 +78,20 @@ internal fun turnAfter(turn: ChatTurn, event: AssistantEvent): ChatTurn = when (
   // Files belong to the conversation, by the turn they came before (ChatLog.files).
   is AssistantEvent.Message, is AssistantEvent.OfferMade, is AssistantEvent.OfferDeclined, is AssistantEvent.Chose, is AssistantEvent.Edited, is AssistantEvent.Title, is AssistantEvent.Opened,
   is AssistantEvent.Attachment, is AssistantEvent.AttachmentRemoved -> turn
+}
+
+/** A call the agent made before its first words: its id, the tool, what it did in the person's words, and its place among the turn's calls ([at]). */
+data class ToolCall(val id: String, val tool: String, val line: String, val at: Int = 0)
+
+/**
+ * The calls a turn shows under its status line (docs/DECISIONS.md, "Steps before the first words"): only while it works
+ * and before anything of the answer showed, the latest [shown] of them, the latest last. Once words, a screen or a card
+ * the person must answer arrive, none: the answer takes their place.
+ */
+internal fun callsShown(turn: ChatTurn, shown: Int): List<ToolCall> {
+  if (!turn.working || turn.pending || turn.asking != null) return emptyList()
+  if (turn.text.isNotEmpty() || turn.before.isNotEmpty() || turn.screen.piece != null || turn.after.isNotEmpty() || turn.exchanges.any { it.pending }) return emptyList()
+  return turn.calls.takeLast(shown.coerceAtLeast(0))
 }
 
 /**
@@ -130,6 +148,9 @@ internal fun ChatLog.after(seq: Long, event: AssistantEvent): ChatLog {
     event is AssistantEvent.Opened -> turns.mapIndexed { i, t -> if (i == event.turn) t.copy(opened = openedWith(t.opened, OpenedPage(event.title, event.page))) else t }
     // The conversation's title belongs to no turn: the header takes it (ChatViewModel.title).
     event is AssistantEvent.Title -> turns
+    // A phone action done later from the queue is answered after its turn: the answer finds the card it belongs to.
+    event is AssistantEvent.Answered && last != null && last.exchanges.none { it.id == event.id } && turns.any { t -> t.exchanges.any { it.id == event.id } } ->
+      turns.map { t -> if (t.exchanges.any { it.id == event.id }) t.copy(exchanges = exchangesFromServer(t.exchanges, event)) else t }
     last == null -> turns
     else -> turns.dropLast(1) + turnAfter(last, event)
   }
@@ -137,9 +158,17 @@ internal fun ChatLog.after(seq: Long, event: AssistantEvent): ChatLog {
 }
 
 /** The turn once the person answered its question. Nothing runs until the backend says so with a status. */
-internal fun ChatTurn.answeredWith(allow: Boolean, always: Boolean = false): ChatTurn {
+internal fun ChatTurn.answeredWith(reply: AskReply): ChatTurn {
   val ask = asking ?: return this
-  return copy(asking = null, answered = Answered(ask.title, allow, ask.always?.takeIf { allow && always }), status = null)
+  return copy(asking = null, answered = Answered(ask.title, reply.allow, keptWords(ask, reply)), status = null)
+}
+
+/** The answer the server's `answered` event says was given: a yes or a no, kept or not. */
+internal fun replyOf(event: AssistantEvent.Answered): AskReply = when {
+  event.allow && event.always -> AskReply.Always
+  event.allow -> AskReply.Once
+  event.never -> AskReply.Never
+  else -> AskReply.No
 }
 
 /**
@@ -180,7 +209,16 @@ internal fun progressOf(turn: ChatTurn): TurnProgress {
  * A card a tool put to the person in a turn (services/src/medra/harness/asking.py): a question card or a plan, and what
  * they answered. [unanswered] is a card whose wait ended with no answer (the time ran out, or the turn was stopped).
  */
-data class Exchange(val id: String, val card: AskCard, val answer: CardAnswer? = null, val unanswered: Boolean = false) {
+data class Exchange(
+  val id: String,
+  val card: AskCard,
+  val answer: CardAnswer? = null,
+  val unanswered: Boolean = false,
+  /** A phone action the phone did later, from the server's queue, after its turn had moved on. */
+  val late: Boolean = false,
+  /** A phone action whose time passed before the phone could do it: the server dropped it. */
+  val expired: Boolean = false,
+) {
   /** It waits for the person now. */
   val pending: Boolean get() = answer == null && !unanswered
 }
@@ -189,8 +227,8 @@ data class Exchange(val id: String, val card: AskCard, val answer: CardAnswer? =
 internal fun exchangesWith(exchanges: List<Exchange>, next: Exchange): List<Exchange> = if (exchanges.any { it.id == next.id }) exchanges else exchanges + next
 
 /** The cards once the person answered [id] on this phone. */
-internal fun exchangesAnswered(exchanges: List<Exchange>, id: String, answer: CardAnswer): List<Exchange> =
-  exchanges.map { if (it.id == id) it.copy(answer = answer, unanswered = false) else it }
+internal fun exchangesAnswered(exchanges: List<Exchange>, id: String, answer: CardAnswer, late: Boolean = false): List<Exchange> =
+  exchanges.map { if (it.id == id) it.copy(answer = answer, unanswered = false, late = it.late || late, expired = false) else it }
 
 /** The cards once the server says how [event]'s card was answered: its answer, or none when the wait ran out. */
 internal fun exchangesFromServer(exchanges: List<Exchange>, event: AssistantEvent.Answered): List<Exchange> =
@@ -198,7 +236,8 @@ internal fun exchangesFromServer(exchanges: List<Exchange>, event: AssistantEven
     if (it.id != event.id) it
     else {
       val answer = if (event.allow) AskCards.answer(it.card, event.answer) else null
-      if (answer != null) it.copy(answer = answer, unanswered = false) else it.copy(unanswered = it.answer == null)
+      if (answer != null) it.copy(answer = answer, unanswered = false, late = it.late || event.late, expired = false)
+      else it.copy(unanswered = it.answer == null, expired = it.answer == null && event.expired && event.late)
     }
   }
 

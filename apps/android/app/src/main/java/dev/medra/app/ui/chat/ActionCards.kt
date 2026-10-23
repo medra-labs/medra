@@ -78,6 +78,9 @@ import dev.medra.app.ui.render.lucide
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 /**
  * What an agent did in a turn besides an app, as a card under the answer, in the same calm surface as the app card: a note
@@ -328,20 +331,59 @@ internal fun phoneIcon(kind: String, params: kotlinx.serialization.json.JsonObje
   null -> "smartphone"
 }
 
-/** What came of a phone action, in the person's words: where it showed, or why it did not. Null while it is being done. */
-@Composable
-internal fun phoneOutcome(exchange: Exchange): String? {
-  val result = (exchange.answer as? CardAnswer.Phone)?.result
-  if (result == null) return if (exchange.unanswered) stringResource(R.string.phone_not_done) else null
-  if (result.done) return result.app?.let { stringResource(R.string.phone_done_in, it) } ?: stringResource(R.string.phone_done)
-  return when (result.why) {
-    PhoneResult.NO_APP -> stringResource(R.string.phone_no_app)
-    PhoneResult.NO_MATCH -> stringResource(R.string.phone_no_match, result.name.orEmpty())
-    PhoneResult.SEVERAL -> stringResource(R.string.phone_several, result.candidates.joinToString(", "))
-    PhoneResult.NOT_SHOWN -> stringResource(R.string.phone_not_shown)
-    else -> stringResource(R.string.phone_failed)
-  }
+/** Where a phone action stands, as its card says it. */
+sealed interface PhoneStage {
+  /** It is being done now. */
+  data object Working : PhoneStage
+  /** Its turn moved on and it waits on the server for the phone, until [until]: it is done when Medra can. */
+  data class Waiting(val until: OffsetDateTime) : PhoneStage
+  /** Its time passed before the phone could do it. */
+  data object Expired : PhoneStage
+  /** It was not done, and nothing says it still may be. */
+  data object NotDone : PhoneStage
+  /** The phone did it (or tried): [late] when it did it from the queue, after the turn. */
+  data class Ended(val result: PhoneResult, val late: Boolean) : PhoneStage
 }
+
+/**
+ * The stage of a phone action's card at [now], the one rule for every way its answer comes: done or tried here or from the
+ * queue (`late`), dropped by the server (`expired`), waiting in the queue after its turn ended, or never done.
+ */
+internal fun phoneStage(exchange: Exchange, now: OffsetDateTime): PhoneStage {
+  (exchange.answer as? CardAnswer.Phone)?.result?.let { return PhoneStage.Ended(it, exchange.late) }
+  if (exchange.expired) return PhoneStage.Expired
+  if (!exchange.unanswered) return PhoneStage.Working
+  val until = (exchange.card as? AskCard.Phone)?.action?.until?.let { runCatching { OffsetDateTime.parse(it) }.getOrNull() } ?: return PhoneStage.NotDone
+  return if (until.isBefore(now)) PhoneStage.Expired else PhoneStage.Waiting(until)
+}
+
+/** The face of a phone action by its server tool (`phone_alarm`), for the list of an agent's actions. */
+internal fun toolIcon(tool: String): String = PhoneKind.ofTool(tool)?.let { phoneIcon(it.wire, kotlinx.serialization.json.JsonObject(emptyMap())) } ?: "smartphone"
+
+/** What came of a phone action, in the person's words: where it showed, why it did not, or that it waits. Null while it is being done. */
+@Composable
+internal fun phoneOutcome(exchange: Exchange, now: OffsetDateTime = OffsetDateTime.now()): String? =
+  when (val stage = phoneStage(exchange, now)) {
+    PhoneStage.Working -> null
+    is PhoneStage.Waiting -> stringResource(R.string.phone_waiting, stage.until.atZoneSameInstant(ZoneId.systemDefault()).toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm")))
+    PhoneStage.Expired -> stringResource(R.string.phone_expired)
+    PhoneStage.NotDone -> stringResource(R.string.phone_not_done)
+    is PhoneStage.Ended -> {
+      val result = stage.result
+      val said = if (result.done) {
+        result.app?.let { stringResource(R.string.phone_done_in, it) } ?: stringResource(R.string.phone_done)
+      } else {
+        when (result.why) {
+          PhoneResult.NO_APP -> stringResource(R.string.phone_no_app)
+          PhoneResult.NO_MATCH -> stringResource(R.string.phone_no_match, result.name.orEmpty())
+          PhoneResult.SEVERAL -> stringResource(R.string.phone_several, result.candidates.joinToString(", "))
+          PhoneResult.NOT_SHOWN -> stringResource(R.string.phone_not_shown)
+          else -> stringResource(R.string.phone_failed)
+        }
+      }
+      if (stage.late) stringResource(R.string.phone_later, said) else said
+    }
+  }
 
 /**
  * Something an agent asked the phone to do: the action in one line, and under it that it is being done, where it showed,
@@ -351,7 +393,8 @@ internal fun phoneOutcome(exchange: Exchange): String? {
 internal fun PhoneActionCard(card: AskCard.Phone, exchange: Exchange, modifier: Modifier = Modifier) {
   val colors = MaterialTheme.colorScheme
   val outcome = phoneOutcome(exchange)
-  val failed = outcome != null && (exchange.answer as? CardAnswer.Phone)?.result?.done != true
+  val stage = phoneStage(exchange, OffsetDateTime.now())
+  val failed = stage == PhoneStage.Expired || stage == PhoneStage.NotDone || (stage as? PhoneStage.Ended)?.result?.done == false
   CardRow(modifier.testTag("phone-action"), onClick = null) {
     IconTile(phoneIcon(card.action.kind, card.action.params))
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

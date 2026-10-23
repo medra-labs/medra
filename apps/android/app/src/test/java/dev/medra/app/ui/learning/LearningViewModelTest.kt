@@ -7,6 +7,7 @@ import dev.medra.app.data.LearningApi
 import dev.medra.app.data.LearningClient
 import dev.medra.app.data.AddOffer
 import dev.medra.app.data.SignalRow
+import dev.medra.app.data.SignalOff
 import dev.medra.app.data.SignalsState
 import dev.medra.app.learning.PhonePermission
 import dev.medra.app.learning.SignalKind
@@ -51,7 +52,16 @@ private class FakeApi : LearningApi {
   }
   override suspend fun dismiss(id: String): List<AddOffer>? { calls += "dismiss $id"; offers = offers.filterNot { it.id == id }; return offers }
   override suspend fun learning() = learning.takeIf { reachable }
-  override suspend fun signals() = SignalsState(true, SignalKind.entries.map { SignalRow(it.id, it.id in on, permission = it.permission.id) }).takeIf { reachable }
+  /** The remembered answer for turning each kind off, as `learning.<kind>.delete_on_off` keeps it. */
+  val remembered = mutableMapOf<String, Boolean>()
+  override suspend fun signals() = SignalsState(true, SignalKind.entries.map { SignalRow(it.id, it.id in on, permission = it.permission.id, deleteOnOff = remembered[it.id]) }).takeIf { reachable }
+  override suspend fun signalOff(kind: String, delete: Boolean?, remember: Boolean): SignalRow? {
+    calls += "off $kind ${LearningClient.offBody(delete, remember)}"
+    on -= kind
+    if (remember && delete != null) remembered[kind] = delete
+    return SignalRow(kind, false, deleteOnOff = remembered[kind])
+  }
+  override suspend fun forgetOffAnswer(kind: String): Boolean { calls += "forget answer $kind"; remembered -= kind; return true }
   override suspend fun setSignal(kind: String, on: Boolean): SignalRow? { calls += "signal $kind $on"; if (on) this.on += kind else this.on -= kind; return SignalRow(kind, on) }
   override suspend fun setLearner(name: String, on: Boolean): LearnerRow? { calls += "learner $name $on"; return LearnerRow(name, on) }
   override suspend fun correct(id: String, text: String): Fact? { calls += "correct $id $text"; return learning.facts.first { it.id == id }.copy(text = text, corrected = true) }
@@ -67,6 +77,36 @@ class LearningViewModelTest {
 
   @Before fun setUp() = Dispatchers.setMain(dispatcher)
   @After fun tearDown() = Dispatchers.resetMain()
+
+  @Test
+  fun `turning a signal off asks unless the answer was remembered, and sends what was answered`() = runTest(dispatcher) {
+    // What turning off does, by what is remembered: nothing asks; a remembered answer just turns it off.
+    val table = mapOf<Boolean?, SignalOff>(null to SignalOff.Ask, true to SignalOff.Send(true), false to SignalOff.Send(false))
+    for ((kept, plan) in table) assertEquals("$kept", plan, SignalOff.of(SignalRow("screen", true, deleteOnOff = kept)))
+    // The body for every answer: without one the server follows what it remembers, and only an answer is remembered.
+    val bodies = listOf(
+      Triple(null, false, """{"on":false}"""),
+      Triple(null, true, """{"on":false}"""),
+      Triple(true, false, """{"on":false,"delete":true}"""),
+      Triple(false, false, """{"on":false,"delete":false}"""),
+      Triple(true, true, """{"on":false,"delete":true,"remember":true}"""),
+      Triple(false, true, """{"on":false,"delete":false,"remember":true}"""),
+    )
+    for ((delete, remember, body) in bodies) assertEquals("$delete $remember", body, LearningClient.offBody(delete, remember))
+
+    val api = FakeApi()
+    api.on += "screen"
+    val model = LearningViewModel(api)
+    advanceUntilIdle()
+    model.signalOff(SignalKind.Screen, delete = true, remember = true)
+    advanceUntilIdle()
+    assertEquals("off screen {\"on\":false,\"delete\":true,\"remember\":true}", api.calls.last())
+    assertEquals(true, model.state.value.signals!!.kinds.first { it.kind == "screen" }.deleteOnOff)
+    assertFalse(model.state.value.failed)
+    model.forgetOffAnswer(SignalKind.Screen)
+    advanceUntilIdle()
+    assertEquals(null, model.state.value.signals!!.kinds.first { it.kind == "screen" }.deleteOnOff)
+  }
 
   @Test
   fun `the offers, the facts and the signals are read, and the collectors hear the signals`() = runTest(dispatcher) {
@@ -167,7 +207,7 @@ class LearningViewModelTest {
     model.signalOff(SignalKind.Screen)
     model.learnerOff("sleep")
     advanceUntilIdle()
-    assertTrue("signal screen false" in api.calls)
+    assertTrue("off screen {\"on\":false}" in api.calls)
     assertTrue("learner sleep false" in api.calls)
     assertFalse(model.state.value.signals!!.kinds.first { it.kind == "screen" }.on)
   }

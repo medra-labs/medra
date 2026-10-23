@@ -14,6 +14,11 @@ import dev.medra.app.data.AssistantEvent
 import dev.medra.app.data.AskCard
 import dev.medra.app.data.CardAnswer
 import dev.medra.app.phone.PhoneActor
+import dev.medra.app.phone.PhoneActionsApi
+import dev.medra.app.phone.PhoneClaims
+import dev.medra.app.phone.PhoneDoer
+import dev.medra.app.phone.Attempt
+import dev.medra.app.data.AskReply
 import dev.medra.app.data.Connection
 import dev.medra.app.data.Conversation
 import dev.medra.app.data.Reach
@@ -89,6 +94,8 @@ data class ChatTurn(
   val retry: Boolean = false,
   /** What the assistant did on the way, one step per status line it sent. */
   val steps: List<ChatStep> = emptyList(),
+  /** The calls the agent made, each with its own line (`step` events), shown before the first words ([callsShown]). */
+  val calls: List<ToolCall> = emptyList(),
   /** The question the person answered, kept as a quiet line. */
   val answered: Answered? = null,
   /** What the assistant offers at the end of its answer. */
@@ -176,9 +183,11 @@ class ChatViewModel(
   private val attachments: AttachmentsClient = AttachmentsClient(),
   /** Does what an agent asks the phone to do (an alarm, a map, an app opened), and says what really showed. */
   private val phone: PhoneActor = PhoneActor.of(context),
+  /** The phone actions this process took on, so none is done twice whichever way it came (phone/PhoneQueue.kt). */
+  private val claims: PhoneClaims = PhoneClaims.shared,
 ) : ViewModel() {
-  /** The phone actions of this conversation that were done here or are being done, so none is done twice. */
-  private val acted = HashSet<String>()
+  /** The one way a phone action is done, here and from the queue. */
+  private val doer = PhoneDoer(PhoneActionsApi.of(client), phone, claims)
 
   /** Phone actions that came while the conversation was not on screen, by id with their turn: done when it is again. */
   private val actLater = LinkedHashMap<String, Pair<Int, AskCard.Phone>>()
@@ -367,6 +376,13 @@ class ChatViewModel(
     }
     // The person's apps, so a shortcut in a screen is drawn with its app's face.
     viewModelScope.launch { readApps() }
+    // A phone action of this conversation done here or from the queue: its card says what came of it at once. One done
+    // after its turn ended was done later, from the queue, and says so.
+    viewModelScope.launch {
+      claims.results.collect { (done, result) ->
+        _turns.update { list -> list.map { t -> if (t.exchanges.any { it.id == done }) t.copy(exchanges = exchangesAnswered(t.exchanges, done, CardAnswer.Phone(result), late = !t.working)) else t } }
+      }
+    }
     // A header read while the server was away is read again when it is back.
     viewModelScope.launch { connection.recovered.collect { agents.get(agentId)?.let { _agent.value = it } } }
     // Opened from a card: the person's words are sent at once, without waiting for the header.
@@ -548,7 +564,7 @@ class ChatViewModel(
       // Something an agent asks the phone to do: done here, once the conversation is on screen.
       is AssistantEvent.Ask -> (event.card as? AskCard.Phone)?.let { act(index, event.id, it) }
       // Done or given up elsewhere (another phone, or the wait ran out): nothing is left to do here.
-      is AssistantEvent.Answered -> { actLater.remove(event.id); acted += event.id }
+      is AssistantEvent.Answered -> { actLater.remove(event.id); claims.claim(event.id) }
       is AssistantEvent.Card -> {
         followCard(event.card)
         // A line a tool wrote while the person watched is offered with Undo; one read again from the log is not.
@@ -826,36 +842,29 @@ class ChatViewModel(
     send(message)
   }
 
-  /** The person answered a question the assistant is waiting on; [always] keeps the yes for what the call reaches. */
-  fun answer(index: Int, allow: Boolean, always: Boolean = false) {
+  /** The person answered a question the assistant is waiting on: a yes or a no, kept for what the call reaches or not. */
+  fun answer(index: Int, reply: AskReply) {
     val ask = _turns.value.getOrNull(index)?.asking ?: return
-    change(index) { it.answeredWith(allow, always) }
-    viewModelScope.launch { client.answer(ask.id, allow, always) }
+    change(index) { it.answeredWith(reply) }
+    viewModelScope.launch { client.answer(ask.id, reply) }
   }
 
   /**
    * Does what an agent asked the phone to do in turn [index] ([card], waiting under [id]). Only while the conversation is on
-   * screen: Android lets an app in front open another's screen, and the person sees it come up. Before acting it asks the
-   * server whether the turn still waits, so an action read again from the log is never done twice; then it does it, shows
-   * what came of it at once and tells the server what really showed.
+   * screen: Android lets an app in front open another's screen, and the person sees it come up. It goes the one way every
+   * phone action goes ([PhoneDoer]): taken on once, left when its time has passed, asked whether it still waits (so an
+   * action read again from the log is never done twice), done, and the server told what really showed; the card says it
+   * from [PhoneClaims.results].
    */
   private fun act(index: Int, id: String, card: AskCard.Phone) {
-    if (id in acted) return
+    if (claims.claimed(id)) return
     if (!onScreen) {
       actLater[id] = index to card
       return
     }
-    acted += id
     viewModelScope.launch {
-      val waits = client.waiting(id)
-      if (waits != true) {
-        // Not reachable now: tried again when the screen comes back. No longer waiting: nothing to do.
-        if (waits == null) { acted -= id; actLater[id] = index to card }
-        return@launch
-      }
-      val result = phone.perform(card.action)
-      change(index) { it.copy(exchanges = exchangesAnswered(it.exchanges, id, CardAnswer.Phone(result))) }
-      client.answer(id, CardAnswer.Phone(result))
+      // Not reachable now: tried again when the screen comes back.
+      if (doer.attempt(id, card.action) == Attempt.NotNow) actLater[id] = index to card
     }
   }
 

@@ -46,6 +46,11 @@ sealed interface AssistantEvent {
    * with their [role] and, when the builder delivered nothing, [why] ("steps", "timeout", "error", "not_delivered").
    */
   data class WorkEnd(val run: String, val ok: Boolean, val said: String = "", val role: String? = null, val why: String? = null) : AssistantEvent
+  /**
+   * A call the agent makes before its words, as the server names it (`step`): [line] says what this call does in the
+   * person's words ("Leer tu nota Compra"). [nested] is a call of a sub-agent's run, which its own block shows.
+   */
+  data class Step(val id: String, val tool: String, val title: String, val line: String, val nested: Boolean = false) : AssistantEvent
   /** The person wrote [text] while the turn worked: it waits, as [id], until an agent reads it at its next step. */
   data class Steer(val text: String, val id: String? = null) : AssistantEvent
   /** An agent read the waiting lines [ids]. */
@@ -68,6 +73,8 @@ sealed interface AssistantEvent {
     val card: AskCard? = null,
     /** The words of the answer that keeps the yes for what the call reaches ("Siempre en Agua"), when it can be kept. */
     val always: String? = null,
+    /** The words of the answer that keeps the no ("Nunca"), when it can be kept: the first time a phone action comes up. */
+    val never: String? = null,
   ) : AssistantEvent
   /** The agent offers something at the end of its answer, just before [Done]: today an app made from a template. */
   data class Offer(val offer: AppOffer) : AssistantEvent
@@ -85,7 +92,18 @@ sealed interface AssistantEvent {
    * The person's answer to the question [id], once the server has it (or the wait ran out: a no). [answer] is the answer to
    * a card ([Ask.card]) as the server has it, read against its card by [AskCards.answer].
    */
-  data class Answered(val id: String, val allow: Boolean, val answer: JsonObject? = null, val always: Boolean = false) : AssistantEvent
+  data class Answered(
+    val id: String,
+    val allow: Boolean,
+    val answer: JsonObject? = null,
+    val always: Boolean = false,
+    /** The no was kept: the person chose "Nunca". */
+    val never: Boolean = false,
+    /** A phone action the phone did later, from the server's queue, after the turn had moved on. */
+    val late: Boolean = false,
+    /** No answer came in time: the wait ran out, or a queued action's time passed before the phone could do it. */
+    val expired: Boolean = false,
+  ) : AssistantEvent
   /** The turn was stopped on request. */
   data object Stopped : AssistantEvent
   /** The person made the offer [id] on the phone; [app] is what it became. Kept in the log so it is drawn again as made. */
@@ -312,10 +330,20 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
     return runCatching { Json.parseToJsonElement(reply.body).jsonObject["waiting"]?.jsonPrimitive?.booleanOrNull }.getOrNull()
   }
 
-  /** The person's answer to an [AssistantEvent.Ask]; [always] keeps the yes for what the call reaches. True when the server took it. */
-  suspend fun answer(id: String, allow: Boolean, always: Boolean = false): Boolean =
+  /**
+   * The phone actions that wait for the phone on the server (`GET /phone/actions`), oldest first; null when the server
+   * could not be asked. A row this phone cannot read is left out.
+   */
+  suspend fun phoneActions(): List<dev.medra.app.phone.QueuedAction>? {
+    val reply = connection.request("GET", "/phone/actions") ?: return null
+    if (reply.code != 200) return null
+    return runCatching { queuedActions(reply.body) }.getOrNull()
+  }
+
+  /** The person's answer to an [AssistantEvent.Ask] ([AskReply]). True when the server took it. */
+  suspend fun answer(id: String, reply: AskReply): Boolean =
     // When it does not arrive, the turn waiting for the answer times out and counts it as a no.
-    connection.request("POST", "/approve", approveBody(id, allow, always))?.code == 200
+    connection.request("POST", "/approve", approveBody(id, reply))?.code == 200
 
   companion object {
     /**
@@ -325,8 +353,24 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
      */
     fun conversationPath(id: String, rest: String = ""): String? = if (id.isBlank()) null else "/conversations/$id$rest"
 
-    fun approveBody(id: String, allow: Boolean, always: Boolean): String =
-      JsonObject(buildMap { put("id", JsonPrimitive(id)); put("allow", JsonPrimitive(allow)); if (allow && always) put("always", JsonPrimitive(true)) }).toString()
+    /** The body of `POST /approve` for every answer a question can get: a yes or a no, kept or not. */
+    fun approveBody(id: String, reply: AskReply): String =
+      JsonObject(
+        buildMap {
+          put("id", JsonPrimitive(id))
+          put("allow", JsonPrimitive(reply.allow))
+          if (reply == AskReply.Always) put("always", JsonPrimitive(true))
+          if (reply == AskReply.Never) put("never", JsonPrimitive(true))
+        },
+      ).toString()
+
+    /** The rows of `GET /phone/actions`, each read by the same reader as an `ask` of a phone action. */
+    fun queuedActions(body: String): List<dev.medra.app.phone.QueuedAction> =
+      ((Json.parseToJsonElement(body).jsonObject["actions"]) as? JsonArray).orEmpty().mapNotNull { row ->
+        val o = row as? JsonObject ?: return@mapNotNull null
+        val id = o["id"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        dev.medra.app.phone.PhoneAction.of(o)?.let { dev.medra.app.phone.QueuedAction(id, o["conversation"]?.jsonPrimitive?.contentOrNull.orEmpty(), it) }
+      }
 
     /** One line of a conversation's log: an event with its number. A ping, or an event this phone does not know, is null. */
     fun logged(line: String): Logged? {
@@ -378,6 +422,10 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
             d?.get("why")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
           )
         }
+        "step" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let { d ->
+          val line = d["line"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: d["title"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+          line?.let { AssistantEvent.Step(d["id"]?.jsonPrimitive?.contentOrNull.orEmpty(), d["tool"]?.jsonPrimitive?.contentOrNull.orEmpty(), d["title"]?.jsonPrimitive?.contentOrNull.orEmpty(), it, nested = o["parent"] != null) }
+        }
         "steer" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let { d ->
           d["text"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { AssistantEvent.Steer(it, d["id"]?.jsonPrimitive?.contentOrNull) }
         }
@@ -387,7 +435,16 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
         "nudges" -> runCatching { Json.parseToJsonElement(text).jsonObject["options"] as? JsonArray }.getOrNull()
           ?.mapNotNull { it.jsonPrimitive.contentOrNull?.takeIf(String::isNotBlank) }?.let { AssistantEvent.Nudges(it) }
         "ask" -> Json.parseToJsonElement(text).jsonObject.let {
-          AssistantEvent.Ask(it.getValue("id").jsonPrimitive.content, it["title"]?.jsonPrimitive?.contentOrNull.orEmpty(), it["detail"]?.jsonPrimitive?.contentOrNull.orEmpty(), it["effect"]?.jsonPrimitive?.contentOrNull, it["undoable"]?.jsonPrimitive?.booleanOrNull, AskCards.card(it), it["always"]?.jsonPrimitive?.contentOrNull?.takeIf { a -> a.isNotBlank() })
+          AssistantEvent.Ask(
+            it.getValue("id").jsonPrimitive.content,
+            it["title"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            it["detail"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            it["effect"]?.jsonPrimitive?.contentOrNull,
+            it["undoable"]?.jsonPrimitive?.booleanOrNull,
+            AskCards.card(it),
+            it["always"]?.jsonPrimitive?.contentOrNull?.takeIf { a -> a.isNotBlank() },
+            it["never"]?.jsonPrimitive?.contentOrNull?.takeIf { a -> a.isNotBlank() },
+          )
         }
         "offer" -> MedraAppsClient.offer(text)?.let { AssistantEvent.Offer(it) }
         "app" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.takeIf { it["id"] != null }?.let {
@@ -424,7 +481,16 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
           if (title.isNullOrBlank()) null else AssistantEvent.Title(title, o["by"]?.jsonPrimitive?.contentOrNull.orEmpty())
         }
         "answered" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let {
-          AssistantEvent.Answered(it["id"]?.jsonPrimitive?.contentOrNull.orEmpty(), it["allow"]?.jsonPrimitive?.booleanOrNull ?: false, it["answer"] as? JsonObject, it["always"]?.jsonPrimitive?.booleanOrNull ?: false)
+          AssistantEvent.Answered(
+            it["id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            it["allow"]?.jsonPrimitive?.booleanOrNull ?: false,
+            it["answer"] as? JsonObject,
+            it["always"]?.jsonPrimitive?.booleanOrNull ?: false,
+            it["never"]?.jsonPrimitive?.booleanOrNull ?: false,
+            it["late"]?.jsonPrimitive?.booleanOrNull ?: false,
+            // `expired` is a word on the server ("expired", "restart"); any of them means no answer came.
+            (it["expired"] as? JsonPrimitive)?.let { e -> e.booleanOrNull ?: e.contentOrNull?.isNotBlank() } ?: false,
+          )
         }
         "error" -> AssistantEvent.Failed(text, o["cause"]?.jsonPrimitive?.contentOrNull)
         "attachment" -> ChatFile.of(Json.parseToJsonElement(text).jsonObject)?.let { AssistantEvent.Attachment(it) }

@@ -14,13 +14,17 @@ import java.time.LocalDate
 import java.time.OffsetDateTime
 
 /**
- * How a routine's schedule is chosen in its editor: none (events only), the three simple forms, or a cron expression. Cron
- * is not one of the choices: it is written in the editor's Avanzado, where a routine that has one keeps it.
+ * How a routine's schedule is chosen in its editor: none (events only), the three simple forms, or a cron expression.
+ * Which of them are advanced the server says (`GET /routines/schedules`): those are written in the editor's Avanzado, where
+ * a routine that has one keeps it, and are not choices under "Cuándo".
  */
 enum class WhenKind(val key: String?) { None(null), Day("day"), Weekdays("weekdays"), Hours("hours"), Cron("cron") }
 
-/** The forms of schedule offered as choices under "Cuándo", in order. */
-val WHEN_CHOICES: List<WhenKind> = WhenKind.entries.filter { it != WhenKind.Cron }
+/** The forms of schedule offered as choices under "Cuándo", in order: every one the server does not call [advanced]. */
+fun whenChoices(advanced: Set<String>): List<WhenKind> = WhenKind.entries.filter { it.key == null || it.key !in advanced }
+
+/** The forms the server calls advanced, in order: they live in the editor's Avanzado. */
+fun advancedChoices(advanced: Set<String>): List<WhenKind> = WhenKind.entries.filter { it.key != null && it.key in advanced }
 
 /** The events a routine can listen to, as the server names them, with the one field each can be narrowed by. */
 enum class WakeEvent(val key: String, val matchKey: String) {
@@ -57,10 +61,10 @@ data class RoutineDraft(
 ) {
   /**
    * The draft with [text] as its cron expression, written in Avanzado. A written expression is the schedule. Emptied, the
-   * routine goes back to the first form with a time, since "Cuándo" has no choice that stands for cron.
+   * routine goes back to the first form with a time among [choices], since "Cuándo" has no choice that stands for cron.
    */
-  fun withCron(text: String): RoutineDraft =
-    copy(cron = text, whenKind = if (text.isNotBlank()) WhenKind.Cron else if (whenKind == WhenKind.Cron) WHEN_CHOICES.first { it.key != null } else whenKind)
+  fun withCron(text: String, choices: List<WhenKind>): RoutineDraft =
+    copy(cron = text, whenKind = if (text.isNotBlank()) WhenKind.Cron else if (whenKind == WhenKind.Cron) (choices.firstOrNull { it.key != null && it != WhenKind.Cron } ?: WhenKind.Day) else whenKind)
 
   /** The schedule it stands for, or null for events only. */
   fun schedule(): Schedule? =
