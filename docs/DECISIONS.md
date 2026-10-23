@@ -347,6 +347,8 @@
   - Turning a signal off asks whether to delete what was kept, and the answer can be remembered per signal.
   - "Abre Agua" finds Medra's own apps too. A new learned fact goes straight in. The adviser proposes the alarm in its night review. One app may write to another's data with its own permission, apart from reading. A copy keeps the permissions of the app it copies. Only changes of the screen count as versions. The chat shows the steps it takes before the first words. Old app notes ("App - Agua") are deleted and Memory can create, rename and delete notes. Medra gets a short welcome, credits and a privacy page. The examples in About stay. Undo stays at 7 s.
   - Decided by the assistant (Jose left it open): "Cron" moves to Avanzado.
+- Calendar titles go to the server, everything the person allows does (2026-10-23, Jose: "que mande todo"). `LearningSettings.calendarTitles` stays on, with its switch.
+- One "Ajustes" and one back (2026-10-23, decided by the assistant at Jose's request). The default dock no longer includes Android's Settings app, whose gear looked like Medra's Ajustes in the bar; the person can still add it. A screen shown under the bottom bar, which has Atrás, has no back arrow at the top; a screen without the bar keeps its arrow. One function decides whether a screen draws its top arrow, with a table test over the screens.
 ## Open
 
 - Which phone actions could be Siempre by default? (2026-10-23, proposed by the assistant.) Today only opening an app is: it changes nothing. Showing a place on the map, opening a settings page or a link also change nothing until the person does something there, but they still ask. Should they stop asking?
