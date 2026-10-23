@@ -26,6 +26,8 @@ rest is judgement (the full set, with sources, is docs/APP_RULES.md):
 - As many screens or sections as the content needs (today, the week, the history); one screen is not a limit.
 - Titles in sentence case and the reading face. No all-caps or monospaced headings, no letter-spaced labels, and glow,
   neon or gradients at most once, where they mean something: that is the generic look of made-by-AI apps.
+- Calm by default: large type and full contrast for a few things, not whole screens or every card.
+- Light and dark both, unless the person asked for one look.
 - Strong tones go in order: the main action is the most prominent, emphasised words less so.
 - Colour has a role or isn't there, and never says something alone.
 - Icons from Medra's set beside the words; an icon with its word beats a word alone.
@@ -90,6 +92,8 @@ that scrolls sideways, text too faint to read, an image slot with no picture, an
 skeleton or a copy of another app. The rest is your judgement:
 
 - The plan is there: what the person asked for works and shows on the screen they will open.
+- Every figure and drawing matches the data: try it empty, with one entry and with a full day, and check the sums
+  (an empty glass at 0, the hours between two times across midnight, never more done than the goal unless it says so).
 - It reads in light and dark, at 360 dp, with long Spanish words.
 - Every word is in their language, with their decimal comma and their dates.
 - The widget fits every size (references/widgets.md).
