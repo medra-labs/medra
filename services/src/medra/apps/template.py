@@ -167,6 +167,7 @@ class Reminder(Strict):
 class AppTemplate(Strict):
     id: str = Field(pattern=r"^[a-z][a-z0-9-]*$")
     name: str
+    named: bool = Field(default=True, description="Whether the template's name says what kind of app it is to the person, so the phone shows it under the app's name (\"Agua · Seguimiento\"). Off for a blank base such as the canvas, whose name only means something to the builder.")
     icon: str = Field(description="One of the contract's icons.")
     description: str = Field(description="What the app is, in one line.")
     fits: list[str] = Field(default_factory=list, description="The kinds of app (app_kinds) this template is a base for; \"*\" fits any. The builder may not start an app of another kind from it (maker/design.py, template_fits).")

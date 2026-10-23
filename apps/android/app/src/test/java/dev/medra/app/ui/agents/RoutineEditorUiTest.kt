@@ -1,7 +1,9 @@
 package dev.medra.app.ui.agents
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -58,8 +60,10 @@ class RoutineEditorUiTest {
     rule.onNodeWithTag("routine-name").performTextInput("Agua")
     rule.onNodeWithTag("routine-prompt").performTextInput("Mira cómo voy con el agua.")
     rule.onNodeWithText("Weekdays").performClick()
-    rule.onNodeWithTag("routine-at").performTextClearance()
-    rule.onNodeWithTag("routine-at").performTextInput("09:30")
+    // The time moves in steps with its arrows, never typed: from 08:00 to 09:30.
+    rule.onNodeWithTag("routine-at").assertTextEquals("08:00")
+    repeat(6) { rule.onNodeWithContentDescription("15 minutes later").performClick() }
+    rule.onNodeWithTag("routine-at").assertTextEquals("09:30")
     rule.onNodeWithText("An entry is added in an app").performScrollTo().performClick()
     rule.onNodeWithTag("routine-match-app_entry").performScrollTo().performTextInput("agua")
     rule.onNodeWithTag("routine-save").performScrollTo().performClick()

@@ -31,6 +31,16 @@ data class ChatSettings(
   val buildStepsShown: Int = 4,
   /** How many key points of a plan the plan card shows before "Show all". */
   val planPoints: Int = 5,
+  /** Whether a new, empty conversation opens with the cursor in the bar and the keyboard up, ready to write. */
+  val keyboardOnNew: Boolean = true,
 )
+
+/**
+ * Whether the conversation opens with the keyboard up. Every way in goes through here (the home's Pregunta, New
+ * conversation, the widget, Talk on an agent, a conversation from the list): only a new one that has nothing to send yet
+ * starts writing; one that already has words, or a message to send, opens to read.
+ */
+fun opensWritingIn(conversationId: String?, opening: String?, settings: ChatSettings): Boolean =
+  settings.keyboardOnNew && conversationId == null && opening.isNullOrBlank()
 
 val LocalChatSettings = staticCompositionLocalOf { ChatSettings() }

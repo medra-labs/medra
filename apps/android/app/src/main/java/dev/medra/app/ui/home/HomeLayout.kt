@@ -627,6 +627,9 @@ fun filterApps(apps: List<AppEntry>, query: String): List<AppEntry> {
   return if (q.isEmpty()) apps else apps.filter { fold(it.label).contains(q) }
 }
 
+/** The app Enter opens in the drawer's search: the first one found, once something is written. */
+fun submitted(shown: List<AppEntry>, query: String): AppEntry? = if (query.isBlank()) null else shown.firstOrNull()
+
 private val marks = Regex("\\p{M}+")
 
 private fun fold(s: String): String = marks.replace(java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD), "")

@@ -133,7 +133,7 @@ internal fun BlockContent(
     BlockKind.Greeting -> Box(Modifier.fillMaxSize().padding(horizontal = 8.dp), contentAlignment = Alignment.CenterStart) { Greeting() }
     BlockKind.Ask -> Box(Modifier.fillMaxSize().padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
       // The conversation grows out of this box and folds back into it.
-      AskTray(Modifier.sharedAskBar().askBarOrigin(26.dp), onClick = if (editing) null else actions.onAsk)
+      AskTray(Modifier.sharedAskBar().askBarOrigin(26.dp), onClick = if (editing) null else actions.onAsk, glass = glass)
     }
     // The card fills its block: it scrolls in the room it has, with its actions beside it, so no part of the block is left empty.
     BlockKind.DayCard -> Box(Modifier.fillMaxSize().padding(horizontal = 4.dp).clip(RoundedCornerShape(20.dp))) {

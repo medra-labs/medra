@@ -68,5 +68,14 @@ private fun Context.packageChanges(): Flow<Unit> =
 internal fun <T> appEntries(items: List<T>, entry: (T) -> AppEntry): List<AppEntry> =
   items.mapNotNull { runCatching { entry(it) }.getOrNull() }.distinctBy { it.packageName }.sortedWith(byLabel)
 
-/** The order of every list of apps: by name, ignoring case. */
-val byLabel: Comparator<AppEntry> = compareBy { it.label.lowercase() }
+/**
+ * The order of every list of apps: by name, as the phone's language sorts words, so an accent or a capital does not send a
+ * name to the end ("Cámara" before "Contactos").
+ */
+val byLabel: Comparator<AppEntry> get() = labelOrder(java.util.Locale.getDefault())
+
+/** Names in [locale]'s alphabetical order: letters first, then accents, then case. */
+fun labelOrder(locale: java.util.Locale): Comparator<AppEntry> {
+  val collator = java.text.Collator.getInstance(locale).apply { strength = java.text.Collator.TERTIARY }
+  return Comparator { a, b -> collator.compare(a.label, b.label) }
+}

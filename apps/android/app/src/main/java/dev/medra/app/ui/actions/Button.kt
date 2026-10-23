@@ -30,7 +30,11 @@ import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.ui.render.toneColor
 
 /** `solid` is the one fill of a view, `outline` and `ghost` are quiet, `danger` is only for what cannot be undone, `link` is text. */
-enum class ButtonVariant { Solid, Outline, Danger, Ghost, Link }
+/**
+ * How strong a button is. [Tonal] is the quiet one beside the strong [Solid]: a surface tone with no line (docs/DESIGN.md,
+ * "fewer boxes": what can be tapped and is not chosen sits on a surface tone).
+ */
+enum class ButtonVariant { Solid, Tonal, Danger, Ghost, Link }
 
 /** The usual size is a thumb's. An icon button is a square of it. */
 enum class ButtonSize { Sm, Md, Lg, Icon }
@@ -63,12 +67,13 @@ fun MedraButton(
   val ink = when (variant) {
     ButtonVariant.Solid -> colors.onPrimary
     ButtonVariant.Danger -> colors.onError
-    ButtonVariant.Outline, ButtonVariant.Link -> colors.onSurface
+    ButtonVariant.Tonal, ButtonVariant.Link -> colors.onSurface
     ButtonVariant.Ghost -> colors.onSurfaceVariant
   }
   val fill = when (variant) {
     ButtonVariant.Solid -> colors.primary
     ButtonVariant.Danger -> toneColor(Tone.Danger)
+    ButtonVariant.Tonal -> colors.surfaceVariant
     else -> Color.Transparent
   }
   val side: Dp = when (size) {
@@ -82,7 +87,6 @@ fun MedraButton(
       mod
         .alpha(if (enabled) 1f else 0.5f)
         .semantics { if (description != null) contentDescription = description }
-        .then(if (variant == ButtonVariant.Outline) Modifier.border(BorderStroke(1.dp, colors.outline.copy(alpha = 0.5f)), shape) else Modifier)
         .clip(shape)
         .background(fill)
         .pressTone(shape, enabled = enabled, role = Role.Button, onClick = onClick)

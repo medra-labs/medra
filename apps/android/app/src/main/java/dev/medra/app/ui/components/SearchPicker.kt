@@ -2,6 +2,7 @@ package dev.medra.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
@@ -145,6 +146,8 @@ fun SearchPicker(
   val focused by source.collectIsFocusedAsState()
   val tray by animateColorAsState(if (open || focused) colors.surfaceContainerHigh else colors.surfaceContainer, motion.press(), label = "picker tray")
   LaunchedEffect(open) { if (open) runCatching { focus.requestFocus() } }
+  // Back folds an open tray before it leaves the screen, as it closes any other thing opened in place.
+  BackHandler(enabled = open) { onOpen(false) }
   // Open, the tray and its options are scrolled into view above the keyboard, again as the keyboard or the options change.
   val seen = remember { BringIntoViewRequester() }
   val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)

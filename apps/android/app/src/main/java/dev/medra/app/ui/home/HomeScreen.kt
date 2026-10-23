@@ -983,8 +983,8 @@ private fun ResizeHandle(label: String, sizeDp: Int, modifier: Modifier, onDrag:
       .semantics { contentDescription = label },
     contentAlignment = Alignment.Center,
   ) {
-    Box(Modifier.size(24.dp).background(colors.onSurface, CircleShape), contentAlignment = Alignment.Center) {
-      lucide("move-diagonal-2")?.let { Icon(it, null, Modifier.size(14.dp), tint = colors.surface) }
+    Box(Modifier.size(24.dp).background(colors.primary, CircleShape), contentAlignment = Alignment.Center) {
+      lucide("move-diagonal-2")?.let { Icon(it, null, Modifier.size(14.dp), tint = colors.onPrimary) }
     }
   }
 }
@@ -1020,7 +1020,7 @@ private fun EditBar(onAdd: () -> Unit, onCustomize: () -> Unit, onDone: () -> Un
     BarButton("plus", stringResource(R.string.add), colors.surfaceVariant, colors.onSurface, onAdd)
     BarButton("palette", stringResource(R.string.customize), colors.surfaceVariant, colors.onSurface, onCustomize)
     Spacer(Modifier.weight(1f))
-    BarButton("check", stringResource(R.string.done), colors.onSurface, colors.surface, onDone)
+    BarButton("check", stringResource(R.string.done), colors.primary, colors.onPrimary, onDone)
   }
 }
 

@@ -64,6 +64,7 @@ import dev.medra.app.ui.actions.actionSettings
 import dev.medra.app.ui.actions.disclosureIn
 import dev.medra.app.ui.actions.disclosureOut
 import dev.medra.app.ui.chat.ScreenIn
+import dev.medra.app.ui.components.FadingLines
 import dev.medra.app.ui.components.FadingText
 import dev.medra.app.ui.feedback.Skeleton
 import dev.medra.app.ui.feedback.scrollIndicator
@@ -167,7 +168,8 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
       Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (!state.gone) MiniAppIcon(app?.icon ?: "layout-grid", 32.dp, paused = app?.paused == true)
         Column(Modifier.weight(1f)) {
-          FadingText(app?.name.orEmpty(), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium))
+          // Beside up to four actions the name has little room on a phone: it goes on to a second line before it fades.
+          FadingLines(app?.name.orEmpty(), look.titleLines, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium))
           // With nothing to say under it, the name stays alone and centred beside the icon.
           val under = app?.let { listOfNotNull(kindLabel(it), stringResource(R.string.app_paused_label).takeIf { _ -> it.paused }).joinToString(" · ") }.orEmpty()
           if (under.isNotEmpty()) FadingText(under, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

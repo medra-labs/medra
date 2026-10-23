@@ -154,7 +154,20 @@ class WakeLogViewModel(
     viewModelScope.launch {
       val wakes = api.log(agentId)
       val earlier = if (agentId == null) away?.let { runCatching { it() }.getOrNull() }?.earlier else null
-      _state.update { it.copy(wakes = wakes ?: it.wakes, loading = false, earlier = earlier ?: it.earlier) }
+      _state.update { s ->
+        val log = wakes ?: s.wakes
+        s.copy(wakes = log, loading = false, earlier = seenBesidesLog(earlier ?: s.earlier, log.orEmpty()))
+      }
     }
   }
+}
+
+/**
+ * What "already seen" adds to the log: the home's entries the person saw, less the ones that are a wake the log already
+ * lists. A routine's entry is that wake told again (its id is `routine:<wake id>:<status>`, services/src/medra/wake/away.py),
+ * so it would show twice; entries from other sources (a turn, a delegated task, an app, a note, a change) stay.
+ */
+fun seenBesidesLog(earlier: List<AwayEntry>, wakes: List<Wake>): List<AwayEntry> {
+  val logged = wakes.mapTo(HashSet()) { it.id }
+  return earlier.filterNot { it.source == "routine" && it.id.removePrefix("routine:").substringBeforeLast(':') in logged }
 }

@@ -135,7 +135,7 @@ fun PairScreen(onDone: () -> Unit, modifier: Modifier = Modifier, url: String? =
         }
       }
     }
-    MedraButton(onClick = ::scan, label = stringResource(R.string.pair_scan), icon = "scan-qr-code", variant = ButtonVariant.Outline)
+    MedraButton(onClick = ::scan, label = stringResource(R.string.pair_scan), icon = "scan-qr-code", variant = ButtonVariant.Tonal)
     FormText(stringResource(R.string.pair_address), address) { address = it }
     FormText(stringResource(R.string.pair_code), typed) { typed = it }
     MedraButton(onClick = { connect(address, typed) }, label = stringResource(R.string.pair_connect), enabled = address.isNotBlank() && typed.isNotBlank())

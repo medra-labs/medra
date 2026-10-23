@@ -25,7 +25,7 @@
     <string name="settings_advanced_title">Avanzado</string>
     <string name="settings_advanced_summary">Todos los ajustes de tu servidor</string>
     <string name="settings_advanced_words">servidor, configuración, avanzado, medra.toml, límites</string>
-    <string name="settings_scenarios_summary">El recorrido por lo que Medra sabe hacer</string>
+    <string name="settings_scenarios_summary">Pantallas de muestra con datos inventados, para ver lo que Medra sabe dibujar</string>
     <string name="settings_scenarios_words">demo, escenarios, ejemplos</string>
     <string name="advanced_hint">Todo lo que tiene configurado tu servidor. Lo sencillo se cambia aquí; lo demás te dice por qué no. Algunos cambios cuentan cuando el servidor vuelve a arrancar.</string>
     <string name="advanced_search">Buscar en el servidor</string>
@@ -48,4 +48,8 @@
     <string name="advanced_why_complex">Es una lista o un grupo, así que se cambia en medra.toml.</string>
     <string name="advanced_why_long_text">Es un texto largo, así que se cambia en el servidor.</string>
     <string name="advanced_why_server">Se cambia en el servidor.</string>
+    <string name="settings_whats_new">Novedades</string>
+    <string name="settings_whats_new_summary">Lo que trajo la versión que tienes</string>
+    <string name="settings_whats_new_words">novedades, versión, actualización, cambios, qué trae</string>
+    <string name="settings_scenarios_title">Ejemplos</string>
 </resources>

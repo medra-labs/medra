@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
+import dev.medra.app.ui.home.TimeStepper
 import dev.medra.app.contract.Tone
 import dev.medra.app.data.Routine
 import dev.medra.app.ui.actions.ActionButton
@@ -136,7 +137,7 @@ fun RoutinesScreen(agentId: String, onBack: () -> Unit, onLog: () -> Unit, modif
           RoutineEditor(RoutineDraft(), refused = state.refused, onSave = { viewModel.save(null, it).await() }, onClose = { viewModel.toggle(NEW_ROUTINE) })
         }
       } else {
-        MedraButton(onClick = { viewModel.toggle(NEW_ROUTINE) }, label = stringResource(R.string.routine_add), icon = "plus", variant = ButtonVariant.Outline, modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 24.dp))
+        MedraButton(onClick = { viewModel.toggle(NEW_ROUTINE) }, label = stringResource(R.string.routine_add), icon = "plus", variant = ButtonVariant.Tonal, modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 24.dp))
       }
     }
   }
@@ -231,15 +232,13 @@ internal fun RoutineEditor(initial: RoutineDraft, refused: String?, onSave: susp
     TrayField(stringResource(R.string.routine_prompt), draft.prompt, "routine-prompt", lines = 3) { draft = draft.copy(prompt = it) }
     ToneChoice(stringResource(R.string.routine_when), WhenKind.entries.map { whenLabel(it) to (it == draft.whenKind) }) { i -> draft = draft.copy(whenKind = WhenKind.entries[i]) }
     when (draft.whenKind) {
-      WhenKind.Day, WhenKind.Weekdays -> TrayField(stringResource(R.string.routine_at), draft.at, "routine-at", number = true) { draft = draft.copy(at = it) }
+      WhenKind.Day, WhenKind.Weekdays -> TimeStepper(stringResource(R.string.routine_at), draft.at, "routine-at") { draft = draft.copy(at = it) }
       WhenKind.Hours -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // The text is kept as typed, so clearing the field leaves it empty rather than a 0 to type after.
         var every by remember(initial) { mutableStateOf(draft.every.toString()) }
         TrayField(stringResource(R.string.routine_every), every, "routine-every", number = true) { every = it; draft = draft.copy(every = it.trim().toIntOrNull() ?: 0) }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          TrayField(stringResource(R.string.routine_from), draft.start, "routine-start", Modifier.weight(1f), number = true) { draft = draft.copy(start = it) }
-          TrayField(stringResource(R.string.routine_to), draft.end, "routine-end", Modifier.weight(1f), number = true) { draft = draft.copy(end = it) }
-        }
+        TimeStepper(stringResource(R.string.routine_from), draft.start, "routine-start") { draft = draft.copy(start = it) }
+        TimeStepper(stringResource(R.string.routine_to), draft.end, "routine-end") { draft = draft.copy(end = it) }
       }
       WhenKind.Cron -> TrayField(stringResource(R.string.routine_cron), draft.cron, "routine-cron") { draft = draft.copy(cron = it) }
       WhenKind.None -> Unit

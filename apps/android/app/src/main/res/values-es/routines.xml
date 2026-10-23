@@ -14,7 +14,7 @@
     <string name="routine_when_weekdays">Entre semana</string>
     <string name="routine_when_hours">Cada pocas horas</string>
     <string name="routine_when_cron">Cron</string>
-    <string name="routine_at">A las (HH:MM)</string>
+    <string name="routine_at">Hora</string>
     <string name="routine_every">Cada cuántas horas</string>
     <string name="routine_from">Desde</string>
     <string name="routine_to">Hasta</string>

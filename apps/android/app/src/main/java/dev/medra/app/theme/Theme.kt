@@ -18,32 +18,76 @@ import androidx.core.view.WindowCompat
 import dev.medra.app.data.ThemeStore
 import dev.medra.app.settings.ThemeMode
 
-private val DarkColorScheme =
+// Every surface, line and container token is Medra's: one Material leaves out takes the library's lilac default (the
+// focused field in Avanzado was lilac that way). ThemeTest checks that only the violet is a colour.
+internal val DarkColorScheme =
   darkColorScheme(
     primary = FillDark,
     onPrimary = GroundDark,
+    primaryContainer = RaisedHighDark,
+    onPrimaryContainer = InkDark,
+    inversePrimary = FillLight,
     secondary = VioletDark,
+    onSecondary = GroundDark,
+    tertiary = InkSecondaryDark,
+    onTertiary = GroundDark,
+    tertiaryContainer = RaisedHighDark,
+    onTertiaryContainer = InkDark,
+    secondaryContainer = RaisedHighDark,
+    onSecondaryContainer = InkDark,
     background = GroundDark,
     onBackground = InkDark,
     surface = SurfaceDark,
     onSurface = InkDark,
     surfaceVariant = SurfaceDark,
     onSurfaceVariant = InkSecondaryDark,
+    surfaceTint = FillDark,
+    inverseSurface = SurfaceLight,
+    inverseOnSurface = InkLight,
+    outline = LineDark,
+    outlineVariant = LineSoftDark,
+    surfaceBright = RaisedHighestDark,
+    surfaceDim = GroundDark,
+    surfaceContainerLowest = GroundDark,
+    surfaceContainerLow = SurfaceDark,
     surfaceContainer = RaisedDark,
+    surfaceContainerHigh = RaisedHighDark,
+    surfaceContainerHighest = RaisedHighestDark,
   )
 
-private val LightColorScheme =
+internal val LightColorScheme =
   lightColorScheme(
     primary = FillLight,
     onPrimary = RaisedLight,
+    primaryContainer = RaisedHighLight,
+    onPrimaryContainer = InkLight,
+    inversePrimary = FillDark,
     secondary = Violet,
+    onSecondary = RaisedLight,
+    tertiary = InkSecondaryLight,
+    onTertiary = RaisedLight,
+    tertiaryContainer = RaisedHighLight,
+    onTertiaryContainer = InkLight,
+    secondaryContainer = RaisedHighLight,
+    onSecondaryContainer = InkLight,
     background = GroundLight,
     onBackground = InkLight,
     surface = SurfaceLight,
     onSurface = InkLight,
     surfaceVariant = SurfaceLight,
     onSurfaceVariant = InkSecondaryLight,
+    surfaceTint = FillLight,
+    inverseSurface = SurfaceDark,
+    inverseOnSurface = InkDark,
+    outline = LineLight,
+    outlineVariant = LineSoftLight,
+    surfaceBright = RaisedLight,
+    surfaceDim = GroundLight,
+    surfaceContainerLowest = RaisedLight,
+    surfaceContainerLow = SurfaceLight,
     surfaceContainer = RaisedLight,
+    surfaceContainerHigh = RaisedHighLight,
+    surfaceContainerHighest = RaisedHighestLight,
   )
 
 /** The look the person chose ([mode]), whether it is dark right now ([dark]), and how to change it. */

@@ -9,7 +9,7 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
-from medra.apps.book import AppBook
+from medra.apps.book import AppBook, kind_name
 from medra.apps.words import counted, natural_name, short_date, singular_of, when
 from medra.check import library_check
 from medra.harness.approvals import Approvals
@@ -30,6 +30,19 @@ ISO = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 def book(tmp_path, today=TODAY) -> AppBook:
     return AppBook(Settings(apps_dir=tmp_path / "apps", notes_dir=tmp_path / "notes", agents_dir=tmp_path / "agents"), today=today)
+
+
+def test_every_template_says_its_kind_to_the_person_except_a_blank_base(tmp_path):
+    templates = book(tmp_path).templates
+    assert templates, "no templates were read"
+    for template in templates.values():
+        for lang in ("es", "en"):
+            said = kind_name(template, lang)
+            if template.id == "canvas":
+                assert said == "", f"{template.id} is the builder's word and stays unsaid"
+            else:
+                assert said == template.name_in(lang) and said, f"{template.id} says its kind in {lang}"
+    assert kind_name(None, "es") == ""
 
 
 def test_a_figure_agrees_with_its_word_in_spanish_and_english():

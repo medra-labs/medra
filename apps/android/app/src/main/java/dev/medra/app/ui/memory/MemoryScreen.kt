@@ -236,7 +236,7 @@ internal fun NotePage(
         LineEditor("", onSave = onAdd, onDelete = null, onClose = { onToggle(NEW_LINE) })
       }
     } else {
-      MedraButton(onClick = { onToggle(NEW_LINE) }, label = stringResource(R.string.memory_line_add), icon = "plus", variant = ButtonVariant.Outline, modifier = Modifier.padding(start = 4.dp, top = 4.dp).testTag("line-add"))
+      MedraButton(onClick = { onToggle(NEW_LINE) }, label = stringResource(R.string.memory_line_add), icon = "plus", variant = ButtonVariant.Tonal, modifier = Modifier.padding(start = 4.dp, top = 4.dp).testTag("line-add"))
     }
     if (note.log.isNotEmpty()) {
       Meta(stringResource(R.string.memory_log), Modifier.padding(start = 8.dp, top = 16.dp))

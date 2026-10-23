@@ -197,7 +197,7 @@ fun languageList(current: String?, settings: PersonalizationSettings = Personali
       .filter { it.name.isNotBlank() && !it.name.equals(it.code, ignoreCase = true) && namedInItself(it.code) }
       .distinctBy { it.name.lowercase() }.sortedBy { PickerSearch.fold(it.name) }.toList()
   val all = (first + rest).distinctBy { it.name.lowercase() }
-  return if (current.isNullOrBlank() || all.any { sameLanguage(it.name, current) }) all else listOf(LanguageChoice("", current.trim(), emptyList())) + all
+  return if (current.isNullOrBlank() || all.any { isLanguage(it, current) }) all else listOf(LanguageChoice("", current.trim(), emptyList())) + all
 }
 
 /**
@@ -216,6 +216,23 @@ fun languageChoices(current: String?, settings: PersonalizationSettings = Person
 
 /** "español" set before the list existed is the list's "Español". */
 fun sameLanguage(a: String?, b: String?): Boolean = a != null && b != null && a.trim().equals(b.trim(), ignoreCase = true)
+
+/**
+ * Whether a kept [value] names [choice]. The phone keeps a language's own name ("Español"), and the server or an agent may
+ * have written its code ("es", "es-ES") or its name in another language ("Spanish"): every way of writing it is the same
+ * language, so the picker marks it and the row shows its own name.
+ */
+fun isLanguage(choice: LanguageChoice, value: String?): Boolean {
+  val v = value?.trim().orEmpty()
+  if (v.isEmpty()) return false
+  if (sameLanguage(choice.name, v) || choice.otherNames.any { sameLanguage(it, v) }) return true
+  val tag = v.replace('_', '-')
+  return choice.code.isNotEmpty() && Regex("^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$").matches(tag) &&
+    Locale.forLanguageTag(tag).language.equals(choice.code, ignoreCase = true)
+}
+
+/** The language a kept [value] names, by its own name, from [languages]; the value as it is when none matches. */
+fun languageShown(value: String, languages: List<LanguageChoice>): String = languages.firstOrNull { isLanguage(it, value) }?.name ?: value
 
 @StringRes
 private fun sectionTitle(id: String): Int? =
@@ -288,9 +305,9 @@ private fun choiceText(id: String, choice: String): String = choiceOf(id, choice
 
 /** The value as the row shows it: the person's words, a choice in words, or "Not set"; a learned one says so. */
 @Composable
-private fun shown(pref: Preference): String? {
+private fun shown(pref: Preference, languages: List<LanguageChoice>? = null): String? {
   val value = pref.value ?: return null
-  val text = if (pref.kind == "choice") choiceText(pref.id, value) else value
+  val text = if (pref.kind == "choice") choiceText(pref.id, value) else if (languages != null) languageShown(value, languages) else value
   return if (pref.source == "learned") stringResource(R.string.profile_learned, text) else text
 }
 
@@ -317,7 +334,7 @@ private fun PreferenceRow(
     ) {
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(titleOf(pref.id)?.let { stringResource(it) } ?: pref.id, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
-        val value = shown(pref) ?: when {
+        val value = shown(pref, languages) ?: when {
           languages != null -> stringResource(R.string.profile_language_auto)
           style -> stringResource(R.string.profile_style_default)
           else -> null
@@ -362,7 +379,7 @@ private fun PreferenceRow(
 private fun LanguagePicker(value: String?, languages: List<LanguageChoice>, onChoose: (String?) -> Unit) {
   var query by rememberSaveable { mutableStateOf("") }
   var open by rememberSaveable { mutableStateOf(false) }
-  val chosen = languages.firstOrNull { sameLanguage(it.name, value) }
+  val chosen = languages.firstOrNull { isLanguage(it, value) }
   // Under each language, its name in the language the phone shows, when that is another.
   val shown = LocalConfiguration.current.locales[0]
   val items =

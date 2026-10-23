@@ -15,7 +15,7 @@
     <string name="routine_when_weekdays">Weekdays</string>
     <string name="routine_when_hours">Every few hours</string>
     <string name="routine_when_cron">Cron</string>
-    <string name="routine_at">At (HH:MM)</string>
+    <string name="routine_at">Time</string>
     <string name="routine_every">Every how many hours</string>
     <string name="routine_from">From</string>
     <string name="routine_to">To</string>

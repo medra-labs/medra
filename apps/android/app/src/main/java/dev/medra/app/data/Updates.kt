@@ -44,11 +44,14 @@ fun parseWhatsNew(o: JsonObject?): WhatsNew? {
 
 /**
  * The notes of a release the person chose to install, kept until Medra opens on that version (or a newer one) and shows
- * them once. [keep] when the update starts; [due] on the first open after it, which also forgets them.
+ * them once. [keep] when the update starts; [due] on the first open after it. Once shown they stay, as [last], so About
+ * can open them again.
  */
 interface NotesKeeper {
   fun keep(versionCode: Long, notes: WhatsNew)
   fun due(installed: Long): WhatsNew?
+  /** The notes of the version installed now, shown or not; null when this version came with none. */
+  fun last(installed: Long): WhatsNew? = null
 }
 
 /** Kept in shared preferences, as one JSON value. */
@@ -60,11 +63,17 @@ class PrefsNotesKeeper(private val prefs: android.content.SharedPreferences) : N
   }
 
   override fun due(installed: Long): WhatsNew? {
-    val kept = prefs.getString("notes", null)?.let { runCatching { Json.decodeFromString(Kept.serializer(), it) }.getOrNull() } ?: return null
+    val kept = read("notes") ?: return null
     if (installed < kept.versionCode) return null
-    prefs.edit().remove("notes").apply()
+    // Shown now, and kept as the installed version's notes for About.
+    prefs.edit().remove("notes").putString("shown", Json.encodeToString(Kept.serializer(), kept)).apply()
     return kept.notes
   }
+
+  override fun last(installed: Long): WhatsNew? =
+    listOfNotNull(read("notes"), read("shown")).filter { it.versionCode <= installed }.maxByOrNull { it.versionCode }?.notes
+
+  private fun read(key: String): Kept? = prefs.getString(key, null)?.let { runCatching { Json.decodeFromString(Kept.serializer(), it) }.getOrNull() }
 }
 
 /** Why an update did not go through. */
@@ -141,6 +150,9 @@ class Updater(
 ) {
   /** The notes of the update just installed, once: null when there are none, or they were shown. */
   fun notesAfterUpdate(): WhatsNew? = notes?.due(installed)
+
+  /** The notes of the version installed now, to read again from About. */
+  fun installedNotes(): WhatsNew? = notes?.last(installed)
 
   /** The connection the notes' pictures come through. */
   val server: Connection get() = connection

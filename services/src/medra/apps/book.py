@@ -96,6 +96,13 @@ def same_subject(a: str, b: str) -> bool:
     return slug(a) == slug(b) or bool(words_of(a) & words_of(b))
 
 
+def kind_name(template: Any, lang: str) -> str:
+    """What the person reads as an app's kind, under its name: its template's name in [lang], or nothing when the
+    template's name is the builder's word and not theirs (the canvas, a blank base). The list, the app's page and the
+    chat's app cards all read it from the app's row."""
+    return template.name_in(lang) if template is not None and template.named else ""
+
+
 class AppBook:
     def __init__(self, settings: Settings, templates: dict[str, AppTemplate] | None = None, today: date | None = None, clock: Callable[[], datetime] | None = None):
         self.settings = settings
@@ -191,6 +198,7 @@ class AppBook:
             "template": app.template,
             "template_name": template.name_in(app.lang) if template else app.template,
             "template_kind": template.kind if template else "note",
+            "kind_name": kind_name(template, app.lang),
             "description": template.description if template else "",
             "state": app.state,
             "widget": app.widget,

@@ -39,4 +39,6 @@
     <string name="pair_forget_confirm">¿Desconectar?</string>
     <string name="pair_scan_failed">El escáner de la cámara no está disponible. Escribe la dirección y el código</string>
     <string name="pair_link">Tu Medra</string>
+    <string name="whats_new_none">Esta versión no trae notas</string>
+    <string name="whats_new_none_hint">La versión %1$s llegó sin una lista de novedades.</string>
 </resources>

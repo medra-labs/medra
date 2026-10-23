@@ -148,6 +148,14 @@ class ProfileTest {
     // A language written before the list existed is found in it; one that is not there is offered first, chosen.
     assertEquals("Español", languageChoices("español").first())
     assertEquals(listOf("Klingon", "Español"), languageChoices("Klingon").take(2))
+    // Every way of writing a language is that language: its own name, a code, a tag, its name in English.
+    val list = languageList(null)
+    for (written in listOf("Español", "español", "es", "ES", "es-ES", "es_ES", "Spanish", "spanish")) {
+      assertEquals(written, "Español", languageShown(written, list))
+      assertEquals(written, "Español", languageChoices(written).first())
+    }
+    assertEquals("Klingon", languageShown("Klingon", list))
+    assertEquals("e", languageShown("e", list))
     val api = FakeApi(listing.copy(preferences = listing.preferences.map { if (it.id == "language") it.copy(value = "español", source = "person") else it }))
     val model = ProfileViewModel(api)
     rule.setContent {

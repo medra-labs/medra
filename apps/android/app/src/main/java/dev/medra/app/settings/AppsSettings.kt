@@ -18,6 +18,8 @@ data class AppsSettings(
   val summarySeparators: Map<String, String> = mapOf("countdown" to " "),
   /** How a paused app is dimmed, in its page, its row and its icon on the home. */
   val pausedAlpha: Float = 0.55f,
+  /** How many lines an app's name may take in its page's header, beside its actions, before its end fades. */
+  val titleLines: Int = 2,
   /** The corner of an app's icon, as a share of its size: 0.5 is round, like the installed apps on the home. */
   val iconCorner: Float = 0.5f,
   /** The share of the icon its glyph takes. */

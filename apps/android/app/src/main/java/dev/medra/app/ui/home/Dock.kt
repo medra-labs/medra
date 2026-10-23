@@ -81,18 +81,18 @@ fun Dock(
           .padding(4.dp),
       ) { AppIconImage(app, Modifier, size, look.iconStyle, look.tint) }
     } else {
-      AllAppsButton(Modifier.padding(vertical = 8.dp).padding(4.dp), size, onAllApps!!)
+      AllAppsButton(Modifier.padding(vertical = 8.dp).padding(4.dp), size, onAllApps!!, glass)
     }
   }
 }
 
 /** The button that opens the drawer: a tone with the grid mark on it, and the drawer grows out of its box. */
 @Composable
-fun AllAppsButton(modifier: Modifier, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+fun AllAppsButton(modifier: Modifier, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit, glass: PhotoGlass = PhotoGlass()) {
   val label = stringResource(R.string.all_apps)
   val colors = MaterialTheme.colorScheme
   Box(
-    modifier.size(size).opensFrom("drawer", size / 2).background(colors.surfaceVariant, CircleShape).pressTone(CircleShape, onClick = onClick).semantics { contentDescription = label },
+    modifier.size(size).opensFrom("drawer", size / 2).trayOrGlass(glass, colors.surfaceVariant, size / 2).pressTone(CircleShape, onClick = onClick).semantics { contentDescription = label },
     contentAlignment = Alignment.Center,
   ) {
     lucide("layout-grid")?.let { Icon(it, null, Modifier.size(size * 0.46f), tint = colors.onSurfaceVariant) }

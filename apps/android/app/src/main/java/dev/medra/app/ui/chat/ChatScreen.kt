@@ -226,6 +226,7 @@ fun ChatScreen(
           modifier = Modifier.sharedAskBar().waveIn(morph, 2).padding(horizontal = 20.dp, vertical = 12.dp),
           hint = stringResource(if (working) R.string.ask_while_working else R.string.ask),
           refill = refill,
+          writeAtStart = opensWritingIn(conversationId, opening, settings),
         )
       }
     }
