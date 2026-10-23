@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -91,7 +92,10 @@ data class SandboxLook(
 
 val LocalSandboxLook = staticCompositionLocalOf { SandboxLook() }
 
-/** The shared shell, stylesheet and bridge, read once from the app's assets (packages/contract/sandbox). */
+/**
+ * The shared shell and bridge, read once from the app's assets (packages/contract/sandbox), and the stylesheet: the one the
+ * server gave ([dev.medra.app.data.Stylesheet]), or the built-in copy when there is none.
+ */
 private object SandboxAssets {
   @Volatile private var cached: Triple<String, String, String>? = null
 
@@ -99,6 +103,13 @@ private object SandboxAssets {
     cached ?: Triple(read(context, "shell.html"), read(context, "medra.css"), read(context, "bridge.js")).also { cached = it }
 
   private fun read(context: Context, name: String) = context.assets.open("sandbox/$name").bufferedReader().use { it.readText() }
+}
+
+/** The stylesheet parts draw with now; a new one from the server draws them again. */
+@Composable
+private fun currentStylesheet(builtIn: String): String {
+  val shared = remember { dev.medra.app.data.Stylesheet.shared() } ?: return builtIn
+  return shared.css.collectAsState().value
 }
 
 /** A question for the person about one tool of a part: answered by a tap, then the waiting call goes on or is refused. */
@@ -137,10 +148,11 @@ fun PieceSandbox(p: Piece.Sandbox, fill: Boolean = false) {
   val liveNow = rememberUpdatedState(live)
   val allowedNow = rememberUpdatedState(granted)
   val finder = LocalPictureFinder.current
-  val (shell, css, bridge) = remember { SandboxAssets.get(context) }
+  val (shell, builtInCss, bridge) = remember { SandboxAssets.get(context) }
+  val css = currentStylesheet(builtInCss)
   // The app's own colour is the part's `--data`; a new one makes the page again.
   val hue = AppHue.of(host.context()["color"] as? JsonObject)
-  val document = remember(p.html, granted, hue) { SandboxDocument.wrap(shell, css, bridge, p.html, dark, reduced, Locale.getDefault().toLanguageTag(), granted, hue) }
+  val document = remember(p.html, granted, hue, css) { SandboxDocument.wrap(shell, css, bridge, p.html, dark, reduced, Locale.getDefault().toLanguageTag(), granted, hue) }
   val webView = remember(p.html) {
     sandboxWebView(context, allowed = { allowedNow.value }) { raw, view ->
       val call = BridgeProtocol.read(raw, look.maxMessageChars) ?: return@sandboxWebView

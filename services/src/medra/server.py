@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import hmac
 import json
 import logging
@@ -9,7 +10,7 @@ from collections.abc import Callable
 from typing import Any, Literal
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 from medra.adapt.api import add_change_routes
@@ -1108,6 +1109,20 @@ def create_app(
         if path is None:
             raise HTTPException(404, "no such picture")
         return FileResponse(path)
+
+    @app.get("/sandbox/medra.css", dependencies=[Depends(authorize)])
+    async def sandbox_stylesheet(request: Request) -> Response:
+        """The parts' stylesheet (tokens, colours, motion) every free-form part and generated app reads. The phone keeps
+        the last copy it got, and the one built into it when it has none (docs/DECISIONS.md, 2026-10-23). Its ETag lets
+        the phone ask again without downloading it when nothing changed."""
+        try:
+            text = settings.sandbox_stylesheet.read_text()
+        except OSError as error:
+            raise HTTPException(404, "the stylesheet is missing on this server") from error
+        tag = '"' + hashlib.sha256(text.encode()).hexdigest()[:20] + '"'
+        if request.headers.get("if-none-match") == tag:
+            return Response(status_code=304, headers={"ETag": tag})
+        return Response(text, media_type="text/css; charset=utf-8", headers={"ETag": tag, "Cache-Control": "no-cache"})
 
     def require_proactive() -> None:
         if not settings.proactive_enabled:

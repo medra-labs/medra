@@ -9,7 +9,9 @@ pieces (`background`).
 
 The host puts three things before the part: a Content-Security-Policy, Medra's stylesheet
 (`packages/contract/sandbox/medra.css`) and the bridge (`bridge.js`), in the shell `shell.html`. The phone and the web
-demo use the same three files.
+demo use the same three files. The stylesheet comes from the person's server (`GET /sandbox/medra.css`, the file in
+`sandbox_stylesheet`): the phone keeps the last copy it got, asks again with its ETag whenever the server is reached, and
+uses the copy built into the APK until it has one. The builder's renders draw with the same file.
 
 - **The look.** CSS variables for the tones (`--ground`, `--surface`, `--raised`, `--fg`, `--fg2`, `--muted`,
   `--fill`, `--fill-ink`), the better-or-worse scale (`--s1` to `--s4`), one data hue (`--data`, the app's own colour when it has one), the violet that

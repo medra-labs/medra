@@ -218,10 +218,15 @@ HOST_JS = r"""
 })();
 """.replace("__REPORT__", REPORT_ID)
 
-def grounds() -> dict[str, str]:
+def stylesheet(css: str | None = None) -> str:
+    """Medra's stylesheet for the parts: [css] when given (the server's, settings.sandbox_stylesheet), or the repository's."""
+    return css if css is not None else (SANDBOX / "medra.css").read_text()
+
+
+def grounds(css: str | None = None) -> dict[str, str]:
     """The ground of each theme as `rgb(...)`, read from Medra's stylesheet (`--ground`), so the contrast is measured on
     the colour the phone paints and there is one place to change it."""
-    css = (SANDBOX / "medra.css").read_text()
+    css = stylesheet(css)
     out: dict[str, str] = {}
     for theme, selector in (("light", r":where\(:root\)"), ("dark", r":where\(:root\[data-theme=\"dark\"\]\)")):
         block = re.search(selector + r"\s*\{([^}]*)\}", css)
@@ -268,23 +273,23 @@ class Render:
     error: str | None = None
 
 
-def host_js(context: dict[str, Any], taps: list[str], wait: int, theme: str, images: dict[str, str | None] | None = None, measure: MakerMeasure | None = None) -> str:
+def host_js(context: dict[str, Any], taps: list[str], wait: int, theme: str, images: dict[str, str | None] | None = None, measure: MakerMeasure | None = None, css: str | None = None) -> str:
     return (
         HOST_JS.replace("__CTX__", json.dumps(context, ensure_ascii=False))
         .replace("__TAPS__", json.dumps(taps))
         .replace("__WAIT__", str(wait))
-        .replace("__GROUND__", json.dumps(grounds()[theme]))
+        .replace("__GROUND__", json.dumps(grounds(css)[theme]))
         .replace("__MEASURE__", measure_js(measure))
         .replace("__IMAGES__", json.dumps({k.strip().lower(): v for k, v in (images or {}).items()}))
     )
 
 
-def shell(fragment: str, context: dict[str, Any], theme: str, tools: list[str], taps: list[str], wait: int, network: bool, top: bool, images: dict[str, str | None] | None = None, measure: MakerMeasure | None = None) -> str:
+def shell(fragment: str, context: dict[str, Any], theme: str, tools: list[str], taps: list[str], wait: int, network: bool, top: bool, images: dict[str, str | None] | None = None, measure: MakerMeasure | None = None, css: str | None = None) -> str:
     """A free-form part in the real sandbox shell, with the stand-in host before the bridge."""
     template = (SANDBOX / "shell.html").read_text()
     hosts = [t[len("network:") :] for t in tools if t.startswith("network:")]
     allowed = " ".join(f"https://{h}" for h in hosts) if network else ""
-    host = host_js(context, taps, wait, theme, images, measure)
+    host = host_js(context, taps, wait, theme, images, measure, css)
     head = ("window.__medraTop = true;" if top else "") + "window.__medraPart = true;"
     values = {
         "theme": theme,
@@ -292,7 +297,7 @@ def shell(fragment: str, context: dict[str, Any], theme: str, tools: list[str], 
         "lang": html.escape(str(context.get("lang") or "en")),
         "hosts": (" " + allowed) if allowed else "",
         "connect": allowed or "'none'",
-        "css": (SANDBOX / "medra.css").read_text() + hue_css(context.get("color"), theme),
+        "css": stylesheet(css) + hue_css(context.get("color"), theme),
         "bridge": head + host + "\n" + (SANDBOX / "bridge.js").read_text(),
         "fragment": fragment,
     }
@@ -310,10 +315,10 @@ def hue_css(color: Any, theme: str) -> str:
     return f'\n:where(:root, :root[data-theme="dark"]) {{ --data: {tone}; }}'
 
 
-def page(body: str, theme: str, title: str, context: dict[str, Any], wait: int, measure: MakerMeasure | None = None) -> str:
+def page(body: str, theme: str, title: str, context: dict[str, Any], wait: int, measure: MakerMeasure | None = None, css: str | None = None) -> str:
     """A page of catalogue pieces in Medra's tones, with the app's bar on top and the measuring host."""
-    css = (SANDBOX / "medra.css").read_text()
-    host = "window.__medraTop = true;" + host_js(context, [], wait, theme, None, measure)
+    host = "window.__medraTop = true;" + host_js(context, [], wait, theme, None, measure, css)
+    css = stylesheet(css)
     return (
         f'<!doctype html><html data-theme="{theme}" lang="{html.escape(str(context.get("lang") or "en"))}"><head><meta charset="utf-8">'
         f'<meta name="viewport" content="width=device-width, initial-scale=1"><title>{html.escape(title)}</title>'
@@ -368,6 +373,11 @@ class Renderer:
         self.found: dict[str, str | None] = {}  # what a catalogue piece's find shows, set before a render (tools.look)
         # The browsers that run at once (app_maker_render_parallel): the themes and widget sizes are drawn side by side.
         self.gate = asyncio.Semaphore(settings.app_maker_render_parallel)
+        # The stylesheet the phone gets from this server (GET /sandbox/medra.css), so a render looks as the phone draws.
+        try:
+            self.css: str | None = settings.sandbox_stylesheet.read_text()
+        except OSError:
+            self.css = None
 
     @property
     def available(self) -> bool:
@@ -448,7 +458,7 @@ class Renderer:
 
     def part_frame(self, props: dict[str, Any], context: dict[str, Any], theme: str, tools: list[str], wait: int, height: int | None = None) -> str:
         m = self.settings.app_maker_measure
-        document = shell(str(props.get("html") or ""), context, theme, tools + list(props.get("tools") or []), [], wait, self.settings.app_maker_render_network, False, self.images, m)
+        document = shell(str(props.get("html") or ""), context, theme, tools + list(props.get("tools") or []), [], wait, self.settings.app_maker_render_network, False, self.images, m, self.css)
         size = height or int(props.get("height") or m.part_height_dp)
         style = f"height:{size}px" if (props.get("layout") or "box") != "background" else "position:fixed;inset:0;height:100%;z-index:-1"
         return f'<iframe title="{html.escape(str(props.get("title") or "part"))}" style="{style}" srcdoc="{html.escape(document, quote=True)}"></iframe>'
@@ -464,8 +474,8 @@ class Renderer:
             def build() -> tuple[str, Any, Any]:
                 body, drawn, full = screen_body(tree, state, lambda p, n: self.part_frame(p, ctx, theme, tools, wait), self.found)
                 if full is not None:
-                    return page(app_bar(name) + self.part_frame(full, ctx, theme, tools, wait, height - BAR_DP), theme, name, ctx, wait, s.app_maker_measure), drawn, full
-                return page(app_bar(name) + f'<div class="page">{body}</div>', theme, name, ctx, wait, s.app_maker_measure), drawn, None
+                    return page(app_bar(name) + self.part_frame(full, ctx, theme, tools, wait, height - BAR_DP), theme, name, ctx, wait, s.app_maker_measure, self.css), drawn, full
+                return page(app_bar(name) + f'<div class="page">{body}</div>', theme, name, ctx, wait, s.app_maker_measure, self.css), drawn, None
 
             _, drawn, full = build()
             render = await self.shot("screen", theme, lambda: build()[0], width, height, full is None)
@@ -483,7 +493,7 @@ class Renderer:
         jobs = []
         for size, (w, h) in self.settings.app_maker_widget_sizes.items():
             for theme in self.settings.app_maker_themes:
-                document = page(widget_html(items, size, w, h), theme, f"{name} {size}", {"lang": lang, "theme": theme}, self.settings.app_maker_render_wait_ms, self.settings.app_maker_measure)
+                document = page(widget_html(items, size, w, h), theme, f"{name} {size}", {"lang": lang, "theme": theme}, self.settings.app_maker_render_wait_ms, self.settings.app_maker_measure, self.css)
                 jobs.append(self.shot(f"widget-{size}", theme, document, w + 24, h + 24, False))
         # Every size and theme side by side, in the order they are listed.
         return list(await asyncio.gather(*jobs))
@@ -492,7 +502,7 @@ class Renderer:
         """Runs one free-form part on its own, taps what [taps] names, and gives back its faults and the calls it made."""
         s = self.settings
         theme = s.app_maker_themes[0]
-        document = shell(str(props.get("html") or ""), {**context, "theme": theme}, theme, tools + list(props.get("tools") or []), taps, s.app_maker_render_wait_ms, s.app_maker_render_network, True, self.images, s.app_maker_measure)
+        document = shell(str(props.get("html") or ""), {**context, "theme": theme}, theme, tools + list(props.get("tools") or []), taps, s.app_maker_render_wait_ms, s.app_maker_render_network, True, self.images, s.app_maker_measure, self.css)
         file = self.folder / "try.html"
         file.write_text(document)
         height = s.app_maker_height_dp if props.get("layout") == "full" else int(props.get("height") or s.app_maker_measure.part_height_dp)

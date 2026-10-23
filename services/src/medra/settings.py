@@ -1597,6 +1597,10 @@ class Settings(Strict):
     page_max_chars: int = Field(default=40_000, ge=1000, description="The longest text a page may have. A page that grows past it stops and says it failed.")
     page_tool_rounds: int = Field(default=2, ge=0, description="How many times the page writer may ask for tools (only tools that read) before it has to write the page.")
     app_release_notes_dir: Path = Field(default=ROOT / "data" / "app" / "notes", description="The pictures the release notes name (`whats_new.images`), served at GET /app/notes/<name>.")
+    sandbox_stylesheet: Path = Field(
+        default=ROOT / "packages" / "contract" / "sandbox" / "medra.css",
+        description="The parts' stylesheet: the tokens, colours and motion every free-form part and generated app reads. Served at GET /sandbox/medra.css and drawn with by the builder's renders, so tuning how apps look needs no new APK.",
+    )
     app_release_notes_items: int = Field(default=8, ge=1, description="At most this many items of the release notes are offered.")
 
     @model_validator(mode="after")

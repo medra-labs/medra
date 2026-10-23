@@ -41,8 +41,11 @@ class MedraApplication : Application() {
     if (notices.settings.show) {
       dev.medra.app.questions.QuestionWatch.keepPassing(this, notices.settings.backgroundMinutes * 60L, dev.medra.app.questions.QuestionWatch.settings)
     }
+    // The parts' stylesheet: the copy the server last gave, or the one built in, and asked again whenever the server is reached.
+    val stylesheet = dev.medra.app.data.Stylesheet(File(filesDir, "sandbox")) { assets.open("sandbox/medra.css").bufferedReader().use { it.readText() } }
+    dev.medra.app.data.Stylesheet.install(stylesheet)
     // Whenever the server can be reached, the update check runs if it is due, and widgets that went stale read again.
-    scope.launch { connection.state.filter { it == Reach.Reachable }.collect { updater.checkIfDue() } }
+    scope.launch { connection.state.filter { it == Reach.Reachable }.collect { updater.checkIfDue(); stylesheet.refresh(connection) } }
     scope.launch { connection.recovered.collect { WidgetRefresh.once(this@MedraApplication); updater.checkIfDue() } }
   }
 }
