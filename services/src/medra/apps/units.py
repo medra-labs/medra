@@ -51,6 +51,8 @@ def written(value: float, unit: str | None) -> tuple[float, str]:
     if found is None:
         return value, (unit or "").strip()
     family, key = found
+    if value == 0:
+        return 0, WRITTEN.get(key, key)  # nothing yet reads in the app's own unit: "0 L", not "0 ml"
     base = value * FAMILIES[family][key]
     steps = STEPS[family]
     step = next((s for s in reversed(steps) if abs(base) >= FAMILIES[family][s]), steps[0])
