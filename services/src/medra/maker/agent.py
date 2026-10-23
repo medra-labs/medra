@@ -30,6 +30,7 @@ from typing import Any
 from medra.apps.book import AppBook
 from medra.apps.reach import AppAction, app_permission
 from medra.apps.template import AppError, clean_text
+from medra.attachments.store import attachment_tools, with_current
 from medra.check import Reader
 from medra.harness.asking import PLANNING, SPEAKER, Planning
 from medra.harness.loop import run_turn
@@ -115,7 +116,8 @@ def timed(entry: ToolEntry, clock: Clock) -> ToolEntry:
 
 def load_maker(settings: Settings) -> AgentManifest:
     agent = AgentManifest.model_validate_json(settings.app_maker_agent.read_text())
-    return agent.model_copy(update={"model": settings.app_maker_model})
+    # The files of the conversation the app is asked in, for an app made from a document (medra/attachments).
+    return with_current(agent.model_copy(update={"model": settings.app_maker_model}), settings)
 
 
 def prune(settings: Settings) -> None:
@@ -186,6 +188,8 @@ async def run_job(
     catalogue = " ".join(t.for_model() for t in book.templates.values())
     tools = maker_tools(ws, renderer, settings, ref.vision, skill, catalogue, pictures)
     tools["ask_planner"] = doubt_tool(settings, doubt)
+    if settings.attachments.enabled:
+        tools |= {e.tool.name: e for e in attachment_tools(settings)}
     clock = Clock()
     tools = {name: timed(entry, clock) for name, entry in tools.items()}
     words = settings.prompts

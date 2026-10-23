@@ -18,6 +18,8 @@ from medra.adapt.book import ChangeBook, ChangeError
 from medra.apps.access import AccessError
 from medra.adapt.tools import change_tools
 from medra.apps.context import mark, marked, with_app
+from medra.attachments.api import add_attachment_routes
+from medra.attachments.store import with_attachments
 from medra.apps.book import AppBook
 from medra.apps.migrate import migrate_all
 from medra.apps.live import LiveApps, run_live_schedule
@@ -321,6 +323,7 @@ def create_app(
         routine = turn.get("kind") == "routine"
         if not routine and turn.get("app"):
             agent = with_app(agent, apps, turn["app"])
+        agent = with_attachments(agent, settings, runs.folder, conversation)
         provider = roles.route(provider_of, "routines" if routine else f"agent:{agent.id}", agent)
         patient = settings.model_copy(update={"approval_seconds": settings.run_approval_seconds})
         keep = keeper(turn)
@@ -1065,6 +1068,8 @@ def create_app(
     add_page_routes(app, settings, pages, agent_for_turn, lambda agent: roles.route(provider_of, "page", agent), check, tools, authorize, library_reader(settings))
     # What an empty conversation offers to ask, from what the person has (medra/examples.py).
     add_example_routes(app, settings, book, apps, connectors, authorize)
+    # Files attached to a conversation for its agent to read (medra/attachments).
+    add_attachment_routes(app, settings, runs, authorize)
 
     @app.post("/runs", dependencies=[Depends(authorize)])
     async def start_run(request: RunRequest) -> dict[str, object]:
@@ -1095,6 +1100,8 @@ def create_app(
             except AppsError as error:
                 raise app_failed(error) from error
             agent = with_app(agent, apps, opened_in)
+        # The files attached to the conversation, given whole when short, read with attachment_read when not.
+        agent = with_attachments(agent, settings, runs.folder, conversation)
         provider = roles.route(provider_of, f"agent:{agent.id}", agent)
         # The person may be away when the turn asks: it waits for them far longer than a turn tied to a request.
         patient = settings.model_copy(update={"approval_seconds": settings.run_approval_seconds})
