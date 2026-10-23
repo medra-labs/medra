@@ -66,12 +66,7 @@ fun MorningTray(state: MorningState, onChange: suspend (MorningChange) -> Boolea
       // The whole row is the switch, with its name said once (the switch's own label would print it a second time).
       Box(Modifier.testTag("morning-on")) { ToggleRow(stringResource(R.string.morning_every_day), state.on) { change(MorningChange(on = it)) } }
     }
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-      Text(stringResource(R.string.morning_time), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-      StepIcon("chevron-left", stringResource(R.string.morning_earlier)) { change(MorningChange(at = shiftTime(state.at, -MORNING_STEP_MINUTES))) }
-      Text(state.at, Modifier.widthIn(min = 56.dp).testTag("morning-at"), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-      StepIcon("chevron-right", stringResource(R.string.morning_later)) { change(MorningChange(at = shiftTime(state.at, MORNING_STEP_MINUTES))) }
-    }
+    TimeStepper(stringResource(R.string.morning_time), state.at, "morning-at") { change(MorningChange(at = it)) }
     if (state.on && state.moved) clockOf(state.next)?.let { Meta(stringResource(R.string.morning_moved, it)) }
     Box(Modifier.testTag("morning-notify")) { ToggleRow(stringResource(R.string.morning_notify), state.notify) { change(MorningChange(notify = it)) } }
     onRefresh?.let { refresh ->
@@ -81,6 +76,20 @@ fun MorningTray(state: MorningState, onChange: suspend (MorningChange) -> Boolea
       }
     }
     if (failed) Meta(stringResource(R.string.morning_unreachable), color = toneColor(Tone.Danger))
+  }
+}
+
+/**
+ * A time of day chosen with two arrows, [MORNING_STEP_MINUTES] at a time: the one way Medra asks for a time (the morning
+ * summary, a routine's hour, the hours a routine runs between), so a time is never typed by hand as HH:MM.
+ */
+@Composable
+fun TimeStepper(label: String, at: String, tag: String, modifier: Modifier = Modifier, onChange: (String) -> Unit) {
+  Row(modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+    StepIcon("chevron-left", stringResource(R.string.morning_earlier)) { onChange(shiftTime(at, -MORNING_STEP_MINUTES)) }
+    Text(at, Modifier.widthIn(min = 56.dp).testTag(tag), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+    StepIcon("chevron-right", stringResource(R.string.morning_later)) { onChange(shiftTime(at, MORNING_STEP_MINUTES)) }
   }
 }
 
