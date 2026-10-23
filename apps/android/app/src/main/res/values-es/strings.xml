@@ -114,6 +114,7 @@
     <string name="unit_minute_short">min</string>
     <string name="unit_second_short">s</string>
     <string name="unit_hour_short">h</string>
+    <string name="list_see">Ver %1$d</string>
     <string name="list_more">%1$d más</string>
     <string name="list_fewer">Menos</string>
     <string name="sets_last">La última vez: %1$s</string>

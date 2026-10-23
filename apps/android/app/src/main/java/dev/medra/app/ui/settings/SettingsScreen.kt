@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.remember
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.BuildConfig
@@ -193,10 +194,16 @@ private fun ServerSettingRow(setting: ServerSetting, onClick: () -> Unit) {
   }
 }
 
+/** The version, and the update when there is one: the home's notice can be put away, and the update is still here. */
 @Composable
 private fun VersionRow() {
-  Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+  val updater = remember { dev.medra.app.data.Updater.shared() }
+  val update = updater?.state?.collectAsStateWithLifecycle()?.value
+  Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     Text(stringResource(R.string.settings_version), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
     Text(BuildConfig.VERSION_NAME, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (update is dev.medra.app.data.UpdateState.Available) {
+      dev.medra.app.ui.actions.MedraButton({ updater.update() }, label = stringResource(R.string.update_action), variant = dev.medra.app.ui.actions.ButtonVariant.Ghost, size = dev.medra.app.ui.actions.ButtonSize.Sm)
+    }
   }
 }

@@ -8,6 +8,14 @@ import android.os.Build
 import android.provider.Settings
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.Dp
+import dev.medra.app.ui.feedback.glass
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -62,25 +70,33 @@ fun reasonText(reason: Reason): Int =
   }
 
 /**
- * What the line says, if anything: the connection comes first, since nothing else works without it; then an update.
- * Nothing while the first probe runs or before pairing (the pairing screen says that itself).
+ * What the line says, if anything: only why the server cannot be reached, since nothing else works without it. Nothing
+ * while the first probe runs or before pairing (the pairing screen says that itself). A new version is not this line: it
+ * is a notice that floats over the home ([updateNotice]), so it never moves the screens down.
  */
-fun topLine(reach: Reach, update: UpdateState, retrying: Boolean = false): TopLine? {
-  if (reach is Reach.Unreachable) {
-    val r = reach.reason
-    return when (r) {
-      Reason.NoNetwork -> TopLine(reasonText(r), "wifi-off", LineAction.NetworkSettings, R.string.reach_network_settings)
-      Reason.NoVpn -> TopLine(reasonText(r), "shield-off", LineAction.OpenTailscale, R.string.reach_open_tailscale)
-      Reason.NoAnswer -> if (retrying) TopLine(R.string.reach_checking, "cloud-off", null, working = true) else TopLine(reasonText(r), "cloud-off", LineAction.Retry, R.string.retry)
-      Reason.Refused -> TopLine(reasonText(r), "key-round", LineAction.ConnectAgain, R.string.reach_connect_again)
-    }
+fun topLine(reach: Reach, retrying: Boolean = false): TopLine? {
+  if (reach !is Reach.Unreachable) return null
+  val r = reach.reason
+  return when (r) {
+    Reason.NoNetwork -> TopLine(reasonText(r), "wifi-off", LineAction.NetworkSettings, R.string.reach_network_settings)
+    Reason.NoVpn -> TopLine(reasonText(r), "shield-off", LineAction.OpenTailscale, R.string.reach_open_tailscale)
+    Reason.NoAnswer -> if (retrying) TopLine(R.string.reach_checking, "cloud-off", null, working = true) else TopLine(reasonText(r), "cloud-off", LineAction.Retry, R.string.retry)
+    Reason.Refused -> TopLine(reasonText(r), "key-round", LineAction.ConnectAgain, R.string.reach_connect_again)
   }
+}
+
+/**
+ * The notice of a new version, if any: a release that is there, unless the person put it away ([dismissed] is the version
+ * they put away), and an update they started, until it ends. Only while the server can be reached.
+ */
+fun updateNotice(reach: Reach, update: UpdateState, dismissed: Long? = null): TopLine? {
   if (reach != Reach.Reachable) return null
   return when (update) {
     UpdateState.Idle -> null
     // A release with notes opens them first, and the page has the update itself.
     is UpdateState.Available ->
-      if (update.release.whatsNew != null) TopLine(R.string.update_ready, "circle-arrow-down", LineAction.WhatsNew, R.string.update_whats_new)
+      if (update.release.versionCode == dismissed) null
+      else if (update.release.whatsNew != null) TopLine(R.string.update_ready, "circle-arrow-down", LineAction.WhatsNew, R.string.update_whats_new)
       else TopLine(R.string.update_ready, "circle-arrow-down", LineAction.Update, R.string.update_action)
     is UpdateState.Downloading -> TopLine(R.string.update_downloading, "circle-arrow-down", null, working = true)
     is UpdateState.NeedsPermission -> TopLine(R.string.update_needs_permission, "shield-check", LineAction.Allow, R.string.update_allow)
@@ -89,18 +105,33 @@ fun topLine(reach: Reach, update: UpdateState, retrying: Boolean = false): TopLi
   }
 }
 
+/** The version whose notice the person put away, kept on the phone so it stays away until a newer one comes. */
+object UpdateNoticeStore {
+  private const val PREFS = "medra_update_notice"
+  private const val KEY = "dismissed"
+  val dismissed = MutableStateFlow<Long?>(null)
+
+  fun load(context: Context) {
+    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    dismissed.value = prefs.getLong(KEY, -1L).takeIf { it >= 0 }
+  }
+
+  fun dismiss(context: Context, versionCode: Long) {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(KEY, versionCode).apply()
+    dismissed.value = versionCode
+  }
+}
+
 private val noUpdates = MutableStateFlow<UpdateState>(UpdateState.Idle)
 
 /**
- * The one quiet line that says the server cannot be reached and why, or that a newer Medra is ready, in the same place
- * on every screen. A status line in the Medra look: grey words and one text action, no box and no red.
+ * The one quiet line that says the server cannot be reached and why, in the same place on every screen. A status line in
+ * the Medra look: grey words and one text action, no box and no red.
  */
 @Composable
-fun ConnectionLine(onConnectAgain: () -> Unit, modifier: Modifier = Modifier, onWhatsNew: () -> Unit = {}) {
+fun ConnectionLine(onConnectAgain: () -> Unit, modifier: Modifier = Modifier) {
   val connection = remember { Connection.shared() }
-  val updater = remember { Updater.shared() }
   val reach by connection.state.collectAsStateWithLifecycle()
-  val update by (updater?.state ?: noUpdates).collectAsStateWithLifecycle()
   var retrying by remember { mutableStateOf(false) }
   // "Trying…" shows for as long as one probe can take, or until the state changes.
   LaunchedEffect(reach, retrying) {
@@ -111,7 +142,7 @@ fun ConnectionLine(onConnectAgain: () -> Unit, modifier: Modifier = Modifier, on
   }
   LaunchedEffect(reach) { retrying = false }
   val context = LocalContext.current
-  val line = topLine(reach, update, retrying)
+  val line = topLine(reach, retrying)
   // The last line stays drawn while it folds away.
   var shown by remember { mutableStateOf(line) }
   if (line != null) shown = line
@@ -130,8 +161,7 @@ fun ConnectionLine(onConnectAgain: () -> Unit, modifier: Modifier = Modifier, on
               LineAction.NetworkSettings -> openNetworkSettings(context)
               LineAction.Retry -> { retrying = true; connection.networkChanged() }
               LineAction.ConnectAgain -> onConnectAgain()
-              LineAction.Update, LineAction.Allow -> updater?.update()
-              LineAction.WhatsNew -> onWhatsNew()
+              LineAction.Update, LineAction.Allow, LineAction.WhatsNew -> Unit
             }
           },
           label = stringResource(l.actionLabel),
@@ -141,6 +171,56 @@ fun ConnectionLine(onConnectAgain: () -> Unit, modifier: Modifier = Modifier, on
       }
     }
   }
+  }
+}
+
+/**
+ * A new version, as a small notice that floats over the home: it takes no room, so nothing under it moves or is cut, and
+ * it can be put away until a newer version comes. What it does is the same as before: the notes first when the release has
+ * them, else the update. An update the person started shows here until it ends. It shows on the home only ([visible]).
+ */
+@Composable
+fun UpdateNotice(onWhatsNew: () -> Unit, modifier: Modifier = Modifier, visible: Boolean = true) {
+  val connection = remember { Connection.shared() }
+  val updater = remember { Updater.shared() }
+  val context = LocalContext.current
+  LaunchedEffect(Unit) { UpdateNoticeStore.load(context.applicationContext) }
+  val reach by connection.state.collectAsStateWithLifecycle()
+  val update by (updater?.state ?: noUpdates).collectAsStateWithLifecycle()
+  val dismissed by UpdateNoticeStore.dismissed.collectAsStateWithLifecycle()
+  val notice = updateNotice(reach, update, dismissed)
+  var shown by remember { mutableStateOf(notice) }
+  if (notice != null) shown = notice
+  val colors = MaterialTheme.colorScheme
+  val pill = RoundedCornerShape(22.dp)
+  AnimatedVisibility(visible && notice != null, modifier, enter = fadeIn() + slideInVertically { -it / 2 }, exit = fadeOut() + slideOutVertically { -it / 2 }) {
+    val n = shown ?: return@AnimatedVisibility
+    Row(
+      Modifier.glass(pill, strong = true).border(Dp.Hairline, colors.outlineVariant, pill).padding(start = 12.dp, end = 2.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+      lucide(n.icon)?.let { Icon(it, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }
+      StatusText(stringResource(n.text), working = n.working, style = MaterialTheme.typography.labelMedium)
+      if (n.action != null && n.actionLabel != null) {
+        MedraButton(
+          onClick = { if (n.action == LineAction.WhatsNew) onWhatsNew() else updater?.update() },
+          label = stringResource(n.actionLabel),
+          variant = ButtonVariant.Ghost,
+          size = ButtonSize.Sm,
+        )
+      }
+      val release = (update as? UpdateState.Available)?.release
+      if (release != null) {
+        MedraButton(
+          onClick = { UpdateNoticeStore.dismiss(context.applicationContext, release.versionCode) },
+          icon = "x",
+          description = stringResource(R.string.update_dismiss),
+          variant = ButtonVariant.Ghost,
+          size = ButtonSize.Sm,
+        )
+      }
+    }
   }
 }
 

@@ -176,6 +176,14 @@ class AwayBlockUiTest {
   }
 
   @Test
+  fun `a block with no room for any entry says how many to see, not how many more`() {
+    show(listOf(entry("w", "run", "approval", "Waiting for your yes", ask = AwayAsk("ask_1", "Saving", inPlace = true))), height = 40.dp)
+    rule.onNodeWithText("1 more", useUnmergedTree = true).assertDoesNotExist()
+    rule.onNodeWithText("See 1", useUnmergedTree = true).assertExists()
+    rule.onNodeWithContentDescription("See 1").assertExists()
+  }
+
+  @Test
   fun `an entry that goes while the block is drawn takes nothing down with it`() {
     val away = androidx.compose.runtime.mutableStateOf(listOf(entry("d", "routine", "done", "Llevas 1,5 litros"), entry("e", "app", "info", "Hizo la app Agua", AwayOpens("app", "agua"))))
     rule.mainClock.autoAdvance = false
