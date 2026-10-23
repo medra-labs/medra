@@ -211,6 +211,246 @@
   "title": "Prueba manual",
   "description": "Si POST /debug/morning crea el resumen ahora, para probarlo. Desactivado en un servidor real."
  },
+ "morning.sleep_line": {
+  "title": "Cómo dormiste",
+  "description": "Si el resumen dice cuánto durmió la persona anoche. Solo cuando permitió la señal de pantalla y activó aprender su sueño (learning/)."
+ },
+ "morning.alarm": {
+  "title": "Proponer alarma",
+  "description": "Si el resumen propone una hora de alarma para mañana, a partir de su sueño habitual y el primer evento de mañana. Solo la propone; nada pone una alarma."
+ },
+ "morning.alarm_lead_minutes": {
+  "title": "Antelación de la alarma",
+  "description": "Cuánto antes del primer evento de mañana suena la alarma propuesta."
+ },
+ "morning.alarm_earliest": {
+  "title": "Alarma más temprana",
+  "description": "No se propone ninguna alarma antes de esta hora, como HH:MM."
+ },
+ "learning": {
+  "title": "Aprender de ti",
+  "description": ""
+ },
+ "learning.enabled": {
+  "title": "Recibir señales",
+  "description": "Si este servidor recibe señales. Apagado, toda señal se rechaza y no se aprende nada."
+ },
+ "learning.dir": {
+  "title": "Carpeta de lo aprendido",
+  "description": "Dónde se guardan las señales, un archivo por tipo y día, con los interruptores de la persona y los datos aprendidos."
+ },
+ "learning.screen": {
+  "title": "Pantalla",
+  "description": "La pantalla al encenderse y apagarse."
+ },
+ "learning.screen.on": {
+  "title": "Pantalla activada",
+  "description": "Si el servidor recibe esta señal antes de que la persona diga nada. Apagada: se ofrece, y solo se guarda cuando la persona la permite."
+ },
+ "learning.screen.retention_days": {
+  "title": "Días de pantalla guardados",
+  "description": "Cuántos días de esta señal se guardan. Los más antiguos se borran."
+ },
+ "learning.app_use": {
+  "title": "Uso de apps",
+  "description": "Cuánto se usó cada app, por app e intervalo, como lo dan los resúmenes de uso del móvil."
+ },
+ "learning.app_use.on": {
+  "title": "Uso de apps activado",
+  "description": "Si el servidor recibe esta señal antes de que la persona diga nada. Apagada: se ofrece, y solo se guarda cuando la persona la permite."
+ },
+ "learning.app_use.retention_days": {
+  "title": "Días de uso de apps guardados",
+  "description": "Cuántos días de esta señal se guardan. Los más antiguos se borran."
+ },
+ "learning.notifications": {
+  "title": "Notificaciones",
+  "description": "Las notificaciones de otras apps: la app y su categoría."
+ },
+ "learning.notifications.on": {
+  "title": "Notificaciones activadas",
+  "description": "Si el servidor recibe esta señal antes de que la persona diga nada. Apagada: se ofrece, y solo se guarda cuando la persona la permite."
+ },
+ "learning.notifications.retention_days": {
+  "title": "Días de notificaciones guardados",
+  "description": "Cuántos días de esta señal se guardan. Los más antiguos se borran."
+ },
+ "learning.notifications.text": {
+  "title": "Guardar el texto",
+  "description": "Si se puede guardar el título y el texto de una notificación. Apagado, solo se guardan la app y su categoría; el texto que llegue se descarta antes de guardarlo."
+ },
+ "learning.calendar": {
+  "title": "Calendario",
+  "description": "Los eventos del calendario."
+ },
+ "learning.calendar.on": {
+  "title": "Calendario activado",
+  "description": "Si el servidor recibe esta señal antes de que la persona diga nada. Apagada: se ofrece, y solo se guarda cuando la persona la permite."
+ },
+ "learning.calendar.retention_days": {
+  "title": "Días de calendario guardados",
+  "description": "Cuántos días de esta señal se guardan. Los más antiguos se borran."
+ },
+ "learning.location": {
+  "title": "Ubicación",
+  "description": "Las visitas a sitios: el sitio y las horas, no recorridos."
+ },
+ "learning.location.on": {
+  "title": "Ubicación activada",
+  "description": "Si el servidor recibe esta señal antes de que la persona diga nada. Apagada: se ofrece, y solo se guarda cuando la persona la permite."
+ },
+ "learning.location.retention_days": {
+  "title": "Días de ubicación guardados",
+  "description": "Cuántos días de esta señal se guardan. Los más antiguos se borran."
+ },
+ "learning.location.raw": {
+  "title": "Guardar coordenadas",
+  "description": "Si una visita puede llevar coordenadas. Apagado, solo se guardan el sitio (su grupo o su nombre) y las horas; las coordenadas que lleguen se descartan."
+ },
+ "learning.sleep": {
+  "title": "Sueño",
+  "description": "Aprender cuándo duerme la persona."
+ },
+ "learning.sleep.on": {
+  "title": "Aprender el sueño",
+  "description": "Si Medra aprende cuándo duerme la persona, por la pantalla. Se ofrece; nunca se activa sola."
+ },
+ "learning.sleep.min_hours": {
+  "title": "Sueño mínimo",
+  "description": "El menor tiempo con la pantalla apagada que cuenta como el sueño de una noche."
+ },
+ "learning.sleep.max_hours": {
+  "title": "Hueco máximo",
+  "description": "Un tiempo más largo con la pantalla apagada es un hueco en los datos (el móvil apagado, nada enviado), no sueño."
+ },
+ "learning.sleep.interrupt_minutes": {
+  "title": "Mirada nocturna",
+  "description": "Mirar el móvil por la noche menos de este tiempo no parte el sueño."
+ },
+ "learning.sleep.night_from": {
+  "title": "Empieza la noche",
+  "description": "Una noche empieza a esta hora; el sueño que empieza después cuenta para la mañana siguiente."
+ },
+ "learning.sleep.min_nights": {
+  "title": "Noches necesarias",
+  "description": "Cuántas noches necesita antes de decir cuándo suele dormir la persona."
+ },
+ "learning.sleep.window_days": {
+  "title": "Días que mira",
+  "description": "Cuántos días recientes mira."
+ },
+ "learning.routines": {
+  "title": "Rutinas",
+  "description": "Aprender las rutinas de la persona por sus visitas."
+ },
+ "learning.routines.on": {
+  "title": "Aprender rutinas",
+  "description": "Si Medra aprende las rutinas de la persona (sitios y horas) por sus visitas. Se ofrece; nunca se activa sola."
+ },
+ "learning.routines.min_weeks": {
+  "title": "Semanas necesarias",
+  "description": "En cuántas semanas distintas debe repetirse una visita el mismo día de la semana a una hora parecida para ser una rutina."
+ },
+ "learning.routines.spread_minutes": {
+  "title": "Margen de la hora",
+  "description": "Cuánto puede alejarse una llegada de la hora habitual y seguir contando."
+ },
+ "learning.routines.home_hour": {
+  "title": "Hora de casa",
+  "description": "Un sitio donde la persona está a esta hora dos noches o más es donde duerme, no una rutina."
+ },
+ "learning.routines.window_days": {
+  "title": "Días que mira",
+  "description": "Cuántos días recientes mira."
+ },
+ "learning.apps": {
+  "title": "Apps",
+  "description": "Aprender cómo usa las apps la persona."
+ },
+ "learning.apps.on": {
+  "title": "Aprender el uso de apps",
+  "description": "Si Medra aprende qué apps usa la persona y cuándo. Se ofrece; nunca se activa sola."
+ },
+ "learning.apps.min_minutes": {
+  "title": "Minutos mínimos",
+  "description": "Los minutos al día, de media, para que una app sea un hábito."
+ },
+ "learning.apps.min_days": {
+  "title": "Días mínimos",
+  "description": "Cuántos días debe usarse."
+ },
+ "learning.apps.top": {
+  "title": "Apps como máximo",
+  "description": "Cuántas apps como máximo guardan un hábito."
+ },
+ "learning.apps.window_days": {
+  "title": "Días que mira",
+  "description": "Cuántos días recientes mira."
+ },
+ "learning.day": {
+  "title": "Tu día",
+  "description": "Aprender cómo suele ser el día de la persona."
+ },
+ "learning.day.on": {
+  "title": "Aprender cómo es tu día",
+  "description": "Si Medra aprende cómo suele ser el día de la persona: cuándo empieza a usar el móvil y cuándo lo usa más. Se ofrece; nunca se activa sola."
+ },
+ "learning.day.min_days": {
+  "title": "Días necesarios",
+  "description": "Cuántos días con datos necesita."
+ },
+ "learning.day.window_days": {
+  "title": "Días que mira",
+  "description": "Cuántos días recientes mira."
+ },
+ "learning.max_batch_items": {
+  "title": "Señales por envío",
+  "description": "Las señales que puede llevar como mucho un envío."
+ },
+ "learning.consolidate_at": {
+  "title": "Hora de repaso",
+  "description": "Cuándo, cada día, los aprendices repasan las señales y se ponen al día los datos aprendidos, como HH:MM."
+ },
+ "learning.forget_after_days": {
+  "title": "Olvidar lo no visto",
+  "description": "Un dato aprendido que no se vuelve a ver en estos días se borra. Uno que la persona corrigió se queda."
+ },
+ "learning.note_names": {
+  "title": "Nombre de la nota",
+  "description": "La nota donde se escriben los datos para que los lean los agentes, por código de idioma."
+ },
+ "learning.note_group": {
+  "title": "Grupo de la nota",
+  "description": "El grupo de memoria de esa nota."
+ },
+ "learning.summary_days": {
+  "title": "Días del resumen",
+  "description": "Cuántos días de señales resume la herramienta learning_read."
+ },
+ "learning.adviser": {
+  "title": "Agente consejero",
+  "description": "La plantilla del agente consejero que el servidor ofrece contratar."
+ },
+ "learning.words": {
+  "title": "Cómo se dice un dato",
+  "description": "Cómo se dice un dato, por código de idioma; el inglés es la reserva."
+ },
+ "offers": {
+  "title": "Ofertas",
+  "description": ""
+ },
+ "offers.enabled": {
+  "title": "Ofrecer cosas",
+  "description": "Si el servidor ofrece algo. Apagado, la lista está vacía."
+ },
+ "offers.dir": {
+  "title": "Carpeta de ofertas",
+  "description": "Dónde se guardan las ofertas que la persona rechazó, para no volver a ofrecerlas."
+ },
+ "offers.words": {
+  "title": "Palabras de las ofertas",
+  "description": "Cómo se llama cada oferta, qué hace y qué necesita, por código de idioma; el inglés es la reserva."
+ },
  "steering": {
   "title": "Guiado",
   "description": ""

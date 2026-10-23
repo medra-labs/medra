@@ -1146,6 +1146,10 @@ class Morning(Strict):
     names: dict[str, str] = Field(default_factory=lambda: {"en": "Morning summary", "es": "Resumen de la mañana"}, description="What it is called on the phone and in the wake log, by language code.")
     titles: dict[str, str] = Field(default_factory=lambda: {"en": "Your morning", "es": "Tu mañana"}, description="The title of its notification, by language code.")
     debug_trigger: bool = Field(default=False, description="Whether POST /debug/morning makes the summary now, for trying it out. Off on a real server.")
+    sleep_line: bool = Field(default=True, description="Whether the summary says how long the person slept last night. Only when they allowed the screen signal and turned on learning their sleep (learning/).")
+    alarm: bool = Field(default=True, description="Whether the summary proposes an alarm time for tomorrow, from their usual sleep and tomorrow's first event. It only proposes; nothing sets an alarm.")
+    alarm_lead_minutes: int = Field(default=75, ge=0, le=600, description="How long before tomorrow's first event the proposed alarm rings.")
+    alarm_earliest: str = Field(default="05:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="No alarm is proposed earlier than this time, as HH:MM.")
 
 
 Who = Literal["fixed", "propose", "adapt"]
@@ -1202,6 +1206,178 @@ class Adapting(Strict):
     )
     new_agent_icon: str = Field(default="bot", description="The icon of a new agent whose proposal names none.")
     words: dict[str, dict[str, str]] = Field(default_factory=_adapting_words, description="What a change is called in the block and on its card, by language code; English is the fallback.")
+
+
+class SignalKind(Strict):
+    """One kind of signal the phone can send (learning/kinds.py). The person turns it on when they allow it on the phone;
+    until then the server refuses it and stores nothing."""
+
+    on: bool = Field(default=False, description="Whether the server takes this signal before the person says. Off: it is offered, and stored only once the person allows it.")
+    retention_days: int = Field(default=60, ge=1, le=3650, description="How many days of this signal are kept. Older days are deleted.")
+
+
+class NotificationSignal(SignalKind):
+    text: bool = Field(default=False, description="Whether a notification's title and text may be stored. Off, only the app and its category are; any text sent is dropped before it is kept.")
+
+
+class LocationSignal(SignalKind):
+    raw: bool = Field(default=False, description="Whether a visit may carry coordinates. Off, only the place (its cluster or name) and the times are kept; coordinates sent are dropped.")
+
+
+class SleepLearner(Strict):
+    on: bool = Field(default=False, description="Whether Medra learns when the person sleeps, from the screen. Offered, never on by itself.")
+    min_hours: float = Field(default=3.0, gt=0, description="The shortest time with the screen off that counts as a night's sleep.")
+    max_hours: float = Field(default=14.0, gt=0, description="A longer time with the screen off is a gap in the data (the phone off, nothing sent), not sleep.")
+    interrupt_minutes: int = Field(default=15, ge=0, description="A glance at the phone in the night shorter than this does not split the sleep.")
+    night_from: str = Field(default="18:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="A night starts at this time; sleep that starts after it belongs to the next morning.")
+    min_nights: int = Field(default=3, ge=1, description="How many nights it needs before it says when the person usually sleeps.")
+    window_days: int = Field(default=14, ge=1, description="How many recent days it looks at.")
+
+
+class RoutineLearner(Strict):
+    on: bool = Field(default=False, description="Whether Medra learns the person's routines (places and times) from their visits. Offered, never on by itself.")
+    min_weeks: int = Field(default=3, ge=1, description="In how many different weeks a visit must repeat on the same weekday at a similar time to be a routine.")
+    spread_minutes: int = Field(default=45, ge=5, description="How far from the usual time an arrival may be and still count.")
+    home_hour: str = Field(default="04:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="A place where the person is at this time on two nights or more is where they sleep, not a routine.")
+    window_days: int = Field(default=42, ge=7, description="How many recent days it looks at.")
+
+
+class AppLearner(Strict):
+    on: bool = Field(default=False, description="Whether Medra learns which apps the person uses and when. Offered, never on by itself.")
+    min_minutes: float = Field(default=10.0, ge=0, description="The fewest minutes a day, on average, for an app to be a habit.")
+    min_days: int = Field(default=4, ge=1, description="On how many days it must be used.")
+    top: int = Field(default=5, ge=1, description="How many apps at most it keeps a habit for.")
+    window_days: int = Field(default=14, ge=1, description="How many recent days it looks at.")
+
+
+class DayLearner(Strict):
+    on: bool = Field(default=False, description="Whether Medra learns the usual shape of the person's day: when they start using the phone and when they use it most. Offered, never on by itself.")
+    min_days: int = Field(default=5, ge=1, description="How many days with data it needs.")
+    window_days: int = Field(default=21, ge=1, description="How many recent days it looks at.")
+
+
+def _learning_words() -> dict[str, dict[str, str]]:
+    return {
+        "en": {
+            "sleep": "You usually sleep from {start} to {end}, about {hours}",
+            "routine": "{place}: {slots}",
+            "slot": "{days} around {time}",
+            "app": "{app}: about {minutes} min a day, mostly {hours}",
+            "day": "Your day with the phone starts around {weekday_start} on weekdays and {weekend_start} at weekends, and you use it most {busy}",
+            "day_one": "Your day with the phone starts around {start}, and you use it most {busy}",
+            "hours_range": "from {start} to {end}",
+            "and": " and ",
+            "from": "from {count} {what}",
+            "what.sleep": "nights",
+            "what.routine": "visits",
+            "what.app": "days",
+            "what.day": "days",
+            "weekdays": "Mondays,Tuesdays,Wednesdays,Thursdays,Fridays,Saturdays,Sundays",
+        },
+        "es": {
+            "sleep": "Sueles dormir de {start} a {end}, unas {hours}",
+            "routine": "{place}: {slots}",
+            "slot": "{days} hacia las {time}",
+            "app": "{app}: unos {minutes} min al día, sobre todo {hours}",
+            "day": "Tu día con el móvil empieza hacia las {weekday_start} entre semana y hacia las {weekend_start} el fin de semana, y lo usas más {busy}",
+            "day_one": "Tu día con el móvil empieza hacia las {start}, y lo usas más {busy}",
+            "hours_range": "de {start} a {end}",
+            "and": " y ",
+            "from": "de {count} {what}",
+            "what.sleep": "noches",
+            "what.routine": "visitas",
+            "what.app": "días",
+            "what.day": "días",
+            "weekdays": "lunes,martes,miércoles,jueves,viernes,sábados,domingos",
+        },
+    }
+
+
+class Learning(Strict):
+    """Medra learning from the person through permissions (learning/): the signals the phone sends, each kind with its own
+    switch and retention, the learners that turn them into facts, and "Lo que sé de ti". Everything starts off and is
+    offered; the person's own switches are kept apart (`dir`) over these defaults."""
+
+    enabled: bool = Field(default=True, description="Whether this server takes signals at all. Off, every signal is refused and nothing is learned.")
+    dir: Path = Field(default=ROOT / "data" / "learning", description="Where the signals are kept, one file per kind and day, with the person's switches and the facts learned.")
+    screen: SignalKind = Field(default_factory=SignalKind, description="The screen turning on and off.")
+    app_use: SignalKind = Field(default_factory=SignalKind, description="How long each app was used, per app and interval, as the phone's usage summaries give it.")
+    notifications: NotificationSignal = Field(default_factory=lambda: NotificationSignal(retention_days=30), description="Notifications other apps posted: the app and its category.")
+    calendar: SignalKind = Field(default_factory=lambda: SignalKind(retention_days=30), description="The calendar's events.")
+    location: LocationSignal = Field(default_factory=LocationSignal, description="Visits to places: the place and the times, not tracks.")
+    sleep: SleepLearner = Field(default_factory=SleepLearner, description="Learning when the person sleeps.")
+    routines: RoutineLearner = Field(default_factory=RoutineLearner, description="Learning the person's routines from their visits.")
+    apps: AppLearner = Field(default_factory=AppLearner, description="Learning the person's app habits.")
+    day: DayLearner = Field(default_factory=DayLearner, description="Learning the usual shape of the person's day.")
+    max_batch_items: int = Field(default=5000, ge=1, description="The most signals one request may carry.")
+    consolidate_at: str = Field(default="03:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="When, every day, the learners run over the signals and the facts are brought up to date, as HH:MM.")
+    forget_after_days: int = Field(default=60, ge=1, description="A learned fact not seen again for this many days is dropped. One the person corrected stays.")
+    note_names: dict[str, str] = Field(
+        default_factory=lambda: {"en": "What I know about you", "es": "Lo que sé de ti"},
+        description="The note where the facts are written for the agents to read, by language code.",
+    )
+    note_group: str = Field(default="about", description="The memory group that note is in.")
+    summary_days: int = Field(default=7, ge=1, le=60, description="How many days of signals the learning_read tool sums up.")
+    adviser: str = Field(default="adviser", description="The template of the adviser agent the server offers to hire.")
+    words: dict[str, dict[str, str]] = Field(default_factory=_learning_words, description="How a fact is said, by language code; English is the fallback.")
+
+
+def _offer_words() -> dict[str, dict[str, str]]:
+    return {
+        "en": {
+            "morning.title": "Morning summary",
+            "morning.what": "A short card of your day at the time you choose: the weather, what is on and what your agents wait on.",
+            "adviser.title": "Adviser",
+            "adviser.what": "An agent that looks over your day each night and your week on Sunday, and proposes or reminds. Hired like any other.",
+            "learn.sleep.title": "Learn when you sleep",
+            "learn.sleep.what": "From when the screen goes off and on. The morning summary can then tell you how you slept and propose an alarm.",
+            "learn.routines.title": "Learn your routines",
+            "learn.routines.what": "From the places you go and when, such as the gym on Tuesdays and Thursdays.",
+            "learn.apps.title": "Learn your app habits",
+            "learn.apps.what": "Which apps you use most and at what time.",
+            "learn.day.title": "Learn the shape of your day",
+            "learn.day.what": "When your day with the phone starts, and when you use it most.",
+            "signal.notifications.title": "Notifications from other apps",
+            "signal.notifications.what": "Which app notified you and of what kind, never what it says. Your agents can tell you what waits for you.",
+            "signal.calendar.title": "Your calendar",
+            "signal.calendar.what": "Your events, so the summary and your agents know what is on.",
+            "needs.usage_access": "Usage access",
+            "needs.notification_access": "Notification access",
+            "needs.read_calendar": "Calendar",
+            "needs.background_location": "Location, also in the background",
+        },
+        "es": {
+            "morning.title": "Resumen de la mañana",
+            "morning.what": "Una tarjeta corta de tu día a la hora que elijas: el tiempo, lo que tienes y lo que esperan tus agentes.",
+            "adviser.title": "Consejero",
+            "adviser.what": "Un agente que repasa tu día cada noche y tu semana el domingo, y propone o recuerda. Se contrata como cualquier otro.",
+            "learn.sleep.title": "Aprender cuándo duermes",
+            "learn.sleep.what": "Por cuándo se apaga y se enciende la pantalla. El resumen de la mañana podrá decirte cómo dormiste y proponerte una alarma.",
+            "learn.routines.title": "Aprender tus rutinas",
+            "learn.routines.what": "Por los sitios a los que vas y cuándo, como el gimnasio los martes y jueves.",
+            "learn.apps.title": "Aprender cómo usas las apps",
+            "learn.apps.what": "Qué apps usas más y a qué hora.",
+            "learn.day.title": "Aprender cómo es tu día",
+            "learn.day.what": "Cuándo empieza tu día con el móvil y cuándo lo usas más.",
+            "signal.notifications.title": "Notificaciones de otras apps",
+            "signal.notifications.what": "Qué app te avisó y de qué tipo, nunca lo que dice. Tus agentes podrán decirte qué te espera.",
+            "signal.calendar.title": "Tu calendario",
+            "signal.calendar.what": "Tus eventos, para que el resumen y tus agentes sepan lo que tienes.",
+            "needs.usage_access": "Acceso de uso",
+            "needs.notification_access": "Acceso a notificaciones",
+            "needs.read_calendar": "Calendario",
+            "needs.background_location": "Ubicación, también en segundo plano",
+        },
+    }
+
+
+class Offers(Strict):
+    """What Medra offers the person to add, in one list the phone shows (learning/offers.py): the morning summary, the
+    adviser, and each thing it could learn. Nothing in it is on by itself."""
+
+    enabled: bool = Field(default=True, description="Whether the server offers anything. Off, the list is empty.")
+    dir: Path = Field(default=ROOT / "data" / "offers", description="Where the offers the person said no to are kept, so they are not offered again.")
+    words: dict[str, dict[str, str]] = Field(default_factory=_offer_words, description="What each offer is called, what it does and what it needs, by language code; English is the fallback.")
 
 
 class Example(Strict):
@@ -1350,6 +1526,8 @@ class Settings(Strict):
     away: Away = Field(default_factory=Away)
     adapting: Adapting = Field(default_factory=Adapting)
     morning: Morning = Field(default_factory=Morning)
+    learning: Learning = Field(default_factory=Learning)
+    offers: Offers = Field(default_factory=Offers)
     steering: Steering = Field(default_factory=Steering)
     examples: Examples = Field(default_factory=Examples)
     incognito: Incognito = Field(default_factory=Incognito)
@@ -1510,6 +1688,7 @@ class Settings(Strict):
             "app_data.on": {"en": "on {date}", "es": "el {date}"},
             "notes_add": {"en": "keep this in {note}", "es": "guardar esto en {note}"},
             "notes_list": {"en": "look at your notes", "es": "ver tus notas"},
+            "learning_read": {"en": "look at what Medra learned about you", "es": "mirar lo que Medra sabe de ti"},
             "notes_read": {"en": "read your note {note}", "es": "leer tu nota {note}"},
             "attachment_read": {"en": "read the file {file}", "es": "leer el archivo {file}"},
             "notes_search": {"en": "search your notes for “{query}”", "es": "buscar «{query}» en tus notas"},

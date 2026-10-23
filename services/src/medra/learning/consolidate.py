@@ -1,0 +1,218 @@
+"""The daily consolidation, and what the rest of Medra reads from what was learned.
+
+`Learner.runs` is the one rule for every learner: the person turned it on and allowed every signal it reads. Nothing
+learns by itself. Once a day at `learning.consolidate_at` (and on POST /learning/consolidate) the learners that run read
+their signals, the facts are brought up to date, old days of signals are deleted, and the note of facts is written again.
+Each run is a line in the wake log, like a routine's.
+
+`morning_lines` gives the morning summary last night's sleep and a proposed alarm, only when the sleep learner runs; and
+`summary` sums up the facts and the signals for the adviser (the learning_read tool).
+"""
+
+import asyncio
+import logging
+from collections import Counter
+from collections.abc import Awaitable, Callable
+from datetime import date, datetime, timedelta
+from typing import Any
+
+from medra.learning.facts import FactBook, hours_text
+from medra.learning.learners import app_habits, at, clock, day_shape, last_night, minutes, nights, parse_clock, routines, sleep_window
+from medra.learning.store import LEARNERS, SignalStore
+from medra.memory.book import MemoryBook
+from medra.settings import Settings
+
+log = logging.getLogger("medra")
+
+# The signals each learner reads. A learner runs only with every one of them allowed.
+LEARNER_SIGNALS: dict[str, tuple[str, ...]] = {"sleep": ("screen",), "routines": ("location",), "apps": ("app_use",), "day": ("screen",)}
+WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+
+class Learner:
+    def __init__(
+        self,
+        settings: Settings,
+        store: SignalStore,
+        facts: FactBook,
+        memory: MemoryBook,
+        now: Callable[[], datetime] | None = None,
+        log_wake: Callable[[dict[str, Any]], None] | None = None,
+    ):
+        self.settings = settings
+        self.store = store
+        self.facts = facts
+        self.memory = memory
+        self.now = now or (lambda: datetime.now().astimezone())
+        self.log_wake = log_wake or (lambda row: None)
+        self.lock = asyncio.Lock()
+
+    def runs(self, name: str) -> bool:
+        """The one rule for every learner: the server takes signals, the person turned the learner on, and every signal it
+        reads is allowed."""
+        return self.settings.learning.enabled and self.store.learner_on(name) and all(self.store.kind_on(k) for k in LEARNER_SIGNALS[name])
+
+    def learners(self) -> list[dict[str, Any]]:
+        return [{"name": n, "on": self.store.learner_on(n), "signals": list(LEARNER_SIGNALS[n]), "runs": self.runs(n)} for n in LEARNERS]
+
+    def _since(self, days: int) -> date:
+        return self.now().date() - timedelta(days=days)
+
+    def candidates(self) -> list[dict[str, Any]]:
+        now = self.now()
+        lr = self.settings.learning
+        found: list[dict[str, Any]] = []
+        if self.runs("sleep"):
+            fact = sleep_window(self.store.read("screen", self._since(lr.sleep.window_days)), now, lr.sleep)
+            found += [fact] if fact else []
+        if self.runs("routines"):
+            found += routines(self.store.read("location", self._since(lr.routines.window_days)), now, lr.routines)
+        if self.runs("apps"):
+            found += app_habits(self.store.read("app_use", self._since(lr.apps.window_days)), now, lr.apps)
+        if self.runs("day"):
+            fact = day_shape(self.store.read("screen", self._since(lr.day.window_days)), now, lr.day, lr.sleep)
+            found += [fact] if fact else []
+        return found
+
+    def consolidate(self) -> dict[str, Any]:
+        """One consolidation: delete old signals, run the learners, bring the facts up to date, write the note."""
+        swept = self.store.sweep()
+        changed = self.facts.consolidate(self.candidates())
+        note = self.facts.sync_note(self.memory, self.store.language())
+        return {**changed, "swept_days": swept, "note": note, "learners": [n for n in LEARNERS if self.runs(n)]}
+
+    # --- the schedule ---------------------------------------------------------------------------------------------
+
+    def _made(self) -> str | None:
+        found = self.store.switches().get("consolidated")
+        return found if isinstance(found, str) else None
+
+    def due(self, now: datetime) -> bool:
+        if not self.settings.learning.enabled or not any(self.runs(n) for n in LEARNERS):
+            return False
+        return minutes(now) >= parse_clock(self.settings.learning.consolidate_at) and self._made() != now.date().isoformat()
+
+    async def make(self, trigger: str) -> dict[str, Any]:
+        async with self.lock:
+            now = self.now()
+            switches = self.store.switches()
+            switches["consolidated"] = now.date().isoformat()
+            self.store._save_switches(switches)  # marked before it runs: a restart in the middle does not run it twice
+            row = {"id": f"l{now.strftime('%Y%m%d%H%M%S')}", "agent": "general", "routine": "learning", "name": self.facts.note_name(self.store.language()), "trigger": {"kind": trigger},
+                   "at": now.isoformat(timespec="seconds"), "conversation": "", "opens": "learning", "outcome": "running"}
+            self.log_wake(row)
+            try:
+                result = self.consolidate()
+            except Exception as error:
+                self.log_wake({"id": row["id"], "outcome": "error", "reason": str(error)[:200], "ended": self.now().isoformat(timespec="seconds")})
+                raise
+            self.log_wake({"id": row["id"], "outcome": "done", "summary": f"{len(result['added'])} new, {len(result['updated'])} seen again, {len(result['dropped'])} dropped",
+                           "ended": self.now().isoformat(timespec="seconds")})
+            return result
+
+    async def run(self, sleep: Callable[[float], Awaitable[None]] = asyncio.sleep) -> None:
+        while True:
+            try:
+                if self.due(self.now()):
+                    await self.make("time")
+            except Exception:
+                log.exception("learning's consolidation failed")
+            await sleep(self.settings.wake_tick_seconds)
+
+    # --- what the rest of Medra reads ---------------------------------------------------------------------------
+
+    def calendar(self, since: date, until: date) -> list[dict[str, Any]]:
+        if not self.store.kind_on("calendar"):
+            return []
+        events = {e["id"]: e for e in self.store.read("calendar", since, until)}
+        return sorted((e for e in events.values() if since <= at(e["start"]).date() <= until), key=lambda e: e["start"])
+
+    def morning_lines(self, today: date) -> list[str]:
+        """Last night's sleep and a proposed alarm for tomorrow, as facts for the morning summary. Nothing unless the sleep
+        learner runs (the person allowed the screen and turned it on)."""
+        m = self.settings.morning
+        if not self.runs("sleep"):
+            return []
+        lines: list[str] = []
+        screen = self.store.read("screen", today - timedelta(days=2), today)
+        night = last_night(screen, today, self.settings.learning.sleep)
+        if m.sleep_line and night is not None:
+            lines.append(f"Last night's sleep, from the screen: {hours_text(night.hours)}, from {clock(minutes(night.start))} to {clock(minutes(night.end))}. "
+                         "Say it in one short line (\"you slept 6 h 40\").")
+        if m.alarm:
+            proposal = propose_alarm(self.calendar(today + timedelta(days=1), today + timedelta(days=1)), self.facts_value("sleep.window"), today + timedelta(days=1), m.alarm_lead_minutes, m.alarm_earliest)
+            if proposal:
+                lines.append(proposal)
+        return lines
+
+    def facts_value(self, fact_id: str) -> dict[str, Any] | None:
+        try:
+            fact = self.facts.get(fact_id)
+        except Exception:
+            return None
+        return {**fact.get("value", {}), **((fact.get("person") or {}).get("value") or {})}
+
+    def summary(self, days: int | None = None, language: str | None = None) -> str:
+        """The facts and the signals of the last [days], in a few lines for an agent: what the adviser reads."""
+        days = days or self.settings.learning.summary_days
+        today = self.now().date()
+        since = today - timedelta(days=days)
+        listing = self.facts.listing(language or self.store.language())
+        lines = ["What Medra learned (Lo que sé de ti):"]
+        lines += [f"- {f['text']} ({f['from']}, confidence {f['confidence']}, last seen {str(f['last_seen'])[:10]}{', corrected by the person' if f['corrected'] else ''})" for f in listing["facts"]] or ["- Nothing yet."]
+        on = [k for k in ("screen", "app_use", "notifications", "calendar", "location") if self.store.kind_on(k)]
+        lines.append(f"Signals the person allows: {', '.join(on) if on else 'none'}. Last {days} days:")
+        if "screen" in on:
+            for n in nights(self.store.read("screen", since, today), self.settings.learning.sleep):
+                if n.morning > since:
+                    lines.append(f"- Night to {n.morning.isoformat()}: {hours_text(n.hours)}, {clock(minutes(n.start))} to {clock(minutes(n.end))}")
+        if "app_use" in on:
+            per_day: Counter[str] = Counter()
+            per_app: Counter[str] = Counter()
+            labels: dict[str, str] = {}
+            for i in self.store.read("app_use", since, today):
+                if at(i["start"]).date() > since:
+                    per_day[at(i["start"]).date().isoformat()] += i["seconds"]
+                    per_app[i["app"]] += i["seconds"]
+                    labels[i["app"]] = i.get("label") or labels.get(i["app"]) or i["app"]
+            lines += [f"- Phone use on {d}: {round(s / 60)} min" for d, s in sorted(per_day.items())]
+            lines += [f"- {labels[a]}: {round(s / 60)} min in all" for a, s in per_app.most_common(5)]
+        if "notifications" in on:
+            count: Counter[str] = Counter()
+            for i in self.store.read("notifications", since, today):
+                if at(i["at"]).date() > since:
+                    count[f"{i.get('label') or i['app']} ({i.get('category') or 'other'})"] += 1
+            lines += [f"- Notifications from {k}: {n}" for k, n in count.most_common(8)]
+        if "location" in on:
+            visits: Counter[str] = Counter()
+            for i in self.store.read("location", since, today):
+                if at(i["start"]).date() > since:
+                    visits[i.get("label") or i["place"]] += 1
+            lines += [f"- Visits to {k}: {n}" for k, n in visits.most_common(8)]
+        if "calendar" in on:
+            for e in self.calendar(today, today + timedelta(days=2)):
+                when = "all day" if e.get("all_day") else clock(minutes(at(e["start"])))
+                lines.append(f"- Event {at(e['start']).date().isoformat()} {when}: {e.get('title') or '(no title)'}")
+        return "\n".join(lines)
+
+
+def propose_alarm(events: list[dict[str, Any]], sleep: dict[str, Any] | None, tomorrow: date, lead_minutes: int, earliest: str) -> str | None:
+    """A proposed alarm for [tomorrow], as a fact for the summary: [lead_minutes] before the first event with a time, or else
+    the usual waking time; never earlier than [earliest]. With the usual hours of sleep it says when to go to bed. None
+    when there is nothing to go on."""
+    timed = [e for e in events if not e.get("all_day") and at(e["start"]).date() == tomorrow]
+    first = min(timed, key=lambda e: e["start"]) if timed else None
+    if first is not None:
+        alarm = minutes(at(first["start"])) - lead_minutes
+        why = f"{lead_minutes} min before the first event ({first.get('title') or 'an event'} at {clock(minutes(at(first['start'])))})"
+    elif sleep and sleep.get("end"):
+        alarm = parse_clock(sleep["end"])
+        why = "the usual waking time; there is no event with a time tomorrow"
+    else:
+        return None
+    if alarm < parse_clock(earliest):
+        return None
+    text = f"A proposed alarm for tomorrow, {WEEKDAYS[tomorrow.weekday()]}: {clock(alarm)}, {why}."
+    if sleep and sleep.get("hours"):
+        text += f" With their usual {hours_text(float(sleep['hours']))} of sleep, that means going to bed around {clock(alarm - float(sleep['hours']) * 60)}."
+    return text + " Only propose it; nothing sets an alarm, and the person decides."

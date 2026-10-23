@@ -32,6 +32,8 @@ from medra.wake.waker import Waker
 
 # The wake log's routine id for the morning summary (morning.py), which is not a routine of RoutineBook.
 MORNING = "morning"
+# The wake log's routine id for learning's daily consolidation (learning/consolidate.py): its result is "Lo que sé de ti", not news.
+LEARNING = "learning"
 
 
 class Source(StrEnum):
@@ -156,6 +158,8 @@ def routine_entries(world: World) -> list[dict[str, Any]]:
         face = world.face(str(row.get("agent")))
         outcome = row.get("outcome")
         conversation = row.get("conversation") or ""
+        if row.get("routine") == LEARNING:
+            continue
         if row.get("routine") == MORNING:
             # The summary has its own block; only a failed one is news here.
             if outcome in ("error", "interrupted"):

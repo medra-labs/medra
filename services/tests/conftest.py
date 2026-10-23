@@ -1,6 +1,6 @@
 import pytest
 
-from medra.settings import Adapting, Morning, Settings
+from medra.settings import Adapting, Learning, Morning, Offers, Settings
 
 
 @pytest.fixture(autouse=True)
@@ -31,6 +31,11 @@ def agents_in_a_temporary_folder(tmp_path, monkeypatch):
     # What the system changes of its own pieces, and the skills it writes, never land in the real data folder.
     monkeypatch.setattr(Adapting.model_fields["dir"], "default", tmp_path / "adapting")
     monkeypatch.setattr(Adapting.model_fields["skills_dir"], "default", tmp_path / "own-skills")
+    # What the phone sends and what is learned from it, and the offers said no to, never land in the real data folder.
+    monkeypatch.setattr(Learning.model_fields["dir"], "default", tmp_path / "learning")
+    monkeypatch.setattr(Offers.model_fields["dir"], "default", tmp_path / "offers")
+    Learning.model_rebuild(force=True)
+    Offers.model_rebuild(force=True)
     Adapting.model_rebuild(force=True)
     Morning.model_rebuild(force=True)
     Settings.model_rebuild(force=True)

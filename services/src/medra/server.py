@@ -38,6 +38,11 @@ from medra.harness.loop import Check, run_turn
 from medra.harness.resume import snapshot, usable
 from medra.harness.runs import CURRENT, RunError, Runs
 from medra.harness.titles import Source, Titles
+from medra.learning.api import add_learning_routes, learning_tools
+from medra.learning.consolidate import Learner
+from medra.learning.facts import FactBook
+from medra.learning.offers import World as OfferWorld
+from medra.learning.store import SignalStore
 from medra.memory.api import add_memory_routes
 from medra.memory.book import MemoryBook
 from medra.notify.api import add_notify_routes
@@ -66,7 +71,7 @@ from medra.morning import MorningBook, MorningError, MorningSummary, agent_facts
 from medra.notify.book import clip, decide_notice
 from medra.harness.manifest import Effect
 from medra.tools.registry import available_to, bundle_of, with_bundles
-from medra.wake.routines import Routine, RoutineBook
+from medra.wake.routines import Routine, RoutineBook, RoutineError, change_of as routine_change
 from medra.wake.signals import Signals
 from medra.wake.waker import Waker
 
@@ -441,6 +446,8 @@ def create_app(
         lines = await weather_facts(weather_place(), forecast)
         if settings.apps_enabled:
             lines += app_facts(apps)
+        # Last night's sleep and a proposed alarm, only when the person turned on learning their sleep.
+        lines += learner.morning_lines(waker.now().date())
         world = away_world(None)
         lines += agent_facts(assemble_away(gather_away(world), lambda e: False, settings.wake_away_max))
         agent = morning_agent()
@@ -493,6 +500,31 @@ def create_app(
         return row
 
     morning = MorningSummary(settings, morning_book, waker.now, morning_facts, morning_turn, lambda day, card: write_card(settings, day, card), lambda day: read_card(settings, day), morning_notify, waker.log.write)
+
+    # Learning from the person through permissions (medra/learning): signals in, learners, "Lo que sé de ti", offers.
+    learner = Learner(settings, SignalStore(settings, waker.now), FactBook(settings, waker.now), memory, waker.now, waker.log.write)
+    for entry in learning_tools(learner):
+        tools.setdefault(entry.tool.name, entry)
+
+    def hire_agent(template: str, days: int | None = None, apps_given: dict[str, str] | None = None, others: str | None = None):
+        """Hires a template and gives it the routines it comes with (its manifest's `routines`)."""
+        hired = book.hire(template, days, apps_given, others)
+        for seed in hired.routines:
+            try:
+                routines.create(hired.id, routine_change(seed))
+            except RoutineError:
+                log.exception("a routine %s comes with could not be made", hired.id)
+        return hired
+
+    offer_world = OfferWorld(
+        settings,
+        learner,
+        morning.on,
+        lambda: morning_book.choose({"on": True}),
+        lambda: book.get(settings.learning.adviser) is not None,
+        lambda: settings.learning.adviser in book.templates,
+        lambda: hire_agent(settings.learning.adviser),
+    )
 
     async def prepare(day: date, fresh: bool = False) -> dict[str, object]:
         """The day card for [day], made if it is missing. Only one run at a time, so two requests do not pay twice. While the
@@ -548,6 +580,8 @@ def create_app(
             log.exception("closing the runs a restart cut failed")
         if settings.morning.enabled:
             tasks.append(asyncio.create_task(morning.run()))
+        if settings.learning.enabled:
+            tasks.append(asyncio.create_task(learner.run()))
         if settings.proactive_enabled and settings.proactive_schedule:
             tasks.append(asyncio.create_task(run_schedule(settings, prepare)))
         if settings.apps_enabled and settings.app_refresh_schedule:
@@ -609,6 +643,7 @@ def create_app(
     add_wake_routes(app, waker, routines, book, authorize)
     add_away_routes(app, away_world, away_seen, authorize)
     add_change_routes(app, changes, authorize)
+    add_learning_routes(app, learner, offer_world, authorize)
     add_notify_routes(app, notices, book, routines, waker, apps, authorize, morning)
 
     @app.get("/morning", dependencies=[Depends(authorize)])
@@ -753,7 +788,7 @@ def create_app(
     @app.post("/agents/hire", dependencies=[Depends(authorize)])
     async def hire(request: HireRequest) -> dict[str, object]:
         try:
-            hired = book.hire(request.template, request.days, known_apps(request.apps), request.others)
+            hired = hire_agent(request.template, request.days, known_apps(request.apps), request.others)
         except AgentError as error:
             raise refuse(error) from error
         return {"id": hired.id, "ends": hired.ends.isoformat() if hired.ends else None}

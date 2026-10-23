@@ -222,6 +222,48 @@ class MemoryBook:
         self._save_meta(name, meta)
         return Written(added, kept_out, made)
 
+    def agent_sets(self, name: str, lines: list[str], agent: str, group: str | None = None) -> None:
+        """A note that something on the server keeps as a whole (the facts learned, learning/facts.py): its lines become
+        [lines], and each line that went or came is logged as [agent]'s. The person's own changes to it are read first
+        with `person_removed`, so nothing they did is lost."""
+        path = self.path(name)
+        if path is None:
+            raise NoteError("that is not a valid note name: use letters, digits, spaces, dots, dashes or underscores")
+        meta = self._current(name)
+        made = not path.is_file()
+        old = lines_of(self.read(name))
+        if not made and old == lines:
+            return
+        self._write(name, text_of(lines))
+        if made:
+            meta["group"] = group if group in self.groups else self.default_group
+        kept = set(lines)
+        for at, line in enumerate(old):
+            if line.strip() and line not in kept:
+                self._log(meta, AGENT, "delete", at, None, line, agent=agent)
+        before = set(old)
+        for at, line in enumerate(lines):
+            if line.strip() and line not in before:
+                self._log(meta, AGENT, "add", at, line, agent=agent)
+        meta.setdefault("writers", {})[agent] = now_iso()
+        meta["hash"] = digest(self.read(name))
+        self._save_meta(name, meta)
+
+    def person_removed(self, name: str) -> list[dict[str, Any]]:
+        """The lines of [name] the person changed (`now` is their line) or deleted (`now` is None), as `plain`, `was`, `now`."""
+        if not self.exists(name):
+            return []
+        return [dict(r) for r in self._current(name).get("removed", []) if isinstance(r, dict)]
+
+    def settle_removed(self, name: str, keys: set[str]) -> None:
+        """The person's changes under [keys] (their `plain`) were taken in by whatever keeps the note: they are not kept as
+        lines an agent may not write again."""
+        if not keys or not self.exists(name):
+            return
+        meta = self._current(name)
+        meta["removed"] = [r for r in meta.get("removed", []) if r.get("plain") not in keys]
+        self._save_meta(name, meta)
+
     # --- what the person does -----------------------------------------------------------------------------
 
     def person_changes(self, name: str, op: str, at: int | None = None, text: str | None = None, was: str | None = None) -> None:
