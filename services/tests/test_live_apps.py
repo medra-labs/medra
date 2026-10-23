@@ -139,6 +139,24 @@ def test_the_verdict_says_rain_today_dry_or_dry_today_in_english():
     assert weather_summary(one_day, template, ctx, NOW, 50, 3)["verdict"] == "No rain expected today."
 
 
+@pytest.mark.parametrize(
+    "hour, rain_today, mm, today_meta, tone, verdict",
+    [
+        # Rain in the night, over by now: the row and the line both say no rain is coming, and the night's millimetres are left out.
+        (13, (90, 10), 0.3, "lluvia 10 %", "neutral", "No se espera lluvia ni hoy ni mañana."),
+        # Rain still to come this afternoon: the row and the line agree it is likely, with the day's amount.
+        (9, (10, 70), 0.3, "lluvia 70 % · 0,3 mm", "warn", "Hoy es probable que llueva (70 %): lleva paraguas."),
+        # Under the threshold all day.
+        (9, (20, 30), 0.0, "lluvia 30 %", "neutral", "No se espera lluvia ni hoy ni mañana."),
+    ],
+)
+def test_one_rule_decides_the_rain_of_the_row_and_of_the_line_under_it(hour, rain_today, mm, today_meta, tone, verdict):
+    data = forecast(rain_today=rain_today, rain_tomorrow=5)
+    data["daily"]["precipitation_sum"] = [mm, 0.0]
+    shown = weather_summary(data, load_templates()["weather"], context("es"), NOW.replace(hour=hour), 50, 3)
+    assert (shown["today_meta"], shown["today_tone"], shown["verdict"]) == (today_meta, tone, verdict)
+
+
 def test_a_clear_night_is_a_moon_and_an_unknown_code_is_the_first_condition():
     template, ctx = load_templates()["weather"], context("es")
     night = weather_summary(forecast(code=0, is_day=0), template, ctx, NOW, 50, 3)

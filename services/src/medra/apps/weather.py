@@ -73,27 +73,38 @@ def weather_summary(forecast: dict[str, Any], template: AppTemplate, ctx: Contex
     if not isinstance(now_temp, int | float):
         now_temp = next((t for h, t, _ in hours.get(today, []) if h == now.hour and t is not None), None)
 
-    def row(i: int, day: date | None) -> dict[str, str]:
+    def outlook(i: int, day: date | None) -> tuple[float | None, bool]:
+        """The one rule for a day's rain, which the row, its tone and the line under it all read: its chance, and
+        whether rain is likely. Today counts only the hours still to come, when the forecast has them: rain that fell
+        in the night is not rain to expect. Any other day is the service's own figure, or its highest hour."""
+        if day == today and now.date() == today and (ahead := rains(day, now.hour)):
+            chance: float | None = max(ahead)
+        else:
+            chance = chance_of(at(daily.get("precipitation_probability_max"), i), rains(day))
+        return chance, chance is not None and chance >= rain_percent
+
+    def row(i: int, day: date | None) -> dict[str, Any]:
         low, high = at(daily.get("temperature_2m_min"), i), at(daily.get("temperature_2m_max"), i)
-        chance = chance_of(at(daily.get("precipitation_probability_max"), i), rains(day))
+        chance, likely = outlook(i, day)
         rain_mm = at(daily.get("precipitation_sum"), i)
-        mm = f" · {ctx.n(round(rain_mm, 1))} mm" if isinstance(rain_mm, int | float) and rain_mm > 0 else ""
+        # The day's amount is said only when rain is likely: next to a low chance it read as rain on its way.
+        mm = f" · {ctx.n(round(rain_mm, 1))} mm" if likely and isinstance(rain_mm, int | float) and rain_mm > 0 else ""
         both = isinstance(low, int | float) and isinstance(high, int | float)
         return {
             "range": f"{degrees(low, units, ctx)} – {degrees(high, units, ctx)}" if both else "-",
             "rain": f"{ctx.words['rain']} {percent(chance, ctx)}{mm}" if chance is not None else ctx.words["rain"] + " -",
             "icon": condition_of(template, at(daily.get("weather_code"), i)).icon,
             "chance": percent(chance, ctx),
-            "tone": "warn" if chance is not None and chance >= rain_percent else "neutral",
+            "tone": "warn" if likely else "neutral",
+            "value": chance,
+            "likely": likely,
         }
 
     first, second = row(0, today), row(1, tomorrow)
-    later_today = rains(today, now.hour if now.date() == today else 0)
-    today_chance = max(later_today) if later_today else None
-    tomorrow_chance = chance_of(at(daily.get("precipitation_probability_max"), 1), rains(tomorrow)) if tomorrow else None
-    if today_chance is not None and today_chance >= rain_percent:
+    today_chance, tomorrow_chance = first["value"], second["value"] if tomorrow else None
+    if first["likely"]:
         verdict = ctx.words["rain_today"].format(chance=percent(today_chance, ctx))
-    elif tomorrow_chance is not None and tomorrow_chance >= rain_percent:
+    elif tomorrow is not None and second["likely"]:
         verdict = ctx.words["rain_tomorrow"].format(chance=percent(tomorrow_chance, ctx))
     elif tomorrow is not None:
         verdict = ctx.words["dry"]
