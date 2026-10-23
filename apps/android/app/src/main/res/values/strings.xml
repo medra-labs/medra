@@ -161,6 +161,12 @@
     <string name="sandbox_wants_tool">This app wants to use %1$s</string>
     <string name="sandbox_reads_own">It also reads your entries in this app</string>
     <string name="sandbox_no">No</string>
+    <!-- The words of a button in an app's free-form part that goes back or cancels: the system's back taps it first. -->
+    <string-array name="sandbox_back_words">
+        <item>cancel</item>
+        <item>close</item>
+        <item>back</item>
+    </string-array>
     <string name="sandbox_allow">Allow</string>
     <string name="reminders_channel">App reminders</string>
     <string name="reminder_label">Reminder</string>

@@ -127,6 +127,16 @@
     <string name="sandbox_wants_tool">Esta app quiere usar %1$s</string>
     <string name="sandbox_reads_own">También lee tus registros de esta app</string>
     <string name="sandbox_no">No</string>
+    <!-- The same words in Spanish, and in English too, since a part may be written in either. -->
+    <string-array name="sandbox_back_words">
+        <item>cancelar</item>
+        <item>cerrar</item>
+        <item>atrás</item>
+        <item>volver</item>
+        <item>cancel</item>
+        <item>close</item>
+        <item>back</item>
+    </string-array>
     <string name="sandbox_allow">Permitir</string>
     <string name="reminders_channel">Avisos de las apps</string>
     <string name="reminder_label">Aviso</string>
