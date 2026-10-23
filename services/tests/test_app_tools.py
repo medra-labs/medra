@@ -67,7 +67,7 @@ async def test_an_offer_creates_nothing_and_comes_as_one_event_just_before_done(
     cfg, book, tools = tools_for(tmp_path)
     provider = Scripted(call("app_offer", template="tracker", params={"what": "agua", "unit": "L", "goal": 2}, why="Te he oído contar el agua tres veces.", language="es"), "Si quieres, te llevo la cuenta.")
     events = [e async for e in run_turn(general(), cfg, provider, [], "hoy he bebido 1 litro", tools=tools)]
-    assert [e.type for e in events if e.type != "delta"] == ["status", "offer", "done"]
+    assert [e.type for e in events if e.type != "delta"] == ["step", "status", "offer", "done"]
     card = json.loads(next(e for e in events if e.type == "offer").text)
     assert card == {
         "type": "offer",

@@ -110,5 +110,5 @@ async def test_a_turn_shows_the_card_right_after_the_tool_ran(tmp_path):
     agent = AgentManifest(id="t", name="T", icon="bot", description="t", tools=["notes_add"], grants=[Grant(tool="notes_add", permission=Permission.ALLOW)])
     provider = Scripted(ToolCall("1", "notes_add", json.dumps({"name": "Compra", "text": "Leche"})), "Apuntado.")
     events = [e async for e in run_turn(agent, Settings(), provider, [], "apunta leche", tools=tools)]
-    assert [e.type for e in events if e.type != "delta"] == ["status", "card", "done"]
+    assert [e.type for e in events if e.type != "delta"] == ["step", "status", "card", "done"]
     assert json.loads(next(e.text for e in events if e.type == "card"))["kind"] == "note"

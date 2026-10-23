@@ -139,6 +139,8 @@ def clean_old_notes(book: Any) -> list[dict[str, Any]]:
     marker = root / CLEANED
     if marker.exists() or not book.settings.app_old_notes_delete:
         return []
+    if not root.is_dir() and not any(a.note for a in book._all()):
+        return []  # no app ever kept its data in a note here: nothing to clean, now or later
     apps = {a.id: a for a in book._all()}
     owners: dict[str, tuple[str, Any]] = {}  # note name -> (app id, the app when it is still there)
     for app in apps.values():
