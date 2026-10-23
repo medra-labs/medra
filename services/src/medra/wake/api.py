@@ -9,7 +9,7 @@ from fastapi import Body, Depends, FastAPI, HTTPException
 
 from medra.harness.agents import AgentBook
 from medra.wake.away import Seen, World, block
-from medra.wake.routines import Routine, RoutineBook, RoutineError, change_of, cron_of
+from medra.wake.routines import SCHEDULE_KINDS, Routine, RoutineBook, RoutineError, change_of, cron_of
 from medra.wake.waker import Waker, quiet
 
 
@@ -59,6 +59,7 @@ def add_wake_routes(app: FastAPI, waker: Waker, routines: RoutineBook, book: Age
         return {
             **routine.model_dump(mode="json", exclude={"since"}),
             "cron": cron_of(routine.schedule) if routine.schedule else None,
+            "advanced": advanced(routine.schedule.kind if routine.schedule else None),
             "next": next_slot(routine, waker.now(), waker.settings.wake_quiet_hours),
             "last": last,
         }
@@ -73,6 +74,16 @@ def add_wake_routes(app: FastAPI, waker: Waker, routines: RoutineBook, book: Age
 
     def failed(error: RoutineError) -> HTTPException:
         return HTTPException(error.status, str(error))
+
+    def advanced(kind: str | None) -> bool:
+        """The one rule for whether a kind of schedule is shown only under Avanzado (`wake_advanced_schedules`)."""
+        return kind in waker.settings.wake_advanced_schedules
+
+    @app.get("/routines/schedules", dependencies=[Depends(authorize)])
+    async def schedule_kinds() -> dict[str, Any]:
+        """Every kind of schedule a routine can have, in order, with the fields it takes and whether the phone shows it only
+        under Avanzado."""
+        return {"schedules": [{"kind": k, "fields": f, "advanced": advanced(k)} for k, f in SCHEDULE_KINDS.items()]}
 
     @app.get("/agents/{agent_id}/routines", dependencies=[Depends(authorize)])
     async def list_routines(agent_id: str) -> list[dict[str, Any]]:

@@ -249,7 +249,10 @@ a `schedule`, `events` or both. The code is in `src/medra/wake`.
 - **Schedules.** `{"kind": "day", "at": "08:00"}`, `{"kind": "weekdays", "at": "07:30"}`,
   `{"kind": "hours", "every": 2, "start": "08:00", "end": "20:00"}` or `{"kind": "cron", "cron": "*/15 9-17 * * 1-5"}`.
   Every form becomes a cron expression (`cron_of`), read with [cronsim](https://github.com/cuu508/cronsim) in
-  `wake_timezone` (the server's own when unset).
+  `wake_timezone` (the server's own when unset). `GET /routines/schedules` lists every kind in order,
+  `{schedules: [{kind, fields, advanced}]}`, and each routine row says `advanced` for its own kind: the phone shows an
+  advanced kind only under Avanzado, or for a routine that already uses it. `wake_advanced_schedules` (`["cron"]`) says
+  which.
 - **Events.** `note_written` (`notes_add` wrote a note; narrowed by `note`), `app_entry` (an entry was added in an app;
   `app`), `conversation_ended` (a turn the person started ended; `agent`) and `live_app_refreshed` (`app`). A rule is
   `{"kind": "app_entry", "match": {"app": "agua"}}`, or any event of its kind without `match`. `route` is the one function

@@ -470,3 +470,35 @@ def test_a_wake_log_line_survives_a_restart(tmp_path):
     w.waker.log.write({"id": "k1", "outcome": "done", "summary": "ok"})
     again = World(tmp_path, at(19, 9)).waker
     assert again.log.rows() == [{**row, "outcome": "done", "summary": "ok"}]
+
+
+# --- which kinds of schedule are advanced ---------------------------------------------------------------------------
+
+# Every kind of schedule, a schedule of it, and whether the phone shows it only under Avanzado by default.
+KINDS_SHOWN = {
+    "day": ({"kind": "day", "at": "08:00"}, False),
+    "weekdays": ({"kind": "weekdays", "at": "07:30"}, False),
+    "hours": ({"kind": "hours", "every": 2, "start": "08:00", "end": "20:00"}, False),
+    "cron": ({"kind": "cron", "cron": "*/15 9-17 * * 1-5"}, True),
+}
+
+
+def test_the_table_has_every_kind_of_schedule():
+    from medra.wake.routines import SCHEDULE_KINDS
+
+    assert set(KINDS_SHOWN) == set(SCHEDULE_KINDS)
+
+
+@pytest.mark.parametrize("kind", list(KINDS_SHOWN))
+def test_every_kind_of_schedule_says_whether_it_is_advanced_in_the_list_and_on_each_routine(tmp_path, kind):
+    schedule, advanced = KINDS_SHOWN[kind]
+    with TestClient(create_app(server_settings(tmp_path))) as client:
+        listed = {s["kind"]: s for s in client.get("/routines/schedules").json()["schedules"]}
+        assert list(listed) == list(KINDS_SHOWN) and listed[kind]["advanced"] is advanced
+        assert listed[kind]["fields"] == [f for f in schedule if f != "kind"]
+        made = client.post("/agents/general/routines", json={"name": "Una", "prompt": "Haz algo.", "schedule": schedule}).json()
+        assert made["advanced"] is advanced
+        assert client.get("/agents/general/routines").json()[0]["advanced"] is advanced
+    # The setting says which: with none advanced, cron is offered like the rest.
+    with TestClient(create_app(server_settings(tmp_path / "plain", wake_advanced_schedules=[]))) as client:
+        assert not any(s["advanced"] for s in client.get("/routines/schedules").json()["schedules"])

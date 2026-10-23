@@ -60,6 +60,10 @@ def _clock(value: str | None, field: str) -> tuple[int, int]:
     return int(found.group(1)), int(found.group(2))
 
 
+# Every kind of schedule, in the order the phone offers them, with the fields each takes (Schedule).
+SCHEDULE_KINDS: dict[str, list[str]] = {"day": ["at"], "weekdays": ["at"], "hours": ["every", "start", "end"], "cron": ["cron"]}
+
+
 class Schedule(Strict):
     """When a routine wakes. `day` and `weekdays` take `at`; `hours` takes `every` hours from `start` to `end`, both included;
     `cron` takes a five-field cron expression in the server's time zone."""

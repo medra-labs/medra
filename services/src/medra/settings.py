@@ -1944,6 +1944,7 @@ class Settings(Strict):
     proactive_time: str = Field(default="07:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="The local time of day the scheduler prepares the card, as HH:MM.")
     wake_enabled: bool = Field(default=True, description="Whether routines wake agents: on their schedule and on events on the server. Off, nothing wakes by itself; a routine can still be woken by hand.")
     wake_dir: Path = Field(default=ROOT / "data" / "wakes", description="Where the scheduler keeps the last slot each routine ran for, and the log of every wake.")
+    wake_advanced_schedules: list[Literal["day", "weekdays", "hours", "cron"]] = Field(default_factory=lambda: ["cron"], description="The kinds of a routine's schedule the phone shows only under Avanzado: a cron expression needs a programmer's word. A routine that already uses one shows it as it is.")
     wake_tick_seconds: float = Field(default=30.0, gt=0, description="How often the scheduler looks for routines that are due.")
     wake_timezone: str | None = Field(default=None, description="The time zone schedules and quiet hours are read in, such as Europe/Madrid. Unset, the server's own.")
     wake_max_per_day: int = Field(default=12, ge=0, description="How many times a day one agent may be woken, by schedule and events together. 0 means no limit. Waking by hand is not counted against it.")

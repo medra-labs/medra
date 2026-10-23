@@ -2478,5 +2478,9 @@
  "stream_steps": {
   "title": "Decir los pasos antes de responder",
   "description": "Si un turno dice los pasos que da antes de sus primeras palabras: un evento `step` por cada llamada con lo que hace («Buscar «vuelos» en tus notas»), la línea de la herramienta en cuanto el modelo empieza a escribir la llamada, y una línea mientras el modelo piensa."
+ },
+ "wake_advanced_schedules": {
+  "title": "Pautas avanzadas",
+  "description": "Los tipos de horario de una rutina que el móvil enseña solo en Avanzado: una expresión cron necesita una palabra de programador. Una rutina que ya usa uno lo muestra tal cual."
  }
 }
