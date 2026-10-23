@@ -1,5 +1,7 @@
 package dev.medra.app.ui.notifications
 
+import dev.medra.app.ui.actions.TopBack
+import dev.medra.app.ui.actions.TopBackScreen
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -77,10 +79,7 @@ fun NotificationsScreen(onBack: () -> Unit, modifier: Modifier = Modifier, api: 
   val scroll = rememberScrollState()
   val sources = state.sources
   Column(modifier.fillMaxSize().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    val back = stringResource(R.string.back)
-    Box(Modifier.padding(top = 8.dp).size(48.dp).pressTone(RoundedCornerShape(24.dp), onClick = onBack).semantics { contentDescription = back }, contentAlignment = Alignment.Center) {
-      lucide("arrow-left")?.let { Icon(it, null, Modifier.size(22.dp), tint = colors.onSurface) }
-    }
+    TopBack(TopBackScreen.Notifications, onBack, Modifier.padding(top = 8.dp))
     Text(stringResource(R.string.sources_title), Modifier.padding(start = 8.dp, top = 8.dp, bottom = 4.dp), style = MaterialTheme.typography.headlineMedium)
     Text(stringResource(R.string.sources_hint), Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
     PhoneMayNotify()

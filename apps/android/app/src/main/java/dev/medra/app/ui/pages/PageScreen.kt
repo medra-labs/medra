@@ -69,7 +69,7 @@ fun PageScreen(key: GeneratedPage, onBack: () -> Unit, onOpen: (GeneratedPage) -
   Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(modifier)) {
     StickyHeader(scrolled = scroll.value > 0) {
       Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        lucide("arrow-left")?.let { Icon(it, stringResource(R.string.back), Modifier.size(48.dp).clip(CircleShape).pressTone(CircleShape, onClick = onBack).padding(12.dp)) }
+        dev.medra.app.ui.actions.TopBack(dev.medra.app.ui.actions.TopBackScreen.Page, onBack, gap = 12.dp)
         Box(Modifier.weight(1f).padding(end = 12.dp)) { FadingText(state.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)) }
       }
     }

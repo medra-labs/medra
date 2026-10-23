@@ -101,7 +101,7 @@ fun LearningScreen(onBack: () -> Unit, onOffers: () -> Unit, onAdviser: (hired: 
   val colors = MaterialTheme.colorScheme
   val learning = state.learning
   Column(modifier.fillMaxSize().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    ScreenTop(stringResource(R.string.learning_title), stringResource(R.string.learning_hint), onBack)
+    ScreenTop(stringResource(R.string.learning_title), stringResource(R.string.learning_hint), onBack, dev.medra.app.ui.actions.TopBackScreen.Learning)
     if (learning == null && !state.loading) EmptyState(stringResource(R.string.learning_unreachable), icon = "cloud-off")
     if (learning != null && state.facts.isEmpty() && learning.forgottenKinds.isEmpty()) {
       EmptyState(stringResource(R.string.learning_empty), icon = "sprout")

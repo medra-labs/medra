@@ -59,9 +59,11 @@ fun EditorHeader(
   tag: String = "editor",
   saveTag: String = "$tag-save",
   closeTag: String = "$tag-close",
+  /** Whether the way out is drawn: a screen under the bar that has Atrás leaves it to the bar (ui/actions/TopBack.kt). */
+  showClose: Boolean = true,
 ) {
   Row(modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-    MedraButton(onClick = onClose, icon = closeIcon, description = closeLabel, variant = ButtonVariant.Ghost, size = ButtonSize.Icon, modifier = Modifier.testTag(closeTag))
+    if (showClose) MedraButton(onClick = onClose, icon = closeIcon, description = closeLabel, variant = ButtonVariant.Ghost, size = ButtonSize.Icon, modifier = Modifier.testTag(closeTag))
     if (title != null) Text(title, Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.titleMedium, maxLines = 1)
     else Box(Modifier.weight(1f))
     SaveIcon(changed, onSave, tag = saveTag)

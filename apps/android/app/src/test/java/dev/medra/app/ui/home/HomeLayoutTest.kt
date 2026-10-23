@@ -31,6 +31,17 @@ class HomeLayoutTest {
   }
 
   @Test
+  fun `the first dock leaves Android's Settings out and puts it on the pages, and a dock that has it keeps it`() {
+    val settings = AppEntry("Ajustes", "com.android.settings")
+    val l = firstRun(listOf(app(1), settings, app(2), app(3)), small)
+    assertEquals(listOf("pkg.1", "pkg.2"), l.dock)
+    assertEquals(listOf(listOf("com.android.settings", "3")), l.ids())
+    // Only the first dock is chosen this way: the person may put it in, and a later reading of the apps leaves it there.
+    val kept = reconcile(l.copy(dock = listOf("com.android.settings", "pkg.1")), listOf(app(1), settings, app(2), app(3)))
+    assertEquals(listOf("com.android.settings", "pkg.1"), kept.dock)
+  }
+
+  @Test
   fun `the first run puts Medra's blocks on the first page and the apps after them`() {
     val l = firstRun(apps(6), HomeSettings(dockSize = 4))
     val first = l.pages.first().items

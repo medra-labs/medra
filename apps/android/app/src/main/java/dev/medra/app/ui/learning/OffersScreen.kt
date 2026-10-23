@@ -98,12 +98,9 @@ fun OffersScreen(onBack: () -> Unit, modifier: Modifier = Modifier, api: Learnin
 
 /** The back arrow, the screen's title and one line under it. */
 @Composable
-internal fun ScreenTop(title: String, hint: String?, onBack: () -> Unit) {
+internal fun ScreenTop(title: String, hint: String?, onBack: () -> Unit, screen: dev.medra.app.ui.actions.TopBackScreen = dev.medra.app.ui.actions.TopBackScreen.Offers) {
   val colors = MaterialTheme.colorScheme
-  val back = stringResource(R.string.back)
-  Box(Modifier.padding(top = 8.dp).size(48.dp).pressTone(RoundedCornerShape(24.dp), onClick = onBack).semantics { contentDescription = back }, contentAlignment = Alignment.Center) {
-    lucide("arrow-left")?.let { Icon(it, null, Modifier.size(22.dp), tint = colors.onSurface) }
-  }
+  dev.medra.app.ui.actions.TopBack(screen, onBack, Modifier.padding(top = 8.dp))
   Text(title, Modifier.padding(start = 8.dp, top = 8.dp), style = MaterialTheme.typography.headlineMedium)
   hint?.let { Text(it, Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant) }
 }

@@ -1,5 +1,7 @@
 package dev.medra.app.ui.settings
 
+import dev.medra.app.ui.actions.TopBack
+import dev.medra.app.ui.actions.TopBackScreen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -116,10 +118,7 @@ fun AdvancedContent(
   LazyColumn(modifier.fillMaxSize().scrollIndicator(list).testTag("advanced-list"), state = list, verticalArrangement = Arrangement.spacedBy(4.dp)) {
     item("head") {
       Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val back = stringResource(R.string.back)
-        Box(Modifier.padding(top = 8.dp).size(48.dp).pressTone(RoundedCornerShape(24.dp), onClick = onBack).semantics { contentDescription = back }, contentAlignment = Alignment.Center) {
-          lucide("arrow-left")?.let { Icon(it, null, Modifier.size(22.dp), tint = colors.onSurface) }
-        }
+        TopBack(TopBackScreen.Advanced, onBack, Modifier.padding(top = 8.dp))
         Text(stringResource(R.string.settings_advanced_title), Modifier.padding(start = 8.dp, top = 8.dp), style = MaterialTheme.typography.headlineMedium)
         Text(stringResource(R.string.advanced_hint), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
         SearchMorph(query, { query = it }, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), label = stringResource(R.string.advanced_search))

@@ -1,5 +1,7 @@
 package dev.medra.app.ui.profile
 
+import dev.medra.app.ui.actions.TopBack
+import dev.medra.app.ui.actions.TopBackScreen
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -112,10 +114,7 @@ fun ProfileContent(
   val colors = MaterialTheme.colorScheme
   val scroll = rememberScrollState()
   Column(modifier.fillMaxSize().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    val back = stringResource(R.string.back)
-    Box(Modifier.padding(top = 8.dp).size(48.dp).pressTone(RoundedCornerShape(24.dp), onClick = onBack).semantics { contentDescription = back }, contentAlignment = Alignment.Center) {
-      lucide("arrow-left")?.let { Icon(it, null, Modifier.size(22.dp), tint = colors.onSurface) }
-    }
+    TopBack(TopBackScreen.Profile, onBack, Modifier.padding(top = 8.dp))
     Text(stringResource(R.string.profile_title), Modifier.padding(start = 8.dp, top = 8.dp), style = MaterialTheme.typography.headlineMedium)
     Text(stringResource(R.string.profile_hint), Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
     val listing = state.listing

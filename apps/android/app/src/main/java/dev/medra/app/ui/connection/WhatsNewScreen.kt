@@ -1,5 +1,7 @@
 package dev.medra.app.ui.connection
 
+import dev.medra.app.ui.actions.TopBack
+import dev.medra.app.ui.actions.TopBackScreen
 import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -104,10 +106,7 @@ fun WhatsNewScreen(installed: WhatsNew?, onBack: () -> Unit, modifier: Modifier 
   val colors = MaterialTheme.colorScheme
   Column(modifier.fillMaxSize()) {
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-      val back = stringResource(R.string.back)
-      Box(Modifier.padding(top = 8.dp).size(48.dp).pressTone(RoundedCornerShape(24.dp), onClick = onBack).semantics { contentDescription = back }, contentAlignment = Alignment.Center) {
-        lucide("arrow-left")?.let { Icon(it, null, Modifier.size(22.dp), tint = colors.onSurface) }
-      }
+      TopBack(TopBackScreen.WhatsNew, onBack, Modifier.padding(top = 8.dp))
       if (notes == null) {
         // Opened from About on a version that came with no notes, and with no update waiting.
         EmptyState(stringResource(R.string.whats_new_none), icon = "sparkles", description = stringResource(R.string.whats_new_none_hint, BuildConfig.VERSION_NAME))

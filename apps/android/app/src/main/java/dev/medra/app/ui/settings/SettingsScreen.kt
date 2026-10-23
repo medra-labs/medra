@@ -1,5 +1,7 @@
 package dev.medra.app.ui.settings
 
+import dev.medra.app.ui.actions.TopBack
+import dev.medra.app.ui.actions.TopBackScreen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -93,10 +95,7 @@ fun SettingsContent(
   val scroll = rememberScrollState()
   Column(modifier.fillMaxSize()) {
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-      val back = stringResource(R.string.back)
-      Box(Modifier.padding(top = 8.dp).size(48.dp).pressTone(RoundedCornerShape(24.dp), onClick = onBack).semantics { contentDescription = back }, contentAlignment = Alignment.Center) {
-        lucide("arrow-left")?.let { Icon(it, null, Modifier.size(22.dp), tint = colors.onSurface) }
-      }
+      TopBack(TopBackScreen.Settings, onBack, Modifier.padding(top = 8.dp))
       Text(stringResource(R.string.medra_settings), Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.headlineMedium)
       SearchMorph(query, { query = it }, Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp), label = stringResource(R.string.settings_search))
     }

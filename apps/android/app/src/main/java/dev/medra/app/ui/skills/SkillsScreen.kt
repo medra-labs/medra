@@ -1,5 +1,7 @@
 package dev.medra.app.ui.skills
 
+import dev.medra.app.ui.actions.TopBack
+import dev.medra.app.ui.actions.TopBackScreen
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -123,10 +125,7 @@ internal fun SkillsList(state: SkillsState, onBack: () -> Unit, onOpen: (String)
 
 @Composable
 private fun Header(onBack: () -> Unit) {
-  val back = stringResource(R.string.back)
-  Box(Modifier.padding(top = 8.dp).size(48.dp).pressTone(RoundedCornerShape(24.dp), onClick = onBack).semantics { contentDescription = back }, contentAlignment = Alignment.Center) {
-    lucide("arrow-left")?.let { Icon(it, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurface) }
-  }
+  TopBack(TopBackScreen.Skills, onBack, Modifier.padding(top = 8.dp))
 }
 
 @Composable
@@ -202,7 +201,7 @@ internal fun SkillPage(
     val changed = if (skill == null) typedName.isNotBlank() || description.isNotBlank() || body.isNotBlank()
       else description.trim() != skill.description || body.trim() != skill.body.orEmpty().trim()
     // Saving is the check in the header, as in every editor (docs/DESIGN.md).
-    EditorHeader(changed, onSave = { onSave(typedName, description, body) }, onClose = onBack, modifier = Modifier.padding(top = 8.dp), closeIcon = "arrow-left", tag = "skill")
+    EditorHeader(changed, onSave = { onSave(typedName, description, body) }, onClose = onBack, modifier = Modifier.padding(top = 8.dp), closeIcon = "arrow-left", tag = "skill", showClose = dev.medra.app.ui.actions.drawsTopBack(dev.medra.app.ui.actions.TopBackScreen.SkillPage, dev.medra.app.ui.actions.LocalBottomBar.current))
     Text(if (skill != null) skill.shownTitle else stringResource(R.string.skill_new), Modifier.padding(start = 8.dp, top = 4.dp), style = MaterialTheme.typography.headlineMedium)
     if (skill != null) {
       Column(Modifier.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

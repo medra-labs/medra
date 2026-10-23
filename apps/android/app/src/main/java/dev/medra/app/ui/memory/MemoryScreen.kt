@@ -1,5 +1,7 @@
 package dev.medra.app.ui.memory
 
+import dev.medra.app.ui.actions.TopBack
+import dev.medra.app.ui.actions.TopBackScreen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -131,10 +133,7 @@ internal fun MemoryList(state: MemoryState, onBack: () -> Unit, onOpen: (String)
 
 @Composable
 private fun Header(onBack: () -> Unit) {
-  val back = stringResource(R.string.back)
-  Box(Modifier.padding(top = 8.dp).size(48.dp).pressTone(RoundedCornerShape(24.dp), onClick = onBack).semantics { contentDescription = back }, contentAlignment = Alignment.Center) {
-    lucide("arrow-left")?.let { Icon(it, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurface) }
-  }
+  TopBack(TopBackScreen.Memory, onBack, Modifier.padding(top = 8.dp))
 }
 
 /** One group: its title above, and its notes as rows on one card. */

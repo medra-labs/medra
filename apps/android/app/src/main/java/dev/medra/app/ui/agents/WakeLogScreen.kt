@@ -1,5 +1,7 @@
 package dev.medra.app.ui.agents
 
+import dev.medra.app.ui.actions.TopBack
+import dev.medra.app.ui.actions.TopBackScreen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -73,10 +75,7 @@ internal fun WakeLog(state: WakeLogState, agentId: String?, onBack: () -> Unit, 
   LazyColumn(modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     item(key = "head", contentType = "head") {
       Column {
-        val back = stringResource(R.string.back)
-        Box(Modifier.padding(top = 8.dp).size(48.dp).pressTone(RoundedCornerShape(24.dp), onClick = onBack).semantics { contentDescription = back }, contentAlignment = Alignment.Center) {
-          lucide("arrow-left")?.let { Icon(it, null, Modifier.size(22.dp), tint = colors.onSurface) }
-        }
+        TopBack(TopBackScreen.WakeLog, onBack, Modifier.padding(top = 8.dp))
         val title = if (agentId != null) stringResource(R.string.wake_log_of, state.agent?.name ?: agentId) else stringResource(R.string.wake_log)
         Text(title, Modifier.padding(start = 8.dp, top = 8.dp, bottom = 12.dp), style = MaterialTheme.typography.headlineMedium)
       }

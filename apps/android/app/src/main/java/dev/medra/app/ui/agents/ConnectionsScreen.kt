@@ -1,5 +1,7 @@
 package dev.medra.app.ui.agents
 
+import dev.medra.app.ui.actions.TopBack
+import dev.medra.app.ui.actions.TopBackScreen
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -168,10 +170,7 @@ fun ConnectionsScreen(
   val agent = state.agents.firstOrNull { it.id == agentId }
   Column(modifier.fillMaxSize().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-      val back = stringResource(R.string.back)
-      Box(Modifier.size(48.dp).pressTone(RoundedCornerShape(24.dp), onClick = onBack).semantics { contentDescription = back }, contentAlignment = Alignment.Center) {
-        lucide("arrow-left")?.let { Icon(it, null, Modifier.size(22.dp), tint = colors.onSurface) }
-      }
+      TopBack(TopBackScreen.Connections, onBack, gap = 0.dp)
       Spacer(Modifier.weight(1f))
       // Adding is an icon in the header, as the design asks of a screen's actions; it turns into a cross while the panel is open.
       val addLabel = stringResource(R.string.connections_add)

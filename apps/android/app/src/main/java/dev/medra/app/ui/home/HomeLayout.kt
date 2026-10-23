@@ -437,9 +437,9 @@ fun firstRun(installed: List<AppEntry>, settings: HomeSettings): HomeLayout {
   var l = HomeLayout(known = known, columns = settings.appColumns.coerceAtLeast(1), rows = settings.pageRows.coerceAtLeast(1), look = settings.look)
   l = l.withFirstPage(settings)
   if (!settings.fillOnFirstRun) return l
-  val dock = sorted.take(settings.dockSize.coerceAtLeast(0)).map { it.packageName }
+  val dock = sorted.filter { it.packageName !in settings.dockLeavesOut }.take(settings.dockSize.coerceAtLeast(0)).map { it.packageName }
   l = l.copy(dock = dock)
-  for (app in sorted.drop(dock.size)) l = l.place(HomeItem.App(app.packageName), from = 0)
+  for (app in sorted.filter { it.packageName !in dock }) l = l.place(HomeItem.App(app.packageName), from = 0)
   return l
 }
 

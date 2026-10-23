@@ -102,7 +102,7 @@ internal fun ChatHeaderFace(
   }
   val state = if (raw == AvatarState.Done && rested) AvatarState.Idle else raw
   Row(modifier.fillMaxWidth().alpha(if (face.paused) 0.55f else 1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-    lucide("arrow-left")?.let { Icon(it, stringResource(R.string.back), Modifier.size(48.dp).clip(CircleShape).pressTone(CircleShape, onClick = onBack).padding(12.dp)) }
+    dev.medra.app.ui.actions.TopBack(dev.medra.app.ui.actions.TopBackScreen.Chat, onBack, gap = 0.dp)
     AgentAvatar(face.id, face.icon, state, settings.headerDp.dp)
     Column(Modifier.weight(1f)) {
       val named = title ?: stringResource(R.string.new_conversation)

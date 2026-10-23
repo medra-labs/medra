@@ -14,6 +14,11 @@ data class HomeSettings(
   val pageRows: Int = 6,
   /** How many of the apps live in the dock at the bottom instead of the pages. */
   val dockSize: Int = 4,
+  /**
+   * Apps the first dock leaves out and puts on the pages instead (docs/DECISIONS.md, "One 'Ajustes' and one back"): Android's
+   * Settings, whose gear read as Medra's Ajustes in the bar. The person can still put it in the dock, and a dock that has it keeps it.
+   */
+  val dockLeavesOut: Set<String> = setOf("com.android.settings"),
   /** The first time, fill the dock and the pages with the installed apps in order. Off leaves the home empty to be built by hand. */
   val fillOnFirstRun: Boolean = true,
   /**
