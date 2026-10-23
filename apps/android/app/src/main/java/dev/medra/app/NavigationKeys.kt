@@ -1,6 +1,9 @@
 package dev.medra.app
 
 import androidx.navigation3.runtime.NavKey
+import java.util.UUID
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 @Serializable data object Home : NavKey
@@ -14,8 +17,20 @@ import kotlinx.serialization.Serializable
 /**
  * A conversation with the assistant: a saved one by its id, or a new one. A new one can open with a message already sent
  * ([say]), about a screen the assistant prepared on its own ([about], such as the day card) that the model has not seen.
+ *
+ * Each opening is its own entry: [opening] is new every time a key is made, and kept when the back stack is saved. Without
+ * it two new conversations are the same key, so the second one got the first one's view model and saved state, and what
+ * the person typed went into the old thread.
  */
-@Serializable data class Chat(val id: String? = null, val agent: String? = null, val say: String? = null, val about: String? = null) : NavKey
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+data class Chat(
+  val id: String? = null,
+  val agent: String? = null,
+  val say: String? = null,
+  val about: String? = null,
+  @EncodeDefault val opening: String = UUID.randomUUID().toString(),
+) : NavKey
 
 @Serializable data object Conversations : NavKey
 
