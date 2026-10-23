@@ -1089,15 +1089,15 @@ class Examples(Strict):
     shown: int = Field(default=4, ge=0, le=8, description="How many examples an empty conversation shows at most.")
     most_apps: int = Field(default=2, ge=0, description="How many of the examples may be about the person's apps.")
     most_connections: int = Field(default=1, ge=0, description="How many of the examples may be about the services the person connected.")
-    most_agents: int = Field(default=1, ge=0, description="How many of the examples may hand something to another of the person's agents.")
+    most_agents: int = Field(default=1, ge=0, description="How many of the examples may be about the person's other agents.")
     app: dict[str, str] = Field(default_factory=lambda: {"en": "How am I doing in {app}?", "es": "¿Cómo voy en {app}?"}, description="An example about one of the person's apps. {app} is its name.")
     connection: dict[str, str] = Field(
         default_factory=lambda: {"en": "What is new in {connection}?", "es": "¿Qué hay de nuevo en {connection}?"},
         description="An example about a service the person connected. {connection} is its name.",
     )
     agent: dict[str, str] = Field(
-        default_factory=lambda: {"en": "Ask {agent} to help me with {role}", "es": "Pide a {agent} que me ayude: {role}"},
-        description="An example that hands something to another of the person's agents. {agent} is its name and {role} what it does, as its role says.",
+        default_factory=lambda: {"en": "What can {agent} do for me?", "es": "¿Qué puede hacer {agent} por mí?"},
+        description="An example about another of the person's agents. {agent} is its name; {role}, what it does as its role says, can be used too.",
     )
     general: list[Example] = Field(default_factory=_general_examples, description="The examples about what Medra can always do, in order, after those about what the person has.")
 

@@ -24,7 +24,7 @@ def test_what_the_person_has_comes_first_then_the_general_ones():
     assert shown[0] == {"text": "¿Cómo voy en Agua?", "icon": "droplet", "kind": "app"}
     assert shown[2]["text"] == "¿Qué hay de nuevo en Google Calendar?"
     # The agent of the conversation is not offered to itself, and one that is not the person's is not offered at all.
-    assert shown[3]["text"] == "Pide a Planner que me ayude: organiza tu semana"
+    assert shown[3]["text"] == "¿Qué puede hacer Planner por mí?"
 
 
 def test_with_nothing_of_their_own_the_person_gets_the_general_examples_in_their_language():

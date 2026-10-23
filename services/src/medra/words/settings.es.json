@@ -1909,7 +1909,7 @@
  },
  "examples.most_agents": {
   "title": "Ejemplos de tus agentes",
-  "description": "Cuántos de los ejemplos pueden pasarle algo a otro de tus agentes."
+  "description": "Cuántos de los ejemplos pueden ser sobre tus otros agentes."
  },
  "examples.app": {
   "title": "Ejemplo sobre una app",
@@ -1921,7 +1921,7 @@
  },
  "examples.agent": {
   "title": "Ejemplo sobre otro agente",
-  "description": "Un ejemplo que le pasa algo a otro de tus agentes. {agent} es su nombre y {role} lo que hace, según su papel."
+  "description": "Un ejemplo sobre otro de tus agentes. {agent} es su nombre; también se puede usar {role}, lo que hace según su papel."
  },
  "examples.general": {
   "title": "Ejemplos generales",
