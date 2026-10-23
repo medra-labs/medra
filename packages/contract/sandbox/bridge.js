@@ -138,10 +138,12 @@
     scan(document.documentElement);
     if (window.MutationObserver) new MutationObserver(function (records) {
       records.forEach(function (r) {
-        if (r.type === "attributes") { r.target.__medraFind = false; fill(r.target); }
+        if (r.type === "attributes" && r.attributeName === "data-find") { r.target.__medraFind = false; fill(r.target); }
+        // A form shown again (a class, a style or open changed) gets back what was typed in it and not saved.
+        else if (r.type === "attributes") restore(r.target);
         else Array.prototype.forEach.call(r.addedNodes, scan);
       });
-    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-find"] });
+    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-find", "class", "style", "hidden", "open"] });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch);
   else watch();
@@ -202,6 +204,8 @@
       }
     });
   }
+  // A field that is focused while empty takes its draft too, whatever showed it.
+  document.addEventListener("focusin", function (e) { if (kept(e.target)) restore(e.target); }, true);
   document.addEventListener("input", function (e) {
     var el = e.target;
     if (!kept(el)) return;

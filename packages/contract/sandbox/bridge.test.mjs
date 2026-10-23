@@ -1,5 +1,5 @@
 // The bridge's back and drafts (docs/SANDBOX.md, "Back and drafts"), run against a small stand-in of a page's DOM, so the
-// same rules hold on the phone's WebView and in the web demo. Run with `node --test sandbox/`.
+// same rules hold on the phone's WebView and in the web demo. Run with `node --test sandbox/bridge.test.mjs`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -119,6 +119,10 @@ test("what is typed is kept, put back in the same field when the form opens agai
   const own = filled.add("input", { name: "titulo", value: "Otra" });
   filled.context.__medraReceive(JSON.stringify({ event: "drafts", drafts: kept.args }));
   assert.equal(own.value, "Otra");
+  // The part's own Cancel emptied the field and its form is shown again: the field takes the draft when it is focused.
+  field.value = "";
+  field.dispatchEvent(new again.context.Event("focusin"));
+  assert.equal(field.value, "Perfect Days");
   // Saved: the draft goes.
   const saving = again.medra.add({ titulo: "Perfect Days" });
   const call = again.posted.find((m) => m.op === "tool");
