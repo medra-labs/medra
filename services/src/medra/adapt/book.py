@@ -21,7 +21,7 @@ from medra.adapt.rule import CallerKind, Kind, Who
 from medra.adapt.versions import VersionError, Versions
 from medra.harness.agents import AgentBook, AgentError
 from medra.harness.manifest import AgentManifest, Autonomy, Grant, Permission
-from medra.harness.skills import ARCHIVED, NAME, skills_of
+from medra.harness.skills import ARCHIVED, NAME, load_skills, skills_of
 from medra.settings import Settings
 from medra.tools.registry import language_code
 
@@ -216,7 +216,7 @@ class ChangeBook:
         if len(text) > limits.skill_chars:
             raise ChangeError(f"a skill is at most {limits.skill_chars} characters", 422)
         existing = skills_of(self.settings).get(name)
-        given = [str(a) for a in args.get("agents") or [by]]
+        given = [str(a) for a in args.get("agents") or ([] if by == "person" else [by])]
         if kind is Kind.NEW_SKILL:
             for agent_id in given:
                 if self.agents.get(agent_id) is None:
@@ -247,11 +247,16 @@ class ChangeBook:
 
     # --- applying and undoing -------------------------------------------------------------------------------------------
 
+    def _raw(self, agent_id: str) -> Any:
+        """The agent's own manifest, before its history: the shipped one for the core agent, the hire's copy otherwise."""
+        return self.agents.templates.get(agent_id) if self.agents.is_core(agent_id) else self.agents._hired().get(agent_id)
+
     def _agent_now(self, agent_id: str) -> dict[str, Any]:
         agent = self.agents.get(agent_id)
-        if agent is None:
+        raw = self._raw(agent_id)
+        if agent is None or raw is None:
             raise ChangeError(f"the agent {agent_id} is not the person's any more")
-        return {"instructions": agent.instructions, "skills": list(agent.skills)}
+        return {"instructions": agent.instructions, **self.agents.skill_choice(raw)}
 
     def _agent_original(self, agent_id: str) -> dict[str, Any]:
         """How an agent was before anything changed it this way: its manifest's own instructions and skills."""
@@ -292,13 +297,55 @@ class ChangeBook:
         self._write_skill(name, content)
         return version
 
-    def _give_skill(self, agent_id: str, name: str, on: bool, by: str, why: str, change: str) -> None:
+    def _give_skill(self, agent_id: str, name: str, on: bool | None, by: str, why: str, change: str | None) -> None:
+        """Gives [name] to the agent (on), takes it away (off) or leaves it to the agent's choice for every other skill
+        (None), as a version of the agent. Taking one away from an agent that has every other skill keeps it out."""
         if self.agents.get(agent_id) is None:
             return
         now = self._agent_now(agent_id)
         skills = [s for s in now["skills"] if s != name] + ([name] if on else [])
-        if skills != now["skills"]:
-            self._push_agent(agent_id, {**now, "skills": skills}, by, why, change, "skill_added" if on else "skill_removed")
+        off = [s for s in now["skills_off"] if s != name] + ([name] if on is False and now["skills_others"] else [])
+        if skills != now["skills"] or off != now["skills_off"]:
+            note = "skill_added" if on else "skill_removed" if on is False else "skill_default"
+            self._push_agent(agent_id, {**now, "skills": skills, "skills_off": off}, by, why, change, note)
+
+    def _mine(self, agent_id: str) -> Any:
+        agent = self.agents.get(agent_id)
+        if agent is None or self._raw(agent_id) is None:
+            raise ChangeError(f"there is no agent {agent_id} among the person's", 404)
+        return agent
+
+    def set_skill(self, agent_id: str, name: str, on: bool | None, by: str = "person") -> dict[str, Any]:
+        """The person gives one skill to an agent, takes it away, or (None) leaves it to the agent's choice for every other
+        skill. Kept as a version of the agent, like a change an agent makes, and answered as the agent shows it now."""
+        self._mine(agent_id)
+        if on is not None and name not in skills_of(self.settings):
+            raise ChangeError(f"there is no skill called {name}", 404)
+        self._give_skill(agent_id, name, on, by, "by_hand", None)
+        has = name in self._mine(agent_id).skills
+        if on is not None and has is not on:
+            raise ChangeError("the skill was kept but the agent does not show it", 500)
+        return self.agents.skill_access(self._raw(agent_id))
+
+    def set_skill_others(self, agent_id: str, on: bool, by: str = "person") -> dict[str, Any]:
+        """Whether the agent has every skill the person did not give or take away one by one, skills made later included."""
+        self._mine(agent_id)
+        now = self._agent_now(agent_id)
+        if now["skills_others"] is not on:
+            self._push_agent(agent_id, {**now, "skills_others": on}, by, "by_hand", None, "skills_others")
+        if self.agents.skill_choice(self._raw(agent_id))["skills_others"] is not on:
+            raise ChangeError("the choice was kept but the agent does not show it", 500)
+        return self.agents.skill_access(self._raw(agent_id))
+
+    def write_skill(self, name: str, description: str, body: str, agents: list[str] | None = None, language: str | None = None) -> dict[str, Any]:
+        """A skill the person writes or edits by hand: new when no skill has the name, an edit otherwise (a shipped one gets
+        the person's own copy, which wins over it). Recorded as a change made by the person, with its diff and history, as
+        an agent's change is, and answered with the skill as it is read back."""
+        kind = self.kind_of_skill(name)
+        why = self.words(language).get("by_hand", "by hand")
+        prepared = self.prepare(kind, {"name": name, "description": description, "body": body, "why": why, "agents": agents or []}, "person")
+        self.make(prepared, {})
+        return self.skill(name)
 
     def _apply(self, change: dict[str, Any], by: str) -> dict[str, Any]:
         if change.get("state") != "proposed":
@@ -415,16 +462,38 @@ class ChangeBook:
             raise ChangeError(f"there is no skill called {name}", 404)
         return self._push_skill(name, {**now, "archived": True}, by, "archive", None, "archived")
 
-    def skills(self) -> list[dict[str, Any]]:
-        """Every skill, shipped or the person's, archived ones included, with who has it."""
-        from medra.harness.skills import load_skills
+    def _every_skill(self) -> tuple[dict[str, Any], set[str]]:
+        shipped = load_skills(self.settings.skills_dir)
+        return {**shipped, **load_skills(self.settings.adapting.skills_dir, archived=True)}, set(shipped)
 
-        found = {**load_skills(self.settings.skills_dir), **load_skills(self.settings.adapting.skills_dir, archived=True)}
-        holders = {a: (self.agents.get(a).skills if self.agents.get(a) else []) for a in self.agents.mine()}
-        return [
-            {"name": n, "description": s.description, "archived": (s.folder / ARCHIVED).exists(), "own": s.folder.is_relative_to(self.settings.adapting.skills_dir), "agents": [a for a, has in holders.items() if n in has], "versions": len(self.versions.history(f"skill:{n}"))}
-            for n, s in sorted(found.items())
-        ]
+    def _skill_row(self, name: str, skill: Any, shipped: set[str], holders: dict[str, list[str]]) -> dict[str, Any]:
+        return {
+            "name": name,
+            "description": skill.description,
+            "archived": (skill.folder / ARCHIVED).exists(),
+            "own": skill.folder.is_relative_to(self.settings.adapting.skills_dir),
+            "shipped": name in shipped,
+            "agents": [a for a, has in holders.items() if name in has],
+            "versions": len(self.versions.history(f"skill:{name}")),
+        }
+
+    def _holders(self) -> dict[str, list[str]]:
+        return {a: (self.agents.get(a).skills if self.agents.get(a) else []) for a in self.agents.mine()}
+
+    def skills(self) -> list[dict[str, Any]]:
+        """Every skill, shipped or the person's, archived ones included, with who has it. `own` is one in the person's
+        folder (theirs, or their copy of a shipped one), `shipped` one that ships with the server."""
+        found, shipped = self._every_skill()
+        holders = self._holders()
+        return [self._skill_row(n, s, shipped, holders) for n, s in sorted(found.items())]
+
+    def skill(self, name: str) -> dict[str, Any]:
+        """One skill as the phone shows it to read and edit: its row and its guide (SKILL.md without the front matter)."""
+        found, shipped = self._every_skill()
+        skill = found.get(name)
+        if skill is None:
+            raise ChangeError(f"there is no skill called {name}", 404)
+        return {**self._skill_row(name, skill, shipped, self._holders()), "body": skill.body()}
 
     # --- how a change reads to the person -------------------------------------------------------------------------------
 

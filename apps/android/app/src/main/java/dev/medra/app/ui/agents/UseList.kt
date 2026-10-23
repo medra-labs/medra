@@ -1,0 +1,253 @@
+package dev.medra.app.ui.agents
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
+import dev.medra.app.R
+import dev.medra.app.data.Given
+import dev.medra.app.data.UseKind
+import dev.medra.app.ui.actions.ButtonSize
+import dev.medra.app.ui.actions.ButtonVariant
+import dev.medra.app.ui.actions.MedraButton
+import dev.medra.app.ui.actions.StatusText
+import dev.medra.app.ui.actions.disclosureIn
+import dev.medra.app.ui.actions.disclosureOut
+import dev.medra.app.ui.components.FadingText
+import dev.medra.app.ui.components.PickerItem
+import dev.medra.app.ui.components.PickerSearch
+import dev.medra.app.ui.components.SearchPicker
+import dev.medra.app.ui.motion.LocalMotion
+import dev.medra.app.ui.motion.MenuItem
+import dev.medra.app.ui.motion.PopoverAlign
+import dev.medra.app.ui.motion.PopoverMenu
+import dev.medra.app.ui.motion.close
+import dev.medra.app.ui.motion.open
+import dev.medra.app.ui.motion.pressTone
+import dev.medra.app.ui.render.Meta
+import dev.medra.app.ui.render.lucide
+import kotlinx.coroutines.launch
+
+/** One thing of a kind an agent can be given: its [key] as the server names it, the words for it, its icon and a quieter line. */
+data class UseItem(val key: String, val title: String, val icon: String? = null, val line: String? = null)
+
+/** The key of the row for every other thing, while it saves or after it failed. */
+private const val OTHERS = "\u0000others"
+
+/**
+ * What an agent can use of one [kind] (apps, skills, connections), the one component every kind and every place goes through
+ * (the agent's card, hiring): Android's and iOS's permission screens, folded into one line that says the level of every
+ * other thing and how many exceptions there are ("Acceso a apps · Leer · 2 excepciones"). Open, the first row is "Todas
+ * las demás" with its level in sight; the exceptions follow, each with the same choice in sight, one tap from its levels and
+ * "Como las demás", which takes it away; "Añadir" opens the searchable picker with the rest. A choice is sent through
+ * [onSet] (a null key is every other thing, a null level takes an exception away): the row says it is saving, and what it
+ * then shows is [given] as the server read it back, or a line that says it was not kept.
+ */
+@Composable
+fun UseList(
+  kind: UseKind,
+  given: Given,
+  items: List<UseItem>,
+  onSet: suspend (key: String?, level: String?) -> Boolean,
+  modifier: Modifier = Modifier,
+  startOpen: Boolean = false,
+) {
+  var open by remember { mutableStateOf(startOpen) }
+  var adding by remember { mutableStateOf(false) }
+  var query by remember { mutableStateOf("") }
+  var saving by remember { mutableStateOf<String?>(null) }
+  var failed by remember { mutableStateOf<String?>(null) }
+  val scope = rememberCoroutineScope()
+  val motion = LocalMotion.current
+  val byKey = items.associateBy { it.key }
+  // An exception for something the person no longer has (an app deleted) is not shown.
+  val exceptions = given.levels.keys.filter { it in byKey }
+  val rest = items.filter { it.key !in given.levels }
+  fun set(row: String, key: String?, level: String?) {
+    if (saving != null) return
+    saving = row
+    failed = null
+    scope.launch {
+      val kept = onSet(key, level)
+      saving = null
+      if (!kept) failed = row
+    }
+  }
+  Column(modifier.fillMaxWidth().animateContentSize(if (open) motion.open() else motion.close()).testTag("use-${kind.path}")) {
+    // Folded: one line with the level of every other thing and how many exceptions there are.
+    val summary = useSummary(kind, given.others, exceptions.size)
+    Row(
+      Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp))
+        .pressTone(RoundedCornerShape(12.dp), role = Role.Button) { open = !open; if (!open) adding = false }
+        .semantics { stateDescription = if (open) "expanded" else "collapsed" }
+        .padding(horizontal = 4.dp)
+        .testTag("use-${kind.path}-summary"),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Text(stringResource(useTitle(kind)), style = MaterialTheme.typography.bodyLarge)
+      // The level and the count are what matter here, so they take a second line before anything is cut.
+      Text(summary, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+      lucide(if (open) "chevron-up" else "chevron-down")?.let { Icon(it, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+    AnimatedVisibility(open, enter = disclosureIn(), exit = disclosureOut()) {
+      Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (items.isEmpty()) {
+          Meta(stringResource(useNone(kind)), Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
+        }
+        UseRow(
+          kind,
+          title = stringResource(R.string.use_others),
+          icon = null,
+          level = given.others,
+          saving = saving == OTHERS,
+          failed = failed == OTHERS,
+          tag = "use-${kind.path}-others",
+          canFollow = false,
+        ) { level -> if (level != null && level != given.others) set(OTHERS, null, level) }
+        if (exceptions.isNotEmpty()) Meta(stringResource(R.string.use_exceptions_label), Modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp))
+        for (key in exceptions) {
+          val item = byKey.getValue(key)
+          UseRow(kind, item.title, item.icon, given.level(key), saving == key, failed == key, "use-${kind.path}-$key", canFollow = true) { level ->
+            if (level != given.levels[key]) set(key, key, level)
+          }
+        }
+        if (rest.isNotEmpty()) {
+          if (adding) {
+            SearchPicker(
+              label = stringResource(useAdd(kind)),
+              items = PickerSearch.filter(query, rest.map { PickerItem(it.key, it.title, it.line) }),
+              chosen = null,
+              chosenTitle = null,
+              query = query,
+              onQuery = { query = it },
+              open = true,
+              onOpen = { if (!it) { adding = false; query = "" } },
+              onPick = { key ->
+                adding = false
+                query = ""
+                set(key, key, kind.added(given.others))
+              },
+              modifier = Modifier.padding(top = 6.dp),
+              tag = "use-${kind.path}-picker",
+            )
+          } else {
+            MedraButton(
+              onClick = { adding = true },
+              label = stringResource(R.string.use_add),
+              icon = "plus",
+              variant = ButtonVariant.Ghost,
+              size = ButtonSize.Sm,
+              modifier = Modifier.padding(top = 4.dp).testTag("use-${kind.path}-add"),
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+/** One row: the thing, and its level in sight as a pill that opens the levels in place, one tap away. */
+@Composable
+private fun UseRow(kind: UseKind, title: String, icon: String?, level: String, saving: Boolean, failed: Boolean, tag: String, canFollow: Boolean, onChoose: (String?) -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  Column(Modifier.fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+      icon?.let { name -> lucide(name)?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) } }
+      FadingText(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+      if (saving) StatusText(stringResource(R.string.agent_level_saving), working = true, style = MaterialTheme.typography.labelMedium)
+      LevelMenu(kind, title, level, canFollow, tag, onChoose)
+    }
+    if (failed) StatusText(stringResource(R.string.agent_level_failed), error = true, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+  }
+}
+
+/** The level as a pill with a chevron; tapped, it grows into the kind's levels, the chosen one checked, and "Como las demás" for an exception. */
+@Composable
+private fun LevelMenu(kind: UseKind, title: String, level: String, canFollow: Boolean, tag: String, onChoose: (String?) -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  val items = kind.levels.map { option -> MenuItem(useLevel(kind, option), if (option == level) "check" else "", tag = "$tag-option-$option") { onChoose(option) } } +
+    if (canFollow) listOf(MenuItem(stringResource(R.string.use_follow), "undo-2", tag = "$tag-follow") { onChoose(null) }) else emptyList()
+  PopoverMenu(
+    label = stringResource(R.string.use_level_of, title, useLevel(kind, level)),
+    items = items,
+    modifier = Modifier.testTag(tag),
+    align = PopoverAlign.End,
+    width = 220.dp,
+    triggerModifier = Modifier.height(36.dp).background(colors.surfaceContainer, CircleShape).padding(start = 14.dp, end = 10.dp),
+    triggerShape = CircleShape,
+  ) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+      Text(useLevel(kind, level), style = MaterialTheme.typography.labelLarge, color = if (level == kind.levels.first()) colors.onSurfaceVariant else colors.onSurface)
+      lucide("chevron-down")?.let { Icon(it, null, Modifier.size(14.dp), tint = colors.onSurfaceVariant) }
+    }
+  }
+}
+
+/** The name of the section for each kind. */
+fun useTitle(kind: UseKind): Int =
+  when (kind) {
+    UseKind.Apps -> R.string.agent_access_label
+    UseKind.Skills -> R.string.skills_title
+    UseKind.Connections -> R.string.connections
+  }
+
+private fun useNone(kind: UseKind): Int =
+  when (kind) {
+    UseKind.Apps -> R.string.agent_apps_none
+    UseKind.Skills -> R.string.use_skills_none
+    UseKind.Connections -> R.string.use_connections_none
+  }
+
+private fun useAdd(kind: UseKind): Int =
+  when (kind) {
+    UseKind.Apps -> R.string.use_add_app
+    UseKind.Skills -> R.string.use_add_skill
+    UseKind.Connections -> R.string.use_add_connection
+  }
+
+/** The words for a level of [kind], the same everywhere it is shown. */
+@Composable
+fun useLevel(kind: UseKind, level: String): String =
+  when (kind) {
+    UseKind.Apps -> when (level) {
+      "read" -> stringResource(R.string.agent_level_read)
+      "change" -> stringResource(R.string.agent_level_change)
+      else -> stringResource(R.string.agent_level_none)
+    }
+    UseKind.Skills, UseKind.Connections -> stringResource(if (level == "on") R.string.use_on else R.string.use_off)
+  }
+
+/** "Leer · 2 excepciones", or only the level when there are none. */
+@Composable
+fun useSummary(kind: UseKind, others: String, exceptions: Int): String =
+  if (exceptions == 0) useLevel(kind, others)
+  else stringResource(R.string.use_summary, useLevel(kind, others), pluralStringResource(R.plurals.use_exceptions, exceptions, exceptions))

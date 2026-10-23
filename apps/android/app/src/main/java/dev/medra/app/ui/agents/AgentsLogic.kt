@@ -21,6 +21,8 @@ data class AgentsSettings(
   val statusSpins: Boolean = true,
   /** How long one turn of the working icon takes. */
   val statusSpinMillis: Int = 1400,
+  /** The level in every other app an offer shows before it is hired: the server's default for a hire (hired_agent_apps). */
+  val hireOthers: String = "none",
 )
 
 /**

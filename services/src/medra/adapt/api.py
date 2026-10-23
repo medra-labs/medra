@@ -75,6 +75,24 @@ def add_change_routes(app: FastAPI, book: ChangeBook, authorize: Callable[..., A
     async def skills() -> dict[str, Any]:
         return {"skills": book.skills()}
 
+    @app.get("/skills/{name}", dependencies=[Depends(authorize)])
+    async def skill(name: str) -> dict[str, Any]:
+        """One skill to read and edit: what it does, its guide, whose it is and who has it."""
+        try:
+            return book.skill(name)
+        except ChangeError as error:
+            raise failed(error) from None
+
+    @app.post("/skills", dependencies=[Depends(authorize)])
+    async def write_skill(body: dict[str, Any] = Body(...), lang: str | None = None) -> dict[str, Any]:
+        """A skill the person writes or edits by hand, `{"name", "description", "body", "agents"?}`: kept as a change made
+        by the person, with its diff and history, as an agent's change is. A shipped one edited gets the person's own
+        copy. Answers with the skill as read back."""
+        try:
+            return book.write_skill(str(body.get("name") or "").strip(), str(body.get("description") or ""), str(body.get("body") or ""), [str(a) for a in body.get("agents") or []], lang)
+        except ChangeError as error:
+            raise failed(error) from None
+
     @app.post("/skills/{name}/archive", dependencies=[Depends(authorize)])
     async def archive(name: str) -> dict[str, Any]:
         """Archives a skill: no agent sees it any more, and it is kept with its history."""

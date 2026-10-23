@@ -14,7 +14,8 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 from medra.adapt.api import add_change_routes
-from medra.adapt.book import ChangeBook
+from medra.adapt.book import ChangeBook, ChangeError
+from medra.apps.access import AccessError
 from medra.adapt.tools import change_tools
 from medra.apps.context import mark, marked, with_app
 from medra.apps.book import AppBook
@@ -124,12 +125,24 @@ class HireRequest(BaseModel):
     # The apps given to it as it is hired: by id with a level (none, read or change), or a list of ids that start at
     # hired_agent_given_level. Every other app takes hired_agent_apps.
     apps: dict[str, Literal["none", "read", "change"]] | list[str] | None = None
+    # Its level in every other app, apps made later included; hired_agent_apps when not given.
+    others: Literal["none", "read", "change"] | None = None
 
 
 class AgentAppRequest(BaseModel):
-    # The app, and the agent's level in it: none (it does not see it), read, or read and change.
-    app: str
-    level: Literal["none", "read", "change"]
+    # The app, and the agent's level in it: none (it does not see it), read, or read and change. A null level takes the
+    # person's level in that app away, so it follows [others] again. [others] alone sets the level in every other app.
+    app: str | None = None
+    level: Literal["none", "read", "change"] | None = None
+    others: Literal["none", "read", "change"] | None = None
+
+
+class AgentGiveRequest(BaseModel):
+    # One thing given one by one (a skill by its name, a connector by its name): on gives it, off takes it away, null
+    # leaves it to the agent's choice for every other one. [others] alone sets that choice.
+    name: str | None = None
+    on: bool | None = None
+    others: bool | None = None
 
 
 class AppRequest(BaseModel):
@@ -239,6 +252,7 @@ def create_app(
             log.info("moved access to apps into levels per agent")
     # Outside services that bring tools over MCP: they join the same registry once they connect (medra/connectors.py).
     connectors = Connectors(settings, tools)
+    connectors.mine = book.mine
     if SUGGEST not in tools:
         # An agent can offer a connector from the catalog with a card; the person adds it (or not) on the phone.
         tools[SUGGEST] = connectors.suggest_tool()
@@ -724,12 +738,12 @@ def create_app(
         """The agents the person has, and the ones they could hire, each with whether the person muted its notifications.
         `lang` is the phone's language, for the words of each role."""
         muted = notices.muted_agents()
-        return [{**row, "muted": row["id"] in muted} for row in book.listing(lang)]
+        return [{**row, "muted": row["id"] in muted, "connections": connectors.of_agent(str(row["id"])) if row["hired"] else None} for row in book.listing(lang)]
 
     @app.post("/agents/hire", dependencies=[Depends(authorize)])
     async def hire(request: HireRequest) -> dict[str, object]:
         try:
-            hired = book.hire(request.template, request.days, known_apps(request.apps))
+            hired = book.hire(request.template, request.days, known_apps(request.apps), request.others)
         except AgentError as error:
             raise refuse(error) from error
         return {"id": hired.id, "ends": hired.ends.isoformat() if hired.ends else None}
@@ -756,8 +770,17 @@ def create_app(
 
     @app.post("/agents/{agent_id}/apps", dependencies=[Depends(authorize)])
     async def agent_app(agent_id: str, request: AgentAppRequest) -> dict[str, object]:
-        """The agent's level in one app. Answers with the agent's levels as they are read back, so the phone shows what
-        the server will use."""
+        """The agent's level in one app, its level taken away (a null level), or its level in every other app
+        (`others`). Answers with the agent's levels as they are read back, so the phone shows what the server will use."""
+        if request.app is None:
+            if request.others is None:
+                raise HTTPException(422, "say an app, or others")
+            try:
+                agent = book.set_others(agent_id, request.others)
+            except AgentError as error:
+                raise refuse(error) from error
+            assert agent.access is not None
+            return {"id": agent_id, "app": None, "level": agent.access.others.value, "access": agent.access.model_dump(mode="json")}
         known = known_apps([request.app])
         assert known is not None
         app_id = next(iter(known))
@@ -766,9 +789,44 @@ def create_app(
         except AgentError as error:
             raise refuse(error) from error
         access = agent.access
-        if access is None or access.level(app_id).value != request.level:
+        if access is None or (request.level is not None and access.level(app_id).value != request.level) or (request.level is None and app_id in access.levels):
             raise HTTPException(500, "the level was saved but the agent does not show it")
         return {"id": agent_id, "app": app_id, "level": access.level(app_id).value, "access": access.model_dump(mode="json")}
+
+    @app.post("/agents/{agent_id}/skills", dependencies=[Depends(authorize)])
+    async def agent_skill(agent_id: str, request: AgentGiveRequest) -> dict[str, object]:
+        """Gives a skill to the agent, takes it away or leaves it to its choice for every other skill, or sets that
+        choice. Kept in the agent's history like a change an agent makes; answers with its skills as read back."""
+        try:
+            if request.name is None:
+                if request.others is None:
+                    raise HTTPException(422, "say a skill, or others")
+                skills = changes.set_skill_others(agent_id, request.others)
+            else:
+                skills = changes.set_skill(agent_id, request.name, request.on)
+        except ChangeError as error:
+            raise HTTPException(error.status, str(error)) from None
+        return {"id": agent_id, "skills": skills}
+
+    @app.post("/agents/{agent_id}/connections", dependencies=[Depends(authorize)])
+    async def agent_connection(agent_id: str, request: AgentGiveRequest) -> dict[str, object]:
+        """Gives a connector to the agent, takes it away or leaves it to its choice for every other connector, or sets
+        that choice. Answers with the agent's connections as read back."""
+        if book.get(agent_id) is None:
+            raise HTTPException(404, "that agent is not yours")
+        if request.name is None:
+            if request.others is None:
+                raise HTTPException(422, "say a connector, or others")
+            try:
+                connectors.access.set_other_connections(agent_id, request.others)
+            except AccessError as error:
+                raise HTTPException(500, str(error)) from None
+        else:
+            if request.name not in connectors.live:
+                raise HTTPException(404, f"there is no connector called {request.name}")
+            if not connectors.give(request.name, agent_id, request.on):
+                raise HTTPException(500, "the choice was kept but the agent does not show it")
+        return {"id": agent_id, "connections": connectors.of_agent(agent_id)}
 
     @app.post("/agents/{agent_id}/{action}", dependencies=[Depends(authorize)])
     async def change_agent(agent_id: str, action: str) -> dict[str, bool]:

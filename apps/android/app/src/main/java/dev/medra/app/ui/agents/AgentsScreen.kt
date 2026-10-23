@@ -56,6 +56,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
 import dev.medra.app.data.Agent
 import dev.medra.app.data.AppLevel
+import dev.medra.app.data.Given
+import dev.medra.app.data.UseKind
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.medra.app.data.Connection
@@ -159,8 +161,8 @@ fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier, onRout
               )
             },
             onTerms = { autonomy, days, changeTerm -> viewModel.terms(agent.id, autonomy, days, changeTerm) },
-            apps = state.apps.map { it.app },
-            onLevel = { app, level -> viewModel.setLevel(agent.id, app, level).await() },
+            uses = state.uses,
+            onUse = { kind, key, level -> viewModel.setUse(agent.id, kind, key, level).await() },
           )
         }
         if (state.failed) Meta(stringResource(R.string.agent_action_failed), color = MaterialTheme.colorScheme.error)
@@ -173,7 +175,7 @@ fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier, onRout
           Meta(stringResource(R.string.agents_offers), Modifier.padding(start = 12.dp, top = 16.dp))
           // An offer that is hired leaves here and comes in above as one of yours.
           AnimatedList(state.offers, key = { it.id }, spacing = 8.dp) { offer ->
-            OfferCard(offer, state.apps.map { it.app }, onHire = { given -> viewModel.hire(offer.id, given).await() }, onNotNow = { viewModel.dismiss(offer.id) })
+            OfferCard(offer, state.uses[UseKind.Apps].orEmpty(), onHire = { given, others -> viewModel.hire(offer.id, given, others).await() }, onNotNow = { viewModel.dismiss(offer.id) })
           }
         }
       }
@@ -372,8 +374,8 @@ private fun AgentCard(
   onResume: () -> Unit,
   onLetGo: () -> Unit,
   onTerms: (autonomy: String?, days: Int?, changeTerm: Boolean) -> Unit,
-  apps: List<dev.medra.app.data.MedraApp> = emptyList(),
-  onLevel: suspend (String, AppLevel) -> Boolean = { _, _ -> false },
+  uses: Map<UseKind, List<UseItem>> = emptyMap(),
+  onUse: suspend (UseKind, String?, String?) -> Boolean = { _, _, _ -> false },
 ) {
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
@@ -409,20 +411,21 @@ private fun AgentCard(
     }
     // The size is the card's to animate, so the controls only fade: after the card on opening, before it on closing.
     AnimatedVisibility(open, enter = fadeIn(tween(t.contentOpen, t.contentDelay, MedraEase)), exit = fadeOut(tween(t.contentLeave, easing = MedraEase))) {
-      AgentControls(agent, settings, onTerms, apps = apps, onLevel = onLevel)
+      AgentControls(agent, settings, onTerms, uses = uses, onUse = onUse)
     }
   }
 }
 
 /**
  * An agent that could be hired, with its terms already set: what it reads, where it runs and what it keeps, as its tools say.
- * "Acceso a apps" folds under it, to give it apps before it is hired; it starts with none, as a hire does. Hire hires it
- * where it is with those apps; "Not now" puts it away until the screen is opened again.
+ * "Acceso a apps" folds under it ([UseList], as on an agent's card), to give it apps before it is hired; every other app
+ * starts at [AgentsSettings.hireOthers], what a hire has until the person gives it an app. Hire hires it where it is with
+ * those apps; "Not now" puts it away until the screen is opened again.
  */
 @Composable
-private fun OfferCard(agent: Agent, apps: List<dev.medra.app.data.MedraApp>, onHire: suspend (Map<String, AppLevel>) -> Boolean, onNotNow: () -> Unit) {
+private fun OfferCard(agent: Agent, apps: List<UseItem>, onHire: suspend (Map<String, AppLevel>, AppLevel?) -> Boolean, onNotNow: () -> Unit, settings: AgentsSettings = AgentsSettings()) {
   val colors = MaterialTheme.colorScheme
-  var given by remember(agent.id) { mutableStateOf(emptyMap<String, AppLevel>()) }
+  var given by remember(agent.id) { mutableStateOf(Given(emptyMap(), settings.hireOthers)) }
   Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(colors.surfaceVariant).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       AgentAvatar(agent, LocalAvatarSettings.current.cardDp.dp, state = AvatarState.Idle)
@@ -430,10 +433,16 @@ private fun OfferCard(agent: Agent, apps: List<dev.medra.app.data.MedraApp>, onH
         FadingText(agent.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
         if (agent.role.isNotBlank()) Meta(agent.role)
       }
-      HireButton({ onHire(apps.associate { it.id to (given[it.id] ?: AppLevel.None) }) })
+      // Every other app is sent only when the person changed it, so the server's default for a hire holds otherwise.
+      HireButton({ onHire(given.levels.mapNotNull { (k, v) -> AppLevel.of(v)?.let { k to it } }.toMap(), AppLevel.of(given.others).takeIf { given.others != settings.hireOthers }) })
       CardIcon("x", stringResource(R.string.offer_not_now), onNotNow)
     }
     agent.offer?.let { Facts(offerFacts(it)) }
-    HireAccess(given, apps, onChange = { given = it })
+    if (apps.isNotEmpty()) {
+      UseList(UseKind.Apps, given, apps, onSet = { key, level ->
+        given = if (key == null) given.copy(others = level ?: given.others) else given.copy(levels = if (level == null) given.levels - key else given.levels + (key to level))
+        true
+      })
+    }
   }
 }

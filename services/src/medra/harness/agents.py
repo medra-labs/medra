@@ -15,10 +15,12 @@ import json
 import re
 from datetime import date, timedelta
 from pathlib import Path
+from typing import Any
 
 from medra.adapt.versions import Versions
 from medra.apps.access import AccessBook, AccessError
-from medra.harness.manifest import AgentManifest, AgentState, AppAccess, AppLevel, Effect, Runs, tool_meta
+from medra.harness.manifest import AgentManifest, AgentState, AppAccess, AppLevel, Effect, Runs, given, tool_meta
+from medra.harness.skills import skills_of
 from medra.settings import Settings
 from medra.tools.registry import ToolEntry, language_code
 
@@ -71,12 +73,36 @@ class AgentBook:
         """Whether an id is already used by a template, a hire or an agent made and archived, so a new one never reuses it."""
         return agent_id in self.templates or agent_id in self._hired() or (self.made_dir / "archived" / f"{agent_id}.json").exists()
 
+    def skill_choice(self, agent: AgentManifest) -> dict[str, Any]:
+        """What the person (or a change) chose of [agent]'s skills, as its history keeps it: the ones given (`skills`), the
+        ones taken away (`skills_off`) and whether it has every other skill (`skills_others`, `agent_other_skills` until
+        someone chose)."""
+        now = self.versions.current(f"agent:{agent.id}") or {}
+        others = now.get("skills_others")
+        return {
+            "skills": [str(s) for s in now.get("skills", agent.skills)],
+            "skills_off": [str(s) for s in now.get("skills_off", [])],
+            "skills_others": others if isinstance(others, bool) else self.settings.agent_other_skills,
+        }
+
+    def skill_access(self, agent: AgentManifest) -> dict[str, Any]:
+        """[agent]'s skills as the phone shows them, the same shape for every kind given one by one: the person's choice
+        for each skill they set (`levels`, `on` or `off`) and the one for every other skill (`others`)."""
+        choice = self.skill_choice(agent)
+        levels = {n: "on" for n in choice["skills"]} | {n: "off" for n in choice["skills_off"] if n not in choice["skills"]}
+        return {"levels": levels, "others": "on" if choice["skills_others"] else "off"}
+
     def edited(self, agent: AgentManifest) -> AgentManifest:
-        """[agent] with the instructions and skills its history says now. An agent with skills can read them."""
-        now = self.versions.current(f"agent:{agent.id}")
-        if not now:
+        """[agent] with the instructions and skills its history says now. The skills it has are the ones given, and with
+        `skills_others` every other skill not taken away (manifest.given). An agent with skills can read them."""
+        now = self.versions.current(f"agent:{agent.id}") or {}
+        choice = self.skill_choice(agent)
+        skills: list[str] = list(choice["skills"])
+        if choice["skills_others"]:
+            off = set(choice["skills_off"])
+            skills += [n for n in skills_of(self.settings) if given(n, skills, off, True) and n not in skills]
+        if not now and skills == agent.skills:
             return agent
-        skills = [str(s) for s in now.get("skills", agent.skills)]
         tools = agent.tools if not skills or "skill_read" in agent.tools else [*agent.tools, "skill_read"]
         return agent.model_copy(update={"instructions": str(now.get("instructions", agent.instructions)), "skills": skills, "tools": tools})
 
@@ -95,12 +121,28 @@ class AgentBook:
         """The agent's level in each app: the person's choice, or the default for the core agent or a hire."""
         return self.access.of(agent_id)
 
-    def set_level(self, agent_id: str, app_id: str, level: str) -> AgentManifest:
-        """Keeps the agent's level in one app and returns the agent as it is read back."""
+    def set_level(self, agent_id: str, app_id: str, level: str | None) -> AgentManifest:
+        """Keeps the agent's level in one app (None takes it away, so the app follows the level for every other app) and
+        returns the agent as it is read back."""
         if self.get(agent_id) is None:
             raise AgentError("that agent is not yours")
         try:
-            self.access.set_level(agent_id, app_id, level)
+            if level is None:
+                self.access.unset_level(agent_id, app_id)
+            else:
+                self.access.set_level(agent_id, app_id, level)
+        except AccessError as error:
+            raise AgentError(str(error)) from error
+        agent = self.get(agent_id)
+        assert agent is not None
+        return agent
+
+    def set_others(self, agent_id: str, level: str) -> AgentManifest:
+        """Keeps the agent's level in every app the person did not set one by one, and returns the agent as read back."""
+        if self.get(agent_id) is None:
+            raise AgentError("that agent is not yours")
+        try:
+            self.access.set_others(agent_id, level)
         except AccessError as error:
             raise AgentError(str(error)) from error
         agent = self.get(agent_id)
@@ -158,6 +200,7 @@ class AgentBook:
                     "failed": shown.id in self._failed if mine else False,
                     "said": self.said(shown.id) if mine else None,
                     "access": self.access_of(shown.id).model_dump(mode="json") if mine else None,
+                    "skills": self.skill_access(mine) if mine else None,
                     "default_days": self.settings.default_hire_days,
                     **({} if mine else {"offer": self.facts(shown)}),
                 }
@@ -249,9 +292,9 @@ class AgentBook:
         self.settings.agents_dir.mkdir(parents=True, exist_ok=True)
         self._said_file(agent_id).write_text(line + "\n")
 
-    def hire(self, template_id: str, days: int | None = None, apps: dict[str, str] | None = None) -> AgentManifest:
+    def hire(self, template_id: str, days: int | None = None, apps: dict[str, str] | None = None, others: str | None = None) -> AgentManifest:
         """Hires [template_id] for [days] (the default term when None), with the level in each app chosen as it is hired
-        ([apps], by app id); every other app takes the default for a hire (hired_agent_apps)."""
+        ([apps], by app id); every other app takes [others], or the default for a hire (hired_agent_apps)."""
         template = self.templates.get(template_id)
         if template is None:
             raise AgentError("there is no such agent to hire")
@@ -263,12 +306,13 @@ class AgentBook:
         self.settings.agents_dir.mkdir(parents=True, exist_ok=True)
         try:
             levels = {app: AppLevel(level) for app, level in (apps or {}).items()}
+            rest = AppLevel(others) if others is not None else None
         except ValueError as error:
             raise AgentError("a level is none, read or change") from error
         self._file(template_id).write_text(json.dumps(json.loads(hired.model_dump_json(exclude={"access"})), indent=2, ensure_ascii=False) + "\n")
         self.access.forget(template_id)
-        if levels:
-            self.access.set_all(template_id, levels)
+        if levels or rest is not None:
+            self.access.set_all(template_id, levels, rest)
         return self._reaching(hired)
 
     def _change(self, agent_id: str, state: AgentState) -> AgentManifest:

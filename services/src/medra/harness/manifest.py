@@ -6,6 +6,7 @@ and the permission each call needs. A tool's own annotations are untrusted (the 
 they never loosen a permission here. Everything that a person could want to change is a field with a default.
 """
 
+from collections.abc import Collection
 from datetime import date
 from enum import StrEnum
 from typing import Protocol
@@ -103,6 +104,16 @@ class AppAccess(Strict):
 
     def level(self, app_id: str) -> AppLevel:
         return self.levels.get(app_id, self.others)
+
+
+def given(key: str, on: Collection[str], off: Collection[str], others: bool) -> bool:
+    """The one rule for what is given to an agent one by one with a choice for the rest, for every kind that works that
+    way (a skill, a connection): one the person gave is had, one they took away is not, and any other follows [others]."""
+    if key in on:
+        return True
+    if key in off:
+        return False
+    return others
 
 
 class AgentManifest(Strict):

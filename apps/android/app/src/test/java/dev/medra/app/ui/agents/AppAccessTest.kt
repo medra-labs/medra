@@ -31,8 +31,8 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * An agent's level in each app (services/src/medra/apps/reach.py): what the phone reads and sends, "Acceso a apps" on an
- * agent's card and when hiring, and the question card's three answers when a yes can be kept for an app.
+ * An agent's level in each app (services/src/medra/apps/reach.py): what the phone reads and sends, and the question card's
+ * three answers when a yes can be kept for an app. "Acceso a apps" itself is the one component for every kind (UseListTest).
  */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "es-w360dp-h740dp-xxhdpi")
@@ -55,45 +55,6 @@ class AppAccessTest {
     assertEquals("""{"template":"study"}""", AgentsClient.hireBody("study", null, emptyMap()))
     val kept = AgentsClient.access(Json.parseToJsonElement("""{"levels": {"agua": "change", "x": "all"}, "others": "none"}"""))
     assertEquals(AppAccess(mapOf("agua" to AppLevel.Change), AppLevel.None), kept) // a level it does not know is left out
-  }
-
-  @Test
-  fun eachAppShowsItsLevelAndAChangeShowsWhatTheServerKept() {
-    var access by mutableStateOf(AppAccess(mapOf("agua" to AppLevel.Read), AppLevel.None))
-    val sent = mutableListOf<Pair<String, AppLevel>>()
-    // The server keeps what it is sent, except that it answers with its own read back of every level.
-    rule.setContent { MaterialTheme { AppAccessList(access, apps, onLevel = { app, level -> sent += app to level; access = AppAccess(access.levels + (app to level), access.others); true }) } }
-    rule.onNodeWithText("Acceso a apps").assertIsDisplayed()
-    rule.onNodeWithText("Leer").assertIsDisplayed() // Agua
-    rule.onNodeWithText("Nada").assertIsDisplayed() // Correr, which it does not see
-    rule.onNodeWithText("Agua").performClick()
-    rule.onNodeWithText("Leer y cambiar").assertIsDisplayed().performClick()
-    rule.waitForIdle()
-    assertEquals(listOf("agua" to AppLevel.Change), sent)
-    rule.onNodeWithText("Leer y cambiar").assertIsDisplayed() // the row now says the level the server kept, and folded
-    rule.onAllNodesWithText("Leer").fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
-  }
-
-  @Test
-  fun aLevelTheServerDidNotKeepSaysSoAndTheRowKeepsItsLevel() {
-    rule.setContent { MaterialTheme { AppAccessList(AppAccess(others = AppLevel.Read), apps.take(1), onLevel = { _, _ -> false }) } }
-    rule.onNodeWithText("Agua").performClick()
-    rule.onNodeWithText("Nada").performClick()
-    rule.waitForIdle()
-    rule.onNodeWithText("No se guardó. Prueba otra vez.").assertIsDisplayed()
-    rule.onAllNodesWithText("Leer")[1].assertIsSelected() // the pill stays on what the server has (the first is the row)
-  }
-
-  @Test
-  fun whenHiringTheAppsStartWithNoneAndOpenInPlace() {
-    var given by mutableStateOf(emptyMap<String, AppLevel>())
-    rule.setContent { MaterialTheme { HireAccess(given, apps, onChange = { given = it }) } }
-    rule.onNodeWithText("Ninguna aún").assertIsDisplayed().performClick()
-    rule.onNodeWithText("Correr").performClick()
-    rule.onNodeWithText("Leer").performClick()
-    rule.waitForIdle()
-    assertEquals(mapOf("correr" to AppLevel.Read), given)
-    rule.onNodeWithText("1 app").assertIsDisplayed()
   }
 
   @Test
