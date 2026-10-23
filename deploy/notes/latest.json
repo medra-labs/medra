@@ -1,10 +1,9 @@
 {
-  "title": "Medra hace cosas en tu móvil",
+  "title": "Lo que sé de ti",
   "items": [
-    {"icon": "alarm-clock", "text": "Pídele una alarma, un temporizador, un evento, cómo llegar a un sitio o abrir una app, y lo hace en tu móvil tras preguntarte."},
-    {"icon": "phone", "text": "Marcar, correos y SMS se quedan preparados: tú llamas o envías."},
-    {"icon": "brain", "text": "Medra puede aprender de ti si le das permiso, señal a señal, y contratar un Consejero que revisa tu día y tu semana."},
-    {"icon": "image", "text": "Las apps se comprueban con su dibujo final y con un icono que dice lo que son."}
+    {"icon": "plus", "text": "Ajustes → «Añadir a Medra»: el resumen de la mañana, el Consejero y lo que puede aprender de ti. Nada se enciende solo."},
+    {"icon": "shield-check", "text": "Cada señal pide su permiso: pantalla y apps, notificaciones (sin su texto), calendario y sitios donde estás."},
+    {"icon": "brain", "text": "«Lo que sé de ti»: lo que aprende, de dónde lo saca y cuánta confianza tiene; corrígelo u olvídalo."}
   ],
-  "images": ["ask-alarm.jpg", "alarm-done.jpg"]
+  "images": ["learned.jpg", "offer.jpg"]
 }
