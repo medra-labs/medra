@@ -32,7 +32,7 @@ import hashlib
 import json
 import logging
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -88,7 +88,8 @@ from medra.connector_setup import (
     needed_setup,
     probe,
 )
-from medra.harness.manifest import META_KEY, Effect, Permission, Runs
+from medra.apps.access import AccessBook
+from medra.harness.manifest import META_KEY, Effect, Permission, Runs, given
 from medra.settings import CatalogEntry, Connector, SetupField, Settings, secret
 from medra.tools.registry import CALLING, Always, Said, ToolEntry, Told, Words, define, in_language, plain_line
 
@@ -278,6 +279,10 @@ class Connectors:
         self._added = self._read_added()
         self.live: dict[str, Live] = {c.name: Live(c) for c in [*settings.connectors, *self._added]}
         self._choices = self._read_choices()
+        # Whether an agent has every connection not given or taken one by one (kept with its levels in apps), and the
+        # person's agents; the server sets [mine] once it has the agent book.
+        self.access = AccessBook(settings)
+        self.mine: Callable[[], list[str]] = lambda: []
 
     # What the person chose and added on the phone, over the settings.
 
@@ -331,9 +336,45 @@ class Connectors:
         live = self.live[name]
         return list(self._choices.get(name, {}).get("agents", live.config.agents))
 
+    def taken_from(self, name: str) -> list[str]:
+        """The agents the person took the connector [name] away from, although they have every other connection."""
+        return list(self._choices.get(name, {}).get("agents_off", []))
+
+    def has(self, name: str, agent_id: str) -> bool:
+        """Whether the agent has the connector, on or off: given to it, or not taken away from an agent that has every
+        other connection (manifest.given, the rule for every kind given one by one)."""
+        return given(agent_id, self.agents(name), self.taken_from(name), self.access.other_connections(agent_id))
+
     def given_to(self, name: str, agent_id: str) -> bool:
         """Whether the person gave the connector [name] to the agent [agent_id], and it is on."""
-        return name in self.live and self.enabled(name) and agent_id in self.agents(name)
+        return name in self.live and self.enabled(name) and self.has(name, agent_id)
+
+    def holders(self, name: str) -> list[str]:
+        """Every agent that has the connector [name]: the ones given it, then the person's others that have it."""
+        return [a for a in dict.fromkeys([*self.agents(name), *self.mine()]) if self.has(name, a)]
+
+    def _give(self, name: str, agent_id: str, on: bool | None) -> None:
+        """Gives the connector to one agent, takes it away, or (None) leaves it to the agent's choice for every other one."""
+        agents = [a for a in self.agents(name) if a != agent_id] + ([agent_id] if on else [])
+        off = [a for a in self.taken_from(name) if a != agent_id] + ([agent_id] if on is False and self.access.other_connections(agent_id) else [])
+        chosen = self._choices.setdefault(name, {})
+        chosen["agents"] = agents
+        if off or "agents_off" in chosen:
+            chosen["agents_off"] = off
+
+    def give(self, name: str, agent_id: str, on: bool | None) -> bool:
+        """[_give], kept, and read back from disk: True when the agent has the connector as the person chose."""
+        self._give(name, agent_id, on)
+        self._write_choices()
+        self._choices = self._read_choices()
+        return on is None or self.has(name, agent_id) is on
+
+    def of_agent(self, agent_id: str) -> dict[str, Any]:
+        """One agent's connections as the phone shows them, the same shape for every kind given one by one: the person's
+        choice for each connector they set (`on` or `off`) and the one for every other connector (`others`)."""
+        levels = {n: "on" for n in self.live if agent_id in self.agents(n)}
+        levels |= {n: "off" for n in self.live if agent_id in self.taken_from(n) and n not in levels}
+        return {"levels": levels, "others": "on" if self.access.other_connections(agent_id) else "off"}
 
     def added(self, name: str) -> bool:
         return any(c.name == name for c in self._added)
@@ -746,7 +787,12 @@ class Connectors:
         """Turns a connector on or off, or changes which agents may use it, and keeps the choice."""
         chosen = self._choices.setdefault(name, {})
         if agents is not None:
-            chosen["agents"] = list(dict.fromkeys(agents))
+            # [agents] are the ones that should have it now: only an agent whose answer changes gets a choice of its own,
+            # so one that has it through its choice for every other connection keeps following that choice.
+            wanted = list(dict.fromkeys(agents))
+            for agent_id in dict.fromkeys([*self.agents(name), *wanted, *self.mine()]):
+                if (agent_id in wanted) is not self.has(name, agent_id):
+                    self._give(name, agent_id, agent_id in wanted)
         if enabled is not None:
             chosen["enabled"] = enabled
         self._write_choices()
@@ -1291,7 +1337,7 @@ class Connectors:
             "state": live.state.value,
             "error": live.error,
             "since": live.since,
-            "agents": self.agents(name),
+            "agents": self.holders(name),
             "tools": tools,
             "secrets": [{"name": s, "set": secret(s) is not None} for s in secrets_named(config)],
             "signs_in": self.signs_in(name),

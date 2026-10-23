@@ -1275,6 +1275,14 @@
   "title": "Apps de agentes contratados",
   "description": "El nivel de un agente contratado en cada app que la persona no le diera al contratarlo ni fijara luego en su tarjeta. Jose (2026-10-20): un contrato solo tiene las apps dadas al contratar y pide el resto. Un «all» guardado de antes se interpreta como cambio."
  },
+ "agent_other_skills": {
+  "title": "Las demás habilidades",
+  "description": "Si un agente tiene cada habilidad que la persona no le dio ni le quitó una a una, también las que se hagan después. Apagado deja lo de antes: un agente solo tiene las habilidades que se le dieron."
+ },
+ "agent_other_connections": {
+  "title": "Las demás conexiones",
+  "description": "Si un agente puede usar cada conexión que la persona no le dio ni le quitó una a una, también las que se añadan después. Apagado deja lo de antes: un agente solo tiene las conexiones que se le dieron."
+ },
  "hired_agent_given_level": {
   "title": "Nivel inicial al contratar",
   "description": "El nivel con el que empieza una app dada a un agente al contratarlo, cuando el contrato nombra apps sin niveles."
