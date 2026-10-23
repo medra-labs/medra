@@ -2466,5 +2466,9 @@
  "app_icon_meaning_check": {
   "title": "Comprobación de iconos",
   "description": "Qué hace una pieza cuyo icono contradice claramente sus palabras (un sol junto a \"nublado\", un paraguas junto a un 0 % de lluvia, un ojo junto a \"mañana\"), o una app cuyo propio icono no dice de qué trata (un cuaderno para una app de sueño): detiene la entrega, se señala o no se comprueba."
+ },
+ "app_old_notes_delete": {
+  "title": "Borrar las notas viejas de las apps",
+  "description": "Si el servidor borra, una sola vez, las notas viejas donde las apps guardaban sus datos antes de tener su propio almacén («App - Agua»), cuando el almacén de la app tiene cada entrada de la nota o la app ya no está. Se guarda una copia de cada una en `apps_dir/migrated/<id>` y se apunta lo borrado."
  }
 }

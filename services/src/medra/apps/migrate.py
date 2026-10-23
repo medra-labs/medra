@@ -10,6 +10,9 @@ For each app whose data is still in a note, in this order:
 4. Only then, with app_migrated_notes = move, the note leaves the notes folder, and only if the copy in step 1 is
    byte for byte the note. A start that stopped between 3 and 4 finishes 4.
 
+`clean_old_notes` then deletes, once, the old notes left behind (a note changed after its copy, or kept by an app
+that is gone), only where nothing is lost (see there).
+
 `revert` undoes it for every app (or one): it writes each store's records back into a note in the old line format
 and the app's file back in the shape the code before the store reads, so an older server opens the data as it is
 now. `python -m medra.apps.migrate revert [app]` runs it.
@@ -19,6 +22,7 @@ import json
 import logging
 import shutil
 import sys
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -104,6 +108,76 @@ def migrate_all(book: Any) -> list[dict[str, Any]]:
             done.append({"app": app.id, "store": moved.store})
         except AppError as error:
             done.append({"app": app.id, "error": str(error)})
+    return done
+
+
+CLEANED = "old-notes.json"  # in apps_dir/migrated: the one run of clean_old_notes, with what it deleted and kept
+
+
+def _held_in_store(book: Any, app: Any, template: Any, text: str) -> bool:
+    """Whether every line of [text] that is an entry is a record of the app's store, and no bullet line was left
+    unread: then the note holds nothing the store does not."""
+    entries, skipped = parse(text, template.entry, NO_LIMIT)
+    if skipped:
+        return False
+    fields = book.fields_of(app, template)
+    kept = Counter(json.dumps(plain(r), sort_keys=True, ensure_ascii=False) for r in book.store.records(app.store, fields))
+    try:
+        wanted = Counter(json.dumps(plain(typed(e, fields, NO_LIMIT)), sort_keys=True, ensure_ascii=False) for e in entries)
+    except AppError:
+        return False
+    return not (wanted - kept)
+
+
+def clean_old_notes(book: Any) -> list[dict[str, Any]]:
+    """Deletes, once, the notes apps kept their data in before each had its own store ("App - Agua"), when the data is
+    safe without them: the app's store holds every entry of the note, or the app is gone. A note with a line its store
+    does not have stays, and so does one no app is known to have kept. Each note deleted is copied first to
+    `apps_dir/migrated/<id>/note-deleted.md`, and what was deleted and kept is logged and written to
+    `apps_dir/migrated/old-notes.json`, which also marks the run done. Gives what it did, or [] when it ran before."""
+    root = book.settings.apps_dir / "migrated"
+    marker = root / CLEANED
+    if marker.exists() or not book.settings.app_old_notes_delete:
+        return []
+    apps = {a.id: a for a in book._all()}
+    owners: dict[str, tuple[str, Any]] = {}  # note name -> (app id, the app when it is still there)
+    for app in apps.values():
+        if app.note:
+            owners[app.note] = (app.id, app)
+    for found in sorted(root.glob("*/migration.json")) if root.is_dir() else []:
+        try:
+            note = json.loads(found.read_text(encoding="utf-8")).get("note")
+        except (OSError, ValueError):
+            continue
+        app_id = found.parent.name
+        if isinstance(note, str) and note and note not in owners:
+            owners[note] = (app_id, apps.get(app_id))
+    done: list[dict[str, Any]] = []
+    for name, (app_id, app) in sorted(owners.items()):
+        try:
+            path = book.note_path(name)
+        except AppError:
+            continue
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        template = book.templates.get(app.template) if app is not None else None
+        if app is None:
+            why = "the app is gone"
+        elif app.store and template is not None and template.entry is not None and _held_in_store(book, app, template, text):
+            why = "its store holds every entry"
+        else:
+            done.append({"note": name, "app": app_id, "deleted": False, "why": "the note has lines its app's store does not"})
+            log.info("kept the old note %r of the app %s: it has lines its store does not", name, app_id)
+            continue
+        backup = backup_dir(book, app_id)
+        backup.mkdir(parents=True, exist_ok=True)
+        (backup / "note-deleted.md").write_bytes(path.read_bytes())
+        path.unlink()
+        done.append({"note": name, "app": app_id, "deleted": True, "why": why})
+        log.info("deleted the old note %r of the app %s (%s); a copy is in %s", name, app_id, why, backup)
+    root.mkdir(parents=True, exist_ok=True)
+    write_atomic(marker, json.dumps({"at": datetime.now().astimezone().isoformat(timespec="seconds"), "notes": done}, ensure_ascii=False, indent=2) + "\n")
     return done
 
 

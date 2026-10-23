@@ -1874,7 +1874,7 @@ class Settings(Strict):
         description="The settings the person changed from the phone's Advanced section, applied over medra.toml when the server starts and at once when changed (medra/overrides.py).",
     )
     settings_server_only: list[str] = Field(
-        default_factory=lambda: ["core_agent", "proactive_agent", "app_live_agent", "memory_default_group", "app_migrate_notes", "app_migrated_notes", "app_keep_deleted_data", "prompts.", "notify_sources."],
+        default_factory=lambda: ["core_agent", "proactive_agent", "app_live_agent", "memory_default_group", "app_migrate_notes", "app_migrated_notes", "app_old_notes_delete", "app_keep_deleted_data", "prompts.", "notify_sources."],
         description="Settings the phone shows but does not change, besides the ones the rules already keep on the server (secrets, security, network, paths, lists and long texts). A name ending in a dot is a whole group (`prompts.`).",
     )
     settings_short_text_chars: int = Field(default=80, ge=1, description="The longest text setting the phone may change; a longer one, such as a prompt, is changed on the server.")
@@ -1976,6 +1976,7 @@ class Settings(Strict):
     apps_dir: Path = Field(default=ROOT / "data" / "apps", description="Where the person's apps are kept, one JSON file each, plus `declined.json`.")
     app_store_max_bytes: int = Field(default=2_000_000, ge=1000, description="The most one app's own data may hold (its store, `apps_dir/data`).")
     app_migrate_notes: bool = Field(default=True, description="Whether the server moves each app that still keeps its data in a note into its own store when it starts (and an app the first time it is read). A copy of the note and of the app's file is kept in `apps_dir/migrated/<id>`.")
+    app_old_notes_delete: bool = Field(default=True, description="Whether the server deletes, once, the old notes apps kept their data in before each had its own store (\"App - Agua\"), when the app's store holds every entry of the note or the app is gone. A copy of each goes to `apps_dir/migrated/<id>`, and what was deleted is logged.")
     app_migrated_notes: Literal["move", "keep"] = Field(default="move", description="What happens to an app's old note once its data is in the store: move takes it out of the notes (the copy in `apps_dir/migrated` stays), keep leaves it where it was.")
     app_keep_deleted_data: bool = Field(default=True, description="Whether a deleted app's data is kept in `apps_dir/deleted`, so it can be brought back by hand.")
     app_versions_keep: int = Field(default=30, ge=0, description="How many versions of each app are kept to go back to: its look after each build or change, never its data. 0 keeps none.")

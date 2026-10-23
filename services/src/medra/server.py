@@ -21,7 +21,7 @@ from medra.apps.context import mark, marked, with_app
 from medra.attachments.api import add_attachment_routes
 from medra.attachments.store import with_attachments
 from medra.apps.book import AppBook
-from medra.apps.migrate import migrate_all
+from medra.apps.migrate import clean_old_notes, migrate_all
 from medra.apps.live import LiveApps, run_live_schedule
 from medra.apps.template import AppError as AppsError
 from medra.apps.reach import declared_app
@@ -248,6 +248,9 @@ def create_app(
         # Apps made before each kept its own store had their data in a note: it is moved now, once (apps/migrate.py).
         for moved in migrate_all(apps):
             log.info("app data moved into its store: %s", moved)
+        # The notes left behind from before the stores go, once, where their app's store holds them or the app is gone.
+        for cleaned in clean_old_notes(apps):
+            log.info("old app note: %s", cleaned)
     # What happens on the server that can wake an agent: the waker listens once it exists (medra/wake).
     signals = Signals()
     apps.signals = signals

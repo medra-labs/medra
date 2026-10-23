@@ -13,6 +13,7 @@ not obeyed: the line is left out and the agent is told the person's version stan
 import hashlib
 import json
 import re
+import shutil
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime
@@ -323,6 +324,49 @@ class MemoryBook:
         self._log(meta, PERSON, "made", None, lines[0] if lines else None)
         meta["hash"] = digest(self.read(name))
         self._save_meta(name, meta)
+
+    def _theirs(self, name: str) -> None:
+        """Refuses a note that is not the person's to rename or delete: one that is not there, or one an app keeps its
+        data in (it would lose its data)."""
+        if not self.exists(name):
+            raise NoteError("there is no note by that name", 404)
+        if name in self.hidden():
+            raise NoteError("an app keeps its data in that note; change it from the app", 409)
+
+    def rename(self, name: str, new: str) -> None:
+        """The person gives the note another name. Its text, group, readers and log go with it, and the log says so."""
+        self._theirs(name)
+        new = str(new).strip()
+        target = self.path(new)
+        if target is None:
+            raise NoteError("that is not a valid note name: use letters, digits, spaces, dots, dashes or underscores")
+        if new != name and target.exists():
+            raise NoteError("there is already a note by that name", 409)
+        meta = self._current(name)
+        source = self.path(name)
+        assert source is not None
+        source.replace(target)
+        self._log(meta, PERSON, "rename", None, new, name)
+        self._save_meta(new, meta)
+        if new != name:
+            self._meta_file(name).unlink(missing_ok=True)
+        if not self.exists(new) or self.exists(name) != (new == name):
+            raise NoteError("the note was renamed but does not show under its new name", 500)
+
+    def delete(self, name: str) -> None:
+        """The person deletes the note. A copy of it and of what Medra knew of it goes to the memory folder's `deleted/`,
+        so nothing they wrote is lost for good by a tap."""
+        self._theirs(name)
+        path = self.path(name)
+        assert path is not None
+        kept = self.meta_dir / "deleted"
+        kept.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        shutil.copyfile(path, kept / f"{name}.{stamp}.md")
+        if self._meta_file(name).is_file():
+            shutil.copyfile(self._meta_file(name), kept / f"{name}.{stamp}.json")
+        path.unlink()
+        self._meta_file(name).unlink(missing_ok=True)
 
     def set_group(self, name: str, group: str) -> None:
         if not self.exists(name):

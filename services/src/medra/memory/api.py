@@ -100,6 +100,28 @@ def add_memory_routes(app: FastAPI, memory: MemoryBook, book: AgentBook, setting
         wrote(name)
         return note_or_404(name)
 
+    @app.post("/memory/notes/{name}/rename", dependencies=[Depends(authorize)])
+    async def rename(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+        """The person renames the note: `{"name": "new name"}`. Its lines, group, readers and log go with it. 409 when
+        the name is taken or an app keeps its data in the note; answers with the note under its new name, read back."""
+        new = str(body.get("name") or "").strip()
+        try:
+            memory.rename(name, new)
+        except NoteError as error:
+            raise failed(error) from None
+        wrote(new)
+        return note_or_404(new)
+
+    @app.delete("/memory/notes/{name}", dependencies=[Depends(authorize)])
+    async def delete(name: str) -> dict[str, Any]:
+        """The person deletes the note; a copy stays in the memory folder's `deleted/`. 409 for a note an app keeps its
+        data in. Answers whether it is still there, read back."""
+        try:
+            memory.delete(name)
+        except NoteError as error:
+            raise failed(error) from None
+        return {"deleted": name, "still_there": memory.exists(name)}
+
     @app.post("/memory/notes/{name}/group", dependencies=[Depends(authorize)])
     async def regroup(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
         """Moves the note to another group: `{"group": "people"}`."""
