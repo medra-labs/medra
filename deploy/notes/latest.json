@@ -1,9 +1,10 @@
 {
-  "title": "Lo que sé de ti",
+  "title": "Bienvenida, créditos y privacidad",
   "items": [
-    {"icon": "plus", "text": "Ajustes → «Añadir a Medra»: el resumen de la mañana, el Consejero y lo que puede aprender de ti. Nada se enciende solo."},
-    {"icon": "shield-check", "text": "Cada señal pide su permiso: pantalla y apps, notificaciones (sin su texto), calendario y sitios donde estás."},
-    {"icon": "brain", "text": "«Lo que sé de ti»: lo que aprende, de dónde lo saca y cuánta confianza tiene; corrígelo u olvídalo."}
+    {"icon": "hand", "text": "Una bienvenida corta la primera vez, con tres cosas que probar; la vuelves a ver en Acerca de."},
+    {"icon": "shield", "text": "Privacidad: qué se queda en el móvil, qué va a tu servidor y qué llega al modelo."},
+    {"icon": "scroll-text", "text": "Créditos con las librerías y licencias que usa Medra."},
+    {"icon": "arrow-left", "text": "Una sola flecha atrás y un solo engranaje de Ajustes. «Cron» pasa a Avanzado en las rutinas."}
   ],
-  "images": ["learned.jpg", "offer.jpg"]
+  "images": ["welcome.jpg", "credits.jpg"]
 }
