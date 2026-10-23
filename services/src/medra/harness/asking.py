@@ -47,6 +47,7 @@ class Planning:
     rounds: int = 0
     answered: bool = False
     design: dict[str, str] | None = None  # the plan's design idea (maker/planner.py, plan_write): kind, feel, interaction, life, structure
+    subject: str = ""  # what the app is about, in a few words (plan_write's subject)
 
     @property
     def left(self) -> int:

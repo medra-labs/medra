@@ -9,6 +9,10 @@ say it in the languages Medra speaks. Everything that picks or judges an icon by
 - `icon_faults`: the pieces whose icon clearly contradicts their words, for the builder's `icon_meaning` check. It is
   conservative: an icon is judged only when the words say something the map knows, and it is never a fault when the
   icon is one of the icons of anything the words say.
+- `app_icon_faults`: the same check on the app's own icon, against its name and its plan's subject. Only the map's
+  `subjects` are judged (what an app can be about: water, sleep...), and only two clear cases: the icon is another
+  subject's (a glass for a sleep app), or it is still its template's icon (a tracker's notebook for a sleep app). An icon
+  the map or the Lucide set ties to the subject (its tags, or the family of the subject's icons) is never a fault.
 """
 
 import re
@@ -17,6 +21,7 @@ from collections.abc import Collection
 from functools import cache
 from typing import Any
 
+from medra.apps.icons import canonical
 from medra.apps.icons import index as lucide_index
 from medra.maker.pieces import Evaluator
 from medra.maker.words import say
@@ -140,6 +145,49 @@ def icon_faults(tree: Any, meanings: IconMeanings, words: dict[str, str] | None 
         fix = say(words, "icon_use", icons=", ".join(better)) if better else say(words, "icon_drop")
         faults.append(say(words, "icon_meaning", piece=piece, text=text, icon=icon, meanings=", ".join(sorted(wrong)), fix=fix))
     return faults
+
+
+def tokens(text: str) -> set[str]:
+    """The words of [text], folded, as Lucide's names and tags are split."""
+    return {w for w in re.split(r"[^a-z0-9]+", fold(text)) if len(w) > 2}
+
+
+def ties(icon: str, key: str, meanings: IconMeanings) -> bool:
+    """Whether the Lucide set ties [icon] to the meaning [key]: one of its tags or name words is a word of the meaning
+    (bed: sleep), or it is of the family of the meaning's icons (moon-star beside moon, bed-single beside bed)."""
+    name = canonical(icon) or icon
+    own = set(name.split("-")) | {w for tag in lucide_index()["icons"].get(name, []) for w in tokens(tag)}
+    said = tokens(key.replace("_", " ")) | {w for phrase in meanings.words.get(key, []) for w in tokens(phrase)}
+    family = {part for i in meanings.icons.get(key, []) for part in i.split("-")}
+    return bool(own & (said | family))
+
+
+def app_icon_faults(
+    icon: str | None,
+    about: Collection[str],
+    template_icon: str | None,
+    meanings: IconMeanings,
+    words: dict[str, str] | None = None,
+    allowed: Collection[str] | None = None,
+) -> list[str]:
+    """The app's own [icon] when it clearly contradicts what the app is about, judged from [about] (its name and its plan's
+    subject) and the icon of the template it was started from, with the icon that would say it, in [words]."""
+    if not icon:
+        return []
+    texts = [t for t in about if t and t.strip()]
+    said = set().union(*(meanings_in(t, meanings) for t in texts)) & set(meanings.subjects) if texts else set()
+    if not said or any(icon in meanings.icons.get(m, []) or ties(icon, m, meanings) for m in said):
+        return []
+    others = sorted(m for m in meanings.subjects if m not in said and icon in meanings.icons.get(m, []))
+    if others:
+        why = say(words, "app_icon_other", meanings=", ".join(others))
+    elif template_icon and icon == template_icon:
+        why = say(words, "app_icon_template")
+    else:
+        return []
+    better = sorted({i for m in said if (i := icon_for(meanings, m, allowed or None))})
+    fix = say(words, "icon_use", icons=", ".join(better)) if better else say(words, "app_icon_search")
+    return [say(words, "app_icon_meaning", icon=icon, about=" · ".join(texts), meanings=", ".join(sorted(said)), why=why, fix=fix)]
 
 
 def icon_lines(meanings: IconMeanings, allowed: Collection[str] | None = None) -> str:

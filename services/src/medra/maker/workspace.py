@@ -23,7 +23,7 @@ from medra.apps.sandbox import sandbox_faults
 from medra.apps.template import AppError, literal
 from medra.apps.versions import authored
 from medra.check import Reader, faults_in
-from medra.icons import drawable, icon_faults
+from medra.icons import app_icon_faults, drawable, icon_faults
 from medra.maker.checks import Found, rules_of, split
 from medra.maker.design import fingerprint, fitting, generic_faults, picture_faults, template_fits
 from medra.maker.pieces import widget_body
@@ -39,8 +39,9 @@ class Refused(Exception):
 
 
 class Workspace:
-    def __init__(self, settings: Settings, real: AppBook, folder: Path, reader: Reader | None, known_tools: set[str], app_id: str | None = None, kind: str | None = None):
+    def __init__(self, settings: Settings, real: AppBook, folder: Path, reader: Reader | None, known_tools: set[str], app_id: str | None = None, kind: str | None = None, subject: str = ""):
         self.settings = settings
+        self.subject = subject  # what the plan says the app is about, which its own icon is judged against
         self.kind = kind  # the kind of app the plan's design names (app_kinds), or None without a planner
         self.real = real
         self.folder = folder
@@ -282,9 +283,22 @@ class Workspace:
                 faults += fits
         faults += self.design_faults(screen.get("tree"))
         self.notes += widget_notes
+        icon_blocks, icon_notes = split(rules_of(s), [("icon_meaning", f) for f in self.app_icon_faults()])
+        faults += icon_blocks
+        self.notes += icon_notes
         if not faults:
             self.checked = self.version
         return faults
+
+    def app_icon_faults(self) -> list[str]:
+        """The app's own icon against its name and the plan's subject (icons.app_icon_faults), on a new app or when this
+        job set the icon. An app the job changes keeps the icon the person has, so it is not judged again."""
+        s = self.settings
+        if rules_of(s)["icon_meaning"] == "off" or (self.target is not None and self.icon is None):
+            return []
+        app = self.book.instance(self.need())
+        template = self.book.templates.get(app.template)
+        return app_icon_faults(app.icon, [app.name, self.subject], template.icon if template else None, s.app_icon_meanings, s.prompts.app_maker_texts, drawable())
 
     def other_apps(self) -> set[str]:
         """The ids of the person's other apps, which this app's parts may declare to read (app:<id>)."""

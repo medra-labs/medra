@@ -132,6 +132,10 @@ TEXTS: dict[str, str] = {
     "icon_meaning": "icons: {piece} {text!r} shows the icon {icon}, which contradicts what its words say ({meanings}); {fix}",
     "icon_use": "use {icons}",
     "icon_drop": "leave the icon out, since the set has none for it",
+    "app_icon_meaning": "icons: the app's own icon {icon} does not say what the app is about ({about}: {meanings}); {why}. {fix}",
+    "app_icon_other": "it is the icon of {meanings}",
+    "app_icon_template": "it is still its template's icon",
+    "app_icon_search": "find one with app_icon search and set it with app_icon icon",
     # the scratch copy (maker/workspace.py)
     "only_change": "this job changes an app that exists; it cannot start a new one",
     "template_misfit": (

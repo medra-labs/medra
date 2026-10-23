@@ -171,6 +171,7 @@ async def run_job(
     doubt: Doubt | None = None,
     design: dict[str, str] | None = None,
     pictures: Pictures | None = None,
+    subject: str = "",
 ) -> Job:
     """One job of the builder, from the brief (and the approved [plan]) to the delivered app or a failure. [doubt] settles
     a doubt with the planner; without it the builder has no one to ask. Never raises for a job that fails."""
@@ -179,7 +180,7 @@ async def run_job(
     provider = route_for(settings, provider_of, "app_builder", agent.model)
     folder = settings.app_maker_dir / f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}"
     folder.mkdir(parents=True, exist_ok=True)
-    ws = Workspace(settings, book, folder, reader, known, app_id, (design or {}).get("kind"))
+    ws = Workspace(settings, book, folder, reader, known, app_id, (design or {}).get("kind"), subject)
     # A change is summed up in its version by what was asked; a new app's first version says it was made.
     ws.summary = next((line.strip() for line in brief.splitlines() if line.strip()), None) if app_id else None
     pictures = pictures or Pictures(settings)
@@ -306,7 +307,7 @@ async def make_with_roles(
     speaker = SPEAKER.set(child)
     current = PLANNING.set(planning)
     try:
-        job = await run_job(settings, book, provider_of, reader, known, request, language, app_id, child, renderer, plan=plan, doubt=doubt, design=planning.design)
+        job = await run_job(settings, book, provider_of, reader, known, request, language, app_id, child, renderer, plan=plan, doubt=doubt, design=planning.design, subject=planning.subject)
     finally:
         PLANNING.reset(current)
         SPEAKER.reset(speaker)

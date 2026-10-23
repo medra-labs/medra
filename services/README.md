@@ -895,6 +895,7 @@ show.
 | `items_listed`, `palette_samples` | `8`, `16` |
 | `part_height_dp` | `240` (the phone's `SandboxLook.boxHeightDp`) |
 | `tap_start_ms`, `tap_gap_ms` | `300`, `250` |
+| `settle_ms` | `300` (fonts and pictures load, then every animation is brought to its end before the measure and the picture) |
 | `max_screens` | `4` |
 | `widget_char_share`, `widget_figure_px`, `widget_line_px`, `widget_padding_dp` | `0.56`, `20`, `12`, `32` |
 

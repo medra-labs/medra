@@ -201,6 +201,53 @@ HOST_JS = r"""
     ["pointerdown", "pointerup"].forEach(function (t) { el.dispatchEvent(new PointerEvent(t, { bubbles: true })); });
     el.click();
   }
+  // Brings every document of the page to rest before it is measured and drawn, as Playwright's screenshots do with
+  // animations "disabled": fonts and pictures get up to M.settle ms to load, then each animation and transition that ends
+  // jumps to its end and an endless one is cancelled, so a picture shows where the page ends up and not a frame on the
+  // way there (a glass drawn full at 0 ml because its fill was still going down). What starts later ends as it starts.
+  var settled = { finished: 0, endless: 0, still_loading: 0 };
+  function documents() {
+    var out = [document], frames = document.querySelectorAll("iframe");
+    for (var i = 0; i < frames.length; i++) { try { if (frames[i].contentDocument) out.push(frames[i].contentDocument); } catch (e) {} }
+    return out;
+  }
+  function still(animation) {
+    try {
+      if (animation.playState === "finished") return;
+      if (animation.effect && animation.effect.getComputedTiming().endTime === Infinity) { animation.cancel(); settled.endless++; }
+      else { animation.finish(); settled.finished++; }
+    } catch (e) {}
+  }
+  function rest(doc) {
+    if (!doc.getAnimations) return;
+    doc.getAnimations().forEach(still);
+    if (doc.__medraAtRest) return;
+    doc.__medraAtRest = true;
+    ["transitionrun", "animationstart"].forEach(function (kind) { doc.addEventListener(kind, function () { doc.getAnimations().forEach(still); }, true); });
+  }
+  function loading(doc) {
+    var waits = [];
+    if (doc.fonts && doc.fonts.status !== "loaded") waits.push(doc.fonts.ready);
+    Array.prototype.forEach.call(doc.images || [], function (img) {
+      if (!img.complete) waits.push(new Promise(function (done) { img.addEventListener("load", done); img.addEventListener("error", done); }));
+    });
+    return waits;
+  }
+  function settle(then) {
+    var waits = [], over = false;
+    documents().forEach(function (doc) { waits = waits.concat(loading(doc)); });
+    function go(late) {
+      if (over) return;
+      over = true;
+      if (late) documents().forEach(function (doc) { settled.still_loading += loading(doc).length; });
+      documents().forEach(rest);
+      then();
+    }
+    if (!waits.length) return go(false);
+    Promise.all(waits).then(function () { go(false); });
+    setTimeout(function () { go(true); }, M.settle);
+  }
+  window.__medraSettled = settled;
   function report() {
     var kids = [];
     var frames = document.querySelectorAll("iframe");
@@ -210,13 +257,13 @@ HOST_JS = r"""
     }
     var s = document.getElementById("__REPORT__") || document.createElement("script");
     s.type = "application/json"; s.id = "__REPORT__";
-    s.textContent = JSON.stringify({ faults: faults, calls: calls, measure: window.__medraMeasure(), parts: kids, title: document.title, widget: window.__medraWidget || null });
+    s.textContent = JSON.stringify({ faults: faults, calls: calls, measure: window.__medraMeasure(), parts: kids, title: document.title, widget: window.__medraWidget || null, settled: settled });
     (document.body || document.documentElement).appendChild(s);
   }
   window.addEventListener("load", function () {
     var at = M.tap_start;
     TAPS.forEach(function (sel) { setTimeout(function () { tap(sel); }, at); at += M.tap_gap; });
-    if (window.__medraTop) setTimeout(report, Math.max(at + 100, WAIT - 150));
+    if (window.__medraTop) setTimeout(function () { settle(report); }, Math.max(at + 100, WAIT - 150 - M.settle));
   });
 })();
 """.replace("__REPORT__", REPORT_ID)
@@ -247,6 +294,7 @@ def measure_js(measure: MakerMeasure | None) -> str:
     return json.dumps({
         "items": m.items_listed, "palette": m.palette_samples, "large_px": m.large_text_px, "contrast": m.contrast_min,
         "contrast_large": m.contrast_large_min, "boxes": m.overlap_boxes, "overlap": m.overlap_share, "tap_start": m.tap_start_ms, "tap_gap": m.tap_gap_ms,
+        "settle": m.settle_ms,
     })
 
 

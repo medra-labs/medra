@@ -129,6 +129,7 @@ def planner_tools(settings: Settings, book: AppBook) -> dict[str, ToolEntry]:
         name = clean_text(args.get("name", ""), limits.plan_name_chars)
         assumed = [clean_text(a, limits.plan_assumed_chars) for a in args.get("assumed", []) if str(a).strip()]
         planning.design = design_of(args.get("design"), settings)
+        planning.subject = clean_text(args.get("subject") or name, limits.plan_subject_chars)
         planning.rounds += 1
         if not shows_plan(planning, assumed) or not can_ask():
             planning.plan, planning.name = text, name
@@ -144,7 +145,7 @@ def planner_tools(settings: Settings, book: AppBook) -> dict[str, ToolEntry]:
             return words.plan_again.format(note=clean_text(answer.get("note") or "", limits.replan_note_chars) or "-", plan=edited)
         planning.plan, planning.name, planning.shown, planning.steps = edited, name, True, choice == "build_steps"
         # The conversation may take its name from what the person approved (harness/titles.py).
-        await record("plan_approved", {"subject": clean_text(args.get("subject") or name, limits.plan_subject_chars), "name": name})
+        await record("plan_approved", {"subject": planning.subject, "name": name})
         return words.plan_approved.format(edited=words.plan_approved_edited if edited != text else "")
 
     entries = [*notes_tools(settings.notes_dir, settings.max_note_bytes, memory=MemoryBook.of(settings)), *ask_tools(settings)]

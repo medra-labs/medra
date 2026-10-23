@@ -483,6 +483,11 @@ class MakerMeasure(Strict):
     part_height_dp: int = Field(default=240, ge=1, description="The height of a part that names none, in dp. The phone's is SandboxLook.boxHeightDp; keep them the same.")
     tap_start_ms: int = Field(default=300, ge=0, description="When app_try taps the first selector after a part loads, in ms.")
     tap_gap_ms: int = Field(default=250, ge=0, description="The time between two taps of app_try, in ms.")
+    settle_ms: int = Field(
+        default=300,
+        ge=0,
+        description="How long fonts and pictures get to load at the end of a render's wait, in ms of the browser's virtual time. Then every animation and transition is brought to its end (an endless one is stopped), so the picture and the measure show where the page ends up, not a frame on the way there.",
+    )
     max_screens: int = Field(default=4, ge=1, description="The tallest picture of a screen, in screen heights. A longer page is cut there.")
     widget_char_share: float = Field(default=0.56, gt=0, le=2, description="A rough width of a character, as a share of its font size, for the widget estimate of app_check when nothing is rendered.")
     widget_figure_px: int = Field(default=20, ge=1, description="The smallest size a widget's key figure is drawn at, for that estimate.")
@@ -904,6 +909,11 @@ class IconMeanings(Strict):
             "delete": ["borrar", "eliminar", "delete", "remove"],
             "undo": ["deshacer", "undo"],
             "share": ["compartir", "share"],
+            # what an app can be about (subjects), read from its name and its plan's subject
+            "water": ["agua", "hidratación", "hidratarse", "beber agua", "water", "hydration"],
+            "sleep": ["sueño", "dormir", "descanso nocturno", "sleep", "sleeping"],
+            "steps": ["pasos", "caminar", "steps", "walking"],
+            "money": ["dinero", "gastos", "ahorro", "ahorros", "finanzas", "presupuesto", "money", "expenses", "savings", "budget"],
         },
         description="The words that say each meaning, in the languages Medra speaks, matched as whole words and without accents. A meaning with no words here is never read from a label.",
     )
@@ -918,6 +928,10 @@ class IconMeanings(Strict):
         ],
         description="Groups of meanings that exclude each other: an icon of one of them, beside words that say another and none of its own, contradicts them. "
         "The night skies are not in it: \"Despejado\" at night is rightly a moon.",
+    )
+    subjects: list[str] = Field(
+        default_factory=lambda: ["water", "sleep", "steps", "money"],
+        description="The meanings an app can be about, which its own icon is judged against (its name and its plan's subject): an app about one of them whose icon is another one's, or still its template's, is pointed out with the icon that would say it.",
     )
     mismatches: dict[str, list[str]] = Field(
         default_factory=lambda: {
@@ -2065,7 +2079,7 @@ class Settings(Strict):
     app_icon_meanings: IconMeanings = Field(default_factory=IconMeanings, description="Which icon says what: the icon for each meaning, the words that say it and the known mismatches (medra/icons.py).")
     app_icon_meaning_check: Rule = Field(
         default="warn",
-        description="What a piece whose icon clearly contradicts its words does (a sun beside \"cloudy\", an umbrella beside a 0 % chance of rain, an eye beside \"tomorrow\"): stops delivery, is pointed out, or is not checked.",
+        description="What a piece whose icon clearly contradicts its words does (a sun beside \"cloudy\", an umbrella beside a 0 % chance of rain, an eye beside \"tomorrow\"), and an app whose own icon does not say what it is about (a notebook for a sleep app): stops delivery, is pointed out, or is not checked.",
     )
     app_pictures_check: Rule = Field(
         default="block",

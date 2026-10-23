@@ -1867,6 +1867,10 @@
   "title": "Medidas del constructor",
   "description": "Los umbrales de las comprobaciones del constructor y cuánto detalla un render."
  },
+ "app_maker_measure.settle_ms": {
+  "title": "Espera para que la página se asiente",
+  "description": "Cuánto tienen las fuentes y las imágenes para cargar al final de la espera de un render, en ms del tiempo virtual del navegador. Después, cada animación y transición salta a su final (una que no acaba se detiene), así que la imagen y la medida muestran cómo queda la página y no un momento a medio camino."
+ },
  "app_maker_measure.contrast_min": {
   "title": "Contraste mínimo",
   "description": "El contraste mínimo que puede tener un texto de una parte sobre su fondo (WCAG AA para texto de cuerpo). Por debajo, el texto es demasiado tenue para leerse."
@@ -2367,12 +2371,16 @@
   "title": "Significados que se excluyen",
   "description": "Grupos de significados que se excluyen entre sí: el icono de uno, junto a palabras que dicen otro y ninguno de los suyos, las contradice. Los cielos de noche no están: \"Despejado\" de noche es, con razón, una luna."
  },
+ "app_icon_meanings.subjects": {
+  "title": "Temas de una app",
+  "description": "Los significados de los que puede tratar una app, contra los que se juzga su propio icono (su nombre y el tema de su plan): si una app trata de uno de ellos y su icono es el de otro, o sigue siendo el de su plantilla, se señala junto con el icono que lo diría."
+ },
  "app_icon_meanings.mismatches": {
   "title": "Desajustes conocidos",
   "description": "Desajustes más allá de los grupos: un icono y los significados que contradice claramente (un ojo junto a un cielo o un día, un paraguas junto a un 0 % de lluvia)."
  },
  "app_icon_meaning_check": {
   "title": "Comprobación de iconos",
-  "description": "Qué hace una pieza cuyo icono contradice claramente sus palabras (un sol junto a \"nublado\", un paraguas junto a un 0 % de lluvia, un ojo junto a \"mañana\"): detiene la entrega, se señala o no se comprueba."
+  "description": "Qué hace una pieza cuyo icono contradice claramente sus palabras (un sol junto a \"nublado\", un paraguas junto a un 0 % de lluvia, un ojo junto a \"mañana\"), o una app cuyo propio icono no dice de qué trata (un cuaderno para una app de sueño): detiene la entrega, se señala o no se comprueba."
  }
 }
