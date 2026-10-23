@@ -3,6 +3,7 @@ package dev.medra.app.questions
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -39,8 +40,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** A question a run waits on: the conversation, the agent that asks, and what it asks to do. */
-data class Waiting(val conversation: String, val agent: String, val id: String, val title: String, val detail: String)
+/**
+ * A question a run waits on: the conversation, the agent that asks, and what it asks to do. A [permission] (a yes or no, not
+ * a card with answers of its own) can be answered from the notification itself, so it never depends on the conversation
+ * opening.
+ */
+data class Waiting(val conversation: String, val agent: String, val id: String, val title: String, val detail: String, val permission: Boolean = false)
 
 /** A conversation whose run the phone watches: its agent's name, and the log's number just before the run's message. */
 @Serializable
@@ -124,6 +129,16 @@ class QuestionWatcher(
     onScreen.update { now -> if (showing) conversation else if (now == conversation) null else now }
   }
 
+  /**
+   * The person answered [id] from its notification. True when the server took it: the notification goes now, without
+   * waiting for the log to say so (Medra may be frozen in the background and not following it).
+   */
+  suspend fun answer(conversation: String, id: String, allow: Boolean): Boolean {
+    if (!client.answer(id, allow)) return false
+    waiting.update { all -> if (all[conversation]?.id == id) all - conversation else all }
+    return true
+  }
+
   /** The questions waiting now, by conversation. */
   fun waitingNow(): Map<String, Waiting> = waiting.value
 
@@ -192,7 +207,7 @@ class QuestionWatcher(
   private fun publish(watched: Watched, ask: AssistantEvent.Ask?) {
     waiting.update { all ->
       if (ask == null) all - watched.conversation
-      else all + (watched.conversation to Waiting(watched.conversation, watched.agent, ask.id, ask.title, ask.detail))
+      else all + (watched.conversation to Waiting(watched.conversation, watched.agent, ask.id, ask.title, ask.detail, permission = ask.card == null))
     }
   }
 
@@ -237,6 +252,7 @@ class QuestionWatcher(
         .setAutoCancel(true)
         .setOnlyAlertOnce(true)
         .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+        .apply { if (question.permission) QuestionAnswers.actions(app, question).forEach { addAction(it) } }
         .build()
       runCatching { manager.notify(QuestionWatch.TAG, question.conversation.hashCode(), note) }
       posted += question.conversation.hashCode()
@@ -326,5 +342,45 @@ class QuestionWorker(context: Context, params: WorkerParameters) : CoroutineWork
       QuestionWatch.schedule(applicationContext, it, after = true, settings)
     }
     return Result.success()
+  }
+}
+
+/**
+ * "Permitir" and "Ahora no" on the notification of a permission: the answer goes to the server from there, so a
+ * conversation that cannot be opened (or a phone that is locked) never keeps the person from answering.
+ */
+object QuestionAnswers {
+  private const val EXTRA_ID = "question"
+  private const val EXTRA_ALLOW = "allow"
+
+  fun actions(context: Context, question: Waiting): List<NotificationCompat.Action> = listOf(true, false).map { allow ->
+    val intent = Intent(context, QuestionAnswerReceiver::class.java)
+      .setAction("dev.medra.app.ANSWER.${question.id}.$allow")
+      .putExtra(QuestionWatch.EXTRA_CONVERSATION, question.conversation)
+      .putExtra(EXTRA_ID, question.id)
+      .putExtra(EXTRA_ALLOW, allow)
+    val pending = PendingIntent.getBroadcast(context, (question.id + allow).hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    NotificationCompat.Action.Builder(0, context.getString(if (allow) R.string.allow else R.string.not_now), pending).build()
+  }
+
+  /** Sends the answer an action carries. When the server cannot be reached the notification stays, to be tapped again. */
+  suspend fun handle(context: Context, intent: Intent): Boolean {
+    val conversation = QuestionWatch.conversationOf(intent) ?: return false
+    val id = intent.getStringExtra(EXTRA_ID)?.takeIf { it.isNotBlank() } ?: return false
+    return QuestionWatch.start(context).answer(conversation, id, intent.getBooleanExtra(EXTRA_ALLOW, false))
+  }
+}
+
+/** A tap on "Permitir" or "Ahora no" in a question's notification: only Medra's own notification reaches it. */
+class QuestionAnswerReceiver : BroadcastReceiver() {
+  override fun onReceive(context: Context, intent: Intent) {
+    val pending = goAsync()
+    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+      try {
+        runCatching { QuestionAnswers.handle(context.applicationContext, intent) }
+      } finally {
+        pending.finish()
+      }
+    }
   }
 }

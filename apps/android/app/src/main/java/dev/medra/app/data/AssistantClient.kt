@@ -269,11 +269,10 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
   suspend fun answer(id: String, answer: CardAnswer): Boolean =
     connection.request("POST", "/approve", JsonObject(mapOf("id" to JsonPrimitive(id), "answer" to AskCards.json(answer))).toString())?.code == 200
 
-  /** The person's answer to an [AssistantEvent.Ask]; [always] keeps the yes for what the call reaches. */
-  suspend fun answer(id: String, allow: Boolean, always: Boolean = false) {
+  /** The person's answer to an [AssistantEvent.Ask]; [always] keeps the yes for what the call reaches. True when the server took it. */
+  suspend fun answer(id: String, allow: Boolean, always: Boolean = false): Boolean =
     // When it does not arrive, the turn waiting for the answer times out and counts it as a no.
-    connection.request("POST", "/approve", approveBody(id, allow, always))
-  }
+    connection.request("POST", "/approve", approveBody(id, allow, always))?.code == 200
 
   companion object {
     fun approveBody(id: String, allow: Boolean, always: Boolean): String =

@@ -123,6 +123,10 @@
         <receiver
             android:name=".notifications.SilenceReceiver"
             android:exported="false" />
+        <!-- "Permitir" or "Ahora no" on a question's notification. -->
+        <receiver
+            android:name=".questions.QuestionAnswerReceiver"
+            android:exported="false" />
         <!-- After a restart or an update the reminders' alarms are set again. -->
         <receiver
             android:name=".reminders.RemindersBootReceiver"
