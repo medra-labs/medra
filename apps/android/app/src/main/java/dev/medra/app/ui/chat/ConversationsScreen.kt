@@ -152,7 +152,7 @@ fun ConversationsScreen(onOpen: (id: String, agent: String) -> Unit, onNew: () -
                   },
                   label = stringResource(R.string.delete),
                   icon = "trash-2",
-                  variant = ButtonVariant.Outline,
+                  variant = ButtonVariant.Tonal,
                   size = ButtonSize.Sm,
                 )
                 MedraButton(onClick = { deleting = null }, label = stringResource(R.string.keep), variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
