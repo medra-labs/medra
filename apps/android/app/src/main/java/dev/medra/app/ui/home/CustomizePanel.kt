@@ -152,9 +152,9 @@ private fun Header(title: String, onSettings: () -> Unit, onDismiss: () -> Unit)
     Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
       Text(
         stringResource(R.string.done),
-        Modifier.clip(CircleShape).background(colors.onSurface).pressTone(CircleShape, onClick = onDismiss).padding(horizontal = 18.dp, vertical = 9.dp),
+        Modifier.clip(CircleShape).background(colors.primary).pressTone(CircleShape, onClick = onDismiss).padding(horizontal = 18.dp, vertical = 9.dp),
         style = MaterialTheme.typography.labelLarge,
-        color = colors.surface,
+        color = colors.onPrimary,
       )
     }
   }

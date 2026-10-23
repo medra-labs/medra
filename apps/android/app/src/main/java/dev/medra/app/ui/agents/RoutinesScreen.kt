@@ -120,7 +120,7 @@ fun RoutinesScreen(agentId: String, onBack: () -> Unit, onLog: () -> Unit, modif
           RoutineEditor(RoutineDraft(), refused = state.refused, onSave = { viewModel.save(null, it).await() }, onClose = { viewModel.toggle(NEW_ROUTINE) })
         }
       } else {
-        MedraButton(onClick = { viewModel.toggle(NEW_ROUTINE) }, label = stringResource(R.string.routine_add), icon = "plus", variant = ButtonVariant.Outline, modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 24.dp))
+        MedraButton(onClick = { viewModel.toggle(NEW_ROUTINE) }, label = stringResource(R.string.routine_add), icon = "plus", variant = ButtonVariant.Tonal, modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 24.dp))
       }
     }
   }

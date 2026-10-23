@@ -134,7 +134,7 @@ fun WhatsNewScreen(installed: WhatsNew?, onBack: () -> Unit, modifier: Modifier 
         }
         state is UpdateState.Failed -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text(stringResource(if ((state as UpdateState.Failed).why == UpdateFailure.Mismatch) R.string.update_mismatch else R.string.update_failed), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-          MedraButton({ updater?.update() }, Modifier.fillMaxWidth(), label = stringResource(R.string.retry), size = ButtonSize.Lg, variant = ButtonVariant.Outline)
+          MedraButton({ updater?.update() }, Modifier.fillMaxWidth(), label = stringResource(R.string.retry), size = ButtonSize.Lg, variant = ButtonVariant.Tonal)
         }
         else -> StatusText(stringResource(if (state is UpdateState.Installing) R.string.update_installing else R.string.update_downloading), Modifier.heightIn(min = 52.dp).padding(vertical = 14.dp), working = true, style = MaterialTheme.typography.bodyMedium)
       }
