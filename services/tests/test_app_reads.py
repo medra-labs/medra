@@ -1,0 +1,148 @@
+"""One app's parts reading another app's data (docs/SANDBOX.md): only to read, only an app they declare as app:<id>,
+and only once the person allowed that pair. Without the grant the part gets nothing of the other app."""
+
+import json
+from datetime import date
+
+import pytest
+from fastapi.testclient import TestClient
+
+from medra.apps.book import AppBook
+from medra.apps.sandbox import sandbox_faults
+from medra.server import create_app
+from medra.settings import Settings
+
+
+def settings(tmp_path, **kw) -> Settings:
+    return Settings(apps_dir=tmp_path / "apps", notes_dir=tmp_path / "notes", agents_dir=tmp_path / "agents", conversations_dir=tmp_path / "conversations", check_enabled=False, **kw)
+
+
+def two_apps(tmp_path, reads: list[str] | None = None) -> tuple[Settings, AppBook]:
+    """Agua with 750 ml today, and a meals app whose screen declares [reads]."""
+    cfg = settings(tmp_path)
+    book = AppBook(cfg, today=date(2026, 10, 23))
+    book.create("hydration", {"what": "Agua"}, lang="es")
+    book.append("agua", {"value": 750})
+    meals = book.create("tracker", {"what": "Comidas"}, lang="es")
+    book.set_screen(meals["id"], meals["program"], reads if reads is not None else ["app:agua"])
+    return cfg, book
+
+
+def read_agua(c: TestClient, **args):
+    return c.post("/apps/comidas/tools/app_data", json={"args": {"app": "agua", "action": "read", **args}})
+
+
+# The person's answer for the pair, whether the part declares Agua, and what a read gets.
+CASES = [
+    ("not answered yet", ["app:agua"], None, 403, "ask"),
+    ("allowed", ["app:agua"], "allow", 200, None),
+    ("refused", ["app:agua"], "deny", 403, "deny"),
+    ("not declared", [], None, 403, "deny"),
+]
+
+
+@pytest.mark.parametrize(("case", "reads", "answer", "status", "permission"), CASES, ids=[c[0] for c in CASES])
+def test_a_part_reads_another_apps_data_only_with_the_persons_grant(tmp_path, case, reads, answer, status, permission):
+    cfg, book = two_apps(tmp_path, reads)
+    if answer:
+        book.grant("comidas", "app:agua", answer)
+    with TestClient(create_app(cfg)) as c:
+        got = read_agua(c)
+        assert got.status_code == status, got.text
+        if status == 200:
+            figures = json.loads(got.json()["result"])
+            assert figures["id"] == "agua" and figures["summary"]["today"] == 750
+            assert got.json()["app"]["id"] == "comidas"  # the app that called, as it is now
+        else:
+            detail = got.json()["detail"]
+            assert detail["permission"] == permission
+            if permission == "ask":
+                assert detail["tool"] == "app:agua"
+            assert "750" not in got.text and "result" not in got.json()  # nothing of Agua reaches the part
+
+
+@pytest.mark.parametrize("answer", [None, "allow", "deny"])
+@pytest.mark.parametrize("action", ["add", "undo", "set", "reminder"])
+def test_a_part_never_changes_another_apps_data_even_with_the_grant(tmp_path, action, answer):
+    cfg, book = two_apps(tmp_path)
+    if answer:
+        book.grant("comidas", "app:agua", answer)
+    with TestClient(create_app(cfg)) as c:
+        got = c.post("/apps/comidas/tools/app_data", json={"args": {"app": "agua", "action": action, "values": {"value": 250}, "set": {"goal": 1}, "reminder": {"on": False}}})
+        assert got.status_code == 403 and got.json()["detail"]["permission"] == "deny"
+    agua = book.get("agua")
+    assert agua["data"]["summary"]["today"] == 750 and agua["params"]["goal"] == 0 and agua["reminder"]["on"]
+
+
+def test_a_name_that_is_no_apps_id_still_reaches_the_app_itself(tmp_path):
+    cfg, book = two_apps(tmp_path)
+    with TestClient(create_app(cfg)) as c:
+        got = c.post("/apps/comidas/tools/app_data", json={"args": {"app": "Agua", "action": "read"}})  # a name, not an id
+        assert got.status_code == 200 and json.loads(got.json()["result"])["id"] == "comidas"
+
+
+def test_the_phone_sees_what_an_app_reads_and_answers_for_each_pair(tmp_path):
+    cfg, book = two_apps(tmp_path)
+    with TestClient(create_app(cfg)) as c:
+        shown = c.get("/apps/comidas").json()
+        assert shown["reads"] == [{"app": "agua", "name": "Agua", "tool": "app:agua", "permission": "ask"}]
+        assert {t["name"]: t for t in c.get("/apps/comidas/tools").json()}["app:agua"] == {"name": "app:agua", "title": "Agua", "effect": "read", "permission": "ask"}
+        granted = c.post("/apps/comidas/grants", json={"tool": "app:agua", "permission": "allow"})
+        assert granted.status_code == 200 and granted.json()["reads"][0]["permission"] == "allow"
+        assert {t["name"]: t["permission"] for t in c.get("/apps/comidas/tools").json()}["app:agua"] == "allow"
+        assert read_agua(c).status_code == 200
+        # Forgetting the answer asks again; an app it does not declare cannot be granted.
+        assert c.post("/apps/comidas/grants", json={"tool": "app:agua"}).json()["reads"][0]["permission"] == "ask"
+        assert read_agua(c).status_code == 403
+        assert c.post("/apps/comidas/grants", json={"tool": "app:otra", "permission": "allow"}).status_code == 400
+        # Agua itself reads nothing of the meals app.
+        assert c.get("/apps/agua").json()["reads"] == []
+        assert c.post("/apps/agua/tools/app_data", json={"args": {"app": "comidas", "action": "read"}}).status_code == 403
+
+
+def test_a_grant_does_not_outlive_the_declaration(tmp_path):
+    cfg, book = two_apps(tmp_path)
+    book.grant("comidas", "app:agua", "allow")
+    book.set_screen("comidas", book.get("comidas")["program"], [])  # a new version that no longer reads Agua
+    with TestClient(create_app(cfg)) as c:
+        assert read_agua(c).json()["detail"]["permission"] == "deny"
+    # Rolling back to the version that read it brings the declaration back, and the person's answer still stands.
+    book.restore("comidas", book.versions_of("comidas")[1]["n"])
+    with TestClient(create_app(cfg)) as c:
+        assert read_agua(c).status_code == 200
+
+
+def test_a_copy_asks_again_before_reading_another_app(tmp_path):
+    cfg, book = two_apps(tmp_path)
+    book.grant("comidas", "app:agua", "allow")
+    copy = book.duplicate("comidas")
+    assert copy["reads"][0]["permission"] == "ask"
+    with TestClient(create_app(cfg)) as c:
+        assert c.post(f"/apps/{copy['id']}/tools/app_data", json={"args": {"app": "agua", "action": "read"}}).status_code == 403
+
+
+# What a part may declare to read: app:<id> of one of the person's apps, at most app_reads_max of them.
+DECLARED = [
+    (["app:agua"], []),
+    (["app:agua", "network:api.open-meteo.com"], []),
+    (["app:Agua!"], ["'Agua!' is not an app's id such as agua"]),
+    (["app:nope"], ["there is no app with the id nope; the person's apps are: agua, comidas, x, y, z"]),
+    (["app:agua", "app:comidas", "app:x", "app:y", "app:z"], ["it reads 5 other apps and may read 4"]),
+]
+
+
+@pytest.mark.parametrize(("tools", "faults"), DECLARED)
+def test_what_a_part_may_declare_to_read(tools, faults):
+    assert sandbox_faults("<p>hola</p>", 1000, tools, apps={"agua", "comidas", "x", "y", "z"}, max_reads=4) == faults
+
+
+@pytest.mark.anyio
+async def test_the_app_tools_keep_a_declared_read_and_refuse_an_app_that_is_not_there(tmp_path):
+    from medra.tools.apps import apps_tools
+
+    cfg, book = two_apps(tmp_path, [])
+    entries = {e.tool.name: e for e in apps_tools(book, None, {"app_data", "net_fetch"})}
+    kept = await entries["app_update"].run({"app": "comidas", "screen": book.get("comidas")["program"], "tools": ["app:agua"]})
+    assert "It has the screen you wrote" in kept and book.instance("comidas").tools == ["app:agua"]
+    refused = await entries["app_update"].run({"app": "comidas", "screen": book.get("comidas")["program"], "tools": ["app:nope"]})
+    assert "there is no app with the id nope" in refused

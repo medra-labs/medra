@@ -1299,6 +1299,22 @@
   "title": "Conservar datos borrados",
   "description": "Si los datos de una app borrada se guardan en `apps_dir/deleted`, para poder recuperarla a mano."
  },
+ "app_versions_keep": {
+  "title": "Versiones que se guardan",
+  "description": "Cuántas versiones de cada app se guardan para poder volver a una: cómo se veía después de cada cambio, nunca sus datos. 0 no guarda ninguna."
+ },
+ "app_version_summary_chars": {
+  "title": "Largo del resumen de una versión",
+  "description": "Lo más largo que puede ser el resumen de una línea de lo que cambió en una versión."
+ },
+ "app_copy_data": {
+  "title": "Copiar los registros",
+  "description": "Si la copia de una app se lleva también sus registros cuando no se dice nada. Desactivado, la copia empieza vacía."
+ },
+ "app_reads_max": {
+  "title": "Apps que puede leer una app",
+  "description": "De cuántas otras apps puede leer datos una app con sus partes libres (`app:<id>` entre sus herramientas), y cada una solo cuando la persona lo permite."
+ },
  "core_agent_apps": {
   "title": "Apps del agente principal",
   "description": "El nivel del agente principal (el de Medra) en cada app que la persona no le haya fijado: ninguno (no ve la app), lectura, o lectura y cambio. Jose (2026-10-20): Medra lee y cambia todas las apps. Un «all» guardado de antes se interpreta como cambio."

@@ -36,6 +36,13 @@ HTTPS = re.compile(r"https://([a-z0-9.-]+)", re.I)
 DOMAIN = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 TOOL = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 NETWORK = "network:"
+APP = "app:"  # app:<id>: its parts read the data of another of the person's apps (apps/reach.py)
+APP_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
+
+
+def reads_of(tools: list[str]) -> list[str]:
+    """The other apps among a part's tools: "app:agua" is the app agua, whose data the part reads."""
+    return [t[len(APP) :] for t in tools if t.startswith(APP)]
 
 
 def hosts_of(tools: list[str]) -> list[str]:
@@ -44,19 +51,35 @@ def hosts_of(tools: list[str]) -> list[str]:
 
 
 def sandbox_faults(
-    html: str, limit: int, tools: list[str] | None = None, max_domains: int = 8, known: set[str] | None = None, quote: int = 80, quotes: int = 3
+    html: str,
+    limit: int,
+    tools: list[str] | None = None,
+    max_domains: int = 8,
+    known: set[str] | None = None,
+    quote: int = 80,
+    quotes: int = 3,
+    apps: set[str] | None = None,
+    max_reads: int = 4,
 ) -> list[str]:
     """What is wrong with a part, as short reasons. Empty when it may go out. An https address is fine when its host is
     declared among [tools] as network:<host>; a tool name must be one the registry has ([known], when given). A rule
     the part breaks says where, quoting up to [quotes] places with [quote] characters around each
-    (settings.sandbox_fault_quote_chars and sandbox_fault_quotes): without them a model searched a long part by guessing."""
+    (settings.sandbox_fault_quote_chars and sandbox_fault_quotes): without them a model searched a long part by guessing.
+    Another app's data is declared as app:<id>, at most [max_reads] of them, each one of the person's apps ([apps], when
+    given)."""
     faults = []
     declared = list(tools or [])
     hosts = hosts_of(declared)
     if len(hosts) > max_domains:
         faults.append(f"it declares {len(hosts)} hosts and may declare {max_domains}")
     faults += [f"{h!r} is not a host name such as api.open-meteo.com" for h in hosts if not DOMAIN.match(h)]
-    names = [t for t in declared if not t.startswith(NETWORK)]
+    reads = reads_of(declared)
+    if len(reads) > max_reads:
+        faults.append(f"it reads {len(reads)} other apps and may read {max_reads}")
+    faults += [f"{a!r} is not an app's id such as agua" for a in reads if not APP_ID.match(a)]
+    if apps is not None:
+        faults += [f"there is no app with the id {a}; the person's apps are: {', '.join(sorted(apps)) or 'none'}" for a in reads if APP_ID.match(a) and a not in apps]
+    names = [t for t in declared if not t.startswith(NETWORK) and not t.startswith(APP)]
     faults += [f"{t!r} is not a tool name" for t in names if not TOOL.match(t)]
     if known is not None:
         faults += [f"there is no tool called {t}" for t in names if TOOL.match(t) and t not in known]

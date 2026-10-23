@@ -292,6 +292,17 @@ class AppWords(Strict):
         default_factory=lambda: ["the", "a", "an", "my"],
         description="Words dropped from the start of an app's name ('the shopping list' is named 'Shopping list').",
     )
+    copy_name: str = Field(default="{name} (copy)", description="The name of a copy of an app. {name} is the app's name.")
+    copy_name_more: str = Field(default="{name} (copy {n})", description="The name of a copy when that name is taken. {n} counts from 2.")
+    version_made: str = Field(default="Made", description="The summary of an app's first version.")
+    version_changed: str = Field(default="Changed {what}", description="The summary of a version that changed settings. {what} names them, with commas.")
+    version_screen: str = Field(default="A new screen", description="The summary of a version with a screen of its own.")
+    version_screen_back: str = Field(default="Back to its template's screen", description="The summary of a version that took its own screen away.")
+    version_widget: str = Field(default="A new widget", description="The summary of a version with a widget of its own.")
+    version_fields: str = Field(default="New things to keep in each entry", description="The summary of a version whose entries keep new fields.")
+    version_restored: str = Field(default="Back to version {n}", description="The summary of a rollback. {n} is the version it went back to.")
+    version_copied: str = Field(default="Copied from {name}", description="The summary of a copy's first version.")
+    version_earlier: str = Field(default="As it was before", description="The summary of the look an app had before it kept versions.")
 
 
 def default_app_words() -> dict[str, AppWords]:
@@ -310,6 +321,17 @@ def default_app_words() -> dict[str, AppWords]:
             updated_today="Actualizado a las {time}",
             updated_on="Actualizado el {date} a las {time}",
             leading_words=["el", "la", "los", "las", "un", "una", "unos", "unas", "mi", "mis"],
+            copy_name="{name} (copia)",
+            copy_name_more="{name} (copia {n})",
+            version_made="Creada",
+            version_changed="Cambios en {what}",
+            version_screen="Pantalla nueva",
+            version_screen_back="Vuelve a la pantalla de su plantilla",
+            version_widget="Widget nuevo",
+            version_fields="Cosas nuevas que guardar en cada registro",
+            version_restored="Vuelta a la versión {n}",
+            version_copied="Copia de {name}",
+            version_earlier="Como estaba antes",
         ),
     }
 
@@ -1426,6 +1448,10 @@ class Settings(Strict):
             "app_update": {"en": "change {app}", "es": "cambiar {app}"},
             "make_app": {"en": "make an app", "es": "hacer una app"},
             "change_app": {"en": "change {app}", "es": "cambiar {app}"},
+            "app_versions": {"en": "look at the versions of {app}", "es": "mirar las versiones de {app}"},
+            "app_rollback": {"en": "take {app} back to version {n}", "es": "volver {app} a la versión {n}"},
+            "app_copy": {"en": "copy {app} as {name}", "es": "copiar {app} como {name}"},
+            "app_copy.data": {"en": "copy {app} as {name}, with its records", "es": "copiar {app} como {name}, con sus registros"},
             "ask_person": {"en": "ask you something", "es": "preguntarte algo"},
             "offer_nudges": {"en": "suggest a few directions", "es": "proponerte unos rumbos"},
             "notify": {"en": "send you a notification", "es": "enviarte un aviso"},
@@ -1561,6 +1587,10 @@ class Settings(Strict):
     app_migrate_notes: bool = Field(default=True, description="Whether the server moves each app that still keeps its data in a note into its own store when it starts (and an app the first time it is read). A copy of the note and of the app's file is kept in `apps_dir/migrated/<id>`.")
     app_migrated_notes: Literal["move", "keep"] = Field(default="move", description="What happens to an app's old note once its data is in the store: move takes it out of the notes (the copy in `apps_dir/migrated` stays), keep leaves it where it was.")
     app_keep_deleted_data: bool = Field(default=True, description="Whether a deleted app's data is kept in `apps_dir/deleted`, so it can be brought back by hand.")
+    app_versions_keep: int = Field(default=30, ge=0, description="How many versions of each app are kept to go back to: its look after each build or change, never its data. 0 keeps none.")
+    app_version_summary_chars: int = Field(default=120, ge=20, description="The longest one-line summary a version keeps of what changed.")
+    app_copy_data: bool = Field(default=False, description="Whether a copy of an app takes its records too when the call does not say. Off, the copy starts empty.")
+    app_reads_max: int = Field(default=4, ge=0, description="How many of the person's other apps one app's free-form parts may read the data of (`app:<id>` among its tools), each only once the person allows it.")
     core_agent_apps: Literal["none", "read", "change"] = Field(
         default="change",
         description="The core agent's (Medra's) level in every app the person has not set for it: none (it does not see the app), read, or read and change. Jose (2026-10-20): Medra reads and changes every app. A stored \"all\" from before reads as change.",

@@ -20,6 +20,7 @@ from typing import Any
 from medra.apps.book import AppBook, Instance, shows
 from medra.apps.sandbox import sandbox_faults
 from medra.apps.template import AppError, literal
+from medra.apps.versions import authored
 from medra.check import Reader, faults_in
 from medra.icons import drawable, icon_faults
 from medra.maker.checks import Found, rules_of, split
@@ -44,7 +45,8 @@ class Workspace:
         self.folder = folder
         self.reader = reader
         self.known = known_tools
-        scratch = settings.model_copy(update={"apps_dir": folder / "apps", "notes_dir": folder / "notes", "max_apps": 0})
+        # The scratch copy keeps no versions: only what is delivered becomes one, in the person's app.
+        scratch = settings.model_copy(update={"apps_dir": folder / "apps", "notes_dir": folder / "notes", "max_apps": 0, "app_versions_keep": 0})
         self.book = AppBook(scratch, templates=real.templates, today=real.today, clock=real.clock)
         self.target = app_id  # the person's app this job changes, or None for a new one
         self.app: str | None = None  # the app's id in the scratch copy
@@ -60,6 +62,7 @@ class Workspace:
         self.checked = -1
         self.looked = -1
         self.delivered: dict[str, Any] | None = None
+        self.summary: str | None = None  # the line the delivered version is summed up by; None, the words for a new app
         self.renders: list[Path] = []  # every picture the maker looked at, in order
         self.look_faults: list[str] = []  # what the last look found that stops delivery (tools.blocking)
         self.notes: list[str] = []  # what the last check points out without stopping delivery (a setting set to warn)
@@ -237,7 +240,8 @@ class Workspace:
         widget_notes: list[str] = []
         if self.screen_written and self.screen is not None and not shows(shown["program"], self.program() or ""):
             faults.append(self.said("screen_not_shown"))
-        faults += [f"tools: {f}" for f in sandbox_faults("", s.sandbox_max_chars, self.tools, s.sandbox_max_domains, self.known) if "characters" not in f and "empty" not in f]
+        reach = sandbox_faults("", s.sandbox_max_chars, self.tools, s.sandbox_max_domains, self.known, apps=self.other_apps(), max_reads=s.app_reads_max)
+        faults += [f"tools: {f}" for f in reach if "characters" not in f and "empty" not in f]
         if self.reader is None:
             faults.append(self.said("no_reader"))
             return faults
@@ -261,6 +265,10 @@ class Workspace:
         if not faults:
             self.checked = self.version
         return faults
+
+    def other_apps(self) -> set[str]:
+        """The ids of the person's other apps, which this app's parts may declare to read (app:<id>)."""
+        return {a for a in self.real.ids() if a != self.target}
 
     def others(self) -> dict[str, list[str]]:
         """The structure of each of the person's other apps' screens, by name, read once per job."""
@@ -337,7 +345,20 @@ class Workspace:
         if why:
             raise Refused(self.said("not_delivered", why=why))
         scratch = self.book.instance(self.need())
+        try:
+            # Everything delivery changes is one version of the person's app, made by the maker.
+            with authored("maker"), self.real.one_version(self.summary):
+                app_id, _ = self._save_into(scratch)
+        except (AppError, Refused) as error:
+            raise Refused(self.said("not_delivered", why=error)) from error
+        self.delivered = self.real.row(app_id)
+        return self.delivered
+
+    def _save_into(self, scratch: Instance) -> tuple[str, bool]:
+        """The job saved into the person's apps through the verified calls. A new app that cannot be saved whole is
+        taken away again. Gives the app's id and whether it was made now."""
         made_now = False
+        app_id = self.target or ""
         try:
             if self.target is None:
                 made = self.real.create(scratch.template, self.given, bool(scratch.widget), scratch.lang, strict=True)
@@ -354,12 +375,11 @@ class Workspace:
                 self.real.set_screen(app_id, self.program(), self.tools)
             if self.widget_written:
                 self.real.set_widget(app_id, self.widget)
-        except (AppError, Refused) as error:
+        except (AppError, Refused):
             if made_now:
                 self._undo_new(app_id)
-            raise Refused(self.said("not_delivered", why=error)) from error
-        self.delivered = self.real.row(app_id)
-        return self.delivered
+            raise
+        return app_id, made_now
 
     def _undo_new(self, app_id: str) -> None:
         """A new app that could not be saved whole leaves nothing behind, not even its empty data."""

@@ -178,6 +178,8 @@ async def run_job(
     folder = settings.app_maker_dir / f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}"
     folder.mkdir(parents=True, exist_ok=True)
     ws = Workspace(settings, book, folder, reader, known, app_id, (design or {}).get("kind"))
+    # A change is summed up in its version by what was asked; a new app's first version says it was made.
+    ws.summary = next((line.strip() for line in brief.splitlines() if line.strip()), None) if app_id else None
     pictures = pictures or Pictures(settings)
     renderer = renderer or Renderer(settings, folder)
     renderer.pictures = pictures

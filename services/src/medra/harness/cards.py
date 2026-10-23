@@ -112,6 +112,8 @@ CARDS: dict[str, Callable[[dict[str, Any], Facts], Card | None]] = {
     "app_update": app_card("changed"),
     "make_app": app_card("made"),
     "change_app": app_card("changed"),
+    "app_rollback": app_card("changed"),
+    "app_copy": app_card("made"),
     "app_data": app_data_card,
     "notes_add": note_card,
     "web_search": search_card,

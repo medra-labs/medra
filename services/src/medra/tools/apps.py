@@ -167,7 +167,9 @@ def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, k
         if known is not None:
             from medra.apps.sandbox import sandbox_faults
 
-            faults += [f"tools: {f}" for f in sandbox_faults("", settings.sandbox_max_chars, declared, settings.sandbox_max_domains, known) if "characters" not in f and "empty" not in f]
+            others = {a for a in book.ids() if a != app_id}
+            reach = sandbox_faults("", settings.sandbox_max_chars, declared, settings.sandbox_max_domains, known, apps=others, max_reads=settings.app_reads_max)
+            faults += [f"tools: {f}" for f in reach if "characters" not in f and "empty" not in f]
         if faults:
             book.set_screen(app_id, None)
             return " Its own screen was not kept, because the reader found: " + "; ".join(faults[:8]) + ". It has the template's screen; call app_update with the screen corrected."

@@ -220,7 +220,11 @@ TOOLS: dict[str, str] = {
         "Change the app's params by the template's names (a goal, a unit, its cups), turn its widget on or off, and declare "
         "fields its entries keep beyond the template's ({\"name\": \"rounds\", \"kind\": \"number\"}; kinds date, number, text, check, time)."
     ),
-    "app_tools": "Set the tools the app's parts use beyond its own data: network:<host> for each https host they fetch. The person allows each one on the phone.",
+    "app_tools": (
+        "Set the tools the app's parts use beyond its own data: network:<host> for each https host they fetch, and app:<id> for each of the person's "
+        "other apps whose data they read, when the plan says the app uses it (a part reads it with medra.tools.call(\"app_data\", {app: \"<id>\", action: \"read\"}), "
+        "read only). The person allows each one on the phone; until they do, the part gets nothing, so it must look right without it."
+    ),
     "app_check": "Check the current version: the library's reader on the screen and the widget, the walls on each part, the tools, and whether the widget's plan fits.",
     "app_look": "Check the current version first when it is not checked yet (as app_check does; with a fault nothing is rendered), then render it to pictures, {themes}, the screen at {width} dp and each widget size, and say what was measured on them: what reaches past the edge, what is clipped, text cut by a part's height or drawn over other text, script errors, text that is hard to read.",
     "app_try": "Use the app with sample data, on the scratch copy only: calls are app_data calls as a part makes them ({action: add, values: {...}}, undo, params, reminder); taps are CSS selectors clicked in each free-form part, in order, after it starts. Gives the faults and what each part sent through the bridge.",

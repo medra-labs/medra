@@ -32,6 +32,10 @@ CSS variables, light and dark (`<html data-theme="light|dark">`):
   end })`: the app's own data, through the `app_data` tool.
 - `medra.tools.list()`, `medra.tools.call(name, args)`: the backend's tool registry. Each tool beyond the app's own
   data asks the person once and the answer is kept with the app.
+- Another app's data, read only: declare it as `app:<id>` in the app's tools (from the plan) and call
+  `medra.tools.call("app_data", { app: "<id>", action: "read" })`. It gives that app's figures and latest entries once the
+  person allows the pair; until then the call fails and the part gets nothing, so it must look right without it (say
+  what it would show, or leave that piece out). Adding to or changing another app is always refused.
 - `medra.fetch(url)`: a GET through the server's network tool, under the same per-host grant.
 - `medra.get(name)`, `medra.set(name, value)`: the screen's `$variables`.
 - `medra.haptic("tick" | "success" | "heavy")`, `medra.bell()`, `medra.keepAwake(on)`.
