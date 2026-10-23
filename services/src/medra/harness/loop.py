@@ -254,6 +254,8 @@ async def run_turn(
             yield Event("steer_read", json.dumps({"ids": steered.read}))
         text = ""
         calls: list[ToolCall] = []
+        # The tools whose line was said while the model wrote the call (early_status): each says it once, not again when it runs.
+        said_early: list[str] = []
         thought = ""
         resuming = pending is not None
         if pending is not None:
@@ -265,7 +267,7 @@ async def run_turn(
             async for item in route.stream(messages, tools=offered if tool_rounds < settings.max_tool_rounds else None):
                 if isinstance(item, Restart):
                     # What the broken stream had written is dropped: the step is made again from the start.
-                    text, calls, thought = "", [], ""
+                    text, calls, thought, said_early = "", [], "", []
                     yield Event("retry", json.dumps({"cause": "provider", "error": item.cause}, ensure_ascii=False))
                 elif isinstance(item, Retrying):
                     # The person waits for this one, so it is said, in a quiet line.
@@ -280,6 +282,7 @@ async def run_turn(
                 elif isinstance(item, Preparing):
                     coming = available.get(item.name)
                     if early_status and coming is not None and not (approvals and decide_entry(agent, coming, "{}") is Permission.ASK):
+                        said_early.append(item.name)
                         yield Event("status", coming.title_in(language))
                 else:
                     text += item
@@ -366,7 +369,10 @@ async def run_turn(
                         tell_refused(entry, call.arguments)
                         messages.append({"role": "tool", "tool_call_id": call.id, "content": settings.prompts.tool_refused.format(name=call.name)})
                         continue
-                yield Event("status", label)
+                if entry is not None and call.name in said_early and label == entry.title_in(language):
+                    said_early.remove(call.name)  # the line already says it, from when the model began to write the call
+                else:
+                    yield Event("status", label)
                 shown: list[dict] = []
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": await run_tool(agent, entry, call, settings, allowed, shown)})
                 for card in shown:

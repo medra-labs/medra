@@ -199,6 +199,8 @@ class AppBook:
             "template_name": template.name_in(app.lang) if template else app.template,
             "template_kind": template.kind if template else "note",
             "kind_name": kind_name(template, app.lang),
+            # The kind's own icon: when the app kept it, the icon already says the kind and the phone leaves the word out.
+            "template_icon": template.icon if template else "",
             "description": template.description if template else "",
             "state": app.state,
             "widget": app.widget,

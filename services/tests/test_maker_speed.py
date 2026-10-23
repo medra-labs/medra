@@ -161,8 +161,37 @@ async def test_the_line_says_what_the_model_writes_before_the_call_runs():
     manifest = agent().model_copy(update={"tools": ["long"], "autonomy": agent().autonomy.model_copy(update={"read": "allow"})})
     early = [e async for e in run_turn(manifest, Settings(), Writing(ToolCall("c1", "long", "{}"), "Listo."), [], "hi", None, "es", tools, early_status=True)]
     late = [e async for e in run_turn(manifest, Settings(), Writing(ToolCall("c1", "long", "{}"), "Listo."), [], "hi", None, "es", tools)]
-    assert [e.text for e in early if e.type == "status"] == ["Escribiendo una parte larga"] * 2
+    # Said once either way: early, as the model starts writing the call, or late, as it runs. Never both (the app eval
+    # counted every builder step twice when the line was said again as the call ran).
+    assert [e.text for e in early if e.type == "status"] == ["Escribiendo una parte larga"]
     assert [e.text for e in late if e.type == "status"] == ["Escribiendo una parte larga"]
+
+
+@pytest.mark.anyio
+async def test_each_call_of_a_round_says_its_line_once_with_early_status():
+    class Writing(Scripted):
+        async def stream(self, messages, *, model, temperature=None, tools=None):
+            self.calls.append(list(messages))
+            answer = self.answers.pop(0)
+            if isinstance(answer, list):
+                for call in answer:
+                    yield Preparing(call.name)
+                    yield call
+                return
+            yield answer
+
+    async def run(_):
+        return "done"
+
+    tools = {
+        "long": define("long", {"en": "Writing a long part", "es": "Escribiendo una parte larga"}, "A long call.", {}, Effect.READ, run),
+        "look": define("look", {"en": "Looking", "es": "Mirando"}, "A look.", {}, Effect.READ, run),
+    }
+    manifest = agent().model_copy(update={"tools": ["long", "look"], "autonomy": agent().autonomy.model_copy(update={"read": "allow"})})
+    round_ = [ToolCall("c1", "long", "{}"), ToolCall("c2", "long", "{}"), ToolCall("c3", "look", "{}")]
+    events = [e async for e in run_turn(manifest, Settings(), Writing(round_, "Listo."), [], "hi", None, "es", tools, early_status=True)]
+    said = [e.text for e in events if e.type == "status"]
+    assert sorted(said) == sorted(["Escribiendo una parte larga", "Escribiendo una parte larga", "Mirando"])
 
 
 @pytest.mark.anyio
