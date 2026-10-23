@@ -85,7 +85,15 @@ import kotlin.math.roundToInt
  * was typed stays in the bar through the answer.
  */
 @Composable
-fun Composer(working: Boolean, onSend: (String) -> Boolean, onStop: () -> Unit, modifier: Modifier = Modifier, hint: String = stringResource(R.string.ask), refill: Refill? = null) {
+fun Composer(
+  working: Boolean,
+  onSend: (String) -> Boolean,
+  onStop: () -> Unit,
+  modifier: Modifier = Modifier,
+  hint: String = stringResource(R.string.ask),
+  refill: Refill? = null,
+  writeAtStart: Boolean = false,
+) {
   var text by rememberSaveable { mutableStateOf("") }
   var focused by remember { mutableStateOf(false) }
   val settings = LocalFieldSettings.current
@@ -107,6 +115,15 @@ fun Composer(working: Boolean, onSend: (String) -> Boolean, onStop: () -> Unit, 
   val focus = remember { FocusRequester() }
   val keyboard = LocalSoftwareKeyboardController.current
   val dictation = rememberDictation { text = withDictation(text, it) }
+  // A new conversation opens ready to write (opensWritingIn), once: coming back to it, or turning the phone, leaves the keyboard as it was.
+  var started by rememberSaveable { mutableStateOf(false) }
+  LaunchedEffect(writeAtStart) {
+    if (writeAtStart && !started) {
+      started = true
+      runCatching { focus.requestFocus() }
+      keyboard?.show()
+    }
+  }
   // Lines taken back from the queue come into the bar after what is already written, ready to change.
   LaunchedEffect(refill?.key) {
     val back = refill ?: return@LaunchedEffect
