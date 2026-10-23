@@ -1,11 +1,10 @@
 {
-  "title": "Adjunta documentos y vuelve atrás en tus apps",
+  "title": "Medra hace cosas en tu móvil",
   "items": [
-    {"icon": "paperclip", "text": "Con el clip del chat adjuntas PDF, Word, Excel, PowerPoint o texto para que Medra lo lea, lo resuma o haga una app."},
-    {"icon": "history", "text": "En el menú de cada app, «Versiones»: vuelve a una anterior sin perder tus datos, y deshazlo si quieres."},
-    {"icon": "copy", "text": "«Duplicar» hace una copia de la app, con o sin sus datos."},
-    {"icon": "lock-open", "text": "Una app puede leer los datos de otra solo si se lo permites."},
-    {"icon": "sunrise", "text": "El resumen de la mañana empieza apagado: lo activas si lo quieres. El micro solo sale si tu móvil puede dictar."}
+    {"icon": "alarm-clock", "text": "Pídele una alarma, un temporizador, un evento, cómo llegar a un sitio o abrir una app, y lo hace en tu móvil tras preguntarte."},
+    {"icon": "phone", "text": "Marcar, correos y SMS se quedan preparados: tú llamas o envías."},
+    {"icon": "brain", "text": "Medra puede aprender de ti si le das permiso, señal a señal, y contratar un Consejero que revisa tu día y tu semana."},
+    {"icon": "image", "text": "Las apps se comprueban con su dibujo final y con un icono que dice lo que son."}
   ],
-  "images": ["files.jpg", "versions.jpg"]
+  "images": ["ask-alarm.jpg", "alarm-done.jpg"]
 }
