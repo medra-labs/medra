@@ -153,7 +153,7 @@
  },
  "morning.on": {
   "title": "Cada mañana",
-  "description": "Si el resumen se crea todas las mañanas hasta que la persona diga lo contrario."
+  "description": "Si el resumen se crea todas las mañanas. Empieza apagado: es algo que la persona añade si lo quiere, no una parte fija de Medra."
  },
  "morning.at": {
   "title": "Hora",

@@ -1128,7 +1128,7 @@ class Morning(Strict):
     notification. The person's own on/off, time and notification are kept apart (`dir`) and start from these defaults."""
 
     enabled: bool = Field(default=True, description="Whether the server may make a morning summary at all. Off, the person cannot turn it on either, and the day card works as before.")
-    on: bool = Field(default=True, description="Whether the summary is made every morning until the person says otherwise.")
+    on: bool = Field(default=False, description="Whether the summary is made every morning until the person says otherwise. Off until the person turns it on: it is something they add if they want it, not a fixed part of Medra.")
     at: str = Field(default="07:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="The time of day it is made, as HH:MM, until the person moves it. Inside the quiet hours it waits for them to end.")
     notify: bool = Field(default=True, description="Whether it also sends one notification, held as any other by the agent's notify grant, the person's mute, the quiet hours and the daily cap.")
     agent: str = Field(default="general", description="The agent that writes it: its model route, its notes and the connectors given to it.")
