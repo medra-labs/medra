@@ -449,6 +449,7 @@
 - Which server settings the phone may change (2026-10-22, proposed by the assistant). The rule keeps anything about security, the network, paths and lists on the server, and the prompts too. Is that the right line, or should some prompts and the model of each role be changeable from Avanzado as well?
 - A change that only counts after a restart (2026-10-22, proposed by the assistant). A few settings are read once when the server starts (the schedules, the waker, whether apps are on). Avanzado says so in one line for all. Should each such setting say it, or should the server restart the part that reads it?
 - The style's sense of humour (2026-10-22, proposed by the assistant). With "Con humor" chosen, DeepSeek's answer stayed plain and only the texts of the person's own showed clearly. Should a style's words be stronger, or is a light touch right?
+- Deleting a conversation now that the list comes from the server (2026-10-23, proposed by the assistant). The conversations list and the home's Recent block read `GET /conversations` and add every conversation only the server has (another phone, a routine, a reinstall) to the ones this phone keeps. Deleting one on the phone takes it off this phone and remembers it as deleted there, so it does not come back, but the server keeps its log. Should deleting also delete it on the server, and so on every phone?
 
 ## Later
 

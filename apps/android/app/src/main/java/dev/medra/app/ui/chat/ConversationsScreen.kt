@@ -72,7 +72,7 @@ import kotlinx.coroutines.withContext
 
 /** The saved conversations, newest first, each with its agent's avatar. A long press offers to delete one, in place. */
 @Composable
-fun ConversationsScreen(onOpen: (String) -> Unit, onNew: () -> Unit, modifier: Modifier = Modifier) {
+fun ConversationsScreen(onOpen: (id: String, agent: String) -> Unit, onNew: () -> Unit, modifier: Modifier = Modifier) {
   val context = LocalContext.current
   val store = remember { ConversationStore(context.applicationContext) }
   // Null until the first read ends: that is the only moment with nothing to show, so the only one with a skeleton.
@@ -81,10 +81,10 @@ fun ConversationsScreen(onOpen: (String) -> Unit, onNew: () -> Unit, modifier: M
   val words = LocalChatSettings.current.titleWords
   LaunchedEffect(Unit) {
     conversations = withContext(Dispatchers.IO) { store.all() }
-    // The server names conversations in the background, and the person may have renamed one on another phone: the list
-    // takes the server's titles, and a title that changed comes in softly where the old one was.
-    val titles = AssistantClient().titles() ?: return@LaunchedEffect
-    if (withContext(Dispatchers.IO) { store.retitle(titles) }) conversations = withContext(Dispatchers.IO) { store.all() }
+    // The server keeps every conversation: those started on another phone, by a routine or before a reinstall join the list,
+    // and the server names them in the background, so a title that changed comes in softly where the old one was.
+    val server = AssistantClient().conversations() ?: return@LaunchedEffect
+    conversations = withContext(Dispatchers.IO) { store.listed(server) }
   }
   val scroll = rememberScrollState()
   var query by rememberSaveable { mutableStateOf("") }
@@ -121,9 +121,9 @@ fun ConversationsScreen(onOpen: (String) -> Unit, onNew: () -> Unit, modifier: M
         ) { c ->
           // One opened from inside an app says which, after the agent's name when that is shown.
           val who = listOf(if (several) c.agent else "", c.appName).filter { it.isNotBlank() }.joinToString(" · ")
-          val row = Thread(title = c.shownTitle(words), text = c.turns.last().text.preview(), agent = who, icon = c.icon, time = c.updated.label())
+          val row = Thread(title = c.shownTitle(words), text = c.turns.lastOrNull()?.text?.preview().orEmpty(), agent = who, icon = c.icon, time = c.updated.label())
           Column {
-            ConversationRow(row, c.agentId, onLongClick = { deleting = c.id }, onClick = { if (deleting == c.id) deleting = null else onOpen(c.id) })
+            ConversationRow(row, c.agentId, onLongClick = { deleting = c.id }, onClick = { if (deleting == c.id) deleting = null else onOpen(c.id, c.agentId) })
             // Asking whether to delete appears in the row's own place: its room opens and the words come into focus.
             Disclosure(deleting == c.id) {
               Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(22.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -73,7 +73,8 @@ class BlockActions(
   val onAgents: () -> Unit = {},
   val onAgent: (String) -> Unit = {},
   val onConversations: () -> Unit = {},
-  val onConversation: (String) -> Unit = {},
+  /** A conversation of the Recent block: its id and its agent (for one only the server has). */
+  val onConversation: (String, String) -> Unit = { _, _ -> },
   val onOpen: (AppEntry) -> Unit = {},
   /** An entry of the "while you were away" block: where it happened opens ([awayTarget]). */
   val onAway: (AwayEntry) -> Unit = {},
@@ -216,7 +217,7 @@ private fun RecentBlock(recent: List<Conversation>, editing: Boolean, words: Int
     }
     recent.take(fit).forEach { c ->
       Row(
-        Modifier.fillMaxWidth().heightIn(min = 26.dp).clip(RoundedCornerShape(13.dp)).pressTone(RoundedCornerShape(13.dp), enabled = !editing, role = Role.Button) { actions.onConversation(c.id) }
+        Modifier.fillMaxWidth().heightIn(min = 26.dp).clip(RoundedCornerShape(13.dp)).pressTone(RoundedCornerShape(13.dp), enabled = !editing, role = Role.Button) { actions.onConversation(c.id, c.agentId) }
           .padding(horizontal = 8.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

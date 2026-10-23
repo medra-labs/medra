@@ -225,13 +225,16 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
   suspend fun record(conversation: String, type: String, data: JsonObject): Boolean =
     connection.request("POST", "/conversations/$conversation/events", JsonObject(mapOf("type" to JsonPrimitive(type), "data" to data)).toString())?.code == 200
 
-  /** The titles of the conversations the server keeps, or null when it could not be asked. */
-  suspend fun titles(): List<ServerTitle>? {
+  /** The conversations the server keeps, newest first, or null when it could not be asked. */
+  suspend fun conversations(): List<ServerConversation>? {
     val reply = connection.request("GET", "/conversations") ?: return null
     if (reply.code != 200) return null
     val rows = runCatching { Json.parseToJsonElement(reply.body).jsonObject["conversations"] as? JsonArray }.getOrNull() ?: return null
-    return rows.mapNotNull { row -> (row as? JsonObject)?.let(::serverTitle) }
+    return rows.mapNotNull { row -> (row as? JsonObject)?.let(::serverConversation) }
   }
+
+  /** The titles of the conversations the server keeps, or null when it could not be asked. */
+  suspend fun titles(): List<ServerTitle>? = conversations()?.mapNotNull { c -> c.title?.let { ServerTitle(c.id, it, c.by) } }
 
   /**
    * The person names the conversation: their name wins over any the server gives it, now and later. The title as the
@@ -241,6 +244,18 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
     val reply = connection.request("POST", "/conversations/$conversation/title", JsonObject(mapOf("title" to JsonPrimitive(title))).toString()) ?: return null
     if (reply.code != 200) return null
     return runCatching { Json.parseToJsonElement(reply.body).jsonObject }.getOrNull()?.let(::serverTitle)
+  }
+
+  private fun serverConversation(o: JsonObject): ServerConversation? {
+    val id = o["id"]?.jsonPrimitive?.contentOrNull ?: return null
+    return ServerConversation(
+      id,
+      o["title"]?.jsonPrimitive?.contentOrNull,
+      o["by"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+      o["updated"]?.jsonPrimitive?.longOrNull ?: 0L,
+      o["agent"]?.jsonPrimitive?.contentOrNull,
+      o["app"]?.jsonPrimitive?.contentOrNull,
+    )
   }
 
   private fun serverTitle(o: JsonObject): ServerTitle? {

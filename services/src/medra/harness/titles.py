@@ -307,15 +307,23 @@ class Titles:
                 updated = int(path.stat().st_mtime * 1000)
             except OSError:
                 updated = 0
+        said, agent = self._opening(path)
+        # Whose conversation it is, so a phone that did not start it (a new phone, a routine's) shows it with its agent.
+        whose = {"agent": agent} if agent else {}
         if kept is None:
-            said = self._first_said(path)
             title = first_words(said, self.settings.title_max_words, self.settings.title_max_chars, self.settings.title_dangling_words) if said else None
-            return {"id": conversation, "title": title, "by": Source.FALLBACK.value if title else None, "updated": updated}
-        return {"id": conversation, "title": kept["title"], "by": kept["by"], "updated": updated}
+            return {"id": conversation, "title": title, "by": Source.FALLBACK.value if title else None, "updated": updated, **whose}
+        return {"id": conversation, "title": kept["title"], "by": kept["by"], "updated": updated, **whose}
 
     @staticmethod
     def _first_said(path: Path) -> str | None:
         """The first message of a log, reading only as far as it."""
+        return Titles._opening(path)[0]
+
+    @staticmethod
+    def _opening(path: Path) -> tuple[str | None, str | None]:
+        """The first message of a log and the agent it was for (logs from before messages said it have none), reading only
+        as far as it."""
         try:
             with path.open() as lines:
                 for line in lines:
@@ -324,7 +332,8 @@ class Titles:
                     except json.JSONDecodeError:
                         continue
                     if event.get("type") == "message":
-                        return event.get("text") or ""
+                        agent = event.get("agent")
+                        return event.get("text") or "", agent if isinstance(agent, str) and agent else None
         except OSError:
-            return None
-        return None
+            return None, None
+        return None, None

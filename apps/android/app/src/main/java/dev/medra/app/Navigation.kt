@@ -272,7 +272,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       PackageManagerApps(app), store = JsonHomeStore(app), minis = { appsClient.list()?.also { AppLocal.reconcile(app, it) } }, widgets = MedraWidgetHost, recovered = Connection.shared().recovered,
       agents = { agentsClient.list() },
       // The titles the server gave the conversations come with them (docs/DECISIONS.md, titles).
-      conversations = { AssistantClient().titles()?.let { conversations.retitle(it) }; conversations.all() }, appChanges = AppChanges.changes,
+      conversations = { conversations.listed(AssistantClient().conversations()) }, appChanges = AppChanges.changes,
       // A run that is still going or waits is watched like one the phone started, so a question it asks becomes the same
       // notification (questions/QuestionWatch.kt).
       away = {
@@ -502,7 +502,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
         onAgents = { backStack.add(Agents) },
         onAgent = { backStack.add(Chat(agent = it)) },
         onConversations = { backStack.add(Conversations) },
-        onConversation = { backStack.add(Chat(it)) },
+        onConversation = { id, agent -> backStack.add(Chat(id, agent = agent)) },
         onOpen = { entry -> entry.mini?.let { openAppFrom(it.app) } },
         onAway = { entry ->
           homeModel.openedAway(entry)
@@ -674,7 +674,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
               entry<Connect> { key -> PairScreen(onDone = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), url = key.url, code = key.code) }
               entry<Scenarios> { ScenarioListScreen(onOpen = { backStack.add(Player(it)) }, modifier = Modifier.safeDrawingPadding()) }
               // The window already resizes for the keyboard, so only the system bars are left out here.
-              entry<Conversations> { ConversationsScreen(onOpen = { backStack.add(Chat(it)) }, onNew = { backStack.add(Chat()) }, modifier = Modifier.systemBarsPadding()) }
+              entry<Conversations> { ConversationsScreen(onOpen = { id, agent -> backStack.add(Chat(id, agent = agent)) }, onNew = { backStack.add(Chat()) }, modifier = Modifier.systemBarsPadding()) }
               // One mechanism for the insets, as the Android edge-to-edge guide asks: safeDrawing already holds the keyboard, so nothing
               // else (imePadding) is added below it, or the composer would sit too high.
               entry<Chat>(metadata = mapOf(TravelMetadata to TravelChat)) { key ->
