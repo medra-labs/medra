@@ -30,6 +30,7 @@ from medra.tools.ask import ask_tools
 from medra.memory.book import MemoryBook
 from medra.tools.notes import notes_tools
 from medra.tools.registry import ToolEntry, define
+from medra.maker.words import say
 
 log = logging.getLogger("medra")
 
@@ -57,17 +58,17 @@ def design_of(value: Any, settings: Settings) -> dict[str, str] | None:
     """The plan's design idea, cleaned: its kind (one of app_kinds) and four short lines."""
     if not isinstance(value, dict):
         return None
-    design = {key: clean_text(value.get(key) or "", 300) for key in ("feel", "interaction", "life", "structure")}
+    design = {key: clean_text(value.get(key) or "", settings.app_maker_limits.plan_design_chars) for key in ("feel", "interaction", "life", "structure")}
     kind = str(value.get("kind") or "")
     design["kind"] = kind if kind in settings.app_kinds else "other"
     return design
 
 
-def design_text(design: dict[str, str] | None) -> str:
-    """The design idea as the builder reads it."""
+def design_text(design: dict[str, str] | None, words: dict[str, str] | None = None) -> str:
+    """The design idea as the builder reads it, each line under its name in [words] (prompts.app_maker_texts)."""
     if not design:
         return ""
-    names = {"kind": "Kind", "feel": "Feel", "interaction": "Its interaction", "life": "Life", "structure": "Structure"}
+    names = {k: say(words, f"design_{k}") for k in ("kind", "feel", "interaction", "life", "structure")}
     return "\n".join(f"{names[k]}: {design[k]}" for k in names if design.get(k))
 
 
@@ -97,39 +98,41 @@ def conversation_so_far(settings: Settings) -> str:
         log.exception("reading the conversation for the planner failed")
         return settings.prompts.app_planner_no_history
     lines = []
+    words, limit = settings.prompts.app_maker_texts, settings.app_maker_limits.history_line_chars
     for message in history:
-        text = FENCE.sub("[a screen]", message.get("content") or "").strip().replace("\n", " ")
+        text = FENCE.sub(say(words, "history_screen"), message.get("content") or "").strip().replace("\n", " ")
         if text:
-            who = "Person" if message["role"] == "user" else "Medra"
-            lines.append(f"{who}: {text[:400]}")
+            who = say(words, "history_person" if message["role"] == "user" else "history_medra")
+            lines.append(f"{who}: {text[:limit]}")
     return "\n".join(lines) or settings.prompts.app_planner_no_history
 
 
 def planner_tools(settings: Settings, book: AppBook) -> dict[str, ToolEntry]:
     """What the planner may use: read the notes and the apps, ask the person, and write the plan. Nothing that changes anything."""
     words = settings.prompts
+    texts, tools_words, titles, limits = words.app_maker_texts, words.app_maker_tools, settings.app_maker_titles, settings.app_maker_limits
 
     async def apps_list(_: dict[str, Any]) -> str:
         rows = book.listing()
         if not rows:
-            return "The person has no apps yet."
-        return "\n".join(f"- {r['name']} (id {r['id']}, {r['template_name']}): {r['description']}" for r in rows)
+            return say(texts, "no_apps")
+        return "\n".join(say(texts, "app_row", name=r["name"], id=r["id"], template=r["template_name"], description=r["description"]) for r in rows)
 
     async def plan_write(args: dict[str, Any]) -> str:
         planning = PLANNING.get()
         if planning is None:
-            return "There is no app being planned."
+            return say(texts, "no_planning")
         if planning.plan is not None or planning.phase != "planning":
-            return "The plan is already approved. Answer in words."
+            return say(texts, "plan_already")
         text = plan_text(args.get("plan", ""), settings.app_plan_max_chars)
-        name = clean_text(args.get("name", ""), 40)
-        assumed = [clean_text(a, 160) for a in args.get("assumed", []) if str(a).strip()]
+        name = clean_text(args.get("name", ""), limits.plan_name_chars)
+        assumed = [clean_text(a, limits.plan_assumed_chars) for a in args.get("assumed", []) if str(a).strip()]
         planning.design = design_of(args.get("design"), settings)
         planning.rounds += 1
         if not shows_plan(planning, assumed) or not can_ask():
             planning.plan, planning.name = text, name
             return words.plan_unshown
-        body = {"title": name or text.splitlines()[0][:60], "detail": text.splitlines()[0][:200], "plan": text, "name": name, "assumed": assumed, "design": planning.design, "language": args.get("language", "")}
+        body = {"title": name or text.splitlines()[0][: limits.plan_title_chars], "detail": text.splitlines()[0][: limits.plan_detail_chars], "plan": text, "name": name, "assumed": assumed, "design": planning.design, "language": args.get("language", "")}
         answer = await ask("plan", body, settings.run_approval_seconds)
         if not isinstance(answer, dict):
             return words.plan_unanswered
@@ -137,41 +140,38 @@ def planner_tools(settings: Settings, book: AppBook) -> dict[str, ToolEntry]:
         choice = answer.get("choice") if answer.get("choice") in CHOICES else "build"
         edited = plan_text(answer.get("plan"), settings.app_plan_max_chars) or text
         if choice == "replan":
-            return words.plan_again.format(note=clean_text(answer.get("note") or "", 1000) or "-", plan=edited)
+            return words.plan_again.format(note=clean_text(answer.get("note") or "", limits.replan_note_chars) or "-", plan=edited)
         planning.plan, planning.name, planning.shown, planning.steps = edited, name, True, choice == "build_steps"
         # The conversation may take its name from what the person approved (harness/titles.py).
-        await record("plan_approved", {"subject": clean_text(args.get("subject") or name, 60), "name": name})
+        await record("plan_approved", {"subject": clean_text(args.get("subject") or name, limits.plan_subject_chars), "name": name})
         return words.plan_approved.format(edited=words.plan_approved_edited if edited != text else "")
 
     entries = [*notes_tools(settings.notes_dir, settings.max_note_bytes, memory=MemoryBook.of(settings)), *ask_tools(settings)]
     entries += [
-        define("apps_list", {"en": "Looking at your apps", "es": "Mirando tus apps"}, "List the person's apps: name, id, kind and what it is for.", {}, Effect.READ, apps_list),
+        define("apps_list", titles["apps_list"], tools_words["apps_list"], {}, Effect.READ, apps_list),
         define(
             "plan_write",
-            {"en": "Writing the plan", "es": "Escribiendo el plan"},
-            "Write the plan the builder will build, once you know what the person wants. Short plain lines in the person's language: what the app is for, "
-            "what it shows, what it keeps, and its key choices; and `design`, your idea of how this app should feel and come alive. `assumed` lists only the big choices you made on your own that the person did not say "
-            "and that shape the app (empty when there were none). Medra decides whether the person sees the plan first; the answer says what happens next.",
+            titles["plan_write"],
+            tools_words["plan_write"],
             {
-                "name": {"type": "string", "maxLength": 40, "description": "The app's name, in the person's language."},
-                "subject": {"type": "string", "maxLength": 60, "description": "What the app is about in 2 to 5 words, in the person's language, such as \"Seguir episodios de Naruto\"."},
+                "name": {"type": "string", "maxLength": limits.plan_name_chars, "description": tools_words["plan_write.name"]},
+                "subject": {"type": "string", "maxLength": limits.plan_subject_chars, "description": tools_words["plan_write.subject"]},
                 "plan": {"type": "string", "minLength": 10, "maxLength": settings.app_plan_max_chars},
-                "assumed": {"type": "array", "maxItems": 6, "items": {"type": "string", "maxLength": 160}},
+                "assumed": {"type": "array", "maxItems": limits.plan_assumed_items, "items": {"type": "string", "maxLength": limits.plan_assumed_chars}},
                 "design": {
                     "type": "object",
-                    "description": "Your design idea for this one app, from its content and the person's answers, not from a fixed list. Plain description for the builder, "
-                    "never titles, slogans or lines for the screen.",
+                    "description": tools_words["plan_write.design"],
                     "properties": {
-                        "kind": {"type": "string", "enum": list(settings.app_kinds), "description": "What kind of app it is: " + "; ".join(f"{k}: {v}" for k, v in settings.app_kinds.items())},
-                        "feel": {"type": "string", "minLength": 3, "maxLength": 300, "description": "What it should feel like, and the look its subject asks for (a Naruto app can feel like Naruto, as long as it stays readable)."},
-                        "interaction": {"type": "string", "minLength": 3, "maxLength": 300, "description": "The one interaction that makes it this app: swipe through cards, hold a big ring, scrub a timeline, flip a card to answer."},
-                        "life": {"type": "string", "minLength": 3, "maxLength": 300, "description": "How it moves and changes as it is used: what enters, what answers a touch, the small moment when something is done, the states it goes through."},
-                        "structure": {"type": "string", "minLength": 3, "maxLength": 300, "description": "The structure its content asks for: a gallery of characters with their pictures, a shelf of covers, one card at a time, a timeline."},
+                        "kind": {"type": "string", "enum": list(settings.app_kinds), "description": tools_words["plan_write.design.kind"] + "; ".join(f"{k}: {v}" for k, v in settings.app_kinds.items())},
+                        **{
+                            line: {"type": "string", "minLength": 3, "maxLength": limits.plan_design_chars, "description": tools_words[f"plan_write.design.{line}"]}
+                            for line in ("feel", "interaction", "life", "structure")
+                        },
                     },
                     "required": ["kind", "feel", "interaction", "life", "structure"],
                     "additionalProperties": False,
                 },
-                "language": {"type": "string", "maxLength": 8, "description": "The person's language as a code, such as es."},
+                "language": {"type": "string", "maxLength": 8, "description": tools_words["plan_write.language"]},
             },
             Effect.READ,
             plan_write,
@@ -211,7 +211,7 @@ async def run_planner(
         raise
     except Exception:  # a planning that fails says so to the caller; the cause stays in the log
         log.exception("the app planner failed")
-        report = report or "The planner failed on the server."
+        report = report or say(settings.prompts.app_maker_texts, "planner_failed")
     finally:
         PLANNING.reset(current)
         SPEAKER.reset(speaker)
@@ -228,7 +228,7 @@ def planner_message(settings: Settings, book: AppBook, request: str, language: s
         target = words.app_planner_change.format(name=app.name, id=app.id, template=app.template, description=row.get("description") or row.get("template_name"), params=app.params)
     asking = words.app_planner_asking.get(planning.mode, "").format(questions=planning.limit)
     return words.app_planner_job.format(
-        kind="a change to an app" if app_id else "a new app",
+        kind=say(words.app_maker_texts, "plan_change" if app_id else "plan_new"),
         target=target,
         request=request,
         history=conversation_so_far(settings),

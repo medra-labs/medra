@@ -39,6 +39,7 @@ from medra.maker.pictures import Pictures
 from medra.maker.planner import design_text, load_planner, planner_message, run_planner
 from medra.maker.render import Renderer
 from medra.maker.tools import maker_tools
+from medra.maker.words import say
 from medra.maker.workspace import Workspace
 from medra.providers.base import ModelProvider
 from medra.providers.failures import cause_of
@@ -50,11 +51,6 @@ log = logging.getLogger("medra")
 
 ProviderOf = Callable[[Settings, str], ModelProvider]
 Doubt = Callable[[str], Awaitable[str]]
-
-# What the person reads while make_app or change_app runs: the call's status line, and the title its roles' work carries.
-MAKE_TITLES = {"en": "Making an app", "es": "Haciendo una app"}
-CHANGE_TITLES = {"en": "Changing an app", "es": "Cambiando una app"}
-
 
 async def role_started(child: Child | None, role: str, title: str) -> Child | None:
     """The first event of a role's run (planner or builder), before any of its steps: `work_start` with the role and the
@@ -99,22 +95,22 @@ def prune(settings: Settings) -> None:
 def doubt_tool(settings: Settings, doubt: Doubt | None) -> ToolEntry:
     """ask_planner: the builder's one way to a decision it should not take alone. It goes to the planner, never to the person."""
     sent = 0
+    words, limit = settings.prompts.app_maker_texts, settings.app_maker_limits.doubt_chars
 
     async def run(args: dict[str, Any]) -> str:
         nonlocal sent
         if doubt is None:
-            return "There is no planner for this job: decide by the guide and say what you chose in your report."
+            return say(words, "doubt_no_planner")
         if sent >= settings.app_builder_max_doubts:
-            return f"You have sent all the doubts you may ({settings.app_builder_max_doubts}). Decide by the plan and the guide, and say what you chose in your report."
+            return say(words, "doubt_spent", doubts=settings.app_builder_max_doubts)
         sent += 1
-        return await doubt(clean_text(args.get("doubt", ""), 1000))
+        return await doubt(clean_text(args.get("doubt", ""), limit))
 
     return define(
         "ask_planner",
-        {"en": "Asking the planner", "es": "Consultando al planificador"},
-        "Send a doubt about the approved plan back to the planner, when settling it would change the app (what it shows, what it keeps, how it is used). "
-        "The planner decides it, or asks the person when it is theirs to decide. Not for what the guide or the plan already answers.",
-        {"doubt": {"type": "string", "minLength": 5, "maxLength": 1000}},
+        settings.app_maker_titles["ask_planner"],
+        settings.prompts.app_maker_tools["ask_planner"],
+        {"doubt": {"type": "string", "minLength": 5, "maxLength": limit}},
         Effect.READ,
         run,
         ["doubt"],
@@ -159,11 +155,11 @@ async def run_job(
     else:
         app = book.instance(app_id)
         target = words.app_maker_change.format(name=app.name, id=app.id, template=app.template)
-    message = words.app_maker_job.format(kind="change an app" if app_id else "make an app", target=target, brief=brief, language=language)
+    message = words.app_maker_job.format(kind=say(words.app_maker_texts, "job_change" if app_id else "job_make"), target=target, brief=brief, language=language)
     if plan:
         message += "\n\n" + words.app_builder_plan.format(plan=plan)
     if design:
-        message += "\n\n" + words.app_builder_design.format(design=design_text(design))
+        message += "\n\n" + words.app_builder_design.format(design=design_text(design, words.app_maker_texts))
     if skill is not None:
         message += "\n\n" + words.app_maker_skill.format(
             skill=skill.read(), sectors=skill.read(settings.app_maker_sector_guide) or "", layouts=skill.read(settings.app_maker_layout_guide) or ""
@@ -207,7 +203,7 @@ async def run_job(
     if why:
         log.warning("an app maker job delivered nothing: %s%s (%d tool calls)", why, f", {cause}" if cause else "", len(calls))
     prune(settings)
-    return Job(ws.delivered, report or "The app maker wrote no report.", calls, list(ws.renders), folder, why, cause)
+    return Job(ws.delivered, report or say(words.app_maker_texts, "no_report"), calls, list(ws.renders), folder, why, cause)
 
 
 async def make_with_roles(
@@ -251,7 +247,7 @@ async def make_with_roles(
                 settled = await run_planner(settings, book, provider, planner, planning, message, language, again)
             finally:
                 planning.phase = "building"
-            return settled.report or "The planner did not answer: decide by the plan and the guide."
+            return settled.report or say(settings.prompts.app_maker_texts, "planner_silent")
 
     child = await role_started(scope.child() if scope else None, "builder", title)
     planning.phase = "building"
@@ -271,53 +267,48 @@ def delegate_tools(settings: Settings, book: AppBook, provider_of: ProviderOf, r
     """make_app and change_app: what an agent calls to have an app made or changed. Their permission is the agent's to
     set; the general agent has them allowed, because the person asked in words and the plan card is where they decide."""
 
+    texts, tools_words, titles, limits = settings.prompts.app_maker_texts, settings.prompts.app_maker_tools, settings.app_maker_titles, settings.app_maker_limits
+
     def language_of(args: dict[str, Any], fallback: str | None) -> str:
         return book.language(args.get("language") or fallback)
 
     def describe_make(args: dict[str, Any], language: str | None = None) -> Said:
-        return Said("make_app", {}, [clean_text(args.get("request", ""), 400)], language_of(args, language))
+        return Said("make_app", {}, [clean_text(args.get("request", ""), limits.request_shown_chars)], language_of(args, language))
 
     def target(args: dict[str, Any]):
         try:
-            return book.match(clean_text(args.get("app", ""), 80))
+            return book.match(clean_text(args.get("app", ""), limits.app_name_chars))
         except AppError as error:
             raise Invalid(f"{error}. Nothing was changed; call it again with one of those.") from error
 
     def describe_change(args: dict[str, Any], language: str | None = None) -> Said:
         app = target(args)
-        return Said("change_app", {"app": app.name}, [clean_text(args.get("request", ""), 400)], app.lang)
+        return Said("change_app", {"app": app.name}, [clean_text(args.get("request", ""), limits.request_shown_chars)], app.lang)
 
     async def hand_over(request: str, language: str, app_id: str | None) -> str:
-        title = in_language(CHANGE_TITLES if app_id else MAKE_TITLES, language) or ""
+        title = in_language(titles["change_app" if app_id else "make_app"], language) or ""
         planning, job, said = await make_with_roles(settings, book, provider_of, reader, known, request, language, app_id, title=title)
         if job is None:
-            why = "the person did not approve a plan" if planning.answered else "the planner did not finish a plan"
-            return (
-                f"Nothing was built{' and the app stays as it was' if app_id else ''}: {why}. The planner's last words: {said or '-'}\n"
-                "Tell the person plainly in a sentence, and do not say the app exists."
-            )
+            why = say(texts, "not_approved" if planning.answered else "not_planned")
+            return say(texts, "not_built", kept=say(texts, "kept") if app_id else "", why=why, said=said or "-")
         if job.app is None:
             words = settings.prompts
             why = words.app_maker_failed.get(job.why or "not_delivered", "").format(
                 steps=settings.app_maker_max_steps, seconds=f"{settings.app_maker_timeout_seconds:.0f}", cause=job.cause or "-"
             )
-            return words.app_maker_failed_tell.format(kept=" and the app stays as it was" if app_id else "", why=why, report=job.report)
-        verb = "Made" if app_id is None else "Changed"
-        approved = f"\nThe plan it built: {planning.plan}" if planning.plan else ""
-        return Told(
-            f"{verb} the app {job.app['name']} (id {job.app['id']}). The app maker's report: {job.report}{approved}\n"
-            "The person sees the app's card under your answer, which opens it: tell them in a sentence or two what it does, from the report, without pointing to the card.",
-            facts={"app": job.app},
-        )
+            return words.app_maker_failed_tell.format(kept=say(texts, "kept") if app_id else "", why=why, report=job.report)
+        verb = say(texts, "made_verb" if app_id is None else "changed_verb")
+        approved = say(texts, "plan_built", plan=planning.plan) if planning.plan else ""
+        return Told(say(texts, "made", verb=verb, name=job.app["name"], id=job.app["id"], report=job.report, approved=approved), facts={"app": job.app})
 
     async def make(args: dict[str, Any]) -> str:
-        return await hand_over(clean_text(args.get("request", ""), 4000), language_of(args, None), None)
+        return await hand_over(clean_text(args.get("request", ""), limits.request_chars), language_of(args, None), None)
 
     def owner(caller: Any, args: dict[str, Any]) -> Permission | None:
         """The one rule for a caller and an app (apps/reach.py): an app never rebuilds another; for an agent, its own
         grants decide, since the plan card is where the person sees what will be built."""
         try:
-            found = book.match(clean_text(args.get("app", ""), 80)).id
+            found = book.match(clean_text(args.get("app", ""), limits.app_name_chars)).id
         except AppError:
             return None
         return app_permission(caller, found, AppAction.REBUILD)
@@ -327,23 +318,15 @@ def delegate_tools(settings: Settings, book: AppBook, provider_of: ProviderOf, r
             app = target(args)
         except Invalid as error:
             return str(error)
-        return await hand_over(clean_text(args.get("request", ""), 4000), app.lang, app.id)
+        return await hand_over(clean_text(args.get("request", ""), limits.request_chars), app.lang, app.id)
 
-    request = {
-        "type": "string",
-        "maxLength": 4000,
-        "description": "What the person asked, in full and in their words, with every detail they gave: what it is for, their own figures, phrases, sources and look. "
-        "The planner and the builder see only this and what Medra already knows.",
-    }
+    request = {"type": "string", "maxLength": limits.request_chars, "description": tools_words["make_app.request"]}
     return [
         define(
             "make_app",
-            MAKE_TITLES,
-            "Make a new app or widget of anything the person asks for. Call it straight away with their request, and do not ask them anything first: "
-            "a planner works out what they want. It reads their notes, their apps and this conversation, asks them only what is theirs to decide "
-            "(never what it can find out, what has one sensible answer, or whether to continue) and shows them the plan when it asked or decided something big. "
-            "Then a builder makes it, checks it, looks at it and delivers it. It returns the finished app or why there is none.",
-            {"request": request, "language": {"type": "string", "maxLength": 8, "description": "The person's language as a code, such as es."}},
+            titles["make_app"],
+            tools_words["make_app"],
+            {"request": request, "language": {"type": "string", "maxLength": 8, "description": tools_words["make_app.language"]}},
             Effect.WRITE,
             make,
             ["request", "language"],
@@ -351,13 +334,9 @@ def delegate_tools(settings: Settings, book: AppBook, provider_of: ProviderOf, r
         ),
         define(
             "change_app",
-            CHANGE_TITLES,
-            "Build something new into one of the person's apps: a section, a chart, a way to use it, a look its settings cannot give. "
-            "A setting (a param such as the goal or the reminder, its name, icon, colour or widget) is not built: app_data set changes it in a second. "
-            "Call it straight away with their request. "
-            "The planner rarely asks about a small change; one that turns the app into something else is planned like a new app. "
-            "The builder works on a copy and saves it once it is checked. It returns the changed app or why it could not.",
-            {"app": {"type": "string", "maxLength": 80, "description": "The app's name or id."}, "request": request},
+            titles["change_app"],
+            tools_words["change_app"],
+            {"app": {"type": "string", "maxLength": limits.app_name_chars, "description": tools_words["change_app.app"]}, "request": request},
             Effect.WRITE,
             change,
             ["app", "request"],

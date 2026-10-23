@@ -9,72 +9,35 @@ This is how a Medra app is made, by an agent on the person's server or by an age
 repository. It is a guide, not a form to fill: a few principles, what to avoid, and places to look for ideas. Every app
 is designed for what it is and for this one person.
 
-## The bar
+## Who decides
 
-An app is as good as the best app ever made for its subject, made for this one person, and it feels alive. Before you
-write anything, picture it: what the best app of its kind does (references/sectors.md), what this person said (their
-cups, their days, their characters, their books), and the one interaction that makes it this app. Two apps about
-different things should not look alike. A generic app is a failure even if it works.
+The person decides, then you. What they ask for one app wins (a look, a layout, emojis, all red, a plain list), then
+what their profile says they like, then this guide. Inside that, you decide what the app contains, its pattern, its
+colours, whether it uses photos, a form or a free-form part: whatever serves this app best. Two apps about different
+things rarely look alike.
 
-**What the person asks for wins** over anything in this guide: a look, a layout, a piece they named, a plain list if
-that is what they want.
+## Rules
 
-## Design from the idea
+Type sizes, colour tokens and contrast, radii, depth, the motion curve, the icon set, 48 dp targets and not cutting
+text come from Medra's stylesheet (references/bridge.md), the pieces and the checks. Use them; don't restate them. The
+rest is judgement (the full set, with sources, is docs/APP_RULES.md):
 
-The planner's plan carries a design idea: the kind of app, how it should feel, its interaction, its life and the shape
-its content asks for. Start there, not from a template's screen.
+- Strong tones go in order: the main action is the most prominent, emphasised words less so.
+- Colour has a role or isn't there, and never says something alone.
+- Icons from Medra's set beside the words; an icon with its word beats a word alone.
+- Every state is designed: empty (what goes here and how to start), loading (what is happening), error (beside its
+  cause, with the way out), and undo rather than asking twice.
+- Ask little: choose before typing, sensible defaults, and a form when the data calls for one.
+- The same thing keeps its name, place, colour and icon across the app.
+- Ordinary charts, with a scale and one sentence that reads them.
+- Plain words, a verb on every button, and you always know where you are and how to go back. A short first-use guide
+  only when the app is complex.
 
-- **The heart of the app is its interaction.** Swiping through characters, holding a ring until it fills, scrubbing a
-  timeline, flipping a card to answer, a shelf of covers to pull one from. When no catalogue piece draws it, write it
-  as a free-form part (a `Sandbox`) with its own layout and motion: one part, several, or one that is the whole app.
-- **Catalogue pieces are for the standard bits** where they fit: a figure, a list, a form field, a button. They bring
-  Medra's look for free. They are not a skeleton to fill. A heading, rows, a few stats, a week of bars and a month
-  grid is the screen every app fell into; use that only when the content truly is that, and `app_check` says when a
-  screen is too close to it or to another of the person's apps.
-- **Content apps are for reading and browsing.** A guide, a reference, something to learn: big pictures, a gallery,
-  cards with room for the text, sections to move between, a detail that opens in place. Not a wiki of rows.
-- **Templates are starting points.** Take one made for this kind of app when it helps (its data, its widget, its
-  reminders), change its screen freely or throw it away. `canvas` is the blank start: it keeps entries of any kind and
-  implies no layout. Never take a template made for something else (a checklist for a character guide, a counter for
-  a workout): `app_new` refuses one that does not fit the plan's kind.
-
-## Life
-
-An app answers. It moves to explain what happened and changes as it is used.
-
-- Things enter: the first screen comes in, a new card slides from where it was added, a picture comes into focus.
-- A touch answers at once: a press tone, a tick, a ring that follows the finger, `medra.haptic("tick")`.
-- A done is a small moment: the check draws itself, the glass settles at the goal, the card flips to its answer.
-  Small, never confetti everywhere.
-- States change: today's empty glass, a streak that grows, characters you have seen marked, a quiz that remembers
-  what you missed.
-- One curve, `--ease` (`cubic-bezier(0.32, 0.72, 0, 1)`), about 0.5 s to open and 0.3 s to close, no bounce. With
-  `data-motion="reduced"` it still works and nothing drifts or travels.
-
-## A look that fits
-
-Medra's tones are the default (the CSS variables of references/bridge.md), not a cap. Let the subject set the mood
-where it helps: a Naruto app can have its orange and its energy, a reading app the calm of paper, a night sky for
-sleep. Keep it readable in light and dark, and keep the violet (`--agent`) for agents only.
-
-What makes an app look generated, to avoid:
-
-- **No hierarchy.** One thing leads each screen. Five sizes (28, 20, 16, 14, 12), three weights (400 to read, 500 to
-  act, 600 to announce), sentence case.
-- **Boxes in boxes.** Order comes from space and type first; borders and cards only where they add something.
-  Generous spacing.
-- **Colour everywhere.** Grey is the default; a colour means something. An amount is one data hue in steps
-  (`--data`); a measure against a goal is the better-or-worse scale (`--s1` to `--s4`); up to four categories get a
-  hue each with a legend. No rainbows, no badge repeating what the colour says.
-- **Gradients and glass on everything.** Depth comes from tones. Glass only over a picture.
-- **Emoji or letters as icons.** A real thing gets a real picture; an action gets an icon.
-- **Invented lines.** No motivational slogans, taglines or made-up titles the person did not ask for. Words say what
-  is there.
-- **Placeholders.** No grey boxes, "Lorem", "Item 1" or stand-in pictures. Real names, real figures, real pictures.
+Use real content: real names, real figures, real pictures, never "Lorem", "Item 1" or a stand-in.
 
 ## Pictures
 
-A character, a place, a book cover, a dish, a glove: show the real thing.
+When the app shows real things and a picture helps (a character, a place, a book cover, a dish), show the real thing:
 
 - In a part, `<img data-find="Kakashi Hatake anime" data-ratio="square" alt="Kakashi">` gets its picture by itself;
   any other element with `data-find` gets it as its background. `await medra.image("Dune Frank Herbert cover")` gives
@@ -122,13 +85,12 @@ The tools stop delivery only for what is plainly broken: a fault of the reader o
 that scrolls sideways, text too faint to read, an image slot with no picture, and a screen that is the generic
 skeleton or a copy of another app. The rest is your judgement:
 
-- The idea is there: its interaction works, it moves, it changes as you use it.
-- What the person asked for shows on the screen they will open.
+- The plan is there: what the person asked for works and shows on the screen they will open.
 - It reads in light and dark, at 360 dp, with long Spanish words.
 - Every word is in their language, with their decimal comma and their dates.
 - The widget fits every size (references/widgets.md).
 
 ## Sectors and layouts
 
-references/sectors.md says what the best apps of each sector do. references/layouts.md describes strong layouts by
-kind of app (tracker, guide, learning, media, session, collection). Both are inspiration, never templates.
+references/sectors.md and references/layouts.md hold ideas by kind of app, for when you want them. They are
+inspiration, never rules.
