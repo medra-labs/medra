@@ -22,10 +22,10 @@ def guide(title_en: str, title_es: str, intro_en: str, intro_es: str, steps: lis
 def google(service: str, apis: str, docs: str) -> ConnectorGuide:
     """The guide for one of Google's MCP servers: the same OAuth client steps, with that service's APIs to turn on."""
     return guide(
-        f"Google {service}: your own OAuth client",
-        f"Google {service}: tu propio cliente OAuth",
-        f"Google's MCP server for {service} only lets in an OAuth client that you make in Google Cloud. It takes about ten minutes, once.",
-        f"El servidor MCP de Google para {service} solo deja entrar a un cliente OAuth que creas tú en Google Cloud. Son unos diez minutos, una sola vez.",
+        f"Google {service}: set up the access once",
+        f"Google {service}: preparar el acceso una vez",
+        f"Google lets Medra reach your {service} only after you set up the access yourself in Google Cloud, Google's site for developers. It takes about ten minutes, once, and the steps below go one by one.",
+        f"Google solo deja que Medra llegue a tu {service} si antes preparas tú el acceso en Google Cloud, su web para desarrolladores. Son unos diez minutos, una sola vez, y los pasos de abajo van uno a uno.",
         [
             step(
                 "Google's MCP servers are in the Workspace Developer Preview: join it with your Google account first.",

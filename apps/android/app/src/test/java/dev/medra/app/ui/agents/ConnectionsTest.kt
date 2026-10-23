@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -270,7 +271,7 @@ class ConnectionsScreenUiTest {
     rule.waitUntil(3_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Google Calendar")).fetchSemanticsNodes().isNotEmpty() }
     rule.onNodeWithText("Connected · 2 tools").assertExists()
     rule.onNodeWithText("Not connecting").assertExists()
-    rule.onNodeWithText("Missing on the server: MEDRA_HA_TOKEN").assertExists()
+    rule.onNodeWithText("Your server is missing MEDRA_HA_TOKEN. Whoever runs it can add it.").assertExists()
 
     rule.onNodeWithText("Google Calendar").performClick()
     rule.onNodeWithText("Create event").performScrollTo().assertExists()
@@ -323,7 +324,7 @@ class ConnectionsScreenUiTest {
     rule.waitUntil(3_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Turn a connection on for Planner and it can use its tools. A tool that changes something still asks first.")).fetchSemanticsNodes().isNotEmpty() }
     rule.onNodeWithText("Can use it: Medra").assertExists()
     // A secret the server lacks is the one reason shown, not the server's own words beside it.
-    rule.onNodeWithText("Missing on the server: MEDRA_HA_TOKEN").assertExists()
+    rule.onNodeWithText("Your server is missing MEDRA_HA_TOKEN. Whoever runs it can add it.").assertExists()
     assertEquals(0, rule.onAllNodes(androidx.compose.ui.test.hasText("MEDRA_HA_TOKEN is not set on the server")).fetchSemanticsNodes().size)
     rule.onNodeWithTag("connector-switch-calendar").assertIsOff().performClick()
     rule.waitUntil(3_000) { server.changes.isNotEmpty() }
@@ -408,11 +409,11 @@ class ConnectionsScreenUiTest {
     rule.onNodeWithTag("add-catalog-search").performTextInput("weath")
     rule.waitUntil(3_000) { server.searched.contains("weath") }
     rule.waitUntil(3_000) { rule.onAllNodes(androidx.compose.ui.test.hasTestTag("add-catalog-item-google_calendar")).fetchSemanticsNodes().isEmpty() }
-    rule.onNodeWithText("MCP registry · Forecasts").assertExists()
+    rule.onNodeWithText("From the public registry · Forecasts").assertExists()
     rule.onNodeWithTag("add-catalog-search").performTextReplacement("calendar")
     rule.waitUntil(3_000) { rule.onAllNodes(androidx.compose.ui.test.hasTestTag("add-catalog-item-google_calendar")).fetchSemanticsNodes().isNotEmpty() }
     rule.onNodeWithTag("add-catalog-item-google_calendar").performClick()
-    rule.onNodeWithText("Needs your own OAuth client, made at the service.").performScrollTo().assertExists()
+    rule.onNodeWithText("The access has to be set up once on the service's site. The steps are below.").performScrollTo().assertExists()
     rule.onNodeWithTag("add-guide-google_calendar-copy-0").performScrollTo().assertTextEquals("https://medra.example.ts.net/connectors/oauth/callback")
     rule.onNodeWithTag("add-field-google_calendar-client_id").performScrollTo().performTextInput("123.apps.googleusercontent.com")
     rule.onNodeWithTag("add-field-google_calendar-client_secret").performScrollTo().performTextInput("GOCSPX-made-up")
@@ -433,8 +434,28 @@ class ConnectionsScreenUiTest {
   }
 
   @Test
-  fun `with no connectors the screen says where they are set up`() {
-    rule.setContent { MaterialTheme { ConnectionsScreen(agentId = null, onBack = {}, api = FakeConnectors()) } }
-    rule.waitUntil(3_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("No connections yet")).fetchSemanticsNodes().isNotEmpty() }
+  fun `with no connectors the screen offers the catalog and what each gives, never a config file`() {
+    val server = FakeConnectors()
+    server.entries =
+      listOf(
+        CatalogEntry("google_calendar", "Google Calendar", setup = "own_client", about = mapOf("en" to "Your agents can look at your events and free time.")),
+        CatalogEntry("github", "GitHub", setup = "sign_in", about = mapOf("en" to "Your agents can read your repositories.")),
+        CatalogEntry("io.github.acme/weather", "Weather", source = "registry"),
+      )
+    rule.setContent { MaterialTheme { ConnectionsScreen(agentId = null, onBack = {}, api = server) } }
+    rule.waitUntil(3_000) { rule.onAllNodes(androidx.compose.ui.test.hasTestTag("starter-github")).fetchSemanticsNodes().isNotEmpty() }
+    rule.onNodeWithText("No connections yet").assertExists()
+    rule.onNodeWithText("Your agents can look at your events and free time.").assertExists()
+    rule.onAllNodes(androidx.compose.ui.test.hasText("medra.toml", substring = true)).assertCountEquals(0)
+    rule.onAllNodes(androidx.compose.ui.test.hasTestTag("starter-io.github.acme/weather")).assertCountEquals(0)
+    // A tap opens the service, ready to add.
+    rule.onNodeWithTag("starter-github").performClick()
+    rule.waitUntil(3_000) { rule.onAllNodes(androidx.compose.ui.test.hasTestTag("add-detail-github")).fetchSemanticsNodes().isNotEmpty() }
+  }
+
+  @Test
+  fun `the empty screen offers only the server's own services not added yet`() {
+    val entries = listOf(CatalogEntry("a", "A"), CatalogEntry("b", "B", added = true), CatalogEntry("c", "C", source = "registry"))
+    assertEquals(listOf("a"), starterServices(entries).map { it.id })
   }
 }

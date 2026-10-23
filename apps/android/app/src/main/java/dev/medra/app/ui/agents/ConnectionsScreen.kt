@@ -195,6 +195,10 @@ fun ConnectionsScreen(
     if (connectors == null && !state.loading) EmptyState(stringResource(R.string.connections_unreachable), icon = "cloud-off")
     if (connectors != null && connectors.isEmpty() && !state.adding) {
       EmptyState(stringResource(R.string.connections_empty), icon = "plug", description = stringResource(R.string.connections_empty_hint))
+      // The services the server knows, each with what it gives the agents: a tap opens it, ready to add.
+      starterServices(state.catalog).forEach { entry ->
+        StarterRow(entry, language) { viewModel.setAdding(true); viewModel.pick(entry.id) }
+      }
     }
     AnimatedList(connectors.orEmpty(), key = { it.name }, spacing = 8.dp) { connector ->
       ConnectorCard(
@@ -414,6 +418,31 @@ private fun ChoiceChip(label: String, chosen: Boolean, modifier: Modifier = Modi
     contentAlignment = Alignment.Center,
   ) {
     Text(label, style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1)
+  }
+}
+
+/**
+ * What an empty screen offers: the services of the server's own catalog not added yet, in its order. The MCP registry's
+ * are left to the search, since they come without a guide.
+ */
+internal fun starterServices(catalog: List<CatalogEntry>): List<CatalogEntry> = catalog.filter { it.source != "registry" && !it.added }
+
+/** One service on the empty screen: its name, what it gives the agents and what setting it up takes. */
+@Composable
+private fun StarterRow(entry: CatalogEntry, language: String, onClick: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  Row(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(colors.surfaceVariant).pressTone(RoundedCornerShape(22.dp), role = Role.Button, onClick = onClick)
+      .padding(horizontal = 16.dp, vertical = 14.dp).testTag("starter-${entry.id}"),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Text(entry.title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+      entry.aboutIn(language).takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant) }
+      Meta(stringResource(setupLine(entry.setup)))
+    }
+    lucide("chevron-right")?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.outline) }
   }
 }
 
