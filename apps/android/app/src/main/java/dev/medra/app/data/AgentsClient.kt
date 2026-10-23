@@ -40,7 +40,74 @@ data class Agent(
   val muted: Boolean = false,
   /** Its level in each of the person's apps (services/src/medra/apps/reach.py). Null for an agent that is not the person's. */
   val access: AppAccess? = null,
-)
+  /** The skills it has, given one by one and for every other one. Null for an agent that is not the person's, or an older server. */
+  val skills: Given? = null,
+  /** The connections it may use, the same way. */
+  val connections: Given? = null,
+) {
+  /** What it can use of [kind], in the one shape every kind has. */
+  fun given(kind: UseKind): Given? =
+    when (kind) {
+      UseKind.Apps -> access?.let { a -> Given(a.levels.mapValues { it.value.wire }, a.others.wire) }
+      UseKind.Skills -> skills
+      UseKind.Connections -> connections
+    }
+
+  fun with(kind: UseKind, given: Given): Agent =
+    when (kind) {
+      UseKind.Apps -> copy(access = AppAccess(given.levels.mapNotNull { (k, v) -> AppLevel.of(v)?.let { k to it } }.toMap(), AppLevel.of(given.others) ?: AppLevel.None))
+      UseKind.Skills -> copy(skills = given)
+      UseKind.Connections -> copy(connections = given)
+    }
+}
+
+/**
+ * The kinds of thing an agent is given one by one, with a choice for every other one (services/src/medra/harness/manifest.py,
+ * `given`): the person's apps, with three levels, and skills and connections, which it has or not. Each kind says its levels
+ * in order, where the server takes a change ([path]) and how it is sent and answered, so one component and one client serve
+ * them all.
+ */
+enum class UseKind(val path: String, val levels: List<String>, private val keyField: String, private val reply: String) {
+  Apps("apps", listOf("none", "read", "change"), "app", "access"),
+  Skills("skills", listOf("off", "on"), "name", "skills"),
+  Connections("connections", listOf("off", "on"), "name", "connections");
+
+  /** A level as the server takes it: a word for an app, true or false for the rest. */
+  private fun wire(level: String?): JsonPrimitive? =
+    when {
+      level == null -> null
+      this == Apps -> JsonPrimitive(level)
+      else -> JsonPrimitive(level == "on")
+    }
+
+  /** The body that sets the level of [key], or takes it away with a null [level]; with a null [key], the level of every other one. */
+  fun body(key: String?, level: String?): String =
+    JsonObject(
+      if (key == null) mapOf("others" to (wire(level) ?: JsonNull))
+      else mapOf(keyField to JsonPrimitive(key), (if (this == Apps) "level" else "on") to (wire(level) ?: JsonNull)),
+    ).toString()
+
+  /** What the server read back after a change, from its answer. */
+  fun answer(text: String): Given? = runCatching { Given.of(Json.parseToJsonElement(text).jsonObject[reply]) }.getOrNull()
+
+  /** The level an exception added for this kind starts at: the next one after the level of every other one, so it differs. */
+  fun added(others: String): String = levels[(levels.indexOf(others) + 1).mod(levels.size)]
+}
+
+/** What an agent can use of one kind: the person's level for each one they set ([levels], by key), and [others] for the rest. */
+data class Given(val levels: Map<String, String> = emptyMap(), val others: String) {
+  fun level(key: String): String = levels[key] ?: others
+
+  companion object {
+    /** `{levels: {key: level}, others}` as the server sends every kind; null for anything else. */
+    fun of(element: kotlinx.serialization.json.JsonElement?): Given? {
+      val o = element as? JsonObject ?: return null
+      val others = (o["others"] as? JsonPrimitive)?.contentOrNull ?: return null
+      val levels = (o["levels"] as? JsonObject).orEmpty().mapNotNull { (k, v) -> (v as? JsonPrimitive)?.contentOrNull?.let { k to it } }.toMap()
+      return Given(levels, others)
+    }
+  }
+}
 
 /** What an agent may do in one app without asking: nothing (it does not see the app), read, or read and change. */
 enum class AppLevel(val wire: String) {
@@ -72,9 +139,19 @@ class AgentsClient(private val connection: Connection = Connection.shared()) {
   /** One agent, for the header of its conversation. Null when it is not the person's any more or the assistant cannot be reached. */
   suspend fun get(id: String): Agent? = call("GET", "/agents/$id?lang=${language()}")?.takeIf { it.first == 200 }?.let { runCatching { agent(it.second) }.getOrNull() }
 
-  /** Hires [template] with the server's default term, or for [days] when given, with its level in each app in [apps]. */
-  suspend fun hire(template: String, days: Int? = null, apps: Map<String, AppLevel> = emptyMap()): Outcome =
-    outcome(call("POST", "/agents/hire", hireBody(template, days, apps)))
+  /**
+   * Hires [template] with the server's default term, or for [days] when given, with its level in each app in [apps] and
+   * in every other app ([others]; the server's default for a hire when null).
+   */
+  suspend fun hire(template: String, days: Int? = null, apps: Map<String, AppLevel> = emptyMap(), others: AppLevel? = null): Outcome =
+    outcome(call("POST", "/agents/hire", hireBody(template, days, apps, others)))
+
+  /**
+   * Sets what the agent can use of [kind]: the level of [key] (null takes it away, so it follows the rest), or with a null
+   * [key] the level of every other one. What the server read back, or null when it was not done.
+   */
+  suspend fun setUse(id: String, kind: UseKind, key: String?, level: String?): Given? =
+    call("POST", "/agents/$id/${kind.path}", kind.body(key, level))?.takeIf { it.first == 200 }?.let { kind.answer(it.second) }
 
   /** Changes the term and the autonomy in place. [days] counts from today and null means no end; [changeTerm] false leaves the term alone. */
   suspend fun terms(id: String, autonomy: String? = null, days: Int? = null, changeTerm: Boolean = false): Outcome =
@@ -116,12 +193,13 @@ class AgentsClient(private val connection: Connection = Connection.shared()) {
 
     fun levelBody(app: String, level: AppLevel): String = JsonObject(mapOf("app" to JsonPrimitive(app), "level" to JsonPrimitive(level.wire))).toString()
 
-    fun hireBody(template: String, days: Int?, apps: Map<String, AppLevel>): String =
+    fun hireBody(template: String, days: Int?, apps: Map<String, AppLevel>, others: AppLevel? = null): String =
       JsonObject(
         buildMap {
           put("template", JsonPrimitive(template))
           days?.let { put("days", JsonPrimitive(it)) }
           if (apps.isNotEmpty()) put("apps", JsonObject(apps.mapValues { JsonPrimitive(it.value.wire) }))
+          others?.let { put("others", JsonPrimitive(it.wire)) }
         },
       ).toString()
 
@@ -156,6 +234,8 @@ class AgentsClient(private val connection: Connection = Connection.shared()) {
         offer = (o["offer"] as? JsonObject)?.let { offer(it) },
         muted = o["muted"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false,
         access = access(o["access"]),
+        skills = Given.of(o["skills"]),
+        connections = Given.of(o["connections"]),
       )
 
     private fun offer(o: JsonObject): Offer {

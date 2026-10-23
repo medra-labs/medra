@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -42,6 +43,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -63,7 +65,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /** An action in a menu: its words, an icon of the contract's set if it has one, and what choosing it does. */
-data class MenuItem(val label: String, val icon: String? = null, val enabled: Boolean = true, val onSelect: () -> Unit)
+data class MenuItem(val label: String, val icon: String? = null, val enabled: Boolean = true, val tag: String? = null, val onSelect: () -> Unit)
 
 /**
  * A button that becomes its menu (elastic-ui's PopoverMorph with `role="menu"`): the button's own box grows into the panel
@@ -79,6 +81,9 @@ fun PopoverMenu(
   modifier: Modifier = Modifier,
   align: PopoverAlign = PopoverAlign.End,
   width: Dp = 240.dp,
+  /** The trigger's own box: a round 48 dp button by default, or a pill that says what is chosen. */
+  triggerModifier: Modifier = Modifier.size(48.dp),
+  triggerShape: Shape = CircleShape,
   trigger: @Composable () -> Unit,
 ) {
   val motion = LocalMotion.current
@@ -118,12 +123,12 @@ fun PopoverMenu(
   Box(modifier) {
     Box(
       Modifier
-        .size(48.dp)
+        .then(triggerModifier)
         .onGloballyPositioned { anchor = it.boundsInWindow() }
         // The mark blurs out at once as the box opens, and comes back as it lands on it.
         .graphicsLayer { alpha = 1f - fadeOverShare(shape.value, look.labelOutMillis.toFloat() / look.popoverOpenMillis) }
-        .clip(CircleShape)
-        .pressTone(CircleShape, role = Role.Button) { open = !open; chosen = -1 }
+        .clip(triggerShape)
+        .pressTone(triggerShape, role = Role.Button) { open = !open; chosen = -1 }
         .semantics { contentDescription = label; stateDescription = if (open) "expanded" else "collapsed" },
       contentAlignment = Alignment.Center,
     ) { trigger() }
@@ -198,7 +203,7 @@ internal fun MenuRow(item: MenuItem, picked: Boolean, modifier: Modifier, onPick
         drawContent()
       }
       .pressTone(RoundedCornerShape(12.dp), enabled = item.enabled, role = Role.Button, onClick = onPick)
-      .padding(horizontal = 12.dp),
+      .padding(horizontal = 12.dp).then(item.tag?.let { Modifier.testTag(it) } ?: Modifier),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {

@@ -168,6 +168,8 @@ import dev.medra.app.ui.agents.WakeLogScreen
 import dev.medra.app.ui.memory.LocalOpenNote
 import dev.medra.app.ui.memory.MemoryNoteScreen
 import dev.medra.app.ui.memory.MemoryScreen
+import dev.medra.app.ui.skills.SkillPageScreen
+import dev.medra.app.ui.skills.SkillsScreen
 import dev.medra.app.data.RoutinesClient
 import dev.medra.app.ui.chat.ChatScreen
 import dev.medra.app.ui.pages.PageAsks
@@ -632,6 +634,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
               }
               entry<Agents> { AgentsScreen(onTalk = { backStack.add(Chat(agent = it)) }, onRoutines = { backStack.add(Routines(it)) }, onMemory = { backStack.add(Memory(it)) }, onConnections = { backStack.add(Connections(it)) }, modifier = Modifier.safeDrawingPadding()) }
               entry<Memory> { key -> MemoryScreen(key.agent, onBack = { backStack.pop() }, onOpen = { backStack.add(MemoryNotePage(it)) }, modifier = Modifier.safeDrawingPadding()) }
+              entry<Skills> { SkillsScreen(onBack = { backStack.pop() }, onOpen = { backStack.add(SkillPage(it)) }, onNew = { backStack.add(SkillPage()) }, modifier = Modifier.safeDrawingPadding()) }
+              entry<SkillPage> { key -> SkillPageScreen(key.name, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<MemoryNotePage> { key -> MemoryNoteScreen(key.name, key.line, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Connections> { key -> dev.medra.app.ui.agents.ConnectionsScreen(key.agent, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), addEntry = key.add) }
               entry<Routines> { key -> RoutinesScreen(key.agent, onBack = { backStack.pop() }, onLog = { backStack.add(WakeLog(key.agent)) }, modifier = Modifier.safeDrawingPadding()) }
@@ -664,6 +668,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                       SettingsPlace.Appearance -> { while (backStack.pop()) Unit; homeModel.openCustomize() }
                       SettingsPlace.Agents -> backStack.add(Agents)
                       SettingsPlace.Memory -> backStack.add(Memory())
+                      SettingsPlace.Skills -> backStack.add(Skills)
                       SettingsPlace.Server -> backStack.add(Connect())
                       SettingsPlace.Advanced -> backStack.add(AdvancedSettings())
                       SettingsPlace.WhatsNew -> backStack.add(WhatsNewPage(dev.medra.app.data.Updater.shared()?.installedNotes()))

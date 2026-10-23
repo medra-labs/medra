@@ -6,6 +6,11 @@ import dev.medra.app.data.Agent
 import dev.medra.app.data.AgentsClient
 import dev.medra.app.data.AppLevel
 import dev.medra.app.data.Outcome
+import dev.medra.app.data.Connector
+import dev.medra.app.data.ConnectorsClient
+import dev.medra.app.data.Skill
+import dev.medra.app.data.SkillsClient
+import dev.medra.app.data.UseKind
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -37,7 +42,19 @@ data class AgentsState(
   val apps: List<AppRow> = emptyList(),
   /** Agents let go here whose Undo still waits (ui/actions/Removals.kt): out of the list, back if it is undone. */
   val hidden: Set<String> = emptySet(),
+  /** The skills an agent can be given, archived ones left out. Empty until the backend answers. */
+  val skills: List<Skill> = emptyList(),
+  /** The person's connectors. Empty until the backend answers. */
+  val connectors: List<Connector> = emptyList(),
 ) {
+  /** Everything of each kind the person has, as an agent's card offers it. */
+  val uses: Map<UseKind, List<UseItem>>
+    get() = mapOf(
+      UseKind.Apps to appItems(apps.map { it.app }),
+      UseKind.Skills to skills.map { UseItem(it.name, SkillsClient.title(it.name), line = it.description) },
+      UseKind.Connections to connectors.map { UseItem(it.name, it.title, "plug") },
+    )
+
   val yours get() = agents.orEmpty().filter { it.hired && it.id !in hidden }
   val offers get() = offersOf(agents, dismissed)
 }
@@ -48,6 +65,8 @@ class AgentsViewModel(
   private val setMuted: suspend (String, Boolean) -> Boolean? = { id, muted -> NotificationsClient().mute(id, muted) },
   private val apps: MedraAppsClient = MedraAppsClient(),
   private val appsSettings: AppsSettings = AppsSettings(),
+  private val skillsClient: SkillsClient = SkillsClient(),
+  private val connectorsClient: ConnectorsClient = ConnectorsClient(),
   /** Fires when the server can be reached again: the lists are read again then, with no tap. */
   recovered: Flow<Unit> = Connection.shared().recovered,
 ) : ViewModel() {
@@ -75,6 +94,8 @@ class AgentsViewModel(
       _state.update { it.copy(agents = agents, loading = false, failed = false) }
     }
     loadApps()
+    viewModelScope.launch { skillsClient.list()?.let { all -> _state.update { it.copy(skills = all.filter { s -> !s.archived }) } } }
+    viewModelScope.launch { connectorsClient.list()?.let { all -> _state.update { it.copy(connectors = all) } } }
   }
 
   /** The apps and, for each, its page, which holds the figures its line is made of. They are read side by side. */
@@ -102,14 +123,19 @@ class AgentsViewModel(
   fun terms(id: String, autonomy: String? = null, days: Int? = null, changeTerm: Boolean = false): Deferred<Boolean> = change(id) { client.terms(id, autonomy, days, changeTerm) }
 
   /**
-   * Sets the agent's level in one app. The card takes the levels the server read back, so it shows what will be used;
-   * nothing changes on the card when it was not kept.
+   * Sets what the agent can use of [kind]: the level of [key] (null takes it away), or of every other one with a null [key].
+   * The card takes what the server read back, so it shows what will be used; nothing changes on the card when it was not
+   * kept, and it says so.
    */
-  fun setLevel(id: String, app: String, level: AppLevel): Deferred<Boolean> =
+  fun setUse(id: String, kind: UseKind, key: String?, level: String?): Deferred<Boolean> =
     viewModelScope.async {
-      val kept = client.setLevel(id, app, level)
-      if (kept != null) _state.update { s -> s.copy(agents = s.agents?.map { if (it.id == id) it.copy(access = kept) else it }) }
-      kept != null && kept.level(app) == level
+      val kept = client.setUse(id, kind, key, level)
+      if (kept != null) _state.update { s -> s.copy(agents = s.agents?.map { if (it.id == id) it.with(kind, kept) else it }) }
+      kept != null && when {
+        key == null -> kept.others == level
+        level == null -> key !in kept.levels
+        else -> kept.levels[key] == level
+      }
     }
 
   /** Opens the row in place, or closes it when it is the open one. Only one is open at a time. */
@@ -119,7 +145,7 @@ class AgentsViewModel(
    * The changes below say whether they worked, for a button that shows how it went. They run on the model's own scope, so
    * leaving the screen does not cut a change off half way.
    */
-  fun hire(template: String, apps: Map<String, AppLevel> = emptyMap()): Deferred<Boolean> = change(null) { client.hire(template, apps = apps) }
+  fun hire(template: String, apps: Map<String, AppLevel> = emptyMap(), others: AppLevel? = null): Deferred<Boolean> = change(null) { client.hire(template, apps = apps, others = others) }
 
   fun pause(id: String): Deferred<Boolean> = change(id) { client.pause(id) }
 
