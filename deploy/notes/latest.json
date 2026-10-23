@@ -1,10 +1,9 @@
 {
-  "title": "La pantalla ya no se borra",
+  "title": "Habilidades y accesos más claros",
   "items": [
-    {"icon": "layers", "text": "Si escribes mientras Medra responde, o si retoca la pantalla, lo que ves se queda y se cambia por partes."},
-    {"icon": "wrench", "text": "Los fallos sencillos de una pantalla se corrigen solos, sin volver a escribirla."},
-    {"icon": "palette", "text": "«Estilo base» se pliega como las demás preferencias."},
-    {"icon": "hammer", "text": "Las apps nuevas: más tranquilas, en claro y oscuro, con sus cifras comprobadas y con su semana o historial."}
+    {"icon": "book-open", "text": "Ajustes → Habilidades: lee, edita, crea y borra lo que saben hacer tus agentes."},
+    {"icon": "user-cog", "text": "En cada agente eliges sus habilidades, sus apps y sus conexiones del mismo modo."},
+    {"icon": "list-filter", "text": "«Todas las demás» con un nivel, debajo solo las excepciones, y «Añadir» con buscador."}
   ],
-  "images": ["fixing.jpg", "fixed.jpg"]
+  "images": ["skills.jpg", "access.jpg"]
 }
