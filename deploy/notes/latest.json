@@ -1,29 +1,11 @@
 {
-  "title": "Arreglos de la auditoría, primera tanda",
+  "title": "Apps más rápidas y conexiones más claras",
   "items": [
-    {
-      "icon": "bug",
-      "text": "Ya no se cierra Medra al dibujar gráficas mientras llegan, y «Nueva conversación» abre una nueva de verdad."
-    },
-    {
-      "icon": "history",
-      "text": "Tus conversaciones salen aunque empezaran en otro móvil, y un permiso pendiente sobrevive a que el servidor se reinicie."
-    },
-    {
-      "icon": "languages",
-      "text": "Avanzado, los avisos y los errores, en español."
-    },
-    {
-      "icon": "arrow-left",
-      "text": "Atrás dentro de una app cierra el formulario sin salir, y lo escrito se guarda."
-    },
-    {
-      "icon": "download",
-      "text": "La versión nueva se avisa con una pastilla pequeña que puedes cerrar, sin mover el inicio."
-    }
+    {"icon": "hammer", "text": "Mientras se hace una app ves qué paso va y cuántos lleva, y tarda menos: comprueba y dibuja a la vez."},
+    {"icon": "plug", "text": "Conexiones vacía te enseña los servicios que ya tiene el servidor, y cada error dice qué falta."},
+    {"icon": "cloud-rain", "text": "Tiempo ya no se contradice con la lluvia, y Agua escribe «250 ml» o «1,33 L» según toque."},
+    {"icon": "list-checks", "text": "El plan no corta frases por la mitad, y las preguntas no se saltan sin contestar."},
+    {"icon": "moon", "text": "Las apps siguen el modo oscuro de Medra."}
   ],
-  "images": [
-    "home-pill.jpg",
-    "advanced-es.jpg"
-  ]
+  "images": ["build2.jpg", "tiempo.jpg", "conn.jpg"]
 }
