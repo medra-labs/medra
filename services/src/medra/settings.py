@@ -1526,8 +1526,31 @@ class PhoneActions(Strict):
     """What an agent can do on the phone through Android intents (medra/tools/phone.py, docs/DECISIONS.md "An agent acts
     on the phone through intents first"): each action is a tool, the phone performs it and says what really showed."""
 
+    @model_validator(mode="before")
+    @classmethod
+    def _older(cls, data: Any) -> Any:
+        """Settings written when a call waited up to ten minutes for the phone (`wait_seconds`): an action now waits in a
+        queue instead (`queue_minutes`), so the old wait is dropped."""
+        if isinstance(data, dict):
+            data = {k: v for k, v in data.items() if k != "wait_seconds"}
+        return data
+
     enabled: bool = Field(default=True, description="Whether agents can act on the phone: open an app, set an alarm, start a call, and the rest.")
-    wait_seconds: float = Field(default=600.0, gt=0, description="How long a call waits for the phone to do it and say how it went. The phone acts once the conversation is on screen, so it may wait for the person to come back.")
+    answer_seconds: float = Field(default=30.0, gt=0, description="How long a call waits for the phone to do it and say how it went before the agent is told it waits in the queue. With the conversation on screen the phone answers in a second or two.")
+    queue_minutes: int = Field(default=120, ge=1, description="How long an action the phone could not do at once stays in the queue, to be done as soon as the person opens Medra. After that it is dropped, so an alarm asked at night is not set the next afternoon. An action with a time of its own (an alarm that does not repeat, an event) is also dropped once that time has come.")
+    dir: Path = Field(default=ROOT / "data" / "phone", description="Where the actions that wait for the phone are kept, so a restart does not lose them.")
+    own_apps: bool = Field(default=True, description="Whether opening an app by name also finds the person's own apps in Medra (Agua), which open inside Medra. One of theirs wins over an installed app with the same name.")
+    first_choice: dict[str, dict[str, str]] = Field(
+        default_factory=lambda: {"en": {"always": "Always", "never": "Never"}, "es": {"always": "Siempre", "never": "Nunca"}},
+        description="The answers that keep a choice, by language, on the first question for a phone action: the phone shows them with its own \"Only this time\".",
+    )
+    away: dict[str, dict[str, str]] = Field(
+        default_factory=lambda: {
+            "en": {"ask": "Medra is asking you", "queued": "Waiting for you to open Medra", "queued_line": "{action}. It happens when you open Medra, until {until}."},
+            "es": {"ask": "Medra te pregunta", "queued": "Esperando a que abras Medra", "queued_line": "{action}. Se hace cuando abras Medra, hasta las {until}."},
+        },
+        description="The notification while the person is away, by language: when a phone action asks (Preguntar) and when one waits in the queue (Siempre). {action} and {until} are filled in.",
+    )
     text_chars: int = Field(default=2000, ge=10, description="The longest text an action carries: what is shared, the body of an email or a message, an event's notes.")
     name_chars: int = Field(default=120, ge=10, description="The longest name an action carries: an app, a place, an event's title, an alarm's label.")
     detail_chars: int = Field(default=200, ge=10, description="How much of a long text the question card shows under the action.")
@@ -1574,8 +1597,10 @@ class PhoneActions(Strict):
             "failed": "The phone could not do it ({action}): {error}. Say so; do not say it is done.",
             "nobody": "No phone is following this conversation, so nothing happened on the phone.",
             "unanswered": "The phone did not say within {seconds} seconds whether it worked. Do not say it is done.",
+            "queued": "The phone is not on screen now, so the action waits ({action}). It is done as soon as the person opens Medra, until {until}, and dropped after that. Say it waits; do not say it is done.",
+            "own_app": "Opened the person's app {app} inside Medra.",
         },
-        description="What the agent is told after the phone acted, by result. {action}, {app}, {name}, {candidates}, {error} and {seconds} are filled in.",
+        description="What the agent is told after the phone acted, by result. {action}, {app}, {name}, {candidates}, {error}, {seconds} and {until} are filled in.",
     )
 
 

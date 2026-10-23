@@ -30,10 +30,12 @@ from medra.check import library_check, library_reader
 from medra.connectors import SUGGEST, Connectors
 from medra.connectors_api import add_connector_routes
 from medra.harness.agents import AgentBook, AgentError, load_templates
-from medra.harness.approvals import ALWAYS, Approvals
+from medra.harness.approvals import ALWAYS, NEVER, Approvals
+from medra.tools.phone_queue import ASKS, PhoneQueue, tell_away
 from medra.harness.delegation import TOOL as DELEGATE, delegation_tools, with_team
 from medra.harness.steering import clean_line
-from medra.harness.manifest import NETWORK, AgentState, Permission, decide, decide_call, effect_of, network_tool
+from medra.harness.manifest import NETWORK, AgentState, Permission, decide, decide_call, effect_of, network_tool, tool_meta
+from medra.harness.manifest import Runs as ToolRuns
 from medra.harness.loop import Check, run_turn
 from medra.harness.resume import snapshot, usable
 from medra.harness.runs import CURRENT, RunError, Runs
@@ -83,6 +85,8 @@ class ApproveRequest(BaseModel):
     allow: bool = True
     # A yes kept for what the call reaches ("Siempre en Agua"), when the question offered it.
     always: bool = False
+    # A no kept for the call's tool ("Nunca" on a phone action's first question), when the question offered it.
+    never: bool = False
     # The answer to a question with answers of its own (an ask_person card, a plan): see harness/asking.py.
     answer: dict[str, Any] | None = None
 
@@ -144,6 +148,13 @@ class AgentAppRequest(BaseModel):
     app: str | None = None
     level: Literal["none", "read", "change"] | None = None
     others: Literal["none", "read", "change"] | None = None
+
+
+class AgentToolRequest(BaseModel):
+    # One tool the agent has, and the person's Siempre (allow), Preguntar (ask) or Nunca (deny) for it; null gives it back
+    # to the agent's own grants and autonomy.
+    tool: str
+    permission: Literal["allow", "ask", "deny"] | None = None
 
 
 class AgentGiveRequest(BaseModel):
@@ -402,6 +413,53 @@ def create_app(
     waker = Waker(settings, routines, runs, begin, active)
     # What each agent's runs wait on or ended in, for its state on the list (harness/agents.py).
     runs.listeners.append(book.heard)
+
+    # Phone actions that wait for the phone (tools/phone_queue.py), and the notification while the person is away.
+    phone_queue = PhoneQueue(settings, waker.now)
+
+    async def phone_close(row: dict[str, Any], answer: dict[str, Any] | None, expired: bool) -> None:
+        """Closes a queued action's question in its conversation's log: what the phone said, or that its time passed."""
+        conversation, question = row.get("conversation"), row.get("id")
+        if not conversation or not question or not conversation_exists(str(conversation)):
+            return
+        body = {"id": question, "kind": "phone", "allow": answer is not None, "answer": answer, "late": True, **({"expired": "expired"} if expired else {})}
+        await runs.append(str(conversation), "answered", json.dumps(body, ensure_ascii=False), row.get("run"))
+
+    async def phone_sweep() -> None:
+        for row in phone_queue.sweep():
+            await phone_close(row, None, True)
+
+    async def phone_late(question_id: str, answer: dict[str, Any] | None) -> bool:
+        """The phone's report on an action it did from the queue. False when no action waits under that id."""
+        row = phone_queue.take(question_id)
+        if row is None:
+            return False
+        expired = bool(row.get("expired"))
+        await phone_close(row, None if expired else answer, expired)
+        return not expired
+
+    def phone_asked(conversation: str, event: dict) -> None:
+        """A phone action's question (Preguntar) still unanswered after `phone_actions.answer_seconds` means the person is
+        not looking: they get a notification that opens the conversation, where the question waits."""
+        if event.get("type") != "ask":
+            return
+        try:
+            data = json.loads(event.get("text") or "{}")
+        except ValueError:
+            return
+        if not isinstance(data, dict) or data.get("runs") != "phone" or not data.get("id"):
+            return
+
+        def later() -> None:
+            if approvals.waits(str(data["id"])):
+                tell_away(settings, notices, pusher, ASKS, conversation, event.get("run"), book.whose(conversation), str(data.get("title") or ""), None, settings.language)
+
+        try:
+            asyncio.get_running_loop().call_later(settings.phone_actions.answer_seconds, later)
+        except RuntimeError:
+            return
+
+    runs.listeners.append(phone_asked)
     signals.listener = waker.emit
 
     # What agents did while the person was away, for the home's block (wake/away.py).
@@ -873,6 +931,40 @@ def create_app(
                 raise HTTPException(500, "the choice was kept but the agent does not show it")
         return {"id": agent_id, "connections": connectors.of_agent(agent_id)}
 
+    def tool_rows(agent_id: str) -> list[dict[str, object]]:
+        """Each tool of the agent's that runs on the phone, with the permission a call of it gets now and whether that is
+        the person's own choice (`chosen`) or comes from the agent's grants and autonomy."""
+        agent = book.get(agent_id)
+        if agent is None:
+            raise HTTPException(404, "that agent is not yours")
+        chosen = book.access.tool_choices(agent_id)
+        rows: list[dict[str, object]] = []
+        for name in agent.tools:
+            entry = tools.get(name)
+            meta = tool_meta(entry.tool) if entry else None
+            if entry is None or meta is None or meta.runs is not ToolRuns.PHONE:
+                continue
+            rows.append({"tool": name, "title": entry.title_in(None), "titles": entry.titles or {}, "permission": decide_call(agent, entry.tool).value, "chosen": name in chosen})
+        return rows
+
+    @app.get("/agents/{agent_id}/tools", dependencies=[Depends(authorize)])
+    async def agent_tools(agent_id: str) -> dict[str, object]:
+        """The agent's phone actions, each with Siempre, Preguntar or Nunca as a call of it gets it now."""
+        return {"id": agent_id, "tools": tool_rows(agent_id)}
+
+    @app.post("/agents/{agent_id}/tools", dependencies=[Depends(authorize)])
+    async def agent_tool(agent_id: str, request: AgentToolRequest) -> dict[str, object]:
+        """The person's Siempre, Preguntar or Nunca for one tool of the agent, or null to give it back. Answers with the
+        tools as read back, and fails unless the tool now gets what was chosen."""
+        try:
+            agent = book.set_tool(agent_id, request.tool, request.permission)
+        except AgentError as error:
+            raise refuse(error) from error
+        entry = tools.get(request.tool)
+        if request.permission is not None and entry is not None and decide_call(agent, entry.tool).value != request.permission:
+            raise HTTPException(500, "the choice was saved but the agent does not show it")
+        return {"id": agent_id, "tools": tool_rows(agent_id)}
+
     @app.post("/agents/{agent_id}/{action}", dependencies=[Depends(authorize)])
     async def change_agent(agent_id: str, action: str) -> dict[str, bool]:
         """Pause, resume or let go of an agent the person hired."""
@@ -1110,14 +1202,25 @@ def create_app(
     @app.post("/approve", dependencies=[Depends(authorize)])
     async def approve(request: ApproveRequest) -> dict[str, bool]:
         """The person's answer to a question a turn is waiting on: a yes or no, or the answer to a question card or a plan."""
-        said: bool | str | dict[str, Any] = request.answer if request.answer is not None else ALWAYS if request.allow and request.always else request.allow
-        return {"accepted": approvals.answer(request.id, said)}
+        said: bool | str | dict[str, Any] = request.answer if request.answer is not None else ALWAYS if request.allow and request.always else NEVER if not request.allow and request.never else request.allow
+        if approvals.answer(request.id, said):
+            return {"accepted": True}
+        # A phone action the call stopped waiting for: the phone did it later, from the queue (tools/phone_queue.py).
+        return {"accepted": await phone_late(request.id, request.answer)}
 
     @app.get("/approve/{question_id}", dependencies=[Depends(authorize)])
     async def still_waiting(question_id: str) -> dict[str, bool]:
         """Whether a turn still waits on [question_id]. The phone asks before it performs a phone action (tools/phone.py),
         so an action read again from the log, already answered or given up, is never done a second time."""
-        return {"waiting": approvals.waits(question_id)}
+        return {"waiting": approvals.waits(question_id) or phone_queue.get(question_id) is not None}
+
+    @app.get("/phone/actions", dependencies=[Depends(authorize)])
+    async def phone_actions() -> dict[str, object]:
+        """The phone actions that wait for the phone, oldest first, each with its question id, conversation, kind, fields,
+        line and `until`. The phone does each as soon as it can and reports on POST /approve. Those past their time are
+        closed in their logs as expired first."""
+        await phone_sweep()
+        return {"actions": phone_queue.pending()}
 
     @app.post("/chat", dependencies=[Depends(authorize)])
     async def chat(request: ChatRequest) -> StreamingResponse:

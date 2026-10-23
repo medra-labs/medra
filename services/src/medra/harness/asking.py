@@ -15,15 +15,17 @@ import contextvars
 import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
-from medra.harness.approvals import unanswered
+from medra.harness.approvals import EXPIRED, unanswered
 from medra.harness.runs import CURRENT, Child
 
 # The sub-agent's run the current work speaks through, while a job runs on behalf of a run (maker/agent.py).
 SPEAKER: contextvars.ContextVar[Child | None] = contextvars.ContextVar("medra_speaker", default=None)
 
 NOBODY = object()
+# A held question nobody answered in time: it waits on, to be answered later (see Holding).
+QUEUED = object()
 
 Emit = Callable[[str, str], Awaitable[Any]]
 
@@ -75,16 +77,42 @@ def can_ask() -> bool:
     return _where() is not None
 
 
-async def ask(kind: str, body: dict[str, Any], seconds: float) -> Any:
+class Holding(Protocol):
+    """Where a question that may be answered after its call stopped waiting is kept (a phone action's queue,
+    tools/phone_queue.py): [hold] before it is put in the log, [release] once it was answered in time."""
+
+    def hold(self, question_id: str, conversation: str, run: str) -> None: ...
+
+    def release(self, question_id: str) -> None: ...
+
+
+def where_run() -> tuple[str, str] | None:
+    """The conversation and run the current work speaks in (a sub-agent's own run inside a job), or None outside a run."""
+    scope = CURRENT.get()
+    if scope is None:
+        return None
+    child = SPEAKER.get()
+    return (scope.conversation, child.id if child is not None else scope.run)
+
+
+async def ask(kind: str, body: dict[str, Any], seconds: float, holding: Holding | None = None) -> Any:
     """Puts a question of [kind] in the run's log and waits for the person's answer. The answer (an object), None when
-    none came in time, or NOBODY when there is no run to ask in."""
+    none came in time, or NOBODY when there is no run to ask in. With [holding], a question with no answer in time is not
+    closed: it stays held to be answered later, and QUEUED is returned."""
     where = _where()
     if where is None:
         return NOBODY
     emit, approvals = where
     question_id = approvals.new_id()
+    place = where_run()
+    if holding is not None and place is not None:
+        holding.hold(question_id, *place)
     await emit("ask", json.dumps({"id": question_id, "kind": kind, **body}, ensure_ascii=False))
     answer = await approvals.wait_answer(question_id, seconds)
+    if holding is not None and place is not None:
+        if answer == EXPIRED:
+            return QUEUED  # still held: the phone may do it later, and its report closes the question then
+        holding.release(question_id)
     # No answer in time is kept apart from an answer, so the log (and the home's block) says it waited, not that they said no.
     missed = unanswered(answer)
     answer = answer if isinstance(answer, dict) else None

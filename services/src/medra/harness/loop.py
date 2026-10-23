@@ -12,9 +12,9 @@ from typing import Literal
 import jsonschema
 
 from medra.check import FENCE as SCREEN
-from medra.harness.approvals import ALWAYS, RESTART, Approval, Approvals, unanswered
+from medra.harness.approvals import ALWAYS, NEVER, RESTART, Approval, Approvals, unanswered
 from medra.harness.cards import card_of
-from medra.harness.manifest import AgentManifest, Permission
+from medra.harness.manifest import AgentManifest, Permission, Runs, tool_meta
 from medra.harness.resume import calls_of
 from medra.harness.skills import listing, skills_of
 from medra.harness.steering import steer_reader
@@ -115,6 +115,28 @@ def offer_always(entry: ToolEntry, agent: AgentManifest, arguments: str, languag
     except Exception:
         log.exception("offering to keep a yes for %s failed", entry.tool.name)
         return None
+
+
+def offer_never(entry: ToolEntry, agent: AgentManifest, arguments: str, language: str | None) -> str | None:
+    """The words of the answer that keeps a no for the call's tool ("Nunca"), or None when it has none."""
+    if entry.always is None or entry.always.offer_never is None:
+        return None
+    try:
+        values = json.loads(arguments)
+        return entry.always.offer_never(agent, values, language) if isinstance(values, dict) else None
+    except Exception:
+        log.exception("offering to keep a no for %s failed", entry.tool.name)
+        return None
+
+
+def keep_never(entry: ToolEntry, agent: AgentManifest, arguments: str) -> AgentManifest:
+    """Keeps the no for the call's tool and gives back the agent as it is now. A failure keeps this one no only."""
+    assert entry.always is not None and entry.always.keep_never is not None
+    try:
+        return entry.always.keep_never(agent, json.loads(arguments))
+    except Exception:
+        log.exception("keeping a no for %s failed", entry.tool.name)
+        return agent
 
 
 def keep_always(entry: ToolEntry, agent: AgentManifest, arguments: str) -> AgentManifest:
@@ -339,6 +361,10 @@ async def run_turn(
                         messages.append({"role": "tool", "tool_call_id": call.id, "content": str(error)})
                         continue
                     always = offer_always(entry, agent, call.arguments, language)
+                    never = offer_never(entry, agent, call.arguments, language)
+                    # A phone action's question says so, for the server to tell the person with a notification while away.
+                    meta = tool_meta(entry.tool)
+                    phone = meta is not None and meta.runs is Runs.PHONE
                     label = title  # the status line says it in the question's words, so the phone shimmers the question's line
                     if waits_again and at == 0:
                         # Gone on with after a restart: the question is in the log already and waits again under its id.
@@ -346,7 +372,7 @@ async def run_turn(
                         waits_again = None
                     else:
                         request = Approval(approvals.new_id(), call.name, title, detail)
-                        yield Event("ask", json.dumps({"id": request.id, "title": request.title, "detail": request.detail, **({"always": always} if always else {})}, ensure_ascii=False))
+                        yield Event("ask", json.dumps({"id": request.id, "title": request.title, "detail": request.detail, **({"always": always} if always else {}), **({"never": never} if never else {}), **({"runs": "phone", "tool": call.name} if phone else {})}, ensure_ascii=False))
                     if checkpoint:
                         # Where the turn waits, kept on disk: a restart goes on from here (harness/resume.py).
                         checkpoint(question=request.id, always=always, messages=messages, calls=calls[at:], tool_rounds=tool_rounds, offers=offers)
@@ -358,10 +384,14 @@ async def run_turn(
                     if kept:
                         # "Always in Agua": the yes is kept for that app, and the rest of the turn knows it.
                         agent = keep_always(entry, agent, call.arguments)
+                    refused_for_good = bool(never) and answer == NEVER
+                    if refused_for_good:
+                        # "Nunca": the no is kept for that tool, and the rest of the turn knows it.
+                        agent = keep_never(entry, agent, call.arguments)
                     # The answer is part of the turn, so a client that reads the turn later knows the question was answered.
                     # No answer in time is not a no: it is kept as `expired`, and the model is told nobody was there to answer.
                     missed = unanswered(answer)
-                    yield Event("answered", json.dumps({"id": request.id, "allow": allowed, **({"always": True} if kept else {}), **({"expired": missed} if missed else {})}))
+                    yield Event("answered", json.dumps({"id": request.id, "allow": allowed, **({"always": True} if kept else {}), **({"never": True} if refused_for_good else {}), **({"expired": missed} if missed else {})}))
                     if missed:
                         messages.append({"role": "tool", "tool_call_id": call.id, "content": settings.prompts.tool_unanswered.format(name=call.name)})
                         continue

@@ -11,6 +11,8 @@ from typing import Any
 
 # The answer to a permission that keeps the yes for what the call reaches ("Siempre en Agua"): see ToolEntry.always.
 ALWAYS = "always"
+# The answer that keeps a no for the call's tool ("Nunca"), when the question offered it: see Always.keep_never.
+NEVER = "never"
 # Why a question got no answer, which is not the person's no: nobody answered in time, too many questions waited already,
 # or the server restarted while it waited (Runs.recover). Each is kept in the `answered` event as `expired`.
 EXPIRED = "expired"

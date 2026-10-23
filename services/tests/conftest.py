@@ -1,6 +1,6 @@
 import pytest
 
-from medra.settings import Adapting, Learning, Morning, Offers, Settings
+from medra.settings import Adapting, Learning, Morning, Offers, PhoneActions, Settings
 
 
 @pytest.fixture(autouse=True)
@@ -34,6 +34,9 @@ def agents_in_a_temporary_folder(tmp_path, monkeypatch):
     # What the phone sends and what is learned from it, and the offers said no to, never land in the real data folder.
     monkeypatch.setattr(Learning.model_fields["dir"], "default", tmp_path / "learning")
     monkeypatch.setattr(Offers.model_fields["dir"], "default", tmp_path / "offers")
+    # The phone actions that wait for the phone never land in the real data folder.
+    monkeypatch.setattr(PhoneActions.model_fields["dir"], "default", tmp_path / "phone")
+    PhoneActions.model_rebuild(force=True)
     Learning.model_rebuild(force=True)
     Offers.model_rebuild(force=True)
     Adapting.model_rebuild(force=True)

@@ -79,6 +79,12 @@ class Always:
 
     offer: Callable[[Any, dict[str, Any], str | None], str | None]
     keep: Callable[[Any, dict[str, Any]], Any]
+    # For a call whose "no" can be kept too (a phone action's first question: Siempre, Solo esta vez, Nunca): the words of
+    # the answer that keeps it, and what keeping it does. None when only a yes can be kept.
+    offer_never: Callable[[Any, dict[str, Any], str | None], str | None] | None = None
+    keep_never: Callable[[Any, dict[str, Any]], Any] | None = None
+
+
 # A text in several languages, by code. English is always there and is the fallback.
 Words = dict[str, str]
 # The grant a call needs beyond the tool's own, from its arguments: "network:api.open-meteo.com" for one host, "app:agua" for one app.

@@ -60,7 +60,7 @@ def test_every_action_goes_to_the_phone_and_says_what_really_showed(tools, kind,
     sent = []
 
     def answering(answer):
-        async def ask(kind_, body, seconds):
+        async def ask(kind_, body, seconds, holding=None):
             sent.append((kind_, body))
             return answer
 
@@ -87,7 +87,7 @@ def test_every_action_goes_to_the_phone_and_says_what_really_showed(tools, kind,
 
 
 def test_an_action_the_person_finishes_tells_the_model_it_is_not_sent_yet(tools, monkeypatch):
-    async def ask(kind, body, seconds):
+    async def ask(kind, body, seconds, holding=None):
         return {"done": True, "app": "Gmail"}
 
     monkeypatch.setattr(phone, "ask", ask)
@@ -96,7 +96,7 @@ def test_an_action_the_person_finishes_tells_the_model_it_is_not_sent_yet(tools,
 
 
 def test_an_app_name_the_phone_does_not_find_says_the_closest_ones(tools, monkeypatch):
-    async def ask(kind, body, seconds):
+    async def ask(kind, body, seconds, holding=None):
         return {"done": False, "why": "several", "name": "Google", "candidates": ["Google", "Google Maps"]}
 
     monkeypatch.setattr(phone, "ask", ask)

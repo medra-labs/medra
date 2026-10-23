@@ -2351,10 +2351,6 @@
   "title": "Permitir actuar en el teléfono",
   "description": "Si los agentes pueden hacer cosas en el teléfono: abrir una app, poner una alarma, preparar una llamada y lo demás."
  },
- "phone_actions.wait_seconds": {
-  "title": "Espera al teléfono",
-  "description": "Cuánto espera una llamada a que el teléfono la haga y diga cómo fue. El teléfono actúa cuando la conversación está en pantalla, así que puede esperar a que la persona vuelva."
- },
  "phone_actions.text_chars": {
   "title": "Longitud del texto",
   "description": "El texto más largo que lleva una acción: lo que se comparte, el cuerpo de un correo o de un mensaje, las notas de un evento."
@@ -2381,7 +2377,31 @@
  },
  "phone_actions.told": {
   "title": "Lo que se le dice al agente",
-  "description": "Lo que se le dice al agente después de que el teléfono actúe, según el resultado. Se rellenan {action}, {app}, {name}, {candidates}, {error} y {seconds}."
+  "description": "Lo que se le dice al agente después de que el teléfono actúe, según el resultado. Se rellenan {action}, {app}, {name}, {candidates}, {error}, {seconds} y {until}."
+ },
+ "phone_actions.answer_seconds": {
+  "title": "Espera a que responda el móvil",
+  "description": "Cuánto espera una acción a que el móvil la haga y diga cómo fue antes de decirle al agente que queda en la cola. Con la conversación en pantalla el móvil responde en un par de segundos."
+ },
+ "phone_actions.queue_minutes": {
+  "title": "Tiempo en la cola",
+  "description": "Cuánto tiempo sigue en la cola una acción que el móvil no pudo hacer en el momento, para hacerla en cuanto abras Medra. Después se descarta, así una alarma pedida por la noche no se pone a la tarde siguiente. Una acción con hora propia (una alarma que no se repite, un evento) también se descarta cuando llega esa hora."
+ },
+ "phone_actions.dir": {
+  "title": "Carpeta de la cola",
+  "description": "Dónde se guardan las acciones que esperan al móvil, para que un reinicio no las pierda."
+ },
+ "phone_actions.own_apps": {
+  "title": "Abrir también tus apps de Medra",
+  "description": "Si abrir una app por su nombre encuentra también tus apps de Medra (Agua), que se abren dentro de Medra. Una tuya gana a una app instalada con el mismo nombre."
+ },
+ "phone_actions.first_choice": {
+  "title": "Respuestas de la primera pregunta",
+  "description": "Las respuestas que guardan una elección en la primera pregunta de una acción del móvil, por idioma. El móvil las muestra junto a su «Solo esta vez»."
+ },
+ "phone_actions.away": {
+  "title": "Aviso cuando no estás",
+  "description": "La notificación cuando no estás mirando, por idioma: cuando una acción del móvil pregunta (Preguntar) y cuando una espera en la cola (Siempre). Se rellenan {action} y {until}."
  },
  "prompts.app_maker_icons": {
   "title": "Iconos por significado",

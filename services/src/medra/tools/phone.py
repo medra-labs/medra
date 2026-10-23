@@ -3,10 +3,13 @@ intents first"): open an app, set an alarm or a timer, put an event in the calen
 share a text, dial a number, write an email or a message, open a link or a page of the settings.
 
 Each action is a tool of its own, so the person gives each its Siempre, Preguntar or Nunca. The loop asks first as for
-any tool (harness/loop.py). Then the call goes to the phone the way a question card does (harness/asking.py): an `ask`
+any tool (harness/loop.py); until the person chose, that question offers Siempre and Nunca, kept for that agent and
+tool. Then the call goes to the phone the way a question card does (harness/asking.py): an `ask`
 event with `kind: phone`, the action and its fields. The phone builds the intent (apps/android, phone/PhoneActions.kt),
 starts it once the conversation is on screen, checks that another screen really came up, and answers with what showed
 (`{done, app}`) or why nothing did (`{done: false, why}`). Only an answer that says it showed is told to the model as done.
+When the phone does not answer within `phone_actions.answer_seconds`, the action waits in a queue until it can, never
+past its time (tools/phone_queue.py). Opening an app finds the person's own apps in Medra first.
 
 Every action declares here what it carries and how its question says it; the phone declares what it needs from Android
 (a permission, an app that handles the intent). Nothing is sent or saved behind the person's back: the call opens the
@@ -20,10 +23,11 @@ from datetime import date, datetime
 from typing import Any
 from urllib.parse import urlparse
 
-from medra.harness.asking import NOBODY, ask
-from medra.harness.manifest import Effect, Runs
+from medra.harness.asking import NOBODY, QUEUED, ask
+from medra.harness.manifest import Effect, Grant, Permission, Runs
 from medra.settings import Settings
-from medra.tools.registry import CALLING, Invalid, Said, ToolEntry, Words, define, in_language, language_code, plain
+from medra.tools.phone_queue import PhoneQueue, valid_until
+from medra.tools.registry import CALLING, Always, Invalid, Said, ToolEntry, Words, define, in_language, language_code, plain
 
 KIND = "phone"
 NUMBER = r"^\+?[0-9 ()*#.-]{3,32}$"
@@ -135,7 +139,7 @@ def actions(settings: Settings) -> list[Action]:
     return [
         Action(
             "phone_open_app", "open_app", {"en": "Opening an app", "es": "Abriendo una app"},
-            "Open an app installed on the person's phone, by the name it has there (WhatsApp, Spotify, Cámara). The phone finds it among its apps.",
+            "Open an app by its name: one installed on the person's phone (WhatsApp, Spotify, Cámara), or one of their own apps in Medra (Agua), which opens inside Medra. The phone finds it among its apps.",
             {"name": {**name, "description": "The app's name as the phone shows it."}}, ["name"], Effect.READ,
             lambda s, a, lang: Said("phone_open_app", {"app": a["name"]}),
         ),
@@ -240,14 +244,23 @@ def action_line(settings: Settings, action: Action, args: dict[str, Any], langua
     return line[:1].upper() + line[1:]
 
 
-def told(settings: Settings, action: Action, line: str, answer: Any) -> str:
+# What an app to open is, as the phone is told (`target.kind`): one of the person's apps in Medra, or one installed.
+OWN = "medra"
+INSTALLED = "installed"
+
+
+def told(settings: Settings, action: Action, line: str, answer: Any, target: dict[str, Any] | None = None, until: datetime | None = None) -> str:
     """What the model is told once the phone answered, from the phone's own report of what showed."""
     t = settings.phone_actions.told
     if answer is NOBODY:
         return t["nobody"]
+    if answer is QUEUED:
+        return t["queued"].format(action=line, until=clock(until.hour, until.minute) if until else "")
     if not isinstance(answer, dict):
-        return t["unanswered"].format(seconds=int(settings.phone_actions.wait_seconds))
+        return t["unanswered"].format(seconds=int(settings.phone_actions.answer_seconds))
     if answer.get("done") is True:
+        if target and target.get("kind") == OWN:
+            return t["own_app"].format(app=target.get("name") or "", action=line)
         app = str(answer.get("app") or "").strip()
         said = t["done"].format(action=line, app=app) if app else t["done_unnamed"].format(action=line)
         return said + (t["finish"] if action.finish else "")
@@ -257,10 +270,37 @@ def told(settings: Settings, action: Action, line: str, answer: Any) -> str:
     return t[key].format(action=line, name=answer.get("name") or "", candidates=candidates, error=str(answer.get("error") or why)[:200])
 
 
-def phone_tools(settings: Settings) -> list[ToolEntry]:
-    """One tool per action. Each sends its fields to the phone and tells the model what the phone says really showed."""
+class Queueing:
+    """Holds one call's action in the queue (tools/phone_queue.py) while it waits for the phone (harness/asking.Holding)."""
+
+    def __init__(self, queue: PhoneQueue, row: dict[str, Any]):
+        self.queue, self.row = queue, row
+        self.held: dict[str, Any] | None = None
+
+    def hold(self, question_id: str, conversation: str, run: str) -> None:
+        self.held = self.queue.add({**self.row, "id": question_id, "conversation": conversation, "run": run})
+
+    def release(self, question_id: str) -> None:
+        self.queue.take(question_id)
+
+
+def phone_tools(
+    settings: Settings,
+    own_app: Callable[[str], tuple[str, str] | None] | None = None,
+    queue: PhoneQueue | None = None,
+    choices: Any = None,
+    away: Callable[[dict[str, Any]], Any] | None = None,
+) -> list[ToolEntry]:
+    """One tool per action. Each sends its fields to the phone and tells the model what the phone says really showed.
+
+    [own_app] finds one of the person's apps in Medra by its whole name, as (id, name): opening an app tries it first.
+    [queue] keeps an action the phone could not do at once, until it can (tools/phone_queue.py). [choices] keeps the
+    person's Siempre or Nunca for each action and agent (apps/access.AccessBook): until they made one, the action's
+    question offers both besides "Solo esta vez". [away] is told of an action left waiting in the queue, to send the
+    person a notification (tools/phone_queue.tell_away)."""
     if not settings.phone_actions.enabled:
         return []
+    p = settings.phone_actions
 
     def entry(action: Action) -> ToolEntry:
         def describe(args: dict[str, Any], language: str | None = None) -> Said:
@@ -274,10 +314,48 @@ def phone_tools(settings: Settings) -> list[ToolEntry]:
             except Invalid as error:  # a call that cannot work goes back to the model, which can correct it
                 return str(error)
             fields = {k: v for k, v in args.items() if v not in (None, "", [])}
-            answer = await ask(KIND, {"action": action.kind, "params": fields, "title": line, "detail": ""}, settings.phone_actions.wait_seconds)
-            return told(settings, action, line, answer)
+            body: dict[str, Any] = {"action": action.kind, "params": fields, "title": line, "detail": ""}
+            target = None
+            if action.kind == "open_app":
+                found = own_app(str(args.get("name", ""))) if own_app is not None and p.own_apps else None
+                target = {"kind": OWN, "id": found[0], "name": found[1]} if found else {"kind": INSTALLED}
+                body["target"] = target
+            until = None
+            holding = None
+            if queue is not None:
+                now = queue.now()
+                until = valid_until(settings, action.kind, fields, now)
+                body["until"] = until.isoformat(timespec="seconds")
+                agent = getattr(calling.agent, "id", None) if calling else None
+                row = {"action": action.kind, "params": fields, "title": line, "target": target, "until": body["until"], "at": now.isoformat(timespec="seconds"), "agent": agent, "language": language}
+                holding = Queueing(queue, row)
+            answer = await ask(KIND, body, p.answer_seconds, holding)
+            if answer is QUEUED and away is not None and holding is not None and holding.held is not None:
+                away(holding.held)
+            return told(settings, action, line, answer, target, until)
 
-        return define(action.tool, action.title, action.description, action.params, action.effect, run, action.required, describe=describe, runs=Runs.PHONE)
+        def offer(key: str) -> Callable[[Any, dict[str, Any], str | None], str | None]:
+            def words(agent: Any, _args: dict[str, Any], language: str | None) -> str | None:
+                # Only an agent of the person's (one whose app access is set) keeps choices, and only until they made one.
+                agent_id = getattr(agent, "id", None)
+                if getattr(agent, "access", None) is None or not agent_id or action.tool in choices.tool_choices(agent_id):
+                    return None
+                said = p.first_choice.get(language_code(language)) or p.first_choice.get("en") or {}
+                return said.get(key)
+
+            return words
+
+        def keep(choice: Permission) -> Callable[[Any, dict[str, Any]], Any]:
+            def kept(agent: Any, _args: dict[str, Any]) -> Any:
+                # The person's choice for this tool and this agent, read before the agent's own grants (AgentBook._reaching).
+                choices.set_tool(agent.id, action.tool, choice)
+                grants = [Grant(tool=action.tool, permission=choice)] + [g for g in agent.grants if g.tool != action.tool]
+                return agent.model_copy(update={"grants": grants})
+
+            return kept
+
+        always = Always(offer("always"), keep(Permission.ALLOW), offer("never"), keep(Permission.DENY)) if choices is not None else None
+        return define(action.tool, action.title, action.description, action.params, action.effect, run, action.required, describe=describe, runs=Runs.PHONE, always=always)
 
     return [entry(a) for a in actions(settings)]
 

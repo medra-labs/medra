@@ -121,6 +121,39 @@ class AccessBook:
             raise AccessError("the choice was saved but the agent does not show it")
         return on
 
+    def tool_choices(self, agent_id: str) -> dict[str, Permission]:
+        """The person's Siempre, Preguntar or Nunca for single tools of this agent, by tool name (a phone action answered
+        "Siempre" or "Nunca" on its first question, or set on the agent's page). They come before the agent's own grants."""
+        kept = self._kept(agent_id).get("tools")
+        out: dict[str, Permission] = {}
+        for tool, permission in (kept.items() if isinstance(kept, dict) else []):
+            try:
+                out[str(tool)] = Permission(permission)
+            except ValueError:
+                continue
+        return out
+
+    def set_tool(self, agent_id: str, tool: str, permission: str | Permission | None) -> dict[str, Permission]:
+        """Keeps the person's choice for one tool of this agent (None gives it back to the agent's grants and autonomy) and
+        gives back every choice as read again. It fails unless the choice now reads as kept."""
+        try:
+            wanted = Permission(permission) if permission is not None else None
+        except ValueError as error:
+            raise AccessError("a choice is allow, ask or deny") from error
+        kept = self._kept(agent_id)
+        tools = {k: v.value for k, v in self.tool_choices(agent_id).items() if k != tool}
+        if wanted is not None:
+            tools[tool] = wanted.value
+        file = self._file(agent_id)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        fresh = file.with_suffix(".tmp")
+        fresh.write_text(json.dumps({**kept, "tools": tools}, ensure_ascii=False) + "\n")
+        fresh.replace(file)
+        read = self.tool_choices(agent_id)
+        if read.get(tool) is not wanted:
+            raise AccessError("the choice was saved but the agent does not show it")
+        return read
+
     def set_all(self, agent_id: str, levels: dict[str, AppLevel], others: AppLevel | None = None) -> AppAccess:
         """Sets every level at once (a hire's apps), others following the default when None."""
         self._write(agent_id, dict(levels), others)

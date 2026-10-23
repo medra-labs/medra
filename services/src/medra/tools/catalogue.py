@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from medra.apps.access import AccessBook
 from medra.apps.book import AppBook
 from medra.attachments.store import attachment_tools
 from medra.check import library_check, library_reader
@@ -18,6 +19,7 @@ from medra.tools.net import net_tools
 from medra.tools.notes import notes_tools
 from medra.tools.notify import notify_tools
 from medra.tools.phone import phone_tools
+from medra.tools.phone_queue import WAITS, PhoneQueue, tell_away
 from medra.tools.registry import ToolEntry
 from medra.tools.skills import skill_tools
 from medra.tools.weather import weather_tools
@@ -60,7 +62,11 @@ def build_tools(
     entries += ask_tools(settings)
     entries += nudge_tools(settings)
     # What an agent does on the phone through its intents: for agents only, like asking and notifying.
-    entries += phone_tools(settings)
+    # Opening an app finds the person's own apps too; an action the phone cannot do at once waits in its queue; the first
+    # question for each action keeps the person's Siempre or Nunca for that agent, where its levels in apps are kept.
+    own_app = (lambda name: (found.id, found.name) if (found := book.named(name)) else None) if book is not None else None
+    queued = lambda row: tell_away(settings, notices, pusher, WAITS, row.get("conversation"), row.get("run"), row.get("agent"), row.get("title", ""), row.get("until"), row.get("language"))  # noqa: E731
+    entries += phone_tools(settings, own_app, PhoneQueue(settings), AccessBook(settings), queued)
     if settings.attachments.enabled:
         entries += attachment_tools(settings)
     shelf = book

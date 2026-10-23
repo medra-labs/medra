@@ -568,6 +568,13 @@ class AppBook:
         listed = ", ".join(f"{a.id} ({a.name})" for a in apps) or "none"
         raise AppError(f"there is no app called {name}; the person's apps are: {listed}", 404)
 
+    def named(self, name: str) -> Instance | None:
+        """The one app whose whole name (or id) is [name], ignoring case and accents, or None. Unlike `match`, nothing is
+        guessed from what an app is about: "abre Spotify" must never open an app about music."""
+        wanted = slug(name)
+        found = [a for a in self._all() if wanted and (slug(a.name) == wanted or a.id == wanted)]
+        return found[0] if len(found) == 1 else None
+
     def set_state(self, app_id: str, paused: bool | None = None, widget: bool | None = None) -> dict[str, Any]:
         app = self._instance(app_id)
         if paused is not None:

@@ -19,7 +19,7 @@ from typing import Any
 
 from medra.adapt.versions import Versions
 from medra.apps.access import AccessBook, AccessError
-from medra.harness.manifest import AgentManifest, AgentState, AppAccess, AppLevel, Effect, Runs, given, tool_meta
+from medra.harness.manifest import AgentManifest, AgentState, AppAccess, Grant, AppLevel, Effect, Runs, given, tool_meta
 from medra.harness.skills import skills_of
 from medra.settings import Settings
 from medra.tools.registry import ToolEntry, language_code
@@ -154,7 +154,27 @@ class AgentBook:
         return [self.settings.core_agent, *[a for a in self._hired() if a != self.settings.core_agent]]
 
     def _reaching(self, agent: AgentManifest) -> AgentManifest:
-        return self.edited(agent).model_copy(update={"access": self.access_of(agent.id)})
+        """[agent] as it works now: its history's edits, its level in each app, and the person's choice for single tools
+        (AccessBook.tool_choices) as grants before its own, so decide_call reads them like any grant."""
+        choices = self.access.tool_choices(agent.id)
+        grants = [Grant(tool=t, permission=p) for t, p in choices.items()] + [g for g in agent.grants if g.tool not in choices]
+        return self.edited(agent).model_copy(update={"access": self.access_of(agent.id), "grants": grants})
+
+    def set_tool(self, agent_id: str, tool: str, permission: str | None) -> AgentManifest:
+        """Keeps the person's Siempre, Preguntar or Nunca for one tool the agent has (None gives it back to the agent's
+        own grants and autonomy) and returns the agent as it is read back."""
+        agent = self.get(agent_id)
+        if agent is None:
+            raise AgentError("that agent is not yours")
+        if tool not in agent.tools:
+            raise AgentError("that agent does not have that tool")
+        try:
+            self.access.set_tool(agent_id, tool, permission)
+        except AccessError as error:
+            raise AgentError(str(error)) from error
+        read = self.get(agent_id)
+        assert read is not None
+        return read
 
     def is_core(self, agent_id: str) -> bool:
         return agent_id == self.settings.core_agent
@@ -243,6 +263,10 @@ class AgentBook:
     def is_waiting(self, agent_id: str) -> bool:
         """A run of the agent waits for the person's answer to a question it asked (a permission, a question card, a plan)."""
         return any(self._whose.get(c) == agent_id and asked for c, asked in self._asking.items())
+
+    def whose(self, conversation: str) -> str | None:
+        """The agent a conversation is with, as its logs said since the server started, or None."""
+        return self._whose.get(conversation)
 
     def heard(self, conversation: str, event: dict) -> None:
         """Every event of every log passes here (Runs.listeners), so the list can say when an agent waits for the person

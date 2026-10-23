@@ -116,7 +116,16 @@ the title is `ask_title`: "Medra quiere apuntar 250 ml en Agua", "Planner quiere
 call's raw arguments are never shown; `tests/test_questions.py` runs every tool an agent can be asked about and fails on
 JSON marks or an argument's name in a card. `always` is there when the answer can be kept for what the call reaches
 ("Siempre en Agua", see "Agents and an app"); `POST /approve {id, allow: true, always: true}` keeps it, and the `answered`
-event says `always: true`.
+event says `always: true`. `never` is there when a no can be kept too: a phone action whose agent has no choice for it yet
+asks with `always: "Siempre"` and `never: "Nunca"` (`phone_actions.first_choice`), and the phone shows them with its own
+"Solo esta vez". `POST /approve {id, allow: false, never: true}` keeps the no, and `answered` says `never: true`. Either
+choice is kept for that tool and that agent in `agents_dir/apps/<agent>.json` (`tools`), next to its levels in apps, and
+read before the agent's own grants. A phone action's question also carries `runs: "phone"` and `tool`.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /agents/{id}/tools` | `{id, tools}`: each phone action the agent has, with `tool`, `title`, `titles`, `permission` (`allow`, `ask` or `deny`, as a call gets it now) and `chosen` (the person's own choice, not the agent's grants or autonomy). |
+| `POST /agents/{id}/tools` | `{tool, permission}`: `allow` (Siempre), `ask` (Preguntar), `deny` (Nunca), or `null` to give it back. Answers as `GET`, read back; 409 for a tool the agent does not have. |
 
 Skills live in `services/skills`: a folder each, with a `SKILL.md` whose front matter gives its `name` and a one-line
 `description`, and more files under `references/`. An agent that lists a skill in its manifest (`skills`) and has the
@@ -760,6 +769,25 @@ alarma a las 7:00 «Gimnasio»"). The phone performs it while the conversation i
 says `{waiting: true}`, and answers `POST /approve {id, answer: {done, app?, why?, name?, candidates?, error?}}`. `why`
 is `no_app`, `no_match`, `several`, `not_shown` or `failed`. The model is told it is done only when `done` is true, which
 the phone says only once another app's screen came up; what it is told for each result is `phone_actions.told`.
+
+`open_app` also carries `target`: `{kind: "medra", id, name}` when the name is the whole name of one of the person's
+apps in Medra ("abre Agua"), which the phone opens inside Medra the way it opens any of them, or `{kind: "installed"}`.
+One of theirs wins over an installed app with the same name (`phone_actions.own_apps`).
+
+**Away, an action waits.** Every phone action carries `until`. The call waits `phone_actions.answer_seconds` (30) for the
+phone; with no answer the action stays in a queue (`phone_actions.dir/queue.json`), the agent is told it waits, and the
+person gets a notification (`from: phone_queued`) that opens the conversation. The phone does it as soon as it can and
+reports on `POST /approve` as usual; that late report is kept in the log as `answered` with `late: true`. `until` is
+`phone_actions.queue_minutes` (120) from the call, and never past the action's own time (an alarm that does not repeat
+rings at its next hour and minute; an event starts). Past it, the action is dropped and its question closed in the log as
+`expired`. A phone action whose permission is Preguntar and whose question is still unanswered after `answer_seconds`
+sends a notification that asks (`from: phone_ask`). Both go through `decide_notice` (the switch, the agent's mute, the
+quiet hours). Nunca refuses before anything goes to the phone.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /phone/actions` | `{actions}`: what waits for the phone, oldest first, each `{id, conversation, run, agent, action, params, title, target, until, at, language}`. Expired ones are closed first. |
+| `GET /approve/{id}` | `{waiting}`: true while a turn waits on it or it waits in the queue. |
 
 | Setting | Default |
 | --- | --- |
