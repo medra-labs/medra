@@ -12,6 +12,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from medra.apps.template import AppError, clean_text, date_of, number_of
+from medra.apps.units import amount, amounts, converted
 from medra.apps.words import counted, is_one, number, short_date, when
 from medra.settings import AppWords
 
@@ -38,8 +39,8 @@ class Context:
 
 
 def unit_text(value: float, params: dict[str, Any], ctx: Context) -> str:
-    unit = str(params.get("unit", ""))
-    return counted(value, str(params.get("unit_one", "")) or unit, unit, ctx.shared)
+    """A figure with the app's unit, in the step it reads best in (units.amount): "1,33 L", "3 vasos"."""
+    return amount(value, params, ctx.shared)
 
 
 def last_days(ctx: Context) -> list[date]:
@@ -75,7 +76,7 @@ def tracker_entries(values: dict[str, Any], params: dict[str, Any], current: Ent
     value = number_of(values.get("value"))
     if value is None:
         raise AppError("a value to log must be a number")
-    return [{"date": given_date(values, ctx), "value": value}]
+    return [{"date": given_date(values, ctx), "value": converted(value, values.get("unit"), params.get("unit"))}]
 
 
 def tracker_summary(entries: Entries, params: dict[str, Any], ctx: Context) -> dict[str, Any]:
@@ -106,7 +107,7 @@ def tracker_summary(entries: Entries, params: dict[str, Any], ctx: Context) -> d
         "current_text": unit_text(current, params, ctx) if adds or last else "-",
         "current_note": current_note,
         "goal_text": unit_text(goal, params, ctx) if goal > 0 else "",
-        "ring_sub": f"{ctx.n(current)} / {unit_text(goal, params, ctx)}" if goal > 0 else unit_text(current, params, ctx),
+        "ring_sub": amounts(current, goal, params, ctx.shared) if goal > 0 else unit_text(current, params, ctx),
         "progress": round(progress, 3),
         "avg_text": unit_text(round(sum(logged) / len(logged), 2), params, ctx) if logged else "-",
         "logged_text": ctx.words["logged_days"].format(logged=len(logged), days=len(days)) if logged else ctx.words["nothing_yet"],

@@ -78,7 +78,7 @@ def test_a_log_becomes_a_typed_record_and_is_read_back(tmp_path):
     assert after["data"]["entries"] == [{"date": "2026-10-18", "value": 1.5}, {"date": "2026-10-17", "value": 0.5}]
     summary = after["data"]["summary"]
     assert summary["current"] == 1.5 and summary["progress"] == 0.75 and summary["week"][-2:] == [0.5, 1.5]
-    assert summary["avg_text"] == "1 L" and summary["latest_text"] == "0.5 L"
+    assert summary["avg_text"] == "1 L" and summary["latest_text"] == "500 ml"
     with pytest.raises(AppError):
         b.append("water", {"value": "a lot"})
     assert len(records_of(b, "water")) == 2

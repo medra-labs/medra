@@ -27,7 +27,8 @@ TITLE = {"en": "Using an app's data", "es": "Usando los datos de una app"}
 DESCRIPTION = (
     "Read or change the data of {which}. action read gives its figures, params, fields and latest entries; add logs an entry with "
     "the fields its entries take (water {{\"value\": 250}}, a mood {{\"mood\": \"Bien\", \"activities\": [\"Deporte\"]}}, a set {{\"exercise\": \"Sentadilla\", \"weight\": 60, \"reps\": 8}}, "
-    "a run {{\"value\": 5, \"date\": \"2026-10-19\"}}); undo takes the latest out; reminder turns its reminder on or off or moves it "
+    "a run {{\"value\": 5, \"date\": \"2026-10-19\"}}; an amount in another unit than the app's params.unit goes with its unit, "
+    "{{\"value\": 330, \"unit\": \"ml\"}}, and is converted); undo takes the latest out; reminder turns its reminder on or off or moves it "
     "({{\"on\": true, \"at\": \"08:00\"}} or every, start, end). set changes its settings at once: any of its params, name, icon ({icons}), "
     "widget (true or false) and color ({colors}), such as {{\"goal\": 2500, \"color\": \"green\"}}. For a setting use set, which takes a second; "
     "change_app is only for building something it does not have (a section, a chart, a way to use it)."

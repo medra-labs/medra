@@ -14,6 +14,7 @@ from typing import Any
 
 from medra.apps.template import AppError, clean_text, number_of, time_of
 from medra.apps.views import Context, Entries, View, chart_max, given_date, labels_of, last_days, tracker_seed
+from medra.apps.units import amount as unit_amount, converted
 from medra.apps.words import when
 
 ICON_WATER = "glass-water"
@@ -139,7 +140,7 @@ def hydration_entries(values: dict[str, Any], params: dict[str, Any], current: E
     value = number_of(values.get("value"))
     if value is None or value <= 0:
         raise AppError("an amount to add must be a number above zero, such as one of the cups")
-    return [{"date": given_date(values, ctx), "time": entry_time(values, ctx), "value": value}]
+    return [{"date": given_date(values, ctx), "time": entry_time(values, ctx), "value": converted(value, values.get("unit"), params.get("unit", "ml"))}]
 
 
 def hydration_summary(entries: Entries, params: dict[str, Any], ctx: Context) -> dict[str, Any]:
@@ -155,7 +156,7 @@ def hydration_summary(entries: Entries, params: dict[str, Any], ctx: Context) ->
     last = last_days(ctx)
     logged = [per_day[d] for d in last if d in per_day]
     left = goal - today
-    amount = lambda v: f"{ctx.n(round(v, 1))} {unit}"  # noqa: E731
+    amount = lambda v: unit_amount(round(v, 1), {"unit": unit}, ctx.shared)  # noqa: E731
     return {
         "entries": len(entries),
         "today": today,
