@@ -15,7 +15,8 @@ import json
 import re
 import secrets
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -23,8 +24,10 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from medra.apps.store import AppStore, write_atomic
+from medra.apps.versions import RESTORED, Versions, author, listed, look_of
 from medra.harness.manifest import AppCaller, Grant, Permission
 from medra.apps import icons
+from medra.apps.reach import READS as APP  # `app:<id>` among an app's tools: its parts read that other app's data
 from medra.apps.template import AppError, AppTemplate, Piece, clean_text, fill, load_templates, resolve_params, title_of
 from medra.apps.sectors import SECTOR_VIEWS, due_days
 from medra.apps.views import VIEWS as NOTE_VIEWS
@@ -113,6 +116,9 @@ class AppBook:
         # Told when the person or an agent adds an entry (medra/wake/signals.py); none in a book on its own.
         self.signals = None
         self.store = AppStore(settings.apps_dir / "data", settings.app_store_max_bytes)
+        self.versions = Versions(settings.apps_dir / "versions", settings.app_versions_keep)
+        # While one_version holds: the apps changed inside it, each with its look from before the first change.
+        self._held: dict[str, dict[str, Any] | None] | None = None
 
     def _today(self) -> date:
         return self.today or (self.clock().date() if self.clock else date.today())
@@ -274,6 +280,7 @@ class AppBook:
             app_id = f"{base}-{n}"
         if template.kind == "live":
             self._save(Instance(id=app_id, template=template.id, name=title, icon=template.icon, params=resolved, widget=widget, lang=language, created=self._today()))
+            self._version(app_id, None, app_words(self.settings, language).version_made)
             return self.get(app_id)
         app = Instance(id=app_id, template=template.id, name=title, icon=template.icon, params=resolved, widget=widget, lang=language, created=self._today(), store=self.new_store_key(app_id))
         ctx = self._context(app, template)
@@ -283,6 +290,7 @@ class AppBook:
         except OSError:
             self.store.discard(app.store, None)
             raise
+        self._version(app.id, None, app_words(self.settings, language).version_made)
         return self.get(app.id)
 
     def _entries(self, app: Instance, template: AppTemplate) -> list[dict[str, Any]]:
@@ -321,6 +329,7 @@ class AppBook:
             "words": ctx.words,
             "tools": self.declared(app),
             "grants": [g.model_dump() for g in app.grants],
+            "reads": self.reads_shown(app),
             **self._agent_facts(app),
         }
 
@@ -412,6 +421,8 @@ class AppBook:
         if screen and not shows(shown["program"], screen):
             self._save(previous)
             raise AppError("the new screen was saved but the app does not show it; nothing was changed. Say so to the person instead of saying it is done")
+        words = app_words(self.settings, app.lang)
+        self._version(app_id, previous, words.version_screen if screen else words.version_screen_back)
         return shown
 
     def set_widget(self, app_id: str, program: str | None) -> dict[str, Any]:
@@ -428,6 +439,7 @@ class AppBook:
         if program and not shows(shown.get("widget_program") or "", program):
             self._save(previous)
             raise AppError("the new widget was saved but the app does not show it; nothing was changed")
+        self._version(app_id, previous, app_words(self.settings, app.lang).version_widget)
         return shown
 
     def reminder(self, app_id: str) -> dict[str, Any] | None:
@@ -519,7 +531,18 @@ class AppBook:
         if faults:
             self._save(app)
             raise AppError(f"the change was saved but the app does not show it ({'; '.join(faults)}); nothing was changed. Say so to the person instead of saying it is done")
+        self._version(app_id, app, self._changed_words(app, template, update))
         return shown
+
+    def _changed_words(self, app: Instance, template: AppTemplate, update: dict[str, Any]) -> str:
+        """"Cambios en Meta, Color": the settings a change made different, by the names the person reads them by."""
+        labels = self.settings.app_setting_labels
+        names = [template.param_label(k, app.lang) for k, v in update["params"].items() if app.params.get(k) != v]
+        for key in ("name", "icon", "widget", "color"):
+            if key in update and getattr(app, key) != update[key]:
+                names.append((labels.get(key) or {}).get(app.lang) or (labels.get(key) or {}).get("en") or key)
+        words = app_words(self.settings, app.lang)
+        return words.version_changed.format(what=", ".join(dict.fromkeys(names))) if names else words.version_changed.format(what="-")
 
     def changed_params(self, app: Instance, params: dict[str, Any], strict: bool = False) -> dict[str, str | float]:
         """The params an app would have with [params] changed, checked as when it is made."""
@@ -562,6 +585,7 @@ class AppBook:
         keep = self.settings.app_keep_deleted_data if keep_data is None else keep_data
         if app.store:
             self.store.discard(app.store, self.settings.apps_dir / "deleted" if keep else None)
+        self.versions.discard(app.id, self.settings.apps_dir / "deleted" if keep else None)
 
     def copy_into(self, app_id: str, other: "AppBook") -> None:
         """Copies an app, its data and its live snapshot into another book (the app maker's scratch copy)."""
@@ -575,6 +599,163 @@ class AppBook:
         snap = self.snapshot(app.id)
         if snap is not None:
             other.save_snapshot(app.id, snap)
+
+    # --- versions: its look after each build or change, never its data ------------------------------------------
+
+    def _version(self, app_id: str, before: Instance | None, summary: str) -> None:
+        """Keeps the app as it is now as its newest version, by whoever makes the change (apps/versions.author). Inside
+        one_version, only the look from before is noted, and the version is kept once the whole change is done."""
+        if self._held is not None:
+            self._held.setdefault(app_id, look_of(before) if before is not None else None)
+            return
+        try:
+            now = self._instance(app_id)
+        except AppError:
+            return
+        words = app_words(self.settings, now.lang)
+        cut = clean_text(summary, self.settings.app_version_summary_chars)
+        self.versions.record(app_id, look_of(before) if before is not None else None, look_of(now), cut, author(), self.now(), words.version_earlier)
+
+    @contextmanager
+    def one_version(self, summary: str | None = None) -> Iterator[None]:
+        """Every change made inside is one version per app, summed up as [summary] (or by the first change's words when
+        None): a build that sets params, fields, a screen and a widget is one step back, not four. Nothing is kept when
+        the block fails."""
+        if self._held is not None:  # already inside one: the outer one keeps the version
+            yield
+            return
+        self._held = {}
+        try:
+            yield
+        except BaseException:
+            self._held = None
+            raise
+        held, self._held = self._held, None
+        for app_id, before in held.items():
+            try:
+                now = self._instance(app_id)
+            except AppError:
+                continue
+            words = app_words(self.settings, now.lang)
+            said = summary or (words.version_made if before is None else words.version_changed.format(what="-"))
+            self.versions.record(app_id, before, look_of(now), clean_text(said, self.settings.app_version_summary_chars), author(), self.now(), words.version_earlier)
+
+    def versions_of(self, app_id: str) -> list[dict[str, Any]]:
+        """The app's versions, newest first: when, who, what changed, and which one it shows now."""
+        self._instance(app_id)
+        return listed(self.versions.list(app_id))
+
+    def restore(self, app_id: str, n: int) -> dict[str, Any]:
+        """Takes the app back to how version [n] looked and gives it back as the person now sees it. Its data stays as it
+        is now, and so do the answers the person gave for its tools and whether it is paused. The rollback is a version of
+        its own, so it can be undone. Refused, with nothing changed, when the app would not show that version."""
+        app = self._instance(app_id)
+        found = self.versions.get(app_id, n)
+        if found is None:
+            raise AppError(f"the app has no version {n}", 404)
+        look = found["look"]
+        if look.get("template") not in (None, app.template):
+            raise AppError("that version is of another kind of app, so its data could not be read with it", 409)
+        try:
+            back = Instance.model_validate({**app.model_dump(mode="json"), **{k: look[k] for k in RESTORED if k in look}})
+        except ValueError:
+            raise AppError("that version cannot be read; nothing was changed", 409) from None
+        template = self.template(app.template)
+        self._save(back)
+        if template.kind == "live" and back.params != app.params:
+            self._live_file(app.id).unlink(missing_ok=True)
+        try:
+            shown = self.get(app_id)
+        except AppError:
+            self._save(app)
+            raise
+        faults = restore_faults(shown, back, self.color_of(back)["name"])
+        if faults:
+            self._save(app)
+            raise AppError(f"the version was put back but the app does not show it ({'; '.join(faults)}); nothing was changed")
+        self._version(app_id, app, app_words(self.settings, app.lang).version_restored.format(n=n))
+        return shown
+
+    # --- copies -----------------------------------------------------------------------------------------------
+
+    def copy_name(self, name: str, lang: str) -> str:
+        """"Agua (copia)", or "Agua (copia 2)" when that is taken: a copy's name in [lang]."""
+        words = app_words(self.settings, lang)
+        taken = {slug(a.name) for a in self._all()}
+        made, n = words.copy_name.format(name=name), 2
+        while slug(made) in taken:
+            made, n = words.copy_name_more.format(name=name, n=n), n + 1
+        return made
+
+    def duplicate(self, app_id: str, data: bool | None = None, lang: str | None = None) -> dict[str, Any]:
+        """A new app made as a copy of this one: the same look, params and tools, a new id and the name of a copy in the
+        person's language ([lang], or the app's). Its records come too when [data] says so (app_copy_data when None);
+        otherwise it starts as a new app of its kind would. The answers the person gave for the original's tools are
+        not copied: the copy asks again. Its history starts with the copy."""
+        app = self._instance(app_id)
+        template = self.template(app.template)
+        if self.settings.max_apps and len(self._all()) >= self.settings.max_apps:
+            raise AppError("there are already as many apps as are allowed", 409)
+        app = self._stored(app, template)
+        with_data = self.settings.app_copy_data if data is None else bool(data)
+        language = self.language(lang) if lang else app.lang
+        name = self.copy_name(app.name, language)
+        taken = {a.id for a in self._all()}
+        base = slug(name)
+        new_id, n = base, 1
+        while new_id in taken:
+            n += 1
+            new_id = f"{base}-{n}"
+        copy = app.model_copy(update={"id": new_id, "name": name, "own_name": name, "created": self._today(), "conversation": None, "grants": [], "state": "active", "note": "", "store": "", "agents": None})
+        if app.store:
+            copy = copy.model_copy(update={"store": self.new_store_key(new_id)})
+            ctx = self._context(copy, template)
+            fields = self.fields_of(copy, template)
+            if with_data and self.store.exists(app.store):
+                # The file as it is, so every record comes whole, values of fields the app no longer declares included.
+                write_atomic(self.store.path(copy.store), self.store.path(app.store).read_text(encoding="utf-8"))
+            else:
+                self.store.create(copy.store, fields, VIEWS[template.view].seed(copy.params, ctx), ctx.max_text)
+        try:
+            self._save(copy)
+        except OSError:
+            if copy.store:
+                self.store.discard(copy.store, None)
+            raise
+        snap = self.snapshot(app.id) if template.kind == "live" else None
+        if snap is not None:
+            self.save_snapshot(new_id, snap)
+        try:
+            shown = self.get(new_id)
+        except AppError:
+            self.delete(new_id, keep_data=False)
+            raise
+        faults = restore_faults(shown, copy, self.color_of(copy)["name"])
+        if faults:
+            self.delete(new_id, keep_data=False)
+            raise AppError(f"the copy was made but it does not show as the app does ({'; '.join(faults)}); nothing was made")
+        self._version(new_id, None, app_words(self.settings, language).version_copied.format(name=app.name))
+        return shown
+
+    # --- another app's data, read by this one's parts -------------------------------------------------------
+
+    @staticmethod
+    def reads(app: Instance) -> list[str]:
+        """The other apps whose data this app's parts read (`app:<id>` among its tools), by id."""
+        return [t[len(APP) :] for t in app.tools if t.startswith(APP) and t[len(APP) :] != app.id]
+
+    def reads_shown(self, app: Instance) -> list[dict[str, Any]]:
+        """Each app this one reads, as the phone asks about it: its id and name, and the person's answer (allow, deny, or
+        ask when they have not said). An app that is gone is left out."""
+        out = []
+        for other in self.reads(app):
+            try:
+                name = self._instance(other).name
+            except AppError:
+                continue
+            said = next((g.permission.value for g in app.grants if g.tool == APP + other), "ask")
+            out.append({"app": other, "name": name, "tool": APP + other, "permission": said})
+        return out
 
     # --- agents and this app's data -----------------------------------------------------------------------------
 
@@ -616,7 +797,9 @@ class AppBook:
         if clash:
             raise AppError(f"{', '.join(clash)} is already one of the template's fields")
         self._save(app.model_copy(update={"fields": [f.model_copy(update={"optional": True}) for f in given]}))
-        return self.get(app_id)
+        shown = self.get(app_id)
+        self._version(app_id, app, app_words(self.settings, app.lang).version_fields)
+        return shown
 
     # --- live apps: what their source last gave ---------------------------------------------------------------
 
@@ -710,6 +893,7 @@ class AppBook:
             "program": screen,
             "widget_program": widget if app.widget else None,
             "data": {"entries": [], "ignored_lines": 0, "summary": summary},
+            "reads": self.reads_shown(app),
             "live": {
                 "source": "weather" if template.view == "weather" else "agent",
                 "every_minutes": every,
@@ -828,4 +1012,19 @@ def unseen(shown: dict[str, Any], change: dict[str, Any]) -> list[str]:
             faults.append("its colour did not change")
         elif not paints(shown):
             faults.append("its screen draws nothing in its own colour")
+    return faults
+
+
+def restore_faults(shown: dict[str, Any], app: Instance, color: str) -> list[str]:
+    """What of [app]'s look the app as [shown] does not show: its params, its name, its colour, its widget and its own
+    screen. Empty when the person sees it as [app] says."""
+    faults = [f"{k} is {shown['params'].get(k)!r}, not {v!r}" for k, v in app.params.items() if shown["params"].get(k) != v]
+    if shown.get("name") != app.name:
+        faults.append(f"its name is {shown.get('name')!r}")
+    if (shown.get("color") or {}).get("name") != color:
+        faults.append("its colour is not the version's")
+    if bool(shown.get("widget")) != app.widget or (app.widget and not shown.get("widget_program")):
+        faults.append("its widget is not " + ("on" if app.widget else "off"))
+    if app.screen and not shows(shown.get("program") or "", app.screen):
+        faults.append("its screen is not the version's")
     return faults

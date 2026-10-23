@@ -20,6 +20,7 @@ from typing import Any
 
 from medra.apps.book import AppBook
 from medra.apps.template import clean_text
+from medra.attachments.store import attachment_tools, with_current
 from medra.harness.asking import PLANNING, SPEAKER, Planning, ask, can_ask, record
 from medra.harness.loop import FENCE, run_turn
 from medra.harness.manifest import AgentManifest, Effect
@@ -74,7 +75,7 @@ def design_text(design: dict[str, str] | None, words: dict[str, str] | None = No
 
 def load_planner(settings: Settings) -> AgentManifest:
     agent = AgentManifest.model_validate_json(settings.app_planner_agent.read_text())
-    return agent.model_copy(update={"model": settings.app_planner_model})
+    return with_current(agent.model_copy(update={"model": settings.app_planner_model}), settings)
 
 
 def shows_plan(planning: Planning, assumed: list[str]) -> bool:
@@ -147,6 +148,8 @@ def planner_tools(settings: Settings, book: AppBook) -> dict[str, ToolEntry]:
         return words.plan_approved.format(edited=words.plan_approved_edited if edited != text else "")
 
     entries = [*notes_tools(settings.notes_dir, settings.max_note_bytes, memory=MemoryBook.of(settings)), *ask_tools(settings)]
+    # The files of the conversation the app is asked in, for an app made from a document (medra/attachments).
+    entries += attachment_tools(settings) if settings.attachments.enabled else []
     entries += [
         define("apps_list", titles["apps_list"], tools_words["apps_list"], {}, Effect.READ, apps_list),
         define(
@@ -154,7 +157,7 @@ def planner_tools(settings: Settings, book: AppBook) -> dict[str, ToolEntry]:
             titles["plan_write"],
             tools_words["plan_write"],
             {
-                "name": {"type": "string", "maxLength": limits.plan_name_chars, "description": tools_words["plan_write.name"]},
+                "name": {"type": "string", "maxLength": limits.plan_name_chars, "description": tools_words["plan_write.name"].replace("{short}", str(limits.plan_name_short_chars))},
                 "subject": {"type": "string", "maxLength": limits.plan_subject_chars, "description": tools_words["plan_write.subject"]},
                 "plan": {"type": "string", "minLength": 10, "maxLength": settings.app_plan_max_chars},
                 "assumed": {"type": "array", "maxItems": limits.plan_assumed_items, "items": {"type": "string", "maxLength": limits.plan_assumed_chars}},

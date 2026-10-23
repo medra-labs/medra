@@ -71,7 +71,12 @@ CALLERS = {
     "no_tools": lambda b: agent(AppAccess(others=CHANGE), tools=[]),
     "sub_agent": lambda b: agent(None),
     "itself": lambda b: b.caller("run"),
+    # Another app's part: it declares it reads `run` and the person has not answered, allowed it, or said no; or it
+    # does not declare it, and a grant left over from an earlier version must not let it in.
     "other_app": lambda b: AppCaller(id="walk", tools=["app_data", "app:run"]),
+    "other_app_allowed": lambda b: AppCaller(id="walk", tools=["app_data", "app:run"], grants=[Grant(tool="app:run", permission=ALLOW)]),
+    "other_app_denied": lambda b: AppCaller(id="walk", tools=["app_data", "app:run"], grants=[Grant(tool="app:run", permission=DENY)]),
+    "other_app_undeclared": lambda b: AppCaller(id="walk", tools=["app_data"], grants=[Grant(tool="app:run", permission=ALLOW)]),
 }
 
 # caller × action → the permission a call on `run` gets. read and add are app_data; rebuild is change_app, which the
@@ -86,7 +91,10 @@ TABLE = [
     ("no_tools", "read", DENY), ("no_tools", "add", DENY), ("no_tools", "rebuild", DENY),
     ("sub_agent", "read", ASK), ("sub_agent", "add", ASK), ("sub_agent", "rebuild", ASK),
     ("itself", "read", ALLOW), ("itself", "add", ALLOW), ("itself", "rebuild", DENY),
-    ("other_app", "read", DENY), ("other_app", "add", DENY), ("other_app", "rebuild", DENY),
+    ("other_app", "read", ASK), ("other_app", "add", DENY), ("other_app", "rebuild", DENY),
+    ("other_app_allowed", "read", ALLOW), ("other_app_allowed", "add", DENY), ("other_app_allowed", "rebuild", DENY),
+    ("other_app_denied", "read", DENY), ("other_app_denied", "add", DENY), ("other_app_denied", "rebuild", DENY),
+    ("other_app_undeclared", "read", DENY), ("other_app_undeclared", "add", DENY), ("other_app_undeclared", "rebuild", DENY),
 ]
 
 

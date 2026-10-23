@@ -2,6 +2,7 @@ from collections.abc import Callable
 from typing import Any
 
 from medra.apps.book import AppBook
+from medra.attachments.store import attachment_tools
 from medra.check import library_check, library_reader
 from medra.harness.skills import skills_of
 from medra.harness.steering import nudge_tools
@@ -10,6 +11,7 @@ from medra.notify.book import NoticeBook
 from medra.notify.push import Pusher
 from medra.settings import Settings
 from medra.tools.app_data import app_data_tools
+from medra.tools.app_history import app_history_tools
 from medra.tools.ask import ask_tools
 from medra.tools.apps import apps_tools
 from medra.tools.net import net_tools
@@ -48,7 +50,7 @@ def build_tools(
     if settings.apps_enabled:
         book = apps or AppBook(settings)
         known = {e.tool.name for e in entries} | {"app_data", "net_fetch"}
-        entries += apps_tools(book, library_check(settings), known) + app_data_tools(book)
+        entries += apps_tools(book, library_check(settings), known) + app_data_tools(book) + app_history_tools(book)
         if settings.app_maker_enabled and provider_of is not None:
             from medra.maker.agent import delegate_tools
 
@@ -56,6 +58,8 @@ def build_tools(
     # Asking the person and notifying them are for agents, never for an app's parts, so they are not among the tools a part may declare.
     entries += ask_tools(settings)
     entries += nudge_tools(settings)
+    if settings.attachments.enabled:
+        entries += attachment_tools(settings)
     shelf = book
     entries += notify_tools(settings, notices or NoticeBook(settings), pusher, conversation_exists, (lambda app_id: app_known(shelf, app_id)) if shelf else None)
     return {e.tool.name: e for e in entries}

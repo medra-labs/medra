@@ -51,6 +51,9 @@ HOST_JS = r"""
     if (m.op === "hello") return answer(m.id, true, { context: CTX });
     if (m.op === "tools") return answer(m.id, true, { value: CTX.tools || [] });
     if (m.op === "tool") {
+      // Another app's data is never read while the app is tried: the part gets what it gets before the person allows it.
+      var other = a.args && a.args.app && CTX.app && a.args.app !== CTX.app.id;
+      if (a.name === "app_data" && other) return answer(m.id, false, { error: "another app's data is not read while the app is tried" });
       if (a.name === "app_data") return answer(m.id, true, { context: CTX });
       return answer(m.id, false, { error: a.name + " is not reached while the app is tried" });
     }

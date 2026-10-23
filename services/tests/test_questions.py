@@ -32,6 +32,9 @@ SAMPLES = {
     "app_update": {"app": "agua", "params": {"goal": 2500}},
     "make_app": {"request": "Una app para los libros que leo", "language": "es"},
     "change_app": {"app": "agua", "request": "ponle una gráfica de 8 semanas"},
+    "app_versions": {"app": "agua"},
+    "app_rollback": {"app": "agua", "version": 1},
+    "app_copy": {"app": "agua", "data": True},
     "delegate": {"agent": "planner", "title": "Planear tu semana", "task": "Planifica mi semana", "language": "es"},
     "ask_person": {"questions": [{"header": "Día", "question": "¿Qué día prefieres?", "options": [{"label": "Lunes", "description": "Al empezar"}, {"label": "Viernes", "description": "Al acabar"}], "multiSelect": False}], "language": "es"},
     "notify": {"title": "Ya está tu plan", "line": "Lo tienes en Planner", "opens": "conversation", "importance": "normal"},
@@ -148,3 +151,13 @@ def test_the_one_place_that_words_cards_is_the_only_one(tmp_path):
     for file in src.rglob("*.py"):
         text = file.read_text()
         assert "ask_title" not in text or file.name in ("loop.py", "settings.py"), file
+
+
+def test_the_planner_is_told_to_keep_an_app_name_short_unless_the_person_named_it(tmp_path):
+    """A long name fades in the drawer and the app's header, so the plan's name asks for a short one, of the length the
+    setting says, and still allows the person's own longer name up to the hard limit."""
+    s = settings(tmp_path)
+    s = s.model_copy(update={"app_maker_limits": s.app_maker_limits.model_copy(update={"plan_name_short_chars": 18})})
+    name = planner_tools(s, AppBook(s))["plan_write"].tool.input_schema["properties"]["name"]
+    assert "18 characters" in name["description"] and "{short}" not in name["description"]
+    assert name["maxLength"] == s.app_maker_limits.plan_name_chars

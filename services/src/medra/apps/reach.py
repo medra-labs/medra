@@ -8,8 +8,8 @@ that app ("always in Agua", which raises the agent's level there). Medra has rea
 (`core_agent_apps`); a hire has the apps given when it was hired and asks for the rest (`hired_agent_apps`).
 
 Changing the app itself (`change_app`) is not decided here: its plan card is where the person sees what will be built,
-so the agent's own grants decide it. An app's own free-form part is not an agent: it reaches its own data only, under
-its own grants. An agent that is not the person's (a sub-agent, with no access set) follows its own grants too.
+so the agent's own grants decide it. An app's own free-form part is not an agent: it reaches its own data under its own
+grants, and reads another app's data only when it declares that app and the person allowed the pair. An agent that is not the person's (a sub-agent, with no access set) follows its own grants too.
 
 `app_permission` is called by every tool that reaches an app (through `ToolEntry.owner`, in `registry.decide_entry`), so
 the turn loop, a routine, the bridge and the phone's question cards all get the same answer.
@@ -19,6 +19,8 @@ from enum import StrEnum
 from typing import Any
 
 from medra.harness.manifest import AppAccess, AppCaller, AppLevel, Permission
+
+READS = "app:"  # `app:<id>` among an app's tools: its parts read that other app's data
 
 
 class AppAction(StrEnum):
@@ -53,9 +55,14 @@ def sees(caller: Any, app_id: str) -> bool:
 
 def app_permission(caller: Any, app_id: str, action: AppAction) -> Permission | None:
     """The permission a call by [caller] on app [app_id] gets for [action]: allow with the level it needs, ask without
-    it. An app never reaches another app. None means the caller's own grants and autonomy decide (registry.decide_call)."""
+    it. An app reaches its own data under its own grants; another app's data it only reads, only when its parts declare
+    that app (`app:<id>` among its tools), and then the person's answer for that pair decides (asked until they say).
+    It never changes another app's data or rebuilds one. None means the caller's own grants and autonomy decide
+    (registry.decide_call)."""
     if isinstance(caller, AppCaller):
-        return None if caller.id == app_id else Permission.DENY
+        if caller.id == app_id:
+            return None
+        return None if action is AppAction.READ and READS + app_id in caller.tools else Permission.DENY
     needed = NEEDS[action]
     level = level_of(caller, app_id)
     if needed is None or level is None:

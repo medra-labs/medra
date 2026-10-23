@@ -116,6 +116,10 @@ async def test_each_kind_of_job_is_written_checked_looked_at_and_delivered(tmp_p
     assert job.calls.index("app_deliver") > job.calls.index("app_check") and job.calls.index("app_deliver") > job.calls.index("app_look")
     assert job.report == "Hecha y comprobada."
     assert shows(book.get(job.app["id"])), book.get(job.app["id"])["program"][:300]
+    # The delivery is one version of the person's app, by the maker, whatever it changed; a change is summed up by what was asked.
+    rows = book.versions_of(job.app["id"])
+    assert len(rows) == (2 if before else 1) and rows[0]["by"] == {"kind": "maker"} and rows[0]["current"]
+    assert rows[0]["summary"] == ("brief" if before else "Creada")
     # Every result told the model something; no tool call failed.
     told = [m["content"] for m in provider.calls[-1] if m["role"] == "tool"]
     assert all("not delivered" not in t and "faults; fix" not in t and "refused" not in t for t in told), told

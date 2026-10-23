@@ -59,6 +59,10 @@ uses the copy built into the APK until it has one. The builder's renders draw wi
   (`network_secrets`), is added by the server and never reaches the part.
 - **Tools.** An app's own data is granted to its parts. Any other tool asks the person first and the answer is kept
   per app; "Forget what I allowed" in the app's menu takes every answer back.
+- **Other apps.** A part reads another of the person's apps only when it declares it as `app:<id>` among its tools, and
+  only once the person allowed that pair; the answer is kept with the reading app like a host's. Until then the call
+  is refused and the part gets nothing of the other app. It never adds to, undoes or changes another app's data, with
+  or without the answer (`apps/reach.py`).
 - **Nothing else.** Scripts only inline, no `eval` or `new Function`, no files, no content, no storage, no cookies, no
   window, no navigation, no frames, no forms. On Android the WebView has file and content access off, storage off, one
   window, navigation refused, permissions denied and a JavaScript interface that only takes the bridge's messages.

@@ -1299,6 +1299,22 @@
   "title": "Conservar datos borrados",
   "description": "Si los datos de una app borrada se guardan en `apps_dir/deleted`, para poder recuperarla a mano."
  },
+ "app_versions_keep": {
+  "title": "Versiones que se guardan",
+  "description": "Cuántas versiones de cada app se guardan para poder volver a una: cómo se veía después de cada cambio, nunca sus datos. 0 no guarda ninguna."
+ },
+ "app_version_summary_chars": {
+  "title": "Largo del resumen de una versión",
+  "description": "Lo más largo que puede ser el resumen de una línea de lo que cambió en una versión."
+ },
+ "app_copy_data": {
+  "title": "Copiar los registros",
+  "description": "Si la copia de una app se lleva también sus registros cuando no se dice nada. Desactivado, la copia empieza vacía."
+ },
+ "app_reads_max": {
+  "title": "Apps que puede leer una app",
+  "description": "De cuántas otras apps puede leer datos una app con sus partes libres (`app:<id>` entre sus herramientas), y cada una solo cuando la persona lo permite."
+ },
  "core_agent_apps": {
   "title": "Apps del agente principal",
   "description": "El nivel del agente principal (el de Medra) en cada app que la persona no le haya fijado: ninguno (no ve la app), lectura, o lectura y cambio. Jose (2026-10-20): Medra lee y cambia todas las apps. Un «all» guardado de antes se interpreta como cambio."
@@ -1695,6 +1711,10 @@
   "title": "Longitud del nombre del plan",
   "description": "El nombre de app más largo que puede dar un plan."
  },
+ "app_maker_limits.plan_name_short_chars": {
+  "title": "Nombre corto de una app",
+  "description": "Cuánto debería medir el nombre de una app si no le pones tú uno más largo, para que quepa en el cajón y en la cabecera sin difuminarse."
+ },
  "app_maker_limits.plan_subject_chars": {
   "title": "Longitud del asunto del plan",
   "description": "El asunto más largo que puede dar un plan (lo que nombra la conversación)."
@@ -1986,6 +2006,98 @@
  "incognito.instruction": {
   "title": "Instrucción de incógnito",
   "description": "Lo que se le dice al agente al final de sus instrucciones en una conversación de incógnito."
+ },
+ "attachments": {
+  "title": "Archivos adjuntos",
+  "description": ""
+ },
+ "attachments.enabled": {
+  "title": "Permitir adjuntar",
+  "description": "Si se pueden adjuntar archivos a una conversación."
+ },
+ "attachments.max_mb": {
+  "title": "Tamaño máximo",
+  "description": "El archivo más grande que se puede adjuntar, en MB."
+ },
+ "attachments.max_per_conversation": {
+  "title": "Archivos por conversación",
+  "description": "Cuántos archivos puede tener una conversación."
+ },
+ "attachments.types": {
+  "title": "Tipos de archivo",
+  "description": "Los tipos de archivo que se pueden adjuntar, por su extensión. Solo cuentan los que Medra sabe leer."
+ },
+ "attachments.max_text_chars": {
+  "title": "Texto máximo por archivo",
+  "description": "Lo máximo que se guarda del texto de un archivo. Uno más largo se corta, y se le dice al agente."
+ },
+ "attachments.part_chars": {
+  "title": "Tamaño de cada parte",
+  "description": "Un archivo sin páginas propias (un texto, un documento de Word) se lee en partes de unos tantos caracteres."
+ },
+ "attachments.inline_chars": {
+  "title": "Archivo entero hasta",
+  "description": "Un archivo con un texto de como mucho estos caracteres se le da entero al agente, en cada turno. Uno más largo se lee con attachment_read."
+ },
+ "attachments.inline_total_chars": {
+  "title": "Texto entero por turno",
+  "description": "Lo máximo del texto de todos los archivos de la conversación que se da entero en un turno. Los que no caben se leen con attachment_read."
+ },
+ "attachments.read_chars": {
+  "title": "Lectura máxima",
+  "description": "Lo máximo de texto que devuelve una lectura con attachment_read."
+ },
+ "attachments.search_hits": {
+  "title": "Resultados de búsqueda",
+  "description": "Cuántos sitios devuelve como mucho una búsqueda en un archivo."
+ },
+ "attachments.search_context_chars": {
+  "title": "Contexto de cada resultado",
+  "description": "Cuánto texto alrededor de cada sitio encontrado se muestra."
+ },
+ "attachments.instruction": {
+  "title": "Instrucción de los archivos",
+  "description": "Lo que se le dice al agente cuando la conversación tiene archivos. {files} es una línea por archivo."
+ },
+ "attachments.inline_line": {
+  "title": "Línea de un archivo entero",
+  "description": "La línea de un archivo que se da entero. Se rellenan {name}, {kind}, {units}, {id} y {text}."
+ },
+ "attachments.tool_line": {
+  "title": "Línea de un archivo largo",
+  "description": "La línea de un archivo que se lee con attachment_read. Se rellenan {name}, {kind}, {units}, {chars} y {id}."
+ },
+ "attachments.unreadable_line": {
+  "title": "Línea de un archivo ilegible",
+  "description": "La línea de un archivo que no se pudo leer. Se rellenan {name}, {kind}, {id} y {problem}."
+ },
+ "attachments.scanned": {
+  "title": "PDF sin texto",
+  "description": "Lo que lees cuando un PDF no tiene texto, por idioma. {name} es el nombre del archivo."
+ },
+ "attachments.empty": {
+  "title": "Archivo vacío",
+  "description": "Lo que lees cuando un archivo no tiene nada de texto, por idioma. {name} es el nombre del archivo."
+ },
+ "attachments.unreadable": {
+  "title": "Archivo ilegible",
+  "description": "Lo que lees cuando un archivo no se puede abrir, por idioma. {name} es el nombre del archivo."
+ },
+ "attachments.too_big": {
+  "title": "Archivo demasiado grande",
+  "description": "Lo que lees cuando un archivo pesa demasiado, por idioma. {name} es el nombre del archivo y {mb} el límite."
+ },
+ "attachments.not_allowed": {
+  "title": "Tipo no admitido",
+  "description": "Lo que lees cuando un tipo de archivo no se puede adjuntar, por idioma. {name} es el nombre del archivo y {types} los tipos que sí."
+ },
+ "attachments.too_many": {
+  "title": "Demasiados archivos",
+  "description": "Lo que lees cuando una conversación ya tiene todos los archivos que puede, por idioma. {count} es el límite."
+ },
+ "attachments.cut": {
+  "title": "Archivo cortado",
+  "description": "Lo que lees cuando el texto de un archivo se cortó a max_text_chars, por idioma. {name} es el nombre del archivo."
  },
  "prompts.app_maker_icons": {
   "title": "Iconos por significado",

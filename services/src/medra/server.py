@@ -18,10 +18,14 @@ from medra.adapt.book import ChangeBook, ChangeError
 from medra.apps.access import AccessError
 from medra.adapt.tools import change_tools
 from medra.apps.context import mark, marked, with_app
+from medra.attachments.api import add_attachment_routes
+from medra.attachments.store import with_attachments
 from medra.apps.book import AppBook
 from medra.apps.migrate import migrate_all
 from medra.apps.live import LiveApps, run_live_schedule
 from medra.apps.template import AppError as AppsError
+from medra.apps.reach import READS
+from medra.apps.versions import authored
 from medra.check import library_check, library_reader
 from medra.connectors import SUGGEST, Connectors
 from medra.connectors_api import add_connector_routes
@@ -167,6 +171,11 @@ class ToolCallRequest(BaseModel):
 class GrantRequest(BaseModel):
     tool: str
     permission: str | None = None  # allow or deny; None forgets the answer
+
+
+class CopyRequest(BaseModel):
+    data: bool | None = None  # whether its records come too; None follows app_copy_data
+    language: str | None = None  # the language of the copy's name; None, the app's
 
 
 class AppStateRequest(BaseModel):
@@ -321,6 +330,7 @@ def create_app(
         routine = turn.get("kind") == "routine"
         if not routine and turn.get("app"):
             agent = with_app(agent, apps, turn["app"])
+        agent = with_attachments(agent, settings, runs.folder, conversation)
         provider = roles.route(provider_of, "routines" if routine else f"agent:{agent.id}", agent)
         patient = settings.model_copy(update={"approval_seconds": settings.run_approval_seconds})
         keep = keeper(turn)
@@ -928,6 +938,17 @@ def create_app(
         except AppsError as error:
             raise app_failed(error) from error
 
+    def reached(app_id: str, named: Any) -> str:
+        """The app an app's call to app_data reaches: itself, unless the call names another of the person's apps by its
+        id. Whether it may is the one rule's (apps/reach.py): only to read, only an app its parts declare, and only once
+        the person allowed that pair. A name that is no app's id reaches the app itself, as before."""
+        if isinstance(named, str) and named and named != app_id:
+            try:
+                return apps.instance(named).id
+            except AppsError:
+                pass
+        return app_id
+
     def app_tool(app_id: str, name: str, args: dict[str, Any]):
         """The tool an app's call names, the permission it needs, and the args it runs with. A call to net_fetch is decided
         by the host it reaches (network:<host>), so one Allow covers a direct request and one through the server."""
@@ -936,7 +957,7 @@ def create_app(
             raise HTTPException(404, f"there is no tool called {name}")
         caller = apps.caller(app_id)
         if name == "app_data":
-            args = {**args, "app": app_id}  # an app only ever touches its own data
+            args = {**args, "app": reached(app_id, args.get("app"))}
         key = scope_of(entry, args)
         if entry.scope is not None and key is None:
             raise HTTPException(400, f"{name} cannot tell what this call reaches; check its arguments")
@@ -954,6 +975,14 @@ def create_app(
         out = []
         language = apps.instance(app_id).lang
         for name in caller.tools:
+            if name.startswith(READS) and "app_data" in tools:
+                other = name[len(READS) :]
+                try:
+                    title = apps.instance(other).name
+                except AppsError:
+                    continue
+                out.append({"name": name, "title": title, "effect": Effect.READ.value, "permission": decide_entry(caller, tools["app_data"], {"app": other, "action": "read"}).value})
+                continue
             tool = network_tool(name[len(NETWORK) :]) if name.startswith(NETWORK) else (tools[name].tool if name in tools else None)
             if tool is not None:
                 title = tools[name].title_in(language) if name in tools else tool.title or name
@@ -989,6 +1018,38 @@ def create_app(
             raise HTTPException(400, "permission is allow, deny or null")
         try:
             return apps.grant(app_id, request.tool, request.permission)
+        except AppsError as error:
+            raise app_failed(error) from error
+
+    @app.get("/apps/{app_id}/versions", dependencies=[Depends(authorize)])
+    async def app_versions(app_id: str) -> dict[str, Any]:
+        """The app's versions, newest first: when each was made, by whom (maker, person or agent), what changed, and
+        which one it shows now. They keep its look and manifest, never its data."""
+        require_apps()
+        try:
+            return {"versions": apps.versions_of(app_id), "keep": settings.app_versions_keep}
+        except AppsError as error:
+            raise app_failed(error) from error
+
+    @app.post("/apps/{app_id}/versions/{n}/restore", dependencies=[Depends(authorize)])
+    async def restore_app_version(app_id: str, n: int) -> dict[str, Any]:
+        """Takes the app back to version n's look and gives the app as it is now. Its data stays. The rollback is a new
+        version, so it can be undone."""
+        require_apps()
+        try:
+            with authored("person"):
+                return apps.restore(app_id, n)
+        except AppsError as error:
+            raise app_failed(error) from error
+
+    @app.post("/apps/{app_id}/copy", dependencies=[Depends(authorize)])
+    async def copy_app(app_id: str, request: CopyRequest) -> dict[str, Any]:
+        """Makes a copy of the app with a new id and a copy's name ("Agua (copia)"), and gives the copy. Its records come
+        too only when `data` is true (or app_copy_data when it is left out)."""
+        require_apps()
+        try:
+            with authored("person"):
+                return apps.duplicate(app_id, request.data, request.language)
         except AppsError as error:
             raise app_failed(error) from error
 
@@ -1065,6 +1126,8 @@ def create_app(
     add_page_routes(app, settings, pages, agent_for_turn, lambda agent: roles.route(provider_of, "page", agent), check, tools, authorize, library_reader(settings))
     # What an empty conversation offers to ask, from what the person has (medra/examples.py).
     add_example_routes(app, settings, book, apps, connectors, authorize)
+    # Files attached to a conversation for its agent to read (medra/attachments).
+    add_attachment_routes(app, settings, runs, authorize)
 
     @app.post("/runs", dependencies=[Depends(authorize)])
     async def start_run(request: RunRequest) -> dict[str, object]:
@@ -1095,6 +1158,8 @@ def create_app(
             except AppsError as error:
                 raise app_failed(error) from error
             agent = with_app(agent, apps, opened_in)
+        # The files attached to the conversation, given whole when short, read with attachment_read when not.
+        agent = with_attachments(agent, settings, runs.folder, conversation)
         provider = roles.route(provider_of, f"agent:{agent.id}", agent)
         # The person may be away when the turn asks: it waits for them far longer than a turn tied to a request.
         patient = settings.model_copy(update={"approval_seconds": settings.run_approval_seconds})
