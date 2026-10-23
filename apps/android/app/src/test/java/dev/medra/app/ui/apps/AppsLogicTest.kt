@@ -23,9 +23,51 @@ class AppsLogicTest {
       MedraApp("x", "Mi app", "sparkles", "live", "") to null,
       MedraApp("x", "Mi app", "sparkles", "live", "   ") to null,
       MedraApp("meditar", "Meditar", "repeat", "habit", "Hábito") to "Hábito",
-      MedraApp("t", "Tiempo en Vigo", "sun", "weather", " Tiempo ") to "Tiempo",
+      // The name says it: the same word, a word that starts the same, accents and case aside.
+      MedraApp("t", "Tiempo en Vigo", "sun", "weather", " Tiempo ") to null,
+      MedraApp("m", "Meditar", "flower", "meditation", "Meditación") to null,
+      MedraApp("e", "ENTRENO de pierna", "dumbbell", "workout", "Entreno") to null,
+      // The icon says it: the app kept its template's own icon.
+      MedraApp("b", "Boxeo", "dumbbell", "workout", "Entreno", templateIcon = "dumbbell") to null,
+      // Neither does: the kind adds something.
+      MedraApp("b", "Boxeo", "hand", "workout", "Entreno", templateIcon = "dumbbell") to "Entreno",
+      MedraApp("g", "Gastos", "wallet", "tracker", "Seguimiento", templateIcon = "chart-line") to "Seguimiento",
+      MedraApp("l", "Lista de la compra", "list", "checklist", "Lista") to null,
+      // A word shorter than the stem must be the same word, not a prefix of one.
+      MedraApp("a", "Agua", "droplet", "x", "Agu") to "Agu",
     )
     for ((app, said) in cases) assertEquals(app.toString(), said, kindLabel(app))
+  }
+
+  @Test
+  fun `one function decides an app's header for every kind of app, with two actions in sight and the rest in the menu`() {
+    val bar = listOf(AppAction.Medra, AppAction.More)
+    val cases = listOf(
+      // A note template, on Medra's home, with a widget it can add.
+      AppHeaderFacts(loaded = true, onHome = true, canAddWidget = true) to
+        AppHeaderPlan(bar, listOf(AppAction.RemoveFromHome, AppAction.AddWidget, AppAction.Pause, AppAction.Delete)),
+      // A canvas, off the home, while Medra is not the launcher.
+      AppHeaderFacts(loaded = true, canPinToPhone = true, hasGrants = true) to
+        AppHeaderPlan(bar, listOf(AppAction.AddToHome, AppAction.PinToPhone, AppAction.Pause, AppAction.ForgetAnswers, AppAction.Delete)),
+      // A live screen: refreshing is the menu's first item, not a button in the header.
+      AppHeaderFacts(loaded = true, live = true) to
+        AppHeaderPlan(bar, listOf(AppAction.Refresh, AppAction.AddToHome, AppAction.Pause, AppAction.Delete)),
+      // Paused, live or not.
+      AppHeaderFacts(loaded = true, live = true, paused = true) to
+        AppHeaderPlan(bar, listOf(AppAction.Refresh, AppAction.AddToHome, AppAction.Resume, AppAction.Delete)),
+      AppHeaderFacts(loaded = true, paused = true, onHome = true) to
+        AppHeaderPlan(bar, listOf(AppAction.RemoveFromHome, AppAction.Resume, AppAction.Delete)),
+      // Still being read, or deleted elsewhere: nothing to act on.
+      AppHeaderFacts(loaded = false, live = true) to AppHeaderPlan(emptyList(), emptyList()),
+      AppHeaderFacts(loaded = true, gone = true) to AppHeaderPlan(emptyList(), emptyList()),
+    )
+    for ((facts, plan) in cases) {
+      val made = appHeaderPlan(facts)
+      assertEquals(facts.toString(), plan, made)
+      // Whatever the kind, at most two actions sit in the header, and delete is the menu's last item.
+      assert(made.bar.size <= 2)
+      if (made.menu.isNotEmpty()) assertEquals(AppAction.Delete, made.menu.last())
+    }
   }
 
   @Test
@@ -54,8 +96,10 @@ class AppsLogicTest {
     assertEquals("Hábito", rowSubline(AppRow(habit)))
     assertEquals("Hábito · 1 / 1", rowSubline(AppRow(habit, "1 / 1")))
     // A live app says its figure, or its template while it has none.
-    val live = MedraApp("tiempo", "Tiempo en Vigo", "sun", "weather", "Tiempo", templateKind = "live")
+    val live = MedraApp("tiempo", "Vigo", "sun", "weather", "Tiempo", templateKind = "live")
     assertEquals("Tiempo", rowSubline(AppRow(live)))
+    // Named "Tiempo en Vigo", the name already says the kind.
+    assertNull(rowSubline(AppRow(live.copy(name = "Tiempo en Vigo"))))
     assertEquals("14 °C", rowSubline(AppRow(live, "14 °C")))
     assertNull(rowSubline(AppRow(MedraApp("x", "Pantalla viva", "sparkles", "live", " pantalla viva ", templateKind = "live"))))
   }

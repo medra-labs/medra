@@ -110,9 +110,9 @@ class AppHomeActions(val add: (MedraApp) -> Unit, val remove: (String) -> Unit, 
  * One app, full screen in its own task, as an installed app is: its screen, drawn as the chat draws a screen, under a quiet
  * top bar with its icon and name, and what can be done to it. There is no way back in the bar: leaving it is the system's
  * back or Medra's bar, as with any app. A button of the screen logs an entry and the figures change where they are (the
- * number counts, the bar grows). The bin deletes, asking again in its own square; the menu puts it on Medra's home or takes
- * it off, adds its widget, pins it to the phone's launcher, pauses or resumes it, and opens what Medra's agents may do with
- * its data. Medra's face in the bar opens Medra with the app in context ([AppMedraSheet]), a conversation over the app that
+ * number counts, the bar grows). The header holds only Medra and "…" ([appHeaderPlan]); the menu refreshes a live app,
+ * puts it on Medra's home or takes it off, adds its widget, pins it to the phone's launcher, pauses or resumes it, takes
+ * back what was allowed, and deletes it with Undo on the screen it goes back to. Medra's face in the bar opens Medra with the app in context ([AppMedraSheet]), a conversation over the app that
  * reads, logs and changes it as Medra may; what it logs shows in the figures above while it answers.
  */
 @Composable
@@ -168,49 +168,68 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
       Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (!state.gone) MiniAppIcon(app?.icon ?: "layout-grid", 32.dp, paused = app?.paused == true)
         Column(Modifier.weight(1f)) {
-          // Beside up to four actions the name has little room on a phone: it goes on to a second line before it fades.
+          // One line beside two actions, its end fading when it is long.
           FadingLines(app?.name.orEmpty(), look.titleLines, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium))
-          // With nothing to say under it, the name stays alone and centred beside the icon.
-          val under = app?.let { listOfNotNull(kindLabel(it), stringResource(R.string.app_paused_label).takeIf { _ -> it.paused }).joinToString(" · ") }.orEmpty()
+          // The kind only when it adds something (kindLabel); with nothing under it the name stays alone, centred by the icon.
+          val under = app?.let { listOfNotNull(kindLabel(it, look), stringResource(R.string.app_paused_label).takeIf { _ -> it.paused }).joinToString(" · ") }.orEmpty()
           if (under.isNotEmpty()) FadingText(under, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (app != null && detail?.live != null) RefreshButton(viewModel::refresh)
-        if (app != null && detail != null && !state.gone) AppMedraButton(medraFace, appMedraState(medraTurns, medraFace)) {
-          if (!medraOpened) {
-            medraOn = detail.conversation
-            medraOpened = true
-          }
-          panel = if (panel == "medra") null else "medra"
-        }
-        if (app != null) {
+        val header = appHeaderPlan(
+          AppHeaderFacts(
+            loaded = app != null && detail != null,
+            gone = state.gone,
+            live = detail?.live != null,
+            paused = app?.paused == true,
+            onHome = onHome,
+            canAddWidget = home.addWidget != null,
+            canPinToPhone = home.pinToPhone != null,
+            hasGrants = grantsOf(detail?.raw ?: kotlinx.serialization.json.JsonObject(emptyMap())).isNotEmpty(),
+          ),
+        )
+        if (app != null && detail != null) {
           // Deleting closes the page at once and offers Undo on the screen it goes back to; the app goes for good after it.
-          val plan = removalPlan(RemovalKind.App)
-          val removed = stringResource(plan.words, app.name)
-          val removedDetail = plan.detail?.let { stringResource(it) }
-          MedraButton(
-            onClick = {
+          val removal = removalPlan(RemovalKind.App)
+          val removed = stringResource(removal.words, app.name)
+          val removedDetail = removal.detail?.let { stringResource(it) }
+          val sayRefresh = stringResource(R.string.app_refresh)
+          val sayAddToHome = stringResource(R.string.add_to_home)
+          val sayRemoveFromHome = stringResource(R.string.remove_from_home)
+          val sayAddWidget = stringResource(R.string.add_widget_to_home)
+          val sayPinToPhone = stringResource(R.string.add_to_phone_home)
+          val sayPause = stringResource(R.string.pause)
+          val sayResume = stringResource(R.string.resume)
+          val sayForget = stringResource(R.string.app_forget_answers)
+          val sayDelete = stringResource(R.string.app_delete)
+          fun item(action: AppAction): MenuItem? = when (action) {
+            AppAction.Refresh -> MenuItem(sayRefresh, "refresh-cw") { viewModel.refreshAndSay() }
+            AppAction.AddToHome -> MenuItem(sayAddToHome, "house-plus") { home.add(app) }
+            AppAction.RemoveFromHome -> MenuItem(sayRemoveFromHome, "circle-minus") { home.remove(app.id) }
+            // Its widget always goes on Medra's home.
+            AppAction.AddWidget -> home.addWidget?.let { add -> MenuItem(sayAddWidget, "layout-dashboard") { add(app) } }
+            // A shortcut on the phone's own launcher, only when Medra is not the launcher (Medra's home is the one above).
+            AppAction.PinToPhone -> home.pinToPhone?.let { pin -> MenuItem(sayPinToPhone, "smartphone") { pin(app) } }
+            AppAction.Pause -> MenuItem(sayPause, "pause") { viewModel.setPaused(true) }
+            AppAction.Resume -> MenuItem(sayResume, "play") { viewModel.setPaused(false) }
+            // What the person allowed this app's parts (a host, a tool) can be taken back in one tap; each asks again.
+            AppAction.ForgetAnswers -> MenuItem(sayForget, "lock") { viewModel.forgetAnswers() }
+            AppAction.Delete -> MenuItem(sayDelete, "trash-2") {
               Removals.shared.remove(RemovalKind.App, removed, removedDetail, hide = onDeleted, restore = {}, commit = { viewModel.deleteForGood() })
-            },
-            label = stringResource(R.string.app_delete),
-            icon = "trash-2",
-            variant = ButtonVariant.Ghost,
-            size = ButtonSize.Sm,
-          )
-          PopoverMenu(
-            label = stringResource(R.string.more),
-            items = listOfNotNull(
-              if (onHome) MenuItem(stringResource(R.string.remove_from_home), "circle-minus") { home.remove(app.id) }
-              else MenuItem(stringResource(R.string.add_to_home), "house-plus") { home.add(app) },
-              // Its widget always goes on Medra's home.
-              home.addWidget?.let { add -> MenuItem(stringResource(R.string.add_widget_to_home), "layout-dashboard") { add(app) } },
-              // A shortcut on the phone's own launcher, only when Medra is not the launcher (Medra's home is the one above).
-              home.pinToPhone?.let { pin -> MenuItem(stringResource(R.string.add_to_phone_home), "smartphone") { pin(app) } },
-              if (app.paused) MenuItem(stringResource(R.string.resume), "play") { viewModel.setPaused(false) }
-              else MenuItem(stringResource(R.string.pause), "pause") { viewModel.setPaused(true) },
-              // What the person allowed this app's parts (a host, a tool) can be taken back in one tap; each asks again.
-              if (grantsOf(detail?.raw ?: kotlinx.serialization.json.JsonObject(emptyMap())).isNotEmpty()) MenuItem(stringResource(R.string.app_forget_answers), "lock") { viewModel.forgetAnswers() } else null,
-            ),
-          ) { lucide("ellipsis")?.let { Icon(it, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
+            }
+            AppAction.Medra, AppAction.More -> null
+          }
+          for (action in header.bar) when (action) {
+            AppAction.Medra -> AppMedraButton(medraFace, appMedraState(medraTurns, medraFace)) {
+              if (!medraOpened) {
+                medraOn = detail.conversation
+                medraOpened = true
+              }
+              panel = if (panel == "medra") null else "medra"
+            }
+            AppAction.More -> PopoverMenu(label = stringResource(R.string.more), items = header.menu.mapNotNull(::item)) {
+              lucide("ellipsis")?.let { Icon(it, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            else -> Unit
+          }
         }
       }
     }
@@ -302,52 +321,6 @@ private fun appSandboxHost(detail: MedraAppDetail, viewModel: AppViewModel): San
 @Composable
 fun liveWords(): LiveWords =
   LiveWords(stringResource(R.string.app_live_making), stringResource(R.string.app_live_failed_with), stringResource(R.string.app_live_failed))
-
-/**
- * Makes a live app's screen again now: an icon at rest that gathers while it works and widens into what happened, such
- * as "Updated" or, when the backend says it was refreshed a moment ago, how long to wait.
- */
-@Composable
-private fun RefreshButton(refresh: () -> Deferred<RefreshOutcome>) {
-  val look = actionSettings()
-  val scope = rememberCoroutineScope()
-  var phase by remember { mutableStateOf(ActionPhase.Rest) }
-  var after by remember { mutableStateOf("") }
-  val label = stringResource(R.string.app_refresh)
-  val working = stringResource(R.string.app_refreshing)
-  val done = stringResource(R.string.app_refreshed)
-  val failed = stringResource(R.string.app_refresh_failed)
-  val offline = stringResource(R.string.app_refresh_unreachable)
-  val wait = stringResource(R.string.app_refresh_wait)
-  LaunchedEffect(phase) {
-    if (phase == ActionPhase.Done || phase == ActionPhase.Failed) {
-      delay(look.resultMillis.toLong())
-      phase = ActionPhase.Rest
-    }
-  }
-  ActionButtonFace(
-    phase,
-    ActionLabels(label, working, after, after),
-    "refresh-cw",
-    onClick = {
-      if (phase.pressable()) {
-        phase = ActionPhase.Working
-        scope.launch {
-          val outcome = refresh().await()
-          after = when (outcome) {
-            is RefreshOutcome.Made -> done
-            is RefreshOutcome.TooSoon -> wait.format(outcome.seconds)
-            RefreshOutcome.Unreachable -> offline
-            RefreshOutcome.Failed -> failed
-          }
-          phase = if (outcome is RefreshOutcome.Made) ActionPhase.Done else ActionPhase.Failed
-        }
-      }
-    },
-    variant = ActionVariant.Ghost,
-    size = ActionSize.Compact,
-  )
-}
 
 /** The shape of an app's screen while it is read: a ring and a row of bars. */
 @Composable

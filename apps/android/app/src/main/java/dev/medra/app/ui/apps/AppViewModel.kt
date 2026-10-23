@@ -222,6 +222,22 @@ class AppViewModel(
       outcome
     }
 
+  /**
+   * Refreshes from the header's menu: while the screen is made the line above it says so, and the line under the screen
+   * then says what happened ("Actualizado", how long to wait, no connection).
+   */
+  fun refreshAndSay() {
+    viewModelScope.launch {
+      val notice = when (val outcome = refresh().await()) {
+        is RefreshOutcome.Made -> AppNotice(env.text(R.string.app_refreshed))
+        is RefreshOutcome.TooSoon -> AppNotice(env.text(R.string.app_refresh_wait).format(outcome.seconds))
+        RefreshOutcome.Unreachable -> AppNotice(env.text(R.string.app_refresh_unreachable), error = true)
+        RefreshOutcome.Failed -> AppNotice(env.text(R.string.app_refresh_failed), error = true)
+      }
+      _state.update { it.copy(notice = notice) }
+    }
+  }
+
   /** The screen is read again from the program. After an entry its values start over, so the field is empty for the next. */
   private suspend fun show(detail: MedraAppDetail, fresh: Boolean) {
     val lib = env.library()

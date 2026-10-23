@@ -72,7 +72,7 @@ fun appMedraState(turns: List<ChatTurn>, face: Agent): AvatarState = chatAvatarS
 @Composable
 fun AppMedraButton(face: Agent, state: AvatarState, onClick: () -> Unit) {
   val label = stringResource(R.string.app_medra_open)
-  Box(Modifier.size(40.dp).pressTone(CircleShape, onClick = onClick).semantics { contentDescription = label; role = Role.Button }, contentAlignment = Alignment.Center) {
+  Box(Modifier.size(48.dp).pressTone(CircleShape, onClick = onClick).semantics { contentDescription = label; role = Role.Button }, contentAlignment = Alignment.Center) {
     AgentAvatar(face.id, face.icon, state, 28.dp)
   }
 }

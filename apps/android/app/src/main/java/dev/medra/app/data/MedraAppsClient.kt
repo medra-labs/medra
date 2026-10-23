@@ -30,6 +30,8 @@ data class MedraApp(
   val created: String = "",
   /** `note` for an app that keeps its data in a note, `live` for one that reads it by itself (the weather, a live screen). */
   val templateKind: String = "note",
+  /** The template's own icon, a Lucide name; empty from a server that does not send it. */
+  val templateIcon: String = "",
 ) {
   val live: Boolean get() = templateKind == "live"
 
@@ -263,6 +265,7 @@ class MedraAppsClient(
         store = o.text("store").orEmpty(),
         created = o.text("created").orEmpty(),
         templateKind = o.text("template_kind") ?: "note",
+        templateIcon = o.text("template_icon").orEmpty(),
       )
 
     private fun JsonObject.flag(key: String): Boolean = (this[key] as? JsonPrimitive)?.booleanOrNull ?: false
