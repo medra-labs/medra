@@ -95,7 +95,17 @@ import kotlinx.coroutines.delay
 
 /** What is running for you, then what could be. A card opens in place with its terms and what can be done to it. */
 @Composable
-fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier, onRoutines: (String) -> Unit = {}, onMemory: (String) -> Unit = {}, onConnections: (String) -> Unit = {}) {
+fun AgentsScreen(
+  onTalk: (String) -> Unit,
+  modifier: Modifier = Modifier,
+  onRoutines: (String) -> Unit = {},
+  onMemory: (String) -> Unit = {},
+  onConnections: (String) -> Unit = {},
+  /** Opens a skill in its editor. */
+  onSkill: (String) -> Unit = {},
+  /** Opens one MCP server's page from an agent's card, its card open there. */
+  onConnection: (agent: String, name: String) -> Unit = { _, _ -> },
+) {
   val viewModel: AgentsViewModel = viewModel { AgentsViewModel() }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val scroll = rememberScrollState()
@@ -163,6 +173,7 @@ fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier, onRout
             onTerms = { autonomy, days, changeTerm -> viewModel.terms(agent.id, autonomy, days, changeTerm) },
             uses = state.uses,
             onUse = { kind, key, level -> viewModel.setUse(agent.id, kind, key, level).await() },
+            onOpenUse = { kind, key -> if (kind == UseKind.Skills) onSkill(key) else if (kind == UseKind.Connections) onConnection(agent.id, key) },
           )
         }
         if (state.failed) Meta(stringResource(R.string.agent_action_failed), color = MaterialTheme.colorScheme.error)
@@ -200,7 +211,7 @@ private fun AppRows(rows: List<AppRow>) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        MiniAppIcon(app.icon, 40.dp, paused = app.paused, tone = colors.surface)
+        MiniAppIcon(app.icon, 40.dp, paused = app.paused, tone = colors.surface, hue = app.hue)
         Column(Modifier.weight(1f).alpha(if (app.paused) look.pausedAlpha else 1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
           FadingText(app.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
           // A live app says its figure and when it is from; a note app its template and its figures (rowSubline).
@@ -376,6 +387,7 @@ private fun AgentCard(
   onTerms: (autonomy: String?, days: Int?, changeTerm: Boolean) -> Unit,
   uses: Map<UseKind, List<UseItem>> = emptyMap(),
   onUse: suspend (UseKind, String?, String?) -> Boolean = { _, _, _ -> false },
+  onOpenUse: (UseKind, String) -> Unit = { _, _ -> },
 ) {
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
@@ -411,7 +423,7 @@ private fun AgentCard(
     }
     // The size is the card's to animate, so the controls only fade: after the card on opening, before it on closing.
     AnimatedVisibility(open, enter = fadeIn(tween(t.contentOpen, t.contentDelay, MedraEase)), exit = fadeOut(tween(t.contentLeave, easing = MedraEase))) {
-      AgentControls(agent, settings, onTerms, uses = uses, onUse = onUse)
+      AgentControls(agent, settings, onTerms, uses = uses, onUse = onUse, onOpenUse = onOpenUse)
     }
   }
 }

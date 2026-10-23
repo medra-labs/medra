@@ -545,7 +545,9 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
 
   val openNote = remember(backStack) { { name: String, line: Int? -> backStack.add(MemoryNotePage(name, line)); Unit } }
   val openConnections = remember(backStack) { { entry: String? -> backStack.add(Connections(add = entry)); Unit } }
-  CompositionLocalProvider(LocalAskBarOrigin provides askOrigin, LocalToasts provides toasts, LocalOpenApp provides openAppFrom, LocalHeldMenus provides menus, LocalOpenNote provides openNote, dev.medra.app.ui.agents.LocalOpenConnections provides openConnections) {
+  // Every Medra app's icon takes the look chosen in Personalizar, wherever it is drawn (ui/apps/AppFaces.kt).
+  val appIconLook = (state as? HomeUiState.Ready)?.home?.layout?.look?.appIcons ?: dev.medra.app.ui.home.AppIconLook.Neutral
+  CompositionLocalProvider(dev.medra.app.ui.apps.LocalAppIconLook provides appIconLook, LocalAskBarOrigin provides askOrigin, LocalToasts provides toasts, LocalOpenApp provides openAppFrom, LocalHeldMenus provides menus, LocalOpenNote provides openNote, dev.medra.app.ui.agents.LocalOpenConnections provides openConnections) {
   ProvideOrigins(origins) {
   // Back on the home with nothing open does nothing, as on any launcher: without this the system would send Medra, the home
   // screen, to the back and bring it straight back. Registered first, so every other back handler comes before it.
@@ -632,12 +634,12 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                   },
                 )
               }
-              entry<Agents> { AgentsScreen(onTalk = { backStack.add(Chat(agent = it)) }, onRoutines = { backStack.add(Routines(it)) }, onMemory = { backStack.add(Memory(it)) }, onConnections = { backStack.add(Connections(it)) }, modifier = Modifier.safeDrawingPadding()) }
+              entry<Agents> { AgentsScreen(onTalk = { backStack.add(Chat(agent = it)) }, onRoutines = { backStack.add(Routines(it)) }, onMemory = { backStack.add(Memory(it)) }, onConnections = { backStack.add(Connections(it)) }, onSkill = { backStack.add(SkillPage(it)) }, onConnection = { agent, name -> backStack.add(Connections(agent, open = name)) }, modifier = Modifier.safeDrawingPadding()) }
               entry<Memory> { key -> MemoryScreen(key.agent, onBack = { backStack.pop() }, onOpen = { backStack.add(MemoryNotePage(it)) }, modifier = Modifier.safeDrawingPadding()) }
               entry<Skills> { SkillsScreen(onBack = { backStack.pop() }, onOpen = { backStack.add(SkillPage(it)) }, onNew = { backStack.add(SkillPage()) }, modifier = Modifier.safeDrawingPadding()) }
               entry<SkillPage> { key -> SkillPageScreen(key.name, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<MemoryNotePage> { key -> MemoryNoteScreen(key.name, key.line, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
-              entry<Connections> { key -> dev.medra.app.ui.agents.ConnectionsScreen(key.agent, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), addEntry = key.add) }
+              entry<Connections> { key -> dev.medra.app.ui.agents.ConnectionsScreen(key.agent, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), addEntry = key.add, openEntry = key.open) }
               entry<Routines> { key -> RoutinesScreen(key.agent, onBack = { backStack.pop() }, onLog = { backStack.add(WakeLog(key.agent)) }, modifier = Modifier.safeDrawingPadding()) }
               entry<WakeLog> { key ->
                 WakeLogScreen(

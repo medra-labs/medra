@@ -461,6 +461,7 @@ fun HomeScreen(
       look = look,
       settings = settings,
       samples = remember(model) { iconSamples(model) },
+      minis = remember(model) { miniSamples(model) },
       tab = customizeTab,
       onTab = { customizeTab = it },
       onLook = actions.onLook,

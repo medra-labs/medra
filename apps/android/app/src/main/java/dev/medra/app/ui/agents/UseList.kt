@@ -158,6 +158,7 @@ fun UseList(
               },
               modifier = Modifier.padding(top = 6.dp),
               tag = "use-${kind.path}-picker",
+              trigger = false,
             )
           } else {
             MedraButton(
@@ -174,6 +175,147 @@ fun UseList(
     }
   }
 }
+
+/**
+ * What an agent can use of one [kind], the one place every kind and every screen goes through (the agent's card, hiring):
+ * a kind with levels (apps) is [UseList], with its level for every other app; a kind it has or not (skills, MCP servers)
+ * is [HasList], a list of what it has (docs/DESIGN.md).
+ */
+@Composable
+fun AgentUse(
+  kind: UseKind,
+  given: Given,
+  items: List<UseItem>,
+  onSet: suspend (key: String?, level: String?) -> Boolean,
+  onEdit: (String) -> Unit,
+  modifier: Modifier = Modifier,
+  startOpen: Boolean = false,
+) {
+  if (kind.levelled) UseList(kind, given, items, onSet, modifier, startOpen)
+  else HasList(kind, given, items, onSet, onEdit, modifier, startOpen)
+}
+
+/**
+ * What an agent has of a [kind] it has or not (skills, MCP servers): folded, its name and how many ("Skills · 3"); open,
+ * only what it has, each with edit ([onEdit] opens the skill or the server's page) and remove, and "Añadir" with a search
+ * over the rest. A change goes through [onSet] (on gives one, a null level takes it back, off takes away one the agent has
+ * because it has every other one); the row says it is saving, and what shows after is [given] as the server read it back.
+ */
+@Composable
+fun HasList(
+  kind: UseKind,
+  given: Given,
+  items: List<UseItem>,
+  onSet: suspend (key: String?, level: String?) -> Boolean,
+  onEdit: (String) -> Unit,
+  modifier: Modifier = Modifier,
+  startOpen: Boolean = false,
+) {
+  var open by remember { mutableStateOf(startOpen) }
+  var adding by remember { mutableStateOf(false) }
+  var query by remember { mutableStateOf("") }
+  var saving by remember { mutableStateOf<String?>(null) }
+  var failed by remember { mutableStateOf<String?>(null) }
+  val scope = rememberCoroutineScope()
+  val motion = LocalMotion.current
+  val colors = MaterialTheme.colorScheme
+  // Something the person no longer has (a skill archived, a server removed) is not shown.
+  val has = items.filter { given.has(it.key) }
+  val rest = items.filter { !given.has(it.key) }
+  fun set(key: String, level: String?) {
+    if (saving != null) return
+    saving = key
+    failed = null
+    scope.launch {
+      val kept = onSet(key, level)
+      saving = null
+      if (!kept) failed = key
+    }
+  }
+  Column(modifier.fillMaxWidth().animateContentSize(if (open) motion.open() else motion.close()).testTag("use-${kind.path}")) {
+    Row(
+      Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp))
+        .pressTone(RoundedCornerShape(12.dp), role = Role.Button) { open = !open; if (!open) adding = false }
+        .semantics { stateDescription = if (open) "expanded" else "collapsed" }
+        .padding(horizontal = 4.dp)
+        .testTag("use-${kind.path}-summary"),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Text(stringResource(R.string.use_count, stringResource(useTitle(kind)), has.size), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+      lucide(if (open) "chevron-up" else "chevron-down")?.let { Icon(it, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }
+    }
+    AnimatedVisibility(open, enter = disclosureIn(), exit = disclosureOut()) {
+      Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (has.isEmpty()) Meta(stringResource(useNoneHad(kind)), Modifier.padding(horizontal = 4.dp, vertical = 8.dp).testTag("use-${kind.path}-none"))
+        for (item in has) {
+          val edit = stringResource(R.string.use_edit, item.title)
+          val remove = stringResource(R.string.use_remove, item.title)
+          Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 4.dp).testTag("use-${kind.path}-${item.key}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+              item.icon?.let { name -> lucide(name)?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) } }
+              FadingText(item.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+              if (saving == item.key) StatusText(stringResource(R.string.agent_level_saving), working = true, style = MaterialTheme.typography.labelMedium)
+              MedraButton(onClick = { onEdit(item.key) }, icon = "pencil", description = edit, variant = ButtonVariant.Ghost, size = ButtonSize.Icon, modifier = Modifier.testTag("use-${kind.path}-${item.key}-edit"))
+              MedraButton(
+                onClick = { set(item.key, if (given.others == "on") "off" else null) },
+                icon = "x",
+                description = remove,
+                variant = ButtonVariant.Ghost,
+                size = ButtonSize.Icon,
+                enabled = saving == null,
+                modifier = Modifier.testTag("use-${kind.path}-${item.key}-remove"),
+              )
+            }
+            if (failed == item.key) StatusText(stringResource(R.string.agent_level_failed), error = true, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+          }
+        }
+        // One that was added and not kept says so, although it is not in the list.
+        failed?.takeIf { key -> has.none { it.key == key } }?.let {
+          StatusText(stringResource(R.string.agent_level_failed), error = true, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+        }
+        if (rest.isNotEmpty()) {
+          if (adding) {
+            SearchPicker(
+              label = stringResource(useAdd(kind)),
+              items = PickerSearch.filter(query, rest.map { PickerItem(it.key, it.title, it.line) }),
+              chosen = null,
+              chosenTitle = null,
+              query = query,
+              onQuery = { query = it },
+              open = true,
+              onOpen = { if (!it) { adding = false; query = "" } },
+              onPick = { key ->
+                adding = false
+                query = ""
+                set(key, "on")
+              },
+              modifier = Modifier.padding(top = 6.dp),
+              tag = "use-${kind.path}-picker",
+              trigger = false,
+            )
+          } else {
+            MedraButton(
+              onClick = { adding = true },
+              label = stringResource(R.string.use_add),
+              icon = "plus",
+              variant = ButtonVariant.Ghost,
+              size = ButtonSize.Sm,
+              modifier = Modifier.padding(top = 4.dp).testTag("use-${kind.path}-add"),
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+private fun useNoneHad(kind: UseKind): Int =
+  when (kind) {
+    UseKind.Apps -> R.string.agent_apps_none
+    UseKind.Skills -> R.string.use_skills_none_had
+    UseKind.Connections -> R.string.use_connections_none_had
+  }
 
 /** One row: the thing, and its level in sight as a pill that opens the levels in place, one tap away. */
 @Composable

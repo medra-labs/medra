@@ -21,7 +21,7 @@
         <ImageView
             android:layout_width="20dp"
             android:layout_height="20dp"
-            android:src="@drawable/lucide_ic_mic"
+            android:src="@drawable/widget_glyph_mic"
             android:tint="@color/widget_ink_secondary"
             android:importantForAccessibility="no" />
     </LinearLayout>

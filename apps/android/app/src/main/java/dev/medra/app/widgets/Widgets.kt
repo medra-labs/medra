@@ -2,6 +2,7 @@ package dev.medra.app.widgets
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import dev.medra.app.ui.render.Lucide
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -114,14 +115,11 @@ private fun Frame(onClick: Intent?, content: @Composable () -> Unit) {
 @Composable
 internal fun Glyph(name: String, size: Int, tint: ColorProvider = Tones.ink) {
   val context = LocalContext.current
-  val id = lucideId(context, name).takeIf { it != 0 } ?: lucideId(context, "layout-grid")
-  if (id != 0) Image(ImageProvider(id), contentDescription = null, modifier = GlanceModifier.size(size.dp), colorFilter = ColorFilter.tint(tint))
+  // Drawn white from the whole Lucide set and tinted by the widget, so it follows the day and the night tone.
+  val px = (size * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
+  val bitmap = Lucide.bitmap(context, name, px, android.graphics.Color.WHITE, fallback = "layout-grid") ?: return
+  Image(ImageProvider(bitmap), contentDescription = null, modifier = GlanceModifier.size(size.dp), colorFilter = ColorFilter.tint(tint))
 }
-
-private val renamed = mapOf("sliders" to "sliders-horizontal", "circle-help" to "circle-question-mark")
-
-internal fun lucideId(context: Context, name: String): Int =
-  context.resources.getIdentifier("lucide_ic_" + (renamed[name] ?: name).replace('-', '_'), "drawable", context.packageName)
 
 @Composable
 private fun UpdatedAt(updatedAt: Long, stale: Boolean) {

@@ -170,7 +170,9 @@ class AppActivity : ComponentActivity() {
     val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val keyboardUp = WindowInsets.ime.getBottom(density) > 0
     val barShown = barOn && !(keyboardUp && bar.hideWithKeyboard)
-    CompositionLocalProvider(LocalToasts provides toasts, LocalAppsSettings provides apps) {
+    // The app's header draws its icon in the look chosen in Personalizar, kept with the home's look.
+    val iconLook = remember { runCatching { dev.medra.app.ui.home.JsonHomeStore(context.applicationContext).load()?.look?.appIcons }.getOrNull() ?: dev.medra.app.ui.home.AppIconLook.Neutral }
+    CompositionLocalProvider(LocalToasts provides toasts, LocalAppsSettings provides apps, LocalAppIconLook provides iconLook) {
       // The line that says the server cannot be reached sits under the status bar, as on every Medra screen, and the page
       // moves down by its height while it shows.
       var lineHeight by remember { mutableIntStateOf(0) }

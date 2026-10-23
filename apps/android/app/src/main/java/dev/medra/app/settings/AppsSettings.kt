@@ -26,6 +26,11 @@ data class AppsSettings(
   val iconCorner: Float = 0.5f,
   /** The share of the icon its glyph takes. */
   val glyphShare: Float = 0.46f,
+  /** How much of the app's colour the soft tint of the "tint" icon look takes over the surface, in light and in dark. */
+  val iconTintLight: Float = 0.16f,
+  val iconTintDark: Float = 0.26f,
+  /** The glyph on the app's colour tile of the "tile" icon look. */
+  val iconTileGlyph: Long = 0xFFFFFFFF,
   /** How long the small line under the screen says what happened ("Logged", "Paused") before it goes. */
   val noticeMillis: Long = 2400,
   /** How long a call waits to connect, and to read a note app's answer, in milliseconds. */

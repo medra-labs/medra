@@ -140,10 +140,12 @@ fun ConnectionsScreen(
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
   addEntry: String? = null,
+  /** The server whose card is open when the screen opens: its page, from an agent's list. */
+  openEntry: String? = null,
   api: ConnectorsApi? = null,
   pickerSettings: dev.medra.app.settings.PickerSettings = dev.medra.app.settings.PickerSettings(),
 ) {
-  val viewModel: ConnectionsViewModel = viewModel(key = "connections:$agentId:$addEntry") { ConnectionsViewModel(agentId, api ?: ConnectorsApi.of(), addEntry, pickerSettings) }
+  val viewModel: ConnectionsViewModel = viewModel(key = "connections:$agentId:$addEntry:$openEntry") { ConnectionsViewModel(agentId, api ?: ConnectorsApi.of(), addEntry, pickerSettings, openEntry) }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val colors = MaterialTheme.colorScheme
   val scroll = rememberScrollState()

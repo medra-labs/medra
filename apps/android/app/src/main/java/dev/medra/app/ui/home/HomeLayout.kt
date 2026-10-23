@@ -90,6 +90,13 @@ data class HomePage(val items: List<Placed> = emptyList())
 enum class IconStyle { Default, Dark, Tinted, Clear }
 
 /**
+ * How a Medra app's icon looks on the home, in the drawer and in the app's header (docs/DECISIONS.md): its line icon in a
+ * neutral circle, white on a tile of the app's colour, or in its colour on a soft tint of it.
+ */
+@Serializable
+enum class AppIconLook { Neutral, Tile, Tint }
+
+/**
  * What is behind the home: the plain surface tone, one of the wallpapers Medra draws with a shader (named by
  * [HomeLook.preset]), or a photo the person picked. Drawn is kept as "Aurora" in the file, its name before there were
  * other drawn wallpapers.
@@ -116,6 +123,7 @@ data class HomeLook(
   val preset: String = "mist",
   val drift: Boolean = true,
   val veil: Float = 0f,
+  val appIcons: AppIconLook = AppIconLook.Neutral,
 )
 
 /**

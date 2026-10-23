@@ -72,6 +72,8 @@ fun AgentControls(
   uses: Map<UseKind, List<UseItem>> = emptyMap(),
   /** Where a change goes: the kind, the key (null for every other one) and the level (null takes it away); true once the server kept it. */
   onUse: suspend (UseKind, String?, String?) -> Boolean = { _, _, _ -> false },
+  /** Opens one thing the agent has, to change it: a skill in its editor, an MCP server on its page. */
+  onOpenUse: (UseKind, String) -> Unit = { _, _ -> },
 ) {
   Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
     // The agent that is always there has no terms.
@@ -88,7 +90,7 @@ fun AgentControls(
     // What it can use of each kind, as the server keeps it; a kind an older server does not send is left out.
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
       for (kind in UseKind.entries) {
-        agent.given(kind)?.let { given -> UseList(kind, given, uses[kind].orEmpty(), onSet = { key, level -> onUse(kind, key, level) }) }
+        agent.given(kind)?.let { given -> AgentUse(kind, given, uses[kind].orEmpty(), onSet = { key, level -> onUse(kind, key, level) }, onEdit = { onOpenUse(kind, it) }) }
       }
     }
   }

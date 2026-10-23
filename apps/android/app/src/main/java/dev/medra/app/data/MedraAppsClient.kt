@@ -32,6 +32,8 @@ data class MedraApp(
   val templateKind: String = "note",
   /** The template's own icon, a Lucide name; empty from a server that does not send it. */
   val templateIcon: String = "",
+  /** The app's own colour, light and dark, as the server paints it; null from a server that does not send it. */
+  val hue: AppHue? = null,
 ) {
   val live: Boolean get() = templateKind == "live"
 
@@ -64,6 +66,21 @@ data class LiveInfo(
 )
 
 /** One app as `GET /apps/{id}` sends it: the row, the screen to draw (OpenUI Lang) and the figures worked out from the note. */
+/** An app's own colour in light and in dark, as ARGB (`color` in the server's row, services/src/medra/apps/book.py). */
+@kotlinx.serialization.Serializable
+data class AppHue(val light: Long, val dark: Long) {
+  companion object {
+    private fun argb(hex: String?): Long? = hex?.removePrefix("#")?.takeIf { it.length == 6 }?.toLongOrNull(16)?.let { 0xFF000000 or it }
+
+    /** `{name, light: "#4a9bd1", dark: "#6db3e3"}`, or null when it is not that. */
+    fun of(o: JsonObject?): AppHue? {
+      if (o == null) return null
+      val light = argb((o["light"] as? JsonPrimitive)?.contentOrNull) ?: return null
+      return AppHue(light, argb((o["dark"] as? JsonPrimitive)?.contentOrNull) ?: light)
+    }
+  }
+}
+
 data class MedraAppDetail(
   val app: MedraApp,
   val program: String,
@@ -266,6 +283,7 @@ class MedraAppsClient(
         created = o.text("created").orEmpty(),
         templateKind = o.text("template_kind") ?: "note",
         templateIcon = o.text("template_icon").orEmpty(),
+        hue = AppHue.of(o["color"] as? JsonObject),
       )
 
     private fun JsonObject.flag(key: String): Boolean = (this[key] as? JsonPrimitive)?.booleanOrNull ?: false

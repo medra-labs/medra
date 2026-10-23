@@ -65,6 +65,11 @@
     <string name="wallpaper_motion">Slow movement</string>
     <string name="wallpaper_choice">Wallpaper: %1$s</string>
     <string name="icon_style_choice">Icons: %1$s</string>
+    <string name="app_icons_label">Medra apps</string>
+    <string name="app_icons_choice">App icons: %1$s</string>
+    <string name="app_icons_neutral">Neutral</string>
+    <string name="app_icons_tile">On its colour</string>
+    <string name="app_icons_tint">Soft colour</string>
     <string name="theme_choice">Theme: %1$s</string>
     <string name="wallpaper_plain">Plain</string>
     <string name="wallpaper_photo">Photo</string>

@@ -13,14 +13,13 @@ import android.net.Uri
 import android.os.Build
 import android.view.View
 import android.window.SplashScreen
-import androidx.core.content.ContextCompat
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.IconCompat
 import androidx.compose.ui.geometry.Rect
 import dev.medra.app.data.MedraApp
-import dev.medra.app.ui.render.lucideRes
+import dev.medra.app.ui.render.Lucide
 import dev.medra.app.widgets.LINK_SCHEME
 import dev.medra.app.widgets.WidgetLaunch
 import dev.medra.app.widgets.parseLaunch
@@ -88,15 +87,11 @@ object AppIconBitmap {
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tone }
     val size = sizePx.toFloat()
     if (adaptive) canvas.drawRect(0f, 0f, size, size, paint) else canvas.drawRoundRect(RectF(0f, 0f, size, size), size * corner, size * corner, paint)
-    val res = lucideRes(context, icon).takeIf { it != 0 } ?: lucideRes(context, "layout-grid")
-    val glyph = res.takeIf { it != 0 }?.let { ContextCompat.getDrawable(context, it)?.mutate() } ?: return bitmap
     // An adaptive icon shows only its middle 72 of 108 units, so the glyph is sized against that.
     val visible = if (adaptive) size * 72f / 108f else size
     val g = (visible * glyphShare).roundToInt()
-    val start = ((size - g) / 2f).roundToInt()
-    glyph.setTint(ink)
-    glyph.setBounds(start, start, start + g, start + g)
-    glyph.draw(canvas)
+    val start = ((size - g) / 2f).roundToInt().toFloat()
+    if (!Lucide.draw(context, icon, canvas, start, start, g.toFloat(), ink)) Lucide.draw(context, "layout-grid", canvas, start, start, g.toFloat(), ink)
     return bitmap
   }
 }

@@ -23,6 +23,8 @@ class MedraApplication : Application() {
 
   override fun onCreate() {
     super.onCreate()
+    // The icon set is read once, here, before the first screen draws an icon.
+    scope.launch { dev.medra.app.ui.render.Lucide.warm(this@MedraApplication) }
     val connection = PhoneNetwork.connect(this, scope)
     val installed = runCatching { PackageInfoCompat.getLongVersionCode(packageManager.getPackageInfo(packageName, 0)) }.getOrDefault(0L)
     val prefs = getSharedPreferences("medra-updates", Context.MODE_PRIVATE)

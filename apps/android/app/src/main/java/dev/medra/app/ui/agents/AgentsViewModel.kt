@@ -51,7 +51,7 @@ data class AgentsState(
   val uses: Map<UseKind, List<UseItem>>
     get() = mapOf(
       UseKind.Apps to appItems(apps.map { it.app }),
-      UseKind.Skills to skills.map { UseItem(it.name, SkillsClient.title(it.name), line = it.description) },
+      UseKind.Skills to skills.map { UseItem(it.name, it.shownTitle, line = it.description) },
       UseKind.Connections to connectors.map { UseItem(it.name, it.title, "plug") },
     )
 

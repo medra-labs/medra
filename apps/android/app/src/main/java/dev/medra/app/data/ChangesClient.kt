@@ -57,7 +57,7 @@ interface ChangesSource {
   suspend fun act(id: String, action: String): PieceChange?
 }
 
-class ChangesClient(private val connection: Connection = Connection.shared(), private val language: () -> String = { Locale.getDefault().toLanguageTag() }) : ChangesSource {
+class ChangesClient(private val connection: Connection = Connection.shared(), private val language: () -> String = { Locale.getDefault().language }) : ChangesSource {
   override suspend fun kinds(): List<AdaptingKind>? =
     connection.request("GET", "/adapting")?.takeIf { it.code == 200 }?.let { runCatching { json.decodeFromString<AdaptingKinds>(it.body).kinds }.getOrNull() }
 

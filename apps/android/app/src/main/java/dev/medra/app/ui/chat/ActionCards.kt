@@ -195,7 +195,9 @@ private fun ChangeCard(card: ChatCard.Change, modifier: Modifier, source: Change
   var busy by remember { mutableStateOf(false) }
   var failed by remember { mutableStateOf(false) }
   var open by rememberSaveable(card.id + ":diff") { mutableStateOf(false) }
-  LaunchedEffect(card.id) { source.change(card.id)?.let { state = it.state } }
+  // The server names it in the person's language, a shipped skill by its own title; until it answers, the phone's words.
+  var said by rememberSaveable(card.id + ":title") { mutableStateOf<String?>(null) }
+  LaunchedEffect(card.id) { source.change(card.id)?.let { state = it.state; said = it.title.takeIf { t -> t.isNotBlank() } } }
   fun act(action: String) {
     busy = true
     scope.launch {
@@ -209,7 +211,7 @@ private fun ChangeCard(card: ChatCard.Change, modifier: Modifier, source: Change
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
       IconTile(if (card.kind == "new_agent") "user-plus" else if (card.kind.endsWith("skill") || card.kind == "skill_edit") "book-open" else "file-pen-line")
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(changeTitle(card.kind, card.name), style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+        Text(said ?: changeTitle(card.kind, card.name), style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
         Text(
           stringResource(changeStateText(state)),
           Modifier.testTag("change-state:${card.id}"),

@@ -159,8 +159,6 @@ dependencies {
   androidTestImplementation(libs.androidx.test.runner)
   androidTestImplementation(libs.androidx.test.espresso.core)
 
-  // Icons: the same Lucide set as the web demo
-  implementation(libs.lucide.icons)
 
   // Reads the screens a model writes in OpenUI Lang
   implementation("dev.openui:openui-kotlin")

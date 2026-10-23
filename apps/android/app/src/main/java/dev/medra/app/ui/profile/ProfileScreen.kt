@@ -63,6 +63,7 @@ import dev.medra.app.R
 import dev.medra.app.data.Preference
 import dev.medra.app.settings.PersonalizationSettings
 import dev.medra.app.ui.actions.ActionButton
+import dev.medra.app.ui.actions.EditorHeader
 import dev.medra.app.ui.actions.ActionSize
 import dev.medra.app.ui.actions.ActionVariant
 import dev.medra.app.ui.actions.ButtonSize
@@ -432,7 +433,7 @@ internal fun Option(title: String, chosen: Boolean, tag: String, hint: String? =
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TextEditor(pref: Preference, onSave: suspend (String?) -> Boolean, onClose: () -> Unit) {
+internal fun TextEditor(pref: Preference, onSave: suspend (String?) -> Boolean, onClose: () -> Unit) {
   val colors = MaterialTheme.colorScheme
   // The cursor starts at the end of what is there, so a change starts where a person expects.
   var field by remember(pref.value) { mutableStateOf(pref.value.orEmpty().let { TextFieldValue(it, TextRange(it.length)) }) }
@@ -448,6 +449,15 @@ private fun TextEditor(pref: Preference, onSave: suspend (String?) -> Boolean, o
   val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
   LaunchedEffect(keyboard) { if (keyboard > 0) runCatching { seen.bringIntoView() } }
   Column(Modifier.fillMaxWidth().bringIntoViewRequester(seen), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Its header: the cross leaves the words as they were, the check keeps them (docs/DESIGN.md, every editor).
+    EditorHeader(
+      changed = text.trim() != pref.value.orEmpty().trim(),
+      onSave = { onSave(text.trim().ifEmpty { null }) },
+      onClose = onClose,
+      tag = "editor:${pref.id}",
+      saveTag = "save:${pref.id}",
+      closeTag = "cancel:${pref.id}",
+    )
     BasicTextField(
       field,
       { new -> field = new.copy(text = (if (pref.multiline) new.text else new.text.replace("\n", " ")).take(limit)) },
@@ -459,21 +469,6 @@ private fun TextEditor(pref: Preference, onSave: suspend (String?) -> Boolean, o
       interactionSource = source,
     )
     hintOf(pref.id)?.let { Meta(stringResource(it), Modifier.padding(start = 6.dp)) }
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-      if (pref.multiline && pref.maxChars != null) Meta(stringResource(R.string.profile_count, text.length, limit), Modifier.padding(start = 6.dp).testTag("count:${pref.id}"))
-      Spacer(Modifier.weight(1f))
-      MedraButton(onClick = onClose, icon = "x", description = stringResource(R.string.cancel), variant = ButtonVariant.Ghost, size = ButtonSize.Icon, modifier = Modifier.testTag("cancel:${pref.id}"))
-      ActionButton(
-        label = stringResource(R.string.profile_save),
-        workingLabel = stringResource(R.string.profile_saving),
-        doneLabel = stringResource(R.string.profile_saved),
-        errorLabel = stringResource(R.string.profile_not_saved),
-        icon = "check",
-        size = ActionSize.Icon,
-        variant = ActionVariant.Solid,
-        modifier = Modifier.testTag("save:${pref.id}"),
-        action = { onSave(text.trim().ifEmpty { null }) },
-      )
-    }
+    if (pref.multiline && pref.maxChars != null) Meta(stringResource(R.string.profile_count, text.length, limit), Modifier.padding(start = 6.dp).testTag("count:${pref.id}"))
   }
 }

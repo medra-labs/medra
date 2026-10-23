@@ -90,6 +90,9 @@ enum class UseKind(val path: String, val levels: List<String>, private val keyFi
   /** What the server read back after a change, from its answer. */
   fun answer(text: String): Given? = runCatching { Given.of(Json.parseToJsonElement(text).jsonObject[reply]) }.getOrNull()
 
+  /** Whether it has levels (apps), with a level for every other one; the rest an agent has or not, as a list of what it has. */
+  val levelled: Boolean get() = this == Apps
+
   /** The level an exception added for this kind starts at: the next one after the level of every other one, so it differs. */
   fun added(others: String): String = levels[(levels.indexOf(others) + 1).mod(levels.size)]
 }
@@ -97,6 +100,9 @@ enum class UseKind(val path: String, val levels: List<String>, private val keyFi
 /** What an agent can use of one kind: the person's level for each one they set ([levels], by key), and [others] for the rest. */
 data class Given(val levels: Map<String, String> = emptyMap(), val others: String) {
   fun level(key: String): String = levels[key] ?: others
+
+  /** Whether the agent has [key] of a kind it has or not: given, or not taken away while it has every other one. */
+  fun has(key: String): Boolean = level(key) == "on"
 
   companion object {
     /** `{levels: {key: level}, others}` as the server sends every kind; null for anything else. */

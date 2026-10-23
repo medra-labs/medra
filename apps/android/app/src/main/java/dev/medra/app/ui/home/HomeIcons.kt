@@ -116,7 +116,8 @@ internal fun AppIconImage(app: AppEntry, modifier: Modifier = Modifier, size: Dp
   val shape = remember(size) { RoundedCornerShape(size * 0.28f) }
   val mini = app.mini
   if (mini != null) {
-    MiniAppIcon(mini.icon, size, modifier, paused = mini.paused, tone = paint?.tile ?: MaterialTheme.colorScheme.surfaceVariant)
+    // The home's own style (dark, tinted, clear) makes every icon alike; as icons come, a Medra app takes its own look.
+    MiniAppIcon(mini.icon, size, modifier, paused = mini.paused, hue = mini.hue, styled = paint?.let { dev.medra.app.ui.apps.AppIconPaint(it.tile, it.glyph) })
     return
   }
   val context = LocalContext.current.applicationContext

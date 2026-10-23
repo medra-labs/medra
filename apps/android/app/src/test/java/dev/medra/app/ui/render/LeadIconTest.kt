@@ -6,10 +6,10 @@ import org.junit.Test
 
 /**
  * The icon a row or a carousel card leads with (docs/DECISIONS.md, "Arrows on rows and the group after a choice"): every
- * icon of the contract but the send arrow, which an older screen may still carry and which is drawn as no icon.
+ * Lucide icon the contract takes but the send arrow, which an older screen may still carry and which is drawn as no icon.
  */
 class LeadIconTest {
-  private val icons = Regex("\"([a-z0-9-]+)\"").findAll(File("../../../packages/contract/src/icon.ts").readText().substringAfter("z.enum([").substringBefore("]);")).map { it.groupValues[1] }.toList()
+  private val icons = Regex("\"([a-z0-9-]+)\"").findAll(File("../../../packages/contract/src/lucide.ts").readText().substringAfter("LUCIDE_ICONS").substringBefore("];")).map { it.groupValues[1] }.toList()
 
   @Test
   fun everyIconLeadsButTheSendArrow() {

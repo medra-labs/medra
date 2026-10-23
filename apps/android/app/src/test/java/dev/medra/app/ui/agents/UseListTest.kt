@@ -47,12 +47,12 @@ class UseListTest {
       answer = """"access": {"levels": {"uno": "read"}, "others": "none"}""",
     ),
     UseKind.Skills to Row(
-      "Habilidades", mapOf("off" to "No", "on" to "Sí"),
+      "Skills", mapOf("off" to "No", "on" to "Sí"),
       set = """{"name":"uno","on":true}""", unset = """{"name":"uno","on":null}""", others = """{"others":true}""",
       answer = """"skills": {"levels": {"uno": "on"}, "others": "off"}""",
     ),
     UseKind.Connections to Row(
-      "Conexiones", mapOf("off" to "No", "on" to "Sí"),
+      "Servidores MCP", mapOf("off" to "No", "on" to "Sí"),
       set = """{"name":"uno","on":true}""", unset = """{"name":"uno","on":null}""", others = """{"others":true}""",
       answer = """"connections": {"levels": {"uno": "on"}, "others": "off"}""",
     ),

@@ -27,7 +27,12 @@ data class Skill(
   val agents: List<String> = emptyList(),
   val versions: Int = 0,
   val body: String? = null,
+  /** The words a skill that ships with Medra has in the person's language ("Creador de apps"); null for any other. */
+  val title: String? = null,
 ) {
+  /** What the screen calls it: its own title, or its name as words. */
+  val shownTitle: String get() = title?.takeIf { it.isNotBlank() } ?: SkillsClient.title(name)
+
   /** A shipped skill the person changed: their copy is used instead of it. */
   val edited: Boolean get() = shipped && own
 }
@@ -46,11 +51,11 @@ sealed interface SkillAnswer {
 class SkillsClient(private val connection: Connection = Connection.shared()) {
   /** Every skill, archived ones included; null when the server cannot be reached. */
   suspend fun list(): List<Skill>? =
-    connection.request("GET", "/skills")?.takeIf { it.code == 200 }?.let { runCatching { skills(it.body) }.getOrNull() }
+    connection.request("GET", "/skills?lang=${Locale.getDefault().language}")?.takeIf { it.code == 200 }?.let { runCatching { skills(it.body) }.getOrNull() }
 
   /** One skill with its guide; null when it is not there or the server cannot be reached. */
   suspend fun get(name: String): Skill? =
-    connection.request("GET", "/skills/$name")?.takeIf { it.code == 200 }?.let { runCatching { skill(Json.parseToJsonElement(it.body).jsonObject) }.getOrNull() }
+    connection.request("GET", "/skills/$name?lang=${Locale.getDefault().language}")?.takeIf { it.code == 200 }?.let { runCatching { skill(Json.parseToJsonElement(it.body).jsonObject) }.getOrNull() }
 
   /** Writes a new skill or a new version of one; a shipped one gets the person's own copy. */
   suspend fun write(name: String, description: String, body: String, agents: List<String> = emptyList()): SkillAnswer {
@@ -98,6 +103,7 @@ class SkillsClient(private val connection: Connection = Connection.shared()) {
         agents = (o["agents"] as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty(),
         versions = o["versions"]?.jsonPrimitive?.intOrNull ?: 0,
         body = o["body"]?.jsonPrimitive?.contentOrNull,
+        title = (o["title"] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull,
       )
   }
 }

@@ -41,6 +41,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.setProgress
@@ -71,6 +72,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
 import dev.medra.app.data.AppEntry
+import dev.medra.app.data.AppHue
+import dev.medra.app.data.MiniFace
+import dev.medra.app.ui.apps.MiniAppIcon
 import dev.medra.app.settings.HomeSettings
 import dev.medra.app.settings.ThemeMode
 import dev.medra.app.theme.GroundDark
@@ -102,6 +106,8 @@ internal fun CustomizePanel(
   settings: HomeSettings,
   samples: List<AppEntry>,
   tab: CustomizeTab,
+  /** Two of the person's Medra apps, to draw the app icon looks with; Medra's own two stand in when there are none. */
+  minis: List<MiniFace> = emptyList(),
   onTab: (CustomizeTab) -> Unit,
   onLook: (HomeLook) -> Unit,
   onLookPreview: (HomeLook) -> Unit,
@@ -136,7 +142,7 @@ internal fun CustomizePanel(
         CustomizeTab.entries.indexOf(tab),
         listOf(
           { Column { WallpaperChoices(look, settings, onLook, onLookPreview, onPickPhoto) } },
-          { Column { IconChoices(look, settings.tints, samples, onLook) } },
+          { Column { IconChoices(look, settings.tints, samples, onLook); AppIconChoices(look, minis, onLook) } },
           { Column { ThemeChoices() } },
         ),
       )
@@ -372,6 +378,42 @@ private fun IconChoices(look: HomeLook, tints: List<Long?>, samples: List<AppEnt
     ToggleRow(stringResource(R.string.customize_labels), look.labels && !look.largeIcons, enabled = !look.largeIcons) { onLook(look.copy(labels = it)) }
   }
 }
+
+/**
+ * The look of Medra's own apps' icons (docs/DECISIONS.md): a neutral circle, white on the app's colour, or its colour on a
+ * soft tint, each drawn with two of the person's apps. It applies on the home, in the drawer and in each app's header.
+ */
+@Composable
+private fun AppIconChoices(look: HomeLook, minis: List<MiniFace>, onLook: (HomeLook) -> Unit) {
+  val shown = minis.take(2).ifEmpty { STAND_IN_MINIS }
+  Text(stringResource(R.string.app_icons_label), Modifier.padding(start = 20.dp, top = 12.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+  Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp).testTag("app-icon-looks"), horizontalArrangement = Arrangement.SpaceEvenly) {
+    AppIconLook.entries.forEach { each ->
+      val name = stringResource(appIconLookName(each))
+      PictureChoice(name, stringResource(R.string.app_icons_choice, name), look.appIcons == each, 96.dp, { onLook(look.copy(appIcons = each)) }) {
+        Row(Modifier.height(56.dp).padding(horizontal = 6.dp).testTag("app-icon-look-${each.name.lowercase()}"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+          shown.forEach { MiniAppIcon(it.icon, 36.dp, hue = it.hue, look = each) }
+        }
+      }
+    }
+  }
+}
+
+/** What stands in for the person's apps when they have none yet: water and the gym, in two of Medra's colours. */
+private val STAND_IN_MINIS = listOf(
+  MiniFace("water", "glass-water", hue = AppHue(0xFF4A9BD1, 0xFF6DB3E3)),
+  MiniFace("gym", "dumbbell", hue = AppHue(0xFFD98A52, 0xFFEBA274)),
+)
+
+internal fun appIconLookName(look: AppIconLook): Int = when (look) {
+  AppIconLook.Neutral -> R.string.app_icons_neutral
+  AppIconLook.Tile -> R.string.app_icons_tile
+  AppIconLook.Tint -> R.string.app_icons_tint
+}
+
+/** Two of the person's Medra apps on the home, to draw the app icon looks with. */
+internal fun miniSamples(model: HomeModel): List<MiniFace> =
+  (model.dock() + model.layout.placed().mapNotNull { model.entries[it] }).mapNotNull { it.mini }.distinctBy { it.app }.take(2)
 
 private fun styleName(style: IconStyle): Int = when (style) {
   IconStyle.Default -> R.string.icon_style_default

@@ -58,6 +58,7 @@ import dev.medra.app.ui.actions.ActionButton
 import dev.medra.app.ui.actions.ActionVariant
 import dev.medra.app.ui.actions.ButtonVariant
 import dev.medra.app.ui.actions.ConfirmButton
+import dev.medra.app.ui.actions.EditorHeader
 import dev.medra.app.ui.actions.MedraButton
 import androidx.compose.ui.platform.LocalContext
 import dev.medra.app.settings.RemovalKind
@@ -228,6 +229,16 @@ internal fun RoutineEditor(initial: RoutineDraft, refused: String?, onSave: susp
   var tried by remember { mutableStateOf(false) }
   val problems = if (tried) draft.problems() else emptyList()
   Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Its header: the cross leaves the routine as it was, the check keeps it once the draft is complete (docs/DESIGN.md).
+    EditorHeader(
+      changed = draft != initial,
+      onSave = {
+        tried = true
+        draft.problems().isEmpty() && onSave(draft)
+      },
+      onClose = onClose,
+      tag = "routine",
+    )
     TrayField(stringResource(R.string.routine_name), draft.name, "routine-name") { draft = draft.copy(name = it) }
     TrayField(stringResource(R.string.routine_prompt), draft.prompt, "routine-prompt", lines = 3) { draft = draft.copy(prompt = it) }
     ToneChoice(stringResource(R.string.routine_when), WhenKind.entries.map { whenLabel(it) to (it == draft.whenKind) }) { i -> draft = draft.copy(whenKind = WhenKind.entries[i]) }
@@ -251,21 +262,6 @@ internal fun RoutineEditor(initial: RoutineDraft, refused: String?, onSave: susp
     }
     problems.forEach { Meta(problemText(it), color = toneColor(Tone.Danger)) }
     refused?.let { Meta(stringResource(R.string.routine_refused, it), color = toneColor(Tone.Danger)) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-      ActionButton(
-        label = stringResource(R.string.routine_save),
-        workingLabel = stringResource(R.string.routine_saving),
-        doneLabel = stringResource(R.string.routine_saved),
-        errorLabel = stringResource(R.string.routine_save_failed),
-        icon = "check",
-        modifier = Modifier.testTag("routine-save"),
-        action = {
-          tried = true
-          draft.problems().isEmpty() && onSave(draft)
-        },
-      )
-      MedraButton(onClick = onClose, label = stringResource(R.string.cancel), variant = ButtonVariant.Ghost)
-    }
   }
 }
 

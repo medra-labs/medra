@@ -162,7 +162,7 @@ class WidgetConfigActivity : ComponentActivity() {
                       verticalAlignment = Alignment.CenterVertically,
                       horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                      MiniAppIcon(app.icon, 40.dp, paused = app.paused)
+                      MiniAppIcon(app.icon, 40.dp, paused = app.paused, hue = app.hue)
                       Column(Modifier.weight(1f)) {
                         Text(app.name, style = MaterialTheme.typography.bodyLarge)
                         Text(app.templateName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

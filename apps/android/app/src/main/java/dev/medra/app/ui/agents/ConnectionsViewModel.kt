@@ -114,8 +114,9 @@ class ConnectionsViewModel(
   private val api: ConnectorsApi = ConnectorsApi.of(),
   addEntry: String? = null,
   private val pickerSettings: PickerSettings = PickerSettings(),
+  openEntry: String? = null,
 ) : ViewModel() {
-  private val _state = MutableStateFlow(ConnectionsState(adding = addEntry != null, addOpen = addEntry))
+  private val _state = MutableStateFlow(ConnectionsState(adding = addEntry != null, addOpen = addEntry, open = openEntry))
   val state: StateFlow<ConnectionsState> = _state
   private var searching: Job? = null
 

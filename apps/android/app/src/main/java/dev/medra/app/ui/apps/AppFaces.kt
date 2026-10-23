@@ -21,7 +21,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
+import dev.medra.app.data.AppHue
 import dev.medra.app.data.MedraApp
+import dev.medra.app.theme.LocalTheme
+import dev.medra.app.ui.home.AppIconLook
+import androidx.compose.ui.graphics.lerp
 import dev.medra.app.settings.AppsSettings
 import dev.medra.app.ui.motion.opensFrom
 import dev.medra.app.ui.motion.pressTone
@@ -38,14 +42,50 @@ val LocalAppsSettings = staticCompositionLocalOf { AppsSettings() }
  * them on the home as one of them. It is not violet: an app is not an agent at work. Paused, it is dimmed.
  */
 @Composable
-fun MiniAppIcon(icon: String, size: Dp, modifier: Modifier = Modifier, paused: Boolean = false, tone: Color = MaterialTheme.colorScheme.surfaceVariant) {
-  val look = LocalAppsSettings.current
+fun MiniAppIcon(
+  icon: String,
+  size: Dp,
+  modifier: Modifier = Modifier,
+  paused: Boolean = false,
+  /** The neutral circle's tone, for an icon that sits on a card of the same tone as the default. */
+  tone: Color = MaterialTheme.colorScheme.surfaceVariant,
+  /** The app's own colour, for the tile and tint looks; without one the icon is neutral. */
+  hue: AppHue? = null,
+  look: AppIconLook = LocalAppIconLook.current,
+  /** The tile and glyph of the home's own icon style (dark, tinted, clear), which every icon on the home then takes. */
+  styled: AppIconPaint? = null,
+) {
+  val settings = LocalAppsSettings.current
   val colors = MaterialTheme.colorScheme
-  val shape = remember(size, look.iconCorner) { RoundedCornerShape(size * look.iconCorner) }
-  Box(modifier.size(size).alpha(if (paused) look.pausedAlpha else 1f).background(tone, shape), contentAlignment = Alignment.Center) {
+  val paint = styled ?: appIconPaint(look, hue, LocalTheme.current.dark, tone, colors.onSurface, colors.surface, settings)
+  val shape = remember(size, settings.iconCorner) { RoundedCornerShape(size * settings.iconCorner) }
+  Box(modifier.size(size).alpha(if (paused) settings.pausedAlpha else 1f).background(paint.tile, shape), contentAlignment = Alignment.Center) {
     val glyph = lucide(icon)
     val fallback = lucide("layout-grid")
-    (glyph ?: fallback)?.let { Icon(it, null, Modifier.size(size * look.glyphShare), tint = colors.onSurface) }
+    (glyph ?: fallback)?.let { Icon(it, null, Modifier.size(size * settings.glyphShare), tint = paint.glyph) }
+  }
+}
+
+/** The look of every Medra app's icon, chosen in Personalizar; the home, the drawer and the app's header all read it. */
+val LocalAppIconLook = staticCompositionLocalOf { AppIconLook.Neutral }
+
+/** What an app's icon is drawn on and with. */
+data class AppIconPaint(val tile: Color, val glyph: Color)
+
+/**
+ * The one rule for an app icon's look ([MiniAppIcon] draws every one with it): neutral is the line icon in ink on a
+ * [neutral] circle; tile is the glyph of the settings (white) on the app's colour; tint is the glyph in the app's colour
+ * (its dark-mode tone in dark) on a soft tint of it over the [surface]. An app with no colour of its own is neutral.
+ */
+fun appIconPaint(look: AppIconLook, hue: AppHue?, dark: Boolean, neutral: Color, ink: Color, surface: Color, settings: AppsSettings = AppsSettings()): AppIconPaint {
+  if (hue == null) return AppIconPaint(neutral, ink)
+  return when (look) {
+    AppIconLook.Neutral -> AppIconPaint(neutral, ink)
+    AppIconLook.Tile -> AppIconPaint(Color(hue.light), Color(settings.iconTileGlyph))
+    AppIconLook.Tint -> {
+      val own = Color(if (dark) hue.dark else hue.light)
+      AppIconPaint(lerp(surface, own, if (dark) settings.iconTintDark else settings.iconTintLight), own)
+    }
   }
 }
 
@@ -59,7 +99,7 @@ fun MadeAppLine(app: MedraApp, modifier: Modifier = Modifier) {
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    MiniAppIcon(app.icon, 28.dp, paused = app.paused)
+    MiniAppIcon(app.icon, 28.dp, paused = app.paused, hue = app.hue)
     Text(stringResource(R.string.app_made, app.name), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
     lucide("chevron-right")?.let { Icon(it, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.outline) }
   }

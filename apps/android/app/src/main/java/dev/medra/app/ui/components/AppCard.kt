@@ -70,7 +70,7 @@ fun AppCard(app: MedraApp, line: String, modifier: Modifier = Modifier) {
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    MiniAppIcon(app.icon, 40.dp, paused = app.paused, tone = colors.surface)
+    MiniAppIcon(app.icon, 40.dp, paused = app.paused, tone = colors.surface, hue = app.hue)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
       FadingText(app.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = colors.onSurface)
       if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)

@@ -9,10 +9,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import dev.medra.app.contract.Tone
 import dev.medra.app.theme.DataDark
 import dev.medra.app.theme.DataLight
@@ -56,22 +54,6 @@ private val notLeading = setOf("arrow-up")
  * written before the rule; docs/DECISIONS.md, "Arrows on rows and the group after a choice"). Nothing is guessed in its place.
  */
 fun leadIcon(name: String?): String? = name?.takeUnless { it in notLeading }
-
-/** Icons the Lucide set renamed since the contract named them. */
-private val renamed = mapOf("sliders" to "sliders-horizontal", "circle-help" to "circle-question-mark")
-
-/** An icon of the contract, by name ("cloud-rain"), from the Lucide set shipped with the app. */
-@Composable
-fun lucide(name: String?): Painter? {
-  if (name == null) return null
-  val context = LocalContext.current
-  val id = remember(name) { lucideRes(context, name) }
-  return if (id != 0) painterResource(id) else null
-}
-
-/** The drawable of a Lucide icon by name, for what draws outside Compose (a shortcut's icon, the recents card). 0 when there is none. */
-fun lucideRes(context: android.content.Context, name: String): Int =
-  context.resources.getIdentifier("lucide_ic_" + (renamed[name] ?: name).replace('-', '_'), "drawable", context.packageName)
 
 /** The one scale for better or worse: coral, soft orange, gold, sage-emerald. Compose's `lerp` mixes in Oklab, so no step turns neon or muddy. */
 fun scaleColor(t: Double): Color {

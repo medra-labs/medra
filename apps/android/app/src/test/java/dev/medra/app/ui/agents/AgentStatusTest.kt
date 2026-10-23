@@ -6,9 +6,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.medra.app.data.Agent
 import dev.medra.app.settings.AvatarSettings
 import dev.medra.app.settings.AvatarState
-import dev.medra.app.ui.render.lucideRes
+import dev.medra.app.ui.render.Lucide
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -45,13 +45,13 @@ class AgentStatusTest {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val icons = AgentsSettings().statusIcons
     assertEquals(AgentStatus.entries.toSet(), icons.keys)
-    icons.forEach { (status, icon) -> assertNotEquals("$status: $icon", 0, lucideRes(context, icon)) }
+    icons.forEach { (status, icon) -> assertTrue("$status: $icon", Lucide.has(context, icon)) }
     // Each state looks different from the others.
     assertEquals(icons.size, icons.values.toSet().size)
     // The gear and the muted bell too.
-    assertNotEquals(0, lucideRes(context, "settings"))
-    assertNotEquals(0, lucideRes(context, "bell-off"))
-    assertNotEquals(0, lucideRes(context, "hat-glasses"))
-    assertNotEquals(0, lucideRes(context, "user-minus"))
+    assertTrue(Lucide.has(context, "settings"))
+    assertTrue(Lucide.has(context, "bell-off"))
+    assertTrue(Lucide.has(context, "hat-glasses"))
+    assertTrue(Lucide.has(context, "user-minus"))
   }
 }

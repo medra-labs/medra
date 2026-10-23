@@ -10,8 +10,8 @@
     <string name="settings_personalization_words">perfil, nombre, idioma, tono, estilo, respuestas, sobre mí, personalizar</string>
     <string name="settings_models_summary">Qué modelo hace cada tarea</string>
     <string name="settings_models_words">modelo, ia, llm, proveedor</string>
-    <string name="settings_connections_summary">Servicios que usan tus agentes</string>
-    <string name="settings_connections_words">conectores, mcp, servicios, cuentas, iniciar sesión</string>
+    <string name="settings_connections_summary">Servidores MCP que usan tus agentes</string>
+    <string name="settings_connections_words">mcp, servidores, conexiones, conectores, servicios, cuentas, iniciar sesión</string>
     <string name="settings_notifications_summary">Qué te puede avisar</string>
     <string name="settings_notifications_words">avisos, alertas, recordatorios, rutinas, silencio</string>
     <string name="settings_appearance_summary">Fondo, iconos y tema del inicio</string>

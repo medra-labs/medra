@@ -321,7 +321,7 @@ class ConnectionsScreenUiTest {
         MaterialTheme { ConnectionsScreen(agentId = "planner", onBack = {}, api = server) }
       }
     }
-    rule.waitUntil(3_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Turn a connection on for Planner and it can use its tools. A tool that changes something still asks first.")).fetchSemanticsNodes().isNotEmpty() }
+    rule.waitUntil(3_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Turn an MCP server on for Planner and it can use its tools. A tool that changes something still asks first.")).fetchSemanticsNodes().isNotEmpty() }
     rule.onNodeWithText("Can use it: Medra").assertExists()
     // A secret the server lacks is the one reason shown, not the server's own words beside it.
     rule.onNodeWithText("Your server is missing MEDRA_HA_TOKEN. Whoever runs it can add it.").assertExists()
@@ -444,7 +444,7 @@ class ConnectionsScreenUiTest {
       )
     rule.setContent { MaterialTheme { ConnectionsScreen(agentId = null, onBack = {}, api = server) } }
     rule.waitUntil(3_000) { rule.onAllNodes(androidx.compose.ui.test.hasTestTag("starter-github")).fetchSemanticsNodes().isNotEmpty() }
-    rule.onNodeWithText("No connections yet").assertExists()
+    rule.onNodeWithText("No MCP servers yet").assertExists()
     rule.onNodeWithText("Your agents can look at your events and free time.").assertExists()
     rule.onAllNodes(androidx.compose.ui.test.hasText("medra.toml", substring = true)).assertCountEquals(0)
     rule.onAllNodes(androidx.compose.ui.test.hasTestTag("starter-io.github.acme/weather")).assertCountEquals(0)

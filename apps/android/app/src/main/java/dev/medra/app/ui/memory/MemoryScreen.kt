@@ -61,6 +61,7 @@ import dev.medra.app.data.NoteRow
 import dev.medra.app.ui.actions.ActionButton
 import dev.medra.app.ui.actions.ButtonVariant
 import dev.medra.app.ui.actions.ConfirmButton
+import dev.medra.app.ui.actions.EditorHeader
 import dev.medra.app.ui.actions.removalPlan
 import dev.medra.app.settings.RemovalKind
 import dev.medra.app.ui.actions.MedraButton
@@ -332,6 +333,8 @@ internal fun LineEditor(initial: String, onSave: suspend (String) -> Boolean, on
   val field = stringResource(R.string.memory_line_field)
   var asking by remember { mutableStateOf(false) }
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // Its header: the cross leaves the line as it was, the check keeps it (docs/DESIGN.md, every editor).
+    EditorHeader(changed = text.isNotBlank() && text.trim() != initial.trim(), onSave = { onSave(text) }, onClose = onClose, tag = "line")
     BasicTextField(
       text,
       { text = it.replace("\n", " ") },
@@ -340,28 +343,15 @@ internal fun LineEditor(initial: String, onSave: suspend (String) -> Boolean, on
       cursorBrush = SolidColor(colors.onSurface),
       interactionSource = source,
     )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-      ActionButton(
-        label = stringResource(R.string.memory_line_save),
-        workingLabel = stringResource(R.string.memory_line_saving),
-        doneLabel = stringResource(R.string.memory_line_saved),
-        errorLabel = stringResource(R.string.memory_line_failed),
-        icon = "check",
-        modifier = Modifier.testTag("line-save"),
-        action = { onSave(text) },
+    if (onDelete != null) {
+      ConfirmButton(
+        label = stringResource(R.string.delete),
+        confirmLabel = stringResource(R.string.delete),
+        cancelLabel = stringResource(R.string.keep),
+        onAsking = { asking = it },
+        modifier = Modifier.testTag("line-delete"),
+        action = onDelete,
       )
-      MedraButton(onClick = onClose, label = stringResource(R.string.cancel), variant = ButtonVariant.Ghost)
-      if (onDelete != null) {
-        Box(Modifier.weight(1f))
-        ConfirmButton(
-          label = stringResource(R.string.delete),
-          confirmLabel = stringResource(R.string.delete),
-          cancelLabel = stringResource(R.string.keep),
-          onAsking = { asking = it },
-          modifier = Modifier.testTag("line-delete"),
-          action = onDelete,
-        )
-      }
     }
     // A line of memory still asks before it goes, and says what goes with it (ui/actions/Removals.kt).
     if (asking) {

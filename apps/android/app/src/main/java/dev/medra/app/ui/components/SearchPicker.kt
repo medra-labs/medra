@@ -137,6 +137,11 @@ fun SearchPicker(
   loading: Boolean = false,
   settings: PickerSettings = PickerSettings(),
   footer: (@Composable () -> Unit)? = null,
+  /**
+   * Whether it has a trigger that says what is chosen. A picker that only adds (an agent's "Añadir") opens straight to its
+   * search with nothing chosen, so its label is its header and a cross there folds it.
+   */
+  trigger: Boolean = true,
 ) {
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
@@ -158,10 +163,21 @@ fun SearchPicker(
     }
   }
   Column(modifier.fillMaxWidth().testTag(tag), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Text(label, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+    if (trigger) {
+      Text(label, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+    } else {
+      val close = stringResource(R.string.cancel)
+      Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+        Box(
+          Modifier.size(40.dp).pressTone(RoundedCornerShape(20.dp), role = Role.Button) { onOpen(false) }.semantics { contentDescription = close }.testTag("$tag-close"),
+          contentAlignment = Alignment.Center,
+        ) { lucide("x")?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) } }
+      }
+    }
     Column(Modifier.fillMaxWidth().bringIntoViewRequester(seen).animateContentSize(if (open) motion.open() else motion.close()).clip(shape).background(tray, shape)) {
       // The trigger: what is chosen, and a chevron that says it opens.
-      Row(
+      if (trigger) Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).pressTone(shape, role = Role.Button) { onOpen(!open) }.padding(horizontal = 14.dp, vertical = 10.dp).testTag("$tag-trigger"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

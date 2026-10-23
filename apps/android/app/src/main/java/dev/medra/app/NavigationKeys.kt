@@ -61,8 +61,8 @@ data class GeneratedPage(
 /** The log of every wake, of one agent or (null) all of them. */
 @Serializable data class WakeLog(val agent: String? = null) : NavKey
 
-/** The connections (connectors): outside services whose tools agents use. From an agent's card, [agent] puts its own first; from a card in a conversation, [add] opens the panel to add that catalog entry. */
-@Serializable data class Connections(val agent: String? = null, val add: String? = null) : NavKey
+/** The connections (connectors): outside services whose tools agents use. From an agent's card, [agent] puts its own first; from a card in a conversation, [add] opens the panel to add that catalog entry; from an agent's list of MCP servers, [open] opens that server's card. */
+@Serializable data class Connections(val agent: String? = null, val add: String? = null, val open: String? = null) : NavKey
 
 /** What Medra knows about the person: the notes by group; with [agent], only the notes that agent used. */
 @Serializable data class Memory(val agent: String? = null) : NavKey

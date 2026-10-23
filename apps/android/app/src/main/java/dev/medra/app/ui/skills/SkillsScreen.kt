@@ -51,6 +51,7 @@ import dev.medra.app.data.SkillsClient
 import dev.medra.app.ui.actions.ActionButton
 import dev.medra.app.ui.actions.ButtonVariant
 import dev.medra.app.ui.actions.ConfirmButton
+import dev.medra.app.ui.actions.EditorHeader
 import dev.medra.app.ui.actions.MedraButton
 import dev.medra.app.ui.components.FadingText
 import dev.medra.app.ui.components.PickerSearch
@@ -106,7 +107,7 @@ internal fun SkillsList(state: SkillsState, onBack: () -> Unit, onOpen: (String)
         if (skills.size >= settings.searchFrom) {
           PickerSearchField(query, { query = it }, stringResource(R.string.skills_search), "skills-search", Modifier.padding(horizontal = 4.dp))
         }
-        val shown = PickerSearch.filterBy(query, skills) { listOf(SkillsClient.title(it.name), it.name, it.description) }
+        val shown = PickerSearch.filterBy(query, skills) { listOf(it.shownTitle, it.name, it.description) }
         if (shown.isEmpty()) {
           Meta(stringResource(R.string.picker_nothing, query.trim()), Modifier.padding(start = 8.dp, top = 8.dp))
         } else {
@@ -138,7 +139,7 @@ private fun SkillRow(skill: Skill, agents: Map<String, Agent>, onOpen: (String) 
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-      FadingText(SkillsClient.title(skill.name), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+      FadingText(skill.shownTitle, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
       Text(skill.description, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 2)
       Meta(listOf(originText(skill), holdersText(skill, agents)).joinToString(" · "))
     }
@@ -189,8 +190,8 @@ internal fun SkillPage(
   val scroll = rememberScrollState()
   val skill = state.skill
   Column(modifier.fillMaxSize().imePadding().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    Header(onBack)
     if (!isNew && skill == null) {
+      Header(onBack)
       if (!state.loading) EmptyState(stringResource(R.string.skill_missing), icon = "book-open")
       return@Column
     }
@@ -198,7 +199,11 @@ internal fun SkillPage(
     var typedName by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable(skill?.name) { mutableStateOf(skill?.description.orEmpty()) }
     var body by rememberSaveable(skill?.name) { mutableStateOf(skill?.body.orEmpty()) }
-    Text(if (skill != null) SkillsClient.title(skill.name) else stringResource(R.string.skill_new), Modifier.padding(start = 8.dp, top = 4.dp), style = MaterialTheme.typography.headlineMedium)
+    val changed = if (skill == null) typedName.isNotBlank() || description.isNotBlank() || body.isNotBlank()
+      else description.trim() != skill.description || body.trim() != skill.body.orEmpty().trim()
+    // Saving is the check in the header, as in every editor (docs/DESIGN.md).
+    EditorHeader(changed, onSave = { onSave(typedName, description, body) }, onClose = onBack, modifier = Modifier.padding(top = 8.dp), closeIcon = "arrow-left", tag = "skill")
+    Text(if (skill != null) skill.shownTitle else stringResource(R.string.skill_new), Modifier.padding(start = 8.dp, top = 4.dp), style = MaterialTheme.typography.headlineMedium)
     if (skill != null) {
       Column(Modifier.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Meta(originText(skill))
@@ -212,20 +217,8 @@ internal fun SkillPage(
     SkillField(stringResource(R.string.skill_description), description, { description = it.replace("\n", " ") }, "skill-description")
     SkillField(stringResource(R.string.skill_body), body, { body = it }, "skill-body", minHeight = settings.guideMinHeightDp)
     state.problem?.let { Meta(problemText(it, state.refused), Modifier.padding(start = 8.dp), color = toneColor(Tone.Danger)) }
-    val changed = skill == null || description.trim() != skill.description || body.trim() != skill.body.orEmpty().trim()
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      ActionButton(
-        label = stringResource(R.string.memory_line_save),
-        workingLabel = stringResource(R.string.memory_line_saving),
-        doneLabel = stringResource(R.string.memory_line_saved),
-        errorLabel = stringResource(R.string.memory_line_failed),
-        icon = "check",
-        enabled = changed,
-        modifier = Modifier.testTag("skill-save"),
-        action = { onSave(typedName, description, body) },
-      )
       if (skill != null) {
-        Box(Modifier.weight(1f))
         ConfirmButton(
           label = stringResource(R.string.delete),
           confirmLabel = stringResource(R.string.delete),

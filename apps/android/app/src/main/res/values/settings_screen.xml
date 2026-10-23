@@ -10,8 +10,8 @@
     <string name="settings_personalization_words">profile, name, language, tone, style, answers, about me, personalize</string>
     <string name="settings_models_summary">Which model does each job</string>
     <string name="settings_models_words">model, ai, llm, provider</string>
-    <string name="settings_connections_summary">Services your agents use</string>
-    <string name="settings_connections_words">connectors, mcp, services, accounts, sign in</string>
+    <string name="settings_connections_summary">MCP servers your agents use</string>
+    <string name="settings_connections_words">mcp, servers, connections, connectors, services, accounts, sign in</string>
     <string name="settings_notifications_summary">What may notify you</string>
     <string name="settings_notifications_words">notices, alerts, reminders, routines, silence</string>
     <string name="settings_appearance_summary">Wallpaper, icons and theme of the home</string>

@@ -20,7 +20,7 @@ import kotlinx.coroutines.withContext
 data class AppEntry(val label: String, val packageName: String, val mini: MiniFace? = null, val removable: Boolean = true)
 
 /** How a Medra app looks on the home: its id, its template's icon and whether it is paused. */
-data class MiniFace(val app: String, val icon: String, val paused: Boolean = false)
+data class MiniFace(val app: String, val icon: String, val paused: Boolean = false, val hue: AppHue? = null)
 
 interface AppsRepository {
   suspend fun launchable(): List<AppEntry>

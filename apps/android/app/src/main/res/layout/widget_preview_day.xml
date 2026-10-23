@@ -9,7 +9,7 @@
     <ImageView
         android:layout_width="24dp"
         android:layout_height="24dp"
-        android:src="@drawable/lucide_ic_sun"
+        android:src="@drawable/widget_glyph_sun"
         android:tint="@color/widget_ink"
         android:importantForAccessibility="no" />
     <TextView

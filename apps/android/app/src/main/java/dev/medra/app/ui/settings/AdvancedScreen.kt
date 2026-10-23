@@ -64,6 +64,7 @@ import dev.medra.app.R
 import dev.medra.app.data.ServerSetting
 import dev.medra.app.ui.actions.ActionButton
 import dev.medra.app.ui.actions.ActionSize
+import dev.medra.app.ui.actions.EditorHeader
 import dev.medra.app.ui.actions.ButtonSize
 import dev.medra.app.ui.actions.ButtonVariant
 import dev.medra.app.ui.actions.MedraButton
@@ -229,7 +230,7 @@ private fun ChoiceOption(title: String, chosen: Boolean, tag: String, onClick: (
 @OptIn(ExperimentalFoundationApi::class)
 /** A tray for a number or a short text, with a check that keeps it and an x that leaves it, each named for TalkBack. */
 @Composable
-private fun ValueEditor(setting: ServerSetting, kind: FieldKind, onChange: suspend (JsonElement) -> Boolean, onClose: () -> Unit) {
+internal fun ValueEditor(setting: ServerSetting, kind: FieldKind, onChange: suspend (JsonElement) -> Boolean, onClose: () -> Unit) {
   val colors = MaterialTheme.colorScheme
   // The cursor starts at the end of what is there, so a change starts where a person expects.
   var field by remember(setting.value) { mutableStateOf(inputOf(setting.value).let { TextFieldValue(it, TextRange(it.length)) }) }
@@ -246,6 +247,15 @@ private fun ValueEditor(setting: ServerSetting, kind: FieldKind, onChange: suspe
   val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
   LaunchedEffect(keyboard) { if (keyboard > 0) runCatching { seen.bringIntoView() } }
   Column(Modifier.bringIntoViewRequester(seen), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    // Its header: the cross leaves the value as it was, the check keeps it (docs/DESIGN.md, every editor).
+    EditorHeader(
+      changed = parsed != null && text != inputOf(setting.value),
+      onSave = { parsed != null && onChange(parsed) },
+      onClose = onClose,
+      tag = "editor:${setting.name}",
+      saveTag = "save:${setting.name}",
+      closeTag = "cancel:${setting.name}",
+    )
     BasicTextField(
       field,
       { field = it.copy(text = it.text.replace("\n", " ")) },
@@ -258,22 +268,7 @@ private fun ValueEditor(setting: ServerSetting, kind: FieldKind, onChange: suspe
       interactionSource = source,
     )
     rangeOf(setting)?.let { Meta(it, Modifier.padding(start = 6.dp)) }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-      if (parsed == null) Meta(stringResource(if (kind == FieldKind.Text) R.string.advanced_needs_text else R.string.advanced_needs_number), Modifier.padding(start = 6.dp), color = colors.error)
-      Spacer(Modifier.weight(1f))
-      MedraButton(onClick = onClose, icon = "x", description = stringResource(R.string.cancel), variant = ButtonVariant.Ghost, size = ButtonSize.Icon, modifier = Modifier.testTag("cancel:${setting.name}"))
-      ActionButton(
-        label = stringResource(R.string.profile_save),
-        workingLabel = stringResource(R.string.profile_saving),
-        doneLabel = stringResource(R.string.profile_saved),
-        errorLabel = stringResource(R.string.profile_not_saved),
-        icon = "check",
-        size = ActionSize.Icon,
-        enabled = parsed != null,
-        modifier = Modifier.testTag("save:${setting.name}"),
-        action = { parsed != null && onChange(parsed) },
-      )
-    }
+    if (parsed == null) Meta(stringResource(if (kind == FieldKind.Text) R.string.advanced_needs_text else R.string.advanced_needs_number), Modifier.padding(start = 6.dp), color = colors.error)
   }
 }
 

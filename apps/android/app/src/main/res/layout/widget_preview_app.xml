@@ -13,7 +13,7 @@
         <ImageView
             android:layout_width="16dp"
             android:layout_height="16dp"
-            android:src="@drawable/lucide_ic_notebook_text"
+            android:src="@drawable/widget_glyph_notebook_text"
             android:tint="@color/widget_ink_secondary"
             android:importantForAccessibility="no" />
         <TextView

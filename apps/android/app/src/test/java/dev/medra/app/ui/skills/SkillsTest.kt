@@ -22,7 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** Ajustes → Habilidades: what the phone reads and sends, the list with its search, and a skill read, edited and written. */
+/** Ajustes → Skills: what the phone reads and sends, the list with its search, and a skill read, edited and written. */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "es-w360dp-h740dp-xxhdpi")
 class SkillsTest {
@@ -46,7 +46,7 @@ class SkillsTest {
     val skills = (1..7).map { Skill("skill-$it", "Hace la cosa $it.") } + Skill("entrevistas", "Preparar entrevistas de trabajo.")
     val state = SkillsState(skills = skills, loading = false, agents = mapOf("general" to Agent("general", "Medra", "bot", "")))
     rule.setContent { MaterialTheme { SkillsList(state, onBack = {}, onOpen = {}, onNew = {}) } }
-    rule.onNodeWithText("Habilidades").assertIsDisplayed()
+    rule.onNodeWithText("Skills").assertIsDisplayed()
     rule.onNodeWithTag("skills-search").performTextInput("trabajo")
     rule.onNodeWithText("Entrevistas").assertIsDisplayed()
     rule.onNodeWithText("Skill 1").assertDoesNotExist()
@@ -81,7 +81,7 @@ class SkillsTest {
   @Test
   fun aNewSkillSaysTheNameItIsKeptBy() {
     rule.setContent { MaterialTheme { SkillPage(SkillPageState(), isNew = true, onBack = {}, onSave = { _, _, _ -> true }, onDelete = { true }) } }
-    rule.onNodeWithText("Nueva habilidad").assertIsDisplayed()
+    rule.onNodeWithText("Nueva skill").assertIsDisplayed()
     rule.onNodeWithTag("skill-name").performTextInput("Entrevistas de trabajo")
     rule.onNodeWithText("Se guarda como entrevistas-de-trabajo").assertIsDisplayed()
     rule.onNodeWithTag("skill-delete").assertDoesNotExist()

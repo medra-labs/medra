@@ -2,8 +2,8 @@
 <resources>
     <string name="change_new_agent">Agente nuevo: %1$s</string>
     <string name="change_agent_instructions">Instrucciones de %1$s</string>
-    <string name="change_new_skill">Habilidad nueva: %1$s</string>
-    <string name="change_skill_edit">La habilidad %1$s</string>
+    <string name="change_new_skill">Skill nueva: %1$s</string>
+    <string name="change_skill_edit">La skill %1$s</string>
     <string name="change_state_proposed">Propuesto · espera tu sí</string>
     <string name="change_state_applied">Hecho</string>
     <string name="change_state_declined">Rechazado</string>
@@ -20,11 +20,11 @@
     </plurals>
 
     <string name="settings_autonomy">Autonomía</string>
-    <string name="settings_autonomy_words">autonomía adaptar proponer fijo agentes habilidades instrucciones cambios solo por sí mismo</string>
+    <string name="settings_autonomy_words">autonomía adaptar proponer fijo agentes skills habilidades instrucciones cambios solo por sí mismo</string>
     <string name="autonomy_new_agent">Agentes nuevos</string>
     <string name="autonomy_agent_instructions">Instrucciones de los agentes</string>
-    <string name="autonomy_new_skill">Habilidades nuevas</string>
-    <string name="autonomy_skill_edit">Cambios en las habilidades</string>
+    <string name="autonomy_new_skill">Skills nuevas</string>
+    <string name="autonomy_skill_edit">Cambios en las skills</string>
     <string name="who_fixed">Solo tú</string>
     <string name="who_fixed_hint">Medra no lo cambia. Tú sí, cuando quieras.</string>
     <string name="who_propose">Medra lo propone</string>

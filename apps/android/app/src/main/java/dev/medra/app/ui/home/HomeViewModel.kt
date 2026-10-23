@@ -346,11 +346,12 @@ object NoHostedWidgets : HostedWidgets {
 /** What the home draws for each Medra app on it: its name and icon as kept, and whether the backend says it is paused. */
 internal fun miniEntries(layout: HomeLayout, minis: List<MedraApp>?): Map<String, AppEntry> {
   val paused = minis.orEmpty().filter { it.paused }.mapTo(HashSet()) { it.id }
-  return layout.miniApps().associate { it.id to AppEntry(it.name, it.id, MiniFace(it.app, it.icon, paused = it.app in paused)) }
+  val hues = minis.orEmpty().associate { it.id to it.hue }
+  return layout.miniApps().associate { it.id to AppEntry(it.name, it.id, MiniFace(it.app, it.icon, paused = it.app in paused, hue = hues[it.app])) }
 }
 
 /** A Medra app as an entry of a list of apps (the drawer, the Add sheet, the apps block), opened by its id. */
-fun MedraApp.entry(): AppEntry = AppEntry(name, miniHomeId(id), MiniFace(id, icon, paused = paused))
+fun MedraApp.entry(): AppEntry = AppEntry(name, miniHomeId(id), MiniFace(id, icon, paused = paused, hue = hue))
 
 /**
  * What the drawer lists: the installed apps and the apps agents made, together in one alphabetical list, since an app an
