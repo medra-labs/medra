@@ -1522,6 +1522,63 @@ class Attachments(Strict):
     )
 
 
+class PhoneActions(Strict):
+    """What an agent can do on the phone through Android intents (medra/tools/phone.py, docs/DECISIONS.md "An agent acts
+    on the phone through intents first"): each action is a tool, the phone performs it and says what really showed."""
+
+    enabled: bool = Field(default=True, description="Whether agents can act on the phone: open an app, set an alarm, start a call, and the rest.")
+    wait_seconds: float = Field(default=600.0, gt=0, description="How long a call waits for the phone to do it and say how it went. The phone acts once the conversation is on screen, so it may wait for the person to come back.")
+    text_chars: int = Field(default=2000, ge=10, description="The longest text an action carries: what is shared, the body of an email or a message, an event's notes.")
+    name_chars: int = Field(default=120, ge=10, description="The longest name an action carries: an app, a place, an event's title, an alarm's label.")
+    detail_chars: int = Field(default=200, ge=10, description="How much of a long text the question card shows under the action.")
+    weekdays: dict[str, list[str]] = Field(
+        default_factory=lambda: {"en": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], "es": ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]},
+        description="The days of the week from Monday, as a repeating alarm's question names them, by language.",
+    )
+    date_formats: dict[str, str] = Field(
+        default_factory=lambda: {"en": "%Y-%m-%d", "es": "%d/%m/%Y"},
+        description="How a date is written in the question for an event, by language (Python strftime).",
+    )
+    settings_pages: dict[str, dict[str, str]] = Field(
+        default_factory=lambda: {
+            "wifi": {"en": "Wi-Fi", "es": "wifi"},
+            "bluetooth": {"en": "Bluetooth", "es": "Bluetooth"},
+            "mobile_data": {"en": "mobile data", "es": "datos móviles"},
+            "airplane": {"en": "airplane mode", "es": "modo avión"},
+            "display": {"en": "display", "es": "pantalla"},
+            "sound": {"en": "sound", "es": "sonido"},
+            "battery": {"en": "battery", "es": "batería"},
+            "location": {"en": "location", "es": "ubicación"},
+            "notifications": {"en": "notifications", "es": "notificaciones"},
+            "do_not_disturb": {"en": "Do Not Disturb", "es": "No molestar"},
+            "apps": {"en": "apps", "es": "aplicaciones"},
+            "storage": {"en": "storage", "es": "almacenamiento"},
+            "date": {"en": "date and time", "es": "fecha y hora"},
+            "language": {"en": "language", "es": "idioma"},
+            "accessibility": {"en": "accessibility", "es": "accesibilidad"},
+            "security": {"en": "security", "es": "seguridad"},
+            "nfc": {"en": "NFC", "es": "NFC"},
+            "all": {"en": "all settings", "es": "todos los ajustes"},
+        },
+        description="The pages of the phone's settings an agent can open, by name, with how the question says each, by language. The phone knows how to open each name.",
+    )
+    told: dict[str, str] = Field(
+        default_factory=lambda: {
+            "done": "Done on the phone: {action}. It showed in {app}.",
+            "done_unnamed": "Done on the phone: {action}. It showed on screen.",
+            "finish": " The person finishes it there: nothing is saved or sent until they do.",
+            "no_app": "No app on the phone can do this ({action}), so nothing happened. Say so plainly and do not call it again.",
+            "no_match": "No installed app is called \u201c{name}\u201d, so nothing opened. The closest names: {candidates}.",
+            "several": "Several installed apps match \u201c{name}\u201d: {candidates}. Nothing opened. Ask which one, or call again with its whole name.",
+            "not_shown": "The phone tried ({action}) but nothing showed on screen, so it did not happen. Say so; do not say it is done.",
+            "failed": "The phone could not do it ({action}): {error}. Say so; do not say it is done.",
+            "nobody": "No phone is following this conversation, so nothing happened on the phone.",
+            "unanswered": "The phone did not say within {seconds} seconds whether it worked. Do not say it is done.",
+        },
+        description="What the agent is told after the phone acted, by result. {action}, {app}, {name}, {candidates}, {error} and {seconds} are filled in.",
+    )
+
+
 class Settings(Strict):
     @model_validator(mode="before")
     @classmethod
@@ -1546,6 +1603,7 @@ class Settings(Strict):
     examples: Examples = Field(default_factory=Examples)
     incognito: Incognito = Field(default_factory=Incognito)
     attachments: Attachments = Field(default_factory=Attachments)
+    phone_actions: PhoneActions = Field(default_factory=PhoneActions)
     providers: dict[str, Provider] = Field(
         default_factory=lambda: {"deepseek": Provider(base_url="https://api.deepseek.com", api_key_env="DEEPSEEK_API_KEY")}
     )
@@ -1730,6 +1788,28 @@ class Settings(Strict):
             "agent_make": {"en": "add the agent {name}", "es": "añadir el agente {name}"},
             "instructions_edit": {"en": "change {agent}'s instructions", "es": "cambiar las instrucciones de {agent}"},
             "skill_write": {"en": "write the skill {name}", "es": "escribir la skill {name}"},
+            "phone_open_app": {"en": "open {app}", "es": "abrir {app}"},
+            "phone_alarm": {"en": "set an alarm for {time}", "es": "poner una alarma a las {time}"},
+            "phone_alarm.label": {"en": "set an alarm for {time} “{label}”", "es": "poner una alarma a las {time} «{label}»"},
+            "phone_alarm.days": {"en": "every {days}", "es": "cada {days}"},
+            "phone_timer": {"en": "start a timer for {length}", "es": "poner un temporizador de {length}"},
+            "phone_timer.label": {"en": "start a timer for {length} “{label}”", "es": "poner un temporizador de {length} «{label}»"},
+            "phone_event": {"en": "add “{title}” to your calendar {when}", "es": "añadir «{title}» a tu calendario {when}"},
+            "phone_event.at": {"en": "on {date} at {time}", "es": "el {date} a las {time}"},
+            "phone_event.day": {"en": "on {date}", "es": "el {date}"},
+            "phone_event.confirm": {"en": "Your calendar opens with it filled in; you save it.", "es": "Se abre tu calendario ya relleno; lo guardas tú."},
+            "phone_map": {"en": "show {place} on the map", "es": "enseñarte {place} en el mapa"},
+            "phone_map.directions": {"en": "show you how to get to {place}", "es": "enseñarte cómo llegar a {place}"},
+            "phone_share": {"en": "share a text", "es": "compartir un texto"},
+            "phone_share.app": {"en": "share a text in {app}", "es": "compartir un texto en {app}"},
+            "phone_dial": {"en": "dial {number}", "es": "marcar el {number}"},
+            "phone_dial.confirm": {"en": "The phone app opens with the number; you call.", "es": "Se abre el teléfono con el número; llamas tú."},
+            "phone_email": {"en": "write an email to {to}", "es": "escribir un correo a {to}"},
+            "phone_sms": {"en": "write a message to {to}", "es": "escribir un SMS a {to}"},
+            "phone_send.confirm": {"en": "It opens written; you send it.", "es": "Se abre ya escrito; lo envías tú."},
+            "phone_open_url": {"en": "open {host}", "es": "abrir {host}"},
+            "phone_settings": {"en": "open the {page} settings", "es": "abrir los ajustes de {page}"},
+            "phone_settings.all": {"en": "open the phone's settings", "es": "abrir los ajustes del tel\u00e9fono"},
             "tool": {"en": "use {tool}", "es": "usar {tool}"},
         },
         description="What a call would do, by tool (or tool.action) and language, as the question card says it after ask_title: the action and a few words for its details. "

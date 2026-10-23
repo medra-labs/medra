@@ -1113,6 +1113,12 @@ def create_app(
         said: bool | str | dict[str, Any] = request.answer if request.answer is not None else ALWAYS if request.allow and request.always else request.allow
         return {"accepted": approvals.answer(request.id, said)}
 
+    @app.get("/approve/{question_id}", dependencies=[Depends(authorize)])
+    async def still_waiting(question_id: str) -> dict[str, bool]:
+        """Whether a turn still waits on [question_id]. The phone asks before it performs a phone action (tools/phone.py),
+        so an action read again from the log, already answered or given up, is never done a second time."""
+        return {"waiting": approvals.waits(question_id)}
+
     @app.post("/chat", dependencies=[Depends(authorize)])
     async def chat(request: ChatRequest) -> StreamingResponse:
         agent = book.get(request.agent)

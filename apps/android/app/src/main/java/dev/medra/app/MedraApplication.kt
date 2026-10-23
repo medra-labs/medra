@@ -23,6 +23,8 @@ class MedraApplication : Application() {
 
   override fun onCreate() {
     super.onCreate()
+    // Whether a Medra screen is in front: a phone action checks that the other app's screen really came up over it.
+    dev.medra.app.phone.MedraForeground.track(this)
     // The icon set is read once, here, before the first screen draws an icon.
     scope.launch { dev.medra.app.ui.render.Lucide.warm(this@MedraApplication) }
     val connection = PhoneNetwork.connect(this, scope)

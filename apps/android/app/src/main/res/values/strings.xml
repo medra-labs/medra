@@ -362,4 +362,14 @@
     <string name="app_copying">Making the copy</string>
     <string name="sandbox_wants_app_data">This app wants to read your data from %1$s</string>
     <string name="sandbox_reads_other_only">Only to read it. It can\'t change it.</string>
+    <!-- What an agent asked the phone to do (phone/PhoneActions.kt): while it is done, where it showed, or why not. -->
+    <string name="phone_working">On the phone…</string>
+    <string name="phone_done_in">Open in %1$s</string>
+    <string name="phone_done">Open on the phone</string>
+    <string name="phone_no_app">No app on this phone can do it</string>
+    <string name="phone_no_match">No app called “%1$s” on this phone</string>
+    <string name="phone_several">Several apps match: %1$s</string>
+    <string name="phone_not_shown">Nothing came up on screen</string>
+    <string name="phone_failed">The phone couldn\'t do it</string>
+    <string name="phone_not_done">Not done</string>
 </resources>

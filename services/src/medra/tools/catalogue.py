@@ -17,6 +17,7 @@ from medra.tools.apps import apps_tools
 from medra.tools.net import net_tools
 from medra.tools.notes import notes_tools
 from medra.tools.notify import notify_tools
+from medra.tools.phone import phone_tools
 from medra.tools.registry import ToolEntry
 from medra.tools.skills import skill_tools
 from medra.tools.weather import weather_tools
@@ -58,6 +59,8 @@ def build_tools(
     # Asking the person and notifying them are for agents, never for an app's parts, so they are not among the tools a part may declare.
     entries += ask_tools(settings)
     entries += nudge_tools(settings)
+    # What an agent does on the phone through its intents: for agents only, like asking and notifying.
+    entries += phone_tools(settings)
     if settings.attachments.enabled:
         entries += attachment_tools(settings)
     shelf = book

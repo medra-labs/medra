@@ -11,7 +11,9 @@ import dev.medra.app.data.AttachmentsClient
 import dev.medra.app.data.ChatFile
 import dev.medra.app.data.AssistantClient
 import dev.medra.app.data.AssistantEvent
+import dev.medra.app.data.AskCard
 import dev.medra.app.data.CardAnswer
+import dev.medra.app.phone.PhoneActor
 import dev.medra.app.data.Connection
 import dev.medra.app.data.Conversation
 import dev.medra.app.data.Reach
@@ -172,7 +174,14 @@ class ChatViewModel(
   private val memory: MemoryClient = MemoryClient(),
   /** Sends the files the person attaches and takes them out. */
   private val attachments: AttachmentsClient = AttachmentsClient(),
+  /** Does what an agent asks the phone to do (an alarm, a map, an app opened), and says what really showed. */
+  private val phone: PhoneActor = PhoneActor.of(context),
 ) : ViewModel() {
+  /** The phone actions of this conversation that were done here or are being done, so none is done twice. */
+  private val acted = HashSet<String>()
+
+  /** Phone actions that came while the conversation was not on screen, by id with their turn: done when it is again. */
+  private val actLater = LinkedHashMap<String, Pair<Int, AskCard.Phone>>()
   /** What came before the first exchange: the screen the assistant made on its own, as if it had been asked for. */
   private val background: List<Turn> =
     about?.let { listOf(Turn("user", context.getString(R.string.day_card_prompt)), Turn("assistant", "```openui-lang\n$it\n```")) }.orEmpty()
@@ -277,6 +286,11 @@ class ChatViewModel(
   fun onScreen(visible: Boolean) {
     onScreen = visible
     id?.let { questions.showing(it, visible) }
+    if (visible && actLater.isNotEmpty()) {
+      val waiting = actLater.toList()
+      actLater.clear()
+      waiting.forEach { (id, at) -> act(at.first, id, at.second) }
+    }
     // Leaving while a run works (one opened while it ran, too): a question it asks later reaches the person.
     if (!visible && _turns.value.lastOrNull()?.let { it.working && !it.pending } == true) watchRun()
   }
@@ -531,6 +545,10 @@ class ChatViewModel(
       is AssistantEvent.Done -> { showNow(index, lib, final = true); persist() }
       // A new app is one a shortcut may name later in the conversation.
       is AssistantEvent.App -> viewModelScope.launch { readApps() }
+      // Something an agent asks the phone to do: done here, once the conversation is on screen.
+      is AssistantEvent.Ask -> (event.card as? AskCard.Phone)?.let { act(index, event.id, it) }
+      // Done or given up elsewhere (another phone, or the wait ran out): nothing is left to do here.
+      is AssistantEvent.Answered -> { actLater.remove(event.id); acted += event.id }
       is AssistantEvent.Card -> {
         followCard(event.card)
         // A line a tool wrote while the person watched is offered with Undo; one read again from the log is not.
@@ -813,6 +831,32 @@ class ChatViewModel(
     val ask = _turns.value.getOrNull(index)?.asking ?: return
     change(index) { it.answeredWith(allow, always) }
     viewModelScope.launch { client.answer(ask.id, allow, always) }
+  }
+
+  /**
+   * Does what an agent asked the phone to do in turn [index] ([card], waiting under [id]). Only while the conversation is on
+   * screen: Android lets an app in front open another's screen, and the person sees it come up. Before acting it asks the
+   * server whether the turn still waits, so an action read again from the log is never done twice; then it does it, shows
+   * what came of it at once and tells the server what really showed.
+   */
+  private fun act(index: Int, id: String, card: AskCard.Phone) {
+    if (id in acted) return
+    if (!onScreen) {
+      actLater[id] = index to card
+      return
+    }
+    acted += id
+    viewModelScope.launch {
+      val waits = client.waiting(id)
+      if (waits != true) {
+        // Not reachable now: tried again when the screen comes back. No longer waiting: nothing to do.
+        if (waits == null) { acted -= id; actLater[id] = index to card }
+        return@launch
+      }
+      val result = phone.perform(card.action)
+      change(index) { it.copy(exchanges = exchangesAnswered(it.exchanges, id, CardAnswer.Phone(result))) }
+      client.answer(id, CardAnswer.Phone(result))
+    }
   }
 
   /** The person answered a card ([Exchange]): it shows the answer at once, and the server's own answered event confirms it. */

@@ -1,5 +1,7 @@
 package dev.medra.app.data
 
+import dev.medra.app.phone.PhoneAction
+import dev.medra.app.phone.PhoneResult
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -23,6 +25,12 @@ sealed interface AskCard {
 
   /** The plan a planner wrote: the app's name, the plan's lines, and the big choices it made on its own. */
   data class Plan(val name: String, val plan: String, val assumed: List<String> = emptyList()) : AskCard
+
+  /**
+   * Something an agent asks the phone to do through an intent (phone/PhoneActions.kt): not a question for the person, who
+   * already allowed it, but a card the phone answers itself with what really showed.
+   */
+  data class Phone(val action: PhoneAction) : AskCard
 }
 
 /** What the person answered to one question: the labels they chose and, if they wrote one, their own words. */
@@ -38,6 +46,9 @@ sealed interface CardAnswer {
 
   /** [plan] is the plan as the person left it (they may edit it); [note] is what to change when they keep planning. */
   data class Plan(val choice: PlanChoice, val plan: String, val note: String = "") : CardAnswer
+
+  /** What the phone did with a [AskCard.Phone]. */
+  data class Phone(val result: PhoneResult) : CardAnswer
 }
 
 /** Reading and writing the cards and their answers as the server's log has them. */
@@ -57,6 +68,7 @@ object AskCards {
       }
       if (questions.isEmpty()) null else AskCard.Questions(questions, o.text("recommended"), (o["previews"] as? JsonPrimitive)?.booleanOrNull == true)
     }
+    "phone" -> (o["params"] as? JsonObject)?.let { params -> o.text("action").takeIf { it.isNotBlank() }?.let { AskCard.Phone(PhoneAction(it, params, o.text("title"))) } }
     "plan" -> AskCard.Plan(o.text("name").ifBlank { o.text("title") }, o.text("plan"), (o["assumed"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull })
     else -> null
   }
@@ -73,6 +85,16 @@ object AskCards {
         (o["your_way"] as? JsonPrimitive)?.booleanOrNull == true,
       )
       is AskCard.Plan -> CardAnswer.Plan(PlanChoice.entries.firstOrNull { it.wire == o.text("choice") } ?: PlanChoice.Build, o.text("plan").ifBlank { card.plan }, o.text("note"))
+      is AskCard.Phone -> CardAnswer.Phone(
+        PhoneResult(
+          (o["done"] as? JsonPrimitive)?.booleanOrNull == true,
+          o.text("why").ifBlank { null },
+          o.text("app").ifBlank { null },
+          o.text("name").ifBlank { null },
+          (o["candidates"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull },
+          o.text("error").ifBlank { null },
+        ),
+      )
     }
   }
 
@@ -89,5 +111,16 @@ object AskCards {
       ),
     )
     is CardAnswer.Plan -> JsonObject(mapOf("choice" to JsonPrimitive(answer.choice.wire), "plan" to JsonPrimitive(answer.plan), "note" to JsonPrimitive(answer.note)))
+    is CardAnswer.Phone -> JsonObject(
+      buildMap {
+        val r = answer.result
+        put("done", JsonPrimitive(r.done))
+        r.why?.let { put("why", JsonPrimitive(it)) }
+        r.app?.let { put("app", JsonPrimitive(it)) }
+        r.name?.let { put("name", JsonPrimitive(it)) }
+        if (r.candidates.isNotEmpty()) put("candidates", JsonArray(r.candidates.map { JsonPrimitive(it) }))
+        r.error?.let { put("error", JsonPrimitive(it)) }
+      },
+    )
   }
 }

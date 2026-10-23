@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- An agent sets an alarm or a timer in the clock app (phone/PhoneActions.kt). A normal permission: nothing to grant. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- Lets Medra ask the system to uninstall an app (the system still asks the person). Without it, from Android 9 on,
          the uninstaller closes at once and nothing happens. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />

@@ -2343,6 +2343,46 @@
   "title": "Archivo cortado",
   "description": "Lo que lees cuando el texto de un archivo se cortó a max_text_chars, por idioma. {name} es el nombre del archivo."
  },
+ "phone_actions": {
+  "title": "Acciones en el teléfono",
+  "description": ""
+ },
+ "phone_actions.enabled": {
+  "title": "Permitir actuar en el teléfono",
+  "description": "Si los agentes pueden hacer cosas en el teléfono: abrir una app, poner una alarma, preparar una llamada y lo demás."
+ },
+ "phone_actions.wait_seconds": {
+  "title": "Espera al teléfono",
+  "description": "Cuánto espera una llamada a que el teléfono la haga y diga cómo fue. El teléfono actúa cuando la conversación está en pantalla, así que puede esperar a que la persona vuelva."
+ },
+ "phone_actions.text_chars": {
+  "title": "Longitud del texto",
+  "description": "El texto más largo que lleva una acción: lo que se comparte, el cuerpo de un correo o de un mensaje, las notas de un evento."
+ },
+ "phone_actions.name_chars": {
+  "title": "Longitud del nombre",
+  "description": "El nombre más largo que lleva una acción: una app, un sitio, el título de un evento, la etiqueta de una alarma."
+ },
+ "phone_actions.detail_chars": {
+  "title": "Detalle en la pregunta",
+  "description": "Cuánto de un texto largo enseña la tarjeta de pregunta debajo de la acción."
+ },
+ "phone_actions.weekdays": {
+  "title": "Días de la semana",
+  "description": "Los días de la semana desde el lunes, tal como los nombra la pregunta de una alarma que se repite, por idioma."
+ },
+ "phone_actions.date_formats": {
+  "title": "Formato de fecha",
+  "description": "Cómo se escribe una fecha en la pregunta de un evento, por idioma (strftime de Python)."
+ },
+ "phone_actions.settings_pages": {
+  "title": "Páginas de ajustes",
+  "description": "Las páginas de los ajustes del teléfono que un agente puede abrir, por nombre, con cómo dice cada una la pregunta, por idioma. El teléfono sabe abrir cada nombre."
+ },
+ "phone_actions.told": {
+  "title": "Lo que se le dice al agente",
+  "description": "Lo que se le dice al agente después de que el teléfono actúe, según el resultado. Se rellenan {action}, {app}, {name}, {candidates}, {error} y {seconds}."
+ },
  "prompts.app_maker_icons": {
   "title": "Iconos por significado",
   "description": ""

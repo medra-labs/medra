@@ -347,4 +347,13 @@
     <string name="app_copying">Haciendo la copia</string>
     <string name="sandbox_wants_app_data">Esta app quiere leer tus datos de %1$s</string>
     <string name="sandbox_reads_other_only">Solo para leerlos. No puede cambiarlos.</string>
+    <string name="phone_working">En el teléfono…</string>
+    <string name="phone_done_in">Abierto en %1$s</string>
+    <string name="phone_done">Abierto en el teléfono</string>
+    <string name="phone_no_app">Ninguna app de este teléfono puede hacerlo</string>
+    <string name="phone_no_match">No hay ninguna app llamada «%1$s» en este teléfono</string>
+    <string name="phone_several">Encajan varias: %1$s</string>
+    <string name="phone_not_shown">No apareció nada en la pantalla</string>
+    <string name="phone_failed">El teléfono no pudo hacerlo</string>
+    <string name="phone_not_done">No se hizo</string>
 </resources>

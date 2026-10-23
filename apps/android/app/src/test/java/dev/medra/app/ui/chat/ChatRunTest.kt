@@ -16,6 +16,9 @@ import dev.medra.app.data.MemoryCredentials
 import dev.medra.app.data.NetworkView
 import dev.medra.app.data.Probe
 import dev.medra.app.data.Server
+import dev.medra.app.phone.PhoneAction
+import dev.medra.app.phone.PhoneActor
+import dev.medra.app.phone.PhoneResult
 import dev.medra.app.settings.ConnectionSettings
 import java.net.InetSocketAddress
 import java.nio.file.Files
@@ -63,6 +66,9 @@ class ChatRunTest {
   @Volatile private var started: kotlinx.serialization.json.JsonObject? = null
   /** The conversations the phone asked the server to delete (an incognito one, as it closes). */
   private val deleted = java.util.concurrent.CopyOnWriteArrayList<String>()
+  /** The questions a turn waits on, as harness/approvals.py keeps them, and the answers the phone sent to POST /approve. */
+  private val waitingIds = java.util.Collections.synchronizedSet(HashSet<String>())
+  private val approved = java.util.concurrent.CopyOnWriteArrayList<kotlinx.serialization.json.JsonObject>()
 
   private fun event(type: String, text: String = ""): Unit = synchronized(log) {
     log += buildJsonObject { put("seq", log.size + 1); put("type", type); put("text", text); put("run", "r1") }.toString()
@@ -139,6 +145,24 @@ class ChatRunTest {
       exchange.sendResponseHeaders(200, reply.size.toLong())
       exchange.responseBody.use { it.write(reply) }
     }
+    http.createContext("/approve") { exchange ->
+      val (code, reply) = if (exchange.requestMethod == "GET") {
+        200 to buildJsonObject { put("waiting", exchange.requestURI.path.substringAfterLast('/') in waitingIds) }.toString()
+      } else {
+        val body = Json.parseToJsonElement(exchange.requestBody.readBytes().decodeToString()).jsonObject
+        val id = body.getValue("id").jsonPrimitive.content
+        val took = waitingIds.remove(id)
+        if (took) {
+          approved += body
+          event("answered", buildJsonObject { put("id", id); put("allow", true); put("answer", body.getValue("answer")) }.toString())
+        }
+        200 to buildJsonObject { put("accepted", took) }.toString()
+      }
+      val bytes = reply.toByteArray()
+      exchange.responseHeaders.add("connection", "close")
+      exchange.sendResponseHeaders(code, bytes.size.toLong())
+      exchange.responseBody.use { it.write(bytes) }
+    }
     http.createContext("/examples") { exchange ->
       val reply = """{"examples": [{"text": "¿Cómo voy en Agua?", "icon": "droplet", "kind": "app"}, {"text": "", "icon": "x"}, {"text": "¿Qué tiempo hará mañana?", "icon": "cloud-sun", "kind": "general"}]}""".toByteArray()
       exchange.responseHeaders.add("connection", "close")
@@ -162,13 +186,13 @@ class ChatRunTest {
     scope.cancel()
   }
 
-  private fun open(id: String?, app: String? = null, appName: String? = null, incognito: Boolean = false): Pair<ViewModelStore, ChatViewModel> {
+  private fun open(id: String?, app: String? = null, appName: String? = null, incognito: Boolean = false, phone: PhoneActor = PhoneActor { error("no phone action expected") }): Pair<ViewModelStore, ChatViewModel> {
     val store = ViewModelStore()
     val factory = object : ViewModelProvider.Factory {
       @Suppress("UNCHECKED_CAST")
       override fun <T : ViewModel> create(modelClass: Class<T>): T = ChatViewModel(
         ApplicationProvider.getApplicationContext(), id, null, ConversationStore(dir), AssistantClient(connection), AgentsClient(connection), MedraAppsClient(connection), connection = connection,
-        app = app, appName = appName, incognito = incognito,
+        app = app, appName = appName, incognito = incognito, phone = phone,
       ) as T
     }
     return store to ViewModelProvider(store, factory)[ChatViewModel::class.java]
@@ -515,5 +539,37 @@ class ChatRunTest {
     until("the examples") { chat.examples.value.isNotEmpty() }
     assertEquals(listOf("¿Cómo voy en Agua?", "¿Qué tiempo hará mañana?"), chat.examples.value.map { it.text })
     assertEquals("droplet", chat.examples.value.first().icon)
+  }
+
+  @Test
+  fun aPhoneActionIsDoneOnceOnScreenAndTheServerHearsWhatReallyShowed() {
+    val done = java.util.concurrent.CopyOnWriteArrayList<PhoneAction>()
+    val (_, chat) = open(null, phone = PhoneActor { done += it; PhoneResult(true, app = "Reloj") })
+    chat.send("pon una alarma a las 7")
+    until("the message in the log") { synchronized(log) { log.isNotEmpty() } }
+    chat.onScreen(false)
+    waitingIds += "ask_p"
+    event("ask", buildJsonObject { put("id", "ask_p"); put("kind", "phone"); put("action", "alarm"); put("params", buildJsonObject { put("hour", 7); put("minute", 0) }); put("title", "Poner una alarma a las 7:00"); put("detail", "") }.toString())
+    until("the action's card") { chat.turns.value.lastOrNull()?.exchanges?.size == 1 }
+    // Away from the conversation the phone does nothing: Android would not show another app's screen then.
+    repeat(10) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(20) }
+    assertTrue(done.isEmpty())
+    chat.onScreen(true)
+    until("the server heard it") { approved.size == 1 }
+    assertEquals("alarm", done.single().kind)
+    val answer = approved.single().getValue("answer").jsonObject
+    assertEquals("true", answer.getValue("done").jsonPrimitive.content)
+    assertEquals("Reloj", answer.getValue("app").jsonPrimitive.content)
+    until("the card says where it showed") { (chat.turns.value.last().exchanges.single().answer as? dev.medra.app.data.CardAnswer.Phone)?.result?.app == "Reloj" }
+    event("done", "Hecho.")
+    until("the answer") { chat.turns.value.last().complete }
+    // Opened again, the log is read from its start: the action it holds is not done a second time.
+    val again = java.util.concurrent.CopyOnWriteArrayList<PhoneAction>()
+    val (_, reopened) = open("c1", phone = PhoneActor { again += it; PhoneResult(true) })
+    reopened.onScreen(true)
+    until("the conversation read again") { reopened.turns.value.lastOrNull()?.complete == true || reopened.turns.value.lastOrNull()?.text == "Hecho." }
+    repeat(10) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(20) }
+    assertTrue(again.isEmpty())
+    assertEquals(1, approved.size)
   }
 }

@@ -22,6 +22,7 @@ from medra.maker.planner import load_planner, planner_tools
 from medra.settings import Connector, Settings
 from medra.tools.catalogue import build_tools
 from medra.tools.registry import decide_entry
+from tests.test_phone import TABLE as PHONE
 
 # Arguments a model would send, for the tools whose call needs something that exists (an app, an agent, a template).
 SAMPLES = {
@@ -39,6 +40,8 @@ SAMPLES = {
     "ask_person": {"questions": [{"header": "Día", "question": "¿Qué día prefieres?", "options": [{"label": "Lunes", "description": "Al empezar"}, {"label": "Viernes", "description": "Al acabar"}], "multiSelect": False}], "language": "es"},
     "notify": {"title": "Ya está tu plan", "line": "Lo tienes en Planner", "opens": "conversation", "importance": "normal"},
     "net_fetch": {"url": "https://api.open-meteo.com/v1/forecast?latitude=42.2"},
+    # The phone's actions, as tests/test_phone.py's table has them.
+    **{name: args for name, args, *_ in PHONE.values()},
 }
 
 # Every app_data action, each with its own words.

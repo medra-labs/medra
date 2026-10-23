@@ -374,7 +374,7 @@ async def run_turn(
                 else:
                     yield Event("status", label)
                 shown: list[dict] = []
-                messages.append({"role": "tool", "tool_call_id": call.id, "content": await run_tool(agent, entry, call, settings, allowed, shown)})
+                messages.append({"role": "tool", "tool_call_id": call.id, "content": await run_tool(agent, entry, call, settings, allowed, shown, language)})
                 for card in shown:
                     if card.get("type") == "pictures":
                         pictures.append(card)
@@ -446,7 +446,7 @@ def runnable(call: ToolCall, available: dict[str, ToolEntry]) -> bool:
     return True
 
 
-async def run_tool(agent: AgentManifest, entry: ToolEntry | None, call: ToolCall, settings: Settings, approved: bool = False, events: list[dict] | None = None) -> str:
+async def run_tool(agent: AgentManifest, entry: ToolEntry | None, call: ToolCall, settings: Settings, approved: bool = False, events: list[dict] | None = None, language: str | None = None) -> str:
     """What the model is told after it asked for a tool. A refusal or a failure is an answer too, never a crash.
 
     A tool may also want the person to see something (an offer): its result then carries an `event`, which goes into [events].
@@ -462,7 +462,7 @@ async def run_tool(agent: AgentManifest, entry: ToolEntry | None, call: ToolCall
     try:
         arguments = json.loads(call.arguments)
         jsonschema.validate(arguments, entry.tool.input_schema)
-        calling = CALLING.set(Calling(agent, approved))
+        calling = CALLING.set(Calling(agent, approved, language))
         try:
             result = await entry.run(arguments)
         finally:

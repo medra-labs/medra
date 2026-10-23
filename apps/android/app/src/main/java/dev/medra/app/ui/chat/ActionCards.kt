@@ -51,6 +51,11 @@ import dev.medra.app.data.ChangeDiff
 import dev.medra.app.data.ChangesClient
 import dev.medra.app.data.ChangesSource
 import dev.medra.app.data.ChatCard
+import dev.medra.app.data.AskCard
+import dev.medra.app.data.CardAnswer
+import dev.medra.app.phone.PhoneKind
+import dev.medra.app.phone.PhoneResult
+import dev.medra.app.ui.actions.StatusText
 import dev.medra.app.ui.actions.ButtonSize
 import dev.medra.app.ui.actions.ButtonVariant
 import dev.medra.app.ui.actions.MedraButton
@@ -306,6 +311,55 @@ private fun heldWhy(reason: String?): String? =
     "no_agent" -> stringResource(R.string.notice_held_no_agent)
     else -> null
   }
+
+/** The face of each kind of phone action (phone/PhoneActions.kt); a kind this phone does not know has the phone's. */
+internal fun phoneIcon(kind: String, params: kotlinx.serialization.json.JsonObject): String = when (PhoneKind.of(kind)) {
+  PhoneKind.OpenApp -> "app-window"
+  PhoneKind.Alarm -> "alarm-clock"
+  PhoneKind.Timer -> "timer"
+  PhoneKind.Event -> "calendar-plus"
+  PhoneKind.Map -> if ((params["directions"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true") "navigation" else "map-pin"
+  PhoneKind.Share -> "share-2"
+  PhoneKind.Dial -> "phone"
+  PhoneKind.Email -> "mail"
+  PhoneKind.Sms -> "message-square"
+  PhoneKind.Url -> "external-link"
+  PhoneKind.Settings -> "settings"
+  null -> "smartphone"
+}
+
+/** What came of a phone action, in the person's words: where it showed, or why it did not. Null while it is being done. */
+@Composable
+internal fun phoneOutcome(exchange: Exchange): String? {
+  val result = (exchange.answer as? CardAnswer.Phone)?.result
+  if (result == null) return if (exchange.unanswered) stringResource(R.string.phone_not_done) else null
+  if (result.done) return result.app?.let { stringResource(R.string.phone_done_in, it) } ?: stringResource(R.string.phone_done)
+  return when (result.why) {
+    PhoneResult.NO_APP -> stringResource(R.string.phone_no_app)
+    PhoneResult.NO_MATCH -> stringResource(R.string.phone_no_match, result.name.orEmpty())
+    PhoneResult.SEVERAL -> stringResource(R.string.phone_several, result.candidates.joinToString(", "))
+    PhoneResult.NOT_SHOWN -> stringResource(R.string.phone_not_shown)
+    else -> stringResource(R.string.phone_failed)
+  }
+}
+
+/**
+ * Something an agent asked the phone to do: the action in one line, and under it that it is being done, where it showed,
+ * or why it did not. The person allowed it already (when it asks), so it has nothing to answer.
+ */
+@Composable
+internal fun PhoneActionCard(card: AskCard.Phone, exchange: Exchange, modifier: Modifier = Modifier) {
+  val colors = MaterialTheme.colorScheme
+  val outcome = phoneOutcome(exchange)
+  val failed = outcome != null && (exchange.answer as? CardAnswer.Phone)?.result?.done != true
+  CardRow(modifier.testTag("phone-action"), onClick = null) {
+    IconTile(phoneIcon(card.action.kind, card.action.params))
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Text(card.action.title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = colors.onSurface)
+      StatusText(outcome ?: stringResource(R.string.phone_working), working = outcome == null, error = failed)
+    }
+  }
+}
 
 private val cardShape = RoundedCornerShape(22.dp)
 

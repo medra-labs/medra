@@ -70,5 +70,11 @@ class Approvals:
         future.set_result(allow)
         return True
 
+    def waits(self, question_id: str) -> bool:
+        """Whether a turn still waits for an answer to [question_id]: the phone asks before it acts on a phone action, so
+        reading the log again never does it twice."""
+        future = self._pending.get(question_id)
+        return future is not None and not future.done()
+
     def waiting(self) -> int:
         return len(self._pending)
