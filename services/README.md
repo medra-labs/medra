@@ -14,7 +14,7 @@ repository overrides any of it. A new provider that speaks the OpenAI chat forma
 
 The model answers in plain text, and when a screen helps it puts it in a fenced `openui-lang` block that starts with `root = Reply([...])`. The words around the block are chat text. `GET /agents/{id}` gives a client what a conversation's header shows (name, icon, role).
 
-`GET /agents` lists the person's agents and the ones they could hire. A hire has `ends`, `autonomy` (a name from the `autonomy_modes` setting, or `custom`), `working` (a turn is running now) and `said` (the first line of its last reply). An offer has `offer: {reads, writes, runs, keeps}`, worked out from its tools. `access` is the agent's level in the person's apps, `{levels: {app: "none" | "read" | "change"}, others}` (`others` for every app not listed); `POST /agents/{id}/apps {app, level}` sets one and answers with the levels as the server reads them back, and `POST /agents/hire` takes the `apps` given as it is hired, as `{app: level}` or a list of ids. `POST /agents/{id}/terms` takes `{ "days": 14 | null, "autonomy": "ask" | "act" }` and changes a hire in place; leaving `days` out keeps the term, and `null` removes its end.
+`GET /agents` lists the person's agents and the ones they could hire. A hire has `ends`, `autonomy` (a name from the `autonomy_modes` setting, or `custom`), `working` (a turn is running now) and `said` (the first line of its last reply). An offer has `offer: {reads, writes, runs, keeps}`, worked out from its tools. `access` is the agent's level in the person's apps, `{levels: {app: "none" | "read" | "change"}, others}` (`others` for every app not listed); `POST /agents/{id}/apps {app, level}` sets one (a null `level` takes it away, so the app follows `others`), `{others}` sets the level for every other app, and each answers with the levels as the server reads them back; `POST /agents/hire` takes the `apps` given as it is hired, as `{app: level}` or a list of ids, and `others`. `skills` and `connections` come in the same shape, `{levels: {name: "on" | "off"}, others}`; `POST /agents/{id}/connections {name, on}` or `{others}` changes the connections the way `/skills` does (`agent_other_connections` until set), and a connector's own `agents` list stays the agents that have it. `POST /agents/{id}/terms` takes `{ "days": 14 | null, "autonomy": "ask" | "act" }` and changes a hire in place; leaving `days` out keeps the term, and `null` removes its end.
 
 `POST /chat` takes `{ "message": "...", "agent": "general", "history": [] }` and answers with server-sent events:
 `delta` for each piece of text, `retry` when the text so far is discarded (only when there was some; its text is JSON with
@@ -888,8 +888,11 @@ keeps; undoing a new skill, or archiving one, puts an `ARCHIVED` file in its fol
 | `POST /changes/{id}/{approve,decline,undo}` | Decides a proposal or undoes an applied change; answers with the change as kept. Already decided is a 409. |
 | `GET /history/{agent:<id>,skill:<name>}` | Every version, oldest first. |
 | `POST /history/{subject}/restore` | `{"version": n}`: back to that version, kept as a new one. |
-| `GET /skills` | Every skill, shipped or the person's, with `archived`, `own`, the agents that have it and how many versions. |
+| `GET /skills` | Every skill, shipped or the person's, with `archived`, `own`, `shipped`, the agents that have it and how many versions. |
+| `GET /skills/{name}` | One skill with its guide (`body`, SKILL.md without its front matter). |
+| `POST /skills?lang=` | `{"name", "description", "body", "agents"?}`: a skill written or edited by hand, kept as a change made by the person (applied, with its diff and history). A shipped one edited gets the person's own copy. Answers with the skill read back; the same text again is a 422. |
 | `POST /skills/{name}/archive` | Archives a skill. |
+| `POST /agents/{id}/skills` | `{"name", "on": true \| false \| null}` gives a skill to the agent, takes it away, or leaves it to the agent's choice for every other skill; `{"others": bool}` sets that choice (`agent_other_skills` until set). Kept as a version of the agent; answers with `{levels, others}` read back. |
 
 | Setting | Default |
 | --- | --- |

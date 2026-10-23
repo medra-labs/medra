@@ -114,7 +114,8 @@ fun UseList(
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       Text(stringResource(useTitle(kind)), style = MaterialTheme.typography.bodyLarge)
-      FadingText(summary, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      // The level and the count are what matter here, so they take a second line before anything is cut.
+      Text(summary, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
       lucide(if (open) "chevron-up" else "chevron-down")?.let { Icon(it, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
     AnimatedVisibility(open, enter = disclosureIn(), exit = disclosureOut()) {
@@ -193,7 +194,7 @@ private fun UseRow(kind: UseKind, title: String, icon: String?, level: String, s
 @Composable
 private fun LevelMenu(kind: UseKind, title: String, level: String, canFollow: Boolean, tag: String, onChoose: (String?) -> Unit) {
   val colors = MaterialTheme.colorScheme
-  val items = kind.levels.map { option -> MenuItem(useLevel(kind, option), if (option == level) "check" else null, tag = "$tag-option-$option") { onChoose(option) } } +
+  val items = kind.levels.map { option -> MenuItem(useLevel(kind, option), if (option == level) "check" else "", tag = "$tag-option-$option") { onChoose(option) } } +
     if (canFollow) listOf(MenuItem(stringResource(R.string.use_follow), "undo-2", tag = "$tag-follow") { onChoose(null) }) else emptyList()
   PopoverMenu(
     label = stringResource(R.string.use_level_of, title, useLevel(kind, level)),

@@ -207,7 +207,8 @@ internal fun MenuRow(item: MenuItem, picked: Boolean, modifier: Modifier, onPick
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    item.icon?.let { name -> lucide(name)?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) } }
+    // An empty icon keeps its room, so a menu where one item is checked keeps its words in line.
+    item.icon?.let { name -> lucide(name)?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) } ?: Box(Modifier.size(18.dp)) }
     Text(item.label, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface, modifier = Modifier.alpha(if (item.enabled) 1f else 0.5f))
   }
 }
