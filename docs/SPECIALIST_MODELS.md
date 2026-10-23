@@ -24,6 +24,12 @@ Ajustes → Modelos (`roles.py`, `model_for`), with a fallback when one fails. W
   a task needs raised accuracy sharply. Medra's memory as Markdown notes comes from it. The small model would fit a
   laptop GPU and, later, a phone.
 
+- **OmniSVG (Fudan University and StepFun, 2025).** Open-weights models built on Qwen2.5-VL that write SVG from text or
+  an image, from simple icons to detailed drawings; checkpoints of 3B, 4B (about 7.6 GB) and 8B on Hugging Face, with the
+  MMSVG-2M dataset (arXiv 2504.06263). Weights under Apache 2.0. For Medra: an **Iconos** role
+  that draws an app's own icon, as a second path beside Lucide (Jose, 2026-10-23: both paths, the person or the maker picks), off by default, its drawing checked
+  to be one simple shape in Lucide's line style before it is used.
+
 ## What would change
 
 ### 1. "What to answer" apart from "how to draw it"
@@ -76,5 +82,6 @@ when training is decided.
 1. Model cards and per-role evals (useful on their own).
 2. The Pantallas role and its contract, off by default.
 3. Try a hosted screen model against the current one with the visual eval.
-4. Adapters for small roles, starting with titles, where the whole pipeline is cheapest to build.
-5. Keeping training examples, if and when training is decided.
+4. An Iconos role with an SVG model like OmniSVG, off by default, measured against Lucide icons.
+5. Adapters for small roles, starting with titles, where the whole pipeline is cheapest to build.
+6. Keeping training examples, if and when training is decided.
