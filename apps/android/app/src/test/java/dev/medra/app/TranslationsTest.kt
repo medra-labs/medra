@@ -56,6 +56,37 @@ class TranslationsTest {
     assertEquals("texts whose Spanish has other placeholders", emptyList<String>(), different.sorted())
   }
 
+  /** Each Spanish text, item by item, as the phone shows it. */
+  private fun spanishTexts(): List<Pair<String, String>> {
+    val out = ArrayList<Pair<String, String>>()
+    for (file in File(res, "values-es").listFiles { f -> f.extension == "xml" }.orEmpty()) {
+      val kids = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).documentElement.childNodes
+      for (i in 0 until kids.length) {
+        val e = kids.item(i) as? Element ?: continue
+        val name = e.getAttribute("name")
+        when (e.tagName) {
+          "string" -> out += name to e.textContent
+          "plurals", "string-array" -> {
+            val items = e.getElementsByTagName("item")
+            for (j in 0 until items.length) out += "$name[$j]" to items.item(j).textContent
+          }
+        }
+      }
+    }
+    return out
+  }
+
+  // Words that say a text in values-es/ is still English: common, short, and never Spanish.
+  private val english = setOf("the", "you", "your", "they", "their", "with", "this", "that", "what", "when", "which", "from", "would", "should", "there", "here", "into", "only", "every", "each", "how", "who", "where", "while", "after", "before", "cancel", "close", "back", "allow", "send", "save", "delete", "something", "went", "wrong", "try", "again")
+
+  @Test
+  fun noSpanishTextIsStillEnglish() {
+    val texts = spanishTexts()
+    assertTrue(texts.size > 100)
+    val still = texts.filter { (_, text) -> Regex("[A-Za-z']+").findAll(text.replace(placeholder, " ")).any { it.value.lowercase() in english } }
+    assertEquals("texts in values-es/ that are still English", emptyList<String>(), still.map { "${it.first}: ${it.second}" })
+  }
+
   @Test
   fun spanishHasNothingEnglishLacks() {
     val stale = entries("values-es").keys - entries("values").keys

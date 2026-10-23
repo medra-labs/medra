@@ -655,46 +655,47 @@ def create_app(
             raise HTTPException(400, "no such model") from None
 
     @app.get("/settings", dependencies=[Depends(authorize)])
-    async def get_settings() -> dict[str, object]:
+    async def get_settings(lang: str | None = None) -> dict[str, object]:
         """Every server setting with its description, kind and value, and whether the phone may change it (`editable`) or
         why not (`reason`). A secret is listed without its value, and secrets inside a value are masked."""
-        return {"settings": overrides.rows()}
+        return {"settings": overrides.rows(lang)}
 
     @app.post("/settings/{name}", dependencies=[Depends(authorize)])
-    async def change_setting(name: str, request: SettingChange) -> dict[str, object]:
+    async def change_setting(name: str, request: SettingChange, lang: str | None = None) -> dict[str, object]:
         """The person's value for one setting the phone may change, or null to give it back to the server's own. Applied at
         once and kept over medra.toml; answers with the setting as read back from the file and the live settings."""
         try:
-            return {"setting": overrides.set(name, request.value)}
+            return {"setting": overrides.set(name, request.value, lang)}
         except OverrideError as error:
             raise HTTPException(error.status, str(error)) from None
 
     profile = Profile(settings)
 
-    def told() -> str:
-        """What the agents read of the profile now: the core agent's part of the prompt, from the one function."""
-        return profile_prompt(settings, f"agent:{settings.core_agent}")
+    def told(lang: str | None = None) -> str:
+        """What the agents read of the profile now: the core agent's part of the prompt, from the one function, in the
+        language of the phone that asks."""
+        return profile_prompt(settings, f"agent:{settings.core_agent}", lang)
 
     def profile_failed(error: ProfileError) -> HTTPException:
         return HTTPException(error.status, str(error))
 
     @app.get("/profile", dependencies=[Depends(authorize)])
-    async def get_profile() -> dict[str, object]:
+    async def get_profile(lang: str | None = None) -> dict[str, object]:
         """The person's profile: each preference with its value, where it came from (`person`, `learned`, `default`), how
         sure and when it changed; what is proposed to them; and `prompt`, what the agents read of it."""
-        return {"preferences": profile.rows(), "proposals": profile.proposals(), "prompt": told()}
+        return {"preferences": profile.rows(), "proposals": profile.proposals(), "prompt": told(lang)}
 
     @app.post("/profile/preferences/{pref_id}", dependencies=[Depends(authorize)])
-    async def set_preference(pref_id: str, request: PreferenceChange) -> dict[str, object]:
+    async def set_preference(pref_id: str, request: PreferenceChange, lang: str | None = None) -> dict[str, object]:
         """The person's value for one preference, or null to forget it. Answers with it as the server read it back."""
         try:
             row = profile.set(pref_id, request.value)
         except ProfileError as error:
             raise profile_failed(error) from None
-        return {"preference": row, "prompt": told()}
+        return {"preference": row, "prompt": told(lang)}
 
     @app.post("/profile/proposals/{proposal_id}/{answer}", dependencies=[Depends(authorize)])
-    async def decide_proposal(proposal_id: str, answer: str) -> dict[str, object]:
+    async def decide_proposal(proposal_id: str, answer: str, lang: str | None = None) -> dict[str, object]:
         """The person accepts or dismisses something learned about them before it applies."""
         if answer not in ("accept", "dismiss"):
             raise HTTPException(404, "no such answer")
@@ -702,7 +703,7 @@ def create_app(
             decided = profile.decide(proposal_id, answer == "accept")
         except ProfileError as error:
             raise profile_failed(error) from None
-        return {**decided, "prompt": told()}
+        return {**decided, "prompt": told(lang)}
 
     @app.get("/agents", dependencies=[Depends(authorize)])
     async def list_agents(lang: str | None = None) -> list[dict[str, object]]:
@@ -1000,6 +1001,8 @@ def create_app(
         if settings.max_concurrent_turns and running + runs.count() >= settings.max_concurrent_turns:
             raise HTTPException(429, "too many conversations at once")
         conversation = request.conversation or runs.new_id()
+        # The person's language, as the last phone that started a turn speaks it: a routine's turn is worded in it.
+        morning_book.heard(request.locale)
         # Opened from inside an app, or a conversation that was: the app is in context for every turn of it.
         opened_in = marked(runs.folder, request.conversation) or (request.app if settings.apps_enabled else None)
         if opened_in:

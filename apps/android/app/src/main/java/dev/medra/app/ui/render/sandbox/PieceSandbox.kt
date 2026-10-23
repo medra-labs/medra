@@ -139,7 +139,7 @@ fun PieceSandbox(p: Piece.Sandbox, fill: Boolean = false) {
   val undecided = if (host.app != null) declared.filter { "${SandboxDocument.NETWORK}$it" !in grants } else emptyList()
   val version = live?.version ?: 0
   // The words of a button that goes back or cancels, in the person's language, for the system's back (bridge.js).
-  val backWords = stringArrayResource(R.array.sandbox_back_words).toList()
+  val backWords = (stringArrayResource(R.array.sandbox_back_words) + stringArrayResource(R.array.sandbox_back_words_english)).distinct()
   val ctx = JsonObject(BridgeProtocol.context(host.context(), live?.variables().orEmpty(), dark, reduced, soundAllowed(context), Locale.getDefault().toLanguageTag()) + ("backWords" to JsonArray(backWords.map { JsonPrimitive(it) })))
   val drafts = remember { SandboxDrafts(context.applicationContext, look.maxDraftChars) }
   val current = rememberUpdatedState(ctx)

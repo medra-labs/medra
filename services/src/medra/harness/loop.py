@@ -308,7 +308,8 @@ async def run_turn(
                     messages.append({"role": "tool", "tool_call_id": call.id, "content": settings.prompts.tool_broken_arguments.format(name=call.name, error=call.broken)})
                     continue
                 entry = available.get(call.name)
-                label = entry.title_in(language) if entry else call.name
+                # A tool Medra does not know (a model that calls one of its own) is never named to the person by its code name.
+                label = entry.title_in(language) if entry else in_lang(settings.prompts.tool_working, language) or call.name
                 allowed = False
                 if entry and approvals and decide_entry(agent, entry, call.arguments) is Permission.ASK:
                     try:

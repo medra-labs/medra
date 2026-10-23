@@ -184,3 +184,10 @@ internal fun exchangesSettled(exchanges: List<Exchange>): List<Exchange> = excha
 
 /** Whether the person asked to see each step of the build: the builder's steps then show open under the plan. */
 internal fun showsEachStep(turn: ChatTurn): Boolean = turn.exchanges.any { (it.answer as? CardAnswer.Plan)?.choice == PlanChoice.BuildSteps }
+
+/** The words for a turn that failed on the server, by the cause its log gives: a restart that cut it, or anything else. */
+@androidx.annotation.StringRes
+fun turnFailedWords(cause: String?): Int = when (cause) {
+  "interrupted" -> dev.medra.app.R.string.run_interrupted
+  else -> dev.medra.app.R.string.run_failed
+}

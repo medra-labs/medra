@@ -104,7 +104,8 @@ sealed interface AssistantEvent {
    */
   data class Title(val title: String, val by: String) : AssistantEvent
   /** [message] is the backend's own, or null when the assistant could not be reached or did not answer. */
-  data class Failed(val message: String?) : AssistantEvent
+  /** The turn failed. [cause] is the server's reason (`interrupted`: a restart cut it); the person reads the phone's own words for it (turnFailedWords). */
+  data class Failed(val message: String?, val cause: String? = null) : AssistantEvent
   /** The agent cannot answer: it is paused (409) or it is no longer the person's (404). */
   data class Unavailable(val paused: Boolean) : AssistantEvent
 }
@@ -384,7 +385,7 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
         "answered" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let {
           AssistantEvent.Answered(it["id"]?.jsonPrimitive?.contentOrNull.orEmpty(), it["allow"]?.jsonPrimitive?.booleanOrNull ?: false, it["answer"] as? JsonObject, it["always"]?.jsonPrimitive?.booleanOrNull ?: false)
         }
-        "error" -> AssistantEvent.Failed(text)
+        "error" -> AssistantEvent.Failed(text, o["cause"]?.jsonPrimitive?.contentOrNull)
         else -> null
       }
     }

@@ -385,15 +385,23 @@ class ProfilePreference(Strict):
     max_chars: int = Field(default=80, ge=1, le=4000, description="The longest text the person may give.")
     multiline: bool = Field(default=False, description="Whether a text keeps its line breaks.")
     group: str | None = None
+    shown: dict[str, str] = Field(default_factory=dict, description="`words` in other languages, by language code, for the person to read what the agents read.")
+    shown_choices: dict[str, dict[str, str]] = Field(default_factory=dict, description="`choices` in other languages, by language code.")
 
 
 def default_profile_preferences() -> list[ProfilePreference]:
     """Personalization (docs/USER_MODEL.md): who the person is, a base style, how long and how visual they like answers,
     and two texts of their own. The style folds in the tone and the directness the first profile had (profile.MOVED)."""
     return [
-        ProfilePreference(id="name", kind="text", words="Their name is {value}.", max_chars=60),
-        ProfilePreference(id="address", kind="text", words="They like to be addressed as {value}.", max_chars=80),
-        ProfilePreference(id="language", kind="text", words="They speak {value}: use it unless they write to you in another language.", max_chars=40),
+        ProfilePreference(id="name", kind="text", words="Their name is {value}.", shown={"es": "Se llama {value}."}, max_chars=60),
+        ProfilePreference(id="address", kind="text", words="They like to be addressed as {value}.", shown={"es": "Le gusta que le traten de {value}."}, max_chars=80),
+        ProfilePreference(
+            id="language",
+            kind="text",
+            words="They speak {value}: use it unless they write to you in another language.",
+            shown={"es": "Habla {value}: úsalo salvo que te escriba en otro idioma."},
+            max_chars=40,
+        ),
         ProfilePreference(
             id="style",
             kind="choice",
@@ -404,16 +412,32 @@ def default_profile_preferences() -> list[ProfilePreference]:
                 "explanatory": "Explain as you go: give the reasons and the steps, so they understand and do not only get a result",
                 "playful": "Keep it light, with some humour where it fits",
             },
+            shown_choices={
+                "es": {
+                    "warm": "Háblale con cercanía y calidez, como alguien que le conoce",
+                    "professional": "Mantén un tono profesional y cuidado",
+                    "direct": "Sé directo: empieza por la respuesta y quita el preámbulo",
+                    "explanatory": "Explica sobre la marcha: da las razones y los pasos, para que entienda y no solo reciba un resultado",
+                    "playful": "Mantén un tono ligero, con algo de humor donde encaje",
+                },
+            },
         ),
-        ProfilePreference(id="length", kind="choice", group="answers", choices={"short": "short", "medium": "of a middle length", "long": "full, with the detail"}),
+        ProfilePreference(
+            id="length",
+            kind="choice",
+            group="answers",
+            choices={"short": "short", "medium": "of a middle length", "long": "full, with the detail"},
+            shown_choices={"es": {"short": "cortas", "medium": "de longitud media", "long": "completas, con detalle"}},
+        ),
         ProfilePreference(
             id="visual",
             kind="choice",
             group="answers",
             choices={"words": "mostly in words", "mixed": "with a picture or a figure where it helps", "visual": "shown more than told"},
+            shown_choices={"es": {"words": "sobre todo en palabras", "mixed": "con una imagen o una cifra donde ayude", "visual": "más mostradas que contadas"}},
         ),
-        ProfilePreference(id="about", kind="text", words="What they want you to know about them: {value}", max_chars=1500, multiline=True),
-        ProfilePreference(id="answers", kind="text", words="How they want you to answer: {value}", max_chars=1500, multiline=True),
+        ProfilePreference(id="about", kind="text", words="What they want you to know about them: {value}", shown={"es": "Lo que quiere que sepas de él: {value}"}, max_chars=1500, multiline=True),
+        ProfilePreference(id="answers", kind="text", words="How they want you to answer: {value}", shown={"es": "Cómo quiere que respondas: {value}"}, max_chars=1500, multiline=True),
     ]
 
 
@@ -452,6 +476,19 @@ class PromptTexts(Strict):
         description="The sentence that says the preferences of one group together, by group. {items} is their words, joined.",
     )
     profile_and: str = Field(default=" and ", description="The word before the last of a group's items.")
+    profile_shown: dict[str, str] = Field(
+        default_factory=lambda: {"es": "Del perfil que guarda la persona: {about} Tómalo como lo que le gusta, no como reglas; lo que pide en el momento va primero."},
+        description="`profile` in other languages, by language code: what the person reads on the phone of what the agents read.",
+    )
+    profile_groups_shown: dict[str, dict[str, str]] = Field(
+        default_factory=lambda: {"es": {"answers": "Le gustan las respuestas {items}."}},
+        description="`profile_groups` in other languages, by language code.",
+    )
+    profile_and_shown: dict[str, str] = Field(default_factory=lambda: {"es": " y "}, description="`profile_and` in other languages, by language code.")
+    tool_working: dict[str, str] = Field(
+        default_factory=lambda: {"en": "Using a tool", "es": "Usando una herramienta"},
+        description="The quiet line the person sees while a call to a tool Medra does not know runs, by language code.",
+    )
     tool_unknown: str = "There is no tool called {name}."
     tool_denied: str = "You may not use {name}. Tell the person you cannot do that."
     tool_needs_approval: str = (
