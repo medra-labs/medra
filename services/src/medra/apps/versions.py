@@ -1,11 +1,14 @@
-"""An app's versions: what it looked like after each build or change, so the person can go back to one.
+"""An app's versions: what its screen looked like after each build, so the person can go back to one.
 
-A version keeps the app's look and manifest (its screen with its free-form parts written into it, its widget, its
-params, name, icon, colour, the tools its parts declare and the fields its records add), when it was made, who made it
-(the app maker, the person or one of their agents) and a one-line summary. It never keeps the data: the records live in
-the app's store (apps/store.py) and a rollback leaves them as they are, so going back to an earlier look keeps every
-entry made since. What is the person's and not the look's (whether it is paused, the conversation opened from it, the
-answers they gave for its tools) is not versioned either.
+Only a change of the screen is a version: the app made or copied, a build of the app maker (AppBook.one_version, with
+whatever settings it changed), a screen or widget screen of its own, the fields its records add, a rollback. A change of
+a setting by itself (a goal, a reminder, the name, the icon, the colour, the widget turned on or off) is not, so the list
+shows what the app maker built. A version keeps the app's look and manifest (its screen with its free-form parts written
+into it, its widget, its params, name, icon, colour, the tools its parts declare and the fields its records add), when it
+was made, who made it (the app maker, the person or one of their agents) and a one-line summary. It never keeps the
+data: the records live in the app's store (apps/store.py) and a rollback leaves them as they are, so going back to an
+earlier look keeps every entry made since. What is the person's and not the look's (whether it is paused, the
+conversation opened from it, the answers they gave for its tools) is not versioned either.
 
 The versions of an app are one JSON file, `apps_dir/versions/<id>.json`, newest last, at most `app_versions_keep`. A
 rollback is a new version like any other, so it can be undone by rolling back again.

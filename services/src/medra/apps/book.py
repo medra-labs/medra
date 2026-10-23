@@ -532,7 +532,10 @@ class AppBook:
         if faults:
             self._save(app)
             raise AppError(f"the change was saved but the app does not show it ({'; '.join(faults)}); nothing was changed. Say so to the person instead of saying it is done")
-        self._version(app_id, app, self._changed_words(app, template, update))
+        # A setting (a goal, a reminder, the name, the icon, the colour, the widget on or off) is not a version by itself:
+        # only a change of the screen is (apps/versions.py). Inside a build it is part of the build's one version.
+        if self._held is not None:
+            self._version(app_id, app, self._changed_words(app, template, update))
         return shown
 
     def _changed_words(self, app: Instance, template: AppTemplate, update: dict[str, Any]) -> str:

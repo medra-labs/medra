@@ -18,6 +18,7 @@ from tests.test_loop import Scripted
 
 ALLOW, ASK, DENY = Permission.ALLOW, Permission.ASK, Permission.DENY
 WIDGET = 'root = Reply([s])\ns = Stat("Hoy", "1")'
+SCREEN = 'root = Reply([t])\nt = Text("Solo hoy")'
 
 
 def settings(tmp_path, **kw) -> Settings:
@@ -36,20 +37,20 @@ def screen_of(book: AppBook, app_id: str) -> str:
 # Every way an app's look or manifest changes, and the summary its version gets (the app is in Spanish). Each runs on a
 # water app that already has its first version, "Creada".
 CHANGES = {
-    "param": (lambda b, a: b.change(a, {"goal": 2000}), "Cambios en Meta al día"),
-    "name": (lambda b, a: b.change(a, name="Mi agua"), "Cambios en Nombre"),
-    "icon": (lambda b, a: b.change(a, icon="glass-water"), "Cambios en Icono"),
-    "colour": (lambda b, a: b.change(a, color="green"), "Cambios en Color"),
-    "widget on": (lambda b, a: b.set_state(a, widget=True), "Cambios en Widget"),
-    "reminder": (lambda b, a: b.set_reminder(a, {"on": False}), "Cambios en Avisos"),
     "own screen": (lambda b, a: b.set_screen(a, screen_of(b, a)), "Pantalla nueva"),
     "own widget": (lambda b, a: b.set_widget(a, WIDGET), "Widget nuevo"),
     "fields": (lambda b, a: b.set_fields(a, [{"name": "where", "kind": "text"}]), "Cosas nuevas que guardar en cada registro"),
-    "rollback": (lambda b, a: (b.change(a, name="Otra"), b.restore(a, 1)), "Vuelta a la versión 1"),
+    "rollback": (lambda b, a: (b.set_screen(a, 'root = Reply([t])\nt = Text("Otra")'), b.restore(a, 1)), "Vuelta a la versión 1"),
 }
 
-# What is the person's or the data's, not the look's: none of it is a version.
+# What is the person's, the data's or a setting, not the screen: none of it is a version.
 NOT_VERSIONS = {
+    "a goal": lambda b, a: b.change(a, {"goal": 2000}),
+    "the name": lambda b, a: b.change(a, name="Mi agua"),
+    "the icon": lambda b, a: b.change(a, icon="glass-water"),
+    "the colour": lambda b, a: b.change(a, color="green"),
+    "the widget on": lambda b, a: b.set_state(a, widget=True),
+    "a reminder": lambda b, a: b.set_reminder(a, {"on": False}),
     "an entry": lambda b, a: b.append(a, {"value": 250}),
     "undo": lambda b, a: (b.append(a, {"value": 250}), b.append(a, {"undo": True})),
     "pause": lambda b, a: b.set_state(a, paused=True),
@@ -79,8 +80,6 @@ def test_data_and_the_persons_answers_are_not_versions(tmp_path, kind):
     NOT_VERSIONS[kind](book, app_id)
     if kind == "a grant":
         before += 1  # the screen with its tool is a version; the answer for the tool is not
-    if kind == "the same change again":
-        before += 1
     assert len(book.versions_of(app_id)) == before
 
 
@@ -97,7 +96,7 @@ def test_rolling_back_the_look_keeps_every_entry_and_can_be_undone(tmp_path):
     assert not back["program"].startswith("root = Reply([t])")
     assert back["data"]["summary"]["today"] == 750  # both entries, the one made after the change too
     rows = book.versions_of(app_id)
-    assert rows[0]["summary"] == "Vuelta a la versión 1" and len(rows) == 4
+    assert rows[0]["summary"] == "Vuelta a la versión 1" and len(rows) == 3
 
     # The rollback is a version, so going back to the one before it undoes it.
     again = book.restore(app_id, rows[1]["n"])
@@ -130,6 +129,7 @@ def test_a_version_that_does_not_exist_or_is_of_another_kind_is_refused_and_noth
 def test_a_version_the_app_would_not_show_is_refused_and_the_app_stays(tmp_path, monkeypatch):
     book, app_id = water(tmp_path)
     book.change(app_id, name="Mi agua")
+    book.set_screen(app_id, SCREEN)
     real = book.get
     monkeypatch.setattr(book, "get", lambda a: {**real(a), "name": "otra cosa"})
     with pytest.raises(AppError) as refused:
@@ -141,22 +141,22 @@ def test_a_version_the_app_would_not_show_is_refused_and_the_app_stays(tmp_path,
 
 def test_the_setting_decides_how_many_versions_are_kept(tmp_path):
     book, app_id = water(tmp_path, app_versions_keep=3)
-    for goal in (1000, 1500, 2000, 2500):
-        book.change(app_id, {"goal": goal})
+    for word in ("uno", "dos", "tres", "cuatro"):
+        book.set_screen(app_id, f'root = Reply([t])\nt = Text("{word}")')
     rows = book.versions_of(app_id)
     assert [r["n"] for r in rows] == [5, 4, 3]
     none, other = water(tmp_path / "none", app_versions_keep=0)
-    none.change(other, {"goal": 1000})
+    none.set_screen(other, SCREEN)
     assert none.versions_of(other) == []
 
 
 def test_an_app_from_before_versions_keeps_its_look_first_so_its_first_change_can_be_undone(tmp_path):
     book, app_id = water(tmp_path)
     (book.settings.apps_dir / "versions" / f"{app_id}.json").unlink()
-    book.change(app_id, name="Mi agua")
+    book.set_screen(app_id, SCREEN)
     rows = book.versions_of(app_id)
-    assert [r["summary"] for r in rows] == ["Cambios en Nombre", "Como estaba antes"] and rows[1]["by"] is None
-    assert book.restore(app_id, rows[1]["n"])["name"] == "Agua"
+    assert [r["summary"] for r in rows] == ["Pantalla nueva", "Como estaba antes"] and rows[1]["by"] is None
+    assert not book.restore(app_id, rows[1]["n"])["program"].startswith("root = Reply([t])")
 
 
 def test_who_made_each_version_maker_person_or_agent(tmp_path):
@@ -168,12 +168,13 @@ def test_who_made_each_version_maker_person_or_agent(tmp_path):
     agent = AgentManifest(id="coach", name="Coach", icon="sparkle", description="d")
     token = CALLING.set(Calling(agent))
     try:
-        book.change(app_id, name="Agua del coach")
+        book.change(app_id, name="Agua del coach")  # a setting: no version
+        book.set_screen(app_id, SCREEN)
     finally:
         CALLING.reset(token)
     rows = book.versions_of(app_id)
     assert [(r["summary"], r["by"]) for r in rows] == [
-        ("Cambios en Nombre", {"kind": "agent", "id": "coach"}),
+        ("Pantalla nueva", {"kind": "agent", "id": "coach"}),
         ("Un gráfico de la semana", {"kind": "maker"}),  # three changes, one version
         ("Creada", {"kind": "person"}),
     ]
@@ -253,12 +254,14 @@ def test_the_phone_lists_versions_rolls_back_and_copies(tmp_path):
     with TestClient(create_app(settings(tmp_path), provider_of=lambda s, n: Scripted())) as c:
         made = c.post("/apps", json={"template": "hydration", "params": {"what": "Agua"}, "language": "es"}).json()
         c.post(f"/apps/{made['id']}/entries", json={"values": {"value": 250}})
-        c.post(f"/apps/{made['id']}/params", json={"params": {"goal": 2000}})
+        c.post(f"/apps/{made['id']}/params", json={"params": {"goal": 2000}})  # a setting: not a version
+        assert [v["n"] for v in c.get(f"/apps/{made['id']}/versions").json()["versions"]] == [1]
+        AppBook(settings(tmp_path)).set_screen(made["id"], SCREEN)
         listed = c.get(f"/apps/{made['id']}/versions").json()
         assert listed["keep"] == 30 and [v["n"] for v in listed["versions"]] == [2, 1]
-        assert listed["versions"][0] == {**listed["versions"][0], "summary": "Cambios en Meta al día", "by": {"kind": "person"}, "current": True}
+        assert listed["versions"][0] == {**listed["versions"][0], "summary": "Pantalla nueva", "by": {"kind": "person"}, "current": True}
         back = c.post(f"/apps/{made['id']}/versions/1/restore")
-        assert back.status_code == 200 and back.json()["params"]["goal"] == 0 and back.json()["data"]["summary"]["today"] == 250
+        assert back.status_code == 200 and not back.json()["program"].startswith("root = Reply([t])") and back.json()["data"]["summary"]["today"] == 250
         assert c.get(f"/apps/{made['id']}/versions").json()["versions"][0]["summary"] == "Vuelta a la versión 1"
         assert c.post(f"/apps/{made['id']}/versions/40/restore").status_code == 404
         assert c.get("/apps/nope/versions").status_code == 404
@@ -313,9 +316,10 @@ async def test_the_agents_tools_list_roll_back_and_copy(tmp_path):
     book, app_id = water(tmp_path)
     book.append(app_id, {"value": 250})
     book.change(app_id, name="Mi agua")
+    book.set_screen(app_id, SCREEN)
     entries = {e.tool.name: e for e in app_history_tools(book)}
     listed = await entries["app_versions"].run({"app": "Mi agua"})
-    assert '"Cambios en Nombre"' in listed and '"Creada"' in listed
+    assert '"Pantalla nueva"' in listed and '"Creada"' in listed and "Cambios en Nombre" not in listed
     token = CALLING.set(Calling(agent(AppLevel.CHANGE)))
     try:
         told = await entries["app_rollback"].run({"app": app_id, "version": 1})
