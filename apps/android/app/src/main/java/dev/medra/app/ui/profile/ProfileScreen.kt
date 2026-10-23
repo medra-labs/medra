@@ -126,19 +126,16 @@ fun ProfileContent(
       Text(sectionTitle(section)?.let { stringResource(it) } ?: section, Modifier.padding(start = 8.dp, top = 12.dp, bottom = 2.dp), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
       Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(colors.surfaceVariant).padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         for (pref in prefs) {
-          if (pref.id == settings.stylePreference && pref.kind == "choice") {
-            StyleChoices(pref, failed = state.failed == pref.id, onChoose = { onChoose(pref.id, it) })
-          } else {
-            PreferenceRow(
-              pref,
-              open = state.open == pref.id,
-              failed = state.failed == pref.id,
-              languages = if (pref.id == settings.languagePreference) languageList(pref.value, settings) else null,
-              onToggle = { onToggle(pref.id) },
-              onChoose = { onChoose(pref.id, it) },
-              onSave = { onSave(pref.id, it) },
-            )
-          }
+          PreferenceRow(
+            pref,
+            open = state.open == pref.id,
+            failed = state.failed == pref.id,
+            languages = if (pref.id == settings.languagePreference) languageList(pref.value, settings) else null,
+            style = pref.id == settings.stylePreference && pref.kind == "choice",
+            onToggle = { onToggle(pref.id) },
+            onChoose = { onChoose(pref.id, it) },
+            onSave = { onSave(pref.id, it) },
+          )
         }
       }
     }
@@ -297,20 +294,6 @@ private fun shown(pref: Preference): String? {
   return if (pref.source == "learned") stringResource(R.string.profile_learned, text) else text
 }
 
-/** The base style: every choice in sight, with a line that says what it does; "Por defecto" says nothing to the agents. */
-@Composable
-private fun StyleChoices(pref: Preference, failed: Boolean, onChoose: (String?) -> Unit) {
-  val colors = MaterialTheme.colorScheme
-  Column(Modifier.fillMaxWidth().padding(2.dp).testTag("pref:${pref.id}"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Option(stringResource(R.string.profile_style_default), chosen = pref.value == null, tag = "none:${pref.id}", hint = stringResource(R.string.profile_style_default_hint)) { onChoose(null) }
-    for (choice in pref.choices) {
-      Option(choiceText(pref.id, choice), chosen = pref.value == choice, tag = "option:${pref.id}:$choice", hint = styleHintOf(choice)?.let { stringResource(it) }) { onChoose(choice) }
-    }
-    if (pref.source == "learned") Meta(stringResource(R.string.profile_learned, shown(pref).orEmpty()), Modifier.padding(start = 12.dp))
-    if (failed) Meta(stringResource(R.string.profile_not_saved), Modifier.padding(start = 12.dp), color = colors.error)
-  }
-}
-
 /** One preference: its name and value; open, its choices, the languages, or a tray to write in. */
 @Composable
 private fun PreferenceRow(
@@ -318,6 +301,7 @@ private fun PreferenceRow(
   open: Boolean,
   failed: Boolean,
   languages: List<LanguageChoice>?,
+  style: Boolean = false,
   onToggle: () -> Unit,
   onChoose: (String?) -> Unit,
   onSave: suspend (String?) -> Boolean,
@@ -333,7 +317,11 @@ private fun PreferenceRow(
     ) {
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(titleOf(pref.id)?.let { stringResource(it) } ?: pref.id, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
-        val value = shown(pref) ?: if (languages != null) stringResource(R.string.profile_language_auto) else null
+        val value = shown(pref) ?: when {
+          languages != null -> stringResource(R.string.profile_language_auto)
+          style -> stringResource(R.string.profile_style_default)
+          else -> null
+        }
         Text(
           value ?: stringResource(R.string.profile_unsaid),
           Modifier.testTag("value:${pref.id}"),
@@ -350,6 +338,12 @@ private fun PreferenceRow(
           languages != null -> {
             Option(stringResource(R.string.profile_language_auto), chosen = pref.value == null, tag = "none:${pref.id}", hint = stringResource(R.string.profile_language_auto_hint)) { onChoose(null) }
             LanguagePicker(pref.value, languages, onChoose)
+          }
+          style -> {
+            Option(stringResource(R.string.profile_style_default), chosen = pref.value == null, tag = "none:${pref.id}", hint = stringResource(R.string.profile_style_default_hint)) { onChoose(null) }
+            for (choice in pref.choices) {
+              Option(choiceText(pref.id, choice), chosen = pref.value == choice, tag = "option:${pref.id}:$choice", hint = styleHintOf(choice)?.let { stringResource(it) }) { onChoose(choice) }
+            }
           }
           pref.kind == "choice" -> {
             Option(stringResource(R.string.profile_none), chosen = pref.value == null, tag = "none:${pref.id}") { onChoose(null) }

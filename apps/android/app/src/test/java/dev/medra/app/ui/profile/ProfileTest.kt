@@ -123,7 +123,10 @@ class ProfileTest {
       val state by model.state.collectAsStateWithLifecycle()
       MaterialTheme { ProfileContent(state, {}, model::toggle, model::choose, model::save) }
     }
-    // The base style is in sight without opening anything.
+    // The base style folds like the rest: closed it says "Default", open it shows every style.
+    rule.onNodeWithTag("value:style", useUnmergedTree = true).assertTextEquals("Default")
+    rule.onNodeWithTag("none:style").assertDoesNotExist()
+    rule.onNodeWithTag("value:style", useUnmergedTree = true).performScrollTo().performClick()
     rule.onNodeWithTag("none:style").assertIsSelected()
     rule.onNodeWithTag("option:style:warm").performScrollTo().performClick()
     rule.waitForIdle()
