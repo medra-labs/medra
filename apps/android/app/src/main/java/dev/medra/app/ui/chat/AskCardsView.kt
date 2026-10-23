@@ -227,7 +227,7 @@ private fun AskingFlow(card: AskCard.Questions, flow: QuestionFlow, onAnswer: (C
         if (flow.step == flow.lastStep) {
           MedraButton({ onAnswer(flow.answer(false)) }, label = stringResource(R.string.ask_send), variant = ButtonVariant.Solid, size = ButtonSize.Sm, enabled = flow.allAnswered)
         } else {
-          MedraButton({ flow.next() }, label = stringResource(R.string.ask_next), variant = if (flow.answered(flow.step)) ButtonVariant.Solid else ButtonVariant.Ghost, size = ButtonSize.Sm)
+          MedraButton({ flow.next() }, label = stringResource(R.string.ask_next), variant = ButtonVariant.Solid, size = ButtonSize.Sm, enabled = flow.canGoOn)
         }
       }
       QuietAction(stringResource(R.string.ask_your_way), "sparkles") { onAnswer(flow.answer(true)) }
@@ -322,6 +322,11 @@ private fun Summary(card: AskCard.Questions, flow: QuestionFlow) {
         Text(q.header, style = MaterialTheme.typography.labelSmall, color = colors.outline)
         Text(said.ifBlank { stringResource(R.string.ask_unanswered) }, style = MaterialTheme.typography.bodyMedium, color = if (said.isBlank()) colors.outline else colors.onSurface)
       }
+    }
+    // Send waits for every answer: say which are missing, so a grey button is never a mystery.
+    val missing = flow.missing
+    if (missing.isNotEmpty()) {
+      Text(stringResource(R.string.ask_missing, missing.joinToString(", ")), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     }
   }
 }
@@ -467,7 +472,7 @@ private fun PlanBody(name: String?, plan: String, assumed: List<String>, key: St
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
   val chat = LocalChatSettings.current
-  val digest = remember(plan, chat.planPoints, chat.planSummaryChars) { planDigest(plan, chat.planPoints, chat.planSummaryChars) }
+  val digest = remember(plan, chat.planPoints) { planDigest(plan, chat.planPoints) }
   var all by rememberSaveable(key) { mutableStateOf(false) }
   var editing by rememberSaveable(key) { mutableStateOf(false) }
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

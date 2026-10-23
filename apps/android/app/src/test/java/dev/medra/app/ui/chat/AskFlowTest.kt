@@ -45,6 +45,27 @@ class AskFlowTest {
   }
 
   @Test
+  fun nextNeverSkipsAQuestionWithoutAnAnswer() {
+    val flow = QuestionFlow(questions)
+    // A pick moves on by itself; a Next meant for the question before lands on the next one, which has no answer yet.
+    assertTrue(flow.pick(0, "Quiz"))
+    flow.next()
+    assertEquals(1, flow.step)
+    assertFalse(flow.canGoOn)
+    flow.next()
+    assertEquals(1, flow.step)
+    assertEquals(listOf("Serie", "Relleno"), flow.missing)
+    flow.pick(1, "Naruto")
+    assertTrue(flow.canGoOn)
+    flow.next()
+    assertEquals(2, flow.step)
+    // The steps on top still go anywhere, and the summary says what is missing.
+    flow.goTo(3)
+    assertTrue(flow.onSummary)
+    assertEquals(listOf("Relleno"), flow.missing)
+  }
+
+  @Test
   fun oneQuestionHasNoSummaryAndDoesNotMoveOn() {
     val flow = QuestionFlow(questions.take(1))
     assertFalse(flow.hasSummary)
@@ -106,7 +127,7 @@ class AskFlowTest {
     assertEquals("Oscuro con naranja.", digest.look)
     assertEquals(5, digest.points.size)
     assertEquals("Arriba, cuánto llevas", digest.points[0])
-    assertEquals("El siguiente episodio que te toca", digest.points[1])
+    assertEquals("El siguiente episodio que te toca, con su número", digest.points[1])
     assertTrue(digest.more)
     assertEquals(listOf(PlanPart.Purpose, PlanPart.Shows, PlanPart.Look, PlanPart.Keeps, PlanPart.Decisions), digest.sections.map { it.kind })
   }
@@ -118,6 +139,28 @@ class AskFlowTest {
     assertEquals("Una app de Naruto.", digest.summary)
     assertEquals("Dark and orange.", digest.look)
     assertEquals(listOf("Pantalla de inicio: tu episodio actual", "Episodios: por arcos"), digest.points)
+    assertTrue(digest.more)
+  }
+
+  @Test
+  fun aPointIsNeverCutInsideASentence() {
+    // The plan of the audit (Cinema): cut at commas it read "Al verla" and "Arriba, tres cifras: cuántas he visto".
+    val plan = """
+      Apuntar cada película que veo con su nota y lo que me pareció, y tenerlas todas a mano.
+      Arriba, tres cifras: cuántas he visto, la nota media y cuántas este mes.
+      Segunda pestaña, Por ver: las pendientes. Al verla, pasa a vistas con su nota.
+      - Una estantería de pósters con lo visto, ordenada por lo más reciente o por puntuación. Tocar un póster abre su ficha.
+    """.trimIndent()
+    val digest = planDigest(plan, 5)
+    assertEquals("Apuntar cada película que veo con su nota y lo que me pareció, y tenerlas todas a mano.", digest.summary)
+    assertEquals(
+      listOf(
+        "Arriba, tres cifras: cuántas he visto, la nota media y cuántas este mes",
+        "Segunda pestaña, Por ver: las pendientes",
+        "Una estantería de pósters con lo visto, ordenada por lo más reciente o por puntuación",
+      ),
+      digest.points,
+    )
     assertTrue(digest.more)
   }
 

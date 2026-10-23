@@ -206,6 +206,7 @@
     <string name="plan_build_steps">Make it and show me each step</string>
     <string name="plan_replan">Keep planning</string>
     <string name="plan_replan_hint">What should change?</string>
+    <string name="ask_missing">To send, answer %1$s. Tap it to go back to it.</string>
     <string name="ask_next">Next</string>
     <string name="ask_summary">Summary</string>
     <string name="ask_unanswered">Not answered yet</string>

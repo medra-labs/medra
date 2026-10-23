@@ -119,14 +119,16 @@ class AskCardsUiTest {
     settle()
     assertTrue(shows("¿Qué quieres que sea?"))
     rule.onNode(hasText("Quiz")).assertIsSelected()
-    // The steps go to any question, and Next past the last one to the summary.
+    // The steps go to any question. Next waits for an answer, so a question is never skipped (it used to land on the
+    // summary with this one missing and a grey Send).
     tap("Serie")
+    rule.onNodeWithText("Next").assertIsNotEnabled()
+    tap("Naruto")
     tap("Next")
     rule.onNodeWithText("Summary").assertExists()
-    rule.onNodeWithText("Not answered yet").assertExists()
-    rule.onNodeWithText("Send").assertIsNotEnabled()
+    rule.onNodeWithText("Send").assertIsEnabled()
     // A line of the summary goes back to its question.
-    tap("Not answered yet")
+    tap("Naruto")
     assertTrue(shows("¿Qué series?"))
   }
 

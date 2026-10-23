@@ -197,6 +197,7 @@
     <string name="plan_build_steps">Hazla y enséñame cada paso</string>
     <string name="plan_replan">Sigue planeando</string>
     <string name="plan_replan_hint">¿Qué cambio?</string>
+    <string name="ask_missing">Para enviar, responde %1$s. Tócala para volver a ella.</string>
     <string name="ask_next">Siguiente</string>
     <string name="ask_summary">Resumen</string>
     <string name="ask_unanswered">Sin responder</string>

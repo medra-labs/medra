@@ -13,7 +13,8 @@ import java.text.Normalizer
 /**
  * Going through a question card one question at a time, as Claude Code's AskUserQuestion does: a step per question and,
  * when there is more than one, a last step that sums up the answers before they are sent. Picking an option of a question
- * that takes one answer moves on by itself ([pick] says when); Back and the steps on top go anywhere.
+ * that takes one answer moves on by itself ([pick] says when); Next moves on only from an answered question, so nothing is
+ * ever skipped; Back and the steps on top go anywhere.
  */
 @Stable
 internal class QuestionFlow(val questions: List<CardQuestion>) {
@@ -69,9 +70,19 @@ internal class QuestionFlow(val questions: List<CardQuestion>) {
     words = words.with(i, text)
   }
 
+  /**
+   * Moves on, once the question in view has an answer. A question that moved on by itself after a pick and then got a
+   * Next meant for the one before was skipped, and the summary said it was missing without saying why.
+   */
   fun next() {
-    if (step < lastStep) step++
+    if (step < lastStep && (onSummary || answered(step))) step++
   }
+
+  /** Whether Next can move on from the question in view. */
+  val canGoOn: Boolean get() = step < lastStep && answered(step)
+
+  /** The headers of the questions still without an answer, in order: what the summary asks for before it can be sent. */
+  val missing: List<String> get() = questions.indices.filterNot { answered(it) }.map { questions[it].header }
 
   fun back() {
     if (step > 0) step--
@@ -168,39 +179,32 @@ internal fun firstSentence(text: String): String {
 }
 
 /**
- * A point cut to its head, so a list of them can be scanned: what comes before its first colon or semicolon, or before its
- * first comma when that leaves enough to say what it is ([minHead] characters). The rest waits under "Show all".
+ * A point cut to its head, so a list of them can be scanned: what comes before its first colon or semicolon (a label the
+ * planner put there, [minHead] / 2 characters at least), or else its first sentence whole. Never part of a sentence: cut at
+ * a comma, "Al verla, pasa a vistas" read "Al verla". The rest waits under "Show all".
  */
 internal fun pointHead(text: String, minHead: Int = 14): String {
-  val t = text.trim()
+  val t = firstSentence(text.trim())
   val strong = Regex("[:;]").find(t)?.range?.first
   if (strong != null && strong >= minHead / 2) return t.substring(0, strong).trim()
-  val comma = t.indexOf(", ")
-  if (comma >= minHead) return t.substring(0, comma).trim()
   return t.trimEnd('.').trim()
 }
 
 private fun capitalized(text: String): String = text.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
 
-/** [text] when it fits in [chars], or else up to its last comma that does (the sentence's first clauses). */
-internal fun clause(text: String, chars: Int): String {
-  if (text.length <= chars) return text
-  val cut = text.lastIndexOf(", ", chars)
-  return if (cut > chars / 3) text.substring(0, cut).trim() + "." else text
-}
-
 /**
- * The short view of [plan]: the purpose's first sentence (cut to its first clauses past [summaryChars]), the look's, and up to [maxPoints] points from what the app shows
+ * The short view of [plan]: the purpose's first sentence, the look's, and up to [maxPoints] points from what the app shows
  * (or, when the plan is a list of "Screen: what it has" lines, those lines). What it keeps and the decisions wait under
  * "Show all", with whatever did not fit.
  */
-internal fun planDigest(plan: String, maxPoints: Int, summaryChars: Int = 100): PlanDigest {
+internal fun planDigest(plan: String, maxPoints: Int): PlanDigest {
   val sections = planSections(plan)
   val purpose = sections.firstOrNull { it.kind == PlanPart.Purpose }
-  val summary = purpose?.let { clause(firstSentence(it.text.ifBlank { it.items.firstOrNull().orEmpty() }), summaryChars) }.orEmpty()
+  val summary = purpose?.let { firstSentence(it.text.ifBlank { it.items.firstOrNull().orEmpty() }) }.orEmpty()
   val look = sections.firstOrNull { it.kind == PlanPart.Look }?.let { firstSentence(it.text.ifBlank { it.items.firstOrNull().orEmpty() }) }.orEmpty()
   val candidates = sections.filter { it !== purpose && (it.kind == PlanPart.Shows || it.kind == PlanPart.Other) }.flatMap { s ->
-    val own = if (s.text.isNotBlank()) listOf(if (s.label.isNotBlank() && s.kind == PlanPart.Other) "${s.label}: ${pointHead(s.text)}" else pointHead(s.text)) else emptyList()
+    // Under a label of its own ("Segunda pestaña, Por ver:"), the text after it is said in its first sentence, whole.
+    val own = if (s.text.isNotBlank()) listOf(if (s.label.isNotBlank() && s.kind == PlanPart.Other) "${s.label}: ${firstSentence(s.text).trimEnd('.')}" else pointHead(s.text)) else emptyList()
     own + s.items.map { pointHead(it) }
   }.filter { it.isNotBlank() }
   val points = candidates.take(maxPoints.coerceAtLeast(0)).map(::capitalized)
