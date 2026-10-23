@@ -437,11 +437,14 @@ class Renderer:
         again. [grow] makes the picture as tall as the page."""
         build = document if callable(document) else (lambda: document)
         file = self.folder / f"{name}-{theme}.html"
+        # What this page was built with: another theme drawn at the same time may find pictures meanwhile, and this page
+        # still has to be drawn again with them.
+        known = set(self.images)
         file.write_text(build())
         try:
             report = self.report_of(await self._browser(file, width, height, None))
             asked = [str((c.get("args") or {}).get("find") or "") for part in report.get("parts") or [] for c in part.get("calls") or [] if c.get("op") == "image"]
-            new = [q for q in dict.fromkeys(asked) if q.strip() and q.strip().lower() not in self.images]
+            new = [q for q in dict.fromkeys(asked) if q.strip() and q.strip().lower() not in known]
             if new and self.pictures is not None and callable(document):
                 for query, url in (await self.pictures.many(new)).items():
                     self.images[query.strip().lower()] = url

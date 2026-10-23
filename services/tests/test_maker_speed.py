@@ -114,6 +114,34 @@ async def test_renders_run_side_by_side_up_to_the_setting(tmp_path):
     assert most == 2
 
 
+@needs_reader
+@pytest.mark.anyio
+async def test_both_themes_get_their_pictures_whichever_render_finds_them_first(tmp_path):
+    """Drawn side by side, the dark render may find the pictures before the light one reads its page: the light one is
+    still drawn again with them, never left with empty slots."""
+    from tests.test_app_design import FakePictures
+
+    cfg = settings(tmp_path)
+    renderer = Renderer(cfg, tmp_path, pictures=FakePictures())
+    if not renderer.available:
+        pytest.skip("no headless browser on this machine")
+    real = renderer._browser_now
+    first = {"light": True}
+
+    async def light_late(file, width, height, out):
+        if "light" in file.name and out is None and first["light"]:
+            first["light"] = False
+            await asyncio.sleep(1.5)  # the dark render reads its page and finds the picture meanwhile
+        return await real(file, width, height, out)
+
+    renderer._browser_now = light_late  # type: ignore[method-assign]
+    html = '<style>img{width:80px;height:80px;display:block}</style><img data-find="Naruto Uzumaki" alt="Naruto">'
+    verdict = library_reader(cfg)(f'root = Reply([p])\np = Sandbox({json.dumps(html)}, "Galería", 200)')
+    renders, _ = await renderer.screen(verdict["tree"], verdict["state"], {"app": {"id": "a", "name": "A"}, "lang": "es", "data": {}, "vars": {}}, [], "A")
+    for render in renders:
+        assert render.report["parts"][0]["measure"]["empty_pictures"] == [], render.theme
+
+
 @pytest.mark.anyio
 async def test_the_line_says_what_the_model_writes_before_the_call_runs():
     class Writing(Scripted):
