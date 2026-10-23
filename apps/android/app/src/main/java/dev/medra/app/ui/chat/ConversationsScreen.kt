@@ -44,7 +44,12 @@ import dev.medra.app.data.ConversationStore
 import dev.medra.app.data.AssistantClient
 import dev.medra.app.data.shownTitle
 import dev.medra.app.ui.motion.SoftText
-import dev.medra.app.ui.components.TwoAnswers
+import dev.medra.app.ui.actions.ButtonSize
+import dev.medra.app.ui.actions.ButtonVariant
+import dev.medra.app.ui.actions.MedraButton
+import dev.medra.app.ui.actions.Removals
+import dev.medra.app.ui.actions.removalPlan
+import dev.medra.app.settings.RemovalKind
 import dev.medra.app.ui.feedback.AnimatedList
 import dev.medra.app.ui.feedback.FirstLoad
 import dev.medra.app.ui.feedback.Skeleton
@@ -78,6 +83,8 @@ fun ConversationsScreen(onOpen: (id: String, agent: String) -> Unit, onNew: () -
   // Null until the first read ends: that is the only moment with nothing to show, so the only one with a skeleton.
   var conversations by remember { mutableStateOf<List<Conversation>?>(null) }
   var deleting by remember { mutableStateOf<String?>(null) }
+  // Deleted here and still within their Undo: out of the list until the toast's time is over, back if it is undone.
+  var hidden by remember { mutableStateOf(emptySet<String>()) }
   val words = LocalChatSettings.current.titleWords
   LaunchedEffect(Unit) {
     conversations = withContext(Dispatchers.IO) { store.all() }
@@ -103,7 +110,7 @@ fun ConversationsScreen(onOpen: (id: String, agent: String) -> Unit, onNew: () -
     // screen's edge and never over a row; the rows keep the page's margin inside it.
     Column(Modifier.weight(1f).fillMaxWidth().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 24.dp)) {
       FirstLoad(loading = saved == null, placeholder = { ConversationsSkeleton() }) {
-        val all = saved.orEmpty().filter { matches(it, query) }
+        val all = saved.orEmpty().filter { it.id !in hidden && matches(it, query) }
         // The agent's name is in the preview only when the conversations are with different agents.
         val several = all.map { it.agentId }.distinct().size > 1
         AnimatedList(
@@ -125,19 +132,30 @@ fun ConversationsScreen(onOpen: (id: String, agent: String) -> Unit, onNew: () -
           Column {
             ConversationRow(row, c.agentId, onLongClick = { deleting = c.id }, onClick = { if (deleting == c.id) deleting = null else onOpen(c.id, c.agentId) })
             // Asking whether to delete appears in the row's own place: its room opens and the words come into focus.
+            // The long press opens one action in the row's place: Delete, which takes it away at once with Undo (ui/actions/Removals.kt).
             Disclosure(deleting == c.id) {
-              Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(22.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.delete_conversation), style = MaterialTheme.typography.titleMedium)
-                TwoAnswers(
-                  stringResource(R.string.delete),
-                  stringResource(R.string.keep),
-                  {
+              val plan = removalPlan(RemovalKind.Conversation)
+              val title = stringResource(plan.words)
+              val detail = plan.detail?.let { stringResource(it) }
+              Row(Modifier.fillMaxWidth().padding(start = 60.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MedraButton(
+                  onClick = {
                     deleting = null
-                    conversations = conversations.orEmpty().filter { it.id != c.id }
-                    store.delete(c.id)
+                    Removals.shared.remove(
+                      RemovalKind.Conversation,
+                      title,
+                      detail,
+                      hide = { hidden = hidden + c.id },
+                      restore = { hidden = hidden - c.id },
+                      commit = { withContext(Dispatchers.IO) { store.delete(c.id) }; true },
+                    )
                   },
-                  { deleting = null },
+                  label = stringResource(R.string.delete),
+                  icon = "trash-2",
+                  variant = ButtonVariant.Outline,
+                  size = ButtonSize.Sm,
                 )
+                MedraButton(onClick = { deleting = null }, label = stringResource(R.string.keep), variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
               }
             }
           }

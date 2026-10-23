@@ -52,6 +52,14 @@ its colour, whether it uses photos or a form: the AI decides that for each app, 
 28. **A widget is one idea read at a glance.** When the app offers a widget.
 29. **Everything has a name for whoever can't see the screen** (TalkBack). Always.
 
+## Added after the A/B of six apps (2026-10-23, Jose)
+
+30. **What the app is for is obvious and one tap away** on the screen it opens with. Always.
+31. **As many screens or sections as the content needs**; one screen is not a limit. When the app has more than one view
+    of its data (today, the week, the history).
+32. **No generic made-by-AI look**: titles in sentence case and the reading face, no all-caps, monospaced or
+    letter-spaced headings, and glow, neon or gradients at most once, where they mean something. Always.
+
 ## Where Medra departs from the references
 
 - Motion: no bounce, though Material 3 Expressive uses springs that overshoot.

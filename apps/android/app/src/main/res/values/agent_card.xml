@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The gear menu of an agent's card, and the name of each state its icon shows (read by TalkBack only). -->
+    <string name="agent_menu">Options for %1$s</string>
+    <string name="agent_terms_close">Close terms</string>
+    <string name="agent_status_working">Working</string>
+    <string name="agent_status_waiting">Waiting for you</string>
+    <string name="agent_status_failed">Last run failed</string>
+    <string name="agent_status_paused">Paused</string>
+    <string name="agent_status_idle">Resting</string>
+</resources>

@@ -176,6 +176,9 @@ class Titles:
         """Every event of every log passes here (Runs.listeners). The first message starts the titler; an app made or a plan
         approved offers a better title. The work runs beside the turn and never holds it."""
         kind = event.get("type")
+        # An incognito conversation gets no title: nothing of it is kept (medra/incognito.py).
+        if (self.runs.folder / conversation / "incognito").exists():
+            return
         if kind == "message":
             if self.settings.title_enabled and self._first_message(conversation, event) and self.get(conversation) is None:
                 self.runs.side(conversation, self.first(conversation, event.get("text") or ""))
@@ -291,6 +294,9 @@ class Titles:
         folder = self.runs.folder
         rows = []
         for path in folder.glob("*/events.jsonl") if folder.exists() else []:
+            # An incognito conversation is never listed, on this phone or another (medra/incognito.py).
+            if (path.parent / "incognito").exists():
+                continue
             try:
                 updated = int(path.stat().st_mtime * 1000)
             except OSError:

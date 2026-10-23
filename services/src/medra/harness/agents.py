@@ -46,6 +46,11 @@ class AgentBook:
         self.settings = settings
         self.tools = tools or {}
         self._working: dict[str, int] = {}
+        # What the logs say of each agent's runs (heard): whose each conversation is, the questions a run of an agent waits
+        # on, by conversation, and the agents whose last run ended in an error.
+        self._whose: dict[str, str] = {}
+        self._asking: dict[str, set[str]] = {}
+        self._failed: set[str] = set()
         self.shipped = load_templates() if templates is None else templates
         self.today = today
         self.access = AccessBook(settings)
@@ -149,6 +154,8 @@ class AgentBook:
                     "ends": mine.ends.isoformat() if mine and mine.ends else None,
                     "autonomy": self.mode(mine) if mine else None,
                     "working": self.is_working(shown.id) if mine else False,
+                    "waiting": self.is_waiting(shown.id) if mine else False,
+                    "failed": shown.id in self._failed if mine else False,
                     "said": self.said(shown.id) if mine else None,
                     "access": self.access_of(shown.id).model_dump(mode="json") if mine else None,
                     "default_days": self.settings.default_hire_days,
@@ -189,6 +196,37 @@ class AgentBook:
 
     def is_working(self, agent_id: str) -> bool:
         return self._working.get(agent_id, 0) > 0
+
+    def is_waiting(self, agent_id: str) -> bool:
+        """A run of the agent waits for the person's answer to a question it asked (a permission, a question card, a plan)."""
+        return any(self._whose.get(c) == agent_id and asked for c, asked in self._asking.items())
+
+    def heard(self, conversation: str, event: dict) -> None:
+        """Every event of every log passes here (Runs.listeners), so the list can say when an agent waits for the person
+        and when its last run failed. A message says whose the conversation is; a question waits until it is answered or
+        the run ends; an error marks the agent until one of its runs ends well."""
+        kind = event.get("type")
+        if kind == "message" and event.get("agent"):
+            self._whose[conversation] = str(event["agent"])
+            self._asking.pop(conversation, None)
+            return
+        agent = self._whose.get(conversation)
+        if agent is None:
+            return
+        if kind in ("ask", "answered"):
+            try:
+                asked = json.loads(event.get("text") or "{}").get("id")
+            except (ValueError, AttributeError):
+                asked = None
+            if asked:
+                waiting = self._asking.setdefault(conversation, set())
+                (waiting.add if kind == "ask" else waiting.discard)(str(asked))
+        elif kind in ("done", "error", "stopped"):
+            self._asking.pop(conversation, None)
+            if kind == "error":
+                self._failed.add(agent)
+            else:
+                self._failed.discard(agent)
 
     def started(self, agent_id: str) -> None:
         self._working[agent_id] = self._working.get(agent_id, 0) + 1

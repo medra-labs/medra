@@ -102,6 +102,9 @@ class Calling:
 # Set by the turn around each call (harness/loop.run_tool). None outside a turn: an app's call, a test that runs a tool alone.
 CALLING: contextvars.ContextVar[Calling | None] = contextvars.ContextVar("medra_calling", default=None)
 
+# True while a turn of an incognito conversation runs (medra/incognito.py): what it calls must not write down that it was used.
+INCOGNITO: contextvars.ContextVar[bool] = contextvars.ContextVar("medra_incognito", default=False)
+
 
 class Invalid(Exception):
     """A call that cannot work, found out before the person is asked about it. The message goes to the model, which can correct the call."""

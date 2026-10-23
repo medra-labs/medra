@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="page_writing">Escribiendo la página…</string>
+    <string name="page_writing_parts">Escribiendo la página · parte %1$d de %2$d</string>
     <string name="page_failed">Esta página no se pudo escribir.</string>
     <string name="page_opened">Abriste: %1$s</string>
     <string name="page_wait">La respuesta aún se está escribiendo. Toca otra vez en un momento.</string>

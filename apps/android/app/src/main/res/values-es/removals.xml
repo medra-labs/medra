@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="removed_conversation">Conversación borrada</string>
+    <string name="removed_conversation_detail">De este teléfono. El servidor guarda su registro.</string>
+    <string name="removed_app">Borraste %1$s</string>
+    <string name="removed_app_detail">Su nota se queda.</string>
+    <string name="removed_agent">Dejaste ir a %1$s</string>
+    <string name="removed_agent_detail">Lo que hizo, como sus notas, se queda.</string>
+    <string name="removed_routine">Borraste la rutina %1$s</string>
+    <string name="removed_routine_detail">Su conversación se queda.</string>
+    <string name="removed_pause">%1$s está en pausa</string>
+    <string name="removed_pause_detail">No hace nada hasta que lo reanudes.</string>
+    <string name="remove_memory_line_ask">¿Borrar esta línea de %1$s?</string>
+    <string name="remove_memory_line_detail">Tus agentes ya no la leerán. Su registro guarda que estuvo.</string>
+    <string name="remove_connection_ask">¿Quitar %1$s?</string>
+    <string name="remove_connection_detail">Se cierra y se olvida su sesión, tus agentes pierden sus herramientas y se borran tus elecciones para cada una.</string>
+    <string name="removal_failed">No se pudo borrar, así que ha vuelto</string>
+    <string name="changed_note">Guardado en %1$s</string>
+    <string name="revert_failed">No se pudo deshacer</string>
+</resources>

@@ -6,6 +6,10 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.compose.animation.AnimatedVisibility
+import dev.medra.app.ui.actions.disclosureIn
+import dev.medra.app.ui.actions.disclosureOut
+import dev.medra.app.ui.actions.removalPlan
+import dev.medra.app.settings.RemovalKind
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -339,6 +343,7 @@ private fun ConnectorCard(
         }
         AgentChooser(stringResource(R.string.connector_agents), agents, connector.agents, onAgent, "connector-agents-${connector.name}", pickerSettings)
         if (forAgent != null) MedraSwitch(connector.enabled, onEnabled, label = stringResource(R.string.connector_on), modifier = Modifier.testTag("connector-on-${connector.name}"))
+        var removing by remember { mutableStateOf(false) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           if (connector.enabled && connector.failed) {
             ActionButton(
@@ -370,8 +375,17 @@ private fun ConnectorCard(
               modifier = Modifier.testTag("connector-remove-${connector.name}"),
               variant = ConfirmVariant.Ghost,
               rest = colors.surfaceContainer,
+              onAsking = { removing = it },
               onConfirm = onRemove,
             )
+          }
+        }
+        // Removing a connection still asks, and says what goes with it (ui/actions/Removals.kt).
+        AnimatedVisibility(removing, enter = disclosureIn(), exit = disclosureOut()) {
+          val plan = removalPlan(RemovalKind.Connection)
+          Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(stringResource(plan.words, connector.title), style = MaterialTheme.typography.bodyMedium)
+            plan.detail?.let { Meta(stringResource(it)) }
           }
         }
         // The guide is in the setup above when it asks for something; otherwise it is here, or the short words for its kind.

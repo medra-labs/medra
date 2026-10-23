@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The examples an empty conversation offers (ui/chat/Examples.kt). -->
+    <string name="chat_examples_title">You could ask</string>
+    <!-- An incognito conversation: the line under its header and the menu's items. -->
+    <string name="incognito_title">Incognito</string>
+    <string name="incognito_line">Nothing of this conversation is kept: no notes, no history, no title.</string>
+    <string name="incognito_on">Make it incognito</string>
+    <string name="incognito_off">Leave incognito</string>
+    <string name="incognito_new">New incognito conversation</string>
+</resources>

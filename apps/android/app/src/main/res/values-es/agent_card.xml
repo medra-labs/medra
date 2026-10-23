@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agent_menu">Opciones de %1$s</string>
+    <string name="agent_terms_close">Cerrar condiciones</string>
+    <string name="agent_status_working">Trabajando</string>
+    <string name="agent_status_waiting">Esperando tu respuesta</string>
+    <string name="agent_status_failed">Falló la última vez</string>
+    <string name="agent_status_paused">En pausa</string>
+    <string name="agent_status_idle">En reposo</string>
+</resources>

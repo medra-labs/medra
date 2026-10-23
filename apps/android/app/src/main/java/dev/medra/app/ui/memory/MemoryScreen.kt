@@ -61,6 +61,8 @@ import dev.medra.app.data.NoteRow
 import dev.medra.app.ui.actions.ActionButton
 import dev.medra.app.ui.actions.ButtonVariant
 import dev.medra.app.ui.actions.ConfirmButton
+import dev.medra.app.ui.actions.removalPlan
+import dev.medra.app.settings.RemovalKind
 import dev.medra.app.ui.actions.MedraButton
 import dev.medra.app.ui.agents.whenText
 import dev.medra.app.ui.components.FadingText
@@ -293,7 +295,7 @@ private fun NoteLines(
         ) { LineText(line) }
         AnimatedVisibility(open == index, enter = fadeIn(tween(t.contentOpen, t.contentDelay, MedraEase)), exit = fadeOut(tween(t.contentLeave, easing = MedraEase))) {
           Box(Modifier.padding(8.dp)) {
-            LineEditor(line, onSave = { onEdit(index, it) }, onDelete = { onDelete(index) }, onClose = { onToggle(index) })
+            LineEditor(line, onSave = { onEdit(index, it) }, onDelete = { onDelete(index) }, onClose = { onToggle(index) }, noteName = note.name)
           }
         }
       }
@@ -319,7 +321,7 @@ internal fun LineText(line: String) {
 
 /** The line as written, in a tray, with Save, Cancel and, for a line that exists, a delete that asks in its own square. */
 @Composable
-internal fun LineEditor(initial: String, onSave: suspend (String) -> Boolean, onDelete: (suspend () -> Boolean)?, onClose: () -> Unit) {
+internal fun LineEditor(initial: String, onSave: suspend (String) -> Boolean, onDelete: (suspend () -> Boolean)?, onClose: () -> Unit, noteName: String = "") {
   val colors = MaterialTheme.colorScheme
   var text by remember(initial) { mutableStateOf(initial) }
   val source = remember { MutableInteractionSource() }
@@ -328,6 +330,7 @@ internal fun LineEditor(initial: String, onSave: suspend (String) -> Boolean, on
   val focus = remember { FocusRequester() }
   LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
   val field = stringResource(R.string.memory_line_field)
+  var asking by remember { mutableStateOf(false) }
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     BasicTextField(
       text,
@@ -350,8 +353,6 @@ internal fun LineEditor(initial: String, onSave: suspend (String) -> Boolean, on
       MedraButton(onClick = onClose, label = stringResource(R.string.cancel), variant = ButtonVariant.Ghost)
       if (onDelete != null) {
         Box(Modifier.weight(1f))
-        var asking by remember { mutableStateOf(false) }
-        if (asking) Meta(stringResource(R.string.memory_line_delete_confirm))
         ConfirmButton(
           label = stringResource(R.string.delete),
           confirmLabel = stringResource(R.string.delete),
@@ -361,6 +362,12 @@ internal fun LineEditor(initial: String, onSave: suspend (String) -> Boolean, on
           action = onDelete,
         )
       }
+    }
+    // A line of memory still asks before it goes, and says what goes with it (ui/actions/Removals.kt).
+    if (asking) {
+      val plan = removalPlan(RemovalKind.MemoryLine)
+      Text(stringResource(plan.words, noteName), style = MaterialTheme.typography.bodyMedium)
+      plan.detail?.let { Meta(stringResource(it)) }
     }
   }
 }

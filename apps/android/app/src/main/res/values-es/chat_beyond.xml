@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_examples_title">Puedes pedirme</string>
+    <string name="incognito_title">Incógnito</string>
+    <string name="incognito_line">No se guarda nada de esta conversación: ni notas, ni historial, ni título.</string>
+    <string name="incognito_on">Pasar a incógnito</string>
+    <string name="incognito_off">Salir de incógnito</string>
+    <string name="incognito_new">Nueva conversación de incógnito</string>
+</resources>

@@ -1,6 +1,20 @@
 package dev.medra.app.ui.agents
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import dev.medra.app.settings.RemovalKind
+import dev.medra.app.ui.actions.Removals
+import dev.medra.app.ui.actions.removalPlan
+import dev.medra.app.ui.motion.MenuItem
+import dev.medra.app.ui.motion.PopoverMenu
+import kotlinx.coroutines.launch
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -85,6 +99,8 @@ fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier, onRout
   val scroll = rememberScrollState()
   val settings = remember { AgentsSettings() }
   val reach by remember { Connection.shared().state }.collectAsStateWithLifecycle()
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
   // The list is read again while the screen is open, so the ring of an agent that starts or stops working follows.
   LaunchedEffect(Unit) {
     while (true) {
@@ -120,9 +136,28 @@ fun AgentsScreen(onTalk: (String) -> Unit, modifier: Modifier = Modifier, onRout
             onMemory = { onMemory(agent.id) },
             onConnections = { onConnections(agent.id) },
             onMute = { viewModel.mute(agent.id, !agent.muted) },
-            onPause = { viewModel.pause(agent.id).await() },
-            onResume = { viewModel.resume(agent.id).await() },
-            onLetGo = { viewModel.release(agent.id).await() },
+            // A pause takes effect now and offers Undo; letting go leaves the list now and is made once its Undo is over
+            // (ui/actions/Removals.kt), so neither asks a second time.
+            onPause = {
+              scope.launch {
+                if (viewModel.setPaused(agent.id, true)) {
+                  val plan = removalPlan(RemovalKind.AgentPaused)
+                  Removals.shared.made(RemovalKind.AgentPaused, context.getString(plan.words, agent.name), plan.detail?.let(context::getString)) { viewModel.setPaused(agent.id, false) }
+                }
+              }
+            },
+            onResume = { scope.launch { viewModel.setPaused(agent.id, false) } },
+            onLetGo = {
+              val plan = removalPlan(RemovalKind.Agent)
+              Removals.shared.remove(
+                RemovalKind.Agent,
+                context.getString(plan.words, agent.name),
+                plan.detail?.let(context::getString),
+                hide = { viewModel.hide(agent.id, true) },
+                restore = { viewModel.hide(agent.id, false) },
+                commit = { viewModel.releaseForGood(agent.id) },
+              )
+            },
             onTerms = { autonomy, days, changeTerm -> viewModel.terms(agent.id, autonomy, days, changeTerm) },
             apps = state.apps.map { it.app },
             onLevel = { app, level -> viewModel.setLevel(agent.id, app, level).await() },
@@ -237,21 +272,6 @@ private fun Facts(facts: List<Fact>, agent: Agent? = null) {
   }
 }
 
-/** A quiet link on an agent's card to a page of its own: the notes it used ("What it knows"), or its connections. */
-@Composable
-private fun CardLink(icon: String, label: String, onClick: () -> Unit) {
-  val colors = MaterialTheme.colorScheme
-  Row(
-    Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(12.dp)).pressTone(RoundedCornerShape(12.dp), role = Role.Button, onClick = onClick).padding(horizontal = 6.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(6.dp),
-  ) {
-    lucide(icon)?.let { Icon(it, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }
-    Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-    lucide("chevron-right")?.let { Icon(it, null, Modifier.size(14.dp), tint = colors.outline) }
-  }
-}
-
 /** A round icon button on a card, the size and tone of the scenario's profile actions. */
 @Composable
 private fun CardIcon(icon: String, description: String, onClick: () -> Unit) {
@@ -260,22 +280,82 @@ private fun CardIcon(icon: String, description: String, onClick: () -> Unit) {
   }
 }
 
-/** What an agent is, under its name: that it is working (in violet, the colour of an agent being here), that it is paused, or its role. */
+/**
+ * What the agent is doing, as one icon beside its name and never as a sentence (docs/DECISIONS.md, "Agent cards"): working,
+ * waiting for the person, failed, paused or resting ([agentStatus], with its icon from [AgentsSettings.statusIcons]). Working
+ * is violet, the colour of an agent being here, and turns slowly; failed takes the danger colour. TalkBack reads the state's
+ * name. A muted agent also shows the struck bell.
+ */
 @Composable
-private fun Subline(agent: Agent) {
-  when {
-    agent.working -> Text(stringResource(R.string.agent_working), style = MaterialTheme.typography.labelSmall, color = Violet)
-    agent.paused -> Meta(listOfNotNull(agent.role.ifBlank { null }, stringResource(R.string.agent_paused_label)).joinToString(" · "))
-    agent.muted -> Meta(listOfNotNull(agent.role.ifBlank { null }, stringResource(R.string.notices_muted_label)).joinToString(" · "))
-    agent.role.isNotBlank() -> Meta(agent.role)
+internal fun AgentStatusIcons(agent: Agent, settings: AgentsSettings, modifier: Modifier = Modifier) {
+  val colors = MaterialTheme.colorScheme
+  val status = agentStatus(agent)
+  val motion = LocalMotion.current
+  Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    if (agent.muted) lucide("bell-off")?.let { Icon(it, stringResource(R.string.notices_muted_label), Modifier.size(16.dp).testTag("agent-muted-${agent.id}"), tint = colors.outline) }
+    val name = settings.statusIcons[status] ?: return@Row
+    val tint = when (status) {
+      AgentStatus.Working, AgentStatus.Waiting -> Violet
+      AgentStatus.Failed -> colors.error
+      else -> colors.onSurfaceVariant
+    }
+    val turning = status == AgentStatus.Working && settings.statusSpins && !motion.reduced
+    val angle = if (turning) {
+      val spin = rememberInfiniteTransition(label = "status")
+      spin.animateFloat(0f, 360f, infiniteRepeatable(tween(settings.statusSpinMillis, easing = LinearEasing)), label = "statusAngle").value
+    } else 0f
+    lucide(name)?.let {
+      Icon(it, statusName(status), Modifier.size(20.dp).graphicsLayer { rotationZ = angle }.testTag("agent-status-${agent.id}-${status.name.lowercase()}"), tint = tint)
+    }
   }
 }
 
+/** The name of a state, for TalkBack and nothing else: the card shows the state as its icon. */
+@Composable
+internal fun statusName(status: AgentStatus): String =
+  stringResource(
+    when (status) {
+      AgentStatus.Working -> R.string.agent_status_working
+      AgentStatus.Waiting -> R.string.agent_status_waiting
+      AgentStatus.Failed -> R.string.agent_status_failed
+      AgentStatus.Paused -> R.string.agent_status_paused
+      AgentStatus.Idle -> R.string.agent_status_idle
+    },
+  )
+
 /**
- * One of your agents as a card: its avatar, which shows what it is doing, what it is, the last thing it said, and its
- * terms. It opens inside itself: the card grows, the terms and actions arrive after it, and on closing they leave before it
- * folds back. Pausing and letting go ask in their own square, in the same card. The general agent has no terms, but opens
- * for the apps it reaches.
+ * What can be done with an agent from its card, gathered under the gear, in the order a person reaches for them: talk,
+ * its routines, its notices, what it knows, its connections, its terms, and pausing or letting it go. The agent that is
+ * always there cannot be paused or let go.
+ */
+@Composable
+internal fun agentMenu(
+  agent: Agent,
+  open: Boolean,
+  onTalk: () -> Unit,
+  onRoutines: () -> Unit,
+  onMute: () -> Unit,
+  onMemory: () -> Unit,
+  onConnections: () -> Unit,
+  onToggle: () -> Unit,
+  onPause: () -> Unit,
+  onResume: () -> Unit,
+  onLetGo: () -> Unit,
+): List<MenuItem> = listOfNotNull(
+  if (!agent.paused) MenuItem(stringResource(R.string.talk), "message-circle", onSelect = onTalk) else null,
+  MenuItem(stringResource(R.string.routines_open), "alarm-clock", onSelect = onRoutines),
+  MenuItem(stringResource(if (agent.muted) R.string.notices_unmute else R.string.notices_mute), if (agent.muted) "bell" else "bell-off", onSelect = onMute),
+  MenuItem(stringResource(R.string.memory_open_agent), "notebook-text", onSelect = onMemory),
+  MenuItem(stringResource(R.string.connections), "plug", onSelect = onConnections),
+  MenuItem(stringResource(if (open) R.string.agent_terms_close else R.string.agent_terms), "sliders", onSelect = onToggle),
+  if (!agent.core) (if (agent.paused) MenuItem(stringResource(R.string.resume), "play", onSelect = onResume) else MenuItem(stringResource(R.string.pause), "pause", onSelect = onPause)) else null,
+  if (!agent.core) MenuItem(stringResource(R.string.let_go), "user-minus", onSelect = onLetGo) else null,
+)
+
+/**
+ * One of your agents as a card: its avatar, which shows what it is doing, its name and role, its state as an icon, the last
+ * thing it said, and its terms. Everything that can be done with it is under the gear. The card opens inside itself for its
+ * terms and the apps it reaches: the card grows, they arrive after it, and on closing they leave before it folds back.
  */
 @Composable
 private fun AgentCard(
@@ -288,9 +368,9 @@ private fun AgentCard(
   onMemory: () -> Unit,
   onConnections: () -> Unit,
   onMute: () -> Unit,
-  onPause: suspend () -> Boolean,
-  onResume: suspend () -> Boolean,
-  onLetGo: suspend () -> Boolean,
+  onPause: () -> Unit,
+  onResume: () -> Unit,
+  onLetGo: () -> Unit,
   onTerms: (autonomy: String?, days: Int?, changeTerm: Boolean) -> Unit,
   apps: List<dev.medra.app.data.MedraApp> = emptyList(),
   onLevel: suspend (String, AppLevel) -> Boolean = { _, _ -> false },
@@ -299,43 +379,37 @@ private fun AgentCard(
   val motion = LocalMotion.current
   val look = LocalOpenMotion.current
   val t = look.timeline(motion)
-  val opens = true
   Column(
     Modifier.fillMaxWidth().animateContentSize(if (open) motion.open() else motion.close()).clip(RoundedCornerShape(22.dp)).background(colors.surfaceVariant).padding(14.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    // A paused agent is shown dimmed and in words, not with a badge.
+    // A paused agent is dimmed, and its icon says it is paused.
     Column(Modifier.alpha(if (agent.paused) 0.55f else 1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
       Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
-          Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).pressTone(RoundedCornerShape(16.dp), role = Role.Button, onClick = if (opens) onToggle else onTalk),
+          Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).pressTone(RoundedCornerShape(16.dp), role = Role.Button, onClick = onToggle),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
           AgentAvatar(agent, LocalAvatarSettings.current.cardDp.dp)
           Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             FadingText(agent.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
-            Subline(agent)
+            if (agent.role.isNotBlank()) Meta(agent.role)
           }
         }
-        if (!agent.paused) CardIcon("message-circle", stringResource(R.string.talk), onTalk)
-        // What wakes it with nobody talking to it: its routines and the log of its wakes.
-        CardIcon("alarm-clock", stringResource(R.string.routines_open), onRoutines)
-        // Whether what it sends reaches the phone: the bell is struck through while it is muted.
-        CardIcon(if (agent.muted) "bell-off" else "bell", stringResource(if (agent.muted) R.string.notices_unmute else R.string.notices_mute), onMute)
-        if (opens) CardIcon("sliders", stringResource(R.string.agent_terms), onToggle)
+        AgentStatusIcons(agent, settings)
+        PopoverMenu(
+          label = stringResource(R.string.agent_menu, agent.name),
+          items = agentMenu(agent, open, onTalk, onRoutines, onMute, onMemory, onConnections, onToggle, onPause, onResume, onLetGo),
+          modifier = Modifier.testTag("agent-menu-${agent.id}"),
+        ) { lucide("settings")?.let { Icon(it, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant) } }
       }
       agent.said?.let { Text("“$it”", style = MaterialTheme.typography.bodyMedium) }
-      // What it knows about the person (the notes it read or wrote), and the outside services whose tools it may use.
-      FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        CardLink("notebook-text", stringResource(R.string.memory_open_agent), onMemory)
-        CardLink("plug", stringResource(R.string.connections), onConnections)
-      }
       if (!open) Facts(termFacts(agent), agent)
     }
     // The size is the card's to animate, so the controls only fade: after the card on opening, before it on closing.
-    AnimatedVisibility(open && opens, enter = fadeIn(tween(t.contentOpen, t.contentDelay, MedraEase)), exit = fadeOut(tween(t.contentLeave, easing = MedraEase))) {
-      AgentControls(agent, settings, onPause, onResume, onLetGo, onTerms, apps = apps, onLevel = onLevel)
+    AnimatedVisibility(open, enter = fadeIn(tween(t.contentOpen, t.contentDelay, MedraEase)), exit = fadeOut(tween(t.contentLeave, easing = MedraEase))) {
+      AgentControls(agent, settings, onTerms, apps = apps, onLevel = onLevel)
     }
   }
 }

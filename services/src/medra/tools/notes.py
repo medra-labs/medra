@@ -12,7 +12,7 @@ from typing import Any
 from medra.harness.manifest import Effect
 from medra.memory.book import NAME, MemoryBook, NoteError
 from medra.settings import PromptTexts
-from medra.tools.registry import CALLING, Told, ToolEntry, define, says
+from medra.tools.registry import CALLING, INCOGNITO, Told, ToolEntry, define, says
 
 __all__ = ["NAME", "first_line", "notes_tools"]
 
@@ -43,11 +43,16 @@ def notes_tools(folder: Path, max_bytes: int = 200_000, on_write: Callable[[str]
         found = book.names()
         return "\n".join(found) if found else "There are no notes yet."
 
+    def read_by(name: str) -> None:
+        # An incognito conversation leaves no mark of which agent read the note (medra/incognito.py).
+        if not INCOGNITO.get():
+            book.was_read(name, caller())
+
     async def read_note(args: dict[str, Any]) -> str:
         name = str(args["name"]).strip()
         if not book.exists(name):
             return f"There is no note called {args['name']}."
-        book.was_read(name, caller())
+        read_by(name)
         return book.read(name)
 
     async def search_notes(args: dict[str, Any]) -> str:
@@ -56,7 +61,7 @@ def notes_tools(folder: Path, max_bytes: int = 200_000, on_write: Callable[[str]
         for name in book.names():
             found = [f"{name}: {line.strip()}" for line in book.read(name).splitlines() if query in line.lower()]
             if found:
-                book.was_read(name, caller())
+                read_by(name)
             hits += found
         return "\n".join(hits[:20]) if hits else f"Nothing in the notes mentions {args['query']}."
 

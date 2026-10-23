@@ -39,6 +39,8 @@ from medra.notify.api import add_notify_routes
 from medra.notify.book import NoticeBook
 from medra.notify.push import Pusher
 from medra.pages import Pages, add_page_routes
+from medra.examples import add_example_routes
+from medra.incognito import INCOGNITO, forget as forget_incognito, is_incognito, mark_incognito, sweep as sweep_incognito, with_incognito
 from medra.images import RATIOS, ImageFinder, ImageFindError, RateLimited
 from medra.proactive import ProactiveError, prepare_day_card, quiet_turn, read_card, run_schedule, write_card
 from medra.devices import PairingRefused
@@ -86,6 +88,8 @@ class RunRequest(BaseModel):
     # The app the conversation is opened from (the face in its top bar): the agent gets it in context, and the
     # conversation is marked with it. A conversation already marked keeps its app.
     app: str | None = None
+    # A new conversation that keeps nothing (medra/incognito.py). One that started so stays so.
+    incognito: bool = False
 
 
 class RecordRequest(BaseModel):
@@ -367,6 +371,8 @@ def create_app(
         return run.id
 
     waker = Waker(settings, routines, runs, begin, active)
+    # What each agent's runs wait on or ended in, for its state on the list (harness/agents.py).
+    runs.listeners.append(book.heard)
     signals.listener = waker.emit
 
     # What agents did while the person was away, for the home's block (wake/away.py).
@@ -495,6 +501,13 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         tasks = []
+        # Incognito conversations a phone could not delete when it closed them are deleted now (medra/incognito.py).
+        try:
+            swept = sweep_incognito(runs)
+            if swept:
+                log.info("deleted %d incognito conversations left from before", len(swept))
+        except Exception:
+            log.exception("deleting the incognito conversations left from before failed")
         # A run that waited for the person's yes when the server stopped goes on waiting (harness/resume.py); any other run
         # a restart cut, or a question it waited on, is closed and says why, so nothing waits forever unseen.
         for conversation, saved in runs.waiting():
@@ -992,6 +1005,8 @@ def create_app(
     pages = Pages(settings, runs)
     app.state.pages = pages
     add_page_routes(app, settings, pages, agent_for_turn, lambda agent: roles.route(provider_of, "page", agent), check, tools, authorize, library_reader(settings))
+    # What an empty conversation offers to ask, from what the person has (medra/examples.py).
+    add_example_routes(app, settings, book, apps, connectors, authorize)
 
     @app.post("/runs", dependencies=[Depends(authorize)])
     async def start_run(request: RunRequest) -> dict[str, object]:
@@ -1002,6 +1017,16 @@ def create_app(
         if settings.max_concurrent_turns and running + runs.count() >= settings.max_concurrent_turns:
             raise HTTPException(429, "too many conversations at once")
         conversation = request.conversation or runs.new_id()
+        # Incognito is chosen when a conversation starts, and kept for every turn of it (medra/incognito.py).
+        secret = is_incognito(runs.folder, request.conversation)
+        if request.incognito and not secret:
+            if not settings.incognito.enabled:
+                raise HTTPException(403, "incognito conversations are turned off")
+            if request.conversation and runs.exists(request.conversation):
+                raise HTTPException(409, "only a new conversation can be incognito")
+            secret = True
+        if secret:
+            agent = with_incognito(agent, settings)
         # The person's language, as the last phone that started a turn speaks it: a routine's turn is worded in it.
         morning_book.heard(request.locale)
         # Opened from inside an app, or a conversation that was: the app is in context for every turn of it.
@@ -1019,25 +1044,46 @@ def create_app(
         keep = keeper({"kind": "run", "agent": agent.id, "locale": request.locale, "app": opened_in})
 
         async def turn(history: list[Message], message: str):
+            if secret:
+                INCOGNITO.set(True)
             async for event in run_turn(agent, patient, provider, history, message, check, request.locale, tools, approvals, checkpoint=keep):
-                if event.type == "done":
+                # An incognito turn leaves no last words on the agent's card.
+                if event.type == "done" and not secret:
                     book.remember(agent.id, event.text)
                 yield event.type, event.text
 
+        if secret:
+            mark_incognito(runs.folder, conversation)
         book.started(agent.id)
         try:
             def ended() -> None:
                 book.finished(agent.id)
-                signals.emit("conversation_ended", agent=agent.id, conversation=conversation)
+                # An incognito conversation wakes no routine: nothing of it is passed on.
+                if not secret:
+                    signals.emit("conversation_ended", agent=agent.id, conversation=conversation)
 
             run, before = await runs.start(conversation, request.message, turn, seed=request.history, on_end=ended, agent=agent.id)
         except RunError as error:
             book.finished(agent.id)
+            if secret and not runs.exists(conversation):
+                forget_incognito(runs, conversation)
             raise HTTPException(error.status, str(error)) from error
         if opened_in:
             mark(runs.folder, conversation, opened_in)
             apps.set_conversation(opened_in, conversation)
-        return {"conversation": conversation, "run": run.id, "after": before, "app": opened_in}
+        return {"conversation": conversation, "run": run.id, "after": before, "app": opened_in, "incognito": secret}
+
+    @app.delete("/conversations/{conversation}", dependencies=[Depends(authorize)])
+    async def delete_conversation(conversation: str) -> dict[str, bool]:
+        """Deletes an incognito conversation, as the phone does when it closes one: its run stops and its log goes. Other
+        conversations are kept here (the phone only takes them off its own list)."""
+        try:
+            if not is_incognito(runs.folder, conversation):
+                raise HTTPException(409, "only an incognito conversation is deleted here")
+        except RunError as error:
+            raise HTTPException(error.status, str(error)) from error
+        await runs.stop(conversation)
+        return {"ok": forget_incognito(runs, conversation)}
 
     @app.get("/conversations/{conversation}/events", dependencies=[Depends(authorize)])
     async def conversation_events(conversation: str, after: int = 0, follow: bool = True) -> StreamingResponse:

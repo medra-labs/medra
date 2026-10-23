@@ -54,6 +54,14 @@ import kotlinx.coroutines.SupervisorJob
 import dev.medra.app.data.Start
 import dev.medra.app.ui.apps.AppChange
 import dev.medra.app.ui.apps.AppChanges
+import dev.medra.app.data.Example
+import dev.medra.app.data.steadyScreen
+import dev.medra.app.data.LineChange
+import dev.medra.app.data.MemoryClient
+import dev.medra.app.data.NoteResult
+import dev.medra.app.settings.RemovalKind
+import dev.medra.app.ui.actions.Removals
+import dev.medra.app.ui.actions.removalPlan
 
 /** One exchange: what the person said and the screen the assistant is writing for it. */
 data class ChatTurn(
@@ -146,6 +154,12 @@ class ChatViewModel(
   /** The app a new conversation is opened from (Medra inside an app) and its name. A saved one keeps its own. */
   app: String? = null,
   appName: String? = null,
+  /** A new conversation that keeps nothing (docs/DECISIONS.md, "Incognito conversations"). */
+  incognito: Boolean = false,
+  /** Where an undoable change a tool made is offered with Undo (ui/actions/Removals.kt). */
+  private val removals: Removals = Removals.shared,
+  /** Reads and changes the person's notes, to take back a line a tool wrote. */
+  private val memory: MemoryClient = MemoryClient(),
 ) : ViewModel() {
   /** What came before the first exchange: the screen the assistant made on its own, as if it had been asked for. */
   private val background: List<Turn> =
@@ -160,6 +174,20 @@ class ChatViewModel(
   private var appLabel: String = appName.orEmpty()
   private val _turns = MutableStateFlow<List<ChatTurn>>(emptyList())
   val turns: StateFlow<List<ChatTurn>> = _turns
+
+  /**
+   * Whether this conversation keeps nothing: the server writes no notes, marks, title or last words for it, it is never in
+   * the list, and it is deleted when it closes. It can be turned on or off only before its first message.
+   */
+  private val _incognito = MutableStateFlow(incognito && conversationId == null)
+  val incognito: StateFlow<Boolean> = _incognito
+
+  /** A few requests an empty conversation offers to send, from what the person has (GET /examples). Empty until read. */
+  private val _examples = MutableStateFlow<List<Example>>(emptyList())
+  val examples: StateFlow<List<Example>> = _examples
+
+  /** The log's number from which events were written after this phone sent the message: what came live, not from a reload. */
+  private var liveFrom = Long.MAX_VALUE
 
   /** What the person wrote while the turn worked that the log does not show yet (docs/DECISIONS.md, "Writing while agents work"). */
   private val _outbox = MutableStateFlow<List<Queued>>(emptyList())
@@ -212,6 +240,16 @@ class ChatViewModel(
   private var onScreen = false
 
   /** The screen is in front ([visible]) or no longer is. */
+  /** Turns incognito on or off, before the first message only. True when it changed. */
+  fun setIncognito(on: Boolean): Boolean {
+    if (_turns.value.isNotEmpty() || id != null) return false
+    _incognito.value = on
+    return true
+  }
+
+  /** Whether incognito can still be turned on or off: the conversation has not started. */
+  fun canChangeIncognito(): Boolean = _turns.value.isEmpty() && id == null
+
   fun onScreen(visible: Boolean) {
     onScreen = visible
     id?.let { questions.showing(it, visible) }
@@ -230,6 +268,9 @@ class ChatViewModel(
   /** A screen being written is read again at most this often, not at every piece of text (the chat lagged on a phone). */
   private val showEveryMillis = 48L
   private val showing = HashMap<Int, Job>()
+
+  /** The text each turn's screen was last read from, so only a text that grew from it is kept steady. */
+  private val shownText = HashMap<Int, String>()
 
   private fun showSoon(index: Int, lib: Library) {
     if (showing[index]?.isActive == true) return
@@ -292,6 +333,18 @@ class ChatViewModel(
     viewModelScope.launch { connection.recovered.collect { agents.get(agentId)?.let { _agent.value = it } } }
     // Opened from a card: the person's words are sent at once, without waiting for the header.
     if (conversationId == null) opening?.let { send(it) }
+    // A new empty conversation offers a few examples of what to ask.
+    if (conversationId == null && opening == null) viewModelScope.launch { client.examples(agentId)?.let { _examples.value = it } }
+  }
+
+  /**
+   * The conversation closes. An incognito one is deleted on the server, even though the screen is gone: nothing of it is
+   * kept. One the server cannot be told of now is deleted at the server's next start.
+   */
+  override fun onCleared() {
+    val key = id
+    if (_incognito.value && key != null) writes.launch { client.forget(key) }
+    super.onCleared()
   }
 
   /**
@@ -300,6 +353,8 @@ class ChatViewModel(
    */
   private fun persist() {
     val key = id ?: return
+    // An incognito conversation is never kept on the phone.
+    if (_incognito.value) return
     // A message the server never took is not kept.
     val kept = _turns.value.filterNot { it.pending && !it.working }
     if (kept.isEmpty()) return
@@ -356,10 +411,11 @@ class ChatViewModel(
     following = viewModelScope.launch {
       // Leaving the screen right after sending must not lose the message: the start and keeping it are not cancelled.
       val start = withContext(NonCancellable) {
-        client.start(message, id, seed, agent = agentId, app = appId.takeIf { it.isNotEmpty() }).also { started ->
+        client.start(message, id, seed, agent = agentId, app = appId.takeIf { it.isNotEmpty() }, incognito = _incognito.value).also { started ->
           if (started is Start.Ok) {
             id = started.started.conversation
             seq = maxOf(seq, started.started.after)
+            liveFrom = started.started.after
             persist()
             // The run goes on if the person leaves: a question it asks then reaches them as a notification.
             runStart = started.started.after
@@ -449,7 +505,11 @@ class ChatViewModel(
       is AssistantEvent.Done -> { showNow(index, lib, final = true); persist() }
       // A new app is one a shortcut may name later in the conversation.
       is AssistantEvent.App -> viewModelScope.launch { readApps() }
-      is AssistantEvent.Card -> followCard(event.card)
+      is AssistantEvent.Card -> {
+        followCard(event.card)
+        // A line a tool wrote while the person watched is offered with Undo; one read again from the log is not.
+        if (n > liveFrom) offerUndo(event.card)
+      }
       is AssistantEvent.Failed, AssistantEvent.Stopped -> { showNow(index, lib, final = true); persist() }
       is AssistantEvent.OfferMade, is AssistantEvent.OfferDeclined, is AssistantEvent.Chose -> persist()
       // Only in a conversation kept before answers to a tap came as new messages: the screen as the model changed it then.
@@ -485,6 +545,21 @@ class ChatViewModel(
       val detail = apps.get(reminder.app.id) ?: return@launch
       runCatching { remind(reminder.app.id, detail.reminder.takeUnless { detail.app.paused }) }
     }
+  }
+
+  /** A note a tool wrote in this turn: a toast says where, with Undo, which takes the line back out of the note. */
+  private fun offerUndo(card: ChatCard) {
+    val note = card as? ChatCard.Note ?: return
+    val at = note.at ?: return
+    val added = note.added ?: return
+    removals.made(RemovalKind.NoteWritten, context.getString(removalPlan(RemovalKind.NoteWritten).words, note.name), added) { unwrite(note.name, at, added) }
+  }
+
+  /** Deletes line [at] of [name] when it is still the line a tool wrote ([added], as the card shows it). */
+  private suspend fun unwrite(name: String, at: Int, added: String): Boolean {
+    val line = memory.note(name)?.lines?.getOrNull(at) ?: return false
+    if (plainLine(line) != added.trim()) return false
+    return memory.change(name, LineChange.Delete(at, line)) is NoteResult.Saved
   }
 
   /** Keeps in the server's log what the person decided here, even if the screen closes now. */
@@ -542,7 +617,10 @@ class ChatViewModel(
       sessions[index] = session
       OpenUiMapper.screen(session)
     } ?: OpenUiScreen(null, emptyList())
-    change(index) { it.copy(before = parts.before, screen = screen, after = parts.after) }
+    // A piece that showed stays while the rest of the same text is written (data/StreamSteady.kt); a retry starts again.
+    val grew = shownText[index]?.let { text.startsWith(it) } == true
+    shownText[index] = text
+    change(index) { it.copy(before = parts.before, screen = if (grew) steadyScreen(it.screen, screen, final) else screen, after = parts.after) }
   }
 
   /**
@@ -711,6 +789,9 @@ class ChatViewModel(
  * into one. Null for everything else. Reading a conversation's log again tells it again, which the lists take as a reason to
  * read the apps once more and nothing else.
  */
+/** A line of a note as a card shows it: without the Markdown list or heading marks before it (the server's first_line). */
+internal fun plainLine(line: String): String = line.trim().trimStart('#').trim().removePrefix("- ").removePrefix("* ").trim()
+
 internal fun appChangeOf(event: AssistantEvent): AppChange? = when (event) {
   is AssistantEvent.App -> if (event.changed) AppChange.changed(event.app.id) else AppChange.made(event.app)
   is AssistantEvent.Card -> (event.card as? ChatCard.ReminderSet)?.let { AppChange.changed(it.app.id) }

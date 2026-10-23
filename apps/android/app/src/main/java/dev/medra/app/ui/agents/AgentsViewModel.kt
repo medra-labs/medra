@@ -35,8 +35,10 @@ data class AgentsState(
   val dismissed: Set<String> = emptySet(),
   /** The apps agents made, with their line of figures. Empty until the backend answers. */
   val apps: List<AppRow> = emptyList(),
+  /** Agents let go here whose Undo still waits (ui/actions/Removals.kt): out of the list, back if it is undone. */
+  val hidden: Set<String> = emptySet(),
 ) {
-  val yours get() = agents.orEmpty().filter { it.hired }
+  val yours get() = agents.orEmpty().filter { it.hired && it.id !in hidden }
   val offers get() = offersOf(agents, dismissed)
 }
 
@@ -124,6 +126,26 @@ class AgentsViewModel(
   fun resume(id: String): Deferred<Boolean> = change(id) { client.resume(id) }
 
   fun release(id: String): Deferred<Boolean> = change(null) { client.release(id) }
+
+  /** The agent leaves the list while its Undo waits ([hidden] true), or comes back to it. */
+  fun hide(id: String, hidden: Boolean) = _state.update { it.copy(hidden = if (hidden) it.hidden + id else it.hidden - id, open = if (hidden && it.open == id) null else it.open) }
+
+  /**
+   * Lets the agent go for good, once its Undo is over. It runs outside the screen's scope, since the person may have left;
+   * the list is read again after it when the screen is still there.
+   */
+  suspend fun releaseForGood(id: String): Boolean {
+    val done = client.release(id) == Outcome.Done
+    if (done) client.list()?.let { agents -> _state.update { it.copy(agents = agents, hidden = it.hidden - id) } }
+    return done
+  }
+
+  /** Pauses or resumes the agent now and says whether it worked, for the Undo of a pause, which may run after the screen left. */
+  suspend fun setPaused(id: String, paused: Boolean): Boolean {
+    val done = (if (paused) client.pause(id) else client.resume(id)) == Outcome.Done
+    client.list()?.let { agents -> _state.update { it.copy(agents = agents) } }
+    return done
+  }
 
   /** Mutes or unmutes the agent's notifications; the card shows what the server says after it. */
   fun mute(id: String, muted: Boolean): Deferred<Boolean> = change(_state.value.open) { if (setMuted(id, muted) == muted) Outcome.Done else Outcome.Unreachable }

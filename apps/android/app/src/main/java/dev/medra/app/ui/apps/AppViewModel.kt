@@ -323,6 +323,16 @@ class AppViewModel(
       ok
     }
 
+  /**
+   * Deletes the app for good once its Undo is over (ui/actions/Removals.kt). It runs after the page has closed, so it
+   * touches nothing of the page: the server, and what the phone kept of the app.
+   */
+  suspend fun deleteForGood(): Boolean {
+    val ok = source.delete(id)
+    if (ok) env.gone(id)
+    return ok
+  }
+
   fun clearNotice() = _state.update { it.copy(notice = null) }
 
   /**

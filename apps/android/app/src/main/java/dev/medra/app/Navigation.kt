@@ -686,7 +686,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
               // One mechanism for the insets, as the Android edge-to-edge guide asks: safeDrawing already holds the keyboard, so nothing
               // else (imePadding) is added below it, or the composer would sit too high.
               entry<Chat>(metadata = mapOf(TravelMetadata to TravelChat)) { key ->
-                ChatScreen(key.id, key.agent, opening = key.say, about = key.about, onExit = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), onNew = { backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) }, onOpenPage = { backStack.add(it) })
+                ChatScreen(key.id, key.agent, opening = key.say, about = key.about, onExit = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), onNew = { backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) }, onOpenPage = { backStack.add(it) }, incognito = key.incognito, onNewIncognito = { backStack.add(Chat(incognito = true)) })
               }
               // A page opened by a tap goes over its conversation, with back; a page tapped inside it goes over it in turn.
               entry<GeneratedPage> { key ->
@@ -775,6 +775,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
     AnchoredMenuLayer(menus)
     // Messages that arrive and go sit over everything, at the edge the settings choose.
     Toaster(toasts, toastSettings, Modifier.align(if (toastSettings.position == ToastPosition.Top) Alignment.TopCenter else Alignment.BottomCenter))
+    // What was just deleted or changed, with Undo while its time lasts (ui/actions/Removals.kt).
+    dev.medra.app.ui.actions.UndoToasts(toasts)
   }
   }
   }

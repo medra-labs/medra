@@ -1064,6 +1064,60 @@ class Adapting(Strict):
     words: dict[str, dict[str, str]] = Field(default_factory=_adapting_words, description="What a change is called in the block and on its card, by language code; English is the fallback.")
 
 
+class Example(Strict):
+    """One request an empty conversation offers to send: its words by language code, and its icon."""
+
+    text: dict[str, str]
+    icon: str = "sparkles"
+
+
+def _general_examples() -> list[Example]:
+    return [
+        Example(text={"en": "Make me an app to track the water I drink", "es": "Hazme una app para llevar el agua que bebo"}, icon="layout-grid"),
+        Example(text={"en": "What will the weather be like tomorrow?", "es": "¿Qué tiempo hará mañana?"}, icon="cloud-sun"),
+        Example(text={"en": "Remember that I prefer to train in the afternoon", "es": "Recuerda que prefiero entrenar por la tarde"}, icon="notebook-pen"),
+        Example(text={"en": "Find a plan for Saturday near me", "es": "Búscame un plan para el sábado"}, icon="search"),
+        Example(text={"en": "Help me plan my week", "es": "Ayúdame a organizar la semana"}, icon="calendar-days"),
+    ]
+
+
+class Examples(Strict):
+    """What an empty conversation offers to ask (GET /examples, medra/examples.py): first requests about what the person
+    has (their apps, their connections, their other agents), then general ones, up to `shown`."""
+
+    enabled: bool = Field(default=True, description="Whether an empty conversation offers a few examples of what to ask.")
+    shown: int = Field(default=4, ge=0, le=8, description="How many examples an empty conversation shows at most.")
+    most_apps: int = Field(default=2, ge=0, description="How many of the examples may be about the person's apps.")
+    most_connections: int = Field(default=1, ge=0, description="How many of the examples may be about the services the person connected.")
+    most_agents: int = Field(default=1, ge=0, description="How many of the examples may be about the person's other agents.")
+    app: dict[str, str] = Field(default_factory=lambda: {"en": "How am I doing in {app}?", "es": "¿Cómo voy en {app}?"}, description="An example about one of the person's apps. {app} is its name.")
+    connection: dict[str, str] = Field(
+        default_factory=lambda: {"en": "What is new in {connection}?", "es": "¿Qué hay de nuevo en {connection}?"},
+        description="An example about a service the person connected. {connection} is its name.",
+    )
+    agent: dict[str, str] = Field(
+        default_factory=lambda: {"en": "What can {agent} do for me?", "es": "¿Qué puede hacer {agent} por mí?"},
+        description="An example about another of the person's agents. {agent} is its name; {role}, what it does as its role says, can be used too.",
+    )
+    general: list[Example] = Field(default_factory=_general_examples, description="The examples about what Medra can always do, in order, after those about what the person has.")
+
+
+class Incognito(Strict):
+    """A conversation that keeps nothing (docs/DECISIONS.md, "Incognito conversations"): it writes no notes, skills or
+    agents, does not mark which notes its agent read, leaves no last words on the agent's card, wakes no routine, gets no
+    title, is never listed, and its log is deleted when the phone closes it (or at the next start, if it was not)."""
+
+    enabled: bool = Field(default=True, description="Whether a conversation can be started in incognito.")
+    tools_out: list[str] = Field(
+        default_factory=lambda: ["notes_add", "skill_write", "instructions_edit", "agent_make"],
+        description="The tools an agent does not get in an incognito conversation: those that write what Medra keeps about the person.",
+    )
+    instruction: str = Field(
+        default="This conversation is incognito: nothing of it is kept. Do not offer to remember anything; if the person asks you to, say that an incognito conversation keeps nothing.",
+        description="What the agent is told at the end of its instructions in an incognito conversation.",
+    )
+
+
 class Settings(Strict):
     @model_validator(mode="before")
     @classmethod
@@ -1083,6 +1137,8 @@ class Settings(Strict):
     adapting: Adapting = Field(default_factory=Adapting)
     morning: Morning = Field(default_factory=Morning)
     steering: Steering = Field(default_factory=Steering)
+    examples: Examples = Field(default_factory=Examples)
+    incognito: Incognito = Field(default_factory=Incognito)
     providers: dict[str, Provider] = Field(
         default_factory=lambda: {"deepseek": Provider(base_url="https://api.deepseek.com", api_key_env="DEEPSEEK_API_KEY")}
     )
@@ -1466,7 +1522,7 @@ class Settings(Strict):
     app_maker_enabled: bool = Field(default=True, description="Whether agents hand app work to the app maker (make_app, change_app): a sub-agent with its own tools that writes, checks, looks at and tries an app before it delivers it.")
     app_maker_agent: Path = Field(default=ROOT / "services" / "agents" / "sub" / "app-maker.json", description="The app maker's manifest: its instructions, its tools and its autonomy. Sub-agents live apart from the agents a person can hire.")
     app_maker_model: str = Field(default="default", description="The model the app maker uses, by its name in `models`.")
-    app_maker_max_steps: int = Field(default=30, ge=1, description="How many times the app maker may ask for tools in one job before it has to answer.")
+    app_maker_max_steps: int = Field(default=45, ge=1, description="How many times the app maker may ask for tools in one job before it has to answer.")
     app_maker_steps_warning: int = Field(
         default=5,
         ge=0,

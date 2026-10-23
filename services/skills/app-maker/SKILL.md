@@ -22,6 +22,10 @@ Type sizes, colour tokens and contrast, radii, depth, the motion curve, the icon
 text come from Medra's stylesheet (references/bridge.md), the pieces and the checks. Use them; don't restate them. The
 rest is judgement (the full set, with sources, is docs/APP_RULES.md):
 
+- What the app is for is obvious and one tap away on the screen it opens with (log a glass, add an item).
+- As many screens or sections as the content needs (today, the week, the history); one screen is not a limit.
+- Titles in sentence case and the reading face. No all-caps or monospaced headings, no letter-spaced labels, and glow,
+  neon or gradients at most once, where they mean something: that is the generic look of made-by-AI apps.
 - Strong tones go in order: the main action is the most prominent, emphasised words less so.
 - Colour has a role or isn't there, and never says something alone.
 - Icons from Medra's set beside the words; an icon with its word beats a word alone.

@@ -1886,5 +1886,61 @@
  "sandbox_stylesheet": {
   "title": "Hoja de estilos de las partes",
   "description": "La hoja de estilos (tonos, colores y movimiento) que leen las partes libres y las apps generadas. El servidor la sirve en GET /sandbox/medra.css y el creador dibuja con ella, así que cambiar cómo se ven las apps no necesita una APK nueva."
+ },
+ "examples": {
+  "title": "Ejemplos",
+  "description": ""
+ },
+ "examples.enabled": {
+  "title": "Mostrar ejemplos",
+  "description": "Si una conversación vacía ofrece unos ejemplos de lo que se le puede pedir."
+ },
+ "examples.shown": {
+  "title": "Ejemplos a la vez",
+  "description": "Cuántos ejemplos muestra como mucho una conversación vacía."
+ },
+ "examples.most_apps": {
+  "title": "Ejemplos de tus apps",
+  "description": "Cuántos de los ejemplos pueden ser sobre tus apps."
+ },
+ "examples.most_connections": {
+  "title": "Ejemplos de tus conexiones",
+  "description": "Cuántos de los ejemplos pueden ser sobre los servicios que conectaste."
+ },
+ "examples.most_agents": {
+  "title": "Ejemplos de tus agentes",
+  "description": "Cuántos de los ejemplos pueden ser sobre tus otros agentes."
+ },
+ "examples.app": {
+  "title": "Ejemplo sobre una app",
+  "description": "Un ejemplo sobre una de tus apps. {app} es su nombre."
+ },
+ "examples.connection": {
+  "title": "Ejemplo sobre una conexión",
+  "description": "Un ejemplo sobre un servicio que conectaste. {connection} es su nombre."
+ },
+ "examples.agent": {
+  "title": "Ejemplo sobre otro agente",
+  "description": "Un ejemplo sobre otro de tus agentes. {agent} es su nombre; también se puede usar {role}, lo que hace según su papel."
+ },
+ "examples.general": {
+  "title": "Ejemplos generales",
+  "description": "Los ejemplos de lo que Medra puede hacer siempre, en orden, después de los que tratan de lo tuyo."
+ },
+ "incognito": {
+  "title": "Incógnito",
+  "description": ""
+ },
+ "incognito.enabled": {
+  "title": "Permitir incógnito",
+  "description": "Si se puede empezar una conversación de incógnito."
+ },
+ "incognito.tools_out": {
+  "title": "Herramientas fuera",
+  "description": "Las herramientas que un agente no recibe en una conversación de incógnito: las que escriben lo que Medra guarda de ti."
+ },
+ "incognito.instruction": {
+  "title": "Instrucción de incógnito",
+  "description": "Lo que se le dice al agente al final de sus instrucciones en una conversación de incógnito."
  }
 }

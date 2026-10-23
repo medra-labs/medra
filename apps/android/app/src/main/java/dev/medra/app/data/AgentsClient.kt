@@ -26,6 +26,10 @@ data class Agent(
   val autonomy: String? = null,
   /** A conversation with it is being answered right now. */
   val working: Boolean = false,
+  /** A run of it waits for the person's answer to a question it asked (a permission, a question card, a plan). */
+  val waiting: Boolean = false,
+  /** Its last run ended in an error, and none has ended well since. */
+  val failed: Boolean = false,
   /** The last thing it said, as one line. */
   val said: String? = null,
   /** How many days the server's default term lasts, for the choice that starts a term again. Null when a hire never ends by default. */
@@ -145,6 +149,8 @@ class AgentsClient(private val connection: Connection = Connection.shared()) {
         ends = o["ends"]?.jsonPrimitive?.contentOrNull,
         autonomy = o["autonomy"]?.jsonPrimitive?.contentOrNull,
         working = o["working"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false,
+        waiting = o["waiting"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false,
+        failed = o["failed"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false,
         said = o["said"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
         defaultDays = o["default_days"]?.jsonPrimitive?.intOrNull,
         offer = (o["offer"] as? JsonObject)?.let { offer(it) },
