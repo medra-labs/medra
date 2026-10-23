@@ -23,6 +23,8 @@ Keep every text short and in the person's language. A label says what the figure
 
 ## The templates, by sector
 
+A smaller size keeps the main action before any second figure: a medium widget that has room for one more thing keeps the button, not the week.
+
 Each sector has its own layout in three sizes: small (2 by 2 cells), medium (4 by 2) and large (4 by 4, and any widget as tall, so a narrow tall one shows its week too). The
 template is picked from the app's template id; anything else, such as a live app, gets the plain one (a figure, its
 label and the lines under it).

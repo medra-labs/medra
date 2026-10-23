@@ -99,6 +99,10 @@ skeleton or a copy of another app. The rest is your judgement:
 - The plan is there: what the person asked for works and shows on the screen they will open.
 - Every figure and drawing matches the data: try it empty, with one entry and with a full day, and check the sums
   (an empty glass at 0, the hours between two times across midnight, never more done than the goal unless it says so).
+  Drawings too: an arc or ring that crosses midnight reaches from one end to the other.
+- The first view shows the real values at once; only changes animate.
+- No action depends only on a long press or another hidden gesture.
+- Plurals agree with their number, and one thing has one word throughout ("asaltos" or "rounds", never both).
 - It reads in light and dark, at 360 dp, with long Spanish words.
 - Every word is in their language, with their decimal comma and their dates.
 - The widget fits every size (references/widgets.md).
