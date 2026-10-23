@@ -62,6 +62,10 @@ Proposed, taken from `VISION.md` and `DECISIONS.md`. Open: which stay.
 - Everything configurable, including the look.
 - Where the model runs is a setting: the phone, a computer or the cloud.
 
+## Tools
+
+Made with Claude and Remotion, or Higgsfield, as Jose's other published videos (2026-10-23).
+
 ## Open
 
 - The spoken text.
