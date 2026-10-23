@@ -1,11 +1,11 @@
 {
-  "title": "Iconos, skills y versiones de tus apps",
+  "title": "Adjunta documentos y vuelve atrás en tus apps",
   "items": [
-    {"icon": "shapes", "text": "Las apps eligen su icono entre todos los de Lucide, y en Personalizar decides cómo se ven: neutro, sobre su color o con un fondo suave."},
-    {"icon": "book-open", "text": "«Skills» y «Servidores MCP» en cada agente: lo que tiene, para editarlo o quitarlo, y «Añadir» con buscador."},
-    {"icon": "check", "text": "Todos los editores guardan con un icono en la cabecera."},
-    {"icon": "history", "text": "Pídele a Medra volver a una versión anterior de una app o duplicarla; tus datos se quedan."},
-    {"icon": "cloud-sun", "text": "Iconos que dicen lo que pone al lado, y nombres de app cortos."}
+    {"icon": "paperclip", "text": "Con el clip del chat adjuntas PDF, Word, Excel, PowerPoint o texto para que Medra lo lea, lo resuma o haga una app."},
+    {"icon": "history", "text": "En el menú de cada app, «Versiones»: vuelve a una anterior sin perder tus datos, y deshazlo si quieres."},
+    {"icon": "copy", "text": "«Duplicar» hace una copia de la app, con o sin sus datos."},
+    {"icon": "lock-open", "text": "Una app puede leer los datos de otra solo si se lo permites."},
+    {"icon": "sunrise", "text": "El resumen de la mañana empieza apagado: lo activas si lo quieres. El micro solo sale si tu móvil puede dictar."}
   ],
-  "images": ["icons.jpg", "agent-lists.jpg"]
+  "images": ["files.jpg", "versions.jpg"]
 }

@@ -71,14 +71,14 @@ fun VersionsPanel(state: AppPageState, onRestore: (Int) -> Unit, onRetry: () -> 
   val colors = MaterialTheme.colorScheme
   val height = LocalConfiguration.current.screenHeightDp.dp * LocalAppsSettings.current.medraSheetShare
   var open by rememberSaveable { mutableStateOf<Int?>(null) }
-  // Once it went back, the version opened folds again: the one at the top is now the current one.
-  androidx.compose.runtime.LaunchedEffect(state.restoring) { if (state.restoring == null) open = null }
   BottomPanel(modifier, maxHeight = height) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
       Text(stringResource(R.string.app_versions), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
       RoundIcon("x", stringResource(R.string.close), onClose)
     }
     Text(stringResource(R.string.app_versions_data_kept), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    // What came of going back shows here, where it was asked, not under the app behind the panel.
+    state.notice?.let { StatusText(it.text, error = it.error, style = MaterialTheme.typography.labelMedium) }
     val versions = state.versions
     when {
       versions == null && state.versionsFailed -> StatusText(stringResource(R.string.app_versions_failed), Modifier.pressTone { onRetry() }, error = true)
@@ -88,7 +88,8 @@ fun VersionsPanel(state: AppPageState, onRestore: (Int) -> Unit, onRetry: () -> 
         val scroll = rememberScrollState()
         Column(Modifier.weight(1f, fill = false).scrollIndicator(scroll).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(4.dp)) {
           versions.forEach { v ->
-            VersionRow(v, state.agentNames, open = open == v.n && !v.current, restoring = state.restoring == v.n, busy = state.restoring != null, onTap = { open = if (open == v.n || v.current) null else v.n }, onRestore = { onRestore(v.n) })
+            // A row stays open while it goes back to it, and folds once it is done (the one at the top is then the current one).
+            VersionRow(v, state.agentNames, open = (open == v.n || state.restoring == v.n) && !v.current, restoring = state.restoring == v.n, busy = state.restoring != null, onTap = { open = if (open == v.n || v.current) null else v.n }, onRestore = { onRestore(v.n); open = null })
           }
         }
       }
