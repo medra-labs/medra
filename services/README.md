@@ -59,6 +59,22 @@ what, context), so the same tap gets the kept page at once. A page opened from a
 /conversations/{id}/pages/{page}` streams one as kept or as it is being written. `page_prefetch` (0) writes that many of
 the pages a finished page can open ahead of the tap; `page_max_chars` stops a page that grows too long.
 
+**Attachments.** A file the person attaches is kept in its conversation's folder (`attachments/<id>/`) and read once
+when it arrives (`src/medra/attachments`). `POST /conversations/{id}/attachments` takes a multipart `file`, an optional
+form field `incognito` (true starts a new conversation in incognito with the file) and `?lang=`. `POST /attachments`
+does the same for a new conversation and names it. Both answer `{id, name, type, media, size, unit, units, readable,
+note, conversation, seq}`, and the log gets an `attachment` event with the same fields. `note` is what the person reads
+when the file could not be read whole (a scanned PDF, a damaged file, a text cut at `max_text_chars`), in `lang`.
+`GET /conversations/{id}/attachments` lists them, and `DELETE /conversations/{id}/attachments/{attachment}` takes one out
+and logs `attachment_removed` (`{id}`). A kind that is not in `attachments.types` is a 415, a file over
+`attachments.max_mb` a 413 and one past `attachments.max_per_conversation` a 409, each with its reason in `lang`. The
+kinds are pdf (by page), docx and txt/md/csv (in parts of `part_chars`), pptx (by slide) and xlsx (by sheet). No route
+gives a file or its text back: the text goes only to the model. Every agent working in the conversation, including the
+app planner and the builder, goes through `with_attachments`, which lists the files in its instructions. A file of up
+to `inline_chars` is given whole, as long as all of them fit in `inline_total_chars`. A longer one is read with
+`attachment_read` (`file`, and `page`/`to_page`, `start` or `search`), which gives back at most `read_chars`. The files
+go with their conversation's folder, so an incognito conversation deletes them when it closes.
+
 **Titles.** A conversation names itself, as Claude Code's sessions do (`medra/harness/titles.py`). Once its first message is
 stored, the titler (`agents/sub/titler.json`, on `title_model`) sums it up in at most `title_max_words` words, in the
 background: the turn never waits for it. When the model fails or takes longer than `title_timeout_seconds`, the title is

@@ -273,8 +273,10 @@ class Runs:
         history a client kept before turns ran on the server."""
         if self.running(conversation):
             raise RunError("a turn is still running in this conversation", 409)
-        history = self.history(conversation) if self.exists(conversation) else list(seed or [])
-        if seed and not self.exists(conversation):
+        # A conversation may hold events before its first message (a file attached first): it is new until it has one.
+        said = any(e["type"] == "message" for e in self.events(conversation))
+        history = self.history(conversation) if said else list(seed or [])
+        if seed and not said:
             # The earlier exchanges are kept as the log's own, so the next turn sees them too.
             for i in range(0, len(seed) - 1, 2):
                 await self.append(conversation, "message", seed[i].get("content") or "")

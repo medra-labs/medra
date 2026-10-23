@@ -297,6 +297,9 @@ class Titles:
             # An incognito conversation is never listed, on this phone or another (medra/incognito.py).
             if (path.parent / "incognito").exists():
                 continue
+            # Nor one with nothing said yet (a file attached before the first message).
+            if self._opening(path)[0] is None:
+                continue
             try:
                 updated = int(path.stat().st_mtime * 1000)
             except OSError:
