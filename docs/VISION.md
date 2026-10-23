@@ -6,6 +6,10 @@ Medra is the exploration of how we should relate to technology. AI is already pa
 
 A normal phone with a living layer on top. It starts on Android, and the ideas do not depend on one platform. The apps keep working as they do today. Above them, agents with memory do things for you and decide what to put in front of you at each moment. The AI is part of the system, and chat is one way in.
 
+## Who it is for
+
+Everyone. Chris Dixon wrote that what the smartest people do on the weekends is what everyone else will do during the week in ten years. Using agents the way a few of us do today, with memory, tools and routines that work on their own, is that weekend. Most people have this technology in their phone and don't get much out of it yet, because it takes knowing how to set it up. Medra is for them as much as for the people who already do it.
+
 ## Why
 
 - Use the phone less for feeds and short video without giving up what makes it useful. The first plan was a used Pixel with those apps left out.
