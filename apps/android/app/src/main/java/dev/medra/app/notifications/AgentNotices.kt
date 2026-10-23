@@ -156,7 +156,7 @@ object AgentNotices {
 
 /** Posts on Android: the agent's name before the title, Medra's icon, and a channel for normal and one for quiet. */
 class AndroidNoticePoster(private val app: Context) : NoticePoster {
-  override fun allowed(): Boolean = Reminders.canNotify(app) && NotificationManagerCompat.from(app).areNotificationsEnabled()
+  override fun allowed(): Boolean = Reminders.canNotify(app)
 
   override fun post(notice: AgentNotice): Boolean {
     channels()

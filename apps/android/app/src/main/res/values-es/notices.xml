@@ -33,4 +33,6 @@
     <string name="silenced_text">No volverá a avisarte. Puedes activarlo de nuevo en Ajustes de Medra, Notificaciones.</string>
     <string name="silence_failed_title">No se pudo silenciar</string>
     <string name="silence_failed_text">No se pudo conectar con tu servidor. Prueba desde Ajustes de Medra, Notificaciones.</string>
+    <string name="sources_blocked">Android no deja que Medra envíe notificaciones, así que ninguna de estas te llegará.</string>
+    <string name="sources_allow">Permitir notificaciones</string>
 </resources>

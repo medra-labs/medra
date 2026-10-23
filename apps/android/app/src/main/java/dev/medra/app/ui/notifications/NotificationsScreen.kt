@@ -1,5 +1,12 @@
 package dev.medra.app.ui.notifications
 
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +27,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import dev.medra.app.reminders.Reminders
+import dev.medra.app.ui.actions.ButtonSize
+import dev.medra.app.ui.actions.MedraButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -69,6 +83,7 @@ fun NotificationsScreen(onBack: () -> Unit, modifier: Modifier = Modifier, api: 
     }
     Text(stringResource(R.string.sources_title), Modifier.padding(start = 8.dp, top = 8.dp, bottom = 4.dp), style = MaterialTheme.typography.headlineMedium)
     Text(stringResource(R.string.sources_hint), Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    PhoneMayNotify()
     if (sources == null && !state.loading) EmptyState(stringResource(R.string.sources_unreachable), icon = "cloud-off")
     if (sources != null && sources.isEmpty()) EmptyState(stringResource(R.string.sources_empty), icon = "bell-off")
     grouped(sources.orEmpty()).forEach { (kind, group) ->
@@ -88,6 +103,50 @@ fun NotificationsScreen(onBack: () -> Unit, modifier: Modifier = Modifier, api: 
     Box(Modifier.height(24.dp))
   }
 }
+
+/**
+ * The switches below say what the server would send, but nothing reaches the person while Android does not let Medra post.
+ * Then this says so first, with a way to allow it: the system's question the first time, its settings for Medra after.
+ * It is read again each time the screen comes back, so allowing it in the system's settings takes it away.
+ */
+@Composable
+private fun PhoneMayNotify() {
+  val context = LocalContext.current
+  var allowed by remember { mutableStateOf(Reminders.canNotify(context)) }
+  LifecycleResumeEffect(Unit) {
+    allowed = Reminders.canNotify(context)
+    onPauseOrDispose {}
+  }
+  val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = Reminders.canNotify(context) }
+  if (allowed) return
+  val colors = MaterialTheme.colorScheme
+  Column(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(colors.surfaceVariant).padding(16.dp).testTag("sources-blocked"),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+      lucide("bell-off")?.let { Icon(it, null, Modifier.size(20.dp), tint = toneColor(Tone.Warn)) }
+      Text(stringResource(R.string.sources_blocked), style = MaterialTheme.typography.bodyMedium)
+    }
+    MedraButton(
+      onClick = {
+        val prefs = context.getSharedPreferences(ASKED_PREFS, Context.MODE_PRIVATE)
+        // The system's question shows once; after a No, only its settings can allow it.
+        if (Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean(ASKED_KEY, false)) {
+          prefs.edit().putBoolean(ASKED_KEY, true).apply()
+          ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+          runCatching { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }
+        }
+      },
+      label = stringResource(R.string.sources_allow),
+      size = ButtonSize.Sm,
+    )
+  }
+}
+
+private const val ASKED_PREFS = "medra_notifications_screen"
+private const val ASKED_KEY = "asked"
 
 /** The title of each kind's group. Every kind the phone knows has one (notifications/NoticeSources.kt, SOURCE_KINDS). */
 fun groupTitle(kind: String): Int =

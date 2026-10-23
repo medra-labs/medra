@@ -37,4 +37,6 @@
     <string name="silenced_text">It will not notify you again. Turn it back on in Medra settings, Notifications.</string>
     <string name="silence_failed_title">Could not silence it</string>
     <string name="silence_failed_text">Your server could not be reached. Try again from Medra settings, Notifications.</string>
+    <string name="sources_blocked">Android does not let Medra send notifications, so none of these will reach you.</string>
+    <string name="sources_allow">Allow notifications</string>
 </resources>

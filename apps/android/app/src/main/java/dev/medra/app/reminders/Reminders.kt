@@ -99,8 +99,13 @@ object Reminders {
     manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.reminders_channel), NotificationManager.IMPORTANCE_DEFAULT))
   }
 
+  /**
+   * Whether a notification from Medra reaches the person: Android gave the permission (13 and later) and the person has
+   * not turned Medra's notifications off in the system's settings. Every notification the phone posts asks this.
+   */
   fun canNotify(context: Context): Boolean =
-    Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
+      androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
 
   /** Rings one app's reminder now and sets its next one. */
   fun ring(context: Context, app: String) {
