@@ -15,6 +15,7 @@
     <string name="models_each_agent">El de cada agente</string>
     <string name="models_default">Por defecto</string>
     <string name="models_default_is">%1$s, según el servidor</string>
+    <string name="models_alias">configurado como %1$s</string>
     <string name="models_sees_images">ve imágenes</string>
     <string name="models_cost">≈ %1$s por millón de tokens</string>
     <string name="models_fallbacks">Si falla: %1$s</string>

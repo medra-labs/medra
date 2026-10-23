@@ -109,7 +109,7 @@ private fun RoleCard(role: ModelRole, listing: ModelsListing, open: Boolean, fai
   val current = labelOf(role.model, listing.models) ?: stringResource(R.string.models_each_agent)
   val byDefault = labelOf(role.default, listing.models)?.let { stringResource(R.string.models_default_is, it) } ?: stringResource(R.string.models_each_agent)
   val items = listOf(PickerItem(DEFAULT_KEY, stringResource(R.string.models_default), byDefault)) +
-    listing.models.map { PickerItem(MODEL_KEY + it.name, it.label, details(it).ifBlank { null }, listOf(it.model, it.provider, it.name)) }
+    listing.models.map { PickerItem(MODEL_KEY + it.name, shownName(it), details(it).ifBlank { null }, listOf(it.model, it.provider, it.name, it.label)) }
   Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
     SearchPicker(
       label = roleName(role),
@@ -138,7 +138,10 @@ private fun RoleCard(role: ModelRole, listing: ModelsListing, open: Boolean, fai
 @Composable
 private fun details(model: ServerModel): String =
   listOfNotNull(
-    model.model.takeIf { it.isNotBlank() },
+    // Under its name: who runs it, the model when the label hides it, and the name the settings give it.
+    model.provider.takeIf { it.isNotBlank() },
+    model.model.takeIf { it.isNotBlank() && it != shownName(model) },
+    aliasOf(model)?.let { stringResource(R.string.models_alias, it) },
     stringResource(R.string.models_sees_images).takeIf { model.vision },
     model.cost?.let { stringResource(R.string.models_cost, costText(it)) },
   ).joinToString(" · ")

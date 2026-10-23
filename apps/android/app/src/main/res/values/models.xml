@@ -15,6 +15,7 @@
     <string name="models_each_agent">Each agent\'s own</string>
     <string name="models_default">Default</string>
     <string name="models_default_is">%1$s, as set on the server</string>
+    <string name="models_alias">set up as %1$s</string>
     <string name="models_sees_images">sees images</string>
     <string name="models_cost">≈ %1$s per million tokens</string>
     <string name="models_fallbacks">If it fails: %1$s</string>

@@ -19,6 +19,7 @@ import dev.medra.app.data.ModelCost
 import dev.medra.app.data.ModelRole
 import dev.medra.app.data.ModelsClient
 import dev.medra.app.data.ModelsListing
+import dev.medra.app.data.ServerModel
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -78,6 +79,15 @@ class ModelsTest {
   fun a_model_is_shown_by_its_label_and_its_rough_cost() {
     assertEquals("Pro", labelOf("strong", listing.models))
     assertEquals("gone", labelOf("gone", listing.models))
+    // Each kind of name a model can have in the settings: what it is called on the screen, and the alias under it.
+    val table = listOf(
+      ServerModel("default", "default", "deepseek", "deepseek-chat") to ("deepseek-chat" to "default"),
+      ServerModel("strong", "Pro", "deepseek", "deepseek-v4-pro") to ("Pro" to "strong"),
+      ServerModel("deepseek-chat", "deepseek-chat", "deepseek", "deepseek-chat") to ("deepseek-chat" to null),
+      ServerModel("local", "", "ollama", "") to ("local" to null),
+    )
+    for ((model, shown) in table) assertEquals(model.name, shown, shownName(model) to aliasOf(model))
+    assertEquals("deepseek-flash", labelOf("default", listing.models))
     assertEquals("0.28 / 0.42 USD", costText(ModelCost(0.28, 0.42), Locale.US))
     assertEquals("1 / 2.5 EUR", costText(ModelCost(1.0, 2.5, "EUR"), Locale.US))
   }
@@ -114,8 +124,10 @@ class ModelsTest {
     rule.onNodeWithText("Conversation titles").performScrollTo().assertExists()
     rule.onNodeWithTag("$role-trigger").performScrollTo().performClick()
     rule.onNodeWithTag("$role-item-default").assertIsSelected()
-    rule.onNodeWithText("deepseek-v4-pro · sees images").assertExists()
-    rule.onNodeWithText("deepseek-flash · ≈ 0.28 / 0.42 USD per million tokens").assertExists()
+    rule.onNodeWithText("deepseek · deepseek-v4-pro · set up as strong · sees images").assertExists()
+    rule.onNodeWithText("deepseek · set up as default · ≈ 0.28 / 0.42 USD per million tokens").assertExists()
+    // The default says which model it is, not the name it has in the settings.
+    rule.onNodeWithText("deepseek-flash, as set on the server").assertExists()
     // The search finds a model by its model's name too, as every searchable list does.
     rule.onNodeWithTag("$role-search").performTextInput("v4")
     rule.onNodeWithTag("$role-item-default").assertDoesNotExist()

@@ -19,8 +19,17 @@ fun groupOf(role: ModelRole): RoleGroup =
 fun grouped(roles: List<ModelRole>): List<Pair<RoleGroup, List<ModelRole>>> =
   RoleGroup.entries.map { g -> g to roles.filter { groupOf(it) == g } }.filter { it.second.isNotEmpty() }
 
-/** The label a model is shown by: its own label, or its name when the server has no model of that name. */
-fun labelOf(name: String?, models: List<ServerModel>): String? = name?.let { n -> models.firstOrNull { it.name == n }?.label ?: n }
+/**
+ * What a model is called on the screen: the label the server's settings give it, or else the model itself
+ * ("deepseek-chat"). Never only the name it has in the settings ("default", "strong"), which says nothing about it.
+ */
+fun shownName(model: ServerModel): String = model.label.takeIf { it.isNotBlank() && it != model.name } ?: model.model.ifBlank { model.name }
+
+/** How the model of the settings' name [name] is shown (shownName), or the name itself when the server has no such model. */
+fun labelOf(name: String?, models: List<ServerModel>): String? = name?.let { n -> models.firstOrNull { it.name == n }?.let(::shownName) ?: n }
+
+/** The settings' name of [model], to show under it only when it adds something to what it is called. */
+fun aliasOf(model: ServerModel): String? = model.name.takeIf { it != shownName(model) && it != model.model }
 
 /** The rough cost of a model, "0.28 / 0.42 USD" per million tokens read and written, with the decimals that matter. */
 fun costText(cost: ModelCost, locale: Locale = Locale.getDefault()): String {
