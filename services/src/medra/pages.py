@@ -30,7 +30,7 @@ from medra.harness.manifest import AgentManifest, Effect, effect_of
 from medra.harness.runs import ID, RunError, Runs
 from medra.providers.fallback import Route
 from medra.settings import Settings
-from medra.tools.registry import ToolEntry
+from medra.tools.registry import INCOGNITO, ToolEntry
 
 log = logging.getLogger("medra")
 
@@ -309,6 +309,9 @@ def add_page_routes(
         limited = settings.model_copy(update={"max_tool_rounds": settings.page_tool_rounds})
 
         async def write(message: str):
+            # A page of an incognito conversation leaves no mark of the notes it read (medra/incognito.py).
+            if (settings.conversations_dir / conversation / "incognito").exists():
+                INCOGNITO.set(True)
             async for event in run_turn(agent, limited, provider, [], message, check, request.locale, readable, None, role="page"):
                 yield event.type, event.text
 
