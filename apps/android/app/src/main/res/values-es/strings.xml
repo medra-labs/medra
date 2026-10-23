@@ -327,6 +327,7 @@
     <string name="app_versions">Versiones</string>
     <string name="app_restored_detail">Tus datos siguen como estaban</string>
     <string name="app_duplicate">Duplicar</string>
+    <string name="app_restore_same">%1$s ya se ve así</string>
     <string name="app_restore_failed">No se pudo volver a esa versión</string>
     <string name="app_copy_failed">No se pudo hacer la copia</string>
     <string name="app_version_by_maker">Creador de apps</string>

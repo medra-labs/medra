@@ -43,7 +43,7 @@ class AppVersionsTest {
         "program": "root = Reply([h])\nh = Hero(\"droplet\", \"$name\", \"$figure\")", "data": {"summary": {}, "entries": []}}"""
 
   /** A server with three versions of Agua: 1 by the maker, 2 by an agent, 3 by the person, which it shows now. */
-  private class Server(val looks: Map<Int, String>) : AppPageSource {
+  private class Server(val looks: Map<Int, String>, val unchanged: Boolean = false) : AppPageSource {
     var current = 3
     val restored = mutableListOf<Int>()
     var copied: Pair<Boolean?, String?>? = null
@@ -68,6 +68,8 @@ class AppVersionsTest {
     override suspend fun agentNames() = mapOf("planner" to "Planificador")
     override suspend fun restore(id: String, n: Int): RestoreOutcome {
       restored += n
+      // Back to how it already looks: the server changes nothing and adds no version.
+      if (unchanged) return RestoreOutcome.Restored(MedraAppsClient.detail(looks.getValue(current)))
       // Going back is a version of its own, with the look of the one gone back to.
       val look = made.first { it.n == n }
       made += AppVersion(made.maxOf { it.n } + 1, null, "person", summary = "Vuelta a ${look.summary}")
@@ -126,6 +128,22 @@ class AppVersionsTest {
     assertEquals(listOf(1, 3), server.restored)
     assertEquals(3, server.current)
     assertEquals(5, page.state.value.versions!!.first { it.current }.n)
+  }
+
+  @Test
+  fun goingBackToHowItAlreadyLooksSaysSoAndOffersNoUndo() = runTest {
+    // On the emulator, "Volver a esta versión" on a version with the look it already had showed an Undo for nothing.
+    val server = Server(mapOf(3 to agua("3 L")), unchanged = true)
+    val removals = Removals(this, RemovalSettings(undoMillis = 60_000))
+    val page = AppViewModel("agua", source = server, env = Phone(), recovered = emptyFlow(), removals = removals)
+    page.shown()
+    page.loadVersions()
+    advanceUntilIdle()
+    page.restore(1)
+    runCurrent()
+    assertEquals(listOf(1), server.restored)
+    assertTrue(removals.pending.value.isEmpty())
+    assertEquals("Agua", page.state.value.notice?.text)
   }
 
   @Test
