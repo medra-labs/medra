@@ -4,7 +4,7 @@ from typing import Any
 from openai import AsyncOpenAI
 
 from medra.providers.arguments import tool_call
-from medra.providers.base import Message, Reasoning, StreamItem
+from medra.providers.base import Message, Preparing, Reasoning, StreamItem
 from medra.providers.fallback import Failure, ModelFailure
 from medra.providers.leaked_calls import LeakedCalls
 from medra.settings import Provider, Settings, secret
@@ -50,8 +50,12 @@ class OpenAICompatible:
                 call = calls.setdefault(piece.index, {"id": "", "name": "", "arguments": ""})
                 call["id"] = piece.id or call["id"]
                 if piece.function:
+                    named = bool(call["name"])
                     call["name"] += piece.function.name or ""
                     call["arguments"] += piece.function.arguments or ""
+                    if not named and call["name"]:
+                        # Said once, as soon as the call has a name: what follows may be minutes of its arguments.
+                        yield Preparing(call["name"])
         rest, written = leaked.finish()
         if leaked.unreadable:
             # The model wrote a call in its own markup and nothing could be read back: a failure of the model, not an answer.

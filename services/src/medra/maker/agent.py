@@ -16,6 +16,7 @@ conversation's log with `parent` set to the calling run, so the phone shows them
 """
 
 import asyncio
+import dataclasses
 import json
 import logging
 import secrets
@@ -74,6 +75,41 @@ class Job:
     # Why nothing was delivered (prompts.app_maker_failed): "steps", "timeout", "error" or "not_delivered". None when it was.
     why: str | None = None
     cause: str = ""
+    # Where the job's time went (Clock.report): the whole, the tools by name and the rest, which is the model.
+    timings: dict[str, Any] = field(default_factory=dict)
+
+
+class Clock:
+    """Where a builder's job spends its time: each tool's runs, and the rest, which is the model thinking and writing.
+    Kept with the job (timings.json) and logged, so a slow job says what was slow."""
+
+    def __init__(self) -> None:
+        self.start = time.monotonic()
+        self.tools: dict[str, list[float]] = {}
+
+    def add(self, tool: str, seconds: float) -> None:
+        self.tools.setdefault(tool, []).append(seconds)
+
+    def report(self) -> dict[str, Any]:
+        total = time.monotonic() - self.start
+        in_tools = sum(sum(v) for v in self.tools.values())
+        tools = {name: {"calls": len(v), "seconds": round(sum(v), 2)} for name, v in sorted(self.tools.items(), key=lambda kv: -sum(kv[1]))}
+        parts = ", ".join(f"{n} {t['calls']}x {t['seconds']:.0f}s" for n, t in tools.items())
+        line = f"{total:.0f}s in all, the model {total - in_tools:.0f}s, the tools {in_tools:.0f}s ({parts or 'none'})"
+        return {"seconds": round(total, 2), "model_seconds": round(total - in_tools, 2), "tool_seconds": round(in_tools, 2), "tools": tools, "line": line}
+
+
+def timed(entry: ToolEntry, clock: Clock) -> ToolEntry:
+    """[entry], with the time each run takes added to [clock]."""
+
+    async def run(args: dict[str, Any]) -> str:
+        start = time.monotonic()
+        try:
+            return await entry.run(args)
+        finally:
+            clock.add(entry.tool.name, time.monotonic() - start)
+
+    return dataclasses.replace(entry, run=run)
 
 
 def load_maker(settings: Settings) -> AgentManifest:
@@ -149,6 +185,8 @@ async def run_job(
     catalogue = " ".join(t.for_model() for t in book.templates.values())
     tools = maker_tools(ws, renderer, settings, ref.vision, skill, catalogue, pictures)
     tools["ask_planner"] = doubt_tool(settings, doubt)
+    clock = Clock()
+    tools = {name: timed(entry, clock) for name, entry in tools.items()}
     words = settings.prompts
     if app_id is None:
         target = words.app_maker_new
@@ -180,7 +218,7 @@ async def run_job(
 
     async def turn() -> None:
         nonlocal report, why
-        async for event in run_turn(agent, limited, provider, [], message, None, language, tools, None, role="app_builder"):
+        async for event in run_turn(agent, limited, provider, [], message, None, language, tools, None, role="app_builder", early_status=settings.app_maker_early_status):
             if event.type == "status":
                 calls.append(names.get(event.text, event.text))
                 await emit(event.text)
@@ -202,8 +240,14 @@ async def run_job(
         why = "not_delivered"
     if why:
         log.warning("an app maker job delivered nothing: %s%s (%d tool calls)", why, f", {cause}" if cause else "", len(calls))
+    spent = clock.report()
+    log.info("app maker job %s: %s", folder.name, spent["line"])
+    try:
+        (folder / "timings.json").write_text(json.dumps(spent, ensure_ascii=False, indent=1))
+    except OSError:
+        pass
     prune(settings)
-    return Job(ws.delivered, report or say(words.app_maker_texts, "no_report"), calls, list(ws.renders), folder, why, cause)
+    return Job(ws.delivered, report or say(words.app_maker_texts, "no_report"), calls, list(ws.renders), folder, why, cause, spent)
 
 
 async def make_with_roles(

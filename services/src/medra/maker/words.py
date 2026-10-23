@@ -50,6 +50,8 @@ TEXTS: dict[str, str] = {
     "check_faults": "Version {version} has {count} faults; fix each and check again:\n- ",
     "check_passed": "Version {version} passes every check (the reader, the parts' walls, the tools, the widget's plan, the design). Look at it with app_look before you deliver.",
     "check_notes": "\nWorth a look, it does not stop delivery:\n- ",
+    "look_unchecked": "Version {version} was checked before any render, and it has {count} faults; nothing was rendered. Fix each, then look again:\n- ",
+    "look_checked": "Version {version} passed every check first (the reader, the parts' walls, the tools, the widget's plan, the design).",
     "look_off": "rendering is turned off (app_maker_look)",
     "look_no_browser": "no headless browser was found on this server",
     "look_no_reader": "the reader is missing",
@@ -216,7 +218,7 @@ TOOLS: dict[str, str] = {
     ),
     "app_tools": "Set the tools the app's parts use beyond its own data: network:<host> for each https host they fetch. The person allows each one on the phone.",
     "app_check": "Check the current version: the library's reader on the screen and the widget, the walls on each part, the tools, and whether the widget's plan fits.",
-    "app_look": "Render the current version to pictures, {themes}, the screen at {width} dp and each widget size, and say what was measured on them: what reaches past the edge, what is clipped, text cut by a part's height or drawn over other text, script errors, text that is hard to read.",
+    "app_look": "Check the current version first when it is not checked yet (as app_check does; with a fault nothing is rendered), then render it to pictures, {themes}, the screen at {width} dp and each widget size, and say what was measured on them: what reaches past the edge, what is clipped, text cut by a part's height or drawn over other text, script errors, text that is hard to read.",
     "app_try": "Use the app with sample data, on the scratch copy only: calls are app_data calls as a part makes them ({action: add, values: {...}}, undo, params, reminder); taps are CSS selectors clicked in each free-form part, in order, after it starts. Gives the faults and what each part sent through the bridge.",
     "app_deliver": "Save the app into the person's apps. Refused unless the current version passed app_check and you looked at it with app_look.",
 }

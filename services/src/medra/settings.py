@@ -1518,6 +1518,9 @@ class Settings(Strict):
     )
     app_maker_render_wait_ms: int = Field(default=1500, ge=0, description="How long a render lets the page's scripts and animations run before the picture is taken, in the browser's virtual time.")
     app_maker_render_timeout_seconds: float = Field(default=30.0, gt=0, description="How long one render may take before it counts as failed.")
+    app_maker_render_parallel: int = Field(default=3, ge=1, le=16, description="How many browsers the builder's renders run at once: the two themes and the widget sizes are drawn side by side up to this many. Each browser takes a few hundred MB, so a small server keeps it low.")
+    app_picture_parallel: int = Field(default=4, ge=1, le=16, description="How many pictures the builder looks for at once before a render.")
+    app_maker_early_status: bool = Field(default=True, description="Whether the planner's and the builder's line says what they start to do as soon as the model begins writing a tool call (writing a part can take minutes), instead of only once the call runs.")
     app_maker_render_network: bool = Field(default=False, description="Whether a render may reach the hosts a part declares. Off, renders are offline, so a part must show something sensible when its source does not answer.")
     app_maker_layout_guide: str = Field(default="references/layouts.md", description="The reference of the app-maker skill with strong layouts by kind of app, loaded with it as inspiration (never as templates).")
     app_kinds: dict[str, str] = Field(

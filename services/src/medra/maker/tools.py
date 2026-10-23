@@ -5,6 +5,7 @@ into the person's apps once it has passed the checks and been looked at. Their e
 copy (read or write); the person approved the job itself when the calling agent asked for it.
 """
 
+import asyncio
 import json
 import shutil
 from collections.abc import Awaitable, Callable
@@ -183,11 +184,19 @@ def maker_tools(ws: Workspace, renderer: Renderer, settings: Settings, vision: b
         return say(texts, "check_passed", version=ws.version) + notes
 
     async def look(_: dict[str, Any]) -> str:
+        # A version not checked yet is checked first, here: a fault the checks find costs no render, and the builder needs
+        # no step of its own for app_check before every look.
+        checked = ""
+        if ws.checked != ws.version:
+            faults = ws.check()
+            if faults:
+                return say(texts, "look_unchecked", version=ws.version, count=len(faults)) + "\n- ".join(faults[: limits.check_faults_told])
+            checked = say(texts, "look_checked", version=ws.version) + "\n"
         shown = ws.sync()
         if not look_on or ws.reader is None:
             why = say(texts, "look_off" if not settings.app_maker_look else "look_no_browser" if not renderer.available else "look_no_reader")
             ws.looked = ws.version
-            return say(texts, "look_none", why=why, screen=ws.read("screen"))
+            return checked + say(texts, "look_none", why=why, screen=ws.read("screen"))
         folder = ws.folder / f"look-v{ws.version}"
         shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir(parents=True)
@@ -198,12 +207,17 @@ def maker_tools(ws: Workspace, renderer: Renderer, settings: Settings, vision: b
         found = await pictures.many([f["find"] for f in finds]) if finds and pictures is not None else {}
         renderer.found = found
         missing = find_faults(finds, found, texts) if pictures is not None else []
-        renders, about = await renderer.screen(verdict.get("tree"), verdict.get("state") or {}, context, ws.tools, shown["name"])
+        # The screen and the widget are drawn at the same time (the renderer caps how many browsers run).
+        drawing = [renderer.screen(verdict.get("tree"), verdict.get("state") or {}, context, ws.tools, shown["name"])]
         if shown.get("widget_program"):
             widget = ws.reader(shown["widget_program"]) or {}
-            renders += await renderer.widget(widget.get("tree"), widget.get("state") or {}, shown["name"], shown.get("lang") or "en")
+            drawing.append(renderer.widget(widget.get("tree"), widget.get("state") or {}, shown["name"], shown.get("lang") or "en"))
+        drawn = await asyncio.gather(*drawing)
+        renders, about = drawn[0]
+        for more in drawn[1:]:
+            renders = renders + list(more)
         ws.looked = ws.version
-        lines = [say(texts, "look_rendered", version=ws.version, width=settings.app_maker_width_dp, themes=say(texts, "look_and").join(settings.app_maker_themes))]
+        lines = [checked + say(texts, "look_rendered", version=ws.version, width=settings.app_maker_width_dp, themes=say(texts, "look_and").join(settings.app_maker_themes))]
         lines.append(say(texts, "look_structure", structure=" > ".join(fingerprint(verdict.get("tree"))) or say(texts, "look_empty")))
         if finds:
             lines.append(say(texts, "look_finds", found=sum(1 for f in finds if found.get(f["find"])), count=len(finds)))

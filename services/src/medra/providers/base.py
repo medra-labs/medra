@@ -24,8 +24,17 @@ class Reasoning:
     text: str
 
 
-# What a provider gives back while it streams: pieces of text, its reasoning, and tool calls once they are complete.
-StreamItem = str | ToolCall | Reasoning
+@dataclass(frozen=True)
+class Preparing:
+    """The model has started to write a call to the tool [name]; the call itself comes once it is complete. Writing a
+    long argument (a part of an app) can take minutes, so the line can say what is coming before it runs."""
+
+    name: str
+
+
+# What a provider gives back while it streams: pieces of text, its reasoning, a call being written, and tool calls once
+# they are complete.
+StreamItem = str | ToolCall | Reasoning | Preparing
 
 
 class ModelProvider(Protocol):

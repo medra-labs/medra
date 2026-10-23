@@ -6,6 +6,7 @@ phone finds the same picture through `GET /image`, from the same cache. A query 
 checks turn it into a fault, so an empty image slot never ships.
 """
 
+import asyncio
 import base64
 import logging
 from collections.abc import Awaitable, Callable
@@ -28,6 +29,9 @@ class Pictures:
         self.finder = finder
         self.fetch = fetch or self._fetch
         self.known: dict[str, str | None] = {}
+        # A search that is under way, by key, so two renders drawn at once (light and dark) never look for the same picture twice.
+        self.pending: dict[str, asyncio.Future[str | None]] = {}
+        self.gate = asyncio.Semaphore(settings.app_picture_parallel)
 
     def _finder(self) -> ImageFinder | None:
         if self.finder is None and self.settings.image_find_enabled:
@@ -53,6 +57,24 @@ class Pictures:
         key = f"{query.strip().casefold()}|{ratio or ''}"
         if key in self.known:
             return self.known[key]
+        if key in self.pending:
+            return await asyncio.shield(self.pending[key])
+        future: asyncio.Future[str | None] = asyncio.get_running_loop().create_future()
+        self.pending[key] = future
+        try:
+            async with self.gate:
+                found_url = await self._look_up(query, ratio)
+        except BaseException:
+            future.set_result(None)
+            raise
+        finally:
+            self.pending.pop(key, None)
+        self.known[key] = found_url
+        if not future.done():
+            future.set_result(found_url)
+        return found_url
+
+    async def _look_up(self, query: str, ratio: str | None) -> str | None:
         found_url = None
         finder = self._finder()
         if finder is not None and len(query.strip()) >= 2:
@@ -68,8 +90,10 @@ class Pictures:
                     data, kind = got
                     found_url = f"data:{kind};base64," + base64.b64encode(data).decode()
                     break
-        self.known[key] = found_url
         return found_url
 
     async def many(self, queries: list[str]) -> dict[str, str | None]:
-        return {q: await self.one(q) for q in dict.fromkeys(queries)}
+        """Each query's picture, looked for side by side (app_picture_parallel at once): one after the other, a screen
+        of posters waited a search and a download per poster before every render."""
+        unique = list(dict.fromkeys(queries))
+        return dict(zip(unique, await asyncio.gather(*(self.one(q) for q in unique)), strict=True))

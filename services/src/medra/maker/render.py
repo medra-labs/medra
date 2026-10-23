@@ -366,6 +366,8 @@ class Renderer:
         self.pictures = pictures  # maker/pictures.py: finds what a part asks medra.image for, between two renders
         self.images: dict[str, str | None] = {}  # what a part asked for, by query, as data: addresses (None: nothing found)
         self.found: dict[str, str | None] = {}  # what a catalogue piece's find shows, set before a render (tools.look)
+        # The browsers that run at once (app_maker_render_parallel): the themes and widget sizes are drawn side by side.
+        self.gate = asyncio.Semaphore(settings.app_maker_render_parallel)
 
     @property
     def available(self) -> bool:
@@ -373,6 +375,11 @@ class Renderer:
 
     async def _browser(self, file: Path, width: int, height: int, out: Path | None) -> str:
         """Runs the browser once on [file]: a picture into [out], or the page's DOM as text when [out] is None."""
+        assert self.browser is not None
+        async with self.gate:
+            return await self._browser_now(file, width, height, out)
+
+    async def _browser_now(self, file: Path, width: int, height: int, out: Path | None) -> str:
         assert self.browser is not None
         s = self.settings
         with tempfile.TemporaryDirectory(prefix="medra-render-") as profile:
@@ -450,34 +457,36 @@ class Renderer:
         """The app's screen in light and dark, at app_maker_width_dp, and what the drawing approximated."""
         s = self.settings
         width, height, wait = s.app_maker_width_dp, s.app_maker_height_dp, s.app_maker_render_wait_ms
-        renders: list[Render] = []
-        about: dict[str, Any] = {}
-        for theme in s.app_maker_themes:
+
+        async def one(theme: str) -> tuple[Render, dict[str, Any]]:
             ctx = {**context, "theme": theme}
 
-            def build(ctx: dict[str, Any] = ctx, theme: str = theme) -> tuple[str, Any, Any]:
+            def build() -> tuple[str, Any, Any]:
                 body, drawn, full = screen_body(tree, state, lambda p, n: self.part_frame(p, ctx, theme, tools, wait), self.found)
                 if full is not None:
                     return page(app_bar(name) + self.part_frame(full, ctx, theme, tools, wait, height - BAR_DP), theme, name, ctx, wait, s.app_maker_measure), drawn, full
                 return page(app_bar(name) + f'<div class="page">{body}</div>', theme, name, ctx, wait, s.app_maker_measure), drawn, None
 
             _, drawn, full = build()
-            renders.append(await self.shot("screen", theme, lambda build=build: build()[0], width, height, full is None))
+            render = await self.shot("screen", theme, lambda: build()[0], width, height, full is None)
             if full is not None:
-                about = {"full_screen_part": True, "approximated": [], "boxed": []}
-            else:
-                about = {"full_screen_part": False, "approximated": sorted(drawn.approximated), "boxed": sorted(drawn.boxed), "parts": drawn.parts}
-        return renders, about
+                return render, {"full_screen_part": True, "approximated": [], "boxed": []}
+            return render, {"full_screen_part": False, "approximated": sorted(drawn.approximated), "boxed": sorted(drawn.boxed), "parts": drawn.parts}
+
+        # The themes are drawn side by side (up to app_maker_render_parallel browsers); the renders keep their order.
+        done = await asyncio.gather(*(one(theme) for theme in s.app_maker_themes))
+        return [r for r, _ in done], (done[-1][1] if done else {})
 
     async def widget(self, tree: dict[str, Any] | None, state: dict[str, Any], name: str, lang: str) -> list[Render]:
         """The widget at every size of app_maker_widget_sizes, light and dark, laid out as the phone's templates do."""
         items = widget_body(tree, state)
-        renders = []
+        jobs = []
         for size, (w, h) in self.settings.app_maker_widget_sizes.items():
             for theme in self.settings.app_maker_themes:
                 document = page(widget_html(items, size, w, h), theme, f"{name} {size}", {"lang": lang, "theme": theme}, self.settings.app_maker_render_wait_ms, self.settings.app_maker_measure)
-                renders.append(await self.shot(f"widget-{size}", theme, document, w + 24, h + 24, False))
-        return renders
+                jobs.append(self.shot(f"widget-{size}", theme, document, w + 24, h + 24, False))
+        # Every size and theme side by side, in the order they are listed.
+        return list(await asyncio.gather(*jobs))
 
     async def run_part(self, props: dict[str, Any], context: dict[str, Any], tools: list[str], taps: list[str]) -> dict[str, Any]:
         """Runs one free-form part on its own, taps what [taps] names, and gives back its faults and the calls it made."""

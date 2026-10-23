@@ -17,7 +17,7 @@ from medra.harness.manifest import AgentManifest, Permission
 from medra.harness.skills import listing, skills_of
 from medra.harness.steering import steer_reader
 from medra.profile import profile_prompt
-from medra.providers.base import Message, ModelProvider, Reasoning, ToolCall
+from medra.providers.base import Message, ModelProvider, Preparing, Reasoning, ToolCall
 from medra.providers.fallback import Failure, Restart, Retrying, Route, Switched, next_step, single
 from medra.settings import Settings
 from medra.tools.registry import CALLING, Calling, Invalid, Said, ToolEntry, available_to, decide_entry, for_model, language_code, plain, plain_line, scope_of, with_bundles
@@ -206,7 +206,10 @@ async def run_turn(
     tools: dict[str, ToolEntry] | None = None,
     approvals: Approvals | None = None,
     role: str | None = None,
+    early_status: bool = False,
 ) -> AsyncIterator[Event]:
+    # [early_status]: the line says which tool comes as soon as the model starts writing its call (the app maker's roles,
+    # whose calls can take minutes to write), and not only once it runs. A call that asks the person first is said then.
     # A route tries the role's models in order (providers/fallback.py); a plain provider is a route of one model that only retries.
     route = provider if isinstance(provider, Route) else single(settings, agent.model, provider)
     # The connectors the person gave this agent join its tools here, so every call below is decided as for any tool.
@@ -247,6 +250,10 @@ async def run_turn(
                 calls.append(item)
             elif isinstance(item, Reasoning):
                 thought += item.text
+            elif isinstance(item, Preparing):
+                coming = available.get(item.name)
+                if early_status and coming is not None and not (approvals and decide_entry(agent, coming, "{}") is Permission.ASK):
+                    yield Event("status", coming.title_in(language))
             else:
                 text += item
                 yield Event("delta", item)
