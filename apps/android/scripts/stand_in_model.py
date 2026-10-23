@@ -7,6 +7,8 @@ a stream and plays a fixed script, slowly enough to see each status line.
   "notify" sends a notification (services/src/medra/tools/notify.py), then says what it did.
 - A message with "recuerda" or "remember" keeps a line in the note "gimnasio" (notes_add, which asks), then says so in a line.
 - An app's own agent ("Ask this app"): "apunta ... 5" logs 5 through app_data, anything else reads the app; then one line.
+- A message with "semana" answers with a week of bars that are all zero so far (a top of 0 while the screen is written),
+  streamed slowly, for checking that a data piece never crashes while it arrives.
 - Anything else reads the notes (notes_list, which needs no question) and answers in a few words.
 
 Run: python3 stand_in_model.py <port>. Point a backend at it with a provider whose base_url is http://127.0.0.1:<port>/v1.
@@ -80,6 +82,12 @@ def script(messages: list[dict]) -> list[bytes]:
         return tool_call("notes_add", {"name": "Compra", "text": "pan"})
     if routine:
         return tool_call("notes_list", {})
+    if "semana" in asked:
+        return words(
+            'Esta semana llevas poco.\n\n```openui-lang\nroot = Reply([m, b])\n'
+            'm = Metric("Agua hoy", "0", [0, 0, 0, 0, 0, 0, 0], "L", "Aún nada", 0, ["L", "M", "X", "J", "V", "S", "D"], [0, 0, 0, 0, 0, 0, 0], 0, 2)\n'
+            'b = Bars([0, 0, 0, 0, 0, 0, 0], "Litros por día", ["L", "M", "X", "J", "V", "S", "D"], 6, 2, 0, "L")\n```\nApunta lo que bebas y lo verás aquí.'
+        )
     if "abre" in asked or "open" in asked:
         return words('Aquí la tienes.\n\n```openui-lang\nroot = Reply([s])\ns = Shortcut("agua", "Lleva la cuenta de tus vasos")\n```')
     if "recuerda" in asked or "remember" in asked:
