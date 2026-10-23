@@ -76,7 +76,7 @@ def test_an_apps_data_is_not_memory(tmp_path):
     from medra.apps.migrate import migrate_all
     from tests.test_app_store import legacy
 
-    cfg = settings(tmp_path, app_migrated_notes="keep")
+    cfg = settings(tmp_path, app_migrated_notes="keep", app_old_notes_delete=False)  # the one cleanup would delete it (test_old_app_notes)
     client = TestClient(create_app(cfg))
     made = client.post("/apps", json={"template": "tracker", "params": {"subject": "Agua", "unit": "vasos"}})
     assert made.status_code in (200, 201), made.text
@@ -86,7 +86,7 @@ def test_an_apps_data_is_not_memory(tmp_path):
     migrate_all(book)
     names = [n["name"] for g in TestClient(create_app(cfg)).get("/memory").json()["groups"] for n in g["notes"]]
     assert "App - Leer" not in names
-    shown = TestClient(create_app(settings(tmp_path, app_migrated_notes="keep", memory_show_app_notes=True)))
+    shown = TestClient(create_app(settings(tmp_path, app_migrated_notes="keep", app_old_notes_delete=False, memory_show_app_notes=True)))
     assert any(n["name"] == "App - Leer" for g in shown.get("/memory").json()["groups"] for n in g["notes"])
 
 
