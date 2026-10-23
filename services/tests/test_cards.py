@@ -36,6 +36,11 @@ def water(book):
     book.create("hydration", {"what": "Agua"}, lang="es")
 
 
+def water_renamed(book):
+    water(book)
+    book.change("agua", name="Mi agua")
+
+
 # Every tool that changes something, and a search: what a call does and the card it leaves. A tool that writes and is
 # missing here fails the first test, so a new one gets its card.
 CASES = [
@@ -47,6 +52,8 @@ CASES = [
     ("app_data", water, {"app": "Agua", "action": "params", "params": {"goal": 9}}, {"type": "app", "action": "changed", "id": "agua"}),
     ("app_data", water, {"app": "Agua", "action": "reminder", "reminder": {"on": True, "every": 2, "start": "09:00", "end": "13:00"}}, {"type": "card", "kind": "reminder", "on": True, "times": ["09:00", "11:00", "13:00"]}),
     ("app_data", water, {"app": "Agua", "action": "read"}, None),
+    ("app_rollback", water_renamed, {"app": "Mi agua", "version": 1}, {"type": "app", "action": "changed", "id": "agua"}),
+    ("app_copy", water, {"app": "Agua"}, {"type": "app", "action": "made", "id": "agua-copia"}),
     # Run alone, with no agent behind the call, a notification is held, and its card says so.
     ("notify", None, {"title": "Pan", "line": "Se acabó"}, {"type": "card", "kind": "notification", "title": "Pan", "line": "Se acabó", "sent": False, "reason": "no_agent"}),
     ("web_search", None, {"query": "tiempo en Vigo"}, {"type": "card", "kind": "search", "query": "tiempo en Vigo", "sources": [{"title": "Vigo weather", "url": "https://example.org/vigo"}]}),
