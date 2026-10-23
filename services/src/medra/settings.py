@@ -1522,7 +1522,7 @@ class Settings(Strict):
     app_maker_enabled: bool = Field(default=True, description="Whether agents hand app work to the app maker (make_app, change_app): a sub-agent with its own tools that writes, checks, looks at and tries an app before it delivers it.")
     app_maker_agent: Path = Field(default=ROOT / "services" / "agents" / "sub" / "app-maker.json", description="The app maker's manifest: its instructions, its tools and its autonomy. Sub-agents live apart from the agents a person can hire.")
     app_maker_model: str = Field(default="default", description="The model the app maker uses, by its name in `models`.")
-    app_maker_max_steps: int = Field(default=30, ge=1, description="How many times the app maker may ask for tools in one job before it has to answer.")
+    app_maker_max_steps: int = Field(default=45, ge=1, description="How many times the app maker may ask for tools in one job before it has to answer.")
     app_maker_steps_warning: int = Field(
         default=5,
         ge=0,
