@@ -61,7 +61,7 @@
         <item>Tus conversaciones, el inicio como lo dejaste, el fondo, el tema, los recordatorios de tus apps y lo último que mostraron los widgets.</item>
         <item>Las fotos ya mostradas, en una caché que Android puede vaciar.</item>
         <item>Las señales que permitiste, solo hasta que llegan a tu servidor. Si apagas una, lo que esperaba en el móvil se borra.</item>
-        <item>Si tienes activada la copia de seguridad de Android, puede incluir estos datos.</item>
+        <item>La copia de seguridad de Android no incluye nada de Medra: lo que importa está en tu servidor.</item>
     </string-array>
     <string name="privacy_server">En tu servidor</string>
     <string name="privacy_server_now">Tu servidor: %1$s</string>
