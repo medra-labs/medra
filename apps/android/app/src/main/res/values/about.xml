@@ -60,7 +60,7 @@
         <item>Your conversations, the home as you left it, the wallpaper, the theme, your apps\' reminders and what the widgets last showed.</item>
         <item>Photos already shown, in a cache Android may empty.</item>
         <item>The signals you allowed, only until they reach your server. Turn one off and what was waiting on the phone is deleted.</item>
-        <item>If Android\'s backup is on, it may include this data.</item>
+        <item>Android\'s backup includes nothing from Medra: what matters is on your server.</item>
     </string-array>
     <string name="privacy_server">On your server</string>
     <string name="privacy_server_now">Your server: %1$s</string>
