@@ -1,9 +1,9 @@
 {
-  "title": "Habilidades y accesos más claros",
+  "title": "Cabecera de las apps más limpia",
   "items": [
-    {"icon": "book-open", "text": "Ajustes → Habilidades: lee, edita, crea y borra lo que saben hacer tus agentes."},
-    {"icon": "user-cog", "text": "En cada agente eliges sus habilidades, sus apps y sus conexiones del mismo modo."},
-    {"icon": "list-filter", "text": "«Todas las demás» con un nivel, debajo solo las excepciones, y «Añadir» con buscador."}
+    {"icon": "panel-top", "text": "Cada app muestra su icono, su nombre en una línea, Medra y ⋯. Recargar, borrar y lo demás van en el menú."},
+    {"icon": "undo-2", "text": "Borrar una app desde su menú se puede deshacer."},
+    {"icon": "list-checks", "text": "Mientras se hace una app, cada paso sale una sola vez."}
   ],
-  "images": ["skills.jpg", "access.jpg"]
+  "images": ["header.jpg", "menu.jpg"]
 }
