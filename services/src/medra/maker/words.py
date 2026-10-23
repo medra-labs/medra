@@ -230,15 +230,15 @@ TITLES: dict[str, dict[str, str]] = {
     "apps_list": {"en": "Looking at your apps", "es": "Mirando tus apps"},
     "plan_write": {"en": "Writing the plan", "es": "Escribiendo el plan"},
     "app_new": {"en": "Starting the app", "es": "Empezando la app"},
-    "app_read": {"en": "Reading the app", "es": "Leyendo la app"},
-    "app_write": {"en": "Writing the app", "es": "Escribiendo la app"},
-    "app_patch": {"en": "Changing the app", "es": "Cambiando la app"},
-    "app_params": {"en": "Setting the app up", "es": "Ajustando la app"},
+    "app_read": {"en": "Reading the app as it is", "es": "Leyendo la app tal como está"},
+    "app_write": {"en": "Writing the screen and its parts", "es": "Escribiendo la pantalla y sus partes"},
+    "app_patch": {"en": "Touching up the app", "es": "Retocando la app"},
+    "app_params": {"en": "Setting up what it keeps", "es": "Ajustando lo que guarda"},
     "app_tools": {"en": "Choosing what the app reaches", "es": "Eligiendo a qué llega la app"},
-    "app_check": {"en": "Checking the app", "es": "Comprobando la app"},
-    "app_look": {"en": "Looking at the app", "es": "Mirando la app"},
-    "app_try": {"en": "Trying the app", "es": "Probando la app"},
-    "app_deliver": {"en": "Delivering the app", "es": "Entregando la app"},
+    "app_check": {"en": "Checking that it works", "es": "Comprobando que funciona"},
+    "app_look": {"en": "Checking it and looking at how it shows", "es": "Comprobándola y mirando cómo se ve"},
+    "app_try": {"en": "Trying it with sample data", "es": "Probándola con datos de ejemplo"},
+    "app_deliver": {"en": "Saving it in your apps", "es": "Guardándola en tus apps"},
 }
 
 

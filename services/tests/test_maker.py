@@ -317,7 +317,7 @@ def test_on_the_server_the_job_is_a_nested_run_in_the_conversation(tmp_path, mon
     # The planner's run and the builder's, each its own, both under the call; a clear request asks nothing.
     planner, builder = sorted({e["run"] for e in nested}, key=lambda r: next(e["seq"] for e in nested if e["run"] == r))
     assert [e["text"] for e in nested if e["type"] == "status" and e["run"] == planner] == ["Escribiendo el plan"]
-    assert [e["text"] for e in nested if e["type"] == "status" and e["run"] == builder] == ["Empezando la app", "Comprobando la app", "Mirando la app", "Entregando la app"]
+    assert [e["text"] for e in nested if e["type"] == "status" and e["run"] == builder] == ["Empezando la app", "Comprobando que funciona", "Comprobándola y mirando cómo se ve", "Guardándola en tus apps"]
     assert run not in (planner, builder) and not any(e["type"] == "ask" for e in events)
     ends = [json.loads(e["text"]) for e in nested if e["type"] == "work_end"]
     assert ends[0]["role"] == "planner" and ends[0]["ok"] and not ends[0]["shown"]
