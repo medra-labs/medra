@@ -57,6 +57,10 @@ class WhatsNewTest {
     assertEquals(notes, kept.due(9))
     // Once.
     assertNull(kept.due(9))
+    // And still there to read again from About, on that version or a newer one with no notes of its own.
+    assertEquals(notes, kept.last(9))
+    assertEquals(notes, kept.last(10))
+    assertNull(kept.last(8))
   }
 
   @Test

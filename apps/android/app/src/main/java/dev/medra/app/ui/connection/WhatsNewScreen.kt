@@ -65,7 +65,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.medra.app.BuildConfig
 import dev.medra.app.R
+import dev.medra.app.ui.render.rich.EmptyState
 import dev.medra.app.data.Connection
 import dev.medra.app.data.UpdateFailure
 import dev.medra.app.data.UpdateState
@@ -105,6 +107,10 @@ fun WhatsNewScreen(installed: WhatsNew?, onBack: () -> Unit, modifier: Modifier 
       val back = stringResource(R.string.back)
       Box(Modifier.padding(top = 8.dp).size(48.dp).pressTone(RoundedCornerShape(24.dp), onClick = onBack).semantics { contentDescription = back }, contentAlignment = Alignment.Center) {
         lucide("arrow-left")?.let { Icon(it, null, Modifier.size(22.dp), tint = colors.onSurface) }
+      }
+      if (notes == null) {
+        // Opened from About on a version that came with no notes, and with no update waiting.
+        EmptyState(stringResource(R.string.whats_new_none), icon = "sparkles", description = stringResource(R.string.whats_new_none_hint, BuildConfig.VERSION_NAME))
       }
       if (notes != null) {
         Text(notes.title, Modifier.padding(start = 8.dp, top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium)

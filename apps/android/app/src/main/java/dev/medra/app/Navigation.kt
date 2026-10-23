@@ -666,6 +666,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                       SettingsPlace.Memory -> backStack.add(Memory())
                       SettingsPlace.Server -> backStack.add(Connect())
                       SettingsPlace.Advanced -> backStack.add(AdvancedSettings())
+                      SettingsPlace.WhatsNew -> backStack.add(WhatsNewPage(dev.medra.app.data.Updater.shared()?.installedNotes()))
                       SettingsPlace.Scenarios -> backStack.add(Scenarios)
                     }
                   },
