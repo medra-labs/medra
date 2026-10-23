@@ -1,10 +1,10 @@
 {
-  "title": "Bienvenida, créditos y privacidad",
+  "title": "Tus respuestas, en el servidor",
   "items": [
-    {"icon": "hand", "text": "Una bienvenida corta la primera vez, con tres cosas que probar; la vuelves a ver en Acerca de."},
-    {"icon": "shield", "text": "Privacidad: qué se queda en el móvil, qué va a tu servidor y qué llega al modelo."},
-    {"icon": "scroll-text", "text": "Créditos con las librerías y licencias que usa Medra."},
-    {"icon": "arrow-left", "text": "Una sola flecha atrás y un solo engranaje de Ajustes. «Cron» pasa a Avanzado en las rutinas."}
+    {"icon": "app-window", "text": "«Abre Agua» abre tus apps de Medra, no solo las del móvil."},
+    {"icon": "copy", "text": "Una copia de una app conserva sus permisos, y solo cuentan como versión los cambios de pantalla."},
+    {"icon": "pen-line", "text": "Una app puede escribir en otra si se lo permites, aparte de leer."},
+    {"icon": "notebook", "text": "Se borran las notas viejas de apps (guardando una copia), y la copia de seguridad de Android ya no incluye a Medra."}
   ],
-  "images": ["welcome.jpg", "credits.jpg"]
+  "images": []
 }
