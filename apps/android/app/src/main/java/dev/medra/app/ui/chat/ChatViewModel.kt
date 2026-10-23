@@ -6,6 +6,9 @@ import androidx.lifecycle.viewModelScope
 import dev.medra.app.R
 import dev.medra.app.data.Agent
 import dev.medra.app.data.AgentsClient
+import dev.medra.app.data.AttachOutcome
+import dev.medra.app.data.AttachmentsClient
+import dev.medra.app.data.ChatFile
 import dev.medra.app.data.AssistantClient
 import dev.medra.app.data.AssistantEvent
 import dev.medra.app.data.CardAnswer
@@ -167,6 +170,8 @@ class ChatViewModel(
   private val removals: Removals = Removals.shared,
   /** Reads and changes the person's notes, to take back a line a tool wrote. */
   private val memory: MemoryClient = MemoryClient(),
+  /** Sends the files the person attaches and takes them out. */
+  private val attachments: AttachmentsClient = AttachmentsClient(),
 ) : ViewModel() {
   /** What came before the first exchange: the screen the assistant made on its own, as if it had been asked for. */
   private val background: List<Turn> =
@@ -203,6 +208,18 @@ class ChatViewModel(
   /** What waits for an agent to read it, shown above the bar: the last turn's unread lines, then this phone's. */
   val queued: StateFlow<List<SteerLine>> = combine(_turns, _outbox) { turns, outbox -> queuedLines(turns, outbox) }
     .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+  /** The files of the conversation, each by the turn it came before ([ChatFile.at]), as they show ([filesShown]). */
+  private val _files = MutableStateFlow<List<ChatFile>>(emptyList())
+  private val _hidden = MutableStateFlow<Set<String>>(emptySet())
+  val files: StateFlow<List<ChatFile>> = combine(_files, _hidden, _turns) { files, hidden, turns -> filesShown(files, hidden, turns.size) }
+    .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+  /** Files on their way to the server, with how much of each went, or refused with the server's words. */
+  private val _uploads = MutableStateFlow<List<Upload>>(emptyList())
+  val uploads: StateFlow<List<Upload>> = _uploads
+  private val sending = mutableListOf<Job>()
+  private var uploadKeys = 0L
 
   /** The person's apps as last read, or null until they are (a shortcut then shows the name it was given). */
   private val _apps = MutableStateFlow<List<MedraApp>?>(null)
@@ -483,6 +500,7 @@ class ChatViewModel(
       showing.clear()
       sessions.clear()
       _turns.value = emptyList()
+      _files.value = emptyList()
     }
     // A choice names its turn as the log counts them; here they are counted from the first one this screen shows.
     val event = when (logged) {
@@ -493,11 +511,12 @@ class ChatViewModel(
       is AssistantEvent.Failed -> logged.copy(message = context.getString(turnFailedWords(logged.cause)))
       else -> logged
     }
-    val before = ChatLog(_turns.value, seq)
+    val before = ChatLog(_turns.value, seq, _files.value)
     val now = before.after(n, event)
     if (now === before) return
     seq = n
     _turns.value = now.turns
+    _files.value = now.files
     appChangeOf(event)?.let(tell)
     val index = now.turns.lastIndex
     if (event is AssistantEvent.Message && n - 1 != runStart) {
@@ -661,7 +680,80 @@ class ChatViewModel(
     library ?: withContext(Dispatchers.IO) { Library.parse(context.assets.open("openui/library.json").bufferedReader().use { it.readText() }) }.also { library = it }
 
   /** What the bar sends: a message, or, while a turn works, a line that waits for it. Decided here, on the turns as they are now. */
-  fun say(text: String): Boolean = if (_turns.value.any { it.working }) queue(text) else send(text)
+  fun say(text: String): Boolean {
+    if (text.isBlank()) return false
+    // A file still on its way goes first: the message waits for it, so the agent has it when it reads the message.
+    val waiting = sending.filter { it.isActive }
+    if (waiting.isNotEmpty()) {
+      viewModelScope.launch {
+        waiting.forEach { it.join() }
+        if (_turns.value.any { it.working }) queue(text) else send(text)
+      }
+      return true
+    }
+    return if (_turns.value.any { it.working }) queue(text) else send(text)
+  }
+
+  /**
+   * The person picked a file to attach. It goes to the server at once: to this conversation, or, before the first message,
+   * to a new one the server names, which the message then joins (in incognito when the conversation is). While it goes
+   * a chip shows how much went; a refusal (too big, a kind the server does not read, too many) stays in its place with
+   * the server's words until the person closes it.
+   */
+  fun attach(name: String, mime: String?, size: Long?, open: () -> java.io.InputStream?) {
+    val key = ++uploadKeys
+    _uploads.update { it + Upload(key, name, fileKind(name, mime), progress = if (size != null && size > 0) 0f else null) }
+    val job = viewModelScope.launch {
+      val body = withContext(Dispatchers.IO) { runCatching { open() }.getOrNull() }
+      val outcome = if (body == null) AttachOutcome.Refused(0, null) else {
+        attachments.attach(id, name, mime, size, body, language(), incognito = _incognito.value) { share ->
+          _uploads.update { list -> list.map { if (it.key == key) it.copy(progress = share) else it } }
+        }
+      }
+      when (outcome) {
+        is AttachOutcome.Kept -> {
+          if (id == null) id = outcome.conversation
+          _files.value = filesWith(_files.value, AssistantEvent.Attachment(outcome.file), _turns.value.size)
+          _uploads.update { list -> list.filterNot { it.key == key } }
+        }
+        is AttachOutcome.Refused -> _uploads.update { list -> list.map { if (it.key == key) it.copy(error = outcome.message ?: context.getString(R.string.attach_failed)) else it } }
+        AttachOutcome.Unreachable -> { val why = failureWords(); _uploads.update { list -> list.map { if (it.key == key) it.copy(error = why) else it } } }
+      }
+    }
+    sending += job
+    job.invokeOnCompletion { sending.remove(job) }
+  }
+
+  /** The person closed a refused file's chip. */
+  fun dismissUpload(key: Long) = _uploads.update { list -> list.filterNot { it.key == key } }
+
+  /**
+   * The person takes a file out of the conversation. It leaves the screen at once with Undo, and the server is told when
+   * Undo's time is over; from then on the agent no longer reads it. One sent with an earlier message stays in its place,
+   * struck through, as the log keeps it.
+   */
+  fun removeFile(file: ChatFile) {
+    val key = id ?: return
+    val plan = removalPlan(RemovalKind.Attachment)
+    removals.remove(
+      RemovalKind.Attachment,
+      context.getString(plan.words, file.name),
+      plan.detail?.let { context.getString(it) },
+      hide = { _hidden.update { it + file.id } },
+      restore = { _hidden.update { it - file.id } },
+      commit = {
+        val ok = attachments.remove(key, file.id)
+        if (ok) {
+          _files.update { list -> filesWith(list, AssistantEvent.AttachmentRemoved(file.id), _turns.value.size) }
+          _hidden.update { it - file.id }
+        }
+        ok
+      },
+    )
+  }
+
+  /** The language the server says its reasons in: the one the person reads the phone in. */
+  private fun language(): String = context.resources.configuration.locales[0]?.language?.takeIf { it.isNotBlank() } ?: java.util.Locale.getDefault().language
 
   /**
    * The person wrote [text] while agents work (docs/DECISIONS.md, "Writing while agents work"), as one queues a message in

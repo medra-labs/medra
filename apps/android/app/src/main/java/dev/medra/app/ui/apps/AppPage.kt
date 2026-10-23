@@ -200,6 +200,8 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
           val sayResume = stringResource(R.string.resume)
           val sayForget = stringResource(R.string.app_forget_answers)
           val sayDelete = stringResource(R.string.app_delete)
+          val sayVersions = stringResource(R.string.app_versions)
+          val sayDuplicate = stringResource(R.string.app_duplicate)
           fun item(action: AppAction): MenuItem? = when (action) {
             AppAction.Refresh -> MenuItem(sayRefresh, "refresh-cw") { viewModel.refreshAndSay() }
             AppAction.AddToHome -> MenuItem(sayAddToHome, "house-plus") { home.add(app) }
@@ -208,6 +210,9 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
             AppAction.AddWidget -> home.addWidget?.let { add -> MenuItem(sayAddWidget, "layout-dashboard") { add(app) } }
             // A shortcut on the phone's own launcher, only when Medra is not the launcher (Medra's home is the one above).
             AppAction.PinToPhone -> home.pinToPhone?.let { pin -> MenuItem(sayPinToPhone, "smartphone") { pin(app) } }
+            // Its versions and a copy open over the bottom of the page, where Medra opens.
+            AppAction.Versions -> MenuItem(sayVersions, "history") { viewModel.loadVersions(); panel = "versions" }
+            AppAction.Duplicate -> MenuItem(sayDuplicate, "copy") { viewModel.loadCopyDefault(); panel = "copy" }
             AppAction.Pause -> MenuItem(sayPause, "pause") { viewModel.setPaused(true) }
             AppAction.Resume -> MenuItem(sayResume, "play") { viewModel.setPaused(false) }
             // What the person allowed this app's parts (a host, a tool) can be taken back in one tap; each asks again.
@@ -302,6 +307,20 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
           )
         }
       }
+      AnimatedVisibility(panel == "versions", enter = disclosureIn(), exit = disclosureOut()) {
+        VersionsPanel(state, onRestore = viewModel::restore, onRetry = viewModel::loadVersions, onClose = { panel = null })
+      }
+      val pageContext = LocalContext.current
+      AnimatedVisibility(panel == "copy", enter = disclosureIn(), exit = disclosureOut()) {
+        DuplicatePanel(state, app.name, onDuplicate = { data ->
+          // The copy's name ("Agua (copia)") is said in the language the person reads the phone in.
+          val language = pageContext.resources.configuration.locales[0]?.language
+          viewModel.duplicate(data, language) { copy ->
+            panel = null
+            AppLaunch.open(pageContext, copy.id)
+          }
+        }, onClose = { panel = null })
+      }
     }
   }
   }
@@ -315,7 +334,17 @@ private fun appSandboxHost(detail: MedraAppDetail, viewModel: AppViewModel): San
   override suspend fun tools(): kotlinx.serialization.json.JsonElement = context["grants"] ?: kotlinx.serialization.json.JsonArray(emptyList())
   override suspend fun call(tool: String, args: kotlinx.serialization.json.JsonObject) = viewModel.callTool(tool, args)
   override suspend fun grant(tool: String, allow: Boolean) = viewModel.grant(tool, allow)
+  // The app's own page lists what it reads, with each app's name (`reads`); otherwise the person's apps are asked.
+  override suspend fun appName(id: String): String? = readName(detail.raw, id) ?: viewModel.appName(id)
 }
+
+/** The name of app [id] among what an app's page says it reads (`reads`: `[{app, name, tool, permission}]`). */
+internal fun readName(raw: kotlinx.serialization.json.JsonObject, id: String): String? =
+  (raw["reads"] as? kotlinx.serialization.json.JsonArray).orEmpty().firstNotNullOfOrNull { r ->
+    val o = r as? kotlinx.serialization.json.JsonObject ?: return@firstNotNullOfOrNull null
+    fun t(k: String) = (o[k] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
+    t("name")?.takeIf { t("app") == id && it.isNotBlank() }
+  }
 
 /** The words of a live app's line, from the app's strings. */
 @Composable

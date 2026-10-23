@@ -41,6 +41,9 @@ interface SandboxHost {
 
   /** The person answered a question about [tool]: allow or deny, remembered with the app. */
   suspend fun grant(tool: String, allow: Boolean)
+
+  /** The name of the person's app [id], for a question about reading its data; null when it is not known. */
+  suspend fun appName(id: String): String? = null
 }
 
 /** The host for a part outside an app: it has the screen's variables and nothing else. */
@@ -65,6 +68,19 @@ object BridgeProtocol {
     val id = (o["id"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull() ?: return null
     val op = (o["op"] as? JsonPrimitive)?.contentOrNull ?: return null
     return BridgeCall(id, op, o["args"] ?: JsonNull)
+  }
+
+  /**
+   * The messages that answer a tool call [id] that was allowed. A call on the app's own data resolves with the app's
+   * context, as it always has. A read of another app ([args] names an app that is not [ownApp]) resolves with that
+   * app's figures, as the builder's guide promises (services/skills/app-maker/references/bridge.md): the bridge resolves
+   * with the context whenever there is one, so the reading app's context goes as a change of its own instead.
+   */
+  fun answered(id: Long, tool: String, args: JsonObject, ownApp: String?, result: String, context: JsonObject?): List<String> {
+    val other = (args["app"] as? JsonPrimitive)?.contentOrNull?.takeIf { tool == "app_data" && it.isNotBlank() && it != ownApp }
+    if (other == null) return listOf(ok(id, value = JsonPrimitive(result), context = context))
+    val figures = runCatching { json.parseToJsonElement(result) }.getOrNull() ?: JsonPrimitive(result)
+    return listOfNotNull(ok(id, value = figures), context?.let(::pushContext))
   }
 
   fun ok(id: Long, value: JsonElement? = null, context: JsonObject? = null): String =

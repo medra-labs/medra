@@ -108,6 +108,10 @@ sealed interface AssistantEvent {
   data class Failed(val message: String?, val cause: String? = null) : AssistantEvent
   /** The agent cannot answer: it is paused (409) or it is no longer the person's (404). */
   data class Unavailable(val paused: Boolean) : AssistantEvent
+  /** The person attached a file to the conversation: its name, kind and size, never its text. */
+  data class Attachment(val file: ChatFile) : AssistantEvent
+  /** A file was taken out of the conversation. */
+  data class AttachmentRemoved(val id: String) : AssistantEvent
 }
 
 data class Turn(val role: String, val content: String)
@@ -321,9 +325,16 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
       return event(line)?.let { Logged(seq, it) }
     }
 
-    /** One line of the stream: a `data:` line holds an event, anything else is a blank separator. */
+    /**
+     * One line of the stream: a `data:` line holds an event, anything else is a blank separator. An event of a kind this
+     * phone does not know, or one it cannot read, is null, so a newer server never breaks the conversation.
+     */
     fun event(line: String): AssistantEvent? {
       if (!line.startsWith("data: ")) return null
+      return runCatching { read(line) }.getOrNull()
+    }
+
+    private fun read(line: String): AssistantEvent? {
       val o = Json.parseToJsonElement(line.removePrefix("data: ")).jsonObject
       val text = o["text"]?.jsonPrimitive?.contentOrNull.orEmpty()
       return when (o["type"]?.jsonPrimitive?.content) {
@@ -406,6 +417,8 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
           AssistantEvent.Answered(it["id"]?.jsonPrimitive?.contentOrNull.orEmpty(), it["allow"]?.jsonPrimitive?.booleanOrNull ?: false, it["answer"] as? JsonObject, it["always"]?.jsonPrimitive?.booleanOrNull ?: false)
         }
         "error" -> AssistantEvent.Failed(text, o["cause"]?.jsonPrimitive?.contentOrNull)
+        "attachment" -> ChatFile.of(Json.parseToJsonElement(text).jsonObject)?.let { AssistantEvent.Attachment(it) }
+        "attachment_removed" -> Json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { AssistantEvent.AttachmentRemoved(it) }
         else -> null
       }
     }
