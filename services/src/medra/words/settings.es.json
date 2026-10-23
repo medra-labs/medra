@@ -188,7 +188,7 @@
   "description": "Cuánto puede tardar su ejecución en total."
  },
  "morning.catch_up_hours": {
-  "title": "Puesta al día",
+  "title": "Recuperar el resumen perdido (horas)",
   "description": "Un resumen perdido mientras el servidor estaba caído se crea igualmente cuando vuelve, si su hora tiene como mucho esta antigüedad."
  },
  "morning.line_chars": {
@@ -1164,7 +1164,7 @@
   "description": "Cuándo no se despierta ningún agente, como HH:MM-HH:MM (puede cruzar la medianoche). Un horario que cae dentro se ejecuta una vez al terminar; un evento dentro no despierta a nadie. Sin definir, no hay ninguna."
  },
  "wake_catch_up_hours": {
-  "title": "Puesta al día",
+  "title": "Recuperar despertares perdidos (horas)",
   "description": "Un hueco perdido mientras el servidor estaba caído (o en horas de silencio) se ejecuta una vez al volver, si no tiene más de esta antigüedad. Uno más viejo se registra como perdido y se omite."
  },
  "wake_event_cooldown_seconds": {
