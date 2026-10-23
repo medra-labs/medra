@@ -1,5 +1,6 @@
 package dev.medra.app.widgets
 
+import dev.medra.app.ui.fields.micShown
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import dev.medra.app.ui.render.Lucide
@@ -143,7 +144,7 @@ class AskWidget : GlanceAppWidget() {
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Text(context.getString(R.string.widget_ask_hint), GlanceModifier.defaultWeight(), style = TextStyle(color = Tones.inkSecondary, fontSize = 16.sp), maxLines = 1)
-          Glyph("mic", 20, Tones.inkSecondary)
+          if (micShown(true, context)) Glyph("mic", 20, Tones.inkSecondary)
         }
       }
     }

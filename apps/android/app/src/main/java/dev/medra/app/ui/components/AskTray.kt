@@ -1,5 +1,7 @@
 package dev.medra.app.ui.components
 
+import androidx.compose.ui.platform.LocalContext
+import dev.medra.app.ui.fields.micShown
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,6 +43,6 @@ fun AskTray(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, glass:
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(stringResource(R.string.ask), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (settings.voice) lucide("mic")?.let { Icon(it, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+    if (micShown(settings.voice, LocalContext.current)) lucide("mic")?.let { Icon(it, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
   }
 }
