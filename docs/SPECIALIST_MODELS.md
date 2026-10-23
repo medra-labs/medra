@@ -26,8 +26,8 @@ Ajustes → Modelos (`roles.py`, `model_for`), with a fallback when one fails. W
 
 - **OmniSVG (Fudan University and StepFun, 2025).** Open-weights models built on Qwen2.5-VL that write SVG from text or
   an image, from simple icons to detailed drawings; checkpoints of 3B, 4B (about 7.6 GB) and 8B on Hugging Face, with the
-  MMSVG-2M dataset (arXiv 2504.06263). The licence of the weights is still to be checked. For Medra: an **Iconos** role
-  that draws an app's own icon when no Lucide icon says it well (Jose, 2026-10-23), off by default, its drawing checked
+  MMSVG-2M dataset (arXiv 2504.06263). Weights under Apache 2.0. For Medra: an **Iconos** role
+  that draws an app's own icon, as a second path beside Lucide (Jose, 2026-10-23: both paths, the person or the maker picks), off by default, its drawing checked
   to be one simple shape in Lucide's line style before it is used.
 
 ## What would change
