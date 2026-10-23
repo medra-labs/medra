@@ -19,7 +19,8 @@ Medra looks and moves like [elastic-ui](https://github.com/JoseEstevez520/elasti
 - Color appears only where it means something. The next section says what.
 - The screen keeps one visual language. Atmosphere, such as rain or night, lives inside the one piece that shows it and never tints the whole screen.
 - A scroll indicator sits at the screen's edge, outside the content, never over a row: the scrolling area spans the whole width and the margin lives inside it.
-- An action in a screen's header is an icon (with its name for TalkBack), not a pill of words: new conversation, add, edit.
+- An action in a screen's header is an icon (with its name for TalkBack), not a pill of words: new conversation, add, edit, save. An editor saves with a check icon in its header, dimmed and not tappable while nothing changed; this holds for every editor in the app.
+- A list of things an agent has (skills, MCP servers) shows a count when folded and, open, only what it has, each with a way to edit it and to take it away, and "Añadir" with a search for the rest. Yes/no switches over everything there is are not used.
 - A list that grows with use (conversations, notes, apps) can be searched, with the search that grows out of its icon.
 - In a table, figures and their header align right, text and its header left, and a header never wraps. A bar in a cell is a coloured line before its figure with nothing behind it; a scale colours the figure itself, only where there is a better and a worse.
 
