@@ -1870,5 +1870,21 @@
  "app_release_notes_items": {
   "title": "Elementos de notas de versión",
   "description": "Como máximo se ofrecen estos elementos de las notas de versión."
+ },
+ "app_maker_render_parallel": {
+  "title": "Navegadores a la vez del creador",
+  "description": "Cuántos navegadores usan a la vez las imágenes del creador: los dos temas y los tamaños del widget se dibujan en paralelo hasta este número. Cada navegador ocupa unos cientos de MB, así que en un servidor pequeño conviene bajarlo."
+ },
+ "app_picture_parallel": {
+  "title": "Imágenes buscadas a la vez",
+  "description": "Cuántas imágenes busca a la vez el creador antes de dibujar la app."
+ },
+ "app_maker_early_status": {
+  "title": "Decir antes qué hace el creador",
+  "description": "Si la línea del planificador y del creador dice qué va a hacer en cuanto el modelo empieza a escribir la llamada (escribir una parte puede tardar minutos), y no solo cuando la llamada se ejecuta."
+ },
+ "sandbox_stylesheet": {
+  "title": "Hoja de estilos de las partes",
+  "description": "La hoja de estilos (tonos, colores y movimiento) que leen las partes libres y las apps generadas. El servidor la sirve en GET /sandbox/medra.css y el creador dibuja con ella, así que cambiar cómo se ven las apps no necesita una APK nueva."
  }
 }
