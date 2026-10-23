@@ -47,6 +47,7 @@ import dev.medra.app.ui.motion.open
 import dev.medra.app.ui.render.Meta
 import dev.medra.app.ui.render.lucide
 import dev.medra.app.ui.render.scaleColor
+import dev.medra.app.ui.render.share
 
 /** The alpha factor of a falling drop at [phase] (0 to 1 over its fall): it fades in, holds and fades out, as in the web demo. */
 internal fun dropAlpha(phase: Float): Float = when {
@@ -97,7 +98,7 @@ fun RichRing(p: Piece.Ring) {
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
   val c = scaleColor(p.score ?: p.value)
-  val target = p.value.toFloat().coerceIn(0f, 1f)
+  val target = share(p.value)
   val sweep = remember { Animatable(if (motion.reduced) target else 0f) }
   LaunchedEffect(target) { sweep.animateTo(target, motion.open()) }
   Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

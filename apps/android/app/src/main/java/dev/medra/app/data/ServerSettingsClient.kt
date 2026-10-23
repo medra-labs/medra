@@ -30,6 +30,8 @@ data class ServerSetting(
   val gt: Double? = null,
   val le: Double? = null,
   val lt: Double? = null,
+  /** Its name in the language the phone asked in, when the server has one (Avanzado's titles). */
+  val title: String = "",
 )
 
 @Serializable
@@ -52,12 +54,12 @@ sealed interface SettingChange {
 class ServerSettingsClient(private val connection: Connection = Connection.shared()) {
   /** Null when the server cannot be reached. */
   suspend fun list(): ServerSettingsListing? =
-    connection.request("GET", "/settings", readTimeoutMillis = 20_000)?.takeIf { it.code == 200 }?.let { runCatching { listing(it.body) }.getOrNull() }
+    connection.request("GET", "/settings?lang=${java.util.Locale.getDefault().toLanguageTag()}", readTimeoutMillis = 20_000)?.takeIf { it.code == 200 }?.let { runCatching { listing(it.body) }.getOrNull() }
 
   /** Keeps [value] for [name] (JsonNull gives it back to the server's own value). */
   suspend fun change(name: String, value: JsonElement): SettingChange {
     val body = JsonObject(mapOf("value" to value)).toString()
-    val reply = connection.request("POST", "/settings/$name", body) ?: return SettingChange.Unreachable
+    val reply = connection.request("POST", "/settings/$name?lang=${java.util.Locale.getDefault().toLanguageTag()}", body) ?: return SettingChange.Unreachable
     if (reply.code != 200) return SettingChange.Refused(runCatching { json.decodeFromString<Detail>(reply.body).detail }.getOrNull().orEmpty())
     return runCatching { SettingChange.Kept(json.decodeFromString<ServerSettingSaved>(reply.body).setting) }.getOrElse { SettingChange.Unreachable }
   }

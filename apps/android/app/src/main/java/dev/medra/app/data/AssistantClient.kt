@@ -104,7 +104,8 @@ sealed interface AssistantEvent {
    */
   data class Title(val title: String, val by: String) : AssistantEvent
   /** [message] is the backend's own, or null when the assistant could not be reached or did not answer. */
-  data class Failed(val message: String?) : AssistantEvent
+  /** The turn failed. [cause] is the server's reason (`interrupted`: a restart cut it); the person reads the phone's own words for it (turnFailedWords). */
+  data class Failed(val message: String?, val cause: String? = null) : AssistantEvent
   /** The agent cannot answer: it is paused (409) or it is no longer the person's (404). */
   data class Unavailable(val paused: Boolean) : AssistantEvent
 }
@@ -225,13 +226,16 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
   suspend fun record(conversation: String, type: String, data: JsonObject): Boolean =
     connection.request("POST", "/conversations/$conversation/events", JsonObject(mapOf("type" to JsonPrimitive(type), "data" to data)).toString())?.code == 200
 
-  /** The titles of the conversations the server keeps, or null when it could not be asked. */
-  suspend fun titles(): List<ServerTitle>? {
+  /** The conversations the server keeps, newest first, or null when it could not be asked. */
+  suspend fun conversations(): List<ServerConversation>? {
     val reply = connection.request("GET", "/conversations") ?: return null
     if (reply.code != 200) return null
     val rows = runCatching { Json.parseToJsonElement(reply.body).jsonObject["conversations"] as? JsonArray }.getOrNull() ?: return null
-    return rows.mapNotNull { row -> (row as? JsonObject)?.let(::serverTitle) }
+    return rows.mapNotNull { row -> (row as? JsonObject)?.let(::serverConversation) }
   }
+
+  /** The titles of the conversations the server keeps, or null when it could not be asked. */
+  suspend fun titles(): List<ServerTitle>? = conversations()?.mapNotNull { c -> c.title?.let { ServerTitle(c.id, it, c.by) } }
 
   /**
    * The person names the conversation: their name wins over any the server gives it, now and later. The title as the
@@ -241,6 +245,18 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
     val reply = connection.request("POST", "/conversations/$conversation/title", JsonObject(mapOf("title" to JsonPrimitive(title))).toString()) ?: return null
     if (reply.code != 200) return null
     return runCatching { Json.parseToJsonElement(reply.body).jsonObject }.getOrNull()?.let(::serverTitle)
+  }
+
+  private fun serverConversation(o: JsonObject): ServerConversation? {
+    val id = o["id"]?.jsonPrimitive?.contentOrNull ?: return null
+    return ServerConversation(
+      id,
+      o["title"]?.jsonPrimitive?.contentOrNull,
+      o["by"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+      o["updated"]?.jsonPrimitive?.longOrNull ?: 0L,
+      o["agent"]?.jsonPrimitive?.contentOrNull,
+      o["app"]?.jsonPrimitive?.contentOrNull,
+    )
   }
 
   private fun serverTitle(o: JsonObject): ServerTitle? {
@@ -269,11 +285,10 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
   suspend fun answer(id: String, answer: CardAnswer): Boolean =
     connection.request("POST", "/approve", JsonObject(mapOf("id" to JsonPrimitive(id), "answer" to AskCards.json(answer))).toString())?.code == 200
 
-  /** The person's answer to an [AssistantEvent.Ask]; [always] keeps the yes for what the call reaches. */
-  suspend fun answer(id: String, allow: Boolean, always: Boolean = false) {
+  /** The person's answer to an [AssistantEvent.Ask]; [always] keeps the yes for what the call reaches. True when the server took it. */
+  suspend fun answer(id: String, allow: Boolean, always: Boolean = false): Boolean =
     // When it does not arrive, the turn waiting for the answer times out and counts it as a no.
-    connection.request("POST", "/approve", approveBody(id, allow, always))
-  }
+    connection.request("POST", "/approve", approveBody(id, allow, always))?.code == 200
 
   companion object {
     fun approveBody(id: String, allow: Boolean, always: Boolean): String =
@@ -370,7 +385,7 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
         "answered" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let {
           AssistantEvent.Answered(it["id"]?.jsonPrimitive?.contentOrNull.orEmpty(), it["allow"]?.jsonPrimitive?.booleanOrNull ?: false, it["answer"] as? JsonObject, it["always"]?.jsonPrimitive?.booleanOrNull ?: false)
         }
-        "error" -> AssistantEvent.Failed(text)
+        "error" -> AssistantEvent.Failed(text, o["cause"]?.jsonPrimitive?.contentOrNull)
         else -> null
       }
     }

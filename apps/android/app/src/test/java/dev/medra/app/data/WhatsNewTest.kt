@@ -8,7 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.medra.app.R
 import dev.medra.app.ui.connection.LineAction
 import dev.medra.app.ui.connection.WhatsNewScreen
-import dev.medra.app.ui.connection.topLine
+import dev.medra.app.ui.connection.updateNotice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -40,11 +40,11 @@ class WhatsNewTest {
 
   @Test
   fun theLineOffersTheNotesWhenThereAreSomeAndTheUpdateWhenNot() {
-    val with = topLine(Reach.Reachable, UpdateState.Available(Release(9, "v9", 1, sha, whatsNew = notes)))
+    val with = updateNotice(Reach.Reachable, UpdateState.Available(Release(9, "v9", 1, sha, whatsNew = notes)))
     assertEquals(LineAction.WhatsNew, with?.action)
     assertEquals(R.string.update_whats_new, with?.actionLabel)
     assertEquals(R.string.update_ready, with?.text)
-    assertEquals(LineAction.Update, topLine(Reach.Reachable, UpdateState.Available(Release(9, "v9", 1, sha)))?.action)
+    assertEquals(LineAction.Update, updateNotice(Reach.Reachable, UpdateState.Available(Release(9, "v9", 1, sha)))?.action)
   }
 
   @Test

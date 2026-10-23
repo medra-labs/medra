@@ -132,7 +132,7 @@ fun AdvancedContent(
     items(shown, key = { it.name }) { setting ->
       // A group is the heading of the settings it holds, listed one by one after it.
       if (setting.kind == "group") {
-        Text(settingWords(setting.name), Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+        Text(setting.shown(), Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
         return@items
       }
       SettingRow(
@@ -174,7 +174,7 @@ private fun SettingRow(
       horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        FadingText(settingWords(setting.name), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+        FadingText(setting.shown(), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
         if (control !is SettingControl.Switch) {
           FadingText(value ?: stringResource(R.string.advanced_no_value), Modifier.testTag("value:${setting.name}"), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
         }
@@ -182,7 +182,7 @@ private fun SettingRow(
       }
       when (control) {
         SettingControl.Switch -> {
-          val name = settingWords(setting.name)
+          val name = setting.shown()
           MedraSwitch(isOn(setting.value), { onPick(JsonPrimitive(it)) }, Modifier.testTag("switch:${setting.name}").semantics { contentDescription = name })
         }
         is SettingControl.ReadOnly -> lucide("lock")?.let { Icon(it, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }
@@ -240,7 +240,7 @@ private fun ValueEditor(setting: ServerSetting, kind: FieldKind, onChange: suspe
   val focus = remember { FocusRequester() }
   LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
   val parsed = parsedInput(kind, text, setting.optional)
-  val name = settingWords(setting.name)
+  val name = setting.shown()
   // While the keyboard comes up, the tray and its buttons are scrolled into view above it.
   val seen = remember { BringIntoViewRequester() }
   val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)

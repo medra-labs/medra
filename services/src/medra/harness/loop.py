@@ -11,9 +11,10 @@ from typing import Literal
 
 import jsonschema
 
-from medra.harness.approvals import ALWAYS, Approval, Approvals, unanswered
+from medra.harness.approvals import ALWAYS, RESTART, Approval, Approvals, unanswered
 from medra.harness.cards import card_of
 from medra.harness.manifest import AgentManifest, Permission
+from medra.harness.resume import calls_of
 from medra.harness.skills import listing, skills_of
 from medra.harness.steering import steer_reader
 from medra.profile import profile_prompt
@@ -206,10 +207,15 @@ async def run_turn(
     tools: dict[str, ToolEntry] | None = None,
     approvals: Approvals | None = None,
     role: str | None = None,
+    resume: dict | None = None,
+    checkpoint: Callable[..., None] | None = None,
     early_status: bool = False,
 ) -> AsyncIterator[Event]:
-    # [early_status]: the line says which tool comes as soon as the model starts writing its call (the app maker's roles,
-    # whose calls can take minutes to write), and not only once it runs. A call that asks the person first is said then.
+    """One turn of [agent]: the model's steps and the tools it calls, as events. [checkpoint] is told where the turn waits
+    each time it asks a permission, and [resume] (such a checkpoint, harness/resume.py) goes on from there after a restart:
+    the question already in the log waits again under its id, and the round's calls run on. With [early_status] the line
+    says which tool comes as soon as the model starts writing its call (the app maker's roles, whose calls can take minutes
+    to write), and not only once it runs; a call that asks the person first is said then."""
     # A route tries the role's models in order (providers/fallback.py); a plain provider is a route of one model that only retries.
     route = provider if isinstance(provider, Route) else single(settings, agent.model, provider)
     # The connectors the person gave this agent join its tools here, so every call below is decided as for any tool.
@@ -220,10 +226,17 @@ async def run_turn(
     messages += trim_screens(history[-settings.history_turns * 2 :], settings)
     messages.append({"role": "user", "content": message})
     repairs = tool_rounds = 0
+    pending: list[ToolCall] | None = None  # a round to go on with after a restart, before the model is asked again
+    waits_again: str | None = None  # the question of its first call, already in the log
+    if resume is not None:
+        messages = list(resume["messages"])
+        tool_rounds = int(resume.get("tool_rounds") or 0)
+        pending = calls_of(resume)
+        waits_again = resume.get("question")
     invalid_rounds = strikes = 0  # tool rounds in a row in which no call could run: the model is failing, not the tools
     thinks = False  # the model has given reasoning in this turn: from then on every call it made carries its reasoning back, even an empty one
     language = conversation_language(settings, locale)
-    offers: list[dict] = []  # cards a tool wants the person to see: they come at the end of the answer, just before `done`
+    offers: list[dict] = list(resume.get("offers") or []) if resume else []  # cards a tool wants the person to see: they come at the end of the answer, just before `done`
     steered = steer_reader(settings)  # what the person says to the run while this loop works (harness/steering.py)
     while True:
         fresh = steered()
@@ -233,69 +246,77 @@ async def run_turn(
         text = ""
         calls: list[ToolCall] = []
         thought = ""
-        # One step of the model through the role's route: tried again after a failure that may pass, or moved to the next
-        # model of the role (providers/fallback.py, the one place that decides).
-        async for item in route.stream(messages, tools=offered if tool_rounds < settings.max_tool_rounds else None):
-            if isinstance(item, Restart):
-                # What the broken stream had written is dropped: the step is made again from the start.
-                text, calls, thought = "", [], ""
-                yield Event("retry", json.dumps({"cause": "provider", "error": item.cause}, ensure_ascii=False))
-            elif isinstance(item, Retrying):
-                # The person waits for this one, so it is said, in a quiet line.
-                yield Event("status", in_language(settings.prompts.retry_status, language))
-            elif isinstance(item, Switched):
-                if settings.model_fallback_notice:
-                    yield Event("card", json.dumps(item.card(), ensure_ascii=False))
-            elif isinstance(item, ToolCall):
-                calls.append(item)
-            elif isinstance(item, Reasoning):
-                thought += item.text
-            elif isinstance(item, Preparing):
-                coming = available.get(item.name)
-                if early_status and coming is not None and not (approvals and decide_entry(agent, coming, "{}") is Permission.ASK):
-                    yield Event("status", coming.title_in(language))
-            else:
-                text += item
-                yield Event("delta", item)
+        resuming = pending is not None
+        if pending is not None:
+            # After a restart: the round the run was in when it stopped, as the checkpoint kept it.
+            calls, pending = pending, None
+        else:
+            # One step of the model through the role's route: tried again after a failure that may pass, or moved to the next
+            # model of the role (providers/fallback.py, the one place that decides).
+            async for item in route.stream(messages, tools=offered if tool_rounds < settings.max_tool_rounds else None):
+                if isinstance(item, Restart):
+                    # What the broken stream had written is dropped: the step is made again from the start.
+                    text, calls, thought = "", [], ""
+                    yield Event("retry", json.dumps({"cause": "provider", "error": item.cause}, ensure_ascii=False))
+                elif isinstance(item, Retrying):
+                    # The person waits for this one, so it is said, in a quiet line.
+                    yield Event("status", in_language(settings.prompts.retry_status, language))
+                elif isinstance(item, Switched):
+                    if settings.model_fallback_notice:
+                        yield Event("card", json.dumps(item.card(), ensure_ascii=False))
+                elif isinstance(item, ToolCall):
+                    calls.append(item)
+                elif isinstance(item, Reasoning):
+                    thought += item.text
+                elif isinstance(item, Preparing):
+                    coming = available.get(item.name)
+                    if early_status and coming is not None and not (approvals and decide_entry(agent, coming, "{}") is Permission.ASK):
+                        yield Event("status", coming.title_in(language))
+                else:
+                    text += item
+                    yield Event("delta", item)
         if calls:
-            if text:
-                # Whatever was written before the call is dropped: the answer comes after the tool has run. A round that
-                # wrote nothing has nothing to drop, so it sends no retry.
-                yield Event("retry", json.dumps({"cause": "tool"}))
-            tool_rounds += 1
-            # A call whose arguments could not be read goes back as an empty object: the history stays valid JSON for the provider.
-            asked: Message = {"role": "assistant", "content": text or None, "tool_calls": [{"id": c.id, "type": "function", "function": {"name": c.name, "arguments": "{}" if c.broken else c.arguments}} for c in calls]}
-            if thought and not thinks:
-                thinks = True
-                for earlier in messages:
-                    if earlier["role"] == "assistant" and earlier.get("tool_calls") and "reasoning_content" not in earlier:
-                        earlier["reasoning_content"] = ""
-            if thinks:
-                # A thinking model wants its reasoning back with every call, and refuses a call without it (DeepSeek: 400).
-                asked["reasoning_content"] = thought
-            messages.append(asked)
-            if all(not runnable(c, available) for c in calls):
-                invalid_rounds += 1
-                if invalid_rounds >= settings.model_invalid_calls_limit:
-                    # The same decision as for a failed call: a retry here means letting the same model go on trying.
+            # A round gone on with after a restart is in the messages already, counted and checked.
+            if not resuming:
+                if text:
+                    # Whatever was written before the call is dropped: the answer comes after the tool has run. A round that
+                    # wrote nothing has nothing to drop, so it sends no retry.
+                    yield Event("retry", json.dumps({"cause": "tool"}))
+                tool_rounds += 1
+                # A call whose arguments could not be read goes back as an empty object: the history stays valid JSON for the provider.
+                asked: Message = {"role": "assistant", "content": text or None, "tool_calls": [{"id": c.id, "type": "function", "function": {"name": c.name, "arguments": "{}" if c.broken else c.arguments}} for c in calls]}
+                if thought and not thinks:
+                    thinks = True
+                    for earlier in messages:
+                        if earlier["role"] == "assistant" and earlier.get("tool_calls") and "reasoning_content" not in earlier:
+                            earlier["reasoning_content"] = ""
+                if thinks:
+                    # A thinking model wants its reasoning back with every call, and refuses a call without it (DeepSeek: 400).
+                    asked["reasoning_content"] = thought
+                messages.append(asked)
+                if all(not runnable(c, available) for c in calls):
+                    invalid_rounds += 1
+                    if invalid_rounds >= settings.model_invalid_calls_limit:
+                        # The same decision as for a failed call: a retry here means letting the same model go on trying.
+                        invalid_rounds = 0
+                        step = next_step(Failure.INVALID_CALLS, strikes, settings, route.current + 1 < len(route.links))
+                        strikes += 1
+                        if step == "fallback":
+                            strikes = 0
+                            switched = route.fall_back(Failure.INVALID_CALLS)
+                            if switched and settings.model_fallback_notice:
+                                yield Event("card", json.dumps(switched.card(), ensure_ascii=False))
+                else:
                     invalid_rounds = 0
-                    step = next_step(Failure.INVALID_CALLS, strikes, settings, route.current + 1 < len(route.links))
-                    strikes += 1
-                    if step == "fallback":
-                        strikes = 0
-                        switched = route.fall_back(Failure.INVALID_CALLS)
-                        if switched and settings.model_fallback_notice:
-                            yield Event("card", json.dumps(switched.card(), ensure_ascii=False))
-            else:
-                invalid_rounds = 0
             pictures: list[dict] = []  # pictures a tool wants the model to look at (a render): they follow the tool results
-            for call in calls:
+            for at, call in enumerate(calls):
                 if call.broken:
                     # The tool does not run with arguments nobody could read: the model is told why and calls again.
                     messages.append({"role": "tool", "tool_call_id": call.id, "content": settings.prompts.tool_broken_arguments.format(name=call.name, error=call.broken)})
                     continue
                 entry = available.get(call.name)
-                label = entry.title_in(language) if entry else call.name
+                # A tool Medra does not know (a model that calls one of its own) is never named to the person by its code name.
+                label = entry.title_in(language) if entry else in_lang(settings.prompts.tool_working, language) or call.name
                 allowed = False
                 if entry and approvals and decide_entry(agent, entry, call.arguments) is Permission.ASK:
                     try:
@@ -304,10 +325,20 @@ async def run_turn(
                         messages.append({"role": "tool", "tool_call_id": call.id, "content": str(error)})
                         continue
                     always = offer_always(entry, agent, call.arguments, language)
-                    request = Approval(approvals.new_id(), call.name, title, detail)
                     label = title  # the status line says it in the question's words, so the phone shimmers the question's line
-                    yield Event("ask", json.dumps({"id": request.id, "title": request.title, "detail": request.detail, **({"always": always} if always else {})}, ensure_ascii=False))
+                    if waits_again and at == 0:
+                        # Gone on with after a restart: the question is in the log already and waits again under its id.
+                        request = Approval(waits_again, call.name, title, detail)
+                        waits_again = None
+                    else:
+                        request = Approval(approvals.new_id(), call.name, title, detail)
+                        yield Event("ask", json.dumps({"id": request.id, "title": request.title, "detail": request.detail, **({"always": always} if always else {})}, ensure_ascii=False))
+                    if checkpoint:
+                        # Where the turn waits, kept on disk: a restart goes on from here (harness/resume.py).
+                        checkpoint(question=request.id, always=always, messages=messages, calls=calls[at:], tool_rounds=tool_rounds, offers=offers)
                     answer = await approvals.wait_answer(request.id, settings.approval_seconds)
+                    if checkpoint:
+                        checkpoint(question=None)
                     allowed = answer is True or answer == ALWAYS
                     kept = bool(always) and answer == ALWAYS
                     if kept:
@@ -335,6 +366,10 @@ async def run_turn(
                         yield Event(card["type"], json.dumps(card, ensure_ascii=False))
                     elif card.get("id") not in {o.get("id") for o in offers}:  # the same offer twice in a turn is shown once
                         offers.append(card)
+            if waits_again:
+                # The call that waited before the restart no longer asks (its permission changed): its question is closed.
+                yield Event("answered", json.dumps({"id": waits_again, "allow": False, "expired": RESTART}))
+                waits_again = None
             left = settings.max_tool_rounds - tool_rounds
             if settings.steps_left_warning and left == settings.steps_left_warning:
                 # Told once, with the results of the round: past its steps a turn has to answer without tools, and what it

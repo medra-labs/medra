@@ -3,6 +3,8 @@ package dev.medra.app.data
 import android.content.Context
 import java.io.File
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.SetSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /**
@@ -97,7 +99,21 @@ class ConversationStore(private val dir: File) {
       .mapNotNull { runCatching { json.decodeFromString(Conversation.serializer(), it.readText()) }.getOrNull() }
       .sortedByDescending { it.updated }
 
-  fun delete(id: String) { File(dir, "$id.json").delete() }
+  /**
+   * Takes the conversation off this phone. The server keeps its log, so it is remembered as deleted here and the list does
+   * not bring it back from the server.
+   */
+  @Synchronized
+  fun delete(id: String) {
+    File(dir, "$id.json").delete()
+    val gone = deleted() + id
+    dir.mkdirs()
+    File(dir, DELETED).writeText(json.encodeToString(idSet, gone))
+  }
+
+  /** The conversations deleted on this phone. */
+  fun deleted(): Set<String> =
+    File(dir, DELETED).takeIf { it.exists() }?.let { runCatching { json.decodeFromString(idSet, it.readText()) }.getOrNull() }.orEmpty()
 
   /**
    * Takes the server's titles into the kept conversations, each read again just before it is written, so a turn kept in
@@ -109,4 +125,48 @@ class ConversationStore(private val dir: File) {
     changed.forEach { c -> load(c.id)?.let { save(it.copy(title = c.title, titleBy = c.titleBy)) } }
     return changed.isNotEmpty()
   }
+
+  /**
+   * The list every screen shows (the conversations screen, the home's Recent block): what this phone keeps, with the
+   * server's titles, and every conversation only the server has (started on another phone, by a routine, or before a
+   * reinstall). Without the server, what is kept here.
+   */
+  fun listed(server: List<ServerConversation>?): List<Conversation> {
+    if (server != null) retitle(server.map { it.title() })
+    return mergedConversations(all(), server, deleted())
+  }
+
+  private companion object {
+    const val DELETED = "deleted.list"
+    val idSet = SetSerializer(String.serializer())
+  }
+}
+
+/** A conversation as the server lists it (GET /conversations): [agent] and [app] are null when the server does not know them. */
+data class ServerConversation(val id: String, val title: String?, val by: String, val updated: Long, val agent: String? = null, val app: String? = null) {
+  fun title() = ServerTitle(id, title.orEmpty(), by)
+}
+
+/**
+ * The conversations kept on this phone together with those only the server has, newest first. A kept one stays as it is
+ * kept; one only the server has comes with no turns, and its screen draws it from the server's log when it opens. One
+ * deleted on this phone ([deleted]) is left out.
+ */
+fun mergedConversations(local: List<Conversation>, server: List<ServerConversation>?, deleted: Set<String> = emptySet()): List<Conversation> {
+  val kept = local.associateBy { it.id }
+  val only = server.orEmpty().filter { it.id !in kept && it.id !in deleted }.map { row ->
+    Conversation(
+      id = row.id,
+      title = row.title.orEmpty(),
+      updated = row.updated,
+      agent = "",
+      icon = "",
+      turns = emptyList(),
+      agentId = row.agent ?: "general",
+      titleBy = if (row.title.isNullOrBlank()) "" else row.by.ifBlank { "fallback" },
+      app = row.app.orEmpty(),
+    )
+  }
+  val updated = server.orEmpty().associate { it.id to it.updated }
+  return (local.map { c -> updated[c.id]?.let { c.copy(updated = maxOf(c.updated, it)) } ?: c } + only).sortedByDescending { it.updated }
 }

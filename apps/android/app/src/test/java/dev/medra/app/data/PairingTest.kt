@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpServer
 import dev.medra.app.R
 import dev.medra.app.ui.connection.LineAction
 import dev.medra.app.ui.connection.topLine
+import dev.medra.app.ui.connection.updateNotice
 import dev.medra.app.widgets.WidgetLaunch
 import dev.medra.app.widgets.parseLaunch
 import java.net.InetSocketAddress
@@ -53,20 +54,31 @@ class PairingTest {
 
   @Test
   fun the_line_says_the_reason_and_offers_its_one_action() {
-    assertEquals(LineAction.NetworkSettings, topLine(Reach.Unreachable(Reason.NoNetwork), UpdateState.Idle)?.action)
-    assertEquals(LineAction.OpenTailscale, topLine(Reach.Unreachable(Reason.NoVpn), UpdateState.Idle)?.action)
-    assertEquals(LineAction.Retry, topLine(Reach.Unreachable(Reason.NoAnswer), UpdateState.Idle)?.action)
-    assertEquals(LineAction.ConnectAgain, topLine(Reach.Unreachable(Reason.Refused), UpdateState.Idle)?.action)
-    assertEquals(R.string.reach_checking, topLine(Reach.Unreachable(Reason.NoAnswer), UpdateState.Idle, retrying = true)?.text)
+    assertEquals(LineAction.NetworkSettings, topLine(Reach.Unreachable(Reason.NoNetwork))?.action)
+    assertEquals(LineAction.OpenTailscale, topLine(Reach.Unreachable(Reason.NoVpn))?.action)
+    assertEquals(LineAction.Retry, topLine(Reach.Unreachable(Reason.NoAnswer))?.action)
+    assertEquals(LineAction.ConnectAgain, topLine(Reach.Unreachable(Reason.Refused))?.action)
+    assertEquals(R.string.reach_checking, topLine(Reach.Unreachable(Reason.NoAnswer), retrying = true)?.text)
     // Nothing while the first probe runs, before pairing, or when all is well.
-    assertNull(topLine(Reach.Checking, UpdateState.Idle))
-    assertNull(topLine(Reach.NotPaired, UpdateState.Idle))
-    assertNull(topLine(Reach.Reachable, UpdateState.Idle))
-    // An update shows only while the server can be reached; the connection comes first.
+    assertNull(topLine(Reach.Checking))
+    assertNull(topLine(Reach.NotPaired))
+    assertNull(topLine(Reach.Reachable))
+  }
+
+  @Test
+  fun a_new_version_is_a_notice_that_never_takes_the_line_and_can_be_put_away() {
     val release = Release(2, "", 1, "a".repeat(64))
-    assertEquals(LineAction.Update, topLine(Reach.Reachable, UpdateState.Available(release))?.action)
-    assertEquals(LineAction.Retry, topLine(Reach.Unreachable(Reason.NoAnswer), UpdateState.Available(release))?.action)
-    assertEquals(true, topLine(Reach.Reachable, UpdateState.Downloading(release, 0))?.working)
-    assertEquals(LineAction.Allow, topLine(Reach.Reachable, UpdateState.NeedsPermission(release, java.io.File("x")))?.action)
+    // Never in the line that moves every screen down.
+    assertNull(topLine(Reach.Reachable))
+    // A notice only while the server can be reached.
+    assertEquals(LineAction.Update, updateNotice(Reach.Reachable, UpdateState.Available(release))?.action)
+    assertNull(updateNotice(Reach.Unreachable(Reason.NoAnswer), UpdateState.Available(release)))
+    assertNull(updateNotice(Reach.Reachable, UpdateState.Idle))
+    // Put away, it stays away for that version, and comes back for a newer one.
+    assertNull(updateNotice(Reach.Reachable, UpdateState.Available(release), dismissed = 2))
+    assertEquals(LineAction.Update, updateNotice(Reach.Reachable, UpdateState.Available(release.copy(versionCode = 3)), dismissed = 2)?.action)
+    // An update the person started shows until it ends, put away or not.
+    assertEquals(true, updateNotice(Reach.Reachable, UpdateState.Downloading(release, 0), dismissed = 2)?.working)
+    assertEquals(LineAction.Allow, updateNotice(Reach.Reachable, UpdateState.NeedsPermission(release, java.io.File("x")), dismissed = 2)?.action)
   }
 }

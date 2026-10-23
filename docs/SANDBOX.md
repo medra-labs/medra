@@ -38,6 +38,17 @@ uses the copy built into the APK until it has one. The builder's renders draw wi
 - **Sound.** A part may make its own with WebAudio. `context.sound` is true only with the ringer on; `medra.bell()`
   checks the ringer itself.
 
+## Back and drafts
+
+- **Back closes the part's own things first.** Inside an app, the system's back asks the part before it leaves the app:
+  the part's own answer (`medra.onBack(cb)`, where `cb` returns true when it closed something), then an open
+  `<dialog>`, then a shown element marked `data-back`, then a shown button whose words are a way back in the person's
+  language (`context.backWords`, from the app's resources). Only when nothing is open does back leave the app.
+- **What is typed is kept until it is saved.** The bridge keeps the text of a part's fields (not a password, a file or a
+  tick), by the field's name, id, label or placeholder, and the phone keeps it with the app (`SandboxDrafts`). When the
+  part opens again, an empty field with the same name gets its text back. `medra.add` lets the draft go. The web demo
+  keeps none.
+
 ## The walls
 
 - **Network.** A part reaches only the https hosts it declares in its tools as `network:<host>`, and only after the

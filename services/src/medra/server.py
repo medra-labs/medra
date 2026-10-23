@@ -30,7 +30,8 @@ from medra.harness.delegation import TOOL as DELEGATE, delegation_tools, with_te
 from medra.harness.steering import clean_line
 from medra.harness.manifest import NETWORK, AgentState, Permission, decide, decide_call, effect_of, network_tool
 from medra.harness.loop import Check, run_turn
-from medra.harness.runs import RunError, Runs
+from medra.harness.resume import snapshot, usable
+from medra.harness.runs import CURRENT, RunError, Runs
 from medra.harness.titles import Source, Titles
 from medra.memory.api import add_memory_routes
 from medra.memory.book import MemoryBook
@@ -272,6 +273,60 @@ def create_app(
 
     routines = RoutineBook(settings)
 
+    def keeper(turn: dict[str, Any]) -> Callable[..., None]:
+        """What a turn tells each time it waits for a permission: kept next to its log, so a restart goes on from there
+        (harness/resume.py). [turn] says whose turn it is, to make it again."""
+
+        def keep(question: str | None = None, **state: Any) -> None:
+            scope = CURRENT.get()
+            if scope is None:
+                return
+            try:
+                if question is None:
+                    runs.clear_checkpoint(scope.conversation)
+                else:
+                    runs.checkpoint(scope.conversation, snapshot(run=scope.run, question=question, turn=turn, **state))
+            except Exception:  # keeping a checkpoint must never break the turn
+                log.exception("keeping where the run waits failed")
+
+        return keep
+
+    async def go_on(conversation: str, saved: dict[str, Any]) -> None:
+        """Goes on with a run a restart cut while it waited for the person: the same run, the same question waiting again."""
+        if not usable(saved):
+            raise RunError("the checkpoint cannot be read")
+        turn = saved["turn"]
+        agent = book.get(turn.get("agent") or "")
+        if agent is None:
+            raise RunError("that agent is not the person's", 404)
+        agent = with_team(agent, book, settings)
+        routine = turn.get("kind") == "routine"
+        if not routine and turn.get("app"):
+            agent = with_app(agent, apps, turn["app"])
+        provider = roles.route(provider_of, "routines" if routine else f"agent:{agent.id}", agent)
+        patient = settings.model_copy(update={"approval_seconds": settings.run_approval_seconds})
+        keep = keeper(turn)
+
+        async def events():
+            async for event in run_turn(agent, patient, provider, [], "", check, turn.get("locale"), tools, approvals, role="routines" if routine else None, resume=saved, checkpoint=keep):
+                if event.type == "done":
+                    book.remember(agent.id, event.text)
+                yield event.type, event.text
+
+        def ended() -> None:
+            book.finished(agent.id)
+            if routine:
+                waker.resumed_end(conversation, saved["run"])
+            else:
+                signals.emit("conversation_ended", agent=agent.id, conversation=conversation)
+
+        book.started(agent.id)
+        try:
+            await runs.resume(conversation, saved["run"], events, on_end=ended)
+        except RunError:
+            book.finished(agent.id)
+            raise
+
     def active(agent_id: str) -> bool:
         agent = book.get(agent_id)
         return agent is not None and agent.state is not AgentState.PAUSED
@@ -288,11 +343,13 @@ def create_app(
         provider = roles.route(provider_of, "routines", agent)
         patient = settings.model_copy(update={"approval_seconds": settings.run_approval_seconds})
 
+        # Nobody sends a locale with a wake: the phone's language, as the last phone told the server, words its questions.
+        locale = settings.language or morning_book.choice().get("language")
+        keep = keeper({"kind": "routine", "agent": agent.id, "locale": locale})
+
         async def turn(history: list[Message], _: str):
             # The model is told why it woke; the log keeps the routine's own words, which the person sees as the message.
-            # Nobody sends a locale with a wake: the phone's language, as the last phone told the server, words its questions.
-            locale = settings.language or morning_book.choice().get("language")
-            async for event in run_turn(agent, patient, provider, history, message, check, locale, tools, approvals, role="routines"):
+            async for event in run_turn(agent, patient, provider, history, message, check, locale, tools, approvals, role="routines", checkpoint=keep):
                 if event.type == "done":
                     book.remember(agent.id, event.text)
                 yield event.type, event.text
@@ -303,7 +360,7 @@ def create_app(
 
         book.started(agent.id)
         try:
-            run, _ = await runs.start(routine.conversation, routine.prompt, turn, on_end=end)
+            run, _ = await runs.start(routine.conversation, routine.prompt, turn, on_end=end, agent=agent.id)
         except RunError:
             book.finished(agent.id)
             raise
@@ -438,7 +495,14 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         tasks = []
-        # A run a restart cut, or a question it waited on, is closed and says why, so nothing waits forever unseen.
+        # A run that waited for the person's yes when the server stopped goes on waiting (harness/resume.py); any other run
+        # a restart cut, or a question it waited on, is closed and says why, so nothing waits forever unseen.
+        for conversation, saved in runs.waiting():
+            try:
+                await go_on(conversation, saved)
+                log.info("went on with the run of %s, which waits for the person", conversation)
+            except Exception:
+                log.exception("going on with the run of %s failed; it is closed instead", conversation)
         try:
             closed = await runs.recover(settings.prompts.run_interrupted)
             if closed:
@@ -462,6 +526,9 @@ def create_app(
         try:
             yield
         finally:
+            # The server is stopping (a deploy): a run cut now was not stopped by the person, so its log is left open for the
+            # next start to go on with it or close it and say why.
+            runs.closing = True
             for task in tasks:
                 task.cancel()
             await connectors.stop()
@@ -589,46 +656,47 @@ def create_app(
             raise HTTPException(400, "no such model") from None
 
     @app.get("/settings", dependencies=[Depends(authorize)])
-    async def get_settings() -> dict[str, object]:
+    async def get_settings(lang: str | None = None) -> dict[str, object]:
         """Every server setting with its description, kind and value, and whether the phone may change it (`editable`) or
         why not (`reason`). A secret is listed without its value, and secrets inside a value are masked."""
-        return {"settings": overrides.rows()}
+        return {"settings": overrides.rows(lang)}
 
     @app.post("/settings/{name}", dependencies=[Depends(authorize)])
-    async def change_setting(name: str, request: SettingChange) -> dict[str, object]:
+    async def change_setting(name: str, request: SettingChange, lang: str | None = None) -> dict[str, object]:
         """The person's value for one setting the phone may change, or null to give it back to the server's own. Applied at
         once and kept over medra.toml; answers with the setting as read back from the file and the live settings."""
         try:
-            return {"setting": overrides.set(name, request.value)}
+            return {"setting": overrides.set(name, request.value, lang)}
         except OverrideError as error:
             raise HTTPException(error.status, str(error)) from None
 
     profile = Profile(settings)
 
-    def told() -> str:
-        """What the agents read of the profile now: the core agent's part of the prompt, from the one function."""
-        return profile_prompt(settings, f"agent:{settings.core_agent}")
+    def told(lang: str | None = None) -> str:
+        """What the agents read of the profile now: the core agent's part of the prompt, from the one function, in the
+        language of the phone that asks."""
+        return profile_prompt(settings, f"agent:{settings.core_agent}", lang)
 
     def profile_failed(error: ProfileError) -> HTTPException:
         return HTTPException(error.status, str(error))
 
     @app.get("/profile", dependencies=[Depends(authorize)])
-    async def get_profile() -> dict[str, object]:
+    async def get_profile(lang: str | None = None) -> dict[str, object]:
         """The person's profile: each preference with its value, where it came from (`person`, `learned`, `default`), how
         sure and when it changed; what is proposed to them; and `prompt`, what the agents read of it."""
-        return {"preferences": profile.rows(), "proposals": profile.proposals(), "prompt": told()}
+        return {"preferences": profile.rows(), "proposals": profile.proposals(), "prompt": told(lang)}
 
     @app.post("/profile/preferences/{pref_id}", dependencies=[Depends(authorize)])
-    async def set_preference(pref_id: str, request: PreferenceChange) -> dict[str, object]:
+    async def set_preference(pref_id: str, request: PreferenceChange, lang: str | None = None) -> dict[str, object]:
         """The person's value for one preference, or null to forget it. Answers with it as the server read it back."""
         try:
             row = profile.set(pref_id, request.value)
         except ProfileError as error:
             raise profile_failed(error) from None
-        return {"preference": row, "prompt": told()}
+        return {"preference": row, "prompt": told(lang)}
 
     @app.post("/profile/proposals/{proposal_id}/{answer}", dependencies=[Depends(authorize)])
-    async def decide_proposal(proposal_id: str, answer: str) -> dict[str, object]:
+    async def decide_proposal(proposal_id: str, answer: str, lang: str | None = None) -> dict[str, object]:
         """The person accepts or dismisses something learned about them before it applies."""
         if answer not in ("accept", "dismiss"):
             raise HTTPException(404, "no such answer")
@@ -636,7 +704,7 @@ def create_app(
             decided = profile.decide(proposal_id, answer == "accept")
         except ProfileError as error:
             raise profile_failed(error) from None
-        return {**decided, "prompt": told()}
+        return {**decided, "prompt": told(lang)}
 
     @app.get("/agents", dependencies=[Depends(authorize)])
     async def list_agents(lang: str | None = None) -> list[dict[str, object]]:
@@ -934,6 +1002,8 @@ def create_app(
         if settings.max_concurrent_turns and running + runs.count() >= settings.max_concurrent_turns:
             raise HTTPException(429, "too many conversations at once")
         conversation = request.conversation or runs.new_id()
+        # The person's language, as the last phone that started a turn speaks it: a routine's turn is worded in it.
+        morning_book.heard(request.locale)
         # Opened from inside an app, or a conversation that was: the app is in context for every turn of it.
         opened_in = marked(runs.folder, request.conversation) or (request.app if settings.apps_enabled else None)
         if opened_in:
@@ -946,8 +1016,10 @@ def create_app(
         # The person may be away when the turn asks: it waits for them far longer than a turn tied to a request.
         patient = settings.model_copy(update={"approval_seconds": settings.run_approval_seconds})
 
+        keep = keeper({"kind": "run", "agent": agent.id, "locale": request.locale, "app": opened_in})
+
         async def turn(history: list[Message], message: str):
-            async for event in run_turn(agent, patient, provider, history, message, check, request.locale, tools, approvals):
+            async for event in run_turn(agent, patient, provider, history, message, check, request.locale, tools, approvals, checkpoint=keep):
                 if event.type == "done":
                     book.remember(agent.id, event.text)
                 yield event.type, event.text
@@ -958,7 +1030,7 @@ def create_app(
                 book.finished(agent.id)
                 signals.emit("conversation_ended", agent=agent.id, conversation=conversation)
 
-            run, before = await runs.start(conversation, request.message, turn, seed=request.history, on_end=ended)
+            run, before = await runs.start(conversation, request.message, turn, seed=request.history, on_end=ended, agent=agent.id)
         except RunError as error:
             book.finished(agent.id)
             raise HTTPException(error.status, str(error)) from error

@@ -117,6 +117,18 @@ def test_titles_over_the_table(tmp_path, message, title, then, expected):
         assert (last_title["title"], last_title["by"]) == expected
 
 
+def test_the_list_says_whose_each_conversation_is_so_any_phone_can_show_it(tmp_path):
+    provider = Scripted("Lista de la compra")
+    with TestClient(create_app(settings(tmp_path), provider_of=lambda s, name: provider)) as client:
+        conversation = client.post("/runs", json={"message": "apúntame la compra", "agent": "general"}).json()["conversation"]
+        titled(client, conversation)
+        # A log from before messages said whose they were has no agent, and the phone keeps its own.
+        client.portal.call(client.app.state.runs.append, "old", "message", "hola")
+        rows = {r["id"]: r for r in client.get("/conversations").json()["conversations"]}
+        assert rows[conversation]["agent"] == "general"
+        assert "agent" not in rows["old"]
+
+
 def test_the_answer_never_waits_for_the_title_and_a_follower_gets_it(tmp_path):
     provider = Scripted("Lista de la compra")
     provider.release.clear()

@@ -52,6 +52,8 @@ function onMessage(e: MessageEvent) {
     case "haptic":
     case "bell":
     case "awake":
+    // The demo keeps no drafts: what is typed in a part lives as long as the part does.
+    case "draft":
       return reply({ ok: true });
     case "image":
       // No backend to find a picture with: the part gets none and shows what it does without one.

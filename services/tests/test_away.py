@@ -140,6 +140,66 @@ def test_a_restart_closes_what_waited_and_the_block_shows_it_failed_and_why(tmp_
             assert sum(1 for line in response.iter_lines() if line.startswith("data: ")) == 4
 
 
+def read_events(client, conversation: str) -> list[dict]:
+    with client.stream("GET", f"/conversations/{conversation}/events", params={"follow": "false"}) as response:
+        return [json.loads(line[6:]) for line in response.iter_lines() if line.startswith("data: ")]
+
+
+def wait_events(client, conversation: str, predicate, seconds: float = 5) -> list[dict]:
+    end = clock.monotonic() + seconds
+    while clock.monotonic() < end:
+        events = read_events(client, conversation)
+        if predicate(events):
+            return events
+        clock.sleep(0.02)
+    raise AssertionError(read_events(client, conversation))
+
+
+@pytest.mark.parametrize("routine", [False, True])
+def test_a_yes_that_waited_through_a_restart_still_waits_and_the_run_goes_on_with_it(tmp_path, routine):
+    first = Model(tool_call("c1", "notes_add", '{"name": "Compra", "text": "pan"}'))
+    with TestClient(create_app(server_settings(tmp_path), provider_of=lambda s, name: first)) as client:
+        if routine:
+            made = client.post("/agents/general/routines", json={"name": "Compra", "prompt": "Apunta pan.", "schedule": {"kind": "day", "at": "08:00"}}).json()
+            client.post(f"/agents/general/routines/{made['id']}/wake")
+            conversation = made["conversation"]
+        else:
+            conversation = client.post("/runs", json={"message": "Apunta pan en la compra", "locale": "es"}).json()["conversation"]
+        asked = wait_events(client, conversation, lambda es: any(e["type"] == "ask" for e in es))
+        question = json.loads(next(e for e in asked if e["type"] == "ask")["text"])["id"]
+    # The server stopped (a deploy) while the run waited: nothing in its log says it ended.
+    log = [json.loads(line) for line in (tmp_path / "conversations" / conversation / "events.jsonl").read_text().splitlines()]
+    assert not any(e["type"] in ("answered", "done", "error", "stopped") for e in log)
+    after = Model("Apunté pan en la compra.")
+    with TestClient(create_app(server_settings(tmp_path), provider_of=lambda s, name: after)) as client:
+        events = read_events(client, conversation)
+        assert [e["type"] for e in events if e["type"] in ("ask", "answered", "error", "stopped")] == ["ask"]
+        # The same question, under the same id, is still the one waiting: the home's block, the card and the notification answer it.
+        [waiting] = [e for e in client.get("/away", params={"lang": "es"}).json()["entries"] if e["status"] == "approval"]
+        assert waiting["ask"]["id"] == question
+        assert client.post("/approve", json={"id": question, "allow": True}).json() == {"accepted": True}
+        done = wait_events(client, conversation, lambda es: any(e["type"] == "done" for e in es))
+        assert done[-1]["text"] == "Apunté pan en la compra." and {e["run"] for e in done if e["type"] in ("ask", "answered", "done")} == {done[0]["run"]}
+        assert json.loads(next(e for e in done if e["type"] == "answered")["text"]) == {"id": question, "allow": True}
+        # The call ran once, with the yes, and the model went on from its result.
+        assert "pan" in (tmp_path / "notes" / "Compra.md").read_text()
+        assert any(m.get("role") == "tool" for m in after.seen[0])
+        assert not (tmp_path / "conversations" / conversation / "pending.json").exists()
+
+
+def test_a_run_that_was_working_through_a_restart_says_it_stopped_and_can_be_tried_again(tmp_path):
+    now = datetime.now().astimezone().isoformat(timespec="seconds")
+    write_log(tmp_path / "conversations", "c3", [
+        {"type": "message", "text": "Hazme una app de agua", "run": "r1", "at": now},
+        {"type": "status", "text": "Haciendo la app", "run": "r1", "at": now},
+    ])
+    with TestClient(create_app(server_settings(tmp_path), provider_of=lambda s, name: Model())) as client:
+        events = read_events(client, "c3")
+        assert events[-1]["type"] == "error" and events[-1]["cause"] == "interrupted"
+        [failed] = client.get("/away", params={"lang": "es"}).json()["entries"]
+        assert failed["status"] == "failed" and "reinició" in failed["line"]
+
+
 def test_delegated_work_apps_and_notes_are_gathered_and_clear_once_the_conversation_is_opened(tmp_path):
     now = datetime.now().astimezone()
     t = [(now - timedelta(minutes=10 - i)).isoformat(timespec="seconds") for i in range(8)]

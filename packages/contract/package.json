@@ -10,7 +10,7 @@
     "./schema/*": "./schema/*"
   },
   "scripts": {
-    "test": "vitest run",
+    "test": "vitest run && node --test sandbox/bridge.test.mjs",
     "schema": "node --experimental-strip-types src/export-schema.ts"
   },
   "dependencies": {

@@ -73,6 +73,7 @@ import dev.medra.app.ui.render.ProvideTap
 import dev.medra.app.ui.render.lucide
 import dev.medra.app.ui.render.rich.EmptyState
 import dev.medra.app.ui.render.sandbox.LocalHoistsBackground
+import dev.medra.app.ui.render.sandbox.LocalSandboxBack
 import dev.medra.app.ui.render.sandbox.LocalSandboxHost
 import dev.medra.app.ui.render.sandbox.NoAppHost
 import dev.medra.app.ui.render.sandbox.SandboxBackdrop
@@ -151,7 +152,7 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
   }
   Box(modifier.fillMaxSize()) {
   if (backdrop != null) {
-    CompositionLocalProvider(LocalSandboxHost provides sandboxHost) {
+    CompositionLocalProvider(LocalSandboxHost provides sandboxHost, LocalSandboxBack provides (panel == null)) {
       ProvideLive(state.screen?.live) { SandboxBackdrop(backdrop) }
     }
   }
@@ -208,7 +209,7 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
     if (whole != null) {
       // A screen that is one full part is the app itself: it takes all the room under the bar, edge to edge.
       Box(Modifier.weight(1f).fillMaxWidth()) {
-        CompositionLocalProvider(LocalSandboxHost provides sandboxHost) {
+        CompositionLocalProvider(LocalSandboxHost provides sandboxHost, LocalSandboxBack provides (panel == null)) {
           ProvideLive(state.screen?.live) { PieceSandbox(whole, fill = true) }
         }
       }
@@ -229,7 +230,7 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
           val dim = if (app.paused) look.pausedAlpha else if (making) look.makingAlpha else 1f
           val alpha by animateFloatAsState(dim, if (motion.reduced) snap() else tween(look.dimMillis), label = "app dim")
           Box(Modifier.graphicsLayer { this.alpha = alpha }) {
-            CompositionLocalProvider(LocalSandboxHost provides sandboxHost, LocalHoistsBackground provides true) {
+            CompositionLocalProvider(LocalSandboxHost provides sandboxHost, LocalSandboxBack provides (panel == null), LocalHoistsBackground provides true) {
               ProvideLive(state.screen?.live) { ProvideTap(viewModel::tap) { ScreenIn(piece, animate = true, stagger = stagger) } }
             }
           }

@@ -68,7 +68,8 @@ import dev.medra.app.ui.motion.rememberFirstShow
 import dev.medra.app.ui.motion.rememberGrown
 import dev.medra.app.ui.motion.wipe
 
-private fun minutes(t: String): Int = t.substringBefore(':').toInt() * 60 + t.substringAfter(':').toInt()
+/** Minutes since midnight of an HH:MM; a time still being written counts what it has so far. */
+private fun minutes(t: String): Int = (t.substringBefore(':').toIntOrNull() ?: 0) * 60 + (t.substringAfter(':', "").toIntOrNull() ?: 0)
 
 /** Figures line up: every digit takes the same width, so a number counting or changing in place does not shift its neighbours. */
 private fun TextStyle.figures() = copy(fontFeatureSettings = "tnum")
@@ -87,14 +88,14 @@ private fun Figure(text: String, style: TextStyle, modifier: Modifier = Modifier
 
 /** Columns for a series. With scores each bar takes a colour on the better-or-worse scale. Each grows from its baseline, one after another. */
 @Composable
-private fun Columns(values: List<Double>, labels: List<String>?, scores: List<Double>?, max: Double, goal: Double?, marked: Set<Int>, height: Dp, unit: String?, goalLabel: Boolean = false, like: String = "") {
+private fun Columns(values: List<Double>, labels: List<String>?, scores: List<Double>?, max: Double?, goal: Double?, marked: Set<Int>, height: Dp, unit: String?, goalLabel: Boolean = false, like: String = "") {
   val colors = MaterialTheme.colorScheme
   val track = colors.surfaceContainer
   val neutral = colors.onSurface.copy(alpha = 0.16f)
   Box(Modifier.fillMaxWidth()) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       values.forEachIndexed { i, v ->
-        val grown by rememberGrown(maxOf((v / max).toFloat().coerceIn(0f, 1f), 0.03f), i)
+        val grown by rememberGrown(maxOf(share(v, max), 0.03f), i)
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
           if (scores != null) {
             if (i in marked) Figure(writeFigure(v, like) + (unit ?: "").trim(), MaterialTheme.typography.labelSmall, Modifier.height(16.dp), weight = FontWeight.SemiBold, index = i)
@@ -114,9 +115,9 @@ private fun Columns(values: List<Double>, labels: List<String>?, scores: List<Do
         }
       }
     }
-    if (goal != null) {
+    if (goal != null && max != null) {
       val line = colors.onSurface.copy(alpha = 0.35f)
-      val at = (goal / max).toFloat().coerceIn(0f, 1f)
+      val at = share(goal, max)
       Canvas(Modifier.fillMaxWidth().height(height + 20.dp)) {
         val y = 20.dp.toPx() + height.toPx() * (1f - at)
         drawLine(line, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
@@ -132,7 +133,7 @@ private fun trim(v: Double) = if (v == v.toLong().toDouble()) v.toLong().toStrin
 fun PieceBars(p: Piece.Bars) {
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     if (p.label != null) DataMeta(p.label)
-    Columns(p.values, p.labels, p.scores, p.max ?: p.values.max(), p.goal, setOfNotNull(p.highlight), 112.dp, p.unit, goalLabel = true)
+    Columns(p.values, p.labels, p.scores, seriesTop(p.values, p.max), p.goal, setOfNotNull(p.highlight), 112.dp, p.unit, goalLabel = true)
   }
 }
 
@@ -163,9 +164,12 @@ fun PieceMetric(p: Piece.Metric) {
         Text(p.note, style = MaterialTheme.typography.bodyMedium.figures(), color = ink.muted)
       }
     }
-    if (look.variant == MetricVariant.Line) MetricLine(p, ink, v.metricLine[scale])
-    else Box(Modifier.padding(top = 10.dp)) {
-      Columns(p.values, p.labels, p.scores ?: List(p.values.size) { 1.0 }, p.max ?: p.values.max(), p.goal, setOfNotNull(p.highlight, p.low), v.metricBars[scale], null, like = p.value)
+    // A metric still streaming in may have no history yet: it shows its figure and draws the chart once values come.
+    if (p.values.isNotEmpty()) {
+      if (look.variant == MetricVariant.Line) MetricLine(p, ink, v.metricLine[scale])
+      else Box(Modifier.padding(top = 10.dp)) {
+        Columns(p.values, p.labels, p.scores ?: List(p.values.size) { 1.0 }, seriesTop(p.values, p.max), p.goal, setOfNotNull(p.highlight, p.low), v.metricBars[scale], null, like = p.value)
+      }
     }
   }
 }
@@ -285,7 +289,7 @@ fun PieceLine(p: Piece.Line) {
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
       DataMeta(p.labels?.firstOrNull() ?: "")
-      val value = p.values.getOrNull(scrub) ?: p.values.last()
+      val value = p.values.getOrNull(scrub) ?: p.values.lastOrNull() ?: 0.0
       Figure(trim(value) + (p.unit ?: ""), MaterialTheme.typography.labelSmall, weight = FontWeight.SemiBold, color = ink)
       DataMeta(if ((p.labels?.size ?: 0) > 1) p.labels!!.last() else "")
     }
@@ -297,7 +301,7 @@ fun PieceLine(p: Piece.Line) {
 fun PieceRing(p: Piece.Ring) {
   val colors = MaterialTheme.colorScheme
   val c = scaleColor(p.score ?: p.value)
-  val sweep by rememberGrown(p.value.toFloat().coerceIn(0f, 1f))
+  val sweep by rememberGrown(share(p.value))
   Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
     Box(Modifier.size(136.dp), contentAlignment = Alignment.Center) {
       Canvas(Modifier.fillMaxSize()) {
@@ -332,7 +336,7 @@ fun PieceMeter(p: Piece.Meter) {
         DataMeta(r.label)
         r.items.forEach { it ->
           val index = n++
-          val grown by rememberGrown((it.value / r.max).toFloat().coerceIn(0f, 1f), index)
+          val grown by rememberGrown(share(it.value, r.max), index)
           val fill = scaleColor(it.score ?: 1.0)
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DataMeta(it.name, Modifier.width(56.dp))
@@ -357,8 +361,8 @@ fun PieceTimeline(p: Piece.Timeline) {
   Tray {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { DataMeta(p.from); DataMeta(p.to) }
     p.lanes.forEachIndexed { i, l ->
-      val a = ((minutes(l.start) - from).toFloat() / (to - from)).coerceIn(0f, 1f)
-      val b = ((minutes(l.end) - from).toFloat() / (to - from)).coerceIn(0f, 1f)
+      val a = shareBetween(minutes(l.start).toDouble(), from.toDouble(), to.toDouble())
+      val b = shareBetween(minutes(l.end).toDouble(), from.toDouble(), to.toDouble())
       val grown by rememberGrown(1f, i)
       val tone = toneColor(l.tone)
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

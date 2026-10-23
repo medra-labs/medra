@@ -57,7 +57,10 @@ fun matchesQuery(query: String, vararg texts: String): Boolean {
 fun settingWords(name: String): String = name.split('.').joinToString(" · ") { it.replace('_', ' ') }
 
 /** A server setting is found by its name (as words or as written) and what it is for. */
-fun matchesSetting(setting: ServerSetting, query: String): Boolean = matchesQuery(query, setting.name, settingWords(setting.name), setting.description)
+fun matchesSetting(setting: ServerSetting, query: String): Boolean = matchesQuery(query, setting.name, setting.title, settingWords(setting.name), setting.description)
+
+/** How a server setting is named on screen: its title in the person's language, or its name in words when the server has none. */
+fun ServerSetting.shown(): String = title.ifBlank { settingWords(name) }
 
 /** How a server setting is shown and changed on the phone. One function decides it for every kind, tested over all of them. */
 sealed interface SettingControl {

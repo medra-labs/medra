@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from medra.roles import kind_of
+from medra.tools.registry import language_code
 from medra.settings import ProfilePreference, Settings
 
 log = logging.getLogger("medra")
@@ -280,25 +281,35 @@ def joined(items: list[str], last: str) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + last + items[-1]
 
 
-def profile_prompt(settings: Settings, role: str) -> str:
+def profile_prompt(settings: Settings, role: str, language: str | None = None) -> str:
     """The part of [role]'s prompt that says who the person is and how they like answers: a few sentences, never a list
-    of rules, and nothing at all when the profile says nothing that role takes."""
+    of rules, and nothing at all when the profile says nothing that role takes.
+
+    With a [language] other than English it is the same, in that language, for the person to read on the phone ("what
+    your agents read"); the agents themselves always get it as written in the settings."""
     values = Profile(settings).values()
     scope = scope_of(settings, role)
     words = settings.prompts
+    code = language_code(language)
+    shown = code not in ("", "en")
+    profile = (words.profile_shown.get(code) if shown else None) or words.profile
+    group_words = (words.profile_groups_shown.get(code) if shown else None) or words.profile_groups
+    last = (words.profile_and_shown.get(code) if shown else None) or words.profile_and
     sentences: list[str] = []
     groups: dict[str, list[str]] = {}
     for pref in settings.profile_preferences:
         value = values.get(pref.id)
         if not value or (scope is not None and pref.id not in scope):
             continue
-        said = pref.choices.get(value, value) if pref.kind == "choice" else pref.words.replace("{value}", value)
-        if pref.group and pref.group in words.profile_groups:
+        choices = (pref.shown_choices.get(code) if shown else None) or pref.choices
+        template = (pref.shown.get(code) if shown else None) or pref.words
+        said = choices.get(value, value) if pref.kind == "choice" else template.replace("{value}", value)
+        if pref.group and pref.group in group_words:
             if pref.group not in groups:
                 groups[pref.group] = []
                 sentences.append(f"\0{pref.group}")  # the group's sentence goes where its first preference is
             groups[pref.group].append(said)
         else:
             sentences.append(said if said.endswith((".", "!", "?", "…")) else f"{said}.")
-    about = " ".join(words.profile_groups[s[1:]].replace("{items}", joined(groups[s[1:]], words.profile_and)) if s.startswith("\0") else s for s in sentences)
-    return words.profile.replace("{about}", about) if about else ""
+    about = " ".join(group_words[s[1:]].replace("{items}", joined(groups[s[1:]], last)) if s.startswith("\0") else s for s in sentences)
+    return profile.replace("{about}", about) if about else ""

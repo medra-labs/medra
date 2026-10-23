@@ -1,21 +1,29 @@
 {
-  "title": "Conexiones más fáciles",
+  "title": "Arreglos de la auditoría, primera tanda",
   "items": [
     {
-      "icon": "search",
-      "text": "El catálogo pone primero los conocidos y junta los duplicados: buscar «git» da GitHub arriba."
+      "icon": "bug",
+      "text": "Ya no se cierra Medra al dibujar gráficas mientras llegan, y «Nueva conversación» abre una nueva de verdad."
     },
     {
-      "icon": "key-round",
-      "text": "Home Assistant y GitHub empiezan con un token, con guía y enlace directo para crearlo. Si se rechaza, se marca y lo cambias ahí mismo."
+      "icon": "history",
+      "text": "Tus conversaciones salen aunque empezaran en otro móvil, y un permiso pendiente sobrevive a que el servidor se reinicie."
     },
     {
-      "icon": "cpu",
-      "text": "En Modelos, cada papel se elige con buscador."
+      "icon": "languages",
+      "text": "Avanzado, los avisos y los errores, en español."
+    },
+    {
+      "icon": "arrow-left",
+      "text": "Atrás dentro de una app cierra el formulario sin salir, y lo escrito se guarda."
+    },
+    {
+      "icon": "download",
+      "text": "La versión nueva se avisa con una pastilla pequeña que puedes cerrar, sin mover el inicio."
     }
   ],
   "images": [
-    "git-search.jpg",
-    "refused.jpg"
+    "home-pill.jpg",
+    "advanced-es.jpg"
   ]
 }

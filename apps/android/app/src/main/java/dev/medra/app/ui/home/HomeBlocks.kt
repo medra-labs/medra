@@ -73,7 +73,8 @@ class BlockActions(
   val onAgents: () -> Unit = {},
   val onAgent: (String) -> Unit = {},
   val onConversations: () -> Unit = {},
-  val onConversation: (String) -> Unit = {},
+  /** A conversation of the Recent block: its id and its agent (for one only the server has). */
+  val onConversation: (String, String) -> Unit = { _, _ -> },
   val onOpen: (AppEntry) -> Unit = {},
   /** An entry of the "while you were away" block: where it happened opens ([awayTarget]). */
   val onAway: (AwayEntry) -> Unit = {},
@@ -216,7 +217,7 @@ private fun RecentBlock(recent: List<Conversation>, editing: Boolean, words: Int
     }
     recent.take(fit).forEach { c ->
       Row(
-        Modifier.fillMaxWidth().heightIn(min = 26.dp).clip(RoundedCornerShape(13.dp)).pressTone(RoundedCornerShape(13.dp), enabled = !editing, role = Role.Button) { actions.onConversation(c.id) }
+        Modifier.fillMaxWidth().heightIn(min = 26.dp).clip(RoundedCornerShape(13.dp)).pressTone(RoundedCornerShape(13.dp), enabled = !editing, role = Role.Button) { actions.onConversation(c.id, c.agentId) }
           .padding(horizontal = 8.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -261,7 +262,8 @@ private fun AwayBlock(away: List<AwayEntry>, editing: Boolean, actions: BlockAct
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
           BlockHeader("history", stringResource(R.string.block_away), !editing, actions.onWakeLog)
           Spacer(Modifier.weight(1f))
-          if (left > 0) MoreLink(left, enabled = !editing) { all = true }
+          // With none of them drawn (a block too short for even one), the link does not say "more" over an empty block.
+          if (left > 0) MoreLink(left, enabled = !editing, none = fit?.shown == 0) { all = true }
         }
       },
     ) { i, compact -> key(away[i].id) { AwayRow(away[i], editing, actions, compact) } }
@@ -277,15 +279,15 @@ private fun AwayBlock(away: List<AwayEntry>, editing: Boolean, actions: BlockAct
 
 /** "N more" at the end of a block's header: it opens everything the block left out. */
 @Composable
-private fun MoreLink(left: Int, enabled: Boolean, onClick: () -> Unit) {
+private fun MoreLink(left: Int, enabled: Boolean, none: Boolean = false, onClick: () -> Unit) {
   val colors = MaterialTheme.colorScheme
-  val label = stringResource(R.string.rows_more, left)
+  val label = stringResource(if (none) R.string.list_see else R.string.rows_more, left)
   Row(
     Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(16.dp)).pressTone(RoundedCornerShape(16.dp), enabled = enabled, role = Role.Button, onClick = onClick)
       .clearAndSetSemantics { contentDescription = label; role = Role.Button }.padding(horizontal = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Text(stringResource(R.string.list_more, left), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+    Text(stringResource(if (none) R.string.list_see else R.string.list_more, left), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
   }
 }
 

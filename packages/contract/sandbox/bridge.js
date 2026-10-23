@@ -9,6 +9,14 @@
   var context = null;
   var resolveReady;
   var ready = new Promise(function (r) { resolveReady = r; });
+  // What the part answers to the system's back (medra.onBack), the words of a button that goes back or cancels, and what
+  // the person has typed in the part's fields, kept by the host with the app (see "Back and drafts" below).
+  var backs = [];
+  var backWords = [];
+  var drafts = {};
+  // The fields whose words are kept as a draft: what a person types, never a password, a file or a tick.
+  var KEPT = /^(input|textarea|select)$/i;
+  var SKIPPED = /^(hidden|password|file|submit|button|reset|image|checkbox|radio)$/i;
 
   function send(op, args) {
     var id = next++;
@@ -26,12 +34,18 @@
     document.documentElement.setAttribute("data-theme", next.theme === "dark" ? "dark" : "light");
     document.documentElement.setAttribute("data-motion", next.reducedMotion ? "reduced" : "full");
     if (next.lang) document.documentElement.lang = next.lang;
+    if (Array.isArray(next.backWords)) backWords = next.backWords.map(function (w) { return String(w).trim().toLowerCase(); });
   }
 
   function receive(raw) {
     var msg;
     try { msg = typeof raw === "string" ? JSON.parse(raw) : raw; } catch (e) { return; }
     if (!msg || typeof msg !== "object") return;
+    if (msg.event === "drafts") {
+      drafts = msg.drafts && typeof msg.drafts === "object" ? msg.drafts : {};
+      restore(document);
+      return;
+    }
     if (msg.event === "context") {
       var first = context === null;
       apply(msg.context);
@@ -74,7 +88,8 @@
     on: function (event, cb) { if (event === "change") listeners.push(cb); },
     tools: tools,
     /** Shorthands for the app's own tools. */
-    add: function (values) { return tools.call("app_data", { action: "add", values: values || {} }); },
+    // A save ends the draft: what was typed is in the app now.
+    add: function (values) { return tools.call("app_data", { action: "add", values: values || {} }).then(function (v) { forget(); return v; }); },
     undo: function () { return tools.call("app_data", { action: "undo" }); },
     setParams: function (params) { return tools.call("app_data", { action: "params", params: params || {} }); },
     setReminder: function (reminder) { return tools.call("app_data", { action: "reminder", reminder: reminder || {} }); },
@@ -95,6 +110,8 @@
      * ratio is "wide", "square" or "cover". An element with data-find="..." gets its picture by itself.
      */
     image: function (find, ratio) { return send("image", { find: String(find || ""), ratio: ratio || null }).then(function (v) { return v || null; }, function () { return null; }); },
+    /** The system's back while the part is on screen: cb closes what the part has open and returns true, or returns false to let back go on. */
+    onBack: function (cb) { if (typeof cb === "function") backs.push(cb); },
   };
   Object.freeze(medra);
   Object.defineProperty(window, "medra", { value: medra, writable: false, configurable: false });
@@ -113,6 +130,7 @@
   }
   function scan(root) {
     if (!root || !root.querySelectorAll) return;
+    restore(root);
     if (root.hasAttribute && root.hasAttribute("data-find")) fill(root);
     Array.prototype.forEach.call(root.querySelectorAll("[data-find]"), fill);
   }
@@ -120,13 +138,82 @@
     scan(document.documentElement);
     if (window.MutationObserver) new MutationObserver(function (records) {
       records.forEach(function (r) {
-        if (r.type === "attributes") { r.target.__medraFind = false; fill(r.target); }
+        if (r.type === "attributes" && r.attributeName === "data-find") { r.target.__medraFind = false; fill(r.target); }
+        // A form shown again (a class, a style or open changed) gets back what was typed in it and not saved.
+        else if (r.type === "attributes") restore(r.target);
         else Array.prototype.forEach.call(r.addedNodes, scan);
       });
-    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-find"] });
+    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-find", "class", "style", "hidden", "open"] });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch);
   else watch();
+
+  // Back and drafts. The system's back first closes what the part has open, as it would in any app: the part's own
+  // answer (medra.onBack), then an open <dialog>, then a shown element marked data-back, then a shown button whose words
+  // are a way back (context.backWords, in the person's language). Only when none is there does back leave the app.
+  // What the person types in a field is kept by the host with the app until a save (medra.add), and put back in the same
+  // field when the part is opened again, so leaving a form half done loses nothing.
+  function shown(el) { return !!el && typeof el.getClientRects === "function" && el.getClientRects().length > 0; }
+  function first(selector, test) {
+    var all = document.querySelectorAll(selector);
+    for (var i = 0; i < all.length; i++) if (test(all[i])) return all[i];
+    return null;
+  }
+  function back() {
+    for (var i = backs.length - 1; i >= 0; i--) {
+      try { if (backs[i]() === true) return true; } catch (e) { console.error(e); }
+    }
+    var dialog = document.querySelector("dialog[open]");
+    if (dialog && typeof dialog.close === "function") { dialog.close(); return true; }
+    var marked = first("[data-back]", shown);
+    if (marked) { marked.click(); return true; }
+    var named = first("button, [role=button], a", function (el) {
+      var words = (el.getAttribute("aria-label") || el.textContent || "").trim().toLowerCase();
+      return words && backWords.indexOf(words) >= 0 && shown(el);
+    });
+    if (named) { named.click(); return true; }
+    return false;
+  }
+  window.__medraBack = back;
+
+  function kept(el) { return !!el && KEPT.test(el.tagName || "") && !SKIPPED.test(el.type || ""); }
+  function keyOf(el) {
+    var label = el.id && document.querySelector('label[for="' + el.id + '"]');
+    return el.name || el.id || el.getAttribute("aria-label") || el.placeholder || (label && label.textContent.trim()) || "";
+  }
+  var sending = null;
+  function keep() {
+    if (sending) clearTimeout(sending);
+    sending = setTimeout(function () { sending = null; send("draft", drafts).catch(function () {}); }, 400);
+  }
+  function forget() {
+    drafts = {};
+    if (sending) { clearTimeout(sending); sending = null; }
+    send("draft", {}).catch(function () {});
+  }
+  function restore(root) {
+    if (!root || !root.querySelectorAll) return;
+    var fields = Array.prototype.slice.call(root.querySelectorAll("input, textarea, select"));
+    if (kept(root)) fields.unshift(root);
+    fields.forEach(function (el) {
+      if (!kept(el) || el.value) return;
+      var key = keyOf(el);
+      if (key && drafts[key]) {
+        el.value = drafts[key];
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    });
+  }
+  // A field that is focused while empty takes its draft too, whatever showed it.
+  document.addEventListener("focusin", function (e) { if (kept(e.target)) restore(e.target); }, true);
+  document.addEventListener("input", function (e) {
+    var el = e.target;
+    if (!kept(el)) return;
+    var key = keyOf(el);
+    if (!key || drafts[key] === el.value) return;
+    drafts[key] = el.value;
+    keep();
+  }, true);
 
   send("hello").then(function (c) { if (c) { apply(c); resolveReady(c); } }, function () {});
 })();

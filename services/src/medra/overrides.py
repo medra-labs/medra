@@ -24,6 +24,7 @@ from pydantic import BaseModel, ValidationError
 from pydantic.fields import FieldInfo
 from pydantic_core import to_jsonable_python
 
+from medra.setting_words import setting_words
 from medra.settings import Settings
 
 log = logging.getLogger("medra")
@@ -247,7 +248,7 @@ class Overrides:
             new_owner = getattr(new_owner, part)
         setattr(spot.owner, spot.field, getattr(new_owner, spot.field))
 
-    def set(self, name: str, value: Any) -> dict[str, Any]:
+    def set(self, name: str, value: Any, language: str | None = None) -> dict[str, Any]:
         """Keeps the person's [value] for [name] and applies it at once; None gives the setting back to the server's own
         value. Returns the row as read back from the file and the live settings."""
         spot, _ = self._checked(name)
@@ -259,7 +260,7 @@ class Overrides:
             self._apply(name, value)
             data[name] = to_jsonable_python(getattr(spot.owner, spot.field))
         self._write(data)
-        return self.row(name)
+        return self.row(name, language)
 
     # --- reading ---------------------------------------------------------------------------------------------------
 
@@ -291,12 +292,13 @@ class Overrides:
             row.update(bounds(spot.info))
         return row
 
-    def rows(self) -> list[dict[str, Any]]:
+    def rows(self, language: str | None = None) -> list[dict[str, Any]]:
+        """Every setting, named and described in [language] where the catalog has it (setting_words.py)."""
         stored = self.stored()
-        return [self._row(s, stored) for s in spots(self.settings)]
+        return [setting_words(self._row(s, stored), language) for s in spots(self.settings)]
 
-    def row(self, name: str) -> dict[str, Any]:
+    def row(self, name: str, language: str | None = None) -> dict[str, Any]:
         spot = spot_of(self.settings, name)
         if spot is None:
             raise OverrideError("no such setting", 404)
-        return self._row(spot, self.stored())
+        return setting_words(self._row(spot, self.stored()), language)

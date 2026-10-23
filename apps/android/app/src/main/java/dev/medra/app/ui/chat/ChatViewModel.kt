@@ -426,6 +426,8 @@ class ChatViewModel(
       is AssistantEvent.Chose -> logged.copy(turn = logged.turn - logOffset)
       is AssistantEvent.Edited -> logged.copy(turn = logged.turn - logOffset)
       is AssistantEvent.Opened -> logged.copy(turn = logged.turn - logOffset)
+      // The server writes its failures in no one's language: the person reads the phone's words for them.
+      is AssistantEvent.Failed -> logged.copy(message = context.getString(turnFailedWords(logged.cause)))
       else -> logged
     }
     val before = ChatLog(_turns.value, seq)

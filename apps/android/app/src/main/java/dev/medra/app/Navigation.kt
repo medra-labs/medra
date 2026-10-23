@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -74,6 +75,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.LifecycleEventObserver
 import dev.medra.app.data.Reach
 import dev.medra.app.ui.connection.ConnectionLine
+import dev.medra.app.ui.connection.UpdateNotice
 import dev.medra.app.ui.connection.PairScreen
 import dev.medra.app.ui.connection.WhatsNewScreen
 import dev.medra.app.data.Updater
@@ -272,7 +274,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       PackageManagerApps(app), store = JsonHomeStore(app), minis = { appsClient.list()?.also { AppLocal.reconcile(app, it) } }, widgets = MedraWidgetHost, recovered = Connection.shared().recovered,
       agents = { agentsClient.list() },
       // The titles the server gave the conversations come with them (docs/DECISIONS.md, titles).
-      conversations = { AssistantClient().titles()?.let { conversations.retitle(it) }; conversations.all() }, appChanges = AppChanges.changes,
+      conversations = { conversations.listed(AssistantClient().conversations()) }, appChanges = AppChanges.changes,
       // A run that is still going or waits is watched like one the phone started, so a question it asks becomes the same
       // notification (questions/QuestionWatch.kt).
       away = {
@@ -502,7 +504,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
         onAgents = { backStack.add(Agents) },
         onAgent = { backStack.add(Chat(agent = it)) },
         onConversations = { backStack.add(Conversations) },
-        onConversation = { backStack.add(Chat(it)) },
+        onConversation = { id, agent -> backStack.add(Chat(id, agent = agent)) },
         onOpen = { entry -> entry.mini?.let { openAppFrom(it.app) } },
         onAway = { entry ->
           homeModel.openedAway(entry)
@@ -546,8 +548,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   // Back on the home with nothing open does nothing, as on any launcher: without this the system would send Medra, the home
   // screen, to the back and bring it straight back. Registered first, so every other back handler comes before it.
   BackHandler(enabled = backStack.size == 1) {}
-  // The one line that says the server cannot be reached (and why), or that a new version is ready. It sits under the
-  // status bar, the same on every screen, and everything below moves down by its height while it shows.
+  // The one line that says the server cannot be reached (and why). It sits under the status bar, the same on every screen,
+  // and everything below moves down by its height while it shows. A new version is a notice over the home instead.
   val connection = remember { Connection.shared() }
   val reach by connection.state.collectAsStateWithLifecycle()
   // Before pairing there is nothing to talk to: the pairing screen opens, once, over the home.
@@ -557,9 +559,14 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   LaunchedEffect(Unit) { Updater.shared()?.notesAfterUpdate()?.let { backStack.add(WhatsNewPage(it)) } }
   ConnectionLine(
     onConnectAgain = { if (backStack.lastOrNull() !is Connect) backStack.add(Connect()) },
-    onWhatsNew = { if (backStack.lastOrNull() !is WhatsNewPage) backStack.add(WhatsNewPage()) },
     // The surface's box passes its full size down as a minimum: the line takes only its own height.
     modifier = Modifier.zIndex(1f).wrapContentHeight(Alignment.Top).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).onSizeChanged { lineHeight = it.height },
+  )
+  // A new version floats over the top of the home and takes no room, so the home is never pushed down or cut.
+  UpdateNotice(
+    onWhatsNew = { if (backStack.lastOrNull() !is WhatsNewPage) backStack.add(WhatsNewPage()) },
+    visible = backStack.lastOrNull() is Home,
+    modifier = Modifier.zIndex(2f).wrapContentSize(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).padding(top = 4.dp),
   )
   // The home's wallpaper is behind everything, the dock and the bar too, while the home is in front; it fades as a screen covers it.
   val onHome = backStack.lastOrNull() is Home
@@ -674,7 +681,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
               entry<Connect> { key -> PairScreen(onDone = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), url = key.url, code = key.code) }
               entry<Scenarios> { ScenarioListScreen(onOpen = { backStack.add(Player(it)) }, modifier = Modifier.safeDrawingPadding()) }
               // The window already resizes for the keyboard, so only the system bars are left out here.
-              entry<Conversations> { ConversationsScreen(onOpen = { backStack.add(Chat(it)) }, onNew = { backStack.add(Chat()) }, modifier = Modifier.systemBarsPadding()) }
+              entry<Conversations> { ConversationsScreen(onOpen = { id, agent -> backStack.add(Chat(id, agent = agent)) }, onNew = { backStack.add(Chat()) }, modifier = Modifier.systemBarsPadding()) }
               // One mechanism for the insets, as the Android edge-to-edge guide asks: safeDrawing already holds the keyboard, so nothing
               // else (imePadding) is added below it, or the composer would sit too high.
               entry<Chat>(metadata = mapOf(TravelMetadata to TravelChat)) { key ->

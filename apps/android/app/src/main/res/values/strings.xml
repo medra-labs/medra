@@ -148,6 +148,9 @@
     <string name="unit_minute_short">min</string>
     <string name="unit_second_short">s</string>
     <string name="unit_hour_short">h</string>
+    <string name="run_interrupted">The server restarted while this was working, so it stopped here. Nothing that still needed your yes was done.</string>
+    <string name="run_failed">Something went wrong on the server. Try again in a moment.</string>
+    <string name="list_see">See %1$d</string>
     <string name="list_more">%1$d more</string>
     <string name="list_fewer">Fewer</string>
     <string name="sets_last">Last time: %1$s</string>
@@ -160,6 +163,18 @@
     <string name="sandbox_wants_tool">This app wants to use %1$s</string>
     <string name="sandbox_reads_own">It also reads your entries in this app</string>
     <string name="sandbox_no">No</string>
+    <!-- The words of a button in an app's free-form part that goes back or cancels: the system's back taps it first. -->
+    <!-- The same in English, read in every language too, since a part may be written in English. -->
+    <string-array name="sandbox_back_words_english" translatable="false">
+        <item>cancel</item>
+        <item>close</item>
+        <item>back</item>
+    </string-array>
+    <string-array name="sandbox_back_words">
+        <item>cancel</item>
+        <item>close</item>
+        <item>back</item>
+    </string-array>
     <string name="sandbox_allow">Allow</string>
     <string name="reminders_channel">App reminders</string>
     <string name="reminder_label">Reminder</string>

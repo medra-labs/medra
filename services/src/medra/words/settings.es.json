@@ -1,0 +1,1874 @@
+{
+ "delegation": {
+  "title": "Delegación",
+  "description": ""
+ },
+ "delegation.enabled": {
+  "title": "Permitir el encargo",
+  "description": "Si un agente con la herramienta de delegación puede pasarle una tarea a otro agente que tenga la persona."
+ },
+ "delegation.max_depth": {
+  "title": "Profundidad máxima del encargo",
+  "description": "Hasta dónde puede llegar un encargo: 1 deja que el agente con el que habla la persona pida a otro; 2 deja que ese otro pida a un tercero."
+ },
+ "delegation.max_steps": {
+  "title": "Pasos máximos",
+  "description": "Cuántas veces un agente que trabaja en un encargo puede pedir herramientas antes de tener que responder."
+ },
+ "delegation.timeout_seconds": {
+  "title": "Duración máxima",
+  "description": "Cuánto tiempo puede trabajar un agente en un encargo recibido. También cuenta el tiempo que espera la respuesta de la persona."
+ },
+ "delegation.task_chars": {
+  "title": "Longitud de la tarea",
+  "description": "La tarea más larga que un agente puede pasarle a otro."
+ },
+ "delegation.title_chars": {
+  "title": "Longitud del título",
+  "description": "El título más largo de un encargo, las palabras que la persona lee encima del trabajo del otro agente."
+ },
+ "delegation.title": {
+  "title": "Título del encargo",
+  "description": "Cómo la herramienta de delegación pide el título corto que ve la persona en lugar de la tarea tal como la escribió el agente."
+ },
+ "delegation.team": {
+  "title": "Equipo",
+  "description": "Lo que se le dice a un agente con la herramienta de delegación sobre los demás. {agents} es una línea `Name (id): role` por agente."
+ },
+ "delegation.task": {
+  "title": "Mensaje del encargo",
+  "description": "El mensaje que recibe un agente con un encargo."
+ },
+ "delegation.result": {
+  "title": "Resultado",
+  "description": "Lo que se le dice al agente que hizo el encargo cuando este vuelve."
+ },
+ "delegation.no_answer": {
+  "title": "Sin respuesta",
+  "description": "Lo que se le dice al agente cuando el otro no dio respuesta."
+ },
+ "delegation.refused": {
+  "title": "Rechazos",
+  "description": "Por qué se rechazó un encargo, según el tipo, tal como se le dice al agente que lo pide. Cada uno es un valor, no una rama de código."
+ },
+ "notify_sources": {
+  "title": "Fuentes de notificaciones",
+  "description": ""
+ },
+ "notify_sources.words": {
+  "title": "Textos de las fuentes",
+  "description": "Cómo una fuente dice cuándo se dispara y por qué existe, por código de idioma; el inglés es el idioma de reserva. Cada uno es un valor, no una rama de código."
+ },
+ "notify_sources.why_chars": {
+  "title": "Longitud del motivo",
+  "description": "El motivo más largo que muestra una fuente; la instrucción de una rutina se corta en una palabra al llegar a ese límite."
+ },
+ "away": {
+  "title": "Mientras no estás",
+  "description": ""
+ },
+ "away.sources": {
+  "title": "Tipos de trabajo",
+  "description": "Los tipos de trabajo en segundo plano que reúne el bloque: despertares de rutinas, turnos que esperan o fallaron, trabajo encargado a otro agente, apps creadas o cambiadas, notas guardadas y cambios que el sistema propuso o hizo en sus propias piezas."
+ },
+ "away.seen_keep": {
+  "title": "Entradas vistas",
+  "description": "Cuántas entradas vistas por la persona se recuerdan, para que no vuelvan a aparecer. Las más antiguas se van primero."
+ },
+ "away.earlier_max": {
+  "title": "Entradas ya vistas",
+  "description": "Cuántas entradas ya vistas sigue mostrando el registro de despertares en 'ya vistas'."
+ },
+ "away.line_chars": {
+  "title": "Longitud de la línea",
+  "description": "La línea más larga que muestra una entrada; las más largas se cortan en una palabra."
+ },
+ "away.words": {
+  "title": "Textos de las entradas",
+  "description": "Lo que dice una entrada, por código de idioma; el inglés es el idioma de reserva. {question}, {agent}, {title}, {app}, {note} y {line} se rellenan."
+ },
+ "adapting": {
+  "title": "Adaptación",
+  "description": ""
+ },
+ "adapting.new_agent": {
+  "title": "Agentes nuevos",
+  "description": "Quién puede añadir un agente nuevo: fixed (solo la persona), propose (un agente lo propone y la persona decide) o adapt (un agente lo añade y se lo dice a la persona)."
+ },
+ "adapting.agent_instructions": {
+  "title": "Instrucciones del agente",
+  "description": "Quién puede cambiar las instrucciones de un agente."
+ },
+ "adapting.new_skill": {
+  "title": "Habilidades nuevas",
+  "description": "Quién puede añadir una habilidad nueva."
+ },
+ "adapting.skill_edit": {
+  "title": "Edición de habilidades",
+  "description": "Quién puede cambiar una habilidad que ya existe."
+ },
+ "adapting.dir": {
+  "title": "Carpeta de cambios",
+  "description": "Dónde se guardan las elecciones de la persona, cada propuesta y cambio, el historial de cada agente y habilidad, y los agentes creados así."
+ },
+ "adapting.skills_dir": {
+  "title": "Carpeta de habilidades",
+  "description": "Las habilidades propias de la persona, creadas o cambiadas así. Una de aquí con el nombre de una habilidad incluida se usa en su lugar."
+ },
+ "adapting.instructions_chars": {
+  "title": "Longitud de las instrucciones",
+  "description": "Las instrucciones más largas que se le pueden dar a un agente por esta vía."
+ },
+ "adapting.skill_chars": {
+  "title": "Longitud del SKILL.md",
+  "description": "El SKILL.md más largo escrito por esta vía."
+ },
+ "adapting.why_chars": {
+  "title": "Longitud del motivo",
+  "description": "El motivo más largo que lleva un cambio, tal como lo lee la persona."
+ },
+ "adapting.diff_lines": {
+  "title": "Líneas del diff",
+  "description": "Cuántas líneas cambiadas guarda el diff de un cambio para la persona; además dice cuántas más hay."
+ },
+ "adapting.new_agent_tools": {
+  "title": "Herramientas del agente nuevo",
+  "description": "Las herramientas que se le pueden dar a un agente creado así. Cualquier otra que pida se deja fuera y el cambio lo dice."
+ },
+ "adapting.new_agent_icon": {
+  "title": "Icono del agente nuevo",
+  "description": "El icono de un agente nuevo cuya propuesta no indica ninguno."
+ },
+ "adapting.words": {
+  "title": "Textos de los cambios",
+  "description": "Cómo se llama un cambio en el bloque y en su tarjeta, por código de idioma; el inglés es el idioma de reserva."
+ },
+ "morning": {
+  "title": "Resumen matutino",
+  "description": ""
+ },
+ "morning.enabled": {
+  "title": "Permitir el resumen",
+  "description": "Si el servidor puede crear un resumen matutino. Si está desactivado, la persona tampoco puede activarlo y la tarjeta del día funciona como antes."
+ },
+ "morning.on": {
+  "title": "Cada mañana",
+  "description": "Si el resumen se crea todas las mañanas hasta que la persona diga lo contrario."
+ },
+ "morning.at": {
+  "title": "Hora",
+  "description": "La hora del día a la que se crea, como HH:MM, hasta que la persona la cambie. Dentro de las horas de silencio, espera a que terminen."
+ },
+ "morning.notify": {
+  "title": "Notificación",
+  "description": "Si además envía una notificación, retenida como cualquier otra por el permiso de notificar del agente, el silencio de la persona, las horas de silencio y el límite diario."
+ },
+ "morning.agent": {
+  "title": "Agente",
+  "description": "El agente que lo escribe: su ruta de modelo, sus notas y las conexiones que se le dan."
+ },
+ "morning.tools": {
+  "title": "Herramientas",
+  "description": "Las herramientas que puede usar además de las de las conexiones, y solo aquellas que tiene el agente, que no escriben y que el agente puede usar sin preguntar."
+ },
+ "morning.connectors": {
+  "title": "Conexiones",
+  "description": "Si puede leer las conexiones dadas a su agente (un calendario, por ejemplo), con los mismos permisos que cualquier turno: una herramienta que preguntaría no se ejecuta."
+ },
+ "morning.place": {
+  "title": "Lugar",
+  "description": "Dónde se consulta el tiempo. Sin definir, el lugar de la app del tiempo de la persona, si tiene una; si no, el modelo lo busca en las notas o deja el tiempo fuera."
+ },
+ "morning.max_rounds": {
+  "title": "Rondas máximas",
+  "description": "Cuántas veces puede pedir herramientas su ejecución antes de tener que responder."
+ },
+ "morning.timeout_seconds": {
+  "title": "Duración máxima",
+  "description": "Cuánto puede tardar su ejecución en total."
+ },
+ "morning.catch_up_hours": {
+  "title": "Puesta al día",
+  "description": "Un resumen perdido mientras el servidor estaba caído se crea igualmente cuando vuelve, si su hora tiene como mucho esta antigüedad."
+ },
+ "morning.line_chars": {
+  "title": "Longitud de la línea",
+  "description": "La línea más larga que lleva su notificación."
+ },
+ "morning.dir": {
+  "title": "Carpeta de estado",
+  "description": "Dónde se guardan la elección de la persona (activado, hora, notificación) y el último día en que se creó."
+ },
+ "morning.names": {
+  "title": "Nombres",
+  "description": "Cómo se llama en el teléfono y en el registro de despertares, por código de idioma."
+ },
+ "morning.titles": {
+  "title": "Títulos",
+  "description": "El título de su notificación, por código de idioma."
+ },
+ "morning.debug_trigger": {
+  "title": "Prueba manual",
+  "description": "Si POST /debug/morning crea el resumen ahora, para probarlo. Desactivado en un servidor real."
+ },
+ "steering": {
+  "title": "Guiado",
+  "description": ""
+ },
+ "steering.enabled": {
+  "title": "Permitir el guiado",
+  "description": "Si la persona puede guiar un turno mientras se ejecuta."
+ },
+ "steering.max_chars": {
+  "title": "Longitud de la indicación",
+  "description": "La línea de guiado más larga."
+ },
+ "steering.max_per_run": {
+  "title": "Guiados por turno",
+  "description": "Cuántas veces se puede guiar un mismo turno."
+ },
+ "steering.note": {
+  "title": "Nota de guiado",
+  "description": "Cómo le llega una línea de guiado al modelo en su siguiente paso."
+ },
+ "steering.rewrite_answer": {
+  "title": "Reescribir la respuesta",
+  "description": "Si una respuesta que se estaba escribiendo cuando llegó una línea de guiado se vuelve a escribir con ella, en lugar de que la línea espere al siguiente mensaje."
+ },
+ "steering.nudges_max": {
+  "title": "Sugerencias máximas",
+  "description": "Cuántas sugerencias puede ofrecer un agente a la vez."
+ },
+ "steering.nudge_chars": {
+  "title": "Longitud de las sugerencias",
+  "description": "La sugerencia más larga."
+ },
+ "providers": {
+  "title": "Proveedores",
+  "description": ""
+ },
+ "models": {
+  "title": "Modelos",
+  "description": ""
+ },
+ "language": {
+  "title": "Idioma",
+  "description": "El idioma en el que se escribe cada texto. Sin definir, el modelo sigue a la persona, y un mensaje corto o con faltas no lo cambia."
+ },
+ "prompts": {
+  "title": "Instrucciones",
+  "description": ""
+ },
+ "prompts.follow_language": {
+  "title": "Seguir el idioma",
+  "description": ""
+ },
+ "prompts.phone_language": {
+  "title": "Idioma del teléfono",
+  "description": ""
+ },
+ "prompts.today": {
+  "title": "Hoy",
+  "description": ""
+ },
+ "prompts.fixed_language": {
+  "title": "Idioma fijo",
+  "description": ""
+ },
+ "prompts.skills": {
+  "title": "Habilidades",
+  "description": ""
+ },
+ "prompts.memory": {
+  "title": "Memoria",
+  "description": ""
+ },
+ "prompts.note_kept_out": {
+  "title": "Nota excluida",
+  "description": ""
+ },
+ "prompts.profile": {
+  "title": "Perfil",
+  "description": "Cómo entra el perfil de la persona en el prompt de cada agente. {about} es lo que dice, unas frases."
+ },
+ "prompts.profile_groups": {
+  "title": "Grupos del perfil",
+  "description": "La frase que dice juntas las preferencias de un grupo, por grupo. {items} son sus palabras, unidas."
+ },
+ "prompts.profile_and": {
+  "title": "Conjunción del perfil",
+  "description": "La palabra que va antes del último elemento de un grupo."
+ },
+ "prompts.profile_shown": {
+  "title": "Perfil, en tu idioma",
+  "description": "`profile` en otros idiomas, por código de idioma: lo que lees en el móvil de lo que leen los agentes."
+ },
+ "prompts.profile_groups_shown": {
+  "title": "Grupos del perfil, en tu idioma",
+  "description": "`profile_groups` en otros idiomas, por código de idioma."
+ },
+ "prompts.profile_and_shown": {
+  "title": "Conjunción del perfil, en tu idioma",
+  "description": "`profile_and` en otros idiomas, por código de idioma."
+ },
+ "prompts.tool_working": {
+  "title": "Herramienta desconocida",
+  "description": "La línea discreta que ves mientras corre una herramienta que Medra no conoce, por código de idioma."
+ },
+ "prompts.tool_unknown": {
+  "title": "Herramienta desconocida",
+  "description": ""
+ },
+ "prompts.tool_denied": {
+  "title": "Herramienta denegada",
+  "description": ""
+ },
+ "prompts.tool_needs_approval": {
+  "title": "Herramienta pendiente de aprobación",
+  "description": ""
+ },
+ "prompts.tool_refused": {
+  "title": "Herramienta rechazada",
+  "description": ""
+ },
+ "prompts.tool_unanswered": {
+  "title": "Herramienta sin respuesta",
+  "description": ""
+ },
+ "prompts.run_interrupted": {
+  "title": "Ejecución interrumpida",
+  "description": "Lo que dice una conversación cuando un reinicio del servidor cortó su turno (Runs.recover)."
+ },
+ "prompts.tool_bad_arguments": {
+  "title": "Argumentos no válidos",
+  "description": ""
+ },
+ "prompts.tool_broken_arguments": {
+  "title": "Argumentos mal formados",
+  "description": ""
+ },
+ "prompts.wake": {
+  "title": "Despertar",
+  "description": ""
+ },
+ "prompts.wake_by_time": {
+  "title": "Despertar por hora",
+  "description": ""
+ },
+ "prompts.wake_by_hand": {
+  "title": "Despertar manual",
+  "description": ""
+ },
+ "prompts.wake_by_event": {
+  "title": "Despertar por evento",
+  "description": "Por qué se despertó una rutina, según el tipo de evento, tal como se le dice al modelo. Sus {fields} son el detalle del evento."
+ },
+ "prompts.notify_sent": {
+  "title": "Notificación enviada",
+  "description": ""
+ },
+ "prompts.notify_held": {
+  "title": "Notificación retenida",
+  "description": ""
+ },
+ "prompts.notify_why": {
+  "title": "Motivo de retención",
+  "description": "Por qué se retuvo una notificación, según el motivo, tal como se le dice al modelo."
+ },
+ "prompts.connectors": {
+  "title": "Conexiones",
+  "description": ""
+ },
+ "prompts.connector_error": {
+  "title": "Error de conexión",
+  "description": ""
+ },
+ "prompts.connector_timeout": {
+  "title": "Conexión sin respuesta",
+  "description": ""
+ },
+ "prompts.connector_unreachable": {
+  "title": "Conexión inaccesible",
+  "description": ""
+ },
+ "prompts.connector_needs_sign_in": {
+  "title": "Conexión sin sesión",
+  "description": ""
+ },
+ "prompts.adapting": {
+  "title": "Adaptación",
+  "description": "La única línea que se le dice a un agente con una herramienta que cambia piezas de Medra sobre ellas."
+ },
+ "prompts.adapting_done": {
+  "title": "Adaptación terminada",
+  "description": "Lo que una herramienta que cambia piezas de Medra le dice al modelo, según el resultado."
+ },
+ "prompts.connector_suggest": {
+  "title": "Sugerir conexión",
+  "description": ""
+ },
+ "prompts.connector_suggested": {
+  "title": "Conexión sugerida",
+  "description": ""
+ },
+ "prompts.connector_already": {
+  "title": "Conexión ya existente",
+  "description": ""
+ },
+ "prompts.connector_unknown": {
+  "title": "Conexión desconocida",
+  "description": ""
+ },
+ "prompts.tool_failed": {
+  "title": "Herramienta fallida",
+  "description": ""
+ },
+ "prompts.server_error": {
+  "title": "Error del servidor",
+  "description": ""
+ },
+ "prompts.steps_left": {
+  "title": "Pasos restantes",
+  "description": ""
+ },
+ "prompts.app_maker_failed": {
+  "title": "Fallo del creador de apps",
+  "description": "Qué falló en una compilación, según el motivo, tal como se le dice al agente que llama. Se rellenan {steps}, {seconds} y {cause}."
+ },
+ "prompts.app_maker_failed_tell": {
+  "title": "Aviso de fallo al creador",
+  "description": ""
+ },
+ "prompts.retry_status": {
+  "title": "Estado de reintento",
+  "description": "La línea discreta que ve la persona cuando una llamada al modelo falló de paso y se repite, según el código de idioma."
+ },
+ "prompts.repair_status": {
+  "title": "Estado de reparación",
+  "description": "La línea discreta que ve la persona cuando el lector encontró fallos en una pantalla y el modelo la vuelve a escribir, según el código de idioma."
+ },
+ "prompts.screen_marker": {
+  "title": "Marcador de pantalla",
+  "description": ""
+ },
+ "prompts.proactive_day": {
+  "title": "Día proactivo",
+  "description": ""
+ },
+ "prompts.morning": {
+  "title": "Resumen de la mañana",
+  "description": "La guía libre para el resumen de la mañana (morning.py). {facts} es lo que el servidor ya sabe (el tiempo, los objetivos y recordatorios de las apps, lo que hicieron o esperan los agentes); {services} dice qué servicios conectados puede leer, o está vacío."
+ },
+ "prompts.morning_services": {
+  "title": "Servicios del resumen",
+  "description": "La línea de la guía del resumen de la mañana que nombra los servicios conectados que puede leer. Se omite cuando no hay ninguno conectado."
+ },
+ "prompts.live_app": {
+  "title": "App en vivo",
+  "description": ""
+ },
+ "prompts.app_maker_job": {
+  "title": "Trabajo del creador de apps",
+  "description": ""
+ },
+ "prompts.app_maker_new": {
+  "title": "App nueva del creador",
+  "description": ""
+ },
+ "prompts.app_maker_change": {
+  "title": "Cambio del creador de apps",
+  "description": ""
+ },
+ "prompts.app_maker_blind": {
+  "title": "Creador de apps a ciegas",
+  "description": ""
+ },
+ "prompts.page": {
+  "title": "Página",
+  "description": ""
+ },
+ "prompts.page_context": {
+  "title": "Contexto de la página",
+  "description": ""
+ },
+ "prompts.page_asked": {
+  "title": "Pregunta en la página",
+  "description": ""
+ },
+ "prompts.page_parent": {
+  "title": "Página superior",
+  "description": ""
+ },
+ "prompts.page_earlier": {
+  "title": "Página previa",
+  "description": ""
+ },
+ "prompts.page_answer": {
+  "title": "Respuesta de la página",
+  "description": ""
+ },
+ "prompts.title_follow_language": {
+  "title": "Título según el idioma",
+  "description": ""
+ },
+ "prompts.title_fixed_language": {
+  "title": "Título en idioma fijo",
+  "description": ""
+ },
+ "prompts.app_maker_skill": {
+  "title": "Habilidad del creador de apps",
+  "description": ""
+ },
+ "prompts.app_planner_job": {
+  "title": "Trabajo del planificador",
+  "description": ""
+ },
+ "prompts.app_planner_new": {
+  "title": "App nueva del planificador",
+  "description": ""
+ },
+ "prompts.app_planner_change": {
+  "title": "Cambio del planificador",
+  "description": ""
+ },
+ "prompts.app_planner_asking": {
+  "title": "Preguntas del planificador",
+  "description": "Lo que se le dice al planificador sobre preguntar, según el valor de app_plan. {questions} es app_plan_max_questions."
+ },
+ "prompts.app_planner_no_history": {
+  "title": "Planificador sin historial",
+  "description": ""
+ },
+ "prompts.app_planner_doubt": {
+  "title": "Duda del planificador",
+  "description": ""
+ },
+ "prompts.app_builder_plan": {
+  "title": "Plan del constructor",
+  "description": ""
+ },
+ "prompts.app_builder_design": {
+  "title": "Diseño del constructor",
+  "description": ""
+ },
+ "prompts.ask_nobody": {
+  "title": "Preguntar a nadie",
+  "description": ""
+ },
+ "prompts.ask_no_more": {
+  "title": "No preguntar más",
+  "description": ""
+ },
+ "prompts.ask_why_your_way": {
+  "title": "Motivo de tu forma",
+  "description": ""
+ },
+ "prompts.ask_why_spent": {
+  "title": "Motivo del gasto",
+  "description": ""
+ },
+ "prompts.ask_why_building": {
+  "title": "Pregunta por qué construye",
+  "description": ""
+ },
+ "prompts.ask_why_not_planning": {
+  "title": "Pregunta por qué no planifica",
+  "description": ""
+ },
+ "prompts.ask_unanswered": {
+  "title": "Pregunta sin responder",
+  "description": ""
+ },
+ "prompts.ask_answered": {
+  "title": "Pregunta respondida",
+  "description": ""
+ },
+ "prompts.ask_your_way": {
+  "title": "Pregunta a tu manera",
+  "description": ""
+ },
+ "prompts.ask_other": {
+  "title": "Pregunta otra cosa",
+  "description": ""
+ },
+ "prompts.plan_approved": {
+  "title": "Plan aprobado",
+  "description": ""
+ },
+ "prompts.plan_approved_edited": {
+  "title": "Plan aprobado y editado",
+  "description": ""
+ },
+ "prompts.plan_unshown": {
+  "title": "Plan no mostrado",
+  "description": ""
+ },
+ "prompts.plan_again": {
+  "title": "Planificar de nuevo",
+  "description": ""
+ },
+ "prompts.plan_unanswered": {
+  "title": "Plan sin responder",
+  "description": ""
+ },
+ "prompts.app_maker_texts": {
+  "title": "Textos del creador de apps",
+  "description": "Lo que las herramientas del planificador y del constructor responden al modelo y los fallos que nombran las comprobaciones del constructor, por clave (maker/words.py las tiene todas). {name} se rellena. Una clave puesta aquí sustituye ese texto; el resto mantienen sus valores por defecto."
+ },
+ "prompts.app_maker_tools": {
+  "title": "Herramientas del creador de apps",
+  "description": "Lo que el modelo lee sobre cada herramienta de make_app, change_app, el planificador y el constructor, por nombre de herramienta, y sobre cada argumento como `tool.argument`. Una clave puesta aquí sustituye esa; el resto mantienen sus valores por defecto."
+ },
+ "agents_dir": {
+  "title": "Carpeta de agentes",
+  "description": ""
+ },
+ "core_agent": {
+  "title": "Agente principal",
+  "description": "El agente que siempre está ahí: no se puede pausar ni despedir."
+ },
+ "default_hire_days": {
+  "title": "Días de contratación por defecto",
+  "description": "Cuánto tiempo trabaja un agente contratado antes de que termine su contrato. None significa que no tiene fin."
+ },
+ "autonomy_modes": {
+  "title": "Modos de autonomía",
+  "description": "Qué puede hacer un agente contratado por su cuenta, por nombre. `ask` y `act` son los que ofrece la app; una llamada que sale de la máquina sigue preguntando en `act`."
+ },
+ "default_autonomy_mode": {
+  "title": "Modo de autonomía por defecto",
+  "description": "El modo con el que empieza una contratación. Tiene que ser uno de `autonomy_modes`."
+ },
+ "tool_sources": {
+  "title": "Fuentes de herramientas",
+  "description": "Qué lee una herramienta, por la primera palabra de su nombre. La app lo dice con sus propias palabras. Una herramienta que no está aquí se muestra por esa primera palabra; una vacía no lee nada de la persona y se queda fuera (ofrecer sugerencias, preguntar a otro agente, que dice él mismo lo que lee)."
+ },
+ "report_max_chars": {
+  "title": "Caracteres máximos del informe",
+  "description": "Lo último que dijo un agente se guarda en una línea, recortada a estos caracteres."
+ },
+ "notes_dir": {
+  "title": "Carpeta de notas",
+  "description": ""
+ },
+ "memory_dir": {
+  "title": "Carpeta de memoria",
+  "description": "Dónde guarda Medra lo que sabe de cada nota además de su texto: su grupo, qué agentes la leen y el registro de cambios. Sin definir, una carpeta `.memory` dentro de notes_dir."
+ },
+ "memory_groups": {
+  "title": "Grupos de memoria",
+  "description": "Los grupos en los que se muestran las notas, en este orden. Los agentes meten una nota en uno cuando la crean."
+ },
+ "memory_default_group": {
+  "title": "Grupo de memoria por defecto",
+  "description": "El grupo de una nota que no tiene ninguno."
+ },
+ "memory_log_max": {
+  "title": "Máximo del registro de memoria",
+  "description": "Cuántos cambios guarda el registro de una nota."
+ },
+ "memory_show_app_notes": {
+  "title": "Mostrar notas de apps",
+  "description": "Si las notas que las apps guardan con sus datos aparecen entre lo que Medra sabe de la persona."
+ },
+ "approval_seconds": {
+  "title": "Segundos de aprobación",
+  "description": "Cuánto espera una pregunta a la persona una respuesta antes de contar como no."
+ },
+ "conversations_dir": {
+  "title": "Carpeta de conversaciones",
+  "description": "Dónde se guardan las conversaciones cuyos turnos corren en el servidor: una carpeta cada una, con su registro de eventos."
+ },
+ "run_approval_seconds": {
+  "title": "Segundos de aprobación en ejecución",
+  "description": "Cuánto espera un turno que corre en el servidor la respuesta de la persona a una pregunta. El teléfono puede estar lejos, así que espera mucho; una respuesta que no llega a tiempo cuenta como no."
+ },
+ "run_ping_seconds": {
+  "title": "Segundos de ping en ejecución",
+  "description": "Cada cuánto oye un ping un cliente que sigue un turno mientras no pasa nada más, para que la conexión siga abierta."
+ },
+ "steps_left_warning": {
+  "title": "Aviso de pasos restantes",
+  "description": "Cuando quedan estas rondas de herramientas en un turno, se le dice al modelo una vez (prompts.steps_left). 0 nunca se lo dice. El creador de apps tiene el suyo (app_maker_steps_warning)."
+ },
+ "max_tool_rounds": {
+  "title": "Rondas máximas de herramientas",
+  "description": "Cuántas veces en un turno puede pedir herramientas el modelo antes de tener que responder."
+ },
+ "library_prompt": {
+  "title": "Instrucción de la biblioteca",
+  "description": ""
+ },
+ "skills_dir": {
+  "title": "Carpeta de habilidades",
+  "description": "Las habilidades que pueden cargar los agentes, una carpeta cada una con un SKILL.md (ver harness/skills.py)."
+ },
+ "check_enabled": {
+  "title": "Comprobación activada",
+  "description": "Leer cada pantalla que escribe el modelo con el lector de la biblioteca y pedirle al modelo que corrija los fallos (hasta repair_attempts veces). Necesita Node."
+ },
+ "check_script": {
+  "title": "Script de comprobación",
+  "description": "El lector incluido, construido con `pnpm --filter @medra/library bundle`."
+ },
+ "check_timeout_seconds": {
+  "title": "Segundos de espera de comprobación",
+  "description": "Cuánto puede tardar el lector en una pantalla antes de que la respuesta salga sin comprobar."
+ },
+ "sandbox_max_chars": {
+  "title": "Caracteres máximos del sandbox",
+  "description": "Una parte libre (una pieza de Sandbox) puede tener estos caracteres de HTML, CSS y JS."
+ },
+ "sandbox_fault_quote_chars": {
+  "title": "Caracteres de cita de fallos",
+  "description": "Un fallo en una parte libre cita estos caracteres alrededor de donde está, para que el modelo lo encuentre sin volver a leer la parte."
+ },
+ "sandbox_fault_quotes": {
+  "title": "Citas de fallos",
+  "description": "En cuántos sitios del mismo fallo cita la comprobación de una parte; dice cuántos más hay."
+ },
+ "sandbox_max_domains": {
+  "title": "Dominios máximos del sandbox",
+  "description": "Cuántos hosts https puede declarar una parte libre. La persona permite cada uno en el teléfono."
+ },
+ "sandbox_fetch_timeout_seconds": {
+  "title": "Segundos de espera de descarga",
+  "description": "Cuánto puede tardar medra.fetch, la petición de una parte a través del servidor."
+ },
+ "network_secrets": {
+  "title": "Secretos de red",
+  "description": "Cabeceras que añade la herramienta de red para un host, como una clave de API: {\"api.example.com\": {\"X-Api-Key\": \"...\"}}. Nunca se muestran al modelo ni a una app."
+ },
+ "sandbox_fetch_max_bytes": {
+  "title": "Bytes máximos de descarga",
+  "description": "Lo máximo que puede traer la petición de una parte a través del servidor."
+ },
+ "repair_attempts": {
+  "title": "Intentos de reparación",
+  "description": "Cuántas veces se le pide al modelo que corrija una pantalla en la que el lector encontró fallos."
+ },
+ "keep_screens": {
+  "title": "Pantallas conservadas",
+  "description": "Cuántas de las últimas pantallas del historial se envían enteras. Las más viejas se convierten en una marca, para que el modelo no las copie."
+ },
+ "history_turns": {
+  "title": "Turnos de historial",
+  "description": "Cuántos turnos anteriores se envían con un mensaje nuevo."
+ },
+ "auth_required": {
+  "title": "Autenticación obligatoria",
+  "description": "Cada petición necesita un token de dispositivo del emparejamiento (`python -m medra.pair`) o el token de administración. Apagado, el servidor queda abierto a quien llegue a él: solo para desarrollo en la propia máquina."
+ },
+ "auth_token": {
+  "title": "Token de administración",
+  "description": "Un token de administración. Cuando está puesto (o cuando lo está la variable que indica auth_token_env), se deja entrar como `Authorization: Bearer <token>` además de los dispositivos emparejados, y el servidor nunca queda abierto."
+ },
+ "auth_token_env": {
+  "title": "Variable del token de administración",
+  "description": "La variable que guarda el token de administración, leída del entorno o de `.env`, para que no tenga que vivir en medra.toml."
+ },
+ "connectors": {
+  "title": "Conexiones",
+  "description": "Servicios de fuera que traen herramientas por MCP. Ver docs/SELF-HOSTING.md, «Connectors»."
+ },
+ "connectors_dir": {
+  "title": "Carpeta de conexiones",
+  "description": "Lo que la persona cambió de cada conexión desde el teléfono, y el registro propio de cada servidor stdio."
+ },
+ "connector_start_timeout_seconds": {
+  "title": "Segundos de arranque de conexión",
+  "description": "Cuánto puede tardar una conexión en arrancar y listar sus herramientas antes de contar como fallida."
+ },
+ "connector_call_timeout_seconds": {
+  "title": "Segundos de llamada de conexión",
+  "description": "Cuánto puede tardar una llamada a la herramienta de una conexión."
+ },
+ "connector_ping_seconds": {
+  "title": "Segundos de ping de conexión",
+  "description": "Cada cuánto se le vuelven a pedir sus herramientas a una conexión conectada, para que una que se fue se vea como fallida y se arranque de nuevo, y una que cambió sus herramientas las tenga cambiadas."
+ },
+ "connector_retry_seconds": {
+  "title": "Segundos de reintento de conexión",
+  "description": "Cuánto espera una conexión que falló antes de volver a intentarlo. La espera se duplica cada vez."
+ },
+ "connector_retry_max_seconds": {
+  "title": "Segundos máximos de reintento",
+  "description": "La espera más larga entre dos intentos de una conexión que no para de fallar."
+ },
+ "connector_titles": {
+  "title": "Títulos de conexiones",
+  "description": "Qué dice la línea de estado para la herramienta de una conexión que no tiene título propio, por idioma."
+ },
+ "connector_catalog": {
+  "title": "Catálogo de conexiones",
+  "description": "Los servicios que el teléfono puede añadir con un toque. Solo esta lista puede añadir una conexión stdio."
+ },
+ "connector_oauth_clients": {
+  "title": "Clientes OAuth de conexiones",
+  "description": "Los clientes OAuth propios de la persona, por nombre de conexión o id de catálogo. Uno puesto aquí se usa antes que nada."
+ },
+ "connector_guides": {
+  "title": "Guías de conexiones",
+  "description": "Las guías que muestra el teléfono para configurar una conexión, por id: una por servicio que necesita pasos (google, github, home_assistant, notion, slack) y una por tipo de configuración (sign_in, own_client, token, headers, env). Escribir una reemplaza la predeterminada con ese id."
+ },
+ "connector_registry_url": {
+  "title": "URL del registro de conexiones",
+  "description": "El registro MCP que lee la búsqueda del catálogo (su lista `servers`). Vacío, el catálogo es solo connector_catalog."
+ },
+ "connector_registry_refresh_hours": {
+  "title": "Horas de refresco del registro",
+  "description": "Cada cuántas horas el servidor vuelve a leer el registro, pidiendo solo lo que cambió desde la última vez."
+ },
+ "connector_registry_page_size": {
+  "title": "Tamaño de página del registro",
+  "description": "Cuántos servidores pide cada petición al registro."
+ },
+ "connector_registry_max_servers": {
+  "title": "Servidores máximos del registro",
+  "description": "El máximo de servidores que se guardan del registro."
+ },
+ "connector_registry_timeout_seconds": {
+  "title": "Segundos de espera del registro",
+  "description": "Cuánto puede tardar una petición al registro."
+ },
+ "connector_registry_transports": {
+  "title": "Transportes del registro",
+  "description": "Los tipos de remoto que tiene que ofrecer un servidor del registro para aparecer. Medra habla Streamable HTTP."
+ },
+ "connector_registry_programs": {
+  "title": "Programas del registro",
+  "description": "Guardar también los servidores del registro que solo corren como programa (un paquete de npm, PyPI o contenedor). El teléfono nunca los muestra; GET /connectors/registry/programs los lista, escritos como una entrada de medra.toml."
+ },
+ "connector_catalog_results": {
+  "title": "Resultados del catálogo",
+  "description": "El máximo de resultados que devuelve una búsqueda del catálogo."
+ },
+ "connector_value_max_chars": {
+  "title": "Caracteres máximos de un valor",
+  "description": "El valor más largo que el teléfono puede dar a una conexión (una clave, un token, un secreto de cliente)."
+ },
+ "connector_setup_wait_seconds": {
+  "title": "Segundos de espera de configuración",
+  "description": "Cuánto espera la configuración de una conexión a que se conecte antes de responder con su estado."
+ },
+ "connector_key_env": {
+  "title": "Variable de la clave",
+  "description": "La variable, en el entorno o en `.env`, cuyo valor cifra los inicios de sesión guardados en el servidor. Sin ella nadie puede iniciar sesión."
+ },
+ "connector_client_metadata": {
+  "title": "Metadatos del cliente",
+  "description": "Ofrece el documento de metadatos del ID de cliente de este servidor (en public_url) a los servicios que lo aceptan, antes de un registro dinámico. El servicio lo descarga, así que solo funciona si se puede llegar a public_url desde internet."
+ },
+ "connector_client_name": {
+  "title": "Nombre del cliente",
+  "description": "El nombre que muestra un servicio en su página de inicio de sesión."
+ },
+ "connector_allow_private": {
+  "title": "Permitir direcciones privadas",
+  "description": "Deja que el inicio de sesión siga direcciones en redes privadas, de bucle local o de enlace local, o por http sin cifrar. Desactivado, solo se siguen direcciones https de internet, además de la dirección de la propia conexión."
+ },
+ "connector_sign_in_seconds": {
+  "title": "Espera del inicio de sesión",
+  "description": "Cuánto espera un inicio de sesión a que la persona termine en el navegador."
+ },
+ "connector_new_tools_ask": {
+  "title": "Preguntar por herramientas nuevas",
+  "description": "Una herramienta nueva para Medra, o una que su servidor ha cambiado, pregunta la primera vez aunque diga que solo lee."
+ },
+ "connector_card_chars": {
+  "title": "Caracteres de la tarjeta",
+  "description": "Cuánto de lo que respondió una conexión guarda la tarjeta de la conversación, para poder abrir una llamada."
+ },
+ "connector_card_lines": {
+  "title": "Líneas de la tarjeta",
+  "description": "Cuántas líneas de lo que se pidió guarda la tarjeta."
+ },
+ "connector_always": {
+  "title": "Siempre de la conexión",
+  "description": "La respuesta de la tarjeta de pregunta que pone la herramienta de una conexión en Siempre, por idioma."
+ },
+ "connector_signed_in_page": {
+  "title": "Página de inicio correcto",
+  "description": "Lo que muestra el navegador cuando un inicio de sesión vuelve al servidor, por idioma."
+ },
+ "connector_sign_in_failed_page": {
+  "title": "Página de error",
+  "description": "Lo que muestra el navegador cuando un inicio de sesión vuelve sin un código o sin nada pendiente, por idioma."
+ },
+ "connector_return_link": {
+  "title": "Enlace de vuelta",
+  "description": "Adónde manda el teléfono de vuelta la página después de un inicio de sesión."
+ },
+ "ask_title": {
+  "title": "Título de la pregunta",
+  "description": "El título de la tarjeta de pregunta cuando una llamada pregunta primero, por idioma: {agent} es el nombre del agente y {action} lo que haría la llamada, de tool_questions."
+ },
+ "ask_always": {
+  "title": "Siempre para una app",
+  "description": "La respuesta de la tarjeta de pregunta que guarda un sí para una app (sube el nivel del agente ahí), por idioma."
+ },
+ "tool_questions": {
+  "title": "Preguntas de herramientas",
+  "description": "Lo que haría una llamada, por herramienta (o herramienta.acción) e idioma, tal como lo dice la tarjeta de pregunta después de ask_title: la acción y unas palabras para sus detalles. Cada herramienta rellena los campos que nombra (tools/registry.py Said); `tool` es para una herramienta sin palabras propias."
+ },
+ "public_url": {
+  "title": "URL pública",
+  "description": "La dirección a la que los teléfonos llegan a este servidor, puesta en el QR de emparejamiento. Si no se define, `medra.pair` necesita --url."
+ },
+ "devices_file": {
+  "title": "Archivo de dispositivos",
+  "description": "Los dispositivos emparejados, con un SHA-256 de cada token (nunca el token)."
+ },
+ "pairing_file": {
+  "title": "Archivo de emparejamiento",
+  "description": "El único código de emparejamiento pendiente de usar, como un SHA-256."
+ },
+ "pair_code_length": {
+  "title": "Longitud del código",
+  "description": "Cuántos caracteres tiene un código de emparejamiento."
+ },
+ "pair_code_minutes": {
+  "title": "Duración del código",
+  "description": "Cuánto tiempo funciona un código de emparejamiento."
+ },
+ "pair_max_attempts": {
+  "title": "Intentos máximos",
+  "description": "Cuántos códigos erróneos anulan el código que está esperando."
+ },
+ "device_seen_every_seconds": {
+  "title": "Frecuencia del último acceso",
+  "description": "Cada cuánto se escribe la última vez que se vio un dispositivo."
+ },
+ "max_message_chars": {
+  "title": "Longitud del mensaje",
+  "description": "El mensaje más largo que puede llevar una petición."
+ },
+ "max_history_messages": {
+  "title": "Mensajes de historial",
+  "description": "Cuántos mensajes anteriores puede llevar una petición. Con más, se rechaza, no se recorta."
+ },
+ "max_history_chars": {
+  "title": "Caracteres de historial",
+  "description": "El máximo de texto que pueden sumar juntos todos los mensajes anteriores de una petición."
+ },
+ "max_concurrent_turns": {
+  "title": "Turnos simultáneos",
+  "description": "Cuántos turnos pueden correr a la vez. 0 significa sin límite. Por encima, una petición se rechaza con 429."
+ },
+ "provider_timeout_seconds": {
+  "title": "Espera del proveedor",
+  "description": "Cuánto puede esperar una llamada a un proveedor de modelos una respuesta antes de fallar."
+ },
+ "settings_overrides_file": {
+  "title": "Archivo de ajustes cambiados",
+  "description": "Los ajustes que la persona cambió desde la sección Avanzado del teléfono, aplicados sobre medra.toml al arrancar el servidor y al momento cuando se cambian (medra/overrides.py)."
+ },
+ "settings_server_only": {
+  "title": "Ajustes solo del servidor",
+  "description": "Ajustes que el teléfono muestra pero no cambia, además de los que las reglas ya dejan en el servidor (secretos, seguridad, red, rutas, listas y textos largos). Un nombre que termina en punto es un grupo entero (`prompts.`)."
+ },
+ "settings_short_text_chars": {
+  "title": "Longitud de textos cortos",
+  "description": "El ajuste de texto más largo que el teléfono puede cambiar; uno más largo, como un prompt, se cambia en el servidor."
+ },
+ "model_choices_file": {
+  "title": "Archivo de modelos elegidos",
+  "description": "El modelo que la persona eligió para cada rol en la pantalla Modelos del teléfono. Una elección gana al ajuste del rol y al manifiesto del agente."
+ },
+ "profile_file": {
+  "title": "Archivo del perfil",
+  "description": "El perfil de la persona: cada preferencia con su valor, de dónde salió, cuánta certeza hay y cuándo cambió, y lo que se le propone (medra/profile.py)."
+ },
+ "profile_preferences": {
+  "title": "Preferencias del perfil",
+  "description": "Las preferencias que tiene el perfil, en el orden en que las muestra el teléfono y las dice el prompt."
+ },
+ "profile_roles": {
+  "title": "Roles del perfil",
+  "description": "Qué preferencias toma el prompt de un rol, por id de rol (`agent:study`) o tipo (`agent`, `titler`). Un rol que no está aquí las toma todas. El que pone títulos solo toma el idioma: un título nombra de qué va una conversación, así que el nombre de la persona o cómo le gustan las respuestas no tienen sitio en él."
+ },
+ "model_fallbacks": {
+  "title": "Modelos de reserva",
+  "description": "Los modelos a los que pasa un rol, en orden, cuando el suyo sigue fallando, por id de rol (`agent:general`, `titler`, `app_builder`...) o `*` para todo rol sin lista propia. Un nombre que no está en `models`, o el propio modelo del rol, se salta, así que un servidor con un solo modelo nunca pasa a otro."
+ },
+ "model_retries": {
+  "title": "Reintentos del modelo",
+  "description": "Cuántas veces se repite una llamada fallida en el mismo modelo antes de que el rol pase al siguiente, por tipo de fallo (providers/fallback.py). Un tipo que no está en la lista no se reintenta."
+ },
+ "model_retry_wait_seconds": {
+  "title": "Espera entre reintentos",
+  "description": "Cuánto esperar antes de volver a llamar a un modelo, multiplicado por el número del intento."
+ },
+ "model_invalid_calls_limit": {
+  "title": "Llamadas inválidas seguidas",
+  "description": "Cuántas rondas de herramientas seguidas en las que ninguna llamada pudo ejecutarse (argumentos rotos, una herramienta que no existe) cuentan como un fallo del modelo."
+ },
+ "model_fallback_notice": {
+  "title": "Aviso de modelo de reserva",
+  "description": "Si una conversación muestra una línea discreta cuando su respuesta sigue con otro modelo que el elegido. Los reintentos en el mismo modelo nunca se muestran."
+ },
+ "tool_timeout_seconds": {
+  "title": "Espera de la herramienta",
+  "description": "Cuánto puede esperar una herramienta que sale a la web."
+ },
+ "web_enabled": {
+  "title": "Activar la web",
+  "description": "Si las herramientas de búsqueda web y de imágenes existen. Un agente aún las necesita en sus `tools`, y de serie una llamada pregunta primero."
+ },
+ "web_provider": {
+  "title": "Proveedor de búsqueda",
+  "description": "El servicio que usan la búsqueda web y la de imágenes."
+ },
+ "web_max_results": {
+  "title": "Resultados por búsqueda",
+  "description": "Cuántos resultados devuelve una búsqueda cuando el modelo no lo dice."
+ },
+ "web_max_results_limit": {
+  "title": "Máximo de resultados",
+  "description": "El máximo de resultados que puede devolver una búsqueda, pida lo que pida el modelo."
+ },
+ "web_timeout_seconds": {
+  "title": "Espera de la búsqueda",
+  "description": "Cuánto puede tardar el servicio de búsqueda."
+ },
+ "web_region": {
+  "title": "Región de búsqueda",
+  "description": "La región que favorecen los resultados, como país-idioma (us-en, es-es para España). ddgs construye hosts a partir de ella, como <language>.wikipedia.org, así que el antiguo `wt-wt` (sin región) llegaba a wt.wikipedia.org, que no existe, y las búsquedas fallaban."
+ },
+ "web_safesearch": {
+  "title": "Filtro de contenido adulto",
+  "description": "Con cuánto rigor filtra el servicio de búsqueda los resultados para adultos."
+ },
+ "web_max_query_chars": {
+  "title": "Longitud de la consulta",
+  "description": "La búsqueda más larga que puede enviar el modelo."
+ },
+ "web_max_title_chars": {
+  "title": "Longitud del título",
+  "description": "El título de un resultado se recorta a esto."
+ },
+ "web_max_snippet_chars": {
+  "title": "Longitud del extracto",
+  "description": "El extracto de un resultado (y un precio indicado) se recorta a esto."
+ },
+ "web_max_url_chars": {
+  "title": "Longitud de la URL",
+  "description": "Un resultado con una URL más larga se deja fuera."
+ },
+ "image_find_enabled": {
+  "title": "Activar búsqueda de imágenes",
+  "description": "Si existe GET /image. Una pantalla nombra lo que quiere ver (`find`) y la app pide la imagen; es una lectura que la persona pidió al ver la respuesta, así que no pregunta primero."
+ },
+ "image_find_max_query_chars": {
+  "title": "Longitud del texto de búsqueda",
+  "description": "El texto `find` más largo que se acepta; uno más largo se recorta."
+ },
+ "image_find_timeout_seconds": {
+  "title": "Espera de la imagen",
+  "description": "Cuánto puede tardar la búsqueda de imágenes para una imagen."
+ },
+ "image_find_rate_per_minute": {
+  "title": "Imágenes por minuto",
+  "description": "Cuántas imágenes se pueden buscar por minuto, sin contar los aciertos de caché. 0 significa sin límite. Por encima, una petición se rechaza con 429."
+ },
+ "image_find_cache_enabled": {
+  "title": "Activar caché de imágenes",
+  "description": "Si se recuerdan las imágenes encontradas (y las que no se encontraron)."
+ },
+ "image_find_cache_ttl_seconds": {
+  "title": "Duración de la caché",
+  "description": "Cuánto se da por buena una imagen recordada, o una búsqueda sin resultado."
+ },
+ "image_find_cache_max_entries": {
+  "title": "Entradas máximas de caché",
+  "description": "Cuántas búsquedas se recuerdan; las más antiguas salen primero."
+ },
+ "image_find_cache_dir": {
+  "title": "Carpeta de la caché",
+  "description": "Dónde se guarda la caché en disco, como un solo archivo JSON."
+ },
+ "max_note_bytes": {
+  "title": "Tamaño máximo de una nota",
+  "description": "Lo máximo que puede ocupar una nota, al escribir y al leer."
+ },
+ "max_tool_result_chars": {
+  "title": "Longitud del resultado de herramienta",
+  "description": "Un resultado de herramienta más largo que esto se recorta antes de que lo vea el modelo."
+ },
+ "max_pending_approvals": {
+  "title": "Preguntas pendientes",
+  "description": "Cuántas preguntas a la persona pueden esperar respuesta a la vez."
+ },
+ "proactive_enabled": {
+  "title": "Activar la tarjeta del día",
+  "description": "Si un agente puede preparar la tarjeta del día cuando se le pide (GET /proactive/today)."
+ },
+ "proactive_agent": {
+  "title": "Agente de la tarjeta del día",
+  "description": "El agente que prepara la tarjeta del día. Tiene que ser una plantilla incluida."
+ },
+ "proactive_tools": {
+  "title": "Herramientas de la tarjeta del día",
+  "description": "Las únicas herramientas que puede usar una ejecución proactiva, y solo si el agente las tiene, no escriben y el agente las permite sin preguntar."
+ },
+ "proactive_max_rounds": {
+  "title": "Rondas máximas",
+  "description": "Cuántas veces puede pedir herramientas una ejecución proactiva antes de tener que responder."
+ },
+ "proactive_timeout_seconds": {
+  "title": "Duración máxima",
+  "description": "Cuánto puede tardar en total una ejecución proactiva."
+ },
+ "proactive_dir": {
+  "title": "Carpeta de tarjetas",
+  "description": "Dónde se guardan las tarjetas, un archivo por fecha."
+ },
+ "proactive_refresh_seconds": {
+  "title": "Espera entre actualizaciones",
+  "description": "El tiempo mínimo entre dos actualizaciones forzadas (POST /proactive/refresh). 0 significa sin límite."
+ },
+ "proactive_schedule": {
+  "title": "Preparación automática de la tarjeta",
+  "description": "Si el servidor prepara la tarjeta solo cada día. Desactivado por defecto porque gasta llamadas al modelo."
+ },
+ "proactive_time": {
+  "title": "Hora de preparación",
+  "description": "La hora local del día a la que el programador prepara la tarjeta, en formato HH:MM."
+ },
+ "wake_enabled": {
+  "title": "Despertares activados",
+  "description": "Si las rutinas despiertan agentes: según su horario y ante eventos del servidor. Desactivado, nada se despierta solo; una rutina aún puede despertarse a mano."
+ },
+ "wake_dir": {
+  "title": "Carpeta de despertares",
+  "description": "Dónde guarda el programador el último hueco que ejecutó cada rutina y el registro de cada despertar."
+ },
+ "wake_tick_seconds": {
+  "title": "Intervalo de comprobación",
+  "description": "Cada cuánto comprueba el programador si hay rutinas pendientes."
+ },
+ "wake_timezone": {
+  "title": "Zona horaria",
+  "description": "La zona horaria con la que se leen los horarios y las horas de silencio, como Europe/Madrid. Sin definir, la del propio servidor."
+ },
+ "wake_max_per_day": {
+  "title": "Máximo de despertares al día",
+  "description": "Cuántas veces al día puede despertarse un agente, sumando horarios y eventos. 0 significa sin límite. Los despertares a mano no cuentan."
+ },
+ "wake_max_per_day_by_agent": {
+  "title": "Máximo diario por agente",
+  "description": "El mismo tope para un agente según su id, por encima de wake_max_per_day."
+ },
+ "wake_quiet_hours": {
+  "title": "Horas de silencio",
+  "description": "Cuándo no se despierta ningún agente, como HH:MM-HH:MM (puede cruzar la medianoche). Un horario que cae dentro se ejecuta una vez al terminar; un evento dentro no despierta a nadie. Sin definir, no hay ninguna."
+ },
+ "wake_catch_up_hours": {
+  "title": "Puesta al día",
+  "description": "Un hueco perdido mientras el servidor estaba caído (o en horas de silencio) se ejecuta una vez al volver, si no tiene más de esta antigüedad. Uno más viejo se registra como perdido y se omite."
+ },
+ "wake_event_cooldown_seconds": {
+  "title": "Espera entre eventos",
+  "description": "Después de que un evento despierte una rutina, cuánto tiempo la dejan dormida los demás eventos, para que una ráfaga de entradas la despierte una sola vez."
+ },
+ "wake_log_keep": {
+  "title": "Despertares en el registro",
+  "description": "Cuántos despertares guarda el registro. Los más antiguos se van primero."
+ },
+ "wake_away_hours": {
+  "title": "Horas fuera",
+  "description": "Cuánto atrás mira el bloque «mientras no estabas» del inicio para ver qué hicieron las rutinas."
+ },
+ "wake_away_max": {
+  "title": "Resultados de ausencia",
+  "description": "Cuántos resultados puede mostrar el bloque del inicio."
+ },
+ "notify_enabled": {
+  "title": "Notificaciones activadas",
+  "description": "Si los agentes pueden enviar notificaciones (la herramienta notify). Desactivado, todas se retienen y se registran con el motivo `off`."
+ },
+ "notify_dir": {
+  "title": "Carpeta de notificaciones",
+  "description": "Dónde se guardan el registro de cada notificación, los agentes que la persona ha silenciado y las direcciones push de los teléfonos."
+ },
+ "notify_max_per_day": {
+  "title": "Máximo de notificaciones al día",
+  "description": "Cuántas notificaciones puede enviar un agente al día; las demás se retienen y se registran con el motivo `cap`. 0 significa sin límite. Las horas de silencio son las de los despertares, wake_quiet_hours."
+ },
+ "notify_max_per_day_by_agent": {
+  "title": "Máximo diario por agente",
+  "description": "El mismo tope para un agente según su id, por encima de notify_max_per_day."
+ },
+ "notify_title_max_chars": {
+  "title": "Longitud máxima del título",
+  "description": "El título más largo que puede tener una notificación; uno más largo se corta por una palabra."
+ },
+ "notify_line_max_chars": {
+  "title": "Longitud máxima de línea",
+  "description": "La línea más larga que puede tener una notificación; una más larga se corta por una palabra."
+ },
+ "notify_deliver_hours": {
+  "title": "Espera de entrega",
+  "description": "Cuánto espera una notificación a que un teléfono la recoja. Un teléfono que pregunte más tarde, o que se emparejó después de enviarla, no la recibe; se queda en el registro."
+ },
+ "notify_fetch_max": {
+  "title": "Notificaciones por recogida",
+  "description": "Cuántas notificaciones recibe un teléfono en una recogida, empezando por la más antigua."
+ },
+ "notify_log_keep": {
+  "title": "Notificaciones en el registro",
+  "description": "Cuántas notificaciones guarda el registro. Las más antiguas se van primero."
+ },
+ "notify_push_server": {
+  "title": "Servidor push",
+  "description": "La dirección del servidor push de la propia persona (un ntfy autoalojado, como https://ntfy.example.org). Si está definida, un teléfono con un distribuidor UnifiedPush registra aquí su dirección push, y cada notificación enviada le manda un pequeño «consulta ahora» para que el teléfono recoja al momento. Solo se aceptan direcciones de este servidor. Sin definir, los teléfonos recogen por su cuenta (cada minuto mientras Medra está abierta, unos 15 minutos en segundo plano)."
+ },
+ "notify_push_timeout_seconds": {
+  "title": "Tiempo de espera del push",
+  "description": "Cuánto puede tardar un push a la dirección de un teléfono."
+ },
+ "routines_max_per_agent": {
+  "title": "Rutinas por agente",
+  "description": "Cuántas rutinas puede tener un agente. 0 significa sin límite."
+ },
+ "routine_prompt_max_chars": {
+  "title": "Longitud máxima del prompt",
+  "description": "El prompt más largo que puede tener una rutina."
+ },
+ "routine_max_events": {
+  "title": "Eventos por rutina",
+  "description": "A cuántos eventos puede escuchar una rutina."
+ },
+ "apps_enabled": {
+  "title": "Apps activadas",
+  "description": "Si existen apps y widgets: los endpoints y las herramientas que las ofrecen y las crean."
+ },
+ "app_templates_dir": {
+  "title": "Carpeta de plantillas",
+  "description": "Las plantillas a partir de las que se crea una app, un archivo JSON cada una."
+ },
+ "apps_dir": {
+  "title": "Carpeta de apps",
+  "description": "Dónde se guardan las apps de la persona, un archivo JSON cada una, más `declined.json`."
+ },
+ "app_store_max_bytes": {
+  "title": "Máximo del almacén",
+  "description": "Lo máximo que pueden ocupar los datos propios de una app (su almacén, `apps_dir/data`)."
+ },
+ "app_migrate_notes": {
+  "title": "Migrar notas de apps",
+  "description": "Si el servidor traslada al arrancar cada app que aún guarda sus datos en una nota a su propio almacén (y una app la primera vez que se lee). Se guarda una copia de la nota y del archivo de la app en `apps_dir/migrated/<id>`."
+ },
+ "app_migrated_notes": {
+  "title": "Notas migradas",
+  "description": "Qué pasa con la nota antigua de una app una vez que sus datos están en el almacén: mover la saca de las notas (la copia en `apps_dir/migrated` se queda), mantener la deja donde estaba."
+ },
+ "app_keep_deleted_data": {
+  "title": "Conservar datos borrados",
+  "description": "Si los datos de una app borrada se guardan en `apps_dir/deleted`, para poder recuperarla a mano."
+ },
+ "core_agent_apps": {
+  "title": "Apps del agente principal",
+  "description": "El nivel del agente principal (el de Medra) en cada app que la persona no le haya fijado: ninguno (no ve la app), lectura, o lectura y cambio. Jose (2026-10-20): Medra lee y cambia todas las apps. Un «all» guardado de antes se interpreta como cambio."
+ },
+ "hired_agent_apps": {
+  "title": "Apps de agentes contratados",
+  "description": "El nivel de un agente contratado en cada app que la persona no le diera al contratarlo ni fijara luego en su tarjeta. Jose (2026-10-20): un contrato solo tiene las apps dadas al contratar y pide el resto. Un «all» guardado de antes se interpreta como cambio."
+ },
+ "hired_agent_given_level": {
+  "title": "Nivel inicial al contratar",
+  "description": "El nivel con el que empieza una app dada a un agente al contratarlo, cuando el contrato nombra apps sin niveles."
+ },
+ "app_context": {
+  "title": "Contexto de la app",
+  "description": "Lo que se le dice a un agente sobre una app cuando la abre desde dentro: {name}, {id}, {description}, {figures} y {can}."
+ },
+ "app_context_can": {
+  "title": "Textos de capacidad",
+  "description": "Las piezas de {can} en app_context: data cuando el agente lee y cambia los datos de la app con app_data, read cuando solo los lee, change cuando tiene change_app, none cuando no tiene acceso a la app."
+ },
+ "app_data_entries_told": {
+  "title": "Entradas contadas al modelo",
+  "description": "Cuántas de las últimas entradas de una app le cuenta al modelo la herramienta de datos de la app junto con sus cifras."
+ },
+ "app_colors": {
+  "title": "Colores de apps",
+  "description": "Los colores que una app puede tomar como tono propio, por el nombre que da una llamada (apps/settle.py). Sus partes de formato libre lo leen como `--data`. Nunca un violeta."
+ },
+ "app_color_default": {
+  "title": "Color por defecto",
+  "description": "El color de una app a la que no se le ha dado uno; uno de app_colors."
+ },
+ "app_icons": {
+  "title": "Iconos de apps",
+  "description": "Los iconos que se pueden dar a una app por nombre (nombres de Lucide que dibuja el teléfono)."
+ },
+ "app_setting_labels": {
+  "title": "Etiquetas de ajustes de apps",
+  "description": "Cómo nombran la tarjeta de pregunta y la respuesta de la herramienta los ajustes propios de una app (nombre, icono, widget, color), por idioma."
+ },
+ "app_default_language": {
+  "title": "Idioma por defecto de apps",
+  "description": "El idioma de las palabras fijas de una app cuando no se pide ninguno y la plantilla lo tiene. Si no, se usa inglés."
+ },
+ "app_words": {
+  "title": "Palabras de apps",
+  "description": "Las palabras que comparten las apps, por idioma (cifras, fechas, la tarjeta de pregunta). El inglés es el idioma de reserva."
+ },
+ "max_apps": {
+  "title": "Máximo de apps",
+  "description": "El máximo de apps que la persona puede tener a la vez. 0 significa sin límite."
+ },
+ "app_max_param_chars": {
+  "title": "Máximo de un parámetro",
+  "description": "Un texto que la persona nombra para una app (qué seguir, una unidad) se corta a esto."
+ },
+ "app_max_list_chars": {
+  "title": "Máximo de una lista",
+  "description": "Una lista que la persona nombra para una app (los primeros elementos de una lista de comprobación) se corta a esto."
+ },
+ "app_max_entry_chars": {
+  "title": "Máximo de una entrada",
+  "description": "Un texto dentro de una entrada (un elemento de una lista de comprobación) se corta a esto."
+ },
+ "app_max_entries": {
+  "title": "Entradas leídas por app",
+  "description": "Cuántas de las últimas entradas de una nota lee una app. Las líneas más antiguas se quedan en la nota."
+ },
+ "app_entries_returned": {
+  "title": "Entradas devueltas",
+  "description": "Cuántas de las últimas entradas envía GET /apps/{id} junto con las cifras."
+ },
+ "app_chart_days": {
+  "title": "Días en las gráficas",
+  "description": "Cuántos días muestran las gráficas de una app."
+ },
+ "app_offers_remembered": {
+  "title": "Ofertas recordadas",
+  "description": "Cuántas ofertas rechazadas se recuerdan. Las más antiguas se van primero."
+ },
+ "app_weather_refresh_minutes": {
+  "title": "Actualización del tiempo",
+  "description": "Cuánta antigüedad puede tener la previsión de la app del tiempo antes de volver a leerse."
+ },
+ "app_weather_rain_percent": {
+  "title": "Umbral de lluvia",
+  "description": "A partir de esta probabilidad de lluvia, la app del tiempo dice que probablemente lloverá y marca el día."
+ },
+ "app_weather_hour_step": {
+  "title": "Paso horario del tiempo",
+  "description": "La línea del día de la app del tiempo muestra una temperatura cada ese número de horas."
+ },
+ "app_live_agent": {
+  "title": "Agente de pantalla en vivo",
+  "description": "El agente que crea una pantalla en vivo. Se usa la versión propia de la persona, con su autonomía."
+ },
+ "app_live_tools": {
+  "title": "Herramientas en vivo",
+  "description": "Las únicas herramientas que puede usar la ejecución de una pantalla en vivo, y solo si el agente las tiene, no escriben y el agente las permite sin preguntar."
+ },
+ "app_live_max_rounds": {
+  "title": "Rondas máximas en vivo",
+  "description": "Cuántas veces puede pedir herramientas la ejecución de una pantalla en vivo antes de tener que responder."
+ },
+ "app_live_timeout_seconds": {
+  "title": "Tiempo máximo en vivo",
+  "description": "Cuánto puede tardar en total la ejecución de una pantalla en vivo."
+ },
+ "app_live_retry_seconds": {
+  "title": "Espera al reintentar",
+  "description": "Cuando falla una actualización, cuánto tiempo muestra la app la última pantalla al abrirse antes de intentarlo otra vez. Una actualización forzada lo intenta al momento."
+ },
+ "app_refresh_min_seconds": {
+  "title": "Espera entre actualizaciones",
+  "description": "El tiempo mínimo entre dos actualizaciones forzadas de una app (POST /apps/{id}/refresh). 0 significa sin límite."
+ },
+ "app_refresh_schedule": {
+  "title": "Actualización programada",
+  "description": "Si el servidor actualiza solo las apps en vivo cuando toca, solo las baratas (el tiempo: sin llamada al modelo)."
+ },
+ "app_live_schedule": {
+  "title": "Pantallas en vivo programadas",
+  "description": "Si ese programa también vuelve a crear pantallas de agente. Desactivado por defecto porque cada una es una llamada al modelo; se crean cuando se abre la app."
+ },
+ "app_schedule_minutes": {
+  "title": "Frecuencia del programa",
+  "description": "Cada cuánto busca el programa apps en vivo que toque actualizar."
+ },
+ "app_release_enabled": {
+  "title": "Publicación de la app",
+  "description": "Si el backend ofrece la última compilación de la app de Android (GET /app/latest y /app/latest.apk), para que un teléfono se actualice sin cable."
+ },
+ "app_release_apk": {
+  "title": "APK de la app",
+  "description": "El APK que descarga el teléfono. Lo escribe deploy/brainserver/deploy.sh."
+ },
+ "app_release_info": {
+  "title": "Información de la versión",
+  "description": "Su archivo de versión: `version_code`, `version_name` y `notes` opcional. El tamaño y el SHA-256 se calculan a partir del APK."
+ },
+ "app_maker_enabled": {
+  "title": "Creador de apps activado",
+  "description": "Si los agentes le pasan el trabajo de apps al creador de apps (make_app, change_app): un subagente con sus propias herramientas que escribe, comprueba, mira y prueba una app antes de entregarla."
+ },
+ "app_maker_agent": {
+  "title": "Agente del creador de apps",
+  "description": "El manifiesto del creador de apps: sus instrucciones, sus herramientas y su autonomía. Los subagentes viven aparte de los agentes que una persona puede contratar."
+ },
+ "app_maker_model": {
+  "title": "Modelo del creador de apps",
+  "description": "El modelo que usa el creador de apps, por su nombre en `models`."
+ },
+ "app_maker_max_steps": {
+  "title": "Pasos máximos del creador",
+  "description": "Cuántas veces puede pedir herramientas el creador de apps en un trabajo antes de tener que responder."
+ },
+ "app_maker_steps_warning": {
+  "title": "Aviso de pasos del creador",
+  "description": "Cuando le quedan estos pasos, se le avisa al constructor, para que entregue lo que funcione antes de que se agoten. 0 nunca se lo dice."
+ },
+ "app_maker_timeout_seconds": {
+  "title": "Duración máxima del creador",
+  "description": "Cuánto puede tardar en total un trabajo del creador de apps."
+ },
+ "app_maker_look": {
+  "title": "Revisión visual del creador",
+  "description": "Si el creador de apps representa la app en imágenes (claro y oscuro, la pantalla a app_maker_width_dp y cada tamaño de widget) y las mira. Apagado, comprueba el diseño solo a partir del programa."
+ },
+ "app_maker_skill": {
+  "title": "Habilidad del creador de apps",
+  "description": "La habilidad que carga el creador de apps antes de empezar."
+ },
+ "app_maker_sector_guide": {
+  "title": "Guía de sectores del creador",
+  "description": "La referencia de esa habilidad, con una guía por sector, que se carga con ella."
+ },
+ "app_maker_dir": {
+  "title": "Carpeta del creador de apps",
+  "description": "Dónde guarda el creador de apps cada trabajo: la copia de trabajo de la app y sus datos, y las imágenes que miró."
+ },
+ "app_plan": {
+  "title": "Planificación de apps",
+  "description": "Cuándo se planifica una app antes de construirla. always: el planificador puede preguntar y el plan siempre se muestra para aprobarlo. when_missing: el planificador solo pregunta lo que falta y es cosa de la persona decidir, y el plan se muestra cuando preguntó o decidió algo grande por su cuenta. never: sin planificador; el constructor recibe la petición tal como llegó."
+ },
+ "app_plan_max_questions": {
+  "title": "Preguntas máximas del plan",
+  "description": "Cuántas preguntas puede hacer en total el planificador para una app, entre todas sus llamadas a ask_person."
+ },
+ "app_planner_agent": {
+  "title": "Agente del planificador",
+  "description": "El manifiesto del planificador: sus instrucciones (incluido cuándo preguntar), sus herramientas y su autonomía."
+ },
+ "app_planner_model": {
+  "title": "Modelo del planificador",
+  "description": "El modelo que usa el planificador, por su nombre en `models`. Cada rol tiene el suyo, así que uno puede pasar a un modelo pequeño o adaptado por su cuenta."
+ },
+ "app_planner_max_steps": {
+  "title": "Pasos máximos del planificador",
+  "description": "Cuántas veces puede pedir herramientas el planificador en una planificación antes de tener que responder."
+ },
+ "app_plan_max_chars": {
+  "title": "Longitud máxima del plan",
+  "description": "La longitud máxima que puede tener un plan."
+ },
+ "app_planner_history_turns": {
+  "title": "Turnos de historial del planificador",
+  "description": "Cuántos intercambios anteriores de la conversación lee el planificador, los más nuevos al final."
+ },
+ "app_builder_max_doubts": {
+  "title": "Dudas máximas del constructor",
+  "description": "Cuántas dudas puede enviar el constructor al planificador en un trabajo (ask_planner)."
+ },
+ "ask_max_questions": {
+  "title": "Preguntas máximas por llamada",
+  "description": "Cuántas preguntas puede contener una llamada a ask_person."
+ },
+ "ask_min_options": {
+  "title": "Opciones mínimas",
+  "description": "Las opciones mínimas que puede dar una pregunta de ask_person."
+ },
+ "ask_max_options": {
+  "title": "Opciones máximas",
+  "description": "Las opciones máximas que puede dar una pregunta de ask_person; el teléfono añade una para las palabras propias de la persona."
+ },
+ "ask_header_chars": {
+  "title": "Longitud del encabezado",
+  "description": "Cuánto puede medir el encabezado de una pregunta: la etiqueta corta que va encima."
+ },
+ "ask_label_chars": {
+  "title": "Longitud de la etiqueta",
+  "description": "Cuánto puede medir la etiqueta de una opción."
+ },
+ "ask_previews": {
+  "title": "Vistas previas",
+  "description": "Si una opción de ask_person puede llevar una vista previa: un boceto pequeño de cómo quedaría."
+ },
+ "ask_recommended": {
+  "title": "Marca de recomendada",
+  "description": "La marca que va después de la etiqueta de la opción recomendada, por idioma. La opción recomendada va primero."
+ },
+ "app_maker_keep_jobs": {
+  "title": "Trabajos conservados",
+  "description": "Cuántos trabajos terminados se conservan en app_maker_dir, los más nuevos primero. 0 los conserva todos."
+ },
+ "app_maker_browsers": {
+  "title": "Navegadores del creador",
+  "description": "Los navegadores sin interfaz con los que representa el creador de apps, probados en orden: un nombre del PATH o una ruta (con ~ y * permitidos)."
+ },
+ "app_maker_browser_args": {
+  "title": "Argumentos del navegador",
+  "description": "Flags extra para ese navegador, como --no-sandbox dentro de un contenedor sin namespaces de usuario."
+ },
+ "app_maker_width_dp": {
+  "title": "Ancho en dp",
+  "description": "El ancho con el que se representa la app, en dp: el teléfono más estrecho de Medra."
+ },
+ "app_maker_height_dp": {
+  "title": "Alto en dp",
+  "description": "El alto de la pantalla en la que se representa, en dp. Una pantalla más larga se representa entera."
+ },
+ "app_maker_scale": {
+  "title": "Escala del creador",
+  "description": "Píxeles por dp en las imágenes."
+ },
+ "app_maker_theme_ignored": {
+  "title": "Tema ignorado",
+  "description": "Qué hace una parte que se ve igual en claro y en oscuro: detiene la entrega, se le señala al creador o no se comprueba. Jose (2026-10-19): una app oscura a propósito está bien, así que solo avisa."
+ },
+ "app_maker_text_cut": {
+  "title": "Texto cortado",
+  "description": "Qué hace un texto de una parte que queda cortado (por el propio alto de la parte o por una caja que oculta lo que se desborda) o dibujado encima de otro texto: detiene la entrega, se le señala al creador o no se comprueba. El gráfico semanal de Agua perdió la parte de abajo de las letras de los días por un alto de parte demasiado corto, y solo una imagen lo mostró."
+ },
+ "app_maker_contrast_check": {
+  "title": "Comprobación de contraste",
+  "description": "Qué hace un texto de una parte por debajo de app_maker_measure.contrast_min (contrast_large_min para texto grande), una vez contados su propio alfa y la opacidad de sus ancestros: detiene la entrega, solo se mide o no se comprueba."
+ },
+ "app_maker_script_check": {
+  "title": "Comprobación de scripts",
+  "description": "Qué hace una parte cuyo script lanza una excepción, rechaza una promesa o escribe console.error en un render: detiene la entrega, solo se mide o no se comprueba."
+ },
+ "app_maker_sideways_check": {
+  "title": "Comprobación de desplazamiento lateral",
+  "description": "Qué hace una pantalla que se desplaza en horizontal a app_maker_width_dp: detiene la entrega, solo se mide o no se comprueba."
+ },
+ "app_maker_widget_fit_check": {
+  "title": "Ajuste del widget",
+  "description": "Qué hace app_check cuando el widget no tiene una cifra clave o sus textos no cabrían en el tamaño más pequeño según la estimación (app_maker_measure.widget_*): detiene la entrega, se señala o no se comprueba. El render mide el widget con exactitud en ambos casos."
+ },
+ "app_maker_themes": {
+  "title": "Temas del constructor",
+  "description": "Los temas que representa el constructor, en orden. El primero es en el que app_try ejecuta las partes y con el que se juzgan las imágenes vacías; la comprobación del tema necesita los dos."
+ },
+ "app_maker_titles": {
+  "title": "Títulos del creador de apps",
+  "description": "La línea que ve la persona mientras se ejecuta cada herramienta del creador de apps (make_app, change_app, las del planificador y las del constructor), por nombre de herramienta e idioma; el inglés es el idioma de reserva. Una herramienta puesta aquí sustituye esa; el resto mantienen sus valores por defecto."
+ },
+ "app_maker_measure": {
+  "title": "Medidas del constructor",
+  "description": "Los umbrales de las comprobaciones del constructor y cuánto detalla un render."
+ },
+ "app_maker_measure.contrast_min": {
+  "title": "Contraste mínimo",
+  "description": "El contraste mínimo que puede tener un texto de una parte sobre su fondo (WCAG AA para texto de cuerpo). Por debajo, el texto es demasiado tenue para leerse."
+ },
+ "app_maker_measure.contrast_large_min": {
+  "title": "Contraste mínimo para texto grande",
+  "description": "El contraste mínimo para texto grande (a partir de large_text_px)."
+ },
+ "app_maker_measure.large_text_px": {
+  "title": "Umbral de texto grande",
+  "description": "A partir de este tamaño de fuente, en px, un texto cuenta como grande para la comprobación de contraste."
+ },
+ "app_maker_measure.overlap_share": {
+  "title": "Proporción de solapamiento",
+  "description": "Cuánto del menor de dos textos puede tapar el otro antes de que cuenten como dibujados uno encima del otro."
+ },
+ "app_maker_measure.overlap_boxes": {
+  "title": "Textos comparados por solapamiento",
+  "description": "Cuántos textos de una página se comparan entre sí para el solapamiento. Una página más larga se comprueba en sus primeros."
+ },
+ "app_maker_measure.items_listed": {
+  "title": "Casos listados por render",
+  "description": "Cuántos casos de cada tipo (pasado del borde, recortado, cortado, tenue...) lista un render."
+ },
+ "app_maker_measure.palette_samples": {
+  "title": "Muestras de paleta",
+  "description": "Cuántos colores de texto de una parte se comparan entre claro y oscuro para saber si sigue el tema."
+ },
+ "app_maker_measure.part_height_dp": {
+  "title": "Alto de parte en dp",
+  "description": "El alto de una parte que no indica ninguno, en dp. El del teléfono es SandboxLook.boxHeightDp; que coincidan."
+ },
+ "app_maker_measure.tap_start_ms": {
+  "title": "Primer toque en ms",
+  "description": "Cuándo toca app_try el primer selector tras cargar una parte, en ms."
+ },
+ "app_maker_measure.tap_gap_ms": {
+  "title": "Intervalo entre toques",
+  "description": "El tiempo entre dos toques de app_try, en ms."
+ },
+ "app_maker_measure.max_screens": {
+  "title": "Alto máximo en pantallas",
+  "description": "La imagen más alta de una pantalla, en alturas de pantalla. Una página más larga se corta ahí."
+ },
+ "app_maker_measure.widget_char_share": {
+  "title": "Ancho de carácter del widget",
+  "description": "Un ancho aproximado de un carácter, como proporción de su tamaño de fuente, para la estimación de widget de app_check cuando no se representa nada."
+ },
+ "app_maker_measure.widget_figure_px": {
+  "title": "Cifra clave del widget en px",
+  "description": "El tamaño más pequeño al que se dibuja la cifra clave de un widget, para esa estimación."
+ },
+ "app_maker_measure.widget_line_px": {
+  "title": "Líneas del widget en px",
+  "description": "El tamaño de las demás líneas de un widget, para esa estimación."
+ },
+ "app_maker_measure.widget_padding_dp": {
+  "title": "Relleno del widget en dp",
+  "description": "El espacio que ocupa el relleno de un widget de su ancho, por ambos lados, para esa estimación."
+ },
+ "app_maker_limits": {
+  "title": "Límites del creador de apps",
+  "description": "El tamaño de los argumentos de las herramientas del planificador y del constructor y cuánto detallan sus respuestas."
+ },
+ "app_maker_limits.request_chars": {
+  "title": "Longitud de la petición",
+  "description": "La petición más larga que aceptan make_app y change_app."
+ },
+ "app_maker_limits.request_shown_chars": {
+  "title": "Petición mostrada",
+  "description": "Cuánto de la petición muestran la tarjeta de permiso y el paso."
+ },
+ "app_maker_limits.app_name_chars": {
+  "title": "Longitud del nombre de app",
+  "description": "El nombre o id de app más largo que acepta change_app."
+ },
+ "app_maker_limits.doubt_chars": {
+  "title": "Longitud de la duda",
+  "description": "La duda más larga que el constructor puede enviar al planificador."
+ },
+ "app_maker_limits.plan_name_chars": {
+  "title": "Longitud del nombre del plan",
+  "description": "El nombre de app más largo que puede dar un plan."
+ },
+ "app_maker_limits.plan_subject_chars": {
+  "title": "Longitud del asunto del plan",
+  "description": "El asunto más largo que puede dar un plan (lo que nombra la conversación)."
+ },
+ "app_maker_limits.plan_assumed_items": {
+  "title": "Decisiones propias del plan",
+  "description": "Cuántas decisiones importantes propias puede listar un plan."
+ },
+ "app_maker_limits.plan_assumed_chars": {
+  "title": "Longitud de cada supuesto",
+  "description": "Cuánto puede ocupar cada una de ellas."
+ },
+ "app_maker_limits.plan_design_chars": {
+  "title": "Longitud del diseño del plan",
+  "description": "Cuánto puede ocupar cada línea de la idea de diseño del plan."
+ },
+ "app_maker_limits.plan_title_chars": {
+  "title": "Título del plan",
+  "description": "Cuánto de la primera línea del plan titula su tarjeta cuando no tiene nombre."
+ },
+ "app_maker_limits.plan_detail_chars": {
+  "title": "Detalle del plan",
+  "description": "Cuánto de la primera línea del plan dice la notificación de la tarjeta."
+ },
+ "app_maker_limits.replan_note_chars": {
+  "title": "Longitud de la nota al replanificar",
+  "description": "La nota más larga que puede dar la persona cuando sigue planificando."
+ },
+ "app_maker_limits.history_line_chars": {
+  "title": "Longitud de las líneas del historial",
+  "description": "Cuánto de cada mensaje anterior de la conversación lee el planificador."
+ },
+ "app_maker_limits.write_chars": {
+  "title": "Longitud de escritura",
+  "description": "El archivo más largo que el constructor puede escribir de una vez (app_write, el reemplazo de app_patch)."
+ },
+ "app_maker_limits.patch_find_chars": {
+  "title": "Texto buscado en el parche",
+  "description": "El texto más largo que puede buscar app_patch."
+ },
+ "app_maker_limits.fields_max": {
+  "title": "Campos máximos",
+  "description": "Cuántos campos propios pueden añadir las entradas de una app (app_params)."
+ },
+ "app_maker_limits.tools_max": {
+  "title": "Herramientas máximas",
+  "description": "Cuántas herramientas puede dar el constructor a las partes de una app (app_tools)."
+ },
+ "app_maker_limits.try_calls": {
+  "title": "Llamadas de la prueba",
+  "description": "Cuántas llamadas a app_data hace un app_try."
+ },
+ "app_maker_limits.try_taps": {
+  "title": "Toques de la prueba",
+  "description": "Cuántos toques hace un app_try en cada parte."
+ },
+ "app_maker_limits.data_entries_read": {
+  "title": "Entradas de datos leídas",
+  "description": "Cuántas de las últimas entradas da app_read data."
+ },
+ "app_maker_limits.data_told_chars": {
+  "title": "Cifras de datos contadas",
+  "description": "Cuánto de las cifras de los datos temporales cuenta app_try."
+ },
+ "app_maker_limits.bridge_call_chars": {
+  "title": "Llamadas del puente",
+  "description": "Cuánto de cada llamada que hizo una parte a través del puente cuenta app_try."
+ },
+ "app_maker_limits.check_faults_told": {
+  "title": "Fallos listados al comprobar",
+  "description": "Cuántos fallos lista app_check de una vez."
+ },
+ "app_maker_limits.notes_told": {
+  "title": "Avisos listados",
+  "description": "Cuántos puntos que no detienen la entrega listan app_check y app_look."
+ },
+ "app_maker_limits.look_faults_told": {
+  "title": "Fallos listados en la revisión",
+  "description": "Cuántos fallos que detienen la entrega lista app_look."
+ },
+ "app_maker_limits.theme_notes_told": {
+  "title": "Avisos de tema listados",
+  "description": "Cuántas partes que ignoran el tema lista app_look cuando esa comprobación solo avisa."
+ },
+ "app_maker_limits.refused_faults_told": {
+  "title": "Fallos repetidos al rechazar",
+  "description": "Cuántos de los fallos de la revisión repite un app_deliver rechazado."
+ },
+ "app_maker_widget_sizes": {
+  "title": "Tamaños de widget",
+  "description": "Los tamaños de widget que representa, ancho y alto en dp: 2 por 2, 4 por 2 y 4 por 4 celdas en un teléfono de 360 dp."
+ },
+ "app_maker_render_wait_ms": {
+  "title": "Espera de render en ms",
+  "description": "Cuánto deja correr un render los scripts y animaciones de la página antes de tomar la imagen, en el tiempo virtual del navegador."
+ },
+ "app_maker_render_timeout_seconds": {
+  "title": "Espera máxima de render",
+  "description": "Cuánto puede tardar un render antes de contar como fallido."
+ },
+ "app_maker_render_network": {
+  "title": "Red en los renders",
+  "description": "Si un render puede llegar a los hosts que declara una parte. Apagado, los renders están sin conexión, así que una parte debe mostrar algo sensato cuando su origen no responde."
+ },
+ "app_maker_layout_guide": {
+  "title": "Guía de diseños",
+  "description": "La referencia de la habilidad del creador de apps con diseños sólidos por tipo de app, que se carga con ella como inspiración (nunca como plantillas)."
+ },
+ "app_kinds": {
+  "title": "Tipos de app",
+  "description": "Los tipos de app que el planificador nombra en el diseño de un plan. Una plantilla dice para qué tipos sirve de base (`fits`), y el constructor no puede empezar a partir de ella una app de otro tipo."
+ },
+ "app_generic_check": {
+  "title": "Comprobación de genérico",
+  "description": "Qué hace una pantalla demasiado parecida al esqueleto por defecto, o a otra de las apps de la persona: detiene la entrega hasta que el constructor la hace suya, se señala o no se comprueba (maker/design.py)."
+ },
+ "app_generic_threshold": {
+  "title": "Umbral de similitud",
+  "description": "Cuánto pueden parecerse las estructuras de dos pantallas (su secuencia de tipos de pieza y diseños de parte) antes de que una cuente como copia: 1 es la misma estructura."
+ },
+ "app_generic_skeletons": {
+  "title": "Esqueletos genéricos",
+  "description": "Estructuras que se leen como genéricas, como secuencias de tipos de pieza: el esqueleto en el que caía toda app (2026-10-19). Una pantalla demasiado parecida a una es un fallo."
+ },
+ "app_generic_compare_apps": {
+  "title": "Comparar con otras apps",
+  "description": "Si una pantalla nueva también se compara con las otras apps de la persona, no solo con los esqueletos."
+ },
+ "app_pictures_check": {
+  "title": "Comprobación de imágenes",
+  "description": "Qué hace un hueco de imagen sin imagen (un <img> sin origen, una búsqueda que no encontró nada, una caja gris donde debería ir una foto): detiene la entrega, se señala o no se comprueba."
+ },
+ "app_picture_max_bytes": {
+  "title": "Bytes máximos de imagen",
+  "description": "La imagen más grande que se le da a una parte mediante medra.image o data-find, en bytes. Una más grande cuenta como no encontrada."
+ },
+ "app_picture_placeholders": {
+  "title": "Imágenes de relleno",
+  "description": "Hosts de imágenes de sustitución. Una parte que usa uno entrega una imagen de relleno, así que es un fallo."
+ },
+ "title_enabled": {
+  "title": "Título automático",
+  "description": "Si una conversación recibe un título por su cuenta: un modelo pequeño resume el primer mensaje en segundo plano, y la respuesta nunca lo espera."
+ },
+ "title_agent": {
+  "title": "Agente de títulos",
+  "description": "El manifiesto del titulador: sus instrucciones. No tiene herramientas."
+ },
+ "title_model": {
+  "title": "Modelo de títulos",
+  "description": "El modelo que usa el titulador, por su nombre en `models`. El `default` incluido es el modelo más barato configurado; un título no necesita uno más potente."
+ },
+ "title_max_words": {
+  "title": "Palabras máximas del título",
+  "description": "Las palabras máximas que puede tener un título. Uno más largo del modelo se recorta."
+ },
+ "title_max_chars": {
+  "title": "Longitud máxima del título",
+  "description": "El título más largo que puede dar el titulador o las primeras palabras, recortado en una palabra."
+ },
+ "title_dangling_words": {
+  "title": "Palabras colgantes",
+  "description": "Palabras con las que no acaba un título recortado a title_max_words, y números sueltos, en los idiomas que habla Medra."
+ },
+ "title_prompt_chars": {
+  "title": "Caracteres leídos del mensaje",
+  "description": "Cuánto del primer mensaje lee el titulador."
+ },
+ "title_timeout_seconds": {
+  "title": "Espera máxima del título",
+  "description": "Cuánto puede tardar el titulador. Pasado ese tiempo, o cuando falla, el título son las primeras palabras del mensaje."
+ },
+ "title_replace_on": {
+  "title": "Cuándo se reemplaza",
+  "description": "Los momentos en que un título generado deja paso a uno mejor: una app hecha en la conversación (su nombre) o un plan aprobado (su asunto). Un título que dio la persona nunca se reemplaza."
+ },
+ "title_backfill": {
+  "title": "Títulos retroactivos",
+  "description": "Si el servidor nombra, una vez al arrancar, cada conversación guardada de antes de que existieran los títulos (una sin title.json), con el mismo titulador y respaldo y la app o el plan que ya tenía; un título que dio la persona nunca se toca."
+ },
+ "title_person_max_chars": {
+  "title": "Longitud máxima del nombre",
+  "description": "El nombre más largo que puede dar la persona a una conversación."
+ },
+ "conversations_list_max": {
+  "title": "Conversaciones en la lista",
+  "description": "Cuántas conversaciones devuelve como máximo GET /conversations, las últimas primero."
+ },
+ "pages_enabled": {
+  "title": "Páginas activadas",
+  "description": "Si tocar algo que lleva @Open en una respuesta abre una página escrita para ello (medra/pages.py). Apagado, la ruta responde 404."
+ },
+ "page_model": {
+  "title": "Modelo de páginas",
+  "description": "El modelo que escribe una página abierta con un toque, por su nombre en `models`. La persona puede elegir otro en la pantalla de Modelos (rol `page`)."
+ },
+ "page_context_depth": {
+  "title": "Contexto de páginas",
+  "description": "Cuántas de las páginas abiertas antes que esta, las más cercanas primero, lee el escritor de páginas además de la pantalla en la que se tocó."
+ },
+ "page_prefetch": {
+  "title": "Páginas precargadas",
+  "description": "Cuántas de las páginas que puede abrir una página terminada se escriben por adelantado, en segundo plano, antes de que se toquen. 0 no escribe ninguna: cada una cuesta una llamada."
+ },
+ "page_max_chars": {
+  "title": "Longitud máxima de página",
+  "description": "El texto más largo que puede tener una página. Una página que crece más allá se detiene y dice que falló."
+ },
+ "page_tool_rounds": {
+  "title": "Rondas de herramientas",
+  "description": "Cuántas veces puede pedir herramientas el escritor de páginas (solo herramientas que leen) antes de tener que escribir la página."
+ },
+ "app_release_notes_dir": {
+  "title": "Carpeta de notas de versión",
+  "description": "Las imágenes que nombran las notas de versión (`whats_new.images`), servidas en GET /app/notes/<name>."
+ },
+ "app_release_notes_items": {
+  "title": "Elementos de notas de versión",
+  "description": "Como máximo se ofrecen estos elementos de las notas de versión."
+ }
+}

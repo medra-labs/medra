@@ -47,6 +47,7 @@ class QuestionWatchTest {
   private lateinit var watcher: QuestionWatcher
   private val app: Application = ApplicationProvider.getApplicationContext()
   private val scheduled = ArrayList<Pair<Long, Boolean>>()
+  private val approved = ArrayList<String>()
 
   private fun event(type: String, text: String = ""): Unit = synchronized(log) {
     log += buildJsonObject { put("seq", log.size + 1); put("type", type); put("text", text); put("run", "r1") }.toString()
@@ -76,6 +77,11 @@ class QuestionWatchTest {
           }
         }
       }
+    }
+    http.createContext("/approve") { exchange ->
+      synchronized(approved) { approved += exchange.requestBody.readBytes().decodeToString() }
+      exchange.sendResponseHeaders(200, 2)
+      exchange.responseBody.use { it.write("{}".toByteArray()) }
     }
     http.start()
     val connection = Connection(ConnectionSettings(defaultAddress = null), MemoryCredentials(Server("http://127.0.0.1:${http.address.port}", "t")), { NetworkView(true, false) }, scope, probe = { _, _ -> Probe.Answered })
@@ -128,6 +134,30 @@ class QuestionWatchTest {
     event("done", "Hecha.")
     until("the run forgotten") { watcher.kept().isEmpty() }
     assertTrue(notifications.isEmpty())
+  }
+
+  @Test
+  fun aPermissionIsAnsweredFromItsNotificationWithoutOpeningTheConversation() {
+    event("message", "apunta el agua")
+    ask("q3")
+    watcher.watch("c1", "Medra", 0)
+    until("the notification") { notifications.size == 1 }
+    val note = notifications.single()
+    assertEquals(listOf("Allow", "Not now"), note.actions.map { it.title.toString() })
+    // The answer goes to the server straight from the action, and the notification goes.
+    val answered = runBlocking { watcher.answer("c1", "q3", allow = true) }
+    assertTrue(answered)
+    assertEquals(listOf("""{"id":"q3","allow":true}"""), synchronized(approved) { approved.toList() })
+    until("no notification once answered from it") { notifications.isEmpty() }
+  }
+
+  @Test
+  fun aCardHasNoAnswersOnItsNotification() {
+    event("message", "hazme una app")
+    event("ask", buildJsonObject { put("id", "q4"); put("title", "El plan"); put("detail", ""); put("kind", "plan"); put("name", "Agua"); put("plan", "Una pestaña.") }.toString())
+    watcher.watch("c1", "Medra", 0)
+    until("the notification") { notifications.size == 1 }
+    assertTrue(notifications.single().actions.isNullOrEmpty())
   }
 
   @Test

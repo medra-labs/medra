@@ -42,6 +42,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.res.stringArrayResource
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -88,6 +93,8 @@ data class SandboxLook(
   val maxMessageChars: Int = 200_000,
   /** The largest picture a part is handed through medra.image or data-find. */
   val maxPictureBytes: Int = 600_000,
+  /** The most text a part's unsaved draft keeps (SandboxDrafts). */
+  val maxDraftChars: Int = 20_000,
 )
 
 val LocalSandboxLook = staticCompositionLocalOf { SandboxLook() }
@@ -142,7 +149,10 @@ fun PieceSandbox(p: Piece.Sandbox, fill: Boolean = false) {
   val granted = declared.filter { grants["${SandboxDocument.NETWORK}$it"] == "allow" }
   val undecided = if (host.app != null) declared.filter { "${SandboxDocument.NETWORK}$it" !in grants } else emptyList()
   val version = live?.version ?: 0
-  val ctx = BridgeProtocol.context(host.context(), live?.variables().orEmpty(), dark, reduced, soundAllowed(context), Locale.getDefault().toLanguageTag())
+  // The words of a button that goes back or cancels, in the person's language, for the system's back (bridge.js).
+  val backWords = (stringArrayResource(R.array.sandbox_back_words) + stringArrayResource(R.array.sandbox_back_words_english)).distinct()
+  val ctx = JsonObject(BridgeProtocol.context(host.context(), live?.variables().orEmpty(), dark, reduced, soundAllowed(context), Locale.getDefault().toLanguageTag()) + ("backWords" to JsonArray(backWords.map { JsonPrimitive(it) })))
+  val drafts = remember { SandboxDrafts(context.applicationContext, look.maxDraftChars) }
   val current = rememberUpdatedState(ctx)
   val hostNow = rememberUpdatedState(host)
   val liveNow = rememberUpdatedState(live)
@@ -159,10 +169,32 @@ fun PieceSandbox(p: Piece.Sandbox, fill: Boolean = false) {
   val webView = remember(p.html, dark) {
     sandboxWebView(sandboxContext(context, dark), allowed = { allowedNow.value }) { raw, view ->
       val call = BridgeProtocol.read(raw, look.maxMessageChars) ?: return@sandboxWebView
-      scope.launch { answer(call, view, current.value, hostNow.value, liveNow.value, questions, finder, look.maxPictureBytes) }
+      scope.launch { answer(call, view, current.value, hostNow.value, liveNow.value, questions, finder, look.maxPictureBytes, drafts) }
     }
   }
   DisposableEffect(webView) { onDispose { webView.keepScreenOn = false; webView.destroy() } }
+  // Inside an app, the system's back first closes what the part has open (its form, a dialog) and only then leaves.
+  val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+  val lifecycle = LocalLifecycleOwner.current
+  val backFirst = LocalSandboxBack.current && host.app != null
+  val backCallback = remember(webView) {
+    object : OnBackPressedCallback(false) {
+      override fun handleOnBackPressed() {
+        webView.evaluateJavascript(BACK_SCRIPT) { result ->
+          if (!closedSomething(result)) {
+            isEnabled = false
+            dispatcher?.onBackPressed()
+            isEnabled = true
+          }
+        }
+      }
+    }
+  }
+  SideEffect { backCallback.isEnabled = backFirst }
+  DisposableEffect(backCallback, dispatcher, lifecycle) {
+    dispatcher?.addCallback(lifecycle, backCallback)
+    onDispose { backCallback.remove() }
+  }
   // A part that takes the screen owns the gestures that start on it, as a full-screen app does: without this the page
   // around it took every vertical drag, and a part that scrolls inside itself (a feed of cards) could never move.
   // Smaller parts leave the page's scroll alone, so a part that does not scroll never traps the page.
@@ -266,9 +298,26 @@ private fun send(view: WebView, message: String) {
   view.post { view.evaluateJavascript("window.__medraReceive && window.__medraReceive(${JsonPrimitive(message)})", null) }
 }
 
-private suspend fun answer(call: BridgeCall, view: WebView, ctx: JsonObject, host: SandboxHost, live: dev.medra.app.data.LiveHandle?, questions: MutableList<Question>, finder: PictureFinder?, maxPictureBytes: Int) {
+/** What the page runs on the system's back: true when the part closed something of its own (bridge.js, __medraBack). */
+internal const val BACK_SCRIPT = "(window.__medraBack ? window.__medraBack() : false)"
+
+/** Whether the part's answer to [BACK_SCRIPT] says it closed something, so the back stops there. */
+internal fun closedSomething(result: String?): Boolean = result?.trim() == "true"
+
+/** False where the system's back must not reach a part first, such as under a sheet that is open over the app. */
+val LocalSandboxBack = compositionLocalOf { true }
+
+private suspend fun answer(call: BridgeCall, view: WebView, ctx: JsonObject, host: SandboxHost, live: dev.medra.app.data.LiveHandle?, questions: MutableList<Question>, finder: PictureFinder?, maxPictureBytes: Int, drafts: SandboxDrafts) {
   when (call.op) {
-    "hello" -> send(view, BridgeProtocol.ok(call.id, context = ctx))
+    "hello" -> {
+      send(view, BridgeProtocol.ok(call.id, context = ctx))
+      // What the person typed and did not save, the last time this app's part was open.
+      host.app?.let { app -> send(view, JsonObject(mapOf("event" to JsonPrimitive("drafts"), "drafts" to drafts.load(app))).toString()) }
+    }
+    "draft" -> {
+      host.app?.let { app -> withContext(Dispatchers.IO) { drafts.save(app, call.args as? JsonObject) } }
+      send(view, BridgeProtocol.ok(call.id))
+    }
     "set" -> {
       val o = call.args as? JsonObject
       val name = (o?.get("name") as? JsonPrimitive)?.contentOrNull

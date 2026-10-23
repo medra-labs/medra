@@ -11,6 +11,7 @@
 
     <string name="update_ready">Hay una versión nueva</string>
     <string name="update_action">Actualizar</string>
+    <string name="update_dismiss">Quitar el aviso de la versión nueva</string>
     <string name="update_downloading">Descargando la versión nueva…</string>
     <string name="update_needs_permission">Permite que Medra instale apps y vuelve</string>
     <string name="update_allow">Permitir</string>

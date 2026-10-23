@@ -41,12 +41,12 @@ data class PreferenceSaved(val preference: Preference, val prompt: String = "")
 class ProfileClient(private val connection: Connection = Connection.shared()) {
   /** Null when the server cannot be reached. */
   suspend fun read(): ProfileListing? =
-    connection.request("GET", "/profile")?.takeIf { it.code == 200 }?.let { runCatching { listing(it.body) }.getOrNull() }
+    connection.request("GET", "/profile?lang=${java.util.Locale.getDefault().toLanguageTag()}")?.takeIf { it.code == 200 }?.let { runCatching { listing(it.body) }.getOrNull() }
 
   /** Keeps [value] for one preference (null forgets it). What the server stored, or null when it was not kept. */
   suspend fun set(id: String, value: String?): PreferenceSaved? {
     val body = JsonObject(mapOf("value" to (value?.let { JsonPrimitive(it) } ?: JsonNull))).toString()
-    val reply = connection.request("POST", "/profile/preferences/$id", body)?.takeIf { it.code == 200 } ?: return null
+    val reply = connection.request("POST", "/profile/preferences/$id?lang=${java.util.Locale.getDefault().toLanguageTag()}", body)?.takeIf { it.code == 200 } ?: return null
     return runCatching { json.decodeFromString<PreferenceSaved>(reply.body) }.getOrNull()
   }
 
