@@ -33,6 +33,11 @@ data class ChatSettings(
   val planPoints: Int = 5,
   /** Whether a new, empty conversation opens with the cursor in the bar and the keyboard up, ready to write. */
   val keyboardOnNew: Boolean = true,
+  /**
+   * The strength of what an answer showed while it is being fixed or written again (data/Held.kt), from 0 to 1: it stays
+   * on screen, quieter, until the new pieces take its place.
+   */
+  val fixingStrength: Float = 0.5f,
 )
 
 /**

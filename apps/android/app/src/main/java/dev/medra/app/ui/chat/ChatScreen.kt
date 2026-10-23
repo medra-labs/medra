@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
+import dev.medra.app.data.Stale
 import dev.medra.app.data.CardAnswer
 import dev.medra.app.data.AssistantEvent
 import dev.medra.app.ui.components.Aurora
@@ -285,10 +286,12 @@ internal fun TurnView(
     if (making != null) BuildProgress(making.children, all = eachStep, recent = settings.buildStepsShown)
     else if (eachStep) OpenSteps(turn.steps.lastOrNull { it.children.isNotEmpty() }?.children.orEmpty())
     // The agent's words are plain text on the page. A screen sits between two stretches of them.
-    if (turn.before.isNotEmpty()) SelectionContainer { WordsIn(turn.before, MaterialTheme.typography.bodyLarge, animate = arriving) }
+    // After a retry what showed stays, quieter, until the new text takes its place (data/Held.kt).
+    val stale = if (turn.working) turn.stale else Stale()
+    if (turn.before.isNotEmpty()) SelectionContainer(Modifier.fixing(stale.before)) { WordsIn(turn.before, MaterialTheme.typography.bodyLarge, animate = arriving) }
     val choices = remember(turn.chosen, onPress) { Choices(turn.chosen, onPress) }
-    turn.screen.piece?.let { piece -> ProvideLive(turn.screen.live) { ProvideSay(onSay) { ProvideTap(onTap) { ProvideChoices(choices) { ScreenIn(piece, arriving, stagger) } } } } }
-    if (turn.after.isNotEmpty()) SelectionContainer { WordsIn(turn.after, MaterialTheme.typography.bodyLarge, animate = arriving) }
+    turn.screen.piece?.let { piece -> ProvideLive(turn.screen.live) { ProvideSay(onSay) { ProvideTap(onTap) { ProvideChoices(choices) { ScreenIn(piece, arriving, stagger, stale.pieces) } } } } }
+    if (turn.after.isNotEmpty()) SelectionContainer(Modifier.fixing(stale.after)) { WordsIn(turn.after, MaterialTheme.typography.bodyLarge, animate = arriving) }
     // The pages opened from this screen: a quiet line each, under the answer, that opens it again from what the server kept.
     turn.opened.forEach { page -> OpenedLine(page.title) { onReopen(page) } }
     if (turn.asking != null || turn.answered != null) Proposal(turn.asking, turn.answered, progress.proposalRunning, onAnswer = onAnswer, onAlways = onAlways)

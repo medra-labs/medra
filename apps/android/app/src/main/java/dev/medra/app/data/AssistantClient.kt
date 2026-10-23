@@ -21,8 +21,8 @@ import kotlinx.serialization.json.intOrNull
 /** What the backend says while it writes a screen (services/README.md). */
 sealed interface AssistantEvent {
   data class Delta(val text: String) : AssistantEvent
-  /** The screen so far is discarded, and a corrected one follows. */
-  data object Retry : AssistantEvent
+  /** The text so far is discarded and other text follows, for [cause]. What it showed stays until the new text replaces it (data/Held.kt). */
+  data class Retry(val cause: RetryCause = RetryCause.Unknown) : AssistantEvent
   /** A line saying what the assistant is doing while it works, such as looking at the weather. */
   /**
    * [nested] is a step of a sub-agent's run inside this turn (the app maker, which the agent handed a job to): the
@@ -206,8 +206,9 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
   fun follow(conversation: String, after: Long, keep: Boolean = true): Flow<Logged> =
     flow {
       // [keep] false reads what the log has now and stops, even while a turn runs.
-      val call = connection.open("/conversations/$conversation/events?after=$after" + if (keep) "" else "&follow=false", "GET", readTimeoutMillis = settings.chatReadTimeoutMillis)
-        ?: throw java.io.IOException("no server")
+      // An empty id names no conversation: there is no log to read, so nothing is asked.
+      val path = conversationPath(conversation, "/events?after=$after" + if (keep) "" else "&follow=false") ?: return@flow
+      val call = connection.open(path, "GET", readTimeoutMillis = settings.chatReadTimeoutMillis) ?: throw java.io.IOException("no server")
       call.setRequestProperty("accept", "text/event-stream")
       try {
         currentCoroutineContext()[Job]?.invokeOnCompletion { call.disconnect() }
@@ -225,7 +226,7 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
 
   /** Keeps in the conversation's log what the person decided on the phone about something a turn showed. */
   suspend fun record(conversation: String, type: String, data: JsonObject): Boolean =
-    connection.request("POST", "/conversations/$conversation/events", JsonObject(mapOf("type" to JsonPrimitive(type), "data" to data)).toString())?.code == 200
+    connection.request("POST", conversationPath(conversation, "/events") ?: return false, JsonObject(mapOf("type" to JsonPrimitive(type), "data" to data)).toString())?.code == 200
 
   /** The conversations the server keeps, newest first, or null when it could not be asked. */
   suspend fun conversations(): List<ServerConversation>? {
@@ -243,7 +244,7 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
    * server kept it, or null when it could not.
    */
   /** Deletes an incognito conversation on the server, as it closes. True when the server took it. */
-  suspend fun forget(conversation: String): Boolean = connection.request("DELETE", "/conversations/$conversation")?.code == 200
+  suspend fun forget(conversation: String): Boolean = connection.request("DELETE", conversationPath(conversation) ?: return false)?.code == 200
 
   /** A few requests an empty conversation with [agent] offers, in the phone's language; null when the server was not reached. */
   suspend fun examples(agent: String): List<Example>? {
@@ -254,7 +255,7 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
   }
 
   suspend fun rename(conversation: String, title: String): ServerTitle? {
-    val reply = connection.request("POST", "/conversations/$conversation/title", JsonObject(mapOf("title" to JsonPrimitive(title))).toString()) ?: return null
+    val reply = connection.request("POST", conversationPath(conversation, "/title") ?: return null, JsonObject(mapOf("title" to JsonPrimitive(title))).toString()) ?: return null
     if (reply.code != 200) return null
     return runCatching { Json.parseToJsonElement(reply.body).jsonObject }.getOrNull()?.let(::serverTitle)
   }
@@ -283,15 +284,15 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
    * took as many as it may): then it waits on the phone for the next message.
    */
   suspend fun steer(conversation: String, text: String): String? =
-    connection.request("POST", "/conversations/$conversation/steer", JsonObject(mapOf("text" to JsonPrimitive(text))).toString())
+    connection.request("POST", conversationPath(conversation, "/steer") ?: return null, JsonObject(mapOf("text" to JsonPrimitive(text))).toString())
       ?.takeIf { it.code == 200 }?.let { runCatching { Json.parseToJsonElement(it.body).jsonObject["id"]?.jsonPrimitive?.contentOrNull }.getOrNull() }
 
   /** Takes back a waiting line. True when it was taken back; false when an agent had already read it, or the server was not reached. */
   suspend fun unsteer(conversation: String, id: String): Boolean =
-    connection.request("DELETE", "/conversations/$conversation/steer/$id")?.code == 200
+    connection.request("DELETE", conversationPath(conversation, "/steer/$id") ?: return false)?.code == 200
 
   /** Asks the server to stop the conversation's turn. Leaving the screen does not stop it. */
-  suspend fun stop(conversation: String): Boolean = connection.request("POST", "/conversations/$conversation/stop", "{}")?.code == 200
+  suspend fun stop(conversation: String): Boolean = connection.request("POST", conversationPath(conversation, "/stop") ?: return false, "{}")?.code == 200
 
   /** The person's answer to a card ([AssistantEvent.Ask.card]): what they chose, or what they said to a plan. */
   suspend fun answer(id: String, answer: CardAnswer): Boolean =
@@ -303,6 +304,13 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
     connection.request("POST", "/approve", approveBody(id, allow, always))?.code == 200
 
   companion object {
+    /**
+     * The path of conversation [id], followed by [rest]; null for an empty id, which names no conversation (the server's
+     * away list gives "" for a routine's run that has none, services/src/medra/wake/away.py). Every request about one
+     * conversation goes through here, so none is ever sent to `/conversations//...`.
+     */
+    fun conversationPath(id: String, rest: String = ""): String? = if (id.isBlank()) null else "/conversations/$id$rest"
+
     fun approveBody(id: String, allow: Boolean, always: Boolean): String =
       JsonObject(buildMap { put("id", JsonPrimitive(id)); put("allow", JsonPrimitive(allow)); if (allow && always) put("always", JsonPrimitive(true)) }).toString()
 
@@ -320,7 +328,7 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
       val text = o["text"]?.jsonPrimitive?.contentOrNull.orEmpty()
       return when (o["type"]?.jsonPrimitive?.content) {
         "delta" -> AssistantEvent.Delta(text)
-        "retry" -> AssistantEvent.Retry
+        "retry" -> AssistantEvent.Retry(RetryCause.of(text))
         "status" -> {
           val parent = o["parent"]?.jsonPrimitive?.contentOrNull
           AssistantEvent.Status(text, nested = parent != null, run = if (parent != null) o["run"]?.jsonPrimitive?.contentOrNull else null)

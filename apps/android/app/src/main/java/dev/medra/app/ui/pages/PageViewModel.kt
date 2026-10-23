@@ -15,7 +15,11 @@ import dev.medra.app.data.PagePlace
 import dev.medra.app.data.PagesClient
 import dev.medra.app.data.ReplySplit
 import dev.medra.app.data.StreamProgress
+import dev.medra.app.data.Held
+import dev.medra.app.data.Stale
+import dev.medra.app.data.holdOnRetry
 import dev.medra.app.data.steadyScreen
+import dev.medra.app.data.whileHeld
 import dev.medra.app.data.streamProgress
 import dev.openui.lang.Library
 import dev.openui.lang.Session
@@ -46,6 +50,10 @@ data class PageState(
   val cached: Boolean = false,
   /** While it is written: how many of the pieces its screen names are on screen, for the status line to count. */
   val progress: StreamProgress? = null,
+  /** What showed when the server began the page again (data/Held.kt): it stays until the new text replaces it. */
+  val held: Held? = null,
+  /** Which of what shows is still held, and so marked as being fixed while the page is written. */
+  val stale: Stale = Stale(),
 )
 
 /**
@@ -104,11 +112,12 @@ class PageViewModel(private val context: Context, private val key: GeneratedPage
             if (firstPiece < 0 && "```openui-lang" in _state.value.text && _state.value.text.substringAfter("```openui-lang").contains('(')) firstPiece = SystemClock.elapsedRealtime() - started
             showSoon()
           }
-          PageEvent.Retry -> { _state.update { it.copy(text = "") }; show(final = false) }
+          // What showed stays, whatever the cause, until the new text replaces it (data/Held.kt).
+          is PageEvent.Retry -> { _state.update { it.copy(text = "", held = holdOnRetry(event.cause, Held(it.before, it.screen, it.after), it.held)) }; show(final = false) }
           is PageEvent.Status -> _state.update { it.copy(status = event.text) }
           is PageEvent.Done -> {
             ended = true
-            _state.update { it.copy(text = event.text, working = false, status = null) }
+            _state.update { it.copy(text = event.text, working = false, status = null, held = null, stale = Stale()) }
             show(final = true)
             val whole = SystemClock.elapsedRealtime() - started
             // Measured on the phone: how long until the first piece shows and until the page is whole (docs/DECISIONS.md).
@@ -145,8 +154,14 @@ class PageViewModel(private val context: Context, private val key: GeneratedPage
     val grew = text.startsWith(shownText) && shownText.isNotEmpty()
     shownText = text
     _state.update {
-      val steady = if (grew) steadyScreen(it.screen, screen, final) else screen
-      it.copy(before = parts.before, screen = steady, after = parts.after, progress = if (final) null else streamProgress(parts.code, steady))
+      val held = it.held
+      if (held != null) {
+        val now = whileHeld(held, parts.before, screen, parts.after, screenStarted = parts.code != null)
+        it.copy(before = now.before, screen = now.screen, after = now.after, stale = now.stale, progress = if (final) null else streamProgress(parts.code, screen))
+      } else {
+        val steady = if (grew) steadyScreen(it.screen, screen, final) else screen
+        it.copy(before = parts.before, screen = steady, after = parts.after, progress = if (final) null else streamProgress(parts.code, steady))
+      }
     }
   }
 

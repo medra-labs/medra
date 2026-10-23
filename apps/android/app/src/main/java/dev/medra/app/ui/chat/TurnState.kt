@@ -8,6 +8,9 @@ import dev.medra.app.data.PlanChoice
 import dev.medra.app.data.MedraApp
 import dev.medra.app.data.StoredApp
 import dev.medra.app.data.ChatCards
+import dev.medra.app.data.Held
+import dev.medra.app.data.Stale
+import dev.medra.app.data.holdOnRetry
 
 /** An app the agent made or changed in a turn, or logged an entry in ([logged]): the conversation shows it as a card that opens it. */
 data class ChatApp(val app: MedraApp, val changed: Boolean = false, val logged: Boolean = false)
@@ -35,7 +38,8 @@ internal fun StoredApp.app(): MedraApp = MedraApp(id, name, icon, template = "",
  */
 internal fun turnAfter(turn: ChatTurn, event: AssistantEvent): ChatTurn = when (event) {
   is AssistantEvent.Delta -> turn.copy(text = turn.text + event.text)
-  AssistantEvent.Retry -> turn.copy(text = "")
+  // What showed stays, whatever the cause, until the new text replaces it (data/Held.kt).
+  is AssistantEvent.Retry -> turn.copy(text = "", held = holdOnRetry(event.cause, Held(turn.before, turn.screen, turn.after), turn.held))
   is AssistantEvent.Status -> turn.copy(status = event.text, asking = null, steps = if (event.nested) stepsAfterRunStatus(turn.steps, event.run, event.text) else stepsAfterStatus(turn.steps, event.text))
   is AssistantEvent.WorkStart -> turn.copy(steps = stepsAfterWorkStart(turn.steps, event.run, event.parent, event.helper, event.title))
   is AssistantEvent.RoleStart -> turn.copy(steps = stepsAfterRoleStart(turn.steps, event.run, event.parent, event.title))
@@ -55,7 +59,7 @@ internal fun turnAfter(turn: ChatTurn, event: AssistantEvent): ChatTurn = when (
   is AssistantEvent.Offer -> turn.copy(offers = offersWith(turn.offers, chatOffer(event.offer)))
   is AssistantEvent.App -> turn.copy(apps = appsWith(turn.apps, ChatApp(event.app, event.changed, event.logged)))
   is AssistantEvent.Card -> turn.copy(cards = ChatCards.with(turn.cards, event.card))
-  is AssistantEvent.Done -> turn.settled().copy(text = event.text, complete = true)
+  is AssistantEvent.Done -> turn.settled().copy(text = event.text, complete = true, held = null, stale = Stale())
   // The words come from the phone: the view model puts them in ([AssistantEvent.Failed.message] is the server's own).
   is AssistantEvent.Failed -> turn.settled(failed = true).copy(failure = event.message, retry = true)
   is AssistantEvent.Unavailable -> turn.settled(failed = true)

@@ -23,7 +23,7 @@ sealed interface PageEvent {
   data class Opened(val id: String, val title: String, val cached: Boolean) : PageEvent
   data class Delta(val text: String) : PageEvent
   /** The text so far is discarded: a corrected one, or the one after a tool, follows. */
-  data object Retry : PageEvent
+  data class Retry(val cause: RetryCause = RetryCause.Unknown) : PageEvent
   data class Status(val text: String) : PageEvent
   data class Done(val text: String) : PageEvent
   /** [message] is the server's words, or null when it could not be reached. */
@@ -48,14 +48,18 @@ class PagesClient(private val connection: Connection = Connection.shared(), priv
         put("locale", JsonPrimitive(java.util.Locale.getDefault().toLanguageTag()))
       },
     ).toString()
-    return stream("/conversations/${place.conversation}/pages", "POST", body)
+    return stream(AssistantClient.conversationPath(place.conversation, "/pages"), "POST", body)
   }
 
   /** A page as the server keeps it, or as it is being written. */
-  fun read(conversation: String, page: String): Flow<PageEvent> = stream("/conversations/$conversation/pages/$page", "GET", null)
+  fun read(conversation: String, page: String): Flow<PageEvent> = stream(AssistantClient.conversationPath(conversation, "/pages/$page"), "GET", null)
 
-  private fun stream(path: String, method: String, body: String?): Flow<PageEvent> =
+  private fun stream(path: String?, method: String, body: String?): Flow<PageEvent> =
     flow {
+      if (path == null) {
+        emit(PageEvent.Failed(null))
+        return@flow
+      }
       val call = connection.open(path, method, readTimeoutMillis = settings.chatReadTimeoutMillis)
       if (call == null) {
         emit(PageEvent.Failed(null))
@@ -95,7 +99,7 @@ class PagesClient(private val connection: Connection = Connection.shared(), priv
           PageEvent.Opened(id, d["title"]?.jsonPrimitive?.contentOrNull.orEmpty(), d["cached"]?.jsonPrimitive?.booleanOrNull ?: false)
         }
         "delta" -> PageEvent.Delta(text)
-        "retry" -> PageEvent.Retry
+        "retry" -> PageEvent.Retry(RetryCause.of(text))
         "status" -> PageEvent.Status(text)
         "done" -> PageEvent.Done(text)
         "error" -> PageEvent.Failed(text)

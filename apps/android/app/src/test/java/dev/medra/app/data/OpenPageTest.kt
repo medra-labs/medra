@@ -51,7 +51,8 @@ class OpenPageTest {
   fun thePageStreamIsReadEventByEvent() {
     assertEquals(PageEvent.Opened("pabc", "Alfama", true), PagesClient.event("""data: {"type": "page", "text": "{\"id\": \"pabc\", \"title\": \"Alfama\", \"cached\": true}"}"""))
     assertEquals(PageEvent.Delta("root"), PagesClient.event("""data: {"type": "delta", "text": "root"}"""))
-    assertEquals(PageEvent.Retry, PagesClient.event("""data: {"type": "retry", "text": ""}"""))
+    assertEquals(PageEvent.Retry(), PagesClient.event("""data: {"type": "retry", "text": ""}"""))
+    assertEquals(PageEvent.Retry(RetryCause.Faults), PagesClient.event("""data: {"type": "retry", "text": "{\"cause\": \"faults\", \"faults\": []}"}"""))
     assertEquals(PageEvent.Done("x"), PagesClient.event("""data: {"type": "done", "text": "x"}"""))
     assertEquals(PageEvent.Failed("no"), PagesClient.event("""data: {"type": "error", "text": "no"}"""))
     assertNull(PagesClient.event("""data: {"type": "ping", "text": ""}"""))

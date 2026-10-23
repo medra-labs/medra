@@ -1,6 +1,5 @@
 package dev.medra.app.data
 
-import dev.medra.app.contract.Layout
 import dev.medra.app.contract.Piece
 
 /**
@@ -9,31 +8,13 @@ import dev.medra.app.contract.Piece
  * the reader then leaves its piece out; here the piece it had a moment ago stays in its place instead, so nothing blinks.
  * Most pieces have no id, so they are lined up by their place and kind.
  * Once the text is whole ([final]) the screen is exactly what was written. Only a text that grew from the one [previous]
- * was read from is held to it: after a retry the screen starts again.
+ * was read from is held to it: after a retry what was shown is held instead (data/Held.kt).
  */
 fun steadyScreen(previous: OpenUiScreen?, next: OpenUiScreen, final: Boolean): OpenUiScreen {
   if (final || previous == null) return next
-  val before = previous.piece as? Piece.Group ?: return next
-  val now = next.piece as? Piece.Group ?: return next
-  if (before.layout == Layout.Row || now.layout == Layout.Row) return next
-  // Pieces arrive in the order the root names them, so the two lists line up in order: a piece of the screen before that
-  // has no piece of its kind at its place now is one the reader left out for this chunk, and it stays.
-  val kept = ArrayList<Piece>()
-  var j = 0
-  var held = false
-  for (piece in before.children) {
-    val match = now.children.getOrNull(j)
-    if (match != null && match::class == piece::class) {
-      kept += match
-      j++
-    } else {
-      kept += piece
-      held = true
-    }
-  }
-  kept += now.children.drop(j)
-  if (!held) return next
-  return OpenUiScreen(now.copy(children = kept), next.errors)
+  if (previous.piece !is Piece.Group || next.piece !is Piece.Group) return next
+  // The same lining up as a held screen after a retry (data/Held.kt), so the two never drift.
+  return steadyPieces(previous, next).first
 }
 
 /**

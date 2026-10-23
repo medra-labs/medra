@@ -55,7 +55,10 @@ import dev.medra.app.data.Start
 import dev.medra.app.ui.apps.AppChange
 import dev.medra.app.ui.apps.AppChanges
 import dev.medra.app.data.Example
+import dev.medra.app.data.Held
+import dev.medra.app.data.Stale
 import dev.medra.app.data.steadyScreen
+import dev.medra.app.data.whileHeld
 import dev.medra.app.data.LineChange
 import dev.medra.app.data.MemoryClient
 import dev.medra.app.data.NoteResult
@@ -106,6 +109,10 @@ data class ChatTurn(
   val nudges: List<String> = emptyList(),
   /** Pages the person opened from this turn's screen, each a quiet line under the answer that opens it again. */
   val opened: List<OpenedPage> = emptyList(),
+  /** What showed when the server began the answer again (data/Held.kt): it stays until the new text replaces it. */
+  val held: Held? = null,
+  /** Which of what shows is still held, and so marked as being fixed while the turn works. */
+  val stale: Stale = Stale(),
 )
 
 /** The turn once it stops working: the step still running is over, or failed when the turn did. */
@@ -501,7 +508,7 @@ class ChatViewModel(
     when (event) {
       is AssistantEvent.Message -> persist()
       is AssistantEvent.Delta -> showSoon(index, lib)
-      AssistantEvent.Retry -> showNow(index, lib, final = false)
+      is AssistantEvent.Retry -> showNow(index, lib, final = false)
       is AssistantEvent.Done -> { showNow(index, lib, final = true); persist() }
       // A new app is one a shortcut may name later in the conversation.
       is AssistantEvent.App -> viewModelScope.launch { readApps() }
@@ -617,10 +624,19 @@ class ChatViewModel(
       sessions[index] = session
       OpenUiMapper.screen(session)
     } ?: OpenUiScreen(null, emptyList())
-    // A piece that showed stays while the rest of the same text is written (data/StreamSteady.kt); a retry starts again.
+    // A piece that showed stays while the rest of the same text is written (data/StreamSteady.kt); after a retry what
+    // showed is held until the new text replaces it, piece by piece (data/Held.kt), and the whole answer ends it.
     val grew = shownText[index]?.let { text.startsWith(it) } == true
     shownText[index] = text
-    change(index) { it.copy(before = parts.before, screen = if (grew) steadyScreen(it.screen, screen, final) else screen, after = parts.after) }
+    change(index) {
+      val held = it.held
+      if (held != null) {
+        val now = whileHeld(held, parts.before, screen, parts.after, screenStarted = parts.code != null)
+        it.copy(before = now.before, screen = now.screen, after = now.after, stale = now.stale)
+      } else {
+        it.copy(before = parts.before, screen = if (grew) steadyScreen(it.screen, screen, final) else screen, after = parts.after, held = null, stale = Stale())
+      }
+    }
   }
 
   /**
