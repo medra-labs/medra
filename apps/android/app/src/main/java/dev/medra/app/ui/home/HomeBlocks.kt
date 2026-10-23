@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -88,6 +89,10 @@ class BlockActions(
   val onAwayShown: (List<String>) -> Unit = {},
   /** The header of that block: the log of every wake. */
   val onWakeLog: () -> Unit = {},
+  /** The offer at the end of that block: what Medra can add, opened in its own screen. */
+  val onOffer: (dev.medra.app.data.AddOffer) -> Unit = {},
+  /** Not now to that offer. True when the server took it. */
+  val onOfferDismiss: suspend (dev.medra.app.data.AddOffer) -> Boolean = { false },
 )
 
 /** The name a block goes by, in the Add sheet and for TalkBack. */
@@ -142,7 +147,7 @@ internal fun BlockContent(
     BlockKind.Agents -> AgentsBlock(feed.agents, editing, actions)
     BlockKind.Recent -> RecentBlock(feed.recent, editing, recentWords, actions)
     BlockKind.MedraApps -> MedraAppsBlock(minis, editing, look, iconSize, actions)
-    BlockKind.Away -> AwayBlock(feed.away, editing, actions)
+    BlockKind.Away -> AwayBlock(feed.away, editing, actions, feed.offer)
   }
 }
 
@@ -239,19 +244,22 @@ private fun RecentBlock(recent: List<Conversation>, editing: Boolean, words: Int
  * header opens the log of every wake, where what was seen stays.
  */
 @Composable
-private fun AwayBlock(away: List<AwayEntry>, editing: Boolean, actions: BlockActions) {
+private fun AwayBlock(away: List<AwayEntry>, editing: Boolean, actions: BlockActions, offer: dev.medra.app.data.AddOffer? = null) {
   val colors = MaterialTheme.colorScheme
   var all by rememberSaveable { mutableStateOf(false) }
   Box(Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
     if (away.isEmpty()) {
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         BlockHeader("history", stringResource(R.string.block_away), !editing, actions.onWakeLog)
-        Text(stringResource(R.string.block_away_none), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        // With nothing new, the offer takes the place of the line that says so.
+        if (offer != null) OfferLine(offer, editing, actions)
+        else Text(stringResource(R.string.block_away_none), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
       }
       return@Box
     }
+    // The offer goes last, after everything agents did, and is the first to give way when the block is short.
     FitColumn(
-      away.size,
+      away.size + (if (offer != null) 1 else 0),
       Modifier.fillMaxWidth(),
       head = { fit ->
         val left = fit?.let { away.size - it.shown } ?: 0
@@ -266,7 +274,7 @@ private fun AwayBlock(away: List<AwayEntry>, editing: Boolean, actions: BlockAct
           if (left > 0) MoreLink(left, enabled = !editing, none = fit?.shown == 0) { all = true }
         }
       },
-    ) { i, compact -> key(away[i].id) { AwayRow(away[i], editing, actions, compact) } }
+    ) { i, compact -> if (i < away.size) key(away[i].id) { AwayRow(away[i], editing, actions, compact) } else offer?.let { key(it.id) { OfferLine(it, editing, actions) } } }
   }
   HomeSheet(all && !editing, stringResource(R.string.block_away), onDismiss = { all = false }) {
     LaunchedEffect(away.map { it.id }) { actions.onAwayShown(away.map { it.id }) }
@@ -274,6 +282,33 @@ private fun AwayBlock(away: List<AwayEntry>, editing: Boolean, actions: BlockAct
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
       away.forEach { entry -> key(entry.id) { AwayRow(entry, editing = false, actions = inSheet, compact = false, lines = Int.MAX_VALUE) } }
     }
+  }
+}
+
+/**
+ * One thing Medra can add, at the end of the "while you were away" block (docs/DECISIONS.md, "Learning through permissions,
+ * on the phone"): a quiet row with no fill, that opens Añadir a Medra, and a cross for Not now, which the server keeps.
+ */
+@Composable
+private fun OfferLine(offer: dev.medra.app.data.AddOffer, editing: Boolean, actions: BlockActions) {
+  val colors = MaterialTheme.colorScheme
+  val line = stringResource(R.string.offer_home_line, offer.title)
+  val open = stringResource(R.string.offer_home_open, offer.title)
+  Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(end = 2.dp).testTag("home-offer-${offer.id}"), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+      Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(16.dp))
+        .pressTone(RoundedCornerShape(16.dp), enabled = !editing, role = Role.Button) { actions.onOffer(offer) }
+        .semantics(mergeDescendants = true) { contentDescription = open }
+        .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Box(Modifier.size(LocalAvatarSettings.current.lineDp.dp + 4.dp), contentAlignment = Alignment.Center) {
+        lucide(dev.medra.app.ui.learning.offerIcon(offer))?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
+      }
+      FadingLines(line, maxLines = 2, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    }
+    if (!editing) AwayIcon("x", stringResource(R.string.offer_dismiss), stringResource(R.string.offer_failed)) { actions.onOfferDismiss(offer) }
   }
 }
 

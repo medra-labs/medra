@@ -177,6 +177,10 @@ dependencies {
   // Scanning the pairing QR: Google's code scanner draws its own camera screen, so Medra needs no camera permission
   implementation(libs.play.services.code.scanner)
 
+  // Location visits for learning routines: Google's fused provider at balanced power when Play services is there; the
+  // platform's own provider otherwise (learning/Readers.kt)
+  implementation(libs.play.services.location)
+
   // Optional instant notifications through the person's own UnifiedPush distributor (ntfy). No Google service involved.
   implementation(libs.unifiedpush.connector)
 

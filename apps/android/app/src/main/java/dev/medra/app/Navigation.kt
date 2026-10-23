@@ -268,6 +268,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
 
   val appsClient = remember { MedraAppsClient() }
   val awayClient = remember { AwayClient() }
+  val learningClient = remember { dev.medra.app.data.LearningClient() }
   val homeModel: HomeViewModel = viewModel {
     val app = context.applicationContext
     val agentsClient = AgentsClient()
@@ -286,6 +287,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
         }
       },
       awaySeen = { ids, conversation -> awayClient.seen(ids, conversation) },
+      // One thing Medra can add, gently, at the end of that block (docs/DECISIONS.md, "Learning through permissions, on the phone").
+      offer = if (dev.medra.app.learning.Collectors.settings.offerOnHome) ({ learningClient.offers()?.firstOrNull() }) else null,
     )
   }
   val state by homeModel.uiState.collectAsStateWithLifecycle()
@@ -522,6 +525,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
         onRetry = { entry -> (entry.retry?.let { awayClient.retry(it) } ?: false).also { homeModel.refreshFeed() } },
         onAwayShown = homeModel::showingAway,
         onWakeLog = { backStack.add(WakeLog()) },
+        onOffer = { backStack.add(Offers) },
+        onOfferDismiss = { offer -> (learningClient.dismiss(offer.id) != null).also { if (it) homeModel.dropOffer() } },
       ),
     )
   }
@@ -666,6 +671,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                       SettingsPlace.Models -> backStack.add(Models)
                       SettingsPlace.Connections -> backStack.add(Connections())
                       SettingsPlace.Notifications -> backStack.add(NotificationSources)
+                      SettingsPlace.Offers -> backStack.add(Offers)
+                      SettingsPlace.Learning -> backStack.add(WhatIKnow)
                       // The home's look is changed on the home itself, with the panel at its foot.
                       SettingsPlace.Appearance -> { while (backStack.pop()) Unit; homeModel.openCustomize() }
                       SettingsPlace.Agents -> backStack.add(Agents)
@@ -682,6 +689,16 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                 )
               }
               entry<NotificationSources> { dev.medra.app.ui.notifications.NotificationsScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
+              entry<Offers> { dev.medra.app.ui.learning.OffersScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
+              entry<WhatIKnow> {
+                dev.medra.app.ui.learning.LearningScreen(
+                  onBack = { backStack.pop() },
+                  onOffers = { backStack.add(Offers) },
+                  // The adviser hired is talked to like any agent; one not hired yet is offered with the rest.
+                  onAdviser = { hired -> backStack.add(if (hired) Chat(agent = dev.medra.app.ui.learning.ADVISER) else Offers) },
+                  modifier = Modifier.safeDrawingPadding(),
+                )
+              }
               entry<Models> { ModelsScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Profile> { ProfileScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), onKnown = { backStack.add(Memory()) }) }
               entry<AdvancedSettings> { key -> AdvancedScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), focus = key.focus) }

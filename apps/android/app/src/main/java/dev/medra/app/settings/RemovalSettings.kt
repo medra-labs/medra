@@ -19,6 +19,10 @@ enum class RemovalKind {
   Attachment,
   /** An app taken back to an earlier version of its look; Undo takes it to the one it showed before. */
   AppRestored,
+  /** A fact of "Lo que sé de ti", forgotten. */
+  Fact,
+  /** Every fact of one kind (sleep, routines, apps, the day), forgotten. */
+  FactKind,
 }
 
 /**

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -13,12 +14,24 @@
     <!-- Lets Medra hand a newer build of itself, downloaded from the person's server, to the system installer. The first
          time, Android asks the person to allow installs from Medra. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Signals the person allows, one offer at a time, never on by themselves (learning/, docs/DECISIONS.md, "Learning
+         through permissions, on the phone"). Usage access is special access the person gives in the system's settings. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
 
     <!-- Lets Medra see which apps can be opened, to show them on the home screen. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <!-- The phone's home screens, left out of the app use Medra learns from (learning/Readers.kt). -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
         </intent>
         <!-- Whether the phone has a speech recognizer, so the microphone shows only when dictation works. -->
         <intent>
@@ -146,6 +159,17 @@
         <receiver
             android:name=".data.InstallResultReceiver"
             android:exported="false" />
+        <!-- Notes which app posted a notification and its category, never what it says, once the person gives Medra
+             notification access through an offer. -->
+        <service
+            android:name=".learning.MedraNotificationListener"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
         <!-- The person's UnifiedPush distributor (such as ntfy) reaches Medra here: a new address, or "check now". -->
         <service
             android:name=".notifications.MedraPushService"

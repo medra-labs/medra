@@ -45,6 +45,9 @@ class MedraApplication : Application() {
     if (notices.settings.show) {
       dev.medra.app.questions.QuestionWatch.keepPassing(this, notices.settings.backgroundMinutes * 60L, dev.medra.app.questions.QuestionWatch.settings)
     }
+    // The signals the person allowed: the batch and the screen's receiver run only while the server's switch and Android's
+    // permission are both on, as last known (learning/Collectors.kt). A permission taken away meanwhile stops its collector here.
+    dev.medra.app.learning.Collectors.sync(this)
     // The parts' stylesheet: the copy the server last gave, or the one built in, and asked again whenever the server is reached.
     val stylesheet = dev.medra.app.data.Stylesheet(File(filesDir, "sandbox")) { assets.open("sandbox/medra.css").bufferedReader().use { it.readText() } }
     dev.medra.app.data.Stylesheet.install(stylesheet)

@@ -55,6 +55,9 @@ fun removalPlan(kind: RemovalKind, settings: RemovalSettings = RemovalSettings()
     RemovalKind.Attachment -> R.string.removed_attachment to R.string.removed_attachment_detail
     // Going back is a version of its own; the data is never part of it.
     RemovalKind.AppRestored -> R.string.app_restored to R.string.app_restored_detail
+    // Forgotten is not learned again, until the person allows it in "Lo que sé de ti".
+    RemovalKind.Fact -> R.string.removed_fact to R.string.removed_fact_detail
+    RemovalKind.FactKind -> R.string.removed_fact_kind to R.string.removed_fact_detail
   }
   return RemovalPlan(kind, way, words, detail)
 }

@@ -41,6 +41,8 @@ class RemovalsTest {
     RemovalKind.Connection to RemovalWay.Ask,
     RemovalKind.Attachment to RemovalWay.Undo,
     RemovalKind.AppRestored to RemovalWay.Revert,
+    RemovalKind.Fact to RemovalWay.Undo,
+    RemovalKind.FactKind to RemovalWay.Undo,
   )
 
   private fun context(language: String): Context {

@@ -88,6 +88,12 @@ data class GeneratedPage(
 /** Everything that can notify the person, each with a switch: app reminders, routines and agents. */
 @Serializable data object NotificationSources : NavKey
 
+/** Añadir a Medra: everything Medra offers to add, each with what it does and what it needs (`GET /offers`). */
+@Serializable data object Offers : NavKey
+
+/** "Lo que sé de ti": what Medra learned from the signals the person allowed, each fact correctable and forgettable. */
+@Serializable data object WhatIKnow : NavKey
+
 /** Which model each role uses, chosen from the server's models. */
 @Serializable data object Models : NavKey
 

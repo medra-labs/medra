@@ -30,7 +30,13 @@ import kotlinx.coroutines.withContext
  * What Medra's own blocks show: the agents (null until the backend answered once), the latest conversations, and what
  * agents did in the background since the person last looked, in the server's order (services/src/medra/wake/away.py).
  */
-data class HomeFeed(val agents: List<Agent>? = null, val recent: List<Conversation> = emptyList(), val away: List<AwayEntry> = emptyList())
+data class HomeFeed(
+  val agents: List<Agent>? = null,
+  val recent: List<Conversation> = emptyList(),
+  val away: List<AwayEntry> = emptyList(),
+  /** One thing Medra can add (`GET /offers`), shown gently at the end of the "while you were away" block; null when there is none. */
+  val offer: dev.medra.app.data.AddOffer? = null,
+)
 
 /**
  * The home: the apps installed, where the person put things, how the home looks, and the edit mode. The layout is kept in
@@ -62,6 +68,8 @@ class HomeViewModel(
   private val away: (suspend () -> AwayBlock?)? = null,
   /** Tells the server the person saw these entries, or opened this conversation (`POST /away/seen`). */
   private val awaySeen: suspend (List<String>, String?) -> Unit = { _, _ -> },
+  /** The first thing Medra offers to add, or null (none, or the backend cannot be reached). */
+  private val offer: (suspend () -> dev.medra.app.data.AddOffer?)? = null,
 ) : ViewModel() {
   private val scope: CoroutineScope get() = ownScope ?: viewModelScope
 
@@ -163,6 +171,18 @@ class HomeViewModel(
         offerAway()
       }
     }
+    offer?.let { source ->
+      scope.launch {
+        val found = withContext(io) { runCatching { source() }.getOrNull() }
+        feedState.value = feedState.value.copy(offer = found)
+        offerAway()
+      }
+    }
+  }
+
+  /** The person said Not now to the home's offer: it leaves the block at once. */
+  fun dropOffer() {
+    feedState.value = feedState.value.copy(offer = null)
   }
 
   /** The entries of the "while you were away" block that are on screen now, as the block drew them. */
@@ -197,7 +217,7 @@ class HomeViewModel(
 
   /** A home made before the "while you were away" block existed is given it the first time a routine has done something. */
   private fun offerAway() {
-    if (feedState.value.away.isEmpty()) return
+    if (feedState.value.away.isEmpty() && feedState.value.offer == null) return
     val span = settings.blockSize[BlockKind.Away]
     change { offerBlock(BlockKind.Away, (span?.columns ?: columns) to (span?.rows ?: 1)) }
   }
