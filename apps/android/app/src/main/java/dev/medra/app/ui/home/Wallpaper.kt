@@ -99,6 +99,15 @@ fun Modifier.photoGlass(glass: PhotoGlass, corner: Dp, insetX: Dp = 0.dp, insetY
   }
 }
 
+/**
+ * A tray's own [tone], or glass when the wallpaper behind asks for it (DESIGN.md: over colour, glass, never a solid panel cut
+ * into the colour). Every piece of the home that brings a tray of its own (the ask bar, the all-apps button) draws it through
+ * here; the blocks without one get [photoGlass] round them.
+ */
+@Composable
+fun Modifier.trayOrGlass(glass: PhotoGlass, tone: androidx.compose.ui.graphics.Color, corner: Dp): Modifier =
+  if (glass.shows) photoGlass(glass, corner) else background(tone, androidx.compose.foundation.shape.RoundedCornerShape(corner))
+
 /** The photo at [path], read off the main thread, [sample] times smaller on each side (more than 1 for a swatch). */
 @Composable
 internal fun rememberWallpaper(path: String?, sample: Int = 1): ImageBitmap? {

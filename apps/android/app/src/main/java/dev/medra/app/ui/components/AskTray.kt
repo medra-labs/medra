@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
 import dev.medra.app.ui.fields.LocalFieldSettings
+import dev.medra.app.ui.home.trayOrGlass
 import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.ui.render.lucide
 
@@ -27,14 +28,14 @@ import dev.medra.app.ui.render.lucide
  * the tray takes a tone, like every field. It does nothing yet unless it is given an action.
  */
 @Composable
-fun AskTray(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+fun AskTray(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, glass: dev.medra.app.ui.home.PhotoGlass = dev.medra.app.ui.home.PhotoGlass()) {
   val settings = LocalFieldSettings.current
   val shape = RoundedCornerShape(settings.barRadius)
   Row(
     modifier.fillMaxWidth()
       .height(settings.barHeight)
       .clip(shape)
-      .background(MaterialTheme.colorScheme.surfaceVariant, shape)
+      .trayOrGlass(glass, MaterialTheme.colorScheme.surfaceVariant, settings.barRadius)
       .then(if (onClick != null) Modifier.pressTone(shape, onClick = onClick) else Modifier)
       .padding(start = 20.dp, end = 14.dp),
     verticalAlignment = Alignment.CenterVertically,
