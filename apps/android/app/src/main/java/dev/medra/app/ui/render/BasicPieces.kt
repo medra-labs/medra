@@ -159,7 +159,7 @@ fun PieceProgress(p: Piece.Progress) {
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Meta(p.label)
     Box(Modifier.fillMaxWidth().height(6.dp).background(colors.surfaceContainer, CircleShape)) {
-      Box(Modifier.fillMaxWidth(p.value.toFloat().coerceIn(0f, 1f)).height(6.dp).background(colors.primary, CircleShape))
+      Box(Modifier.fillMaxWidth(share(p.value)).height(6.dp).background(colors.primary, CircleShape))
     }
   }
 }

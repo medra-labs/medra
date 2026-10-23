@@ -30,9 +30,13 @@ fun rememberFirstShow(): Boolean {
 /**
  * A value that grows from zero to [target] on the one ease, [index] places behind the first, and eases to a new target
  * when the data changes. With reduced motion it is the target at once. Read it while drawing so only the draw redoes.
+ * A target that is not a number (a piece still streaming in) grows to 0: an animation to NaN throws.
  */
 @Composable
-fun rememberGrown(target: Float, index: Int = 0): State<Float> {
+fun rememberGrown(target: Float, index: Int = 0): State<Float> = rememberGrownTo(if (target.isFinite()) target else 0f, index)
+
+@Composable
+private fun rememberGrownTo(target: Float, index: Int): State<Float> {
   val motion = LocalMotion.current
   val first = rememberFirstShow()
   val anim = remember { Animatable(if (first && !motion.reduced) 0f else target) }
