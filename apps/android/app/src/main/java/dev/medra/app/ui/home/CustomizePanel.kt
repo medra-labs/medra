@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
@@ -130,11 +131,32 @@ internal fun CustomizePanel(
     ) {
       Header(title, onSettings, onDismiss)
       Tabs(tab, onTab, Modifier.padding(horizontal = 16.dp))
-      when (tab) {
-        CustomizeTab.Wallpaper -> WallpaperChoices(look, settings, onLook, onLookPreview, onPickPhoto)
-        CustomizeTab.Icons -> IconChoices(look, settings.tints, samples, onLook)
-        CustomizeTab.Theme -> ThemeChoices()
-      }
+      // Every tab is measured and the panel takes the tallest, so changing tab never moves its top over the home.
+      TallestOf(
+        CustomizeTab.entries.indexOf(tab),
+        listOf(
+          { Column { WallpaperChoices(look, settings, onLook, onLookPreview, onPickPhoto) } },
+          { Column { IconChoices(look, settings.tints, samples, onLook) } },
+          { Column { ThemeChoices() } },
+        ),
+      )
+    }
+  }
+}
+
+/**
+ * Shows the [shown]th of [contents] at the height of the tallest of them. The others are measured and not placed, so they
+ * neither draw nor take touches, and TalkBack does not reach them.
+ */
+@Composable
+internal fun TallestOf(shown: Int, contents: List<@Composable () -> Unit>, modifier: Modifier = Modifier) {
+  Layout(contents, modifier) { groups, constraints ->
+    val loose = constraints.copy(minHeight = 0)
+    val placed = groups.map { group -> group.map { it.measure(loose) } }
+    val height = placed.maxOfOrNull { group -> group.maxOfOrNull { it.height } ?: 0 } ?: 0
+    val width = placed.getOrNull(shown)?.maxOfOrNull { it.width } ?: constraints.minWidth
+    layout(width.coerceAtLeast(constraints.minWidth), height.coerceIn(constraints.minHeight, constraints.maxHeight)) {
+      placed.getOrNull(shown)?.forEach { it.place(0, 0) }
     }
   }
 }
