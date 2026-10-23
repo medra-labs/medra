@@ -18,10 +18,15 @@ The model answers in plain text, and when a screen helps it puts it in a fenced 
 
 `POST /chat` takes `{ "message": "...", "agent": "general", "history": [] }` and answers with server-sent events:
 `delta` for each piece of text, `retry` when the text so far is discarded (only when there was some; its text is JSON with
-the `cause`: `tool` when a tool call followed it, `faults` with the reader's `faults` when the screen is written again,
-`provider` with the `error` when a stream broke and the step is made again), `done` with the whole text, `error` if the
-stream fails. A screen written again and a call to the model made again after a passing failure (`model_retries` per kind of failure,
-`model_retry_wait_seconds`, decided in `providers/fallback.py`) also send a `status` with a quiet line (`prompts.repair_status`, `prompts.retry_status`). Agents are the manifests in `agents/`. The phone uses it only for an edit (a person acting
+the `cause`: `tool` when a tool call followed it, `faults` with the reader's `faults` when the model corrects the screen,
+`provider` with the `error` when a stream broke and the step is made again, `steer` when the person wrote while it was
+written), `done` with the whole text, `error` if the stream fails. A client keeps what it showed until the new text
+replaces it. A fault with one obvious fix is fixed in the text without a retry (`screen_mend`, `medra/mend.py`), so
+`done` may differ from the deltas; with `repair_patch` the model writes only the faulty statements, which are merged
+into the screen, and the whole answer comes as one `delta` after the retry. A screen being corrected, a rewrite after the
+person wrote, and a call to the model made again after a passing failure (`model_retries` per kind of failure,
+`model_retry_wait_seconds`, decided in `providers/fallback.py`) also send a `status` with a quiet line
+(`prompts.repair_status`, `prompts.steer_status`, `prompts.retry_status`). Agents are the manifests in `agents/`. The phone uses it only for an edit (a person acting
 on a screen); a message is a run.
 
 **Runs.** A turn runs on the server, whether or not anyone is watching (docs/DECISIONS.md). `POST /runs` takes

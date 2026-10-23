@@ -11,6 +11,7 @@ from typing import Literal
 
 import jsonschema
 
+from medra.check import FENCE as SCREEN
 from medra.harness.approvals import ALWAYS, RESTART, Approval, Approvals, unanswered
 from medra.harness.cards import card_of
 from medra.harness.manifest import AgentManifest, Permission
@@ -32,8 +33,11 @@ log = logging.getLogger("medra")
 class Event:
     # `delta` is text of the screen being written. `retry` says the text so far is discarded and other text follows; its
     # text says why, as JSON: `{"cause": "tool"}` (a tool call came after it), `{"cause": "faults", "faults": [...]}` (the
-    # reader found faults and the model writes it again) or `{"cause": "provider", "error": ...}` (the stream broke and the
-    # step is made again). It is only sent when there was text to discard. `done` closes the turn with the whole text.
+    # reader found faults and the model corrects them), `{"cause": "provider", "error": ...}` (the stream broke and the
+    # step is made again) or `{"cause": "steer"}` (the person wrote while it was written, and it is written again with what
+    # they said). It is only sent when there was text to discard. A client keeps what it showed until the new text has its
+    # pieces (apps/android, data/Held.kt). `done` closes the turn with the whole text, which may differ from the deltas: a
+    # fault with one obvious fix is fixed in it (medra/mend.py), and corrected statements are merged into it.
     # `ask`, `offer` and `app` carry a JSON object as their text: `ask` is a question the turn waits on, `offer` is a card the agent puts at the end of its answer, and `app` says an
     # app was made or changed in this turn, as soon as it was (see services/README.md); `card` is another thing a tool did
     # (a note written, a reminder set, a search), from harness/cards.py. `answered` follows an `ask` with
@@ -238,6 +242,11 @@ async def run_turn(
     language = conversation_language(settings, locale)
     offers: list[dict] = list(resume.get("offers") or []) if resume else []  # cards a tool wants the person to see: they come at the end of the answer, just before `done`
     steered = steer_reader(settings)  # what the person says to the run while this loop works (harness/steering.py)
+    # The answer whose screen the model is correcting statement by statement (repair_patch): what it writes now is not shown
+    # as it comes, but merged into this answer, which then goes out whole.
+    patching: str | None = None
+    merge = getattr(check, "merge", None)
+    review = getattr(check, "review", None)
     while True:
         fresh = steered()
         if fresh:
@@ -274,8 +283,10 @@ async def run_turn(
                         yield Event("status", coming.title_in(language))
                 else:
                     text += item
-                    yield Event("delta", item)
+                    if patching is None:
+                        yield Event("delta", item)
         if calls:
+            patching = None  # after a tool the answer is written whole
             # A round gone on with after a restart is in the messages already, counted and checked.
             if not resuming:
                 if text:
@@ -384,12 +395,21 @@ async def run_turn(
                 parts += [{"type": "image_url", "image_url": {"url": url}} for url in card.get("urls", [])]
                 messages.append({"role": "user", "content": parts})
             continue
-        faults = check(text) if check else []
+        if patching is not None:
+            # The corrected statements go into the screen they correct, and the answer goes out whole, at once.
+            text = (merge(patching, text) if merge else None) or (text if SCREEN.search(text) and "root" in text else patching)
+            patching = None
+            yield Event("delta", text)
+        if review is not None:
+            text, faults = review(text)
+        else:
+            faults = check(text) if check else []
         late = steered() if settings.steering.rewrite_answer else []
         if late:
             # The person steered while this answer was written: it is written again with what they said.
-            yield Event("retry")
+            yield Event("retry", json.dumps({"cause": "steer"}))
             yield Event("steer_read", json.dumps({"ids": steered.read}))
+            yield Event("status", in_language(settings.prompts.steer_status, language))
             messages += [{"role": "assistant", "content": text}, *late]
             continue
         if not faults or repairs >= settings.repair_attempts:
@@ -398,13 +418,14 @@ async def run_turn(
             yield Event("done", text, "steps" if tool_rounds and tool_rounds >= settings.max_tool_rounds else "")
             return
         repairs += 1
-        # A real retry: the screen the person saw being written is replaced, so the line says why.
+        # A real retry: the screen the person saw stays until the corrected one replaces it, and the line says why.
         yield Event("retry", json.dumps({"cause": "faults", "faults": faults[:10]}, ensure_ascii=False))
         yield Event("status", in_language(settings.prompts.repair_status, language))
-        messages += [
-            {"role": "assistant", "content": text},
-            {"role": "user", "content": "The reader found these faults:\n- " + "\n- ".join(faults) + "\nWrite the whole screen again, corrected."},
-        ]
+        # OpenUI lets a later statement replace one of the same name (mergeStatements), so only the faulty ones are asked for.
+        patch = settings.repair_patch and merge is not None and SCREEN.search(text) is not None
+        ask = settings.prompts.repair_statements if patch else settings.prompts.repair_whole
+        messages += [{"role": "assistant", "content": text}, {"role": "user", "content": ask.format(faults="\n- ".join(faults))}]
+        patching = text if patch else None
 
 
 def runnable(call: ToolCall, available: dict[str, ToolEntry]) -> bool:

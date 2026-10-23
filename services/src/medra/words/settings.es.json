@@ -445,7 +445,19 @@
  },
  "prompts.repair_status": {
   "title": "Estado de reparación",
-  "description": "La línea discreta que ve la persona cuando el lector encontró fallos en una pantalla y el modelo la vuelve a escribir, según el código de idioma."
+  "description": "La línea discreta que ve la persona cuando el lector encontró fallos en una pantalla y el modelo la corrige, según el código de idioma. La pantalla que ya se ve se queda mientras se corrige."
+ },
+ "prompts.steer_status": {
+  "title": "Estado al tener en cuenta un mensaje",
+  "description": "La línea discreta que ve la persona cuando escribió mientras se escribía la respuesta y esta se vuelve a escribir con lo que dijo, según el código de idioma."
+ },
+ "prompts.repair_whole": {
+  "title": "Petición de pantalla entera",
+  "description": "Lo que se le dice al modelo cuando el lector encontró fallos y tiene que volver a escribir toda la pantalla. {faults} es la lista."
+ },
+ "prompts.repair_statements": {
+  "title": "Petición de líneas corregidas",
+  "description": "Lo que se le dice al modelo cuando corrige solo las líneas con fallos (repair_patch). {faults} es la lista."
  },
  "prompts.screen_marker": {
   "title": "Marcador de pantalla",
@@ -710,6 +722,26 @@
  "check_script": {
   "title": "Script de comprobación",
   "description": "El lector incluido, construido con `pnpm --filter @medra/library bundle`."
+ },
+ "merge_script": {
+  "title": "Script de mezcla",
+  "description": "El programa incluido que mete en una pantalla las líneas que la corrigen (mergeStatements de OpenUI). Se construye con el lector."
+ },
+ "library_schema": {
+  "title": "Esquema de la biblioteca",
+  "description": "Las piezas de la biblioteca como JSON Schema, que dicen cuál es el arreglo obvio de un fallo (screen_mend)."
+ },
+ "screen_mend": {
+  "title": "Arreglar fallos obvios",
+  "description": "Arreglar sin preguntar al modelo los fallos de una pantalla que tienen un solo arreglo obvio: un valor en el campo equivocado pasa al campo que le toca, un número escrito como texto pasa a número, un valor opcional que no vale se quita y los argumentos de más se quitan."
+ },
+ "screen_mend_passes": {
+  "title": "Pasadas de arreglo",
+  "description": "Cuántas veces se lee y se arregla así una pantalla antes de pasarle al modelo lo que quede."
+ },
+ "repair_patch": {
+  "title": "Corregir solo lo que falla",
+  "description": "Cuando el modelo corrige una pantalla, pedirle solo las líneas con fallos y meterlas en la pantalla, en vez de la pantalla entera otra vez."
  },
  "check_timeout_seconds": {
   "title": "Segundos de espera de comprobación",

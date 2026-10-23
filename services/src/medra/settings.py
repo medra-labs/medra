@@ -650,8 +650,26 @@ class PromptTexts(Strict):
         description="The quiet line the person sees when a call to the model failed in passing and is made again, by language code.",
     )
     repair_status: dict[str, str] = Field(
-        default_factory=lambda: {"en": "Fixing the screen", "es": "Corrigiendo la pantalla"},
-        description="The quiet line the person sees when the reader found faults in a screen and the model writes it again, by language code.",
+        default_factory=lambda: {"en": "Touching up the screen", "es": "Retocando la pantalla"},
+        description="The quiet line the person sees when the reader found faults in a screen and the model corrects it, by language code. "
+        "The screen already shown stays while it is corrected.",
+    )
+    steer_status: dict[str, str] = Field(
+        default_factory=lambda: {"en": "Taking your message into account", "es": "Teniendo en cuenta tu mensaje"},
+        description="The quiet line the person sees when they wrote while the answer was being written and it is written again with what they said, by language code.",
+    )
+    repair_whole: str = Field(
+        default="The reader found these faults:\n- {faults}\nWrite the whole screen again, corrected.",
+        description="What the model is told when the reader found faults it has to correct, and the whole screen is written again. {faults} is the list.",
+    )
+    repair_statements: str = Field(
+        default=(
+            "The reader found these faults in the screen:\n- {faults}\n"
+            "Write only the statements that have to change, in one ```openui-lang block, each with the same name as before (`name = ...`). "
+            "Each replaces the statement of that name and the rest of the screen stays as it is. Write a statement for a name that is used "
+            "but never defined. No words outside the block."
+        ),
+        description="What the model is told when it corrects only the statements with faults (repair_patch). {faults} is the list.",
     )
     screen_marker: str = "[a screen was shown here]"
     proactive_day: str = (
@@ -1187,6 +1205,11 @@ class Settings(Strict):
     skills_dir: Path = Field(default=ROOT / "services" / "skills", description="The skills agents can load, one folder each with a SKILL.md (see harness/skills.py).")
     check_enabled: bool = Field(default=True, description="Read every screen the model writes with the library's reader and ask the model to correct the faults (up to repair_attempts times). Needs Node.")
     check_script: Path = Field(default=ROOT / "packages/library/generated/check/check.js", description="The bundled reader, built with `pnpm --filter @medra/library bundle`.")
+    merge_script: Path = Field(default=ROOT / "packages/library/generated/check/merge.js", description="The bundled merger of a screen and the statements that correct it (OpenUI's mergeStatements), built with the reader.")
+    library_schema: Path = Field(default=ROOT / "packages/library/generated/library.json", description="The library's pieces as JSON Schema, which says what an obvious fix of a fault is (screen_mend).")
+    screen_mend: bool = Field(default=True, description="Fix the faults of a screen that have one obvious fix without asking the model: a value in the wrong field moves to the field it belongs to, a number written as text becomes a number, an invalid optional value is left out, extra arguments are dropped.")
+    screen_mend_passes: int = Field(default=2, ge=0, description="How many times a screen is read and fixed this way before what is left goes to the model.")
+    repair_patch: bool = Field(default=True, description="When the model corrects a screen, ask it only for the statements with faults and merge them into the screen, instead of the whole screen again.")
     check_timeout_seconds: float = Field(default=10.0, gt=0, description="How long the reader may take on one screen before the answer goes out unchecked.")
     sandbox_max_chars: int = Field(default=120_000, ge=1000, description="A free-form part (a Sandbox piece) may have this many characters of HTML, CSS and JS.")
     sandbox_fault_quote_chars: int = Field(default=80, ge=10, description="A fault in a free-form part quotes this many characters around where it is, so the model finds it without reading the part again.")

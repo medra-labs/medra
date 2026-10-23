@@ -14,6 +14,10 @@ a stream and plays a fixed script, slowly enough to see each status line.
   streamed slowly, for checking that a data piece never crashes while it arrives.
 - A message with "lisboa" answers with three rows that open a page each (@Open); the page is written slowly, its root
   first and then each piece, so it can be seen growing piece by piece.
+- A message with "hidratación" or "hydration" answers with a day of water whose Row puts an icon name in its `app` (the fault seen on
+  Jose's server, which the server fixes by itself) and names a piece it never writes (which the model must correct). Told
+  to correct only the statements with faults, it writes the missing one after STEP_PAUSE * 2 seconds, so the screen held
+  while it is fixed can be seen; told to write the whole screen, it writes it again.
 - Anything else reads the notes (notes_list, which needs no question) and answers in a few words.
 
 Run: python3 stand_in_model.py <port>. Point a backend at it with a provider whose base_url is http://127.0.0.1:<port>/v1.
@@ -138,6 +142,14 @@ def script(messages: list[dict]) -> list[bytes]:
         return tool_call("notes_add", {"name": "Compra", "text": "pan"})
     if routine:
         return tool_call("notes_list", {})
+    if "write only the statements" in asked:
+        time.sleep(STEP_PAUSE * 2)
+        return words('```openui-lang\ntip = Callout("Te faltan 2 vasos", "Uno con la comida y otro a media tarde.", "neutral", null, "quiet")\n```')
+    if "write the whole screen again" in asked:
+        time.sleep(STEP_PAUSE * 2)
+        return words(WATER.replace("root = Reply([intro, water, glasses, tip])", "root = Reply([intro, water, glasses])"))
+    if "hidrat" in asked or "hydrat" in asked:
+        return words(WATER)
     if "semana" in asked:
         return words(
             'Esta semana llevas poco.\n\n```openui-lang\nroot = Reply([m, b])\n'
@@ -160,6 +172,14 @@ def script(messages: list[dict]) -> list[bytes]:
     if "app" in asked:
         return tool_call("make_app", {"request": asked, "language": "es"})
     return tool_call("notes_list", {})
+
+
+WATER = (
+    "Así vas hoy con el agua.\n\n```openui-lang\nroot = Reply([intro, water, glasses, tip])\n"
+    'intro = Text("Llevas tres cuartos de lo que te propusiste.")\n'
+    'water = Row("Agua", null, "1,5 l de 2 l", "hoy", "neutral", "glass-water")\n'
+    'glasses = Progress("Vasos", 0.75)\n```\nSigue así.'
+)
 
 
 def page() -> list[bytes]:

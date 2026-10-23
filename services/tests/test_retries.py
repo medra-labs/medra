@@ -64,7 +64,7 @@ def test_a_screen_written_again_says_why_and_shows_a_quiet_line_in_the_persons_l
     events = run(Scripted("root = Stat(1)", 'root = Text("ok")'), check=lambda t: ["Stat needs a label"] if "Stat" in t else [], locale="es-ES")
     assert kinds(events) == ["retry", "status", "done"]
     assert json.loads(events[[e.type for e in events].index("retry")].text) == {"cause": "faults", "faults": ["Stat needs a label"]}
-    assert [e.text for e in events if e.type == "status"] == ["Corrigiendo la pantalla"]
+    assert [e.text for e in events if e.type == "status"] == ["Retocando la pantalla"]
 
 
 def test_a_stream_that_breaks_is_made_again_and_what_it_wrote_is_dropped():
@@ -147,3 +147,71 @@ def test_a_run_that_fails_keeps_its_cause_in_the_log(tmp_path):
     # And on disk, as the phone and a person looking into it read it.
     line = json.loads((tmp_path / "c1" / "events.jsonl").read_text().splitlines()[-1])
     assert line["cause"] == error["cause"]
+
+
+class Screens:
+    """A reader that finds a fault in a screen that names Stat, fixes "glass-water" in Row's app by itself (review) and
+    merges a patch the way OpenUI does, by statement name."""
+
+    def __init__(self):
+        self.merged: list[tuple[str, str]] = []
+
+    def __call__(self, text):
+        return self.review(text)[1]
+
+    def review(self, text):
+        text = text.replace('"neutral", "glass-water")', '"neutral", null, "glass-water")')
+        return text, (["s (Stat): Stat needs a label"] if "Stat(1)" in text else [])
+
+    def merge(self, text, patch):
+        self.merged.append((text, patch))
+        body = patch.split("```openui-lang\n", 1)[-1].split("```", 1)[0]
+        lines = dict(line.split(" = ", 1) for line in text.split("```openui-lang\n", 1)[1].split("```", 1)[0].splitlines() if " = " in line)
+        lines.update(dict(line.split(" = ", 1) for line in body.splitlines() if " = " in line))
+        before, rest = text.split("```openui-lang\n", 1)
+        return before + "```openui-lang\n" + "\n".join(f"{k} = {v}" for k, v in lines.items()) + "\n```" + rest.split("```", 1)[1]
+
+
+SCREEN = 'Tu día.\n```openui-lang\nroot = Reply([w, s])\nw = Row("Agua", null, "1,5 l", "hoy", "neutral", "glass-water")\ns = Stat(1)\n```\nListo.'
+
+
+def test_a_fault_with_one_obvious_fix_is_fixed_without_asking_the_model_again():
+    provider = Scripted(SCREEN.replace("s = Stat(1)", 's = Text("ok")'))
+    events = run(provider, check=Screens())
+    assert provider.calls == 1 and kinds(events) == ["done"]
+    assert '"neutral", null, "glass-water")' in events[-1].text
+
+
+class Watching(Scripted):
+    """A scripted model that keeps the last thing it was told before each answer."""
+
+    def __init__(self, *answers):
+        super().__init__(*answers)
+        self.told: list[str] = []
+
+    async def stream(self, messages, **kw):
+        self.told.append(messages[-1]["content"])
+        async for piece in super().stream(messages, **kw):
+            yield piece
+
+
+def test_the_model_corrects_only_the_faulty_statements_and_the_screen_goes_out_whole():
+    provider = Watching(SCREEN, '```openui-lang\ns = Stat("Agua", "1,5 l")\n```')
+    screens = Screens()
+    events = run(provider, check=screens, locale="es-ES")
+    assert kinds(events) == ["retry", "status", "done"]
+    # What it writes while it corrects is not shown as it comes: the merged answer follows the retry at once, whole.
+    after = [e for e in events[[e.type for e in events].index("retry") :] if e.type == "delta"]
+    assert len(after) == 1 and after[0].text.startswith("Tu día.") and 's = Stat("Agua", "1,5 l")' in after[0].text
+    assert events[-1].text == after[0].text and events[-1].text.endswith("```\nListo.")
+    assert len(screens.merged) == 1
+    assert provider.told[-1] == Settings().prompts.repair_statements.format(faults="s (Stat): Stat needs a label")
+
+
+def test_with_patches_off_the_whole_screen_is_written_again():
+    provider = Watching(SCREEN, SCREEN.replace("s = Stat(1)", 's = Text("ok")'))
+    events = run(provider, check=Screens(), repair_patch=False)
+    assert kinds(events) == ["retry", "status", "done"]
+    assert provider.told[-1] == Settings().prompts.repair_whole.format(faults="s (Stat): Stat needs a label")
+    # The whole screen streams again as it comes.
+    assert sum(1 for e in events if e.type == "delta") == 2

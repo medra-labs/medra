@@ -321,6 +321,10 @@ def test_a_steer_while_the_answer_is_written_rewrites_it_and_is_kept_in_the_log(
     steer = events[kinds.index("steer")]
     assert data(steer) == {"id": steered.json()["id"], "text": "deja las mañanas libres"} and steer["seq"] == steered.json()["seq"]
     assert "retry" in kinds[kinds.index("steer") :]
+    # The rewrite says why, and the line says it plainly while the answer already shown stays on the phone.
+    retry = events[kinds.index("retry", kinds.index("steer"))]
+    assert data(retry) == {"cause": "steer"}
+    assert any(e["type"] == "status" and e["text"] in Settings().prompts.steer_status.values() for e in events[kinds.index("steer") :])
     assert events[-1]["text"].startswith("Tu semana, con las mañanas libres")
     # The model was given the line, after what it had written.
     last = provider.calls[-1]
