@@ -23,6 +23,7 @@ CHECKS: dict[str, str] = {
     "pictures": "app_pictures_check",
     "generic": "app_generic_check",
     "widget_fit": "app_maker_widget_fit_check",
+    "icon_meaning": "app_icon_meaning_check",
 }
 
 Found = tuple[str, str]  # (the check that found it, what it found in words)

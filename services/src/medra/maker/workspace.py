@@ -21,6 +21,7 @@ from medra.apps.book import AppBook, Instance, shows
 from medra.apps.sandbox import sandbox_faults
 from medra.apps.template import AppError, literal
 from medra.check import Reader, faults_in
+from medra.icons import drawable, icon_faults
 from medra.maker.checks import Found, rules_of, split
 from medra.maker.design import fingerprint, fitting, generic_faults, picture_faults, template_fits
 from medra.maker.pieces import widget_body
@@ -250,7 +251,10 @@ class Workspace:
                 faults.append(self.said("reader_no_widget"))
             else:
                 faults += [f"widget: {f}" for f in faults_in(widget, s.sandbox_max_chars, s.sandbox_max_domains, s.sandbox_fault_quote_chars, s.sandbox_fault_quotes)]
-                fits, widget_notes = split(rules_of(s), [("widget_fit", f) for f in widget_faults(widget.get("tree"), widget.get("state") or {}, s.app_maker_widget_sizes, s.app_maker_measure, s.prompts.app_maker_texts)])
+                found: list[Found] = [("widget_fit", f) for f in widget_faults(widget.get("tree"), widget.get("state") or {}, s.app_maker_widget_sizes, s.app_maker_measure, s.prompts.app_maker_texts)]
+                if self.widget_written:
+                    found += [("icon_meaning", f"widget: {f}") for f in icon_faults(widget.get("tree"), s.app_icon_meanings, s.prompts.app_maker_texts, drawable())]
+                fits, widget_notes = split(rules_of(s), found)
                 faults += fits
         faults += self.design_faults(screen.get("tree"))
         self.notes += widget_notes
@@ -287,6 +291,8 @@ class Workspace:
 
         rules = rules_of(s)
         found: list[Found] = [("pictures", f) for f in picture_faults(self.parts, s.app_picture_placeholders, s.prompts.app_maker_texts)]
+        if rules["icon_meaning"] != "off":
+            found += [("icon_meaning", f) for f in icon_faults(tree, s.app_icon_meanings, s.prompts.app_maker_texts, drawable())]
         if rules["generic"] != "off":
             others = self.others() if s.app_generic_compare_apps else {}
             found += [("generic", f) for f in generic_faults(fingerprint(tree), others, s.app_generic_skeletons, s.app_generic_threshold, s.prompts.app_maker_texts)]

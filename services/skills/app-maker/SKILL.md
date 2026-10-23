@@ -30,7 +30,9 @@ rest is judgement (the full set, with sources, is docs/APP_RULES.md):
 - Light and dark both, unless the person asked for one look.
 - Strong tones go in order: the main action is the most prominent, emphasised words less so.
 - Colour has a role or isn't there, and never says something alone.
-- Icons from Medra's set beside the words; an icon with its word beats a word alone.
+- Icons from Medra's set beside the words; an icon with its word beats a word alone. Each icon says what its own
+  words say, by the icon map in the job (a sky by its state, rain only where rain is likely); with none that fits,
+  leave it out rather than borrow one.
 - Every state is designed: empty (what goes here and how to start), loading (what is happening), error (beside its
   cause, with the way out), and undo rather than asking twice.
 - Ask little: choose before typing, sensible defaults, and a form when the data calls for one.

@@ -128,6 +128,10 @@ TEXTS: dict[str, str] = {
         "pictures: {piece} {title!r} names find {find!r}, which finds no picture, so it would show an empty square; "
         "name the thing more plainly (its full name and what it is), or drop the picture"
     ),
+    # the icon check (medra/icons.py)
+    "icon_meaning": "icons: {piece} {text!r} shows the icon {icon}, which contradicts what its words say ({meanings}); {fix}",
+    "icon_use": "use {icons}",
+    "icon_drop": "leave the icon out, since the set has none for it",
     # the scratch copy (maker/workspace.py)
     "only_change": "this job changes an app that exists; it cannot start a new one",
     "template_misfit": (

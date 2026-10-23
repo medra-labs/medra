@@ -740,6 +740,10 @@ class PromptTexts(Strict):
         "The guide you work by, loaded for this job:\n\n{skill}\n\nWhat the best apps of each sector do:\n\n{sectors}\n\n"
         "Layouts that work, for inspiration only:\n\n{layouts}"
     )
+    app_maker_icons: str = (
+        "Icons by meaning, for a piece whose words say one of these: {icons}. Pick an icon by what its own words say, "
+        "never by what is near it, and leave it out when the set has none for it."
+    )
     app_planner_job: str = (
         "Job: plan {kind} for the person, before anyone builds it.\n{target}\nWhat the person asked, in the words of the agent "
         "they talk to:\n{request}\n\nWhat was said in this conversation before, newest last:\n{history}\n\n"
@@ -811,6 +815,99 @@ class PromptTexts(Strict):
         """A few texts given in medra.toml change those alone, over the defaults."""
         defaults = default_maker_texts() if info.field_name == "app_maker_texts" else default_maker_tools()
         return {**defaults, **value} if isinstance(value, dict) else value
+
+
+class IconMeanings(Strict):
+    """Which icon says what (medra/icons.py): the icon for each meaning, the words that say each meaning, and the icons
+    that clearly contradict a meaning. Keys are meanings, the same in every language; icons are Lucide names."""
+
+    icons: dict[str, list[str]] = Field(
+        default_factory=lambda: {
+            # the sky
+            "clear": ["sun"],
+            "clear_night": ["moon"],
+            "partly_cloudy": ["cloud-sun"],
+            "partly_cloudy_night": ["cloud-moon"],
+            "cloudy": ["cloud"],
+            "fog": ["cloud-fog"],
+            "drizzle": ["cloud-drizzle", "cloud-rain"],
+            "rain": ["cloud-rain", "umbrella"],
+            "showers": ["cloud-sun-rain", "cloud-rain", "umbrella"],
+            "storm": ["cloud-lightning", "zap"],
+            "snow": ["snowflake", "cloud-snow"],
+            "wind": ["wind"],
+            # time
+            "today": ["calendar-check", "calendar-clock"],
+            "tomorrow": ["sunrise", "calendar-clock"],
+            "week": ["calendar-days", "calendar-range"],
+            "history": ["history", "clock"],
+            # amounts
+            "water": ["glass-water", "droplet"],
+            "sleep": ["bed", "moon"],
+            "steps": ["footprints"],
+            "money": ["wallet", "coins"],
+            "time": ["clock", "timer"],
+            # actions
+            "add": ["plus", "circle-plus"],
+            "edit": ["pencil", "square-pen"],
+            "delete": ["trash-2", "trash"],
+            "undo": ["undo", "undo-2"],
+            "share": ["share-2", "share"],
+            # where the weather is, for a Hero whose sky the pieces cannot draw yet
+            "place": ["map-pin"],
+        },
+        description="The icon for each meaning, the preferred first: a piece takes the first one it can draw. The app maker is told them, and the weather app picks its sky by them.",
+    )
+    words: dict[str, list[str]] = Field(
+        default_factory=lambda: {
+            "clear": ["despejado", "soleado", "cielo despejado", "clear sky", "sunny"],
+            "clear_night": ["noche despejada", "clear night"],
+            "partly_cloudy": ["algo nuboso", "parcialmente nublado", "intervalos nubosos", "nubes y claros", "sol y nubes", "partly cloudy"],
+            "cloudy": ["nublado", "nuboso", "muy nuboso", "cubierto", "cloudy", "overcast"],
+            "fog": ["niebla", "neblina", "bruma", "fog", "foggy", "mist"],
+            "drizzle": ["llovizna", "drizzle"],
+            "rain": ["lluvia", "lluvioso", "rain", "rainy"],
+            "showers": ["chubascos", "chaparrones", "showers"],
+            "storm": ["tormenta", "tormentas", "storm", "thunderstorm"],
+            "snow": ["nieve", "nevada", "snow", "snowy"],
+            "wind": ["viento", "ventoso", "wind", "windy"],
+            "no_rain": ["sin lluvia", "no rain"],
+            "today": ["hoy", "today"],
+            "tomorrow": ["mañana", "tomorrow"],
+            "week": ["semana", "esta semana", "week", "this week"],
+            "history": ["historial", "history"],
+            "add": ["añadir", "agregar", "add"],
+            "edit": ["editar", "edit"],
+            "delete": ["borrar", "eliminar", "delete", "remove"],
+            "undo": ["deshacer", "undo"],
+            "share": ["compartir", "share"],
+        },
+        description="The words that say each meaning, in the languages Medra speaks, matched as whole words and without accents. A meaning with no words here is never read from a label.",
+    )
+    chance_words: list[str] = Field(
+        default_factory=lambda: ["probabilidad de lluvia", "lluvia", "precipitación", "chance of rain", "rain", "precipitation"],
+        description="Words that, next to a percentage, give a chance of rain (\"lluvia 0 %\") rather than the sky. A chance of 0 reads as no_rain.",
+    )
+    exclusive: list[list[str]] = Field(
+        default_factory=lambda: [
+            ["clear", "partly_cloudy", "cloudy", "fog", "drizzle", "rain", "showers", "storm", "snow"],
+            ["add", "edit", "delete", "undo", "share"],
+        ],
+        description="Groups of meanings that exclude each other: an icon of one of them, beside words that say another and none of its own, contradicts them. "
+        "The night skies are not in it: \"Despejado\" at night is rightly a moon.",
+    )
+    mismatches: dict[str, list[str]] = Field(
+        default_factory=lambda: {
+            "eye": ["clear", "clear_night", "partly_cloudy", "partly_cloudy_night", "cloudy", "drizzle", "rain", "showers", "storm", "snow", "wind", "today", "tomorrow", "week"],
+            "sun": ["clear_night", "partly_cloudy_night"],
+            "moon": ["cloudy", "fog", "drizzle", "rain", "showers", "storm", "snow"],
+            "umbrella": ["no_rain"],
+            "cloud-rain": ["no_rain"],
+            "cloud-drizzle": ["no_rain"],
+            "cloud-sun-rain": ["no_rain"],
+        },
+        description="Known mismatches beyond the groups: an icon and the meanings it clearly contradicts (an eye beside a sky or a day, an umbrella beside a 0 % chance of rain).",
+    )
 
 
 class Delegation(Strict):
@@ -1537,6 +1634,7 @@ class Settings(Strict):
     app_weather_refresh_minutes: float = Field(default=30, ge=1, description="How old the weather app's forecast may be before it is read again.")
     app_weather_rain_percent: float = Field(default=50, ge=0, le=100, description="From this chance of rain on, the weather app says it will probably rain and marks the day.")
     app_weather_hour_step: int = Field(default=3, ge=1, le=12, description="The weather app's line of the day shows one temperature every this many hours.")
+    app_weather_icon_fallback: str = Field(default="place", description="The meaning (app_icon_meanings.icons) whose icon the weather's Hero shows when the pieces cannot draw the sky's own icon. A day's row shows no icon then.")
     app_live_agent: str = Field(default="general", description="The agent that makes a live screen. The person's own version of it is used, with its autonomy.")
     app_live_tools: list[str] = Field(
         default_factory=lambda: ["notes_list", "notes_read", "notes_search", "weather_forecast", "web_search"],
@@ -1684,6 +1782,11 @@ class Settings(Strict):
         description="Structures that read as generic, as sequences of piece kinds: the skeleton every app fell into (2026-10-19). A screen too close to one is a fault.",
     )
     app_generic_compare_apps: bool = Field(default=True, description="Whether a new screen is compared with the person's other apps too, not only with the skeletons.")
+    app_icon_meanings: IconMeanings = Field(default_factory=IconMeanings, description="Which icon says what: the icon for each meaning, the words that say it and the known mismatches (medra/icons.py).")
+    app_icon_meaning_check: Rule = Field(
+        default="warn",
+        description="What a piece whose icon clearly contradicts its words does (a sun beside \"cloudy\", an umbrella beside a 0 % chance of rain, an eye beside \"tomorrow\"): stops delivery, is pointed out, or is not checked.",
+    )
     app_pictures_check: Rule = Field(
         default="block",
         description="What an image slot with no picture does (an <img> with no source, a find that found nothing, a grey box where a photo should be): stops delivery, is pointed out, or is not checked.",

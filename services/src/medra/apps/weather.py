@@ -10,6 +10,8 @@ from typing import Any
 
 from medra.apps.template import AppTemplate, Condition, date_of
 from medra.apps.views import Context
+from medra.icons import drawable, icon_for
+from medra.settings import IconMeanings
 
 
 def condition_of(template: AppTemplate, code: Any) -> Condition:
@@ -39,8 +41,14 @@ def chance_of(daily_max: Any, hours: list[float]) -> float | None:
     return max(hours) if hours else None
 
 
-def weather_summary(forecast: dict[str, Any], template: AppTemplate, ctx: Context, now: datetime, rain_percent: float, hour_step: int) -> dict[str, Any]:
-    """The `{{data.x}}` of the weather screen and widget."""
+def weather_summary(
+    forecast: dict[str, Any], template: AppTemplate, ctx: Context, now: datetime, rain_percent: float, hour_step: int, icons: IconMeanings | None = None, fallback: str = "place"
+) -> dict[str, Any]:
+    """The `{{data.x}}` of the weather screen and widget. Every icon is the icon of a meaning in [icons] (the
+    app_icon_meanings setting): the Hero's is the sky now, or [fallback]'s when the pieces cannot draw it; a day's row
+    shows its sky, or none; the app's own icon may be any Lucide icon, so it is always the sky's."""
+    icons = icons or IconMeanings()
+    pieces = drawable() or None
     units = str(forecast.get("units", "celsius"))
     current = forecast.get("current") or {}
     daily = forecast.get("daily") or {}
@@ -67,7 +75,8 @@ def weather_summary(forecast: dict[str, Any], template: AppTemplate, ctx: Contex
     now_code = current.get("weather_code", at(daily.get("weather_code"), 0))
     cond = condition_of(template, now_code)
     night = current.get("is_day") == 0
-    icon = cond.night_icon if night and cond.night_icon else cond.icon
+    meaning = cond.night_meaning if night and cond.night_meaning else cond.meaning
+    icon = icon_for(icons, meaning, pieces) or icon_for(icons, fallback, pieces) or icon_for(icons, meaning)
     scene = cond.scene or ("night" if night else "")
     now_temp = current.get("temperature_2m")
     if not isinstance(now_temp, int | float):
@@ -90,10 +99,11 @@ def weather_summary(forecast: dict[str, Any], template: AppTemplate, ctx: Contex
         # The day's amount is said only when rain is likely: next to a low chance it read as rain on its way.
         mm = f" · {ctx.n(round(rain_mm, 1))} mm" if likely and isinstance(rain_mm, int | float) and rain_mm > 0 else ""
         both = isinstance(low, int | float) and isinstance(high, int | float)
+        sky = condition_of(template, at(daily.get("weather_code"), i))
         return {
             "range": f"{degrees(low, units, ctx)} – {degrees(high, units, ctx)}" if both else "-",
             "rain": f"{ctx.words['rain']} {percent(chance, ctx)}{mm}" if chance is not None else ctx.words["rain"] + " -",
-            "icon": condition_of(template, at(daily.get("weather_code"), i)).icon,
+            "icon": icon_for(icons, sky.dry_meaning if sky.dry_meaning and chance is not None and not likely else sky.meaning, pieces),
             "chance": percent(chance, ctx),
             "tone": "warn" if likely else "neutral",
             "value": chance,
@@ -115,6 +125,7 @@ def weather_summary(forecast: dict[str, Any], template: AppTemplate, ctx: Contex
         "variant": None,
         "place": place,
         "icon": icon,
+        "app_icon": icon_for(icons, meaning) or icon,
         "scene": scene or None,
         "condition_text": ctx.words[f"cond_{cond.key}"],
         "now_text": degrees(now_temp, units, ctx),

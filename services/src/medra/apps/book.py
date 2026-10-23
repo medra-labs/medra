@@ -683,10 +683,10 @@ class AppBook:
         screen, widget = fill(waiting.screen, **parts), fill(waiting.widget, **parts)
         if template.view == "weather" and isinstance(snap.get("forecast"), dict):
             s = self.settings
-            summary = weather_summary(snap["forecast"], template, ctx, now, s.app_weather_rain_percent, s.app_weather_hour_step)
+            summary = weather_summary(snap["forecast"], template, ctx, now, s.app_weather_rain_percent, s.app_weather_hour_step, s.app_icon_meanings, s.app_weather_icon_fallback)
             parts = {**parts, "data": summary}
             screen, widget = fill(template.screen, **parts), fill(template.widget, **parts)
-            icon = summary["icon"]
+            icon = summary["app_icon"]
         elif template.view == "live" and isinstance(snap.get("screen"), str) and snap["screen"]:
             screen = snap["screen"]
             widget = snap.get("widget") or widget

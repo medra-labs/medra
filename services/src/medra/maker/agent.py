@@ -36,6 +36,7 @@ from medra.harness.loop import run_turn
 from medra.harness.manifest import AgentManifest, Effect, Permission
 from medra.harness.runs import CURRENT, Child
 from medra.harness.skills import skills_of
+from medra.icons import drawable, icon_lines
 from medra.maker.pictures import Pictures
 from medra.maker.planner import design_text, load_planner, planner_message, run_planner
 from medra.maker.render import Renderer
@@ -202,6 +203,7 @@ async def run_job(
         message += "\n\n" + words.app_maker_skill.format(
             skill=skill.read(), sectors=skill.read(settings.app_maker_sector_guide) or "", layouts=skill.read(settings.app_maker_layout_guide) or ""
         )
+    message += "\n\n" + words.app_maker_icons.format(icons=icon_lines(settings.app_icon_meanings, drawable()))
     looks = settings.app_maker_look and renderer.available
     if looks and not ref.vision:
         message += "\n\n" + words.app_maker_blind

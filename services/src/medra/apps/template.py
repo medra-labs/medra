@@ -135,12 +135,15 @@ class Programs(Strict):
 
 
 class Condition(Strict):
-    """A kind of weather the screen names: the WMO codes it covers, its icon and its Hero scene. Its words are `cond_<key>` in the texts."""
+    """A kind of weather the screen names: the WMO codes it covers, what its icon means and its Hero scene. Its words are
+    `cond_<key>` in the texts. The icon is never named here: it is the icon of its meaning (app_icon_meanings), so the
+    sky shown and the words beside it come from one map."""
 
     key: str = Field(pattern=r"^[a-z_]+$")
     codes: list[int]
-    icon: str
-    night_icon: str | None = Field(default=None, description="The icon at night, when it differs (a clear sky is a moon).")
+    meaning: str = Field(description="The meaning its icon says (a key of app_icon_meanings.icons): partly_cloudy, rain.")
+    night_meaning: str | None = Field(default=None, description="The meaning at night, when it differs (a clear sky is clear_night).")
+    dry_meaning: str | None = Field(default=None, description="The meaning a day's row shows instead when rain is not likely that day (a showers code with a 0 % chance is a cloudy day).")
     scene: Literal["rain", "night", ""] = Field(default="", description="The Hero's scene. Left empty, a night gets the night scene.")
 
 
