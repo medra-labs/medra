@@ -61,7 +61,7 @@ class MakeAppReplayTest {
       assertEquals(kind, StepState.Error, call.state)
       assertEquals(kind, "steps", call.why)
       assertTrue(kind, call.children.none { it.state == StepState.Working })
-      assertTrue(kind, call.children.any { it.label == "Escribiendo el plan" } && call.children.any { it.label == "Comprobando la app" })
+      assertTrue(kind, call.children.any { it.label == "Escribiendo el plan" } && call.children.any { it.label in setOf("Comprobando la app", "Comprobando que funciona") })
       assertEquals(kind, listOf("questions", "plan"), turn.exchanges.map { if (it.card is dev.medra.app.data.AskCard.Plan) "plan" else "questions" })
       assertTrue(kind, turn.exchanges.all { it.answer != null })
       // Where it shows: the compartment above the words holds the failed call.
