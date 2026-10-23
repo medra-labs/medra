@@ -27,6 +27,8 @@ data class ChatSettings(
   val titleWords: Int = 6,
   /** How long a question card shows the option just chosen before it moves on to the next question. */
   val askAdvanceMillis: Int = 320,
+  /** While an app is being made, how many of the steps it just finished show above the one it is on. */
+  val buildStepsShown: Int = 4,
   /** How many key points of a plan the plan card shows before "Show all". */
   val planPoints: Int = 5,
   /** Past this many characters, the plan card's line on what the app is for keeps only its first clauses. */

@@ -576,3 +576,25 @@ fun OpenSteps(steps: List<ChatStep>, modifier: Modifier = Modifier) {
     }
   }
 }
+
+/**
+ * An app being made, while it works: the last steps its planner and builder finished, each a quiet line, and the one it
+ * is on, shimmering, so several minutes of building show what they are doing. Above them, how many steps came before.
+ * With [all], every step, as "Make it and show me each step" asks.
+ */
+@Composable
+fun BuildProgress(steps: List<ChatStep>, all: Boolean, recent: Int, modifier: Modifier = Modifier) {
+  val (before, shown) = buildProgress(steps, recent, all)
+  if (shown.isEmpty()) return
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    if (before > 0) {
+      Text(
+        androidx.compose.ui.res.pluralStringResource(R.plurals.build_steps_before, before, before),
+        Modifier.padding(start = 30.dp),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.outline,
+      )
+    }
+    OpenSteps(shown)
+  }
+}

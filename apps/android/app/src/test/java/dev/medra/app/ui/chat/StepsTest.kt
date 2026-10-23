@@ -9,6 +9,26 @@ import org.junit.Test
 
 class StepsTest {
   @Test
+  fun anAppBeingMadeShowsItsLastStepsAndTheOneItIsOn() {
+    var steps = stepsAfterStatus(emptyList(), "Haciendo una app")
+    steps = stepsAfterRoleStart(steps, "planner", null, "Haciendo una app")
+    // Before a role says anything there is nothing to show yet.
+    assertEquals(null, makingStep(steps))
+    listOf("Escribiendo el plan", "Empezando la app", "Escribiendo la pantalla y sus partes", "Comprobándola y mirando cómo se ve", "Retocando la app", "Comprobándola y mirando cómo se ve")
+      .forEach { steps = stepsAfterRunStatus(steps, "planner", it) }
+    val making = makingStep(steps)!!
+    val (before, shown) = buildProgress(making.children, recent = 2, all = false)
+    // The repeated look is a step of its own: a new line after another finishes the one before.
+    assertEquals(3, before)
+    assertEquals(listOf("Comprobándola y mirando cómo se ve", "Retocando la app", "Comprobándola y mirando cómo se ve"), shown.map { it.label })
+    assertEquals(listOf(StepState.Done, StepState.Done, StepState.Working), shown.map { it.state })
+    // Asked to see each step, every one shows.
+    assertEquals(0 to making.children, buildProgress(making.children, recent = 2, all = true))
+    // Once the call is over, nothing is being made.
+    assertEquals(null, makingStep(stepsSettled(steps)))
+  }
+
+  @Test
   fun aNewStatusFinishesTheStepBefore() {
     val steps = stepsAfterStatus(stepsAfterStatus(emptyList(), "Reading notes"), "Looking at the weather")
     assertEquals(listOf(ChatStep("Reading notes", StepState.Done), ChatStep("Looking at the weather", StepState.Working)), steps)

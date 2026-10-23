@@ -229,6 +229,10 @@
     <string name="ask_once">Solo esta vez</string>
     <string name="ask_no">No</string>
     <!-- Beside a step or an agent's block that opens: how many steps it took, said plainly. -->
+    <plurals name="build_steps_before">
+        <item quantity="one">%d paso antes</item>
+        <item quantity="other">%d pasos antes</item>
+    </plurals>
     <plurals name="steps_nested">
         <item quantity="one">%d paso</item>
         <item quantity="other">%d pasos</item>

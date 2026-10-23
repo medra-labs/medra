@@ -152,6 +152,25 @@ internal fun stepsSettled(steps: List<ChatStep>, failed: Boolean = false): List<
     else it
   }
 
+/**
+ * The call that is making or changing an app right now: the running step its roles (planner, builder) work in, once
+ * they have said something. Null when no app is being made.
+ */
+internal fun makingStep(steps: List<ChatStep>): ChatStep? =
+  steps.lastOrNull { it.state == StepState.Working && it.helper == null && it.roles.isNotEmpty() && it.children.isNotEmpty() }
+
+/**
+ * What the making of an app shows while it works: the last [recent] steps it finished and the one it is on, and how many
+ * came before them. With [all] (the person asked to see each step), every one of them.
+ */
+internal fun buildProgress(children: List<ChatStep>, recent: Int, all: Boolean): Pair<Int, List<ChatStep>> {
+  if (all) return 0 to children
+  val running = children.lastOrNull()?.takeIf { it.state == StepState.Working }
+  val done = if (running != null) children.dropLast(1) else children
+  val shown = done.takeLast(recent.coerceAtLeast(0)) + listOfNotNull(running)
+  return (children.size - shown.size) to shown
+}
+
 /** The steps that are over: they sit in the compartment, and the one still running is the shimmering line. */
 internal fun finishedSteps(steps: List<ChatStep>): List<ChatStep> = steps.filter { it.state != StepState.Working }
 

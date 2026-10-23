@@ -250,9 +250,12 @@ internal fun TurnView(
     progress.helpers.forEach { HelperBlock(it) }
     // The cards a tool put to the person (a question card, a plan) come in the order they were asked, before the answer's words.
     turn.exchanges.forEach { exchange -> ExchangeCard(exchange, { onCard(exchange.id, it) }) }
-    // Asked to see each step, the builder's steps stay open under the plan while it works.
+    // While an app is made, what its planner and builder did last and what they are on now show under the plan, so a
+    // build of several minutes is never one silent line. Asked to see each step, all of them stay open.
     val eachStep = turn.working && showsEachStep(turn)
-    if (eachStep) OpenSteps(turn.steps.lastOrNull { it.children.isNotEmpty() }?.children.orEmpty())
+    val making = if (turn.working) makingStep(turn.steps) else null
+    if (making != null) BuildProgress(making.children, all = eachStep, recent = settings.buildStepsShown)
+    else if (eachStep) OpenSteps(turn.steps.lastOrNull { it.children.isNotEmpty() }?.children.orEmpty())
     // The agent's words are plain text on the page. A screen sits between two stretches of them.
     if (turn.before.isNotEmpty()) SelectionContainer { WordsIn(turn.before, MaterialTheme.typography.bodyLarge, animate = arriving) }
     val choices = remember(turn.chosen, onPress) { Choices(turn.chosen, onPress) }
@@ -268,7 +271,7 @@ internal fun TurnView(
     val words = listOf(turn.before, turn.after).filter { it.isNotEmpty() }.joinToString("\n\n")
     if (!turn.working && words.isNotEmpty()) CopyButton(words, settings.copiedMillis, Modifier.offset(x = (-12).dp))
     FailureLine(turn.failure, turn.working, canRetry = turn.retry && canRetry, onRetry = onRetry)
-    val line = (progress.line ?: if (progress.makingAnswer) stringResource(R.string.making_answer) else null)?.takeUnless { eachStep }
+    val line = (progress.line ?: if (progress.makingAnswer) stringResource(R.string.making_answer) else null)?.takeUnless { eachStep || making != null }
     if (line != null) WipeIn(true, null) { StatusText(line, working = true, style = MaterialTheme.typography.labelMedium) }
     // By the working line, the directions the agent offers, if it offered any. Writing in the bar is the way to steer it.
     if (onSteer != null && turn.working && !turn.pending && turn.asking == null) SteerControl(turn.nudges, turn.steers.map { it.text }, onSteer)
