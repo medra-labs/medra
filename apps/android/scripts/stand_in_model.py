@@ -1,7 +1,10 @@
 """A stand-in for the model, for checking the chat on the emulator without a key: it speaks the OpenAI chat format as
 a stream and plays a fixed script, slowly enough to see each status line.
 
-- A message with "app" in it asks for app_make (a water tracker), which the phone must allow, then answers.
+- A message with "app" in it asks for make_app, which hands the job to the app maker's roles (services/src/medra/maker):
+  the planner asks two questions in one card and writes a plan the person approves, and the builder starts a water
+  app from the hydration template, tries it, looks at it (which checks it first) and delivers it, one step every
+  STEP_PAUSE seconds so each line of the build can be seen. Then the agent says the app is made.
 - A message with "abre" or "open" answers with a screen that holds a Shortcut to the app "agua".
 - A turn a routine woke reads the notes, or with "apunta" in its prompt writes to one (which asks), or with "avísame" or
   "notify" sends a notification (services/src/medra/tools/notify.py), then says what it did.
@@ -13,12 +16,14 @@ Run: python3 stand_in_model.py <port>. Point a backend at it with a provider who
 """
 
 import json
+import os
 import re
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PAUSE = 0.35  # seconds between chunks, so a status line can be seen and photographed
+STEP_PAUSE = float(os.environ.get("STEP_PAUSE", "2.5"))  # seconds before each of the builder's calls: a real model takes this long and more
 
 
 def chunk(delta: dict, finish: str | None = None) -> bytes:
@@ -56,8 +61,56 @@ def inside_app(messages: list[dict], asked: str) -> list[bytes]:
     return tool_call("app_data", {"action": "read"})
 
 
+def tools_done(messages: list[dict]) -> list[str]:
+    """The tools this turn has called so far, in order."""
+    return [c["function"]["name"] for m in messages if m.get("role") == "assistant" for c in m.get("tool_calls") or []]
+
+
+def planner(messages: list[dict]) -> list[bytes]:
+    """The app planner: two questions in one card, then the plan, which the person approves on the phone."""
+    done = tools_done(messages)
+    if "ask_person" not in done:
+        return tool_call("ask_person", {"language": "es", "questions": [
+            {"header": "Vasos", "question": "¿De qué tamaño son tus vasos?", "options": [
+                {"label": "250 ml (Recomendado)", "description": "Un vaso normal."}, {"label": "330 ml", "description": "Una lata o un vaso grande."}]},
+            {"header": "Meta", "question": "¿Cuánta agua quieres beber al día?", "options": [
+                {"label": "2 L (Recomendado)", "description": "Lo habitual para un adulto."}, {"label": "1,5 L", "description": "Una meta más suave."}]},
+        ]})
+    if "plan_write" not in done:
+        return tool_call("plan_write", {
+            "name": "Agua", "subject": "App para el agua", "language": "es", "assumed": [],
+            "plan": "Para qué: llevar el agua que bebes cada día, vaso a vaso.\nQué muestra:\n- Un vaso grande que se llena hasta la meta del día, con lo que llevas y lo que falta.\n"
+            "- Tus vasos, para apuntar uno con un toque.\n- La semana, día a día.\nQué guarda: cada vaso con su hora.",
+            "design": {"kind": "hydration", "feel": "Fresca y tranquila.", "interaction": "Tocar un vaso para servirlo.", "life": "El agua sube y se asienta.", "structure": "Un vaso grande y los vasos de la persona."},
+        })
+    return words("El plan está aprobado; el constructor empieza.")
+
+
+BUILD = [
+    ("app_new", {"template": "hydration", "params": {"what": "Agua", "cups": "250, 330"}, "widget": False, "language": "es"}),
+    ("app_read", {"what": "app"}),
+    ("app_try", {"calls": [{"action": "add", "values": {"value": 250}}]}),
+    ("app_look", {}),
+    ("app_deliver", {}),
+]
+
+
+def builder(messages: list[dict]) -> list[bytes]:
+    """The app builder: one call of BUILD per step, then its report. A call that was refused is not tried again."""
+    step = len(tools_done(messages))
+    if step < len(BUILD):
+        time.sleep(STEP_PAUSE)
+        return tool_call(*BUILD[step])
+    return words("Hecha: un vaso que se llena con tus vasos de 250 y 330 ml. La comprobé, la probé con un vaso y la miré en claro y oscuro.")
+
+
 def script(messages: list[dict]) -> list[bytes]:
     last = messages[-1]
+    system = messages[0].get("content") or ""
+    if "You are Medra's app planner" in system:
+        return planner(messages)
+    if "You are Medra's app builder" in system:
+        return builder(messages)
     asked = next((m.get("content") or "" for m in reversed(messages) if m.get("role") == "user"), "").lower()
     if "You live inside the person's app" in (messages[0].get("content") or ""):
         return inside_app(messages, asked)
@@ -72,7 +125,8 @@ def script(messages: list[dict]) -> list[bytes]:
         if "recuerda" in asked or "remember" in asked:
             return words("Lo apunto en «gimnasio»: prefieres entrenar por la tarde.")
         if "app" in asked:
-            return words("Hecha: ya puedes apuntar tus vasos de agua.")
+            told = last.get("content") or ""
+            return words("Hecha: ya puedes apuntar tus vasos de agua." if "Agua" in told and "not" not in told[:40].lower() else "No he podido hacerla: " + told[:160])
         return words("Tienes pocas notas por ahora. ¿Quieres que apunte algo?")
     if notifies:
         return tool_call("notify", {"title": "Tu resumen de la tarde", "line": "Hoy no tienes nada pendiente en tus notas."})
@@ -85,7 +139,7 @@ def script(messages: list[dict]) -> list[bytes]:
     if "recuerda" in asked or "remember" in asked:
         return tool_call("notes_add", {"name": "gimnasio", "text": "- Prefiere entrenar por la tarde", "group": "routines"})
     if "app" in asked:
-        return tool_call("app_make", {"template": "tracker", "params": {"what": "Agua", "unit": "vasos"}, "language": "es"})
+        return tool_call("make_app", {"request": asked, "language": "es"})
     return tool_call("notes_list", {})
 
 

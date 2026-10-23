@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # A short smoke test of the chat on an emulator: it starts a stand-in model and a backend of its own, installs a debug
-# build, opens a conversation, sends two messages (one that reads the notes, one that makes an app and needs a yes) and
+# build, opens a conversation, sends two messages (one that reads the notes, one that makes an app through the planner's
+# questions, its plan and the builder's steps) and
 # takes a screenshot at each step. The screenshots are for a person to look at; the script fails only when a step
 # cannot be done (a missing button, a server that does not start).
 #
@@ -91,6 +92,7 @@ pairing_file = "$work/pairing.json"
 proactive_dir = "$work/proactive"
 image_find_cache_dir = "$work/images"
 conversations_dir = "$work/conversations"
+app_maker_dir = "$work/maker"
 approval_seconds = 120
 
 [providers.standin]
@@ -139,20 +141,28 @@ shot 02-status-while-reading
 sleep 6
 shot 03-answer-done
 
-say "a message that makes an app"
+say "a message that makes an app: the planner's questions, its plan, then the builder's steps"
 type_and_send "hazme una app para el agua"
-sleep 3
-shot 04-question
-tap "Permitir" || tap "Allow"
+sleep 4
+shot 04-questions
+tap "250 ml"
 sleep 1
-shot 05-allowed-running
-sleep 6
-shot 06-app-card
+tap "2 L"
+sleep 1
+tap "Enviar" || tap "Send"
+sleep 3
+shot 05-plan
+tap "Hazla" || tap "Make it"
+# The builder takes one step every STEP_PAUSE seconds (stand_in_model.py): mid-build its steps show under the plan.
+sleep 9
+shot 06-building
+sleep 16
+shot 07-app-card
 
 say "opening the app from its card"
 tap "Abrir Agua" || tap "Open Agua"
 sleep 3
-shot 07-app-opened
+shot 08-app-opened
 
 say "leaving the conversation and opening it again from the home"
 "${adb[@]}" shell input keyevent KEYCODE_BACK
@@ -161,6 +171,6 @@ sleep 1.5
 sleep 2
 tap "que notas tengo"
 sleep 4
-shot 08-reopened
+shot 09-reopened
 
 say "done: $out"
