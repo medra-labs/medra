@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="page_writing">Writing the page…</string>
+    <!-- While a page is written, the piece it is on and how many its screen has. -->
+    <string name="page_writing_parts">Writing the page · part %1$d of %2$d</string>
     <string name="page_failed">This page could not be written.</string>
     <string name="page_opened">You opened: %1$s</string>
     <string name="page_wait">The answer is still being written. Tap again in a moment.</string>

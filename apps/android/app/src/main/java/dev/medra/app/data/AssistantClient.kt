@@ -175,7 +175,7 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
    * server names. [seed] is the history of a conversation the server does not have yet, sent once. [app] is the app the
    * conversation is opened from (Medra inside an app): the agent gets it in context and the server marks the conversation.
    */
-  suspend fun start(message: String, conversation: String?, seed: List<Turn>, agent: String = settings.agent, app: String? = null): Start {
+  suspend fun start(message: String, conversation: String?, seed: List<Turn>, agent: String = settings.agent, app: String? = null, incognito: Boolean = false): Start {
     val body = JsonObject(
       buildMap {
         put("message", JsonPrimitive(message))
@@ -183,6 +183,7 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
         put("locale", JsonPrimitive(java.util.Locale.getDefault().toLanguageTag()))
         conversation?.let { put("conversation", JsonPrimitive(it)) }
         app?.let { put("app", JsonPrimitive(it)) }
+        if (incognito) put("incognito", JsonPrimitive(true))
         if (seed.isNotEmpty()) put("history", JsonArray(seed.map { JsonObject(mapOf("role" to JsonPrimitive(it.role), "content" to JsonPrimitive(it.content))) }))
       },
     ).toString()
@@ -241,6 +242,17 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
    * The person names the conversation: their name wins over any the server gives it, now and later. The title as the
    * server kept it, or null when it could not.
    */
+  /** Deletes an incognito conversation on the server, as it closes. True when the server took it. */
+  suspend fun forget(conversation: String): Boolean = connection.request("DELETE", "/conversations/$conversation")?.code == 200
+
+  /** A few requests an empty conversation with [agent] offers, in the phone's language; null when the server was not reached. */
+  suspend fun examples(agent: String): List<Example>? {
+    val lang = java.util.Locale.getDefault().toLanguageTag()
+    val reply = connection.request("GET", "/examples?agent=" + java.net.URLEncoder.encode(agent, "UTF-8") + "&lang=" + java.net.URLEncoder.encode(lang, "UTF-8")) ?: return null
+    if (reply.code != 200) return null
+    return runCatching { examplesOf(reply.body) }.getOrNull()
+  }
+
   suspend fun rename(conversation: String, title: String): ServerTitle? {
     val reply = connection.request("POST", "/conversations/$conversation/title", JsonObject(mapOf("title" to JsonPrimitive(title))).toString()) ?: return null
     if (reply.code != 200) return null

@@ -14,6 +14,9 @@ import dev.medra.app.data.PageEvent
 import dev.medra.app.data.PagePlace
 import dev.medra.app.data.PagesClient
 import dev.medra.app.data.ReplySplit
+import dev.medra.app.data.StreamProgress
+import dev.medra.app.data.steadyScreen
+import dev.medra.app.data.streamProgress
 import dev.openui.lang.Library
 import dev.openui.lang.Session
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +44,8 @@ data class PageState(
   val failed: Boolean = false,
   /** It came whole from what the server kept, so it arrives without motion. */
   val cached: Boolean = false,
+  /** While it is written: how many of the pieces its screen names are on screen, for the status line to count. */
+  val progress: StreamProgress? = null,
 )
 
 /**
@@ -62,6 +67,9 @@ class PageViewModel(private val context: Context, private val key: GeneratedPage
   private var session: Session? = null
   private var reading: Job? = null
   private var showing: Job? = null
+
+  /** The text the screen was last read from, so only a text that grew from it is kept steady (a retry starts again). */
+  private var shownText = ""
 
   init {
     read()
@@ -132,7 +140,14 @@ class PageViewModel(private val context: Context, private val key: GeneratedPage
       session = opened
       OpenUiMapper.screen(opened)
     } ?: OpenUiScreen(null, emptyList())
-    _state.update { it.copy(before = parts.before, screen = screen, after = parts.after) }
+    // Each piece shows as soon as its statement is written, and one that showed stays while the rest is written.
+    val text = _state.value.text
+    val grew = text.startsWith(shownText) && shownText.isNotEmpty()
+    shownText = text
+    _state.update {
+      val steady = if (grew) steadyScreen(it.screen, screen, final) else screen
+      it.copy(before = parts.before, screen = steady, after = parts.after, progress = if (final) null else streamProgress(parts.code, steady))
+    }
   }
 
   /** A tap inside this page on something that carries `@Open`: the next page, opened from this one. */

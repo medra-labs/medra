@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import dev.medra.app.ui.components.FadingText
 import androidx.compose.ui.unit.dp
@@ -79,7 +80,12 @@ fun PageScreen(key: GeneratedPage, onBack: () -> Unit, onOpen: (GeneratedPage) -
         ProvideLive(state.screen.live) { ProvideSay({ said -> onAsk(said) }) { ProvideTap(viewModel::tap) { ScreenIn(piece, arriving, stagger) } } }
       }
       if (state.after.isNotEmpty()) SelectionContainer { WordsIn(state.after, MaterialTheme.typography.bodyLarge, animate = arriving) }
-      if (state.working) StatusText(state.status ?: stringResource(R.string.page_writing), working = true, style = MaterialTheme.typography.labelMedium)
+      // The line under what has arrived says what is still being written: the server's own status (a tool), or how many of
+      // the screen's pieces are on screen, so the page is seen to grow piece by piece.
+      if (state.working) {
+        val line = state.status ?: state.progress?.takeIf { it.shown < it.total }?.let { stringResource(R.string.page_writing_parts, it.shown + 1, it.total) } ?: stringResource(R.string.page_writing)
+        StatusText(line, working = true, style = MaterialTheme.typography.labelMedium, modifier = Modifier.testTag("page-status"))
+      }
       FailureLine(if (state.failed) stringResource(R.string.page_failed) else null, state.working, canRetry = state.failed, onRetry = viewModel::retry)
       Box(Modifier.height(24.dp))
     }

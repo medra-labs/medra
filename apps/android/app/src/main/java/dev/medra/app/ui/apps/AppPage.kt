@@ -52,6 +52,12 @@ import dev.medra.app.ui.actions.ActionSize
 import dev.medra.app.ui.actions.ActionVariant
 import dev.medra.app.ui.actions.pressable
 import dev.medra.app.ui.actions.ConfirmButton
+import dev.medra.app.ui.actions.ButtonSize
+import dev.medra.app.ui.actions.ButtonVariant
+import dev.medra.app.ui.actions.MedraButton
+import dev.medra.app.ui.actions.Removals
+import dev.medra.app.ui.actions.removalPlan
+import dev.medra.app.settings.RemovalKind
 import dev.medra.app.ui.actions.ConfirmVariant
 import dev.medra.app.ui.actions.StatusText
 import dev.medra.app.ui.actions.actionSettings
@@ -175,17 +181,18 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
           panel = if (panel == "medra") null else "medra"
         }
         if (app != null) {
-          ConfirmButton(
-            label = stringResource(R.string.app_delete),
-            confirmLabel = stringResource(R.string.app_delete),
-            cancelLabel = stringResource(R.string.keep),
-            variant = ConfirmVariant.Ghost,
-            size = actionSettings().smallSize,
-            action = {
-              val ok = viewModel.delete().await()
-              if (ok) onDeleted()
-              ok
+          // Deleting closes the page at once and offers Undo on the screen it goes back to; the app goes for good after it.
+          val plan = removalPlan(RemovalKind.App)
+          val removed = stringResource(plan.words, app.name)
+          val removedDetail = plan.detail?.let { stringResource(it) }
+          MedraButton(
+            onClick = {
+              Removals.shared.remove(RemovalKind.App, removed, removedDetail, hide = onDeleted, restore = {}, commit = { viewModel.deleteForGood() })
             },
+            label = stringResource(R.string.app_delete),
+            icon = "trash-2",
+            variant = ButtonVariant.Ghost,
+            size = ButtonSize.Sm,
           )
           PopoverMenu(
             label = stringResource(R.string.more),

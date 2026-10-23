@@ -61,6 +61,8 @@ class ChatRunTest {
   private val dir = Files.createTempDirectory("conversations").toFile()
   /** What the phone last sent to POST /runs. */
   @Volatile private var started: kotlinx.serialization.json.JsonObject? = null
+  /** The conversations the phone asked the server to delete (an incognito one, as it closes). */
+  private val deleted = java.util.concurrent.CopyOnWriteArrayList<String>()
 
   private fun event(type: String, text: String = ""): Unit = synchronized(log) {
     log += buildJsonObject { put("seq", log.size + 1); put("type", type); put("text", text); put("run", "r1") }.toString()
@@ -130,6 +132,19 @@ class ChatRunTest {
       exchange.sendResponseHeaders(code, bytes.size.toLong())
       exchange.responseBody.use { it.write(bytes) }
     }
+    http.createContext("/conversations/c1") { exchange ->
+      if (exchange.requestMethod == "DELETE") deleted += "c1"
+      val reply = """{"ok": true}""".toByteArray()
+      exchange.responseHeaders.add("connection", "close")
+      exchange.sendResponseHeaders(200, reply.size.toLong())
+      exchange.responseBody.use { it.write(reply) }
+    }
+    http.createContext("/examples") { exchange ->
+      val reply = """{"examples": [{"text": "¿Cómo voy en Agua?", "icon": "droplet", "kind": "app"}, {"text": "", "icon": "x"}, {"text": "¿Qué tiempo hará mañana?", "icon": "cloud-sun", "kind": "general"}]}""".toByteArray()
+      exchange.responseHeaders.add("connection", "close")
+      exchange.sendResponseHeaders(200, reply.size.toLong())
+      exchange.responseBody.use { it.write(reply) }
+    }
     http.createContext("/") { exchange ->
       val reply = if (exchange.requestURI.path == "/apps") "[]".toByteArray() else ByteArray(0)
       exchange.responseHeaders.add("connection", "close")
@@ -147,13 +162,13 @@ class ChatRunTest {
     scope.cancel()
   }
 
-  private fun open(id: String?, app: String? = null, appName: String? = null): Pair<ViewModelStore, ChatViewModel> {
+  private fun open(id: String?, app: String? = null, appName: String? = null, incognito: Boolean = false): Pair<ViewModelStore, ChatViewModel> {
     val store = ViewModelStore()
     val factory = object : ViewModelProvider.Factory {
       @Suppress("UNCHECKED_CAST")
       override fun <T : ViewModel> create(modelClass: Class<T>): T = ChatViewModel(
         ApplicationProvider.getApplicationContext(), id, null, ConversationStore(dir), AssistantClient(connection), AgentsClient(connection), MedraAppsClient(connection), connection = connection,
-        app = app, appName = appName,
+        app = app, appName = appName, incognito = incognito,
       ) as T
     }
     return store to ViewModelProvider(store, factory)[ChatViewModel::class.java]
@@ -460,5 +475,45 @@ class ChatRunTest {
     chat.rename("Mi saludo") { failed = true }
     until("the failure") { failed }
     assertEquals("Saludo", chat.title.value)
+  }
+
+  @Test
+  fun anIncognitoConversationSaysSoToTheServerIsNeverKeptAndIsDeletedWhenItCloses() {
+    val (screen, chat) = open(null, incognito = true)
+    assertTrue(chat.incognito.value)
+    assertTrue(chat.send("algo que no quiero guardar"))
+    until("the message in the log") { synchronized(log) { log.isNotEmpty() } }
+    assertEquals(true, started!!["incognito"]?.jsonPrimitive?.content?.toBooleanStrictOrNull())
+    // Once it started it stays incognito.
+    assertFalse(chat.setIncognito(false))
+    event("done", "Vale.")
+    until("the answer") { chat.turns.value.lastOrNull()?.complete == true }
+    Thread.sleep(200)
+    shadowOf(Looper.getMainLooper()).idle()
+    assertEquals(null, ConversationStore(dir).load("c1"))
+    screen.clear()
+    until("the server told to delete it") { deleted.contains("c1") }
+  }
+
+  @Test
+  fun aConversationThatIsNotIncognitoIsKeptAndNotDeleted() {
+    val (screen, chat) = open(null)
+    assertFalse(chat.incognito.value)
+    chat.send("hola")
+    until("the message in the log") { synchronized(log) { log.isNotEmpty() } }
+    assertEquals(null, started!!["incognito"])
+    event("done", "Hola.")
+    until("kept") { ConversationStore(dir).load("c1") != null }
+    screen.clear()
+    Thread.sleep(200)
+    assertTrue(deleted.isEmpty())
+  }
+
+  @Test
+  fun anEmptyConversationOffersTheExamplesTheServerMadeForThePerson() {
+    val (_, chat) = open(null)
+    until("the examples") { chat.examples.value.isNotEmpty() }
+    assertEquals(listOf("¿Cómo voy en Agua?", "¿Qué tiempo hará mañana?"), chat.examples.value.map { it.text })
+    assertEquals("droplet", chat.examples.value.first().icon)
   }
 }

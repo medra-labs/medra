@@ -30,6 +30,8 @@ data class Chat(
   val say: String? = null,
   val about: String? = null,
   @EncodeDefault val opening: String = UUID.randomUUID().toString(),
+  /** A new conversation that keeps nothing (docs/DECISIONS.md, "Incognito conversations"). */
+  val incognito: Boolean = false,
 ) : NavKey
 
 @Serializable data object Conversations : NavKey

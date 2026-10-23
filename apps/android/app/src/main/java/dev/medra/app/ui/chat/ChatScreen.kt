@@ -90,9 +90,24 @@ import dev.medra.app.data.titleFor
 
 /** The person asks and the assistant answers with a screen that fills in as it is written. */
 @Composable
-fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modifier: Modifier = Modifier, onNew: () -> Unit = {}, onConversations: () -> Unit = {}, opening: String? = null, about: String? = null, onOpenPage: (GeneratedPage) -> Unit = {}) {
+fun ChatScreen(
+  conversationId: String?,
+  agent: String?,
+  onExit: () -> Unit,
+  modifier: Modifier = Modifier,
+  onNew: () -> Unit = {},
+  onConversations: () -> Unit = {},
+  opening: String? = null,
+  about: String? = null,
+  onOpenPage: (GeneratedPage) -> Unit = {},
+  /** A new conversation that starts in incognito, and where a new incognito one opens. */
+  incognito: Boolean = false,
+  onNewIncognito: () -> Unit = {},
+) {
   val context = LocalContext.current
-  val viewModel: ChatViewModel = viewModel(key = conversationId ?: "new-${rememberSaveable { System.nanoTime() }}") { ChatViewModel(context.applicationContext, conversationId, agent, opening = opening, about = about) }
+  val viewModel: ChatViewModel = viewModel(key = conversationId ?: "new-${rememberSaveable { System.nanoTime() }}") { ChatViewModel(context.applicationContext, conversationId, agent, opening = opening, about = about, incognito = incognito) }
+  val secret by viewModel.incognito.collectAsStateWithLifecycle()
+  val examples by viewModel.examples.collectAsStateWithLifecycle()
   val turns by viewModel.turns.collectAsStateWithLifecycle()
   val myApps by viewModel.myApps.collectAsStateWithLifecycle()
   val face by viewModel.agent.collectAsStateWithLifecycle()
@@ -162,15 +177,22 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
             }
             PopoverMenu(
               label = stringResource(R.string.more),
-              items = listOf(
-                MenuItem(stringResource(R.string.rename_conversation), "pencil", enabled = turns.isNotEmpty() && viewModel.canRename()) { renaming = true },
+              items = listOfNotNull(
+                // An incognito conversation has no name to give: nothing of it is kept.
+                if (!secret) MenuItem(stringResource(R.string.rename_conversation), "pencil", enabled = turns.isNotEmpty() && viewModel.canRename()) { renaming = true } else null,
                 MenuItem(stringResource(R.string.new_conversation), "square-pen") { onNew() },
+                // Before the first message incognito is turned on or off here; after it, a new incognito conversation opens.
+                if (viewModel.canChangeIncognito()) MenuItem(stringResource(if (secret) R.string.incognito_off else R.string.incognito_on), "hat-glasses") { viewModel.setIncognito(!secret) }
+                else MenuItem(stringResource(R.string.incognito_new), "hat-glasses") { onNewIncognito() },
                 MenuItem(stringResource(R.string.conversations), "messages-square") { onConversations() },
               ),
             ) { lucide("ellipsis")?.let { Icon(it, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
           }
         }
-        ChatThread(turns, list, Modifier.weight(1f).waveIn(morph, 1).scrollIndicator(list).padding(horizontal = 20.dp), follow) { i, turn ->
+        // Marked for as long as it is open: an incognito conversation keeps nothing.
+        androidx.compose.animation.AnimatedVisibility(secret, Modifier.waveIn(morph, 0), enter = dev.medra.app.ui.actions.disclosureIn(), exit = dev.medra.app.ui.actions.disclosureOut()) { IncognitoLine(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
+        Box(Modifier.weight(1f)) {
+        ChatThread(turns, list, Modifier.fillMaxSize().waveIn(morph, 1).scrollIndicator(list).padding(horizontal = 20.dp), follow) { i, turn ->
           TurnView(
             turn,
             canRetry = i == turns.lastIndex,
@@ -187,6 +209,11 @@ fun ChatScreen(conversationId: String?, agent: String?, onExit: () -> Unit, modi
             // Only the turn that works now can be steered; a nudge goes as if it were written in the bar.
             onSteer = if (i == turns.lastIndex) { line -> viewModel.queue(line) } else null,
           )
+        }
+          // An empty conversation offers a few examples of what to ask, near the bar; a tap sends one.
+          if (turns.isEmpty() && opening == null) {
+            ChatExamples(examples, onPick = { if (viewModel.say(it)) follow.on = true }, Modifier.align(Alignment.BottomCenter).waveIn(morph, 1).padding(horizontal = 20.dp, vertical = 8.dp))
+          }
         }
         val working = turns.any { it.working }
         // Written while agents work, a message waits above the bar until one reads it at its next step (as Claude Code

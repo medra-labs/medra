@@ -59,6 +59,8 @@ data class RoutinesState(
   val open: String? = null,
   /** What the server said when it refused the last save. */
   val refused: String? = null,
+  /** Routines deleted here whose Undo still waits (ui/actions/Removals.kt): out of the list, back if it is undone. */
+  val hidden: Set<String> = emptySet(),
 )
 
 /** One agent's routines: listed, made, changed, paused, woken by hand and deleted, each change read back from the server. */
@@ -111,6 +113,16 @@ class RoutinesViewModel(private val agentId: String, private val api: RoutinesAp
       load()
       done
     }
+
+  /** The routine leaves the list while its Undo waits, or comes back to it. */
+  fun hide(id: String, hidden: Boolean) = _state.update { it.copy(hidden = if (hidden) it.hidden + id else it.hidden - id, open = if (hidden && it.open == id) null else it.open) }
+
+  /** Deletes the routine for good once its Undo is over; it may run after the screen has gone. */
+  suspend fun deleteForGood(id: String): Boolean {
+    val done = api.delete(agentId, id)
+    if (done) _state.update { s -> s.copy(routines = s.routines?.filter { it.id != id }, hidden = s.hidden - id) }
+    return done
+  }
 
   fun wake(id: String): Deferred<Boolean> =
     viewModelScope.async {

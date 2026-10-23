@@ -58,6 +58,10 @@ import dev.medra.app.ui.actions.ActionVariant
 import dev.medra.app.ui.actions.ButtonVariant
 import dev.medra.app.ui.actions.ConfirmButton
 import dev.medra.app.ui.actions.MedraButton
+import androidx.compose.ui.platform.LocalContext
+import dev.medra.app.settings.RemovalKind
+import dev.medra.app.ui.actions.Removals
+import dev.medra.app.ui.actions.removalPlan
 import dev.medra.app.ui.components.FadingText
 import dev.medra.app.ui.feedback.AnimatedList
 import dev.medra.app.ui.feedback.scrollIndicator
@@ -102,7 +106,8 @@ fun RoutinesScreen(agentId: String, onBack: () -> Unit, onLog: () -> Unit, modif
     if (routines == null && !state.loading) {
       EmptyState(stringResource(R.string.routines_unreachable), icon = "cloud-off")
     }
-    AnimatedList(routines.orEmpty(), key = { it.id }, spacing = 8.dp) { routine ->
+    val context = LocalContext.current
+    AnimatedList(routines.orEmpty().filter { it.id !in state.hidden }, key = { it.id }, spacing = 8.dp) { routine ->
       RoutineCard(
         routine,
         open = state.open == routine.id,
@@ -111,7 +116,18 @@ fun RoutinesScreen(agentId: String, onBack: () -> Unit, onLog: () -> Unit, modif
         onSave = { viewModel.save(routine.id, it).await() },
         onPause = { viewModel.setPaused(routine.id, !routine.paused).await() },
         onWake = { viewModel.wake(routine.id).await() },
-        onDelete = { viewModel.delete(routine.id).await() },
+        // It leaves the list at once with Undo, and is deleted once the Undo is over (ui/actions/Removals.kt).
+        onDelete = {
+          val plan = removalPlan(RemovalKind.Routine)
+          Removals.shared.remove(
+            RemovalKind.Routine,
+            context.getString(plan.words, routine.name),
+            plan.detail?.let(context::getString),
+            hide = { viewModel.hide(routine.id, true) },
+            restore = { viewModel.hide(routine.id, false) },
+            commit = { viewModel.deleteForGood(routine.id) },
+          )
+        },
       )
     }
     if (routines != null) {
@@ -155,7 +171,7 @@ private fun RoutineCard(
   onSave: suspend (RoutineDraft) -> Boolean,
   onPause: suspend () -> Boolean,
   onWake: suspend () -> Boolean,
-  onDelete: suspend () -> Boolean,
+  onDelete: () -> Unit,
 ) {
   val t = LocalOpenMotion.current.timeline(LocalMotion.current)
   CardShell(open) {
@@ -194,15 +210,7 @@ private fun RoutineCard(
             variant = ActionVariant.Ghost,
             action = onPause,
           )
-          var asking by remember { mutableStateOf(false) }
-          ConfirmButton(
-            label = stringResource(R.string.delete),
-            confirmLabel = stringResource(R.string.delete),
-            cancelLabel = stringResource(R.string.keep),
-            onAsking = { asking = it },
-            action = onDelete,
-          )
-          if (asking) Meta(stringResource(R.string.routine_delete_confirm, routine.name))
+          MedraButton(onClick = onDelete, label = stringResource(R.string.delete), icon = "trash-2", variant = ButtonVariant.Ghost)
         }
       }
     }

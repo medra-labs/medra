@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- What a toast with Undo says after something went (ui/actions/Removals.kt), and what goes with it or stays. -->
+    <string name="removed_conversation">Conversation deleted</string>
+    <string name="removed_conversation_detail">From this phone. The server keeps its log.</string>
+    <string name="removed_app">Deleted %1$s</string>
+    <string name="removed_app_detail">Its note stays.</string>
+    <string name="removed_agent">Let %1$s go</string>
+    <string name="removed_agent_detail">What it made, such as its notes, stays.</string>
+    <string name="removed_routine">Deleted the routine %1$s</string>
+    <string name="removed_routine_detail">Its conversation stays.</string>
+    <string name="removed_pause">%1$s is paused</string>
+    <string name="removed_pause_detail">It does nothing until you resume it.</string>
+    <!-- The kinds that still ask first, and what goes with them. -->
+    <string name="remove_memory_line_ask">Delete this line of %1$s?</string>
+    <string name="remove_memory_line_detail">Your agents will no longer read it. Its log keeps that it was there.</string>
+    <string name="remove_connection_ask">Remove %1$s?</string>
+    <string name="remove_connection_detail">Its sign-in is closed and forgotten, your agents lose its tools, and your choices for each tool go.</string>
+    <string name="removal_failed">It could not be deleted, so it is back</string>
+    <!-- A change an agent made for you, with Undo. -->
+    <string name="changed_note">Saved in %1$s</string>
+    <string name="revert_failed">It could not be undone</string>
+</resources>

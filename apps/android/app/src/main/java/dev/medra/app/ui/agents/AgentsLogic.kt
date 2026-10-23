@@ -9,7 +9,34 @@ data class AgentsSettings(
   val autonomyModes: List<String> = listOf("ask", "act"),
   /** How often the list is read again while the screen is open, so a ring comes on and goes out with the work. */
   val pollMillis: Long = 1500,
+  /** The icon a card shows for each state of its agent, from Medra's Lucide set. A state with no icon here shows none. */
+  val statusIcons: Map<AgentStatus, String> = mapOf(
+    AgentStatus.Working to "loader-circle",
+    AgentStatus.Waiting to "hand",
+    AgentStatus.Failed to "circle-alert",
+    AgentStatus.Paused to "circle-pause",
+    AgentStatus.Idle to "moon",
+  ),
+  /** Whether the working icon turns while the agent works. It stands still with less motion. */
+  val statusSpins: Boolean = true,
+  /** How long one turn of the working icon takes. */
+  val statusSpinMillis: Int = 1400,
 )
+
+/**
+ * What an agent is doing, as the list of agents says it, one state at a time: the card shows it as one icon, and the
+ * avatar takes the same state ([avatarState]). Paused wins, since nothing of a paused agent runs; then a question that waits
+ * for the person, since only they can move it on; then working; then a last run that failed; else it rests.
+ */
+enum class AgentStatus { Working, Waiting, Failed, Paused, Idle }
+
+fun agentStatus(agent: Agent): AgentStatus = when {
+  agent.paused -> AgentStatus.Paused
+  agent.waiting -> AgentStatus.Waiting
+  agent.working -> AgentStatus.Working
+  agent.failed -> AgentStatus.Failed
+  else -> AgentStatus.Idle
+}
 
 enum class FactKind { Reads, Writes, Runs, Keeps, Term, Autonomy }
 

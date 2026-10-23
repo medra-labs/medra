@@ -78,10 +78,12 @@ fun profileIsAgent(icon: String?, settings: AvatarSettings = AvatarSettings()): 
  * conversations is being answered; it says nothing of thinking, waiting for the person or having finished, so those never
  * show here.
  */
-fun avatarState(agent: Agent, settings: AvatarSettings = AvatarSettings()): AvatarState = when {
-  agent.paused -> settings.pausedAs
-  agent.working -> AvatarState.Working
-  else -> AvatarState.Idle
+fun avatarState(agent: Agent, settings: AvatarSettings = AvatarSettings()): AvatarState = when (agentStatus(agent)) {
+  AgentStatus.Paused -> settings.pausedAs
+  AgentStatus.Waiting -> AvatarState.Waiting
+  AgentStatus.Working -> AvatarState.Working
+  AgentStatus.Failed -> AvatarState.Blocked
+  AgentStatus.Idle -> AvatarState.Idle
 }
 
 /** The pose a state takes the avatar to. A state with no pose in the settings rests. */

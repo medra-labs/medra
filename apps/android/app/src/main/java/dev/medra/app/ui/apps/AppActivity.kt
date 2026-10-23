@@ -196,6 +196,7 @@ class AppActivity : ComponentActivity() {
           }
         }
         Toaster(toasts, toastSettings, Modifier.align(if (toastSettings.position == ToastPosition.Top) Alignment.TopCenter else Alignment.BottomCenter))
+        dev.medra.app.ui.actions.UndoToasts(toasts)
       }
     }
   }

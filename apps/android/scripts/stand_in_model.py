@@ -12,6 +12,8 @@ a stream and plays a fixed script, slowly enough to see each status line.
 - An app's own agent ("Ask this app"): "apunta ... 5" logs 5 through app_data, anything else reads the app; then one line.
 - A message with "semana" answers with a week of bars that are all zero so far (a top of 0 while the screen is written),
   streamed slowly, for checking that a data piece never crashes while it arrives.
+- A message with "lisboa" answers with three rows that open a page each (@Open); the page is written slowly, its root
+  first and then each piece, so it can be seen growing piece by piece.
 - Anything else reads the notes (notes_list, which needs no question) and answers in a few words.
 
 Run: python3 stand_in_model.py <port>. Point a backend at it with a provider whose base_url is http://127.0.0.1:<port>/v1.
@@ -142,6 +144,15 @@ def script(messages: list[dict]) -> list[bytes]:
             'm = Metric("Agua hoy", "0", [0, 0, 0, 0, 0, 0, 0], "L", "Aún nada", 0, ["L", "M", "X", "J", "V", "S", "D"], [0, 0, 0, 0, 0, 0, 0], 0, 2)\n'
             'b = Bars([0, 0, 0, 0, 0, 0, 0], "Litros por día", ["L", "M", "X", "J", "V", "S", "D"], 6, 2, 0, "L")\n```\nApunta lo que bebas y lo verás aquí.'
         )
+    if "opens as a page of its own" in asked:
+        return page()
+    if "lisboa" in asked:
+        return words(
+            'Tres sitios para empezar.\n\n```openui-lang\nroot = Reply([a, b, c])\n'
+            'a = Row("Alfama", @Open("Alfama", "Una ruta a pie por Alfama"))\n'
+            'b = Row("Belém", @Open("Belém", "Qué ver en Belém"))\n'
+            'c = Row("Chiado", @Open("Chiado", "Cafés y librerías del Chiado"))\n```'
+        )
     if "abre" in asked or "open" in asked:
         return words('Aquí la tienes.\n\n```openui-lang\nroot = Reply([s])\ns = Shortcut("agua", "Lleva la cuenta de tus vasos")\n```')
     if "recuerda" in asked or "remember" in asked:
@@ -149,6 +160,18 @@ def script(messages: list[dict]) -> list[bytes]:
     if "app" in asked:
         return tool_call("make_app", {"request": asked, "language": "es"})
     return tool_call("notes_list", {})
+
+
+def page() -> list[bytes]:
+    """A page opened by a tap, written slowly enough to see it grow piece by piece: its root first, then each piece."""
+    time.sleep(STEP_PAUSE)
+    return words(
+        "Una ruta corta por el barrio más antiguo.\n\n```openui-lang\nroot = Reply([intro, stops, tip, more])\n"
+        'intro = Metric("Duración", "2 h", [1, 2], "h", "A pie", 2, ["Ida", "Vuelta"], [1, 2], 0, 3)\n'
+        'stops = Carousel([{title: "Sé de Lisboa", find: "Lisbon Cathedral"}, {title: "Miradouro de Santa Luzia", find: "Miradouro Santa Luzia"}, {title: "Castillo de San Jorge", find: "Sao Jorge Castle"}], "poster")\n'
+        'tip = Row("Mejor al atardecer, cuando baja el calor")\n'
+        'more = Button("Otra ruta", @ToAssistant("Enséñame otra ruta"))\n```'
+    )
 
 
 class Handler(BaseHTTPRequestHandler):

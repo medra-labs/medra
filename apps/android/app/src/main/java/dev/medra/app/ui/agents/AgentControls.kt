@@ -59,34 +59,21 @@ import dev.medra.app.ui.actions.disclosureIn
 import dev.medra.app.ui.actions.disclosureOut
 
 /**
- * What can be done to an agent, in the card that opens for it. Talking is in the card's header; pausing and letting go ask in their own
- * square (a ConfirmButton) instead of with a second screen, and resuming is an action button that says how it went. Letting
- * go also says what it means, in a line under the controls while the question is out.
- *
- * Each change reports whether it worked. The card's own agent changes at once when the list is read again, so what the
- * controls show (talk, pause or resume) waits until the button that made the change has shown its outcome.
+ * The terms of an agent, in the card that opens for it: how long the hire lasts and how much it does without asking, and
+ * its level in each of the person's apps. What can be done with the agent (talk, pause, let go...) is under the card's gear.
  */
 @Composable
 fun AgentControls(
   agent: Agent,
   settings: AgentsSettings,
-  onPause: suspend () -> Boolean,
-  onResume: suspend () -> Boolean,
-  onLetGo: suspend () -> Boolean,
   onTerms: (autonomy: String?, days: Int?, changeTerm: Boolean) -> Unit,
   modifier: Modifier = Modifier,
   /** The person's apps, to set the agent's level in each, and where a level goes: true once the server kept it. */
   apps: List<MedraApp> = emptyList(),
   onLevel: suspend (String, AppLevel) -> Boolean = { _, _ -> false },
 ) {
-  var busy by remember { mutableStateOf(false) }
-  var asking by remember { mutableStateOf(false) }
-  // What the controls show, held while a button is away from rest so its outcome is not cut off by the change it made.
-  var paused by remember { mutableStateOf(agent.paused) }
-  LaunchedEffect(agent.paused, busy) { if (!busy) paused = agent.paused }
   Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    // The terms open in the same card: how long the hire lasts, and how much it does without asking. The agent that is
-    // always there has no terms.
+    // The agent that is always there has no terms.
     if (!agent.core) {
       ToneChoice(
         stringResource(R.string.agent_term_label),
@@ -99,42 +86,6 @@ fun AgentControls(
     }
     // Its level in each of the person's apps, as the server keeps it.
     agent.access?.let { AppAccessList(it, apps, onLevel) }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      if (!agent.core) {
-        if (paused) {
-          ActionButton(
-            label = stringResource(R.string.resume),
-            workingLabel = stringResource(R.string.resuming),
-            doneLabel = stringResource(R.string.resume_done),
-            errorLabel = stringResource(R.string.resume_failed),
-            icon = "play",
-            onBusy = { busy = it },
-            action = onResume,
-          )
-        } else {
-          ConfirmButton(
-            label = stringResource(R.string.pause),
-            confirmLabel = stringResource(R.string.pause),
-            cancelLabel = stringResource(R.string.cancel),
-            tone = ConfirmTone.Neutral,
-            glyph = { _, color, m -> Glyph("pause", color, m, size = 18.dp) },
-            onBusy = { busy = it },
-            action = onPause,
-          )
-        }
-        ConfirmButton(
-          label = stringResource(R.string.let_go),
-          confirmLabel = stringResource(R.string.let_go),
-          cancelLabel = stringResource(R.string.keep),
-          onAsking = { asking = it },
-          onBusy = { busy = it },
-          action = onLetGo,
-        )
-      }
-    }
-    AnimatedVisibility(asking, enter = disclosureIn(), exit = disclosureOut()) {
-      Text(stringResource(R.string.agent_let_go_confirm, agent.name), Modifier.padding(bottom = 4.dp), style = MaterialTheme.typography.bodyMedium)
-    }
   }
 }
 
