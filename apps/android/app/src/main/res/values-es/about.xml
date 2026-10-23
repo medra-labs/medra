@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The welcome, the first time Medra runs -->
+    <string name="welcome_title">Esto es Medra</string>
+    <string name="welcome_intro">Medra es un launcher con agentes. Tus apps siguen donde estaban, y encima hay agentes con memoria que hacen cosas por ti y te enseñan lo que toca en cada momento.</string>
+    <string name="welcome_server_heading">Tu servidor</string>
+    <string name="welcome_server_none">Medra funciona con un servidor tuyo: guarda tus notas y conversaciones y habla con el modelo que elijas. Conéctalo con el código QR que muestra, o con su dirección y su código.</string>
+    <string name="welcome_connect">Conectar con tu Medra</string>
+    <string name="welcome_server_away">Tu Medra no responde ahora. Cuando responda, aquí verás qué modelo usa.</string>
+    <string name="welcome_model">Responde con %1$s.</string>
+    <string name="welcome_model_from">Responde con %1$s, de %2$s.</string>
+    <string name="welcome_model_reading">Mirando qué modelo usa</string>
+    <string name="welcome_model_unknown">No se pudo leer qué modelo usa. Lo ves en Ajustes, en Modelos.</string>
+    <string name="welcome_tries_heading">Prueba a pedir</string>
+    <string name="welcome_tries_later">Se pueden pedir cuando tu Medra esté conectado.</string>
+    <string name="welcome_try_app">Hazme una app para llevar el agua que bebo</string>
+    <string name="welcome_try_remember">Recuerda que prefiero entrenar por la tarde</string>
+    <string name="welcome_try_weather">¿Qué tiempo hará mañana?</string>
+    <string name="welcome_done">Ir al inicio</string>
+
+    <!-- Acerca de -->
+    <string name="settings_welcome">Bienvenida</string>
+    <string name="settings_welcome_summary">Qué es Medra y tres cosas para probar</string>
+    <string name="settings_welcome_words">bienvenida, inicio, primera vez, qué es medra, empezar</string>
+    <string name="settings_credits">Créditos</string>
+    <string name="settings_credits_summary">Librerías, iconos, fuentes y fotos, con sus licencias</string>
+    <string name="settings_credits_words">créditos, licencias, librerías, código abierto, iconos, lucide, fotos, autores</string>
+    <string name="settings_privacy">Privacidad</string>
+    <string name="settings_privacy_summary">Qué se queda en el móvil y qué sale de él</string>
+    <string name="settings_privacy_words">privacidad, datos, servidor, modelo, proveedor, señales, permisos</string>
+
+    <!-- Credits -->
+    <string name="credits_title">Créditos</string>
+    <string name="credits_hint">Medra está hecho con trabajo de otras personas. Esto es lo que lleva dentro y con qué licencia.</string>
+    <string name="credits_libraries">Librerías</string>
+    <string name="credits_libraries_count">%1$d librerías de %2$d grupos, leídas de sus propios datos al compilar la app.</string>
+    <plurals name="credits_group_count">
+        <item quantity="one">%1$d librería</item>
+        <item quantity="many">%1$d librerías</item>
+        <item quantity="other">%1$d librerías</item>
+    </plurals>
+    <string name="credits_open_licence">Leer la licencia</string>
+    <string name="credits_libraries_none">Esta versión no trae la lista de librerías.</string>
+    <string name="credits_icons">Iconos</string>
+    <string name="credits_icons_line">Lucide, licencia ISC. Algunos iconos vienen de Feather, licencia MIT.</string>
+    <string name="credits_show_licence">Ver la licencia</string>
+    <string name="credits_hide_licence">Ocultar la licencia</string>
+    <string name="credits_fonts">Fuentes</string>
+    <string name="credits_fonts_line">Medra usa la fuente del sistema de tu móvil y no incluye ninguna propia.</string>
+    <string name="credits_photos">Fotos y mapa de los ejemplos</string>
+    <string name="credits_photos_line">Las fotos vienen de Wikimedia Commons y cada una tiene su licencia.</string>
+    <string name="credits_photo">%1$s · %2$s</string>
+    <string name="credits_map">Mapa: © colaboradores de OpenStreetMap, licencia ODbL.</string>
+
+    <!-- Privacy -->
+    <string name="privacy_title">Privacidad</string>
+    <string name="privacy_hint">Qué guarda Medra, dónde, y qué sale del móvil.</string>
+    <string name="privacy_phone">En este móvil</string>
+    <string-array name="privacy_phone_items">
+        <item>La dirección de tu servidor y la clave de este móvil, cifradas con una clave del almacén de claves de Android.</item>
+        <item>Tus conversaciones, el inicio como lo dejaste, el fondo, el tema, los recordatorios de tus apps y lo último que mostraron los widgets.</item>
+        <item>Las fotos ya mostradas, en una caché que Android puede vaciar.</item>
+        <item>Las señales que permitiste, solo hasta que llegan a tu servidor. Si apagas una, lo que esperaba en el móvil se borra.</item>
+        <item>Si tienes activada la copia de seguridad de Android, puede incluir estos datos.</item>
+    </string-array>
+    <string name="privacy_server">En tu servidor</string>
+    <string name="privacy_server_now">Tu servidor: %1$s</string>
+    <string-array name="privacy_server_items">
+        <item>Al conectar, el nombre de este móvil.</item>
+        <item>Lo que escribes y los archivos que adjuntas. De un archivo, al modelo solo llega su texto.</item>
+        <item>Tus notas, como archivos Markdown, tu perfil y el registro de cada conversación.</item>
+        <item>Las señales que permitiste. Por defecto se borran a los 60 días, y las de notificaciones y calendario a los 30.</item>
+        <item>De una notificación de otra app, la hora, la app y su tipo, nunca su título ni su texto. De un sitio, que estuviste y cuándo: sus coordenadas no salen del móvil. Del calendario, cada evento con sus horas, su calendario y su título.</item>
+    </string-array>
+    <string name="privacy_model">Al proveedor del modelo</string>
+    <string-array name="privacy_model_items">
+        <item>Cuando un agente responde, tu servidor manda al modelo las instrucciones del agente, tu perfil, la fecha, la conversación reciente, tu mensaje y lo que devolvieron sus herramientas, como una nota que leyó.</item>
+        <item>El proveedor es el que configuraste en tu servidor, y sus condiciones dicen qué hace con ello.</item>
+    </string-array>
+    <string name="privacy_signals">Señales</string>
+    <string name="privacy_signals_line">Cada señal está apagada hasta que la permites en Lo que sé de ti, y Android pide además su propio permiso. Al apagarla deja de enviarse, y lo que ya está en tu servidor se borra cuando pasa su plazo.</string>
+    <string name="privacy_signal_off">Apagada hasta que la permitas · necesita %1$s</string>
+    <string name="privacy_open_learning">Abrir Lo que sé de ti</string>
+    <string name="privacy_elsewhere">Fuera de tu móvil y tu servidor</string>
+    <string name="privacy_elsewhere_line">Medra no tiene analítica, ni informes de fallos, ni cuentas propias, y no guarda nada en otro sitio. Sale algo solo en estos casos:</string>
+    <string-array name="privacy_elsewhere_items">
+        <item>Las fotos de una respuesta se descargan de la web donde están.</item>
+        <item>Leer el QR para conectar y, si permites los sitios, la ubicación, usan los servicios de Google Play del móvil.</item>
+        <item>Tu servidor busca en la web con DuckDuckGo y mira el tiempo en Open-Meteo cuando un agente lo necesita.</item>
+        <item>Cada conexión que añades, como Google o Notion, habla con ese servicio.</item>
+        <item>Los avisos al momento, si los activas, pasan por tu propio servidor de avisos y no llevan texto.</item>
+    </string-array>
+
+    <!-- Routines: cron in Avanzado -->
+    <string name="routine_advanced">Avanzado</string>
+    <string name="routine_cron_hint">Si escribes una, manda sobre lo elegido en Cuándo. Bórrala para volver a esas opciones.</string>
+    <string name="routine_when_cron_in_use">Esta rutina usa una expresión cron. Está en Avanzado.</string>
+</resources>

@@ -63,7 +63,7 @@ A generated screen is something to look at before it is something to read. Text 
 
 - The agent's words are plain text on the screen. The person's words are bubbles.
 - Who is talking is in the header, with the agent's name and icon. A helper that speaks gets a small name tag with its own icon above its text.
-- The back arrow is at the top left, with no fill.
+- Back is the bottom bar's Atrás. Only where there is no bar with Atrás is there a back arrow, at the top left, with no fill (DECISIONS, "One 'Ajustes' and one back").
 - A new answer opens at its first line, with the person's message just above it. The thread ends where the answer ends: there is no empty room to scroll into below it, so a short answer sits where it falls.
 - A reply is text, a screen made for the request, or both. A screen sits between two stretches of text, and the text around it stays text.
 - A tap either stays on the screen or asks the agent, and it says which before it is tapped. A tick, a slider or a pick that shows its details changes the screen where it is. A tap that asks becomes the person's next message, and the agent answers below it with new words and a new screen; the screen it came from is never rewritten.

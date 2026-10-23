@@ -84,6 +84,30 @@ class RoutineEditorUiTest {
   }
 
   @Test
+  fun `cron is not a choice under When, and a routine that uses it opens with its expression in Advanced`() {
+    show(RoutineDraft(name = "Agua", prompt = "p", whenKind = WhenKind.Cron, cron = "0 8 * * 1-5"))
+    rule.onNodeWithText("Cron").assertDoesNotExist()
+    rule.onNodeWithText("This routine uses a cron expression. It is under Advanced.").assertExists()
+    rule.onNodeWithTag("routine-cron").performScrollTo().assertTextEquals("0 8 * * 1-5")
+    rule.onNodeWithTag("routine-cron").performTextClearance()
+    rule.onNodeWithTag("routine-cron").performTextInput("30 7 * * *")
+    rule.onNodeWithTag("routine-save").performScrollTo().performClick()
+    rule.waitUntil(3_000) { saved.isNotEmpty() }
+    assertEquals(Schedule("cron", cron = "30 7 * * *"), saved.single().schedule())
+  }
+
+  @Test
+  fun `a new routine keeps Advanced folded, and a cron written there takes over from the choices`() {
+    show(RoutineDraft(name = "Agua", prompt = "p"))
+    rule.onNodeWithTag("routine-cron").assertDoesNotExist()
+    rule.onNodeWithTag("routine-advanced").performScrollTo().performClick()
+    rule.onNodeWithTag("routine-cron").performScrollTo().performTextInput("0 9 * * 6")
+    rule.onNodeWithTag("routine-save").performScrollTo().performClick()
+    rule.waitUntil(3_000) { saved.isNotEmpty() }
+    assertEquals(Schedule("cron", cron = "0 9 * * 6"), saved.single().schedule())
+  }
+
+  @Test
   fun `every few hours keeps its own fields`() {
     show(RoutineDraft(name = "Agua", prompt = "p"))
     rule.onNodeWithText("Every few hours").performClick()

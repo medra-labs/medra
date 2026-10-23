@@ -11,7 +11,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
 /** The places the Ajustes screen opens, one per row. */
-enum class SettingsPlace { Personalization, Models, Connections, Notifications, Offers, Learning, Appearance, Agents, Skills, Memory, Server, Advanced, WhatsNew, Scenarios }
+enum class SettingsPlace { Personalization, Models, Connections, Notifications, Offers, Learning, Appearance, Agents, Skills, Memory, Server, Advanced, WhatsNew, Welcome, Privacy, Credits, Scenarios }
 
 /** The parts of the Ajustes screen, in order: the main card has no heading. */
 enum class SettingsSection { Main, Data, Advanced, About }
@@ -42,6 +42,9 @@ val SETTINGS_ENTRIES: List<SettingsEntry> =
     SettingsEntry(SettingsPlace.Server, "server", R.string.pair_link, R.string.settings_server_summary, R.string.settings_server_words, SettingsSection.Data),
     SettingsEntry(SettingsPlace.Advanced, "sliders-horizontal", R.string.settings_advanced_title, R.string.settings_advanced_summary, R.string.settings_advanced_words, SettingsSection.Advanced),
     SettingsEntry(SettingsPlace.WhatsNew, "sparkles", R.string.settings_whats_new, R.string.settings_whats_new_summary, R.string.settings_whats_new_words, SettingsSection.About),
+    SettingsEntry(SettingsPlace.Welcome, "door-open", R.string.settings_welcome, R.string.settings_welcome_summary, R.string.settings_welcome_words, SettingsSection.About),
+    SettingsEntry(SettingsPlace.Privacy, "shield-check", R.string.settings_privacy, R.string.settings_privacy_summary, R.string.settings_privacy_words, SettingsSection.About),
+    SettingsEntry(SettingsPlace.Credits, "book-heart", R.string.settings_credits, R.string.settings_credits_summary, R.string.settings_credits_words, SettingsSection.About),
     SettingsEntry(SettingsPlace.Scenarios, "play", R.string.settings_scenarios_title, R.string.settings_scenarios_summary, R.string.settings_scenarios_words, SettingsSection.About),
   )
 

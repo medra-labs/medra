@@ -67,6 +67,7 @@ import dev.medra.app.ui.actions.removalPlan
 import dev.medra.app.ui.components.FadingText
 import dev.medra.app.ui.feedback.AnimatedList
 import dev.medra.app.ui.feedback.scrollIndicator
+import dev.medra.app.ui.motion.Disclosure
 import dev.medra.app.ui.motion.LocalMotion
 import dev.medra.app.ui.motion.LocalOpenMotion
 import dev.medra.app.ui.motion.MedraEase
@@ -93,7 +94,7 @@ fun RoutinesScreen(agentId: String, onBack: () -> Unit, onLog: () -> Unit, modif
   val name = state.agent?.name ?: agentId
   Column(modifier.fillMaxSize().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-      HeaderIcon("arrow-left", stringResource(R.string.back), onBack)
+      dev.medra.app.ui.actions.TopBack(dev.medra.app.ui.actions.TopBackScreen.Routines, onBack, gap = 0.dp)
       Box(Modifier.weight(1f))
       HeaderIcon("history", stringResource(R.string.wake_log), onLog)
     }
@@ -241,7 +242,8 @@ internal fun RoutineEditor(initial: RoutineDraft, refused: String?, onSave: susp
     )
     TrayField(stringResource(R.string.routine_name), draft.name, "routine-name") { draft = draft.copy(name = it) }
     TrayField(stringResource(R.string.routine_prompt), draft.prompt, "routine-prompt", lines = 3) { draft = draft.copy(prompt = it) }
-    ToneChoice(stringResource(R.string.routine_when), WhenKind.entries.map { whenLabel(it) to (it == draft.whenKind) }) { i -> draft = draft.copy(whenKind = WhenKind.entries[i]) }
+    // Cron is not a choice here: a routine that uses one shows no choice taken, a line that says so, and its expression in Avanzado.
+    ToneChoice(stringResource(R.string.routine_when), WHEN_CHOICES.map { whenLabel(it) to (it == draft.whenKind) }) { i -> draft = draft.copy(whenKind = WHEN_CHOICES[i]) }
     when (draft.whenKind) {
       WhenKind.Day, WhenKind.Weekdays -> TimeStepper(stringResource(R.string.routine_at), draft.at, "routine-at") { draft = draft.copy(at = it) }
       WhenKind.Hours -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -251,7 +253,7 @@ internal fun RoutineEditor(initial: RoutineDraft, refused: String?, onSave: susp
         TimeStepper(stringResource(R.string.routine_from), draft.start, "routine-start") { draft = draft.copy(start = it) }
         TimeStepper(stringResource(R.string.routine_to), draft.end, "routine-end") { draft = draft.copy(end = it) }
       }
-      WhenKind.Cron -> TrayField(stringResource(R.string.routine_cron), draft.cron, "routine-cron") { draft = draft.copy(cron = it) }
+      WhenKind.Cron -> Meta(stringResource(R.string.routine_when_cron_in_use))
       WhenKind.None -> Unit
     }
     Meta(stringResource(R.string.routine_events))
@@ -260,8 +262,31 @@ internal fun RoutineEditor(initial: RoutineDraft, refused: String?, onSave: susp
       EventSwitch(eventName(event), on) { draft = draft.copy(events = if (it) draft.events + (event to "") else draft.events - event) }
       if (on) TrayField(matchLabel(event), draft.events[event].orEmpty(), "routine-match-${event.key}") { draft = draft.copy(events = draft.events + (event to it)) }
     }
+    // Avanzado: the cron expression, folded away unless the routine already uses one.
+    var advanced by remember(initial) { mutableStateOf(initial.whenKind == WhenKind.Cron) }
+    AdvancedToggle(advanced) { advanced = !advanced }
+    Disclosure(advanced) {
+      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        TrayField(stringResource(R.string.routine_cron), draft.cron, "routine-cron") { draft = draft.withCron(it) }
+        Meta(stringResource(R.string.routine_cron_hint))
+      }
+    }
     problems.forEach { Meta(problemText(it), color = toneColor(Tone.Danger)) }
     refused?.let { Meta(stringResource(R.string.routine_refused, it), color = toneColor(Tone.Danger)) }
+  }
+}
+
+/** The row that opens and folds the editor's Avanzado in place, with a chevron that says which way it goes. */
+@Composable
+private fun AdvancedToggle(open: Boolean, onClick: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  Row(
+    Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(14.dp)).pressTone(RoundedCornerShape(14.dp), role = Role.Button, onClick = onClick).padding(horizontal = 4.dp).testTag("routine-advanced"),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Text(stringResource(R.string.routine_advanced), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    lucide(if (open) "chevron-up" else "chevron-down")?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
   }
 }
 

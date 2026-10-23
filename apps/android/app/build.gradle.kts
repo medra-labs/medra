@@ -4,6 +4,9 @@ plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
+  // The third-party libraries and their licences, read from their POMs at build time and checked against the list
+  // below: a licence that is not on it fails the build. The report goes into the APK for the credits in Acerca de.
+  alias(libs.plugins.licensee)
 }
 
 // The version comes from git, so every build of a newer commit installs over the last one and the phone can tell it is
@@ -79,6 +82,19 @@ kotlin {
     jvmToolchain(17)
 }
 
+// The licences a dependency may have (docs/DECISIONS.md, "Credits and privacy in Acerca de"). A new dependency with
+// another licence fails the build until it is looked at and added here.
+licensee {
+    allow("Apache-2.0")
+    allow("BSD-3-Clause")
+    // Google's Play services libraries name their terms by URL instead of an SPDX id.
+    allowUrl("https://developer.android.com/studio/terms.html")
+    allowUrl("https://developers.google.com/ml-kit/terms")
+    // The OpenUI Lang reader is Medra's own module, built with the app (packages/openui-kotlin).
+    ignoreDependencies("dev.openui")
+    bundleAndroidAsset.set(true)
+}
+
 // The scenarios, photos and maps are the shared ones: one copy lives in packages/contract and apps/web,
 // and the build copies them into the app's assets, so Android plays exactly what the web demo plays.
 abstract class SyncContractAssets : DefaultTask() {
@@ -96,7 +112,8 @@ abstract class SyncContractAssets : DefaultTask() {
         fs.sync {
             into(outputDir)
             from(scenarios) { include("*.json"); into("scenarios") }
-            from(photos) { include("*.jpg"); into("photos") }
+            // The photos keep their credits beside them, shown in Acerca de.
+            from(photos) { include("*.jpg", "CREDITS.md"); into("photos") }
             from(maps) { include("*.jpg"); into("maps") }
             from(library) { include("library.json"); into("openui") }
             from(samples) { include("*.openui"); into("openui/samples") }

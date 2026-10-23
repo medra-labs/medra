@@ -552,7 +552,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   val openConnections = remember(backStack) { { entry: String? -> backStack.add(Connections(add = entry)); Unit } }
   // Every Medra app's icon takes the look chosen in Personalizar, wherever it is drawn (ui/apps/AppFaces.kt).
   val appIconLook = (state as? HomeUiState.Ready)?.home?.layout?.look?.appIcons ?: dev.medra.app.ui.home.AppIconLook.Neutral
-  CompositionLocalProvider(dev.medra.app.ui.apps.LocalAppIconLook provides appIconLook, LocalAskBarOrigin provides askOrigin, LocalToasts provides toasts, LocalOpenApp provides openAppFrom, LocalHeldMenus provides menus, LocalOpenNote provides openNote, dev.medra.app.ui.agents.LocalOpenConnections provides openConnections) {
+  CompositionLocalProvider(dev.medra.app.ui.actions.LocalBottomBar provides barSettings, dev.medra.app.ui.apps.LocalAppIconLook provides appIconLook, LocalAskBarOrigin provides askOrigin, LocalToasts provides toasts, LocalOpenApp provides openAppFrom, LocalHeldMenus provides menus, LocalOpenNote provides openNote, dev.medra.app.ui.agents.LocalOpenConnections provides openConnections) {
   ProvideOrigins(origins) {
   // Back on the home with nothing open does nothing, as on any launcher: without this the system would send Medra, the home
   // screen, to the back and bring it straight back. Registered first, so every other back handler comes before it.
@@ -561,8 +561,11 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   // and everything below moves down by its height while it shows. A new version is a notice over the home instead.
   val connection = remember { Connection.shared() }
   val reach by connection.state.collectAsStateWithLifecycle()
-  // Before pairing there is nothing to talk to: the pairing screen opens, once, over the home.
-  LaunchedEffect(reach) { if (reach == Reach.NotPaired && backStack.none { it is Connect }) backStack.add(Connect()) }
+  // The first time Medra runs, before it is paired, the welcome opens over the home; pairing is a tap away from it.
+  val welcomeFirst = remember { dev.medra.app.ui.connection.welcomeOpensByItself(dev.medra.app.settings.WelcomeSettings(), dev.medra.app.ui.connection.WelcomeStore.seen(context), connection.paired()) }
+  LaunchedEffect(Unit) { if (welcomeFirst && backStack.none { it is Welcome }) backStack.add(Welcome) }
+  // Before pairing there is nothing to talk to: the pairing screen opens, once, over the home, unless the welcome came first.
+  LaunchedEffect(reach) { if (reach == Reach.NotPaired && !welcomeFirst && backStack.none { it is Connect }) backStack.add(Connect()) }
   var lineHeight by remember { mutableIntStateOf(0) }
   // The first open after an update shows, once, what it brought.
   LaunchedEffect(Unit) { Updater.shared()?.notesAfterUpdate()?.let { backStack.add(WhatsNewPage(it)) } }
@@ -681,6 +684,9 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                       SettingsPlace.Server -> backStack.add(Connect())
                       SettingsPlace.Advanced -> backStack.add(AdvancedSettings())
                       SettingsPlace.WhatsNew -> backStack.add(WhatsNewPage(dev.medra.app.data.Updater.shared()?.installedNotes()))
+                      SettingsPlace.Welcome -> backStack.add(Welcome)
+                      SettingsPlace.Privacy -> backStack.add(Privacy)
+                      SettingsPlace.Credits -> backStack.add(Credits)
                       SettingsPlace.Scenarios -> backStack.add(Scenarios)
                     }
                   },
@@ -703,6 +709,18 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
               entry<Profile> { ProfileScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), onKnown = { backStack.add(Memory()) }) }
               entry<AdvancedSettings> { key -> AdvancedScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), focus = key.focus) }
               entry<WhatsNewPage> { key -> WhatsNewScreen(key.installed, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
+              entry<Welcome> {
+                dev.medra.app.ui.connection.WelcomeScreen(
+                  onConnect = { backStack.add(Connect()) },
+                  // A request to try starts a conversation with it, in place of the welcome.
+                  onTry = { say -> backStack.removeAll { it is Welcome }; backStack.add(Chat(say = say)) },
+                  onDone = { backStack.removeAll { it is Welcome } },
+                  modifier = Modifier.safeDrawingPadding(),
+                  onShown = { dev.medra.app.ui.connection.WelcomeStore.markSeen(context) },
+                )
+              }
+              entry<Credits> { dev.medra.app.ui.settings.CreditsScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
+              entry<Privacy> { dev.medra.app.ui.settings.PrivacyScreen(onBack = { backStack.pop() }, onLearning = { backStack.add(WhatIKnow) }, modifier = Modifier.safeDrawingPadding()) }
               entry<Connect> { key -> PairScreen(onDone = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), url = key.url, code = key.code) }
               entry<Scenarios> { ScenarioListScreen(onOpen = { backStack.add(Player(it)) }, modifier = Modifier.safeDrawingPadding()) }
               // The window already resizes for the keyboard, so only the system bars are left out here.

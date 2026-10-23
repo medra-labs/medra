@@ -102,3 +102,12 @@ data class GeneratedPage(
 
 /** What a new version brings: before the update, from the line at the top; after it, once, with the notes it kept ([installed]). */
 @Serializable data class WhatsNewPage(val installed: dev.medra.app.data.WhatsNew? = null) : NavKey
+
+/** The welcome: what Medra is, the person's server, and three things to try. It opens by itself the first time, and from Acerca de. */
+@Serializable data object Welcome : NavKey
+
+/** Acerca de → Créditos: the libraries, icons, fonts and photos, with their licences. */
+@Serializable data object Credits : NavKey
+
+/** Acerca de → Privacidad: what stays on the phone, what goes to the server and to the model's provider. */
+@Serializable data object Privacy : NavKey

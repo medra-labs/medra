@@ -68,6 +68,23 @@ class RoutinesLogicTest {
   }
 
   @Test
+  fun `cron is written in Advanced, not chosen, and writing or clearing it sets the schedule`() {
+    assertEquals(listOf(WhenKind.None, WhenKind.Day, WhenKind.Weekdays, WhenKind.Hours), WHEN_CHOICES)
+    val table = listOf(
+      Triple(RoutineDraft(whenKind = WhenKind.Weekdays), "0 8 * * *", WhenKind.Cron),
+      Triple(RoutineDraft(whenKind = WhenKind.Cron, cron = "0 8 * * *"), "", WhenKind.Day),
+      Triple(RoutineDraft(whenKind = WhenKind.Cron, cron = "0 8 * * *"), "  ", WhenKind.Day),
+      Triple(RoutineDraft(whenKind = WhenKind.Hours), "", WhenKind.Hours),
+      Triple(RoutineDraft(whenKind = WhenKind.None), "", WhenKind.None),
+    )
+    for ((draft, text, kind) in table) {
+      val after = draft.withCron(text)
+      assertEquals("$draft + '$text'", kind, after.whenKind)
+      assertEquals(text, after.cron)
+    }
+  }
+
+  @Test
   fun `the body holds only the schedule chosen, and null when events alone wake it`() {
     val hours = Json.parseToJsonElement(RoutineDraft(name = " Agua ", prompt = "p", whenKind = WhenKind.Hours, every = 2).body()).jsonObject
     assertEquals("Agua", hours["name"]!!.jsonPrimitive.content)
