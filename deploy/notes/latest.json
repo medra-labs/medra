@@ -1,11 +1,11 @@
 {
-  "title": "Apps más rápidas y conexiones más claras",
+  "title": "Deshacer, incógnito y el resto de la auditoría",
   "items": [
-    {"icon": "hammer", "text": "Mientras se hace una app ves qué paso va y cuántos lleva, y tarda menos: comprueba y dibuja a la vez."},
-    {"icon": "plug", "text": "Conexiones vacía te enseña los servicios que ya tiene el servidor, y cada error dice qué falta."},
-    {"icon": "cloud-rain", "text": "Tiempo ya no se contradice con la lluvia, y Agua escribe «250 ml» o «1,33 L» según toque."},
-    {"icon": "list-checks", "text": "El plan no corta frases por la mitad, y las preguntas no se saltan sin contestar."},
-    {"icon": "moon", "text": "Las apps siguen el modo oscuro de Medra."}
+    {"icon": "undo-2", "text": "Al borrar una conversación, app, agente o rutina tienes unos segundos para deshacer."},
+    {"icon": "eye-off", "text": "Conversación de incógnito, desde el menú ⋯: no guarda memoria ni sale en la lista."},
+    {"icon": "message-square", "text": "Una conversación vacía te propone qué pedir, y abre con el teclado listo."},
+    {"icon": "settings", "text": "Las tarjetas de agente reúnen sus botones en un engranaje y muestran su estado con un icono."},
+    {"icon": "sparkles", "text": "Vidrio sobre el fondo, sin tintes lilas, horas con selector y «Novedades» en Acerca de para volver a ver esto."}
   ],
-  "images": ["build2.jpg", "tiempo.jpg", "conn.jpg"]
+  "images": ["examples.jpg", "agents.jpg", "glass.jpg"]
 }
