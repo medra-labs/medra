@@ -15,4 +15,11 @@ class AppsRepositoryTest {
   fun anAppListedTwiceShowsOnce() {
     assertEquals(1, appEntries(listOf(1, 2)) { AppEntry("Maps", "same") }.size)
   }
+
+  @Test
+  fun namesSortAsTheLanguageSortsWordsWithAccentsAndCapitalsInPlace() {
+    val names = listOf("Contactos", "Cámara", "ajustes", "Zoom", "Éxito", "calendario")
+    val sorted = names.map { AppEntry(it, it) }.sortedWith(labelOrder(java.util.Locale.forLanguageTag("es-ES"))).map { it.label }
+    assertEquals(listOf("ajustes", "calendario", "Cámara", "Contactos", "Éxito", "Zoom"), sorted)
+  }
 }

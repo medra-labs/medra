@@ -110,7 +110,10 @@ fun AppDrawer(
       Box(Modifier.fillMaxWidth().height(28.dp), contentAlignment = Alignment.Center) {
         Box(Modifier.size(width = 36.dp, height = 4.dp).background(colors.onSurfaceVariant.copy(alpha = 0.45f), RoundedCornerShape(2.dp)))
       }
-      SearchMorph(query, { query = it }, Modifier.padding(bottom = 8.dp))
+      SearchMorph(query, { query = it }, Modifier.padding(bottom = 8.dp), onSubmit = {
+        // Enter opens the first app found, as on any launcher.
+        submitted(shown, query)?.let { actions.onOpen(it); true } ?: false
+      })
     }
     if (shown.isEmpty()) {
       Text(stringResource(R.string.no_apps_match), Modifier.padding(top = 24.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)

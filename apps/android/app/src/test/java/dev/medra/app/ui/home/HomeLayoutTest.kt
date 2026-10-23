@@ -87,6 +87,14 @@ class HomeLayoutTest {
   }
 
   @Test
+  fun `enter in the drawer search opens the first app found, and nothing before a word is written`() {
+    val list = listOf(AppEntry("Tiempo", "a"), AppEntry("Tienda", "b"))
+    assertEquals("a", submitted(filterApps(list, "tie"), "tie")?.packageName)
+    assertNull(submitted(filterApps(list, "zzz"), "zzz"))
+    assertNull(submitted(list, " "))
+  }
+
+  @Test
   fun `an icon turns the page only after waiting at an edge`() {
     assertEquals(Edge.Left, edgeOf(10f, 1000f, 40f))
     assertEquals(Edge.Right, edgeOf(990f, 1000f, 40f))

@@ -59,7 +59,13 @@ import kotlin.math.roundToInt
  * Escape clears the query, and then lets go of the field. The widening is a real change of width, the text is never scaled.
  */
 @Composable
-fun SearchMorph(query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier, label: String = stringResource(R.string.search)) {
+fun SearchMorph(
+  query: String,
+  onQuery: (String) -> Unit,
+  modifier: Modifier = Modifier,
+  label: String = stringResource(R.string.search),
+  onSubmit: (() -> Boolean)? = null,
+) {
   val settings = LocalFieldSettings.current
   val motion = LocalMotion.current
   val colors = MaterialTheme.colorScheme
@@ -117,7 +123,8 @@ fun SearchMorph(query: String, onQuery: (String) -> Unit, modifier: Modifier = M
           textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
           cursorBrush = SolidColor(colors.onSurface),
           keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-          keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+          // The keyboard's search key does what the caller says (the drawer opens its first app); with nothing done, it puts the keyboard away.
+          keyboardActions = KeyboardActions(onSearch = { if (onSubmit?.invoke() != true) focusManager.clearFocus() }),
         )
       }
     }
