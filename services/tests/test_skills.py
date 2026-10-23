@@ -30,7 +30,7 @@ def test_the_app_maker_ships_with_its_references():
     body = maker.body()
     assert not body.startswith("---")
     # The rules the guide must carry, so an agent that reads it knows them.
-    for must in ("100dvh", "network:<host>", "360 dp", "light and dark", "Spanish", "What the person asks for wins", "data-find", "Life", "not a skeleton"):
+    for must in ("100dvh", "network:<host>", "360 dp", "light and dark", "Spanish", "What they ask for one app wins", "data-find", "Every state is designed", "a form when the data calls for one"):
         assert must in body, must
     sectors = maker.read("references/sectors.md")
     for sector in ("Hydration", "Meditation", "Habit", "Mood", "Workout", "Reading and collections", "Guides and references", "Learning and quizzes", "Weather", "Tracker", "Checklist", "Countdown"):
