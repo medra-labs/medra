@@ -48,6 +48,8 @@ class QuestionWatchTest {
   private val app: Application = ApplicationProvider.getApplicationContext()
   private val scheduled = ArrayList<Pair<Long, Boolean>>()
   private val approved = ArrayList<String>()
+  /** Requests for any conversation but c1, such as `/conversations//events` from an empty id. */
+  private val strays = java.util.concurrent.atomic.AtomicInteger()
 
   private fun event(type: String, text: String = ""): Unit = synchronized(log) {
     log += buildJsonObject { put("seq", log.size + 1); put("type", type); put("text", text); put("run", "r1") }.toString()
@@ -77,6 +79,11 @@ class QuestionWatchTest {
           }
         }
       }
+    }
+    http.createContext("/conversations/") { exchange ->
+      strays.incrementAndGet()
+      exchange.sendResponseHeaders(404, -1)
+      exchange.close()
     }
     http.createContext("/approve") { exchange ->
       synchronized(approved) { approved += exchange.requestBody.readBytes().decodeToString() }
@@ -134,6 +141,21 @@ class QuestionWatchTest {
     event("done", "Hecha.")
     until("the run forgotten") { watcher.kept().isEmpty() }
     assertTrue(notifications.isEmpty())
+  }
+
+  @Test
+  fun anEmptyConversationIdIsNeverFollowedOrAsked() {
+    // The home's away list gives "" for a routine's run that has no conversation; the phone polled
+    // GET /conversations//events with it every few seconds. It is not kept, and one kept by an older version is let go.
+    watcher.watch("", "Medra", 0)
+    app.getSharedPreferences(QuestionWatch.PREFS, android.content.Context.MODE_PRIVATE).edit().putString("", "{\"conversation\":\"\",\"agent\":\"Medra\",\"after\":0}").commit()
+    watcher.resume()
+    Thread.sleep(400)
+    assertTrue(watcher.kept().isEmpty())
+    assertEquals(0, strays.get())
+    assertNull(AssistantClient.conversationPath(""))
+    assertNull(AssistantClient.conversationPath("  ", "/events"))
+    assertEquals("/conversations/c1/events?after=3", AssistantClient.conversationPath("c1", "/events?after=3"))
   }
 
   @Test

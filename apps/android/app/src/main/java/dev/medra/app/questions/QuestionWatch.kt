@@ -117,6 +117,8 @@ class QuestionWatcher(
   }
 
   override fun watch(conversation: String, agent: String, after: Long) {
+    // An empty id names no run to follow (a routine's entry that has no conversation): it is never kept.
+    if (conversation.isBlank()) return
     val now = Watched(conversation, agent, after)
     if (kept().any { it == now }) return follow(now)
     prefs().edit().putString(conversation, json.encodeToString(Watched.serializer(), now)).apply()
@@ -144,7 +146,7 @@ class QuestionWatcher(
 
   /** The runs watched now. */
   fun kept(): List<Watched> =
-    prefs().all.values.mapNotNull { v -> (v as? String)?.let { runCatching { json.decodeFromString(Watched.serializer(), it) }.getOrNull() } }
+    prefs().all.values.mapNotNull { v -> (v as? String)?.let { runCatching { json.decodeFromString(Watched.serializer(), it) }.getOrNull() } }.filter { it.conversation.isNotBlank() }
 
   private fun prefs() = app.getSharedPreferences(QuestionWatch.PREFS, Context.MODE_PRIVATE)
 
