@@ -30,8 +30,7 @@ its colour, whether it uses photos or a form: the AI decides that for each app, 
 
 ## Principles of use
 
-12. **One thing leads on each screen**, most of the time; a screen that is a list or a balanced overview may lead with
-    none. *(Jose: not always.)*
+12. ~~One thing leads each screen~~ Dropped (Jose): hierarchy depends on the screen; a settings screen has nothing leading.
 13. **What isn't needed now is out, or one step further.** Always.
 14. **What can be tapped looks tappable, and what can't, doesn't.** Always.
 15. **Touch targets of 48 dp, with room between them.** Always.
