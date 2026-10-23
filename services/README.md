@@ -312,6 +312,12 @@ summary, made at once if the scheduler has not made it yet. Turned off, the day 
   tools in `morning.tools` and, with `morning.connectors`, the connectors given to that agent, only those that do not
   write and run without asking. The guidance names the connected services it may read; with none, it says nothing of
   them. The answer is a screen and one plain line.
+- **Sleep and an alarm.** Only when the person turned on learning their sleep (which needs the screen signal; see
+  "Learning from the person"), the facts also carry last night's sleep from the screen ("7 h 40, from 23:30 to 07:10",
+  with `morning.sleep_line`) and, with `morning.alarm`, a proposed alarm for tomorrow: `morning.alarm_lead_minutes`
+  before tomorrow's first event with a time (from the calendar signal, when allowed), or else the usual waking time, never
+  before `morning.alarm_earliest`, with the bedtime the usual hours of sleep would mean. It is only proposed; nothing sets
+  an alarm.
 - **The notification.** With `notify` on, one notification (`Tu mañana` and the line, opening the home), decided as any
   agent's: the agent's grant for `notify`, the person's mute, the quiet hours and the daily cap. Its source is `morning`,
   so "Silenciar esto" turns the summary off.
@@ -331,7 +337,7 @@ It is also a source in `GET /notifications/sources` (`id: "morning"`), whose swi
 | Setting | Default |
 | --- | --- |
 | `morning.enabled` | `true` |
-| `morning.on` | `true` |
+| `morning.on` | `false` (offered in `GET /offers`) |
 | `morning.at` | `07:30` |
 | `morning.notify` | `true` |
 | `morning.agent` | `general` |
@@ -344,6 +350,113 @@ It is also a source in `GET /notifications/sources` (`id: "morning"`), whose swi
 | `morning.line_chars` | `140` |
 | `morning.dir` | `data/morning` |
 | `morning.debug_trigger` | `false` |
+| `morning.sleep_line` | `true` |
+| `morning.alarm` | `true` |
+| `morning.alarm_lead_minutes` | `75` |
+| `morning.alarm_earliest` | `05:30` |
+
+## Learning from the person
+
+Medra learns from signals the person allows, one kind at a time (`src/medra/learning/`). Nothing is on by itself: every
+signal kind and every learner starts off and is offered (`GET /offers`).
+
+- **Signals in.** `POST /signals` takes a batch by kind. One rule, `kinds.admit`, decides for every kind: the server takes
+  signals (`learning.enabled`), the kind is known, and the person turned it on. A kind that is off is refused whole and
+  nothing of it is written. Each item is checked against its kind's shape; one that does not fit is counted as refused
+  and the rest are kept. Items are kept per kind and day in `learning.dir/signals/<kind>/<day>.jsonl`, the day being the
+  local date in the offset the phone sent. An item sent again (same key) replaces the one kept, so the phone can resend
+  after a failure. Days older than the kind's `retention_days` are deleted on every batch and every night.
+- **What is never kept by default.** A notification's `title` and `text` are dropped before anything is written unless
+  `learning.notifications.text` is on; a visit's `lat`, `lon` and `accuracy_m` unless `learning.location.raw` is on. The
+  answer lists what was dropped, so the phone can stop sending it.
+- **Learners.** Small rules, no model: the sleep window from blocks with the screen off (a night that crosses midnight
+  is one night, a glance shorter than `interrupt_minutes` does not split it, a block longer than `max_hours` is a hole in
+  the data and not sleep), routines from visits on the same weekday at a similar time in `min_weeks` different weeks (the
+  place where the person sleeps is left out), app habits (average minutes over the days the phone sent any use, and the
+  hours used most) and the shape of the day (when the day with the phone starts on weekdays and at weekends, and its
+  busiest hours). A learner runs only when the person turned it on and allowed every signal it reads
+  (`Learner.runs`).
+- **Facts.** Each fact has a stable id (`sleep.window`, `routine.<place>`, `app.<package>`, `day.shape`), its value, its
+  words in the person's language (`learning.words`), where it came from (`sources`, `evidence`), its confidence, and
+  when it was first and last seen. They live in `learning.dir/facts.json`. A correction (words or values) wins over what is
+  learned from then on. A forgotten fact is deleted and its id kept as forgotten, so it is not learned again until the
+  person allows it; forgetting a kind does the same for all of it. A learned fact not seen for `forget_after_days` is
+  dropped; a corrected one stays.
+- **The note agents read.** The facts are also written into one note (`learning.note_names`, "Lo que sé de ti" in
+  Spanish, in the `about` group) through the memory book, so every agent reads them with its notes tools. If the person
+  deletes a line of that note in Memory, its fact is forgotten; if they rewrite it, the fact is corrected. Both are taken
+  in before the note is written again.
+- **Consolidation.** Every day at `learning.consolidate_at` (03:30), while at least one learner runs, and on
+  `POST /learning/consolidate`. It deletes old signals, runs the learners, updates the facts and rewrites the note. Each
+  run is a line in the wake log with `routine: "learning"`; it is not shown in "Mientras no estabas".
+- **The adviser.** A template (`agents/adviser.json`) the person can hire like any other, offered and never hired by
+  itself. It reads with `learning_read` (the facts and a summary of the allowed signals of the last days) and its notes,
+  and keeps what it proposes in the note "Consejos", which the chat reads too. Hiring it gives it two routines from its
+  manifest (`routines`): "Repaso del día" every day at 22:00 and "Repaso de la semana" on Sundays at 19:00. Both can be
+  changed or deleted like any routine. Its grants: `learning_read`, `notes_add` and `notify` allowed; the rest follows
+  its autonomy.
+
+| Endpoint | What it does |
+| --- | --- |
+| `POST /signals` | `{"signals": {"<kind>": [item, ...], ...}}`, at most `learning.max_batch_items` items (413 above it). Answers `{"kinds": {"<kind>": {"stored", "refused", "reason", "errors"?, "dropped"?}}}`. `reason` is `null`, `off`, `server_off`, `unknown`, `invalid` or `not_a_list`. |
+| `GET /signals` | `{"enabled", "kinds": [{"kind", "on", "retention_days", "permission", "keeps", "days", "last_day"}]}`. `permission` is what the phone must be granted to collect it. |
+| `POST /signals/kinds/{kind}` | `{"on": true/false}`. Answers the kind's row as read back. |
+| `DELETE /signals/{kind}` | Deletes every day kept of that kind: `{"kind", "deleted_days", "days"}`. |
+| `GET /learning?lang=es` | "Lo que sé de ti": `{"facts": [{"id", "kind", "text", "from", "value", "learned_value", "confidence", "sources", "evidence", "first_seen", "last_seen", "corrected"}], "forgotten", "forgotten_kinds", "learners": [{"name", "on", "signals", "runs"}], "note"}`. |
+| `POST /learning/learners/{name}` | `{"on": true/false}` for `sleep`, `routines`, `apps` or `day`. |
+| `POST /learning/facts/{id}` | `{"text": "..."}` and/or `{"value": {field: value}}` (only fields the fact has, of the same type). Empty text and no value go back to what was learned. Answers the fact as read back. |
+| `POST /learning/facts/{id}/forget` | Deletes it (and its line in the note); it is not learned again. `{"forgotten", "still_there": false}`. |
+| `POST /learning/facts/{id}/allow` | A forgotten fact may be learned again. |
+| `POST /learning/kinds/{kind}/forget` | Forgets every fact of `sleep`, `routine`, `app` or `day`, and keeps the kind from being learned again. |
+| `POST /learning/kinds/{kind}/allow` | The kind may be learned again. |
+| `POST /learning/consolidate` | Runs the consolidation now and answers `{"added", "updated", "kept_out", "dropped", "swept_days", "note", "learners"}`. |
+
+What the phone sends, per kind. Every time is ISO 8601 with its offset (`2026-10-22T23:30:00+02:00`); a time without one
+is refused. Unknown fields are refused.
+
+| Kind | Item | Phone permission |
+| --- | --- | --- |
+| `screen` | `{"at", "state": "on" \| "off"}` (UsageStats `SCREEN_INTERACTIVE` / `SCREEN_NON_INTERACTIVE`) | `usage_access` |
+| `app_use` | `{"app": "<package>", "label"?, "start", "end", "seconds": <foreground seconds in the interval>, "opens"?}` | `usage_access` |
+| `notifications` | `{"at", "app": "<package>", "label"?, "category"?: Notification.category}`; `title` and `text` only with `learning.notifications.text` | `notification_access` |
+| `calendar` | `{"id", "start", "end", "all_day"?, "title"?, "calendar"?}`; the same `id` sent again replaces the event | `read_calendar` |
+| `location` | `{"place": "<cluster id>", "label"?, "start", "end"}`, one per visit; `lat`, `lon`, `accuracy_m` only with `learning.location.raw` | `background_location` |
+
+## Offers
+
+One list of what Medra offers the person to add, for the phone to show in one place (`src/medra/learning/offers.py`):
+the morning summary, the adviser, each learner, and the notification and calendar signals. `offers` decides what is
+offered for every kind of offer, and `accept` does it. Each offer says what it does and what it needs: the phone
+permissions to ask for before accepting (the server cannot see them) and the signals it turns on. What is taken or
+dismissed is not offered.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /offers?lang=es` | `{"offers": [{"id", "kind": "morning" \| "agent" \| "learner" \| "signal", "title", "what", "needs": [{"permission", "label"}], "signals", "permissions", "learner"?, "agent"?}]}`. |
+| `POST /offers/{id}/accept` | Does it (turns the summary on, hires the adviser with its routines, or turns on the signals and the learner) and answers `{"id", "taken": true, "offers"}` once it reads back as taken. |
+| `POST /offers/{id}/dismiss` | Not offered again (`offers.dir/dismissed.json`); accepting later clears it. |
+
+| Setting | Default |
+| --- | --- |
+| `learning.enabled` | `true` |
+| `learning.dir` | `data/learning` |
+| `learning.<kind>.on` | `false` for every kind |
+| `learning.<kind>.retention_days` | `60`; `30` for `notifications` and `calendar` |
+| `learning.notifications.text` | `false` |
+| `learning.location.raw` | `false` |
+| `learning.sleep` | `on` false, `min_hours` 3, `max_hours` 14, `interrupt_minutes` 15, `night_from` 18:00, `min_nights` 3, `window_days` 14 |
+| `learning.routines` | `on` false, `min_weeks` 3, `spread_minutes` 45, `home_hour` 04:00, `window_days` 42 |
+| `learning.apps` | `on` false, `min_minutes` 10, `min_days` 4, `top` 5, `window_days` 14 |
+| `learning.day` | `on` false, `min_days` 5, `window_days` 21 |
+| `learning.max_batch_items` | `5000` |
+| `learning.consolidate_at` | `03:30` |
+| `learning.forget_after_days` | `60` |
+| `learning.note_names` | `What I know about you` / `Lo que sé de ti` |
+| `learning.note_group` | `about` |
+| `learning.summary_days` | `7` |
+| `learning.adviser` | `adviser` |
+| `offers.enabled` | `true` |
+| `offers.dir` | `data/offers` |
 
 ## Notifications
 

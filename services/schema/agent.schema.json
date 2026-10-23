@@ -183,6 +183,15 @@
       "default": null,
       "description": "The agent's level in each of the person's apps (apps/reach.py). Kept apart by the agent book (apps/access.py), which sets it on every agent it hands out; None for an agent that is not the person's (a sub-agent), whose own grants decide."
     },
+    "routines": {
+      "description": "Routines it comes with when it is hired, each as POST /agents/{id}/routines takes it (name, prompt, schedule). The person can change or delete them like any other.",
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Routines",
+      "type": "array"
+    },
     "status": {
       "$ref": "#/$defs/Status",
       "default": "idle"

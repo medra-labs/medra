@@ -1,0 +1,169 @@
+"""Learning over HTTP (services/README.md, "Learning from the person"): signals in, each kind's switch, the learners'
+switches, "Lo que sé de ti" (list, correct, forget, forget a kind, allow again), the consolidation now, the offers, and
+the learning_read tool the adviser reads with. Every answer is read back from disk after the change."""
+
+from collections.abc import Callable
+from typing import Any
+
+from fastapi import Body, Depends, FastAPI, HTTPException
+
+from medra.harness.manifest import Effect
+from medra.learning.consolidate import Learner
+from medra.learning.facts import FactError
+from medra.learning.offers import OfferError, World, accept, dismiss, offers
+from medra.learning.store import SignalError
+from medra.tools.registry import ToolEntry, define
+
+
+def learning_tools(learner: Learner) -> list[ToolEntry]:
+    async def read(args: dict[str, Any]) -> str:
+        days = args.get("days")
+        return learner.summary(int(days) if isinstance(days, int) and days > 0 else None)
+
+    return [
+        define(
+            "learning_read",
+            {"en": "Looking at what Medra learned", "es": "Mirando lo que Medra sabe de ti"},
+            "What Medra learned about the person (\"Lo que sé de ti\": each fact with where it came from and how sure) and a "
+            "summary of the signals they allow for the last days: nights of sleep, phone and app use, notifications by app, "
+            "visits to places and the calendar's next events. Only what the person allowed.",
+            {"days": {"type": "integer", "minimum": 1, "maximum": 60, "description": "How many days back. Unset, a week."}},
+            Effect.READ,
+            read,
+        )
+    ]
+
+
+def flag(body: dict[str, Any]) -> bool:
+    on = body.get("on")
+    if not isinstance(on, bool):
+        raise HTTPException(400, "on is true or false")
+    return on
+
+
+def add_learning_routes(app: FastAPI, learner: Learner, world: World, authorize: Callable[..., Any]) -> None:
+    store, facts = learner.store, learner.facts
+
+    def failed(error: SignalError | FactError | OfferError) -> HTTPException:
+        return HTTPException(error.status, str(error))
+
+    def note_again(lang: str | None) -> None:
+        store.heard(lang)
+        facts.sync_note(learner.memory, store.language())
+
+    @app.post("/signals", dependencies=[Depends(authorize)])
+    async def take_signals(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+        """A batch of signals by kind. A kind that is off is refused whole and nothing of it is stored."""
+        try:
+            return {"kinds": store.take(body.get("signals"))}
+        except SignalError as error:
+            raise failed(error) from None
+
+    @app.get("/signals", dependencies=[Depends(authorize)])
+    async def signal_state() -> dict[str, Any]:
+        return {"enabled": learner.settings.learning.enabled, "kinds": store.state()}
+
+    @app.post("/signals/kinds/{kind}", dependencies=[Depends(authorize)])
+    async def switch_signal(kind: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+        try:
+            store.set_kind(kind, flag(body))
+        except SignalError as error:
+            raise failed(error) from None
+        return next(r for r in store.state() if r["kind"] == kind)
+
+    @app.delete("/signals/{kind}", dependencies=[Depends(authorize)])
+    async def delete_signals(kind: str) -> dict[str, Any]:
+        try:
+            gone = store.delete(kind)
+        except SignalError as error:
+            raise failed(error) from None
+        return {"kind": kind, "deleted_days": gone, "days": len(store.days(kind))}
+
+    @app.get("/learning", dependencies=[Depends(authorize)])
+    async def what_i_know(lang: str | None = None) -> dict[str, Any]:
+        """'Lo que sé de ti': every fact with its words, where it came from, how sure and when it was seen; what was
+        forgotten; and each learner with whether it runs."""
+        store.heard(lang)
+        listing = facts.listing(lang or store.language())
+        return {**listing, "learners": learner.learners(), "note": facts.note_name(store.language())}
+
+    @app.post("/learning/learners/{name}", dependencies=[Depends(authorize)])
+    async def switch_learner(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+        try:
+            store.set_learner(name, flag(body))
+        except SignalError as error:
+            raise failed(error) from None
+        return next(r for r in learner.learners() if r["name"] == name)
+
+    @app.post("/learning/facts/{fact_id}", dependencies=[Depends(authorize)])
+    async def correct_fact(fact_id: str, body: dict[str, Any] = Body(...), lang: str | None = None) -> dict[str, Any]:
+        """The person's words (`text`) or values (`value`) for a fact; theirs win over what is learned."""
+        try:
+            facts.correct(fact_id, body.get("text"), body.get("value"))
+        except FactError as error:
+            raise failed(error) from None
+        note_again(lang)
+        return next(r for r in facts.listing(lang or store.language())["facts"] if r["id"] == fact_id)
+
+    @app.post("/learning/facts/{fact_id}/forget", dependencies=[Depends(authorize)])
+    async def forget_fact(fact_id: str, lang: str | None = None) -> dict[str, Any]:
+        """Deletes the fact, from the note too, and it is not learned again until the person allows it."""
+        try:
+            facts.forget(fact_id)
+        except FactError as error:
+            raise failed(error) from None
+        note_again(lang)
+        listing = facts.listing(lang or store.language())
+        return {"forgotten": fact_id, "still_there": any(f["id"] == fact_id for f in listing["facts"])}
+
+    @app.post("/learning/facts/{fact_id}/allow", dependencies=[Depends(authorize)])
+    async def allow_fact(fact_id: str) -> dict[str, Any]:
+        try:
+            facts.allow(fact_id)
+        except FactError as error:
+            raise failed(error) from None
+        return {"allowed": fact_id, "forgotten": fact_id in facts.listing()["forgotten"]}
+
+    @app.post("/learning/kinds/{kind}/forget", dependencies=[Depends(authorize)])
+    async def forget_kind(kind: str, lang: str | None = None) -> dict[str, Any]:
+        """Forgets every fact of a kind (sleep, routine, app, day) and keeps the kind from being learned again."""
+        try:
+            gone = facts.forget_kind(kind)
+        except FactError as error:
+            raise failed(error) from None
+        note_again(lang)
+        return {"kind": kind, "forgotten": gone, "forgotten_kinds": facts.listing()["forgotten_kinds"]}
+
+    @app.post("/learning/kinds/{kind}/allow", dependencies=[Depends(authorize)])
+    async def allow_kind(kind: str) -> dict[str, Any]:
+        try:
+            facts.allow_kind(kind)
+        except FactError as error:
+            raise failed(error) from None
+        return {"kind": kind, "forgotten_kinds": facts.listing()["forgotten_kinds"]}
+
+    @app.post("/learning/consolidate", dependencies=[Depends(authorize)])
+    async def consolidate_now() -> dict[str, Any]:
+        return await learner.make("manual")
+
+    @app.get("/offers", dependencies=[Depends(authorize)])
+    async def list_offers(lang: str | None = None) -> dict[str, Any]:
+        """What Medra offers to add, each with what it does and what it needs. Nothing on it is on by itself."""
+        store.heard(lang)
+        return {"offers": offers(world, lang)}
+
+    @app.post("/offers/{offer_id}/accept", dependencies=[Depends(authorize)])
+    async def accept_offer(offer_id: str, lang: str | None = None) -> dict[str, Any]:
+        try:
+            done = accept(world, offer_id)
+        except OfferError as error:
+            raise failed(error) from None
+        return {**done, "offers": offers(world, lang)}
+
+    @app.post("/offers/{offer_id}/dismiss", dependencies=[Depends(authorize)])
+    async def dismiss_offer(offer_id: str, lang: str | None = None) -> dict[str, Any]:
+        try:
+            dismiss(world, offer_id)
+        except OfferError as error:
+            raise failed(error) from None
+        return {"dismissed": offer_id, "offers": offers(world, lang)}

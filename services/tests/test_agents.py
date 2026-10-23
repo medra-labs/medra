@@ -81,7 +81,7 @@ def test_the_endpoints_hire_pause_and_talk_to_the_agent(tmp_path):
     assert client.post("/agents/general/release").status_code == 409
     assert client.post("/agents/planner/explode").status_code == 404
     ids = [a["id"] for a in client.get("/agents").json()]
-    assert ids == ["general", "planner", "study"]
+    assert ids == ["adviser", "general", "planner", "study"]
 
 
 def test_an_agents_role_is_said_in_the_persons_language_even_for_a_hire_made_before(tmp_path):

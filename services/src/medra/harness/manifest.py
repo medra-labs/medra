@@ -9,7 +9,7 @@ they never loosen a permission here. Everything that a person could want to chan
 from collections.abc import Collection
 from datetime import date
 from enum import StrEnum
-from typing import Protocol
+from typing import Any, Protocol
 
 from a2a.types import AgentCapabilities, AgentCard, AgentInterface
 from mcp.types import Tool
@@ -131,6 +131,7 @@ class AgentManifest(Strict):
     autonomy: Autonomy = Field(default_factory=Autonomy)
     grants: list[Grant] = Field(default_factory=list)
     access: AppAccess | None = Field(default=None, description="The agent's level in each of the person's apps (apps/reach.py). Kept apart by the agent book (apps/access.py), which sets it on every agent it hands out; None for an agent that is not the person's (a sub-agent), whose own grants decide.")
+    routines: list[dict[str, Any]] = Field(default_factory=list, description="Routines it comes with when it is hired, each as POST /agents/{id}/routines takes it (name, prompt, schedule). The person can change or delete them like any other.")
     status: Status = Status.IDLE
     # Set when the person hires the agent: it works until `ends`, and pausing keeps everything it made.
     state: AgentState = AgentState.ACTIVE
