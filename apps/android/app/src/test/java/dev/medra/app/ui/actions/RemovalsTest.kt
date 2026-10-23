@@ -39,6 +39,8 @@ class RemovalsTest {
     RemovalKind.NoteWritten to RemovalWay.Revert,
     RemovalKind.MemoryLine to RemovalWay.Ask,
     RemovalKind.Connection to RemovalWay.Ask,
+    RemovalKind.Attachment to RemovalWay.Undo,
+    RemovalKind.AppRestored to RemovalWay.Revert,
   )
 
   private fun context(language: String): Context {

@@ -153,6 +153,38 @@ interface AppPageSource {
   suspend fun grant(id: String, tool: String, permission: String?): MedraAppDetail?
   suspend fun setPaused(id: String, paused: Boolean): Boolean
   suspend fun delete(id: String): Boolean
+
+  /** The app's versions, newest first, or null when they could not be read. */
+  suspend fun versions(id: String): List<AppVersion>? = null
+
+  /** Takes the app back to version [n]'s look; its data stays. */
+  suspend fun restore(id: String, n: Int): RestoreOutcome = RestoreOutcome.Unreachable
+
+  /** Makes a copy of the app, with its records when [data] says so (the server's own setting when null). */
+  suspend fun copy(id: String, data: Boolean?, language: String?): MedraAppDetail? = null
+
+  /** Whether a copy takes the records when nobody says, as the server is set (`app_copy_data`), or null when not known. */
+  suspend fun copiesData(): Boolean? = null
+
+  /** The name of each of the person's agents, by id, for saying who made a version. */
+  suspend fun agentNames(): Map<String, String> = emptyMap()
+
+  /** The name of the person's app [id], or null when it is not one of theirs or could not be read. */
+  suspend fun appName(id: String): String? = null
+}
+
+/**
+ * One version of an app's look (services/README.md, `GET /apps/{id}/versions`): when, who made it ([by]: maker, person or
+ * agent, with the agent's id in [agent]; null for how it was before versions were kept), what changed, and whether it
+ * is the one the app shows.
+ */
+data class AppVersion(val n: Int, val at: String?, val by: String?, val agent: String? = null, val summary: String = "", val current: Boolean = false)
+
+/** What came of going back to a version: the app as it shows now, refused with the server's words, or not reached. */
+sealed interface RestoreOutcome {
+  data class Restored(val detail: MedraAppDetail) : RestoreOutcome
+  data class Refused(val message: String?) : RestoreOutcome
+  data object Unreachable : RestoreOutcome
 }
 
 /** What came of asking a live app for a new screen now. */
@@ -254,6 +286,27 @@ class MedraAppsClient(
   /** Deletes the app and its data (the server keeps a copy aside). Notes stay. */
   override suspend fun delete(id: String): Boolean = call("DELETE", "/apps/$id")?.first.let { it != null && it in 200..299 }
 
+  override suspend fun versions(id: String): List<AppVersion>? =
+    call("GET", "/apps/$id/versions")?.takeIf { it.first == 200 }?.let { runCatching { versionsOf(it.second) }.getOrNull() }
+
+  override suspend fun restore(id: String, n: Int): RestoreOutcome {
+    val reply = request("POST", "/apps/$id/versions/$n/restore", "{}", options.liveReadTimeoutMillis) ?: return RestoreOutcome.Unreachable
+    if (reply.code in 200..299) return runCatching { RestoreOutcome.Restored(detail(reply.body)) }.getOrElse { RestoreOutcome.Refused(null) }
+    return RestoreOutcome.Refused(errorText(reply.body))
+  }
+
+  override suspend fun copy(id: String, data: Boolean?, language: String?): MedraAppDetail? {
+    val body = JsonObject(buildMap { data?.let { put("data", JsonPrimitive(it)) }; language?.let { put("language", JsonPrimitive(it)) } }).toString()
+    return call("POST", "/apps/$id/copy", body, options.liveReadTimeoutMillis)?.takeIf { it.first in 200..299 }?.let { runCatching { detail(it.second) }.getOrNull() }
+  }
+
+  override suspend fun copiesData(): Boolean? =
+    ServerSettingsClient(connection).list()?.settings?.firstOrNull { it.name == "app_copy_data" }?.value?.let { (it as? JsonPrimitive)?.booleanOrNull }
+
+  override suspend fun appName(id: String): String? = list()?.firstOrNull { it.id == id }?.name
+
+  override suspend fun agentNames(): Map<String, String> = AgentsClient(connection).list()?.associate { it.id to it.name }.orEmpty()
+
   private suspend fun call(method: String, path: String, body: String? = null, readTimeout: Int = options.readTimeoutMillis): Pair<Int, String>? =
     request(method, path, body, readTimeout)?.let { it.code to it.body }
 
@@ -354,6 +407,22 @@ class MedraAppsClient(
         else -> dev.medra.app.ui.render.sandbox.ToolAnswer.Failed(errorText(reply.body) ?: "the tool failed") to null
       }
     }
+
+    /** The versions' list as the server gives it, newest first. */
+    fun versionsOf(text: String): List<AppVersion> =
+      (Json.parseToJsonElement(text).jsonObject["versions"] as? JsonArray).orEmpty().mapNotNull { e ->
+        val o = e as? JsonObject ?: return@mapNotNull null
+        val n = (o["n"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: return@mapNotNull null
+        val by = o["by"] as? JsonObject
+        AppVersion(
+          n = n,
+          at = o.text("at"),
+          by = by?.text("kind"),
+          agent = by?.text("id"),
+          summary = o.text("summary").orEmpty(),
+          current = o.flag("current"),
+        )
+      }
 
     /** The offer event's JSON (the `text` of `{"type": "offer"}`). Null when it is not an app offer this client can make. */
     fun offer(text: String): AppOffer? =

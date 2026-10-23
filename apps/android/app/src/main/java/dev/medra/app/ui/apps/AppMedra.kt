@@ -82,7 +82,7 @@ fun AppMedraButton(face: Agent, state: AvatarState, onClick: () -> Unit) {
  * conversation and the answer about agents' changes both sit in one.
  */
 @Composable
-private fun BottomPanel(modifier: Modifier = Modifier, maxHeight: Dp = Dp.Unspecified, content: @Composable ColumnScope.() -> Unit) {
+internal fun BottomPanel(modifier: Modifier = Modifier, maxHeight: Dp = Dp.Unspecified, content: @Composable ColumnScope.() -> Unit) {
   val colors = MaterialTheme.colorScheme
   val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
   Column(
@@ -93,7 +93,7 @@ private fun BottomPanel(modifier: Modifier = Modifier, maxHeight: Dp = Dp.Unspec
 }
 
 @Composable
-private fun RoundIcon(icon: String, label: String, onClick: () -> Unit) {
+internal fun RoundIcon(icon: String, label: String, onClick: () -> Unit) {
   Box(Modifier.size(40.dp).pressTone(CircleShape, onClick = onClick).semantics { contentDescription = label; role = Role.Button }, contentAlignment = Alignment.Center) {
     lucide(icon)?.let { Icon(it, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
   }

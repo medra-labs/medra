@@ -120,7 +120,9 @@ private fun currentStylesheet(builtIn: String): String {
 }
 
 /** A question for the person about one tool of a part: answered by a tap, then the waiting call goes on or is refused. */
-private class Question(val tool: String, val title: String, val network: Boolean, val answer: (Boolean) -> Unit)
+private class Question(val tool: String, val title: String, val answer: (Boolean) -> Unit) {
+  val asked: SandboxDocument.Asked = SandboxDocument.asked(tool)
+}
 
 /**
  * A free-form part of a screen: its HTML, CSS and JS in a WebView that is locked down (docs/SANDBOX.md). It loads no
@@ -213,7 +215,7 @@ fun PieceSandbox(p: Piece.Sandbox, fill: Boolean = false) {
   LaunchedEffect(undecided) {
     undecided.forEach { h ->
       val tool = "${SandboxDocument.NETWORK}$h"
-      if (questions.none { it.tool == tool }) questions += Question(tool, h, network = true) { allow -> scope.launch { host.grant(tool, allow) } }
+      if (questions.none { it.tool == tool }) questions += Question(tool, h) { allow -> scope.launch { host.grant(tool, allow) } }
     }
   }
   val height = when (p.layout) {
@@ -273,8 +275,15 @@ private fun PermissionCard(q: Question, inApp: Boolean, answer: (Boolean) -> Uni
   val colors = MaterialTheme.colorScheme
   run {
     Column(Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(20.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-      Text(stringResource(if (q.network) R.string.sandbox_wants_network else R.string.sandbox_wants_tool, q.title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-      if (inApp) Text(stringResource(R.string.sandbox_reads_own), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+      val words = when (q.asked) {
+        SandboxDocument.Asked.Network -> R.string.sandbox_wants_network
+        SandboxDocument.Asked.AppData -> R.string.sandbox_wants_app_data
+        SandboxDocument.Asked.Tool -> R.string.sandbox_wants_tool
+      }
+      Text(stringResource(words, q.title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+      // Reading another app is only reading: it never changes it. Anything else may also read this app's own entries.
+      if (q.asked == SandboxDocument.Asked.AppData) Text(stringResource(R.string.sandbox_reads_other_only), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+      else if (inApp) Text(stringResource(R.string.sandbox_reads_own), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.sandbox_allow), color = colors.onPrimary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.background(colors.primary, CircleShape).pressTone(CircleShape) { answer(true) }.padding(horizontal = 18.dp, vertical = 11.dp))
         Text(stringResource(R.string.sandbox_no), color = colors.onSurface, style = MaterialTheme.typography.labelLarge, modifier = Modifier.background(colors.surfaceContainer, CircleShape).pressTone(CircleShape) { answer(false) }.padding(horizontal = 18.dp, vertical = 11.dp))
@@ -351,10 +360,11 @@ private suspend fun answer(call: BridgeCall, view: WebView, ctx: JsonObject, hos
 
 private suspend fun runTool(id: Long, name: String, args: JsonObject, view: WebView, host: SandboxHost, questions: MutableList<Question>, ctx: JsonObject) {
   when (val answer = withContext(Dispatchers.IO) { host.call(name, args) }) {
-    is ToolAnswer.Done -> send(view, BridgeProtocol.ok(id, value = JsonPrimitive(answer.result), context = answer.context?.let { JsonObject(ctx + it) }))
+    is ToolAnswer.Done -> BridgeProtocol.answered(id, name, args, host.app, answer.result, answer.context?.let { JsonObject(ctx + it) }).forEach { send(view, it) }
     ToolAnswer.Denied -> send(view, BridgeProtocol.refused(id, "the person did not allow it"))
     is ToolAnswer.Failed -> send(view, BridgeProtocol.refused(id, answer.message))
-    is ToolAnswer.Ask -> questions += Question(answer.tool, answer.title, answer.tool.startsWith(SandboxDocument.NETWORK)) { allow ->
+    // Reading another app's data names that app ("Esta app quiere leer tus datos de Agua"), not the tool that reads it.
+    is ToolAnswer.Ask -> questions += Question(answer.tool, SandboxDocument.appOf(answer.tool)?.let { other -> host.appName(other) ?: other } ?: answer.title) { allow ->
       CoroutineScope(Dispatchers.Main).launch {
         host.grant(answer.tool, allow)
         if (allow) runTool(id, name, args, view, host, questions, ctx) else send(view, BridgeProtocol.refused(id, "the person did not allow it"))

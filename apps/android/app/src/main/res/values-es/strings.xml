@@ -313,4 +313,37 @@
         <item quantity="many">%d excepciones</item>
         <item quantity="other">%d excepciones</item>
     </plurals>
+    <!-- Attachments in chat, app versions and copies, reading another app -->
+    <string name="attach_file">Adjuntar un archivo</string>
+    <string name="attach_failed">El móvil no pudo leer el archivo</string>
+    <string name="attach_sending">Enviando</string>
+    <string name="attach_sending_share">Enviando · %1$d %%</string>
+    <string name="attach_removed_meta">Quitado · %1$s</string>
+    <string name="attach_remove">Quitar %1$s</string>
+    <string name="removed_attachment">Quitaste %1$s</string>
+    <string name="removed_attachment_detail">El agente ya no lo lee</string>
+    <string name="app_restored">%1$s volvió a una versión anterior</string>
+    <string name="app_versions_data_kept">Tus datos se quedan como están. Solo vuelve cómo se ve y funciona la app.</string>
+    <string name="app_versions">Versiones</string>
+    <string name="app_restored_detail">Tus datos siguen como estaban</string>
+    <string name="app_duplicate">Duplicar</string>
+    <string name="app_restore_failed">No se pudo volver a esa versión</string>
+    <string name="app_copy_failed">No se pudo hacer la copia</string>
+    <string name="app_version_by_maker">Creador de apps</string>
+    <string name="app_version_by_you">Tú</string>
+    <string name="app_version_by_agent">Un agente</string>
+    <string name="app_versions_failed">No se pudieron leer las versiones. Toca para reintentar</string>
+    <string name="app_versions_reading">Leyendo sus versiones</string>
+    <string name="app_versions_none">Aún no hay versiones</string>
+    <string name="app_version_numbered">Versión %1$d</string>
+    <string name="app_version_current">Actual</string>
+    <string name="app_version_restoring">Volviendo a esta versión</string>
+    <string name="app_version_restore">Volver a esta versión</string>
+    <string name="app_copy_title">Duplicar %1$s</string>
+    <string name="app_copy_data">Copiar también sus datos</string>
+    <string name="app_copy_with_data">La copia empieza con todos los registros de %1$s. Vuelve a pedir permiso antes de leer nada de fuera.</string>
+    <string name="app_copy_empty">La copia se ve como %1$s y empieza sin registros.</string>
+    <string name="app_copying">Haciendo la copia</string>
+    <string name="sandbox_wants_app_data">Esta app quiere leer tus datos de %1$s</string>
+    <string name="sandbox_reads_other_only">Solo para leerlos. No puede cambiarlos.</string>
 </resources>

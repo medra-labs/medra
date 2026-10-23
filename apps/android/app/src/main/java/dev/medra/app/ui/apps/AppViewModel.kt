@@ -12,6 +12,10 @@ import dev.medra.app.data.EntryOutcome
 import dev.medra.app.data.LiveCache
 import dev.medra.app.data.MedraApp
 import dev.medra.app.data.RefreshOutcome
+import dev.medra.app.data.AppVersion
+import dev.medra.app.data.RestoreOutcome
+import dev.medra.app.settings.RemovalKind
+import dev.medra.app.ui.actions.Removals
 import dev.medra.app.data.Reminder
 import dev.medra.app.settings.AppsSettings
 import java.time.Instant
@@ -92,6 +96,18 @@ data class AppPageState(
   val making: Boolean = false,
   /** The server no longer has the app: it was deleted, here or elsewhere. Nothing of it is shown. */
   val gone: Boolean = false,
+  /** The app's versions while its Versions panel is open, newest first; null until read. */
+  val versions: List<AppVersion>? = null,
+  /** The versions could not be read. */
+  val versionsFailed: Boolean = false,
+  /** The version being gone back to, while the server works. */
+  val restoring: Int? = null,
+  /** Who made each version, by agent id. */
+  val agentNames: Map<String, String> = emptyMap(),
+  /** Whether a copy takes the records unless the person says otherwise, as the server is set. */
+  val copiesData: Boolean = false,
+  /** A copy is being made. */
+  val copying: Boolean = false,
 ) {
   val phase: LivePhase? get() = livePhase(detail?.live, making)
 }
@@ -149,6 +165,8 @@ class AppViewModel(
   private val source: AppPageSource,
   private val env: AppPageEnv,
   recovered: Flow<Unit> = Connection.shared().recovered,
+  /** Where going back to a version is offered with Undo (ui/actions/Removals.kt). */
+  private val removals: Removals = Removals.shared,
 ) : ViewModel() {
   private val _state = MutableStateFlow(AppPageState())
   val state: StateFlow<AppPageState> = _state
@@ -269,6 +287,9 @@ class AppViewModel(
     source.grant(id, tool, if (allow) "allow" else "deny")?.let { show(it, fresh = false) }
   }
 
+  /** The name of the person's app [other], for a question about reading its data. */
+  suspend fun appName(other: String): String? = source.appName(other)
+
   /** Forgets every answer the person gave this app, so each tool and host asks again. */
   fun forgetAnswers() {
     viewModelScope.launch {
@@ -350,6 +371,69 @@ class AppViewModel(
   }
 
   fun clearNotice() = _state.update { it.copy(notice = null) }
+
+  /** The Versions panel opened: the app's versions are read, and who made them. */
+  fun loadVersions() {
+    viewModelScope.launch {
+      _state.update { it.copy(versionsFailed = false) }
+      val versions = source.versions(id)
+      _state.update { it.copy(versions = versions ?: it.versions, versionsFailed = versions == null) }
+      if (versions != null && versions.any { v -> v.by == "agent" }) {
+        val names = source.agentNames()
+        _state.update { it.copy(agentNames = names) }
+      }
+    }
+  }
+
+  /**
+   * Takes the app back to version [n]. The page shows it at once, and a toast says so with Undo, which takes it to the
+   * version it showed before. Both are versions of their own, and neither touches the data.
+   */
+  fun restore(n: Int) {
+    if (_state.value.restoring != null) return
+    val before = _state.value.versions?.firstOrNull { it.current }?.n
+    viewModelScope.launch {
+      _state.update { it.copy(restoring = n) }
+      val done = backTo(n)
+      _state.update { it.copy(restoring = null) }
+      if (done && before != null) {
+        val name = _state.value.detail?.app?.name.orEmpty()
+        val plan = dev.medra.app.ui.actions.removalPlan(RemovalKind.AppRestored)
+        removals.made(RemovalKind.AppRestored, env.text(plan.words).format(name), plan.detail?.let(env::text)) { backTo(before) }
+      }
+    }
+  }
+
+  /** Goes back to version [n] and shows it, with the list of versions as it is now. False when the server did not. */
+  private suspend fun backTo(n: Int): Boolean =
+    when (val outcome = source.restore(id, n)) {
+      is RestoreOutcome.Restored -> {
+        changed(outcome.detail)
+        if (_state.value.versions != null) source.versions(id)?.let { v -> _state.update { it.copy(versions = v) } }
+        true
+      }
+      is RestoreOutcome.Refused -> { _state.update { it.copy(notice = AppNotice(outcome.message ?: env.text(R.string.app_restore_failed), error = true)) }; false }
+      RestoreOutcome.Unreachable -> { _state.update { it.copy(notice = AppNotice(env.text(R.string.app_unreachable), error = true)) }; false }
+    }
+
+  /** The Duplicate panel opened: whether a copy takes the records unless the person says otherwise. */
+  fun loadCopyDefault() {
+    viewModelScope.launch { source.copiesData()?.let { d -> _state.update { it.copy(copiesData = d) } } }
+  }
+
+  /** Makes a copy of the app, with its records when [data]; [opened] gets the copy, for the page to open it. */
+  fun duplicate(data: Boolean, language: String?, opened: (MedraApp) -> Unit) {
+    if (_state.value.copying) return
+    viewModelScope.launch {
+      _state.update { it.copy(copying = true) }
+      val copy = source.copy(id, data, language)
+      _state.update { it.copy(copying = false, notice = if (copy == null) AppNotice(env.text(R.string.app_copy_failed), error = true) else it.notice) }
+      if (copy != null) {
+        AppChanges.tell(AppChange.made(copy.app))
+        opened(copy.app)
+      }
+    }
+  }
 
   /**
    * Medra, opened from the app, logged or changed something: the app is read again and its figures (or its new screen)

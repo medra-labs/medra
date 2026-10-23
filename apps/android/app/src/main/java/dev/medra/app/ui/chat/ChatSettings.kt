@@ -38,6 +38,31 @@ data class ChatSettings(
    * on screen, quieter, until the new pieces take its place.
    */
   val fixingStrength: Float = 0.5f,
+  /**
+   * What the paperclip's picker offers, as media types: PDF, Word, Excel, PowerPoint and plain text (txt, md, csv). The
+   * server decides what it reads, and says so when a file is not one of them.
+   */
+  val attachTypes: List<String> = listOf(
+    "application/pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "application/msword",
+    "application/vnd.ms-excel",
+    "application/vnd.ms-powerpoint",
+    "text/*",
+  ),
+  /** The icon a file's chip shows, by its kind; any other kind shows [fileIcon]. */
+  val fileIcons: Map<String, String> = mapOf(
+    "pdf" to "file-text",
+    "docx" to "file-type",
+    "xlsx" to "file-spreadsheet",
+    "csv" to "file-spreadsheet",
+    "pptx" to "presentation",
+    "txt" to "file-text",
+    "md" to "file-code",
+  ),
+  val fileIcon: String = "file",
 )
 
 /**

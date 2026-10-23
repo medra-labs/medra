@@ -43,7 +43,7 @@ fun kindLabel(app: MedraApp, settings: AppsSettings = AppsSettings()): String? {
 }
 
 /** What can be done to an app from its page: the two in its header, and the rest in its "…" menu. */
-enum class AppAction { Medra, More, Refresh, AddToHome, RemoveFromHome, AddWidget, PinToPhone, Pause, Resume, ForgetAnswers, Delete }
+enum class AppAction { Medra, More, Refresh, AddToHome, RemoveFromHome, AddWidget, PinToPhone, Versions, Duplicate, Pause, Resume, ForgetAnswers, Delete }
 
 /** What the header of an app's page needs to know to choose its actions. */
 data class AppHeaderFacts(
@@ -66,7 +66,8 @@ data class AppHeaderPlan(val bar: List<AppAction>, val menu: List<AppAction>)
 /**
  * The one place that decides the actions of an app's header, for every kind of app (a note template, a canvas, a live
  * screen, paused or not). In sight there are only two, Medra to ask about the app and "…", so the name has the room;
- * refreshing, home, widget, pausing, what was allowed and deleting (with its Undo) are in the menu, delete last.
+ * refreshing, home, widget, its versions, a copy, pausing, what was allowed and deleting (with its Undo) are in the menu,
+ * delete last.
  * A page that is still being read shows none, and an app deleted elsewhere offers nothing.
  */
 fun appHeaderPlan(facts: AppHeaderFacts): AppHeaderPlan {
@@ -76,6 +77,9 @@ fun appHeaderPlan(facts: AppHeaderFacts): AppHeaderPlan {
     if (facts.onHome) AppAction.RemoveFromHome else AppAction.AddToHome,
     AppAction.AddWidget.takeIf { facts.canAddWidget },
     AppAction.PinToPhone.takeIf { facts.canPinToPhone },
+    // Every kind keeps its versions and can be copied.
+    AppAction.Versions,
+    AppAction.Duplicate,
     if (facts.paused) AppAction.Resume else AppAction.Pause,
     AppAction.ForgetAnswers.takeIf { facts.hasGrants },
     AppAction.Delete,

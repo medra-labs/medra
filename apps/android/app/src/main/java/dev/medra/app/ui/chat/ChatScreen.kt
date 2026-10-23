@@ -88,6 +88,7 @@ import dev.medra.app.ui.motion.WipeIn
 import dev.medra.app.ui.motion.WordsIn
 import dev.medra.app.ui.motion.LocalToasts
 import dev.medra.app.data.titleFor
+import dev.medra.app.data.ChatFile
 
 /** The person asks and the assistant answers with a screen that fills in as it is written. */
 @Composable
@@ -114,6 +115,12 @@ fun ChatScreen(
   val face by viewModel.agent.collectAsStateWithLifecycle()
   val title by viewModel.title.collectAsStateWithLifecycle()
   val queued by viewModel.queued.collectAsStateWithLifecycle()
+  val files by viewModel.files.collectAsStateWithLifecycle()
+  val uploads by viewModel.uploads.collectAsStateWithLifecycle()
+  // The system's document picker: it hands over one file the person chose, with no storage permission.
+  val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+    if (uri != null) attachFrom(context, viewModel, uri)
+  }
   // What the waiting lines hand back to the bar when the person taps them.
   var refill by remember { mutableStateOf<Refill?>(null) }
   var renaming by rememberSaveable { mutableStateOf(false) }
@@ -197,6 +204,8 @@ fun ChatScreen(
           TurnView(
             turn,
             canRetry = i == turns.lastIndex,
+            files = filesAt(files, i),
+            onRemoveFile = viewModel::removeFile,
             // A tap that asks the agent is a new message: the thread follows it, as it does one written in the bar.
             onSay = { if (viewModel.interact(i, it)) follow.on = true },
             onTap = { viewModel.tap(i, it) },
@@ -212,7 +221,8 @@ fun ChatScreen(
           )
         }
           // An empty conversation offers a few examples of what to ask, near the bar; a tap sends one.
-          if (turns.isEmpty() && opening == null) {
+          // With a file waiting the person is about to ask about it: the examples step aside for it.
+          if (turns.isEmpty() && opening == null && files.isEmpty() && uploads.isEmpty()) {
             ChatExamples(examples, onPick = { if (viewModel.say(it)) follow.on = true }, Modifier.align(Alignment.BottomCenter).waveIn(morph, 1).padding(horizontal = 20.dp, vertical = 8.dp))
           }
         }
@@ -220,6 +230,8 @@ fun ChatScreen(
         // Written while agents work, a message waits above the bar until one reads it at its next step (as Claude Code
         // queues it); a tap on it takes it back into the bar. The button stays Stop, and stopping sends what waits.
         QueuedLines(queued, onEdit = { viewModel.pullBack(back = { refill = Refill(System.nanoTime(), it) }, read = { toasts?.show(context.getString(R.string.queued_already_read)) }) }, Modifier.waveIn(morph, 2).padding(horizontal = 20.dp))
+        // The files that go with the next message, and those on their way, sit above the bar until it is sent.
+        WaitingFiles(filesWaiting(files, turns.size), uploads, onRemove = viewModel::removeFile, onDismiss = viewModel::dismissUpload, Modifier.waveIn(morph, 2).padding(start = 20.dp, end = 20.dp, top = 8.dp))
         Composer(
           working = working,
           onSend = viewModel::say,
@@ -228,6 +240,7 @@ fun ChatScreen(
           hint = stringResource(if (working) R.string.ask_while_working else R.string.ask),
           refill = refill,
           writeAtStart = opensWritingIn(conversationId, opening, settings),
+          onAttach = { runCatching { picker.launch(settings.attachTypes.toTypedArray()) } },
         )
       }
     }
@@ -260,6 +273,9 @@ internal fun TurnView(
   onSteer: ((String) -> Unit)? = null,
   /** The person tapped the line of a page opened from this turn's screen. */
   onReopen: (OpenedPage) -> Unit = {},
+  /** The files the person's message was sent with, and how one is taken out (null where it cannot be). */
+  files: List<ChatFile> = emptyList(),
+  onRemoveFile: ((ChatFile) -> Unit)? = null,
 ) {
   val motion = LocalMotion.current
   val settings = LocalChatSettings.current
@@ -268,6 +284,7 @@ internal fun TurnView(
   val arriving = remember { turn.working }
   val stagger = remember { Stagger(motion.staggerMillis) }
   Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    SentFiles(files, onRemoveFile)
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
       SentBubble(spoken(turn.said))
     }
@@ -313,6 +330,22 @@ internal fun TurnView(
 @Composable
 internal fun appCardLine(made: ChatApp): String =
   listOf(stringResource(if (made.logged) R.string.app_logged else if (made.changed) R.string.app_card_changed else R.string.app_card_new), kindLabel(made.app)).filter { !it.isNullOrBlank() }.joinToString(" · ")
+
+/** Hands the file at [uri] to the conversation, with the name and size the picker's provider gives. */
+private fun attachFrom(context: android.content.Context, viewModel: ChatViewModel, uri: android.net.Uri) {
+  val resolver = context.contentResolver
+  var name: String? = null
+  var size: Long? = null
+  runCatching {
+    resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE), null, null, null)?.use { c ->
+      if (c.moveToFirst()) {
+        name = c.getString(0)
+        size = if (c.isNull(1)) null else c.getLong(1)
+      }
+    }
+  }
+  viewModel.attach(name ?: uri.lastPathSegment ?: "file", resolver.getType(uri), size) { resolver.openInputStream(uri) }
+}
 
 private val keyPrefix = Regex("^[A-Za-z_][\\w.-]*: ")
 

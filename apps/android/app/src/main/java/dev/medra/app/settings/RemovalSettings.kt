@@ -15,6 +15,10 @@ enum class RemovalKind {
   AgentPaused,
   /** A tool of an agent wrote a line into one of the person's notes. */
   NoteWritten,
+  /** A file taken out of a conversation. */
+  Attachment,
+  /** An app taken back to an earlier version of its look; Undo takes it to the one it showed before. */
+  AppRestored,
 }
 
 /**
@@ -37,5 +41,5 @@ data class RemovalSettings(
    */
   val asks: Set<RemovalKind> = setOf(RemovalKind.Connection, RemovalKind.MemoryLine),
   /** The kinds that are done when they happen, so Undo reverts them instead of holding them back. */
-  val reverts: Set<RemovalKind> = setOf(RemovalKind.AgentPaused, RemovalKind.NoteWritten),
+  val reverts: Set<RemovalKind> = setOf(RemovalKind.AgentPaused, RemovalKind.NoteWritten, RemovalKind.AppRestored),
 )

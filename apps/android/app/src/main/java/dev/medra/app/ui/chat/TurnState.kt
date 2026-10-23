@@ -8,6 +8,7 @@ import dev.medra.app.data.PlanChoice
 import dev.medra.app.data.MedraApp
 import dev.medra.app.data.StoredApp
 import dev.medra.app.data.ChatCards
+import dev.medra.app.data.ChatFile
 import dev.medra.app.data.Held
 import dev.medra.app.data.Stale
 import dev.medra.app.data.holdOnRetry
@@ -70,7 +71,9 @@ internal fun turnAfter(turn: ChatTurn, event: AssistantEvent): ChatTurn = when (
   }
   AssistantEvent.Stopped -> turn.settled()
   // A message starts the next turn, and a decision on an offer finds its own turn: the log's business (ChatLog).
-  is AssistantEvent.Message, is AssistantEvent.OfferMade, is AssistantEvent.OfferDeclined, is AssistantEvent.Chose, is AssistantEvent.Edited, is AssistantEvent.Title, is AssistantEvent.Opened -> turn
+  // Files belong to the conversation, by the turn they came before (ChatLog.files).
+  is AssistantEvent.Message, is AssistantEvent.OfferMade, is AssistantEvent.OfferDeclined, is AssistantEvent.Chose, is AssistantEvent.Edited, is AssistantEvent.Title, is AssistantEvent.Opened,
+  is AssistantEvent.Attachment, is AssistantEvent.AttachmentRemoved -> turn
 }
 
 /**
@@ -87,8 +90,23 @@ internal fun openedWith(pages: List<OpenedPage>, next: OpenedPage): List<OpenedP
   return pages.mapIndexed { i, p -> if (i == at) p.copy(page = next.page ?: p.page, what = p.what.ifEmpty { next.what }, context = p.context ?: next.context) else p }
 }
 
-/** The turns of a conversation as the server's log has them, up to its event number [seq]. */
-data class ChatLog(val turns: List<ChatTurn> = emptyList(), val seq: Long = 0)
+/**
+ * The turns of a conversation as the server's log has them, up to its event number [seq], and the files attached to it,
+ * each with the turn it came before ([ChatFile.at]).
+ */
+data class ChatLog(val turns: List<ChatTurn> = emptyList(), val seq: Long = 0, val files: List<ChatFile> = emptyList())
+
+/**
+ * The files after one more arrived ([ChatFile.at] is the turn it goes with) or was taken out ([turns] is how many turns
+ * there are, so one still waiting for its message is told apart). A file shows once, where
+ * it was first told: the phone that sent it adds it from the upload's answer, and the log tells it again later.
+ */
+internal fun filesWith(files: List<ChatFile>, event: AssistantEvent, turns: Int): List<ChatFile> = when (event) {
+  is AssistantEvent.Attachment -> if (files.any { it.id == event.file.id }) files else files + event.file.copy(at = turns)
+  // One taken out before its message went is simply gone; one sent with a message stays there, struck through.
+  is AssistantEvent.AttachmentRemoved -> files.mapNotNull { if (it.id != event.id) it else if (it.at >= turns) null else it.copy(removed = true) }
+  else -> files
+}
 
 /**
  * The conversation after the log's event number [seq]. An event already seen (a number not past [ChatLog.seq]) changes
@@ -97,6 +115,7 @@ data class ChatLog(val turns: List<ChatTurn> = emptyList(), val seq: Long = 0)
  */
 internal fun ChatLog.after(seq: Long, event: AssistantEvent): ChatLog {
   if (seq <= this.seq) return this
+  if (event is AssistantEvent.Attachment || event is AssistantEvent.AttachmentRemoved) return copy(seq = seq, files = filesWith(files, event, turns.size))
   val last = turns.lastOrNull()
   val next = when {
     event is AssistantEvent.Message ->
@@ -114,7 +133,7 @@ internal fun ChatLog.after(seq: Long, event: AssistantEvent): ChatLog {
     last == null -> turns
     else -> turns.dropLast(1) + turnAfter(last, event)
   }
-  return ChatLog(next, seq)
+  return ChatLog(next, seq, files)
 }
 
 /** The turn once the person answered its question. Nothing runs until the backend says so with a status. */

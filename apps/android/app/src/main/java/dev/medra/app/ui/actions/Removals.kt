@@ -52,6 +52,9 @@ fun removalPlan(kind: RemovalKind, settings: RemovalSettings = RemovalSettings()
     RemovalKind.NoteWritten -> R.string.changed_note to null
     RemovalKind.MemoryLine -> R.string.remove_memory_line_ask to R.string.remove_memory_line_detail
     RemovalKind.Connection -> R.string.remove_connection_ask to R.string.remove_connection_detail
+    RemovalKind.Attachment -> R.string.removed_attachment to R.string.removed_attachment_detail
+    // Going back is a version of its own; the data is never part of it.
+    RemovalKind.AppRestored -> R.string.app_restored to R.string.app_restored_detail
   }
   return RemovalPlan(kind, way, words, detail)
 }

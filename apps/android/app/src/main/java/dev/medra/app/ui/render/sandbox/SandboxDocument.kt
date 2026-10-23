@@ -12,6 +12,22 @@ import kotlinx.serialization.json.contentOrNull
 object SandboxDocument {
   const val NETWORK = "network:"
 
+  /** What a part declares to read another app's data: "app:agua" reads Agua, never changes it. */
+  const val APP = "app:"
+
+  /** What a question about [tool] is about: a host to connect to, another app's data to read, or one of Medra's tools. */
+  enum class Asked { Network, AppData, Tool }
+
+  /** The one rule for every kind of question a part's tool raises, so each is asked in its own words. */
+  fun asked(tool: String): Asked = when {
+    tool.startsWith(NETWORK) -> Asked.Network
+    tool.startsWith(APP) && tool.length > APP.length -> Asked.AppData
+    else -> Asked.Tool
+  }
+
+  /** The app a question about reading another app's data names: "app:agua" is agua. */
+  fun appOf(tool: String): String? = tool.takeIf { asked(it) == Asked.AppData }?.removePrefix(APP)
+
   /**
    * The address the page is loaded at. `.invalid` never resolves, so nothing can be fetched from it, and every request to
    * it is refused anyway; it only gives the page an https origin of its own, shared with nothing else.

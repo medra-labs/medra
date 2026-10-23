@@ -93,6 +93,8 @@ fun Composer(
   hint: String = stringResource(R.string.ask),
   refill: Refill? = null,
   writeAtStart: Boolean = false,
+  /** Opens the picker for a file to attach; null shows no paperclip. */
+  onAttach: (() -> Unit)? = null,
 ) {
   var text by rememberSaveable { mutableStateOf("") }
   var focused by remember { mutableStateOf(false) }
@@ -148,9 +150,16 @@ fun Composer(
       // The whole pill takes the touch, not only the line of text, so a tap anywhere on the bar writes (the mic keeps its own).
       Modifier.fillMaxWidth().endRoom { dropInset(pull, bar, gap) }
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { focus.requestFocus(); keyboard?.show() }
-        .heightIn(min = settings.barHeight).padding(start = 20.dp),
+        .heightIn(min = settings.barHeight).padding(start = if (onAttach != null) 4.dp else 20.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
+      // The paperclip at the start of the pill, on the line the text starts on.
+      if (onAttach != null) {
+        val label = stringResource(R.string.attach_file)
+        Box(Modifier.align(Alignment.Bottom).size(settings.barHeight).clip(CircleShape).pressTone(CircleShape, onClick = onAttach).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+          lucide("paperclip")?.let { Icon(it, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant) }
+        }
+      }
       Box(Modifier.weight(1f).heightIn(min = settings.barHeight), contentAlignment = Alignment.CenterStart) {
         // The text keeps the same room from the pill's end as from its start, or it runs into the rounded end once the mic goes.
         Box(Modifier.padding(top = 14.dp, bottom = 14.dp, end = 20.dp)) {
