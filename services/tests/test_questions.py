@@ -148,3 +148,13 @@ def test_the_one_place_that_words_cards_is_the_only_one(tmp_path):
     for file in src.rglob("*.py"):
         text = file.read_text()
         assert "ask_title" not in text or file.name in ("loop.py", "settings.py"), file
+
+
+def test_the_planner_is_told_to_keep_an_app_name_short_unless_the_person_named_it(tmp_path):
+    """A long name fades in the drawer and the app's header, so the plan's name asks for a short one, of the length the
+    setting says, and still allows the person's own longer name up to the hard limit."""
+    s = settings(tmp_path)
+    s = s.model_copy(update={"app_maker_limits": s.app_maker_limits.model_copy(update={"plan_name_short_chars": 18})})
+    name = planner_tools(s, AppBook(s))["plan_write"].tool.input_schema["properties"]["name"]
+    assert "18 characters" in name["description"] and "{short}" not in name["description"]
+    assert name["maxLength"] == s.app_maker_limits.plan_name_chars

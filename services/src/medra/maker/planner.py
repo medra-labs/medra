@@ -154,7 +154,7 @@ def planner_tools(settings: Settings, book: AppBook) -> dict[str, ToolEntry]:
             titles["plan_write"],
             tools_words["plan_write"],
             {
-                "name": {"type": "string", "maxLength": limits.plan_name_chars, "description": tools_words["plan_write.name"]},
+                "name": {"type": "string", "maxLength": limits.plan_name_chars, "description": tools_words["plan_write.name"].replace("{short}", str(limits.plan_name_short_chars))},
                 "subject": {"type": "string", "maxLength": limits.plan_subject_chars, "description": tools_words["plan_write.subject"]},
                 "plan": {"type": "string", "minLength": 10, "maxLength": settings.app_plan_max_chars},
                 "assumed": {"type": "array", "maxItems": limits.plan_assumed_items, "items": {"type": "string", "maxLength": limits.plan_assumed_chars}},

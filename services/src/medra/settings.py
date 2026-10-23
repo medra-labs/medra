@@ -477,6 +477,7 @@ class MakerLimits(Strict):
     app_name_chars: int = Field(default=80, ge=10, description="The longest app name or id change_app takes.")
     doubt_chars: int = Field(default=1000, ge=20, description="The longest doubt the builder may send the planner.")
     plan_name_chars: int = Field(default=40, ge=5, description="The longest app name a plan may give.")
+    plan_name_short_chars: int = Field(default=20, ge=5, description="How long an app name should be unless the person asked for a longer one, so it fits the drawer and the app's header without fading.")
     plan_subject_chars: int = Field(default=60, ge=5, description="The longest subject a plan may give (what names the conversation).")
     plan_assumed_items: int = Field(default=6, ge=0, description="How many big choices of its own a plan may list.")
     plan_assumed_chars: int = Field(default=160, ge=10, description="How long each of them may be.")

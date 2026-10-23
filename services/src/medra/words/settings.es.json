@@ -1691,6 +1691,10 @@
   "title": "Longitud del nombre del plan",
   "description": "El nombre de app más largo que puede dar un plan."
  },
+ "app_maker_limits.plan_name_short_chars": {
+  "title": "Nombre corto de una app",
+  "description": "Cuánto debería medir el nombre de una app si no le pones tú uno más largo, para que quepa en el cajón y en la cabecera sin difuminarse."
+ },
  "app_maker_limits.plan_subject_chars": {
   "title": "Longitud del asunto del plan",
   "description": "El asunto más largo que puede dar un plan (lo que nombra la conversación)."

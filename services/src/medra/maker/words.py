@@ -200,7 +200,7 @@ TOOLS: dict[str, str] = {
         "what it shows, what it keeps, and its key choices; and `design`, your idea of how this app should feel and come alive. `assumed` lists only the big choices you made on your own that the person did not say "
         "and that shape the app (empty when there were none). Medra decides whether the person sees the plan first; the answer says what happens next."
     ),
-    "plan_write.name": "The app's name, in the person's language.",
+    "plan_write.name": "The app's name, in the person's language: short, one to three words and at most {short} characters, so it fits the drawer and the header. Longer only when the person gave the name.",
     "plan_write.subject": "What the app is about in 2 to 5 words, in the person's language, such as \"Seguir episodios de Naruto\".",
     "plan_write.language": "The person's language as a code, such as es.",
     "plan_write.design": (
