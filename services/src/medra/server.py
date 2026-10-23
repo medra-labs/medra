@@ -24,7 +24,7 @@ from medra.apps.book import AppBook
 from medra.apps.migrate import migrate_all
 from medra.apps.live import LiveApps, run_live_schedule
 from medra.apps.template import AppError as AppsError
-from medra.apps.reach import READS
+from medra.apps.reach import declared_app
 from medra.apps.versions import authored
 from medra.check import library_check, library_reader
 from medra.connectors import SUGGEST, Connectors
@@ -1067,8 +1067,9 @@ def create_app(
 
     def reached(app_id: str, named: Any) -> str:
         """The app an app's call to app_data reaches: itself, unless the call names another of the person's apps by its
-        id. Whether it may is the one rule's (apps/reach.py): only to read, only an app its parts declare, and only once
-        the person allowed that pair. A name that is no app's id reaches the app itself, as before."""
+        id. Whether it may is the one rule's (apps/reach.py): only as its parts declare that app (app:<id> to read,
+        app:<id>:write to change), and only once the person allowed that pair. A name that is no app's id reaches the
+        app itself, as before."""
         if isinstance(named, str) and named and named != app_id:
             try:
                 return apps.instance(named).id
@@ -1102,13 +1103,15 @@ def create_app(
         out = []
         language = apps.instance(app_id).lang
         for name in caller.tools:
-            if name.startswith(READS) and "app_data" in tools:
-                other = name[len(READS) :]
+            other_app = declared_app(name)
+            if other_app is not None and "app_data" in tools:
+                other, write = other_app
                 try:
                     title = apps.instance(other).name
                 except AppsError:
                     continue
-                out.append({"name": name, "title": title, "effect": Effect.READ.value, "permission": decide_entry(caller, tools["app_data"], {"app": other, "action": "read"}).value})
+                effect, action = (Effect.WRITE, "add") if write else (Effect.READ, "read")
+                out.append({"name": name, "title": title, "effect": effect.value, "permission": decide_entry(caller, tools["app_data"], {"app": other, "action": action}).value})
                 continue
             tool = network_tool(name[len(NETWORK) :]) if name.startswith(NETWORK) else (tools[name].tool if name in tools else None)
             if tool is not None:

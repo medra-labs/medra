@@ -83,9 +83,10 @@ A part gets Medra's stylesheet and `window.medra`, its only way out. The full li
 - `medra.tools.call(name, args)` reaches the tool registry; anything beyond the app's own data asks the person first.
 - **Network per host.** A part reaches only the https hosts it declares as `network:<host>`, after the person allows
   each one. `medra.fetch(url)` goes through the server, for a source that needs its key.
-- **Another app's data, read only.** When the plan says the app uses another app's data, declare `app:<id>` with
-  app_tools and read it with `medra.tools.call("app_data", { app: "<id>", action: "read" })`. It answers only after the
-  person allows it, so the part must look right before that too. It never writes to the other app.
+- **Another app's data.** When the plan says the app uses another app's data, declare `app:<id>` with app_tools and
+  read it with `medra.tools.call("app_data", { app: "<id>", action: "read" })`. Only when the plan says it adds to that
+  app (a meals app that logs a glass in Agua), declare `app:<id>:write` too and call `action: "add"`. Each answers only
+  after the person allows it, reading and writing apart, so the part must look right before that too.
 - **The walls.** Scripts inline only; no `eval` or `new Function`; no storage, cookies, windows, frames, forms or
   navigation; no outside script or stylesheet.
 - **Sound** only with WebAudio and only when `context.sound` is true; `medra.bell()` checks the ringer itself.

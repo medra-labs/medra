@@ -27,7 +27,7 @@ from medra.apps.store import AppStore, write_atomic
 from medra.apps.versions import RESTORED, Versions, author, listed, look_of
 from medra.harness.manifest import AppCaller, Grant, Permission
 from medra.apps import icons
-from medra.apps.reach import READS as APP  # `app:<id>` among an app's tools: its parts read that other app's data
+from medra.apps.reach import AppAction, declared_app, scope_key
 from medra.apps.template import AppError, AppTemplate, Piece, clean_text, fill, load_templates, resolve_params, title_of
 from medra.apps.sectors import SECTOR_VIEWS, due_days
 from medra.apps.views import VIEWS as NOTE_VIEWS
@@ -330,6 +330,7 @@ class AppBook:
             "tools": self.declared(app),
             "grants": [g.model_dump() for g in app.grants],
             "reads": self.reads_shown(app),
+            "writes": self.reads_shown(app, write=True),
             **self._agent_facts(app),
         }
 
@@ -365,8 +366,8 @@ class AppBook:
     def caller(self, app_id: str) -> AppCaller:
         """The app as a caller of tools: its own data (app_data, scoped app:<id>) is granted to it, the rest is what the person said."""
         app = self._instance(app_id)
-        own = f"app:{app.id}"
-        grants = [Grant(tool=own, permission=Permission.ALLOW)] + [g for g in app.grants if g.tool != own]
+        own = [scope_key(app.id, AppAction.READ), scope_key(app.id, AppAction.CHANGE)]
+        grants = [Grant(tool=key, permission=Permission.ALLOW) for key in own] + [g for g in app.grants if g.tool not in own]
         return AppCaller(id=app.id, tools=["app_data", *self.declared(app)], grants=grants)
 
     def grant(self, app_id: str, tool: str, permission: str | None) -> dict[str, Any]:
@@ -747,21 +748,24 @@ class AppBook:
     # --- another app's data, read by this one's parts -------------------------------------------------------
 
     @staticmethod
-    def reads(app: Instance) -> list[str]:
-        """The other apps whose data this app's parts read (`app:<id>` among its tools), by id."""
-        return [t[len(APP) :] for t in app.tools if t.startswith(APP) and t[len(APP) :] != app.id]
+    def reads(app: Instance, write: bool = False) -> list[str]:
+        """The other apps whose data this app's parts read (`app:<id>` among its tools), or with [write] add to or change
+        (`app:<id>:write`), by id."""
+        found = [declared_app(t) for t in app.tools]
+        return [d[0] for d in found if d is not None and d[1] is write and d[0] != app.id]
 
-    def reads_shown(self, app: Instance) -> list[dict[str, Any]]:
-        """Each app this one reads, as the phone asks about it: its id and name, and the person's answer (allow, deny, or
-        ask when they have not said). An app that is gone is left out."""
+    def reads_shown(self, app: Instance, write: bool = False) -> list[dict[str, Any]]:
+        """Each app this one reads (or with [write], writes to), as the phone asks about it: its id and name, the tool to
+        grant, and the person's answer (allow, deny, or ask when they have not said). An app that is gone is left out."""
         out = []
-        for other in self.reads(app):
+        for other in self.reads(app, write):
             try:
                 name = self._instance(other).name
             except AppError:
                 continue
-            said = next((g.permission.value for g in app.grants if g.tool == APP + other), "ask")
-            out.append({"app": other, "name": name, "tool": APP + other, "permission": said})
+            tool = scope_key(other, AppAction.CHANGE if write else AppAction.READ)
+            said = next((g.permission.value for g in app.grants if g.tool == tool), "ask")
+            out.append({"app": other, "name": name, "tool": tool, "permission": said})
         return out
 
     # --- agents and this app's data -----------------------------------------------------------------------------
@@ -901,6 +905,7 @@ class AppBook:
             "widget_program": widget if app.widget else None,
             "data": {"entries": [], "ignored_lines": 0, "summary": summary},
             "reads": self.reads_shown(app),
+            "writes": self.reads_shown(app, write=True),
             "live": {
                 "source": "weather" if template.view == "weather" else "agent",
                 "every_minutes": every,

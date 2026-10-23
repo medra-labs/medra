@@ -63,7 +63,7 @@ def test_a_part_reads_another_apps_data_only_with_the_persons_grant(tmp_path, ca
 
 @pytest.mark.parametrize("answer", [None, "allow", "deny"])
 @pytest.mark.parametrize("action", ["add", "undo", "set", "reminder"])
-def test_a_part_never_changes_another_apps_data_even_with_the_grant(tmp_path, action, answer):
+def test_a_part_that_only_reads_never_changes_another_apps_data_even_with_the_read_grant(tmp_path, action, answer):
     cfg, book = two_apps(tmp_path)
     if answer:
         book.grant("comidas", "app:agua", answer)
@@ -72,6 +72,47 @@ def test_a_part_never_changes_another_apps_data_even_with_the_grant(tmp_path, ac
         assert got.status_code == 403 and got.json()["detail"]["permission"] == "deny"
     agua = book.get("agua")
     assert agua["data"]["summary"]["today"] == 750 and agua["params"]["goal"] == 0 and agua["reminder"]["on"]
+
+
+def add_to_agua(c: TestClient):
+    return c.post("/apps/comidas/tools/app_data", json={"args": {"app": "agua", "action": "add", "values": {"value": 250}}})
+
+
+# The person's answer for the write pair, and what adding a glass to Agua from the meals app gets.
+WRITES = [
+    ("not answered yet", None, 403, "ask"),
+    ("allowed", "allow", 200, None),
+    ("refused", "deny", 403, "deny"),
+]
+
+
+@pytest.mark.parametrize(("case", "answer", "status", "permission"), WRITES, ids=[w[0] for w in WRITES])
+def test_a_part_that_declares_writing_adds_to_another_app_only_with_its_own_grant(tmp_path, case, answer, status, permission):
+    cfg, book = two_apps(tmp_path, ["app:agua", "app:agua:write"])
+    book.grant("comidas", "app:agua", "allow")  # reading is allowed; it says nothing about writing
+    if answer:
+        book.grant("comidas", "app:agua:write", answer)
+    with TestClient(create_app(cfg)) as c:
+        got = add_to_agua(c)
+        assert got.status_code == status, got.text
+        if status == 403:
+            assert got.json()["detail"]["permission"] == permission and got.json()["detail"]["tool"] == "app:agua:write"
+        shown = c.get("/apps/comidas").json()
+        assert shown["writes"] == [{"app": "agua", "name": "Agua", "tool": "app:agua:write", "permission": answer or "ask"}]
+        assert {t["name"]: (t["effect"], t["permission"]) for t in c.get("/apps/comidas/tools").json()}["app:agua:write"] == ("write", answer or "ask")
+    assert book.get("agua")["data"]["summary"]["today"] == (1000 if status == 200 else 750)
+
+
+def test_the_phone_grants_the_write_pair_and_the_app_then_writes(tmp_path):
+    cfg, book = two_apps(tmp_path, ["app:agua:write"])
+    with TestClient(create_app(cfg)) as c:
+        assert add_to_agua(c).json()["detail"]["permission"] == "ask"
+        granted = c.post("/apps/comidas/grants", json={"tool": "app:agua:write", "permission": "allow"})
+        assert granted.status_code == 200 and granted.json()["writes"][0]["permission"] == "allow"
+        assert add_to_agua(c).status_code == 200
+        # Writing declared alone does not let it read.
+        assert read_agua(c).json()["detail"]["permission"] == "deny"
+    assert book.get("agua")["data"]["summary"]["today"] == 1000
 
 
 def test_a_name_that_is_no_apps_id_still_reaches_the_app_itself(tmp_path):
@@ -128,6 +169,9 @@ DECLARED = [
     (["app:Agua!"], ["'Agua!' is not an app's id such as agua"]),
     (["app:nope"], ["there is no app with the id nope; the person's apps are: agua, comidas, x, y, z"]),
     (["app:agua", "app:comidas", "app:x", "app:y", "app:z"], ["it reads 5 other apps and may read 4"]),
+    (["app:agua", "app:agua:write"], []),
+    (["app:nope:write"], ["there is no app with the id nope; the person's apps are: agua, comidas, x, y, z"]),
+    (["app:Agua!:write"], ["'Agua!' is not an app's id such as agua"]),
 ]
 
 

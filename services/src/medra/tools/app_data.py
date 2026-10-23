@@ -14,7 +14,7 @@ from typing import Any
 
 from medra.apps.access import AccessBook
 from medra.apps.book import AppBook, Instance
-from medra.apps.reach import AppAction, access_of, app_permission, raised
+from medra.apps.reach import AppAction, access_of, app_permission, raised, scope_key
 from medra.apps.settle import OWN, NeedsBuild, settle
 from medra.apps.template import AppError
 from medra.harness.manifest import AppCaller, Effect, Permission
@@ -208,7 +208,7 @@ def app_data_tools(book: AppBook) -> list[ToolEntry]:
     def scope(args: dict[str, Any]) -> str | None:
         """The grant a call needs: the app it names, as app:<id>. An app that does not exist needs none; the call says so."""
         found = matched(args)
-        return "app:" + found if found else None
+        return scope_key(found, action_of(args)) if found else None
 
     def owner(caller: Any, args: dict[str, Any]) -> Permission | None:
         """The one rule for a caller and an app (apps/reach.py): the agent's level there against what the call needs."""

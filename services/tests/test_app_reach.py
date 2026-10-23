@@ -77,6 +77,13 @@ CALLERS = {
     "other_app_allowed": lambda b: AppCaller(id="walk", tools=["app_data", "app:run"], grants=[Grant(tool="app:run", permission=ALLOW)]),
     "other_app_denied": lambda b: AppCaller(id="walk", tools=["app_data", "app:run"], grants=[Grant(tool="app:run", permission=DENY)]),
     "other_app_undeclared": lambda b: AppCaller(id="walk", tools=["app_data"], grants=[Grant(tool="app:run", permission=ALLOW)]),
+    # Another app's part that declares it writes to `run` (app:run:write): its own grant, apart from reading. A yes to
+    # reading never answers for writing, and writing declared does not let it read.
+    "other_app_writes": lambda b: AppCaller(id="walk", tools=["app_data", "app:run:write"]),
+    "other_app_writes_allowed": lambda b: AppCaller(id="walk", tools=["app_data", "app:run:write"], grants=[Grant(tool="app:run:write", permission=ALLOW)]),
+    "other_app_writes_denied": lambda b: AppCaller(id="walk", tools=["app_data", "app:run:write"], grants=[Grant(tool="app:run:write", permission=DENY)]),
+    "other_app_reads_allowed_writes_asked": lambda b: AppCaller(id="walk", tools=["app_data", "app:run", "app:run:write"], grants=[Grant(tool="app:run", permission=ALLOW)]),
+    "other_app_write_grant_undeclared": lambda b: AppCaller(id="walk", tools=["app_data", "app:run"], grants=[Grant(tool="app:run:write", permission=ALLOW)]),
 }
 
 # caller × action → the permission a call on `run` gets. read and add are app_data; rebuild is change_app, which the
@@ -95,6 +102,11 @@ TABLE = [
     ("other_app_allowed", "read", ALLOW), ("other_app_allowed", "add", DENY), ("other_app_allowed", "rebuild", DENY),
     ("other_app_denied", "read", DENY), ("other_app_denied", "add", DENY), ("other_app_denied", "rebuild", DENY),
     ("other_app_undeclared", "read", DENY), ("other_app_undeclared", "add", DENY), ("other_app_undeclared", "rebuild", DENY),
+    ("other_app_writes", "read", DENY), ("other_app_writes", "add", ASK), ("other_app_writes", "rebuild", DENY),
+    ("other_app_writes_allowed", "read", DENY), ("other_app_writes_allowed", "add", ALLOW), ("other_app_writes_allowed", "rebuild", DENY),
+    ("other_app_writes_denied", "read", DENY), ("other_app_writes_denied", "add", DENY), ("other_app_writes_denied", "rebuild", DENY),
+    ("other_app_reads_allowed_writes_asked", "read", ALLOW), ("other_app_reads_allowed_writes_asked", "add", ASK), ("other_app_reads_allowed_writes_asked", "rebuild", DENY),
+    ("other_app_write_grant_undeclared", "read", ASK), ("other_app_write_grant_undeclared", "add", DENY), ("other_app_write_grant_undeclared", "rebuild", DENY),
 ]
 
 

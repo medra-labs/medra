@@ -36,7 +36,10 @@ CSS variables, light and dark (`<html data-theme="light|dark">`):
   `medra.tools.call("app_data", { app: "<id>", action: "read" })`. It resolves with an object of that app's figures and
   latest entries (`{ id, name, summary, entries, ... }`, no `JSON.parse` needed) once the
   person allows the pair; until then the call fails and the part gets nothing, so it must look right without it (say
-  what it would show, or leave that piece out). Adding to or changing another app is always refused.
+  what it would show, or leave that piece out).
+- Adding to another app: declare `app:<id>:write` too, only when the plan says so, and call
+  `medra.tools.call("app_data", { app: "<id>", action: "add", values: {...} })`. It is a grant of its own, asked
+  apart from reading; until the person allows it the call fails and nothing is written.
 - `medra.fetch(url)`: a GET through the server's network tool, under the same per-host grant.
 - `medra.get(name)`, `medra.set(name, value)`: the screen's `$variables`.
 - `medra.haptic("tick" | "success" | "heavy")`, `medra.bell()`, `medra.keepAwake(on)`.

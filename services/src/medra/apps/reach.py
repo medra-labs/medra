@@ -9,7 +9,12 @@ that app ("always in Agua", which raises the agent's level there). Medra has rea
 
 Changing the app itself (`change_app`) is not decided here: its plan card is where the person sees what will be built,
 so the agent's own grants decide it. An app's own free-form part is not an agent: it reaches its own data under its own
-grants, and reads another app's data only when it declares that app and the person allowed the pair. An agent that is not the person's (a sub-agent, with no access set) follows its own grants too.
+grants, and reaches another app's data only as it declares it and the person allowed that pair: `app:<id>` to read it,
+`app:<id>:write` to add to it or change it. Each is its own grant, since a yes to reading is not a yes to changing. An
+agent that is not the person's (a sub-agent, with no access set) follows its own grants too.
+
+A call's scope says which of the two it needs (`scope_key`): `app:<id>` for a read, `app:<id>:write` for a change, so a
+grant for one never answers for the other.
 
 `app_permission` is called by every tool that reaches an app (through `ToolEntry.owner`, in `registry.decide_entry`), so
 the turn loop, a routine, the bridge and the phone's question cards all get the same answer.
@@ -21,6 +26,7 @@ from typing import Any
 from medra.harness.manifest import AppAccess, AppCaller, AppLevel, Permission
 
 READS = "app:"  # `app:<id>` among an app's tools: its parts read that other app's data
+WRITES = ":write"  # `app:<id>:write` among an app's tools: its parts add to or change that other app's data
 
 
 class AppAction(StrEnum):
@@ -31,6 +37,21 @@ class AppAction(StrEnum):
 
 # The level each action needs; the app itself needs none here (its plan card decides).
 NEEDS: dict[AppAction, AppLevel | None] = {AppAction.READ: AppLevel.READ, AppAction.CHANGE: AppLevel.CHANGE, AppAction.REBUILD: None}
+
+
+def scope_key(app_id: str, action: "AppAction") -> str:
+    """The grant a call on app [app_id] needs for [action], as declared and as granted: `app:<id>` to read, and
+    `app:<id>:write` to add to it or change it."""
+    return READS + app_id + (WRITES if action is AppAction.CHANGE else "")
+
+
+def declared_app(tool: str) -> tuple[str, bool] | None:
+    """The other app a declared tool names, and whether it writes there: `app:agua` is (agua, False) and
+    `app:agua:write` is (agua, True). None for any other tool."""
+    if not tool.startswith(READS):
+        return None
+    rest = tool[len(READS) :]
+    return (rest[: -len(WRITES)], True) if rest.endswith(WRITES) else (rest, False)
 
 
 def access_of(caller: Any) -> AppAccess | None:
@@ -55,14 +76,16 @@ def sees(caller: Any, app_id: str) -> bool:
 
 def app_permission(caller: Any, app_id: str, action: AppAction) -> Permission | None:
     """The permission a call by [caller] on app [app_id] gets for [action]: allow with the level it needs, ask without
-    it. An app reaches its own data under its own grants; another app's data it only reads, only when its parts declare
-    that app (`app:<id>` among its tools), and then the person's answer for that pair decides (asked until they say).
-    It never changes another app's data or rebuilds one. None means the caller's own grants and autonomy decide
-    (registry.decide_call)."""
+    it. An app reaches its own data under its own grants; another app's data it reads only when its parts declare
+    `app:<id>`, and adds to or changes only when they declare `app:<id>:write`, and then the person's answer for that
+    pair decides (asked until they say; the call's scope is the same key, scope_key). It never rebuilds another app.
+    None means the caller's own grants and autonomy decide (registry.decide_call)."""
     if isinstance(caller, AppCaller):
         if caller.id == app_id:
             return None
-        return None if action is AppAction.READ and READS + app_id in caller.tools else Permission.DENY
+        if action is AppAction.REBUILD:
+            return Permission.DENY
+        return None if scope_key(app_id, action) in caller.tools else Permission.DENY
     needed = NEEDS[action]
     level = level_of(caller, app_id)
     if needed is None or level is None:
