@@ -1,9 +1,11 @@
 {
-  "title": "Cabecera de las apps más limpia",
+  "title": "Iconos, skills y versiones de tus apps",
   "items": [
-    {"icon": "panel-top", "text": "Cada app muestra su icono, su nombre en una línea, Medra y ⋯. Recargar, borrar y lo demás van en el menú."},
-    {"icon": "undo-2", "text": "Borrar una app desde su menú se puede deshacer."},
-    {"icon": "list-checks", "text": "Mientras se hace una app, cada paso sale una sola vez."}
+    {"icon": "shapes", "text": "Las apps eligen su icono entre todos los de Lucide, y en Personalizar decides cómo se ven: neutro, sobre su color o con un fondo suave."},
+    {"icon": "book-open", "text": "«Skills» y «Servidores MCP» en cada agente: lo que tiene, para editarlo o quitarlo, y «Añadir» con buscador."},
+    {"icon": "check", "text": "Todos los editores guardan con un icono en la cabecera."},
+    {"icon": "history", "text": "Pídele a Medra volver a una versión anterior de una app o duplicarla; tus datos se quedan."},
+    {"icon": "cloud-sun", "text": "Iconos que dicen lo que pone al lado, y nombres de app cortos."}
   ],
-  "images": ["header.jpg", "menu.jpg"]
+  "images": ["icons.jpg", "agent-lists.jpg"]
 }
