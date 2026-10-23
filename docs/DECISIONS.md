@@ -292,6 +292,7 @@
   Reason: a screen that disappears and comes back reads as a crash, and a whole new screen costs a model call for what is usually one field.
 - An empty conversation id is never asked about (2026-10-23, decided by the assistant, technical). The home's away list gives `""` for a routine's run with no conversation, and the phone followed it with `GET /conversations//events` every few seconds. Every request about one conversation now builds its path in `AssistantClient.conversationPath`, which refuses an empty id, and the question watch never keeps one.
 
+- The launch video takes only the opening from the 2007 keynote (2026-10-23, Jose). The homage is the stage and the turn of "three things that are one" ending on the name; everything after is Medra's own motion graphics. Parodies of the format show it works as a short nod and turns into a joke or an imitation when it runs long. See `LAUNCH-VIDEO.md`.
 ## Open
 
 - Which actions stay in an app's header? (2026-10-23, proposed by the assistant, from the UX audit, V5.) Refresh, Medra, the bin and "…" leave the name about a fifth of the width. The name now takes a second line before it fades (`AppsSettings.titleLines`). The bin could move into "…", but DESIGN.md asks that a delete ask inside its own square, and a delete can now be undone for a few seconds. Should the bin stay in sight?

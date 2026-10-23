@@ -7,6 +7,8 @@ An idea, not yet written or shot. The video carries the idea behind Medra: how w
 Decided by the author (2026-10-19).
 
 1. **Homage opening.** A recreation of a keynote-style presentation, in the form of the 2007 iPhone launch: one person alone on a dark stage, a pause before the turn, the name said slowly. The text is new. The person is the author or an original avatar.
+   Only the characteristic opening is taken (Jose, 2026-10-23): the stage, and the turn of "three things that are one"
+   ending on the name. Nothing else of the original is followed.
 2. **Motion graphics.** As a keynote moves on to what the product does, the video moves on to what Medra has, shown as short pieces of motion graphics.
 3. **One quick contrast.** Agents live in the operating system, not inside each application. Apps stay installed and can be modified.
 4. **Glimpses of everyday use.** Fast, a few seconds each.
