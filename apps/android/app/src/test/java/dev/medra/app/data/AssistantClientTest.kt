@@ -9,7 +9,9 @@ class AssistantClientTest {
   @Test
   fun eachKindOfEventIsRead() {
     assertEquals(AssistantEvent.Delta("ro\"ot"), AssistantClient.event("""data: {"type": "delta", "text": "ro\"ot"}"""))
-    assertEquals(AssistantEvent.Retry, AssistantClient.event("""data: {"type": "retry", "text": ""}"""))
+    assertEquals(AssistantEvent.Retry(), AssistantClient.event("""data: {"type": "retry", "text": ""}"""))
+    assertEquals(AssistantEvent.Retry(RetryCause.Steer), AssistantClient.event("""data: {"type": "retry", "text": "{\"cause\": \"steer\"}"}"""))
+    assertEquals(AssistantEvent.Retry(RetryCause.Tool), AssistantClient.event("""data: {"type": "retry", "text": "{\"cause\": \"tool\"}"}"""))
     assertEquals(AssistantEvent.Status("Looking at the weather"), AssistantClient.event("""data: {"type": "status", "text": "Looking at the weather"}"""))
     // The question travels as JSON inside the event's text.
     val inner = kotlinx.serialization.json.buildJsonObject { put("id", "ask1"); put("title", "Saving to a note"); put("detail", "name: gym") }.toString()

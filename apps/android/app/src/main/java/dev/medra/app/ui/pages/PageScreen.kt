@@ -37,6 +37,8 @@ import dev.medra.app.GeneratedPage
 import dev.medra.app.R
 import dev.medra.app.ui.chat.FailureLine
 import dev.medra.app.ui.chat.ScreenIn
+import dev.medra.app.ui.chat.fixing
+import dev.medra.app.data.Stale
 import dev.medra.app.ui.feedback.StatusText
 import dev.medra.app.ui.motion.LocalMotion
 import dev.medra.app.ui.motion.StickyHeader
@@ -74,12 +76,14 @@ fun PageScreen(key: GeneratedPage, onBack: () -> Unit, onOpen: (GeneratedPage) -
     Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
       Spacer(Modifier.height(4.dp))
       val arriving = !state.cached
-      if (state.before.isNotEmpty()) SelectionContainer { WordsIn(state.before, MaterialTheme.typography.bodyLarge, animate = arriving) }
+      // After a retry what showed stays, quieter, until the new text takes its place (data/Held.kt).
+      val stale = if (state.working) state.stale else Stale()
+      if (state.before.isNotEmpty()) SelectionContainer(Modifier.fixing(stale.before)) { WordsIn(state.before, MaterialTheme.typography.bodyLarge, animate = arriving) }
       state.screen.piece?.let { piece ->
         // Inside a page a piece can still open a page, or ask the agent: the conversation gets that as its next message.
-        ProvideLive(state.screen.live) { ProvideSay({ said -> onAsk(said) }) { ProvideTap(viewModel::tap) { ScreenIn(piece, arriving, stagger) } } }
+        ProvideLive(state.screen.live) { ProvideSay({ said -> onAsk(said) }) { ProvideTap(viewModel::tap) { ScreenIn(piece, arriving, stagger, stale.pieces) } } }
       }
-      if (state.after.isNotEmpty()) SelectionContainer { WordsIn(state.after, MaterialTheme.typography.bodyLarge, animate = arriving) }
+      if (state.after.isNotEmpty()) SelectionContainer(Modifier.fixing(stale.after)) { WordsIn(state.after, MaterialTheme.typography.bodyLarge, animate = arriving) }
       // The line under what has arrived says what is still being written: the server's own status (a tool), or how many of
       // the screen's pieces are on screen, so the page is seen to grow piece by piece.
       if (state.working) {

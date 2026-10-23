@@ -3,7 +3,7 @@ import { compareRow } from "@medra/contract";
 import { medraLibrary } from "./library.ts";
 
 // Reads a screen with OpenUI's own reference reader and prints what it found wrong, as JSON.
-// Input on stdin: the program text. Output: { errors: [{ code, component, message }], unresolved: [...], sandboxes: [{ html, tools }],
+// Input on stdin: the program text. Output: { errors: [{ code, component, message, path, statement, severity? }], unresolved: [...], sandboxes: [{ html, tools }],
 // tree, state }. The sandboxes are the free-form parts the screen carries, so the backend can check their HTML
 // (services/src/medra/apps/sandbox.py). tree is the screen as the reader resolved it (elements with their props) and state
 // the $variables with their first values, so the backend can draw an approximation of it (services/src/medra/maker/render.py).
@@ -65,7 +65,7 @@ walk(parsed.root);
 const { meta } = parsed;
 console.log(
   JSON.stringify({
-    errors: meta.errors.map((e) => ({ code: e.code, component: e.component, message: e.message })),
+    errors: meta.errors.map((e) => ({ code: e.code, component: e.component, message: e.message, path: e.path, statement: e.statementId, ...(e.severity ? { severity: e.severity } : {}) })),
     unresolved: meta.unresolved,
     sandboxes,
     unbarred,

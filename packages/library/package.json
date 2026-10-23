@@ -12,6 +12,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "check": "node --experimental-strip-types src/check.ts",
+    "merge": "node --experimental-strip-types src/merge.ts",
     "bundle": "node bundle-check.mjs"
   },
   "dependencies": {

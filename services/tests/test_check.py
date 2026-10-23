@@ -12,6 +12,8 @@ def test_the_verdict_becomes_sentences_the_model_can_act_on():
     verdict = {"errors": [{"code": "type-mismatch", "component": "Row", "message": 'field "/icon" expects one of [...] but got "heart"'}], "unresolved": ["detail"]}
     assert faults_in(verdict) == ['Row: field "/icon" expects one of [...] but got "heart"', "detail is used but never defined"]
     assert faults_in({"errors": [], "unresolved": []}) == []
+    # The statement is named when the reader knows it, so the model can write that one alone.
+    assert faults_in({"errors": [{"component": "Row", "statement": "water", "message": "bad"}]}) == ["water (Row): bad"]
 
 
 def test_nothing_is_checked_when_the_reader_is_off_or_missing(tmp_path):
