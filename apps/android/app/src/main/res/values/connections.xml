@@ -89,7 +89,7 @@
     <string name="connector_reason_not_found">Your server does not have the program it uses. Whoever runs it can install it.</string>
     <string name="setup_none">Nothing to set up.</string>
     <string name="setup_sign_in">You only sign in.</string>
-    <string name="setup_own_client">The access has to be set up once on the service\'s site. The steps are below.</string>
+    <string name="setup_own_client">The access has to be set up once on the service\'s site, with guided steps.</string>
     <string name="setup_token">It needs a key you get on the service\'s site.</string>
     <string name="setup_headers">It needs a key from the service.</string>
     <string name="setup_env">It needs a few values for the program that runs on your server.</string>

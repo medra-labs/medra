@@ -88,7 +88,7 @@
     <string name="connector_reason_not_found">Tu servidor no tiene instalado el programa que usa. Quien lo cuida puede instalarlo.</string>
     <string name="setup_none">No hace falta configurar nada.</string>
     <string name="setup_sign_in">Solo hay que iniciar sesión.</string>
-    <string name="setup_own_client">Hay que preparar el acceso una vez en la web del servicio. Los pasos están abajo.</string>
+    <string name="setup_own_client">Hay que preparar el acceso una vez en la web del servicio, con pasos guiados.</string>
     <string name="setup_token">Necesita una clave que se saca en la web del servicio.</string>
     <string name="setup_headers">Necesita una clave del servicio.</string>
     <string name="setup_env">Necesita unos datos para el programa que corre en tu servidor.</string>

@@ -413,7 +413,7 @@ class ConnectionsScreenUiTest {
     rule.onNodeWithTag("add-catalog-search").performTextReplacement("calendar")
     rule.waitUntil(3_000) { rule.onAllNodes(androidx.compose.ui.test.hasTestTag("add-catalog-item-google_calendar")).fetchSemanticsNodes().isNotEmpty() }
     rule.onNodeWithTag("add-catalog-item-google_calendar").performClick()
-    rule.onNodeWithText("The access has to be set up once on the service's site. The steps are below.").performScrollTo().assertExists()
+    rule.onNodeWithText("The access has to be set up once on the service's site, with guided steps.").performScrollTo().assertExists()
     rule.onNodeWithTag("add-guide-google_calendar-copy-0").performScrollTo().assertTextEquals("https://medra.example.ts.net/connectors/oauth/callback")
     rule.onNodeWithTag("add-field-google_calendar-client_id").performScrollTo().performTextInput("123.apps.googleusercontent.com")
     rule.onNodeWithTag("add-field-google_calendar-client_secret").performScrollTo().performTextInput("GOCSPX-made-up")
