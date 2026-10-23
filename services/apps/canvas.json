@@ -1,6 +1,7 @@
 {
   "id": "canvas",
   "name": "Canvas",
+  "named": false,
   "icon": "layout-grid",
   "description": "A blank start for an app of its own, designed for what it is: a guide or reference to browse, something to learn or practise, a collection, a feed, a log of things. It keeps entries of any kind (a kind, an item and a note) and implies no layout; the builder writes its screen.",
   "fits": ["*"],

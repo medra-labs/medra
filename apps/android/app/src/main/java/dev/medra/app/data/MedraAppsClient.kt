@@ -254,7 +254,8 @@ class MedraAppsClient(
         name = o.text("name").orEmpty(),
         icon = o.text("icon") ?: "layout-grid",
         template = o.text("template").orEmpty(),
-        templateName = o.text("template_name") ?: o.text("template").orEmpty(),
+        // The kind as the person reads it; a server from before kind_name sends only the template's name.
+        templateName = o.text("kind_name") ?: o.text("template_name") ?: o.text("template").orEmpty(),
         description = o.text("description").orEmpty(),
         paused = o.text("state") == "paused",
         widget = (o["widget"] as? JsonPrimitive)?.booleanOrNull ?: false,
