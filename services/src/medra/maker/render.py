@@ -383,13 +383,13 @@ class Renderer:
     def available(self) -> bool:
         return self.browser is not None
 
-    async def _browser(self, file: Path, width: int, height: int, out: Path | None) -> str:
+    async def _browser(self, file: Path, width: int, height: int, out: Path | None, dark: bool = False) -> str:
         """Runs the browser once on [file]: a picture into [out], or the page's DOM as text when [out] is None."""
         assert self.browser is not None
         async with self.gate:
-            return await self._browser_now(file, width, height, out)
+            return await self._browser_now(file, width, height, out, dark)
 
-    async def _browser_now(self, file: Path, width: int, height: int, out: Path | None) -> str:
+    async def _browser_now(self, file: Path, width: int, height: int, out: Path | None, dark: bool = False) -> str:
         assert self.browser is not None
         s = self.settings
         with tempfile.TemporaryDirectory(prefix="medra-render-") as profile:
@@ -406,6 +406,8 @@ class Renderer:
                 f"--force-device-scale-factor={s.app_maker_scale}",
                 f"--virtual-time-budget={s.app_maker_render_wait_ms}",
                 "--run-all-compositor-stages-before-draw",
+                # A dark render answers prefers-color-scheme as the phone does in Medra's dark (PieceSandbox.sandboxContext).
+                *(["--force-dark-mode"] if dark else []),
                 *([] if s.app_maker_render_network else ["--host-resolver-rules=MAP * ~NOTFOUND"]),
                 *s.app_maker_browser_args,
                 f"--screenshot={out}" if out else "--dump-dom",
@@ -442,19 +444,20 @@ class Renderer:
         known = set(self.images)
         file.write_text(build())
         try:
-            report = self.report_of(await self._browser(file, width, height, None))
+            dark = theme == "dark"
+            report = self.report_of(await self._browser(file, width, height, None, dark))
             asked = [str((c.get("args") or {}).get("find") or "") for part in report.get("parts") or [] for c in part.get("calls") or [] if c.get("op") == "image"]
             new = [q for q in dict.fromkeys(asked) if q.strip() and q.strip().lower() not in known]
             if new and self.pictures is not None and callable(document):
                 for query, url in (await self.pictures.many(new)).items():
                     self.images[query.strip().lower()] = url
                 file.write_text(build())
-                report = self.report_of(await self._browser(file, width, height, None))
+                report = self.report_of(await self._browser(file, width, height, None, dark))
             tall = height
             if grow:
                 tall = max(height, min(int((report.get("measure") or {}).get("height") or height) + 8, height * self.settings.app_maker_measure.max_screens))
             picture = self.folder / f"{name}-{theme}.png"
-            await self._browser(file, width, tall, picture)
+            await self._browser(file, width, tall, picture, dark)
             return Render(name, theme, picture if picture.exists() else None, report, None if picture.exists() else "no picture was written")
         except (OSError, TimeoutError) as error:
             return Render(name, theme, None, {}, f"the browser failed: {type(error).__name__}")
@@ -510,7 +513,7 @@ class Renderer:
         file.write_text(document)
         height = s.app_maker_height_dp if props.get("layout") == "full" else int(props.get("height") or s.app_maker_measure.part_height_dp)
         try:
-            return self.report_of(await self._browser(file, s.app_maker_width_dp, height, None))
+            return self.report_of(await self._browser(file, s.app_maker_width_dp, height, None, theme == "dark"))
         except (OSError, TimeoutError) as error:
             return {"faults": [f"the browser failed: {type(error).__name__}"]}
 

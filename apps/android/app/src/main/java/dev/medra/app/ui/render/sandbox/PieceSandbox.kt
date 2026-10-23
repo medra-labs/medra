@@ -153,8 +153,11 @@ fun PieceSandbox(p: Piece.Sandbox, fill: Boolean = false) {
   // The app's own colour is the part's `--data`; a new one makes the page again.
   val hue = AppHue.of(host.context()["color"] as? JsonObject)
   val document = remember(p.html, granted, hue, css) { SandboxDocument.wrap(shell, css, bridge, p.html, dark, reduced, Locale.getDefault().toLanguageTag(), granted, hue) }
-  val webView = remember(p.html) {
-    sandboxWebView(context, allowed = { allowedNow.value }) { raw, view ->
+  // The page's prefers-color-scheme is the WebView's context's isLightTheme, not data-theme: a part written with that media
+  // query followed the theme of Medra's manifest (always light) instead of the one the person chose. The view is made in
+  // Medra's theme of the moment, and made again when it changes.
+  val webView = remember(p.html, dark) {
+    sandboxWebView(sandboxContext(context, dark), allowed = { allowedNow.value }) { raw, view ->
       val call = BridgeProtocol.read(raw, look.maxMessageChars) ?: return@sandboxWebView
       scope.launch { answer(call, view, current.value, hostNow.value, liveNow.value, questions, finder, look.maxPictureBytes) }
     }
@@ -313,6 +316,10 @@ private suspend fun runTool(id: Long, name: String, args: JsonObject, view: WebV
 
 /** The WebView a part runs in, with everything a part does not need turned off. */
 @SuppressLint("SetJavaScriptEnabled")
+/** [context] in Medra's light or dark, so the page's prefers-color-scheme says the theme the person sees. */
+internal fun sandboxContext(context: Context, dark: Boolean): Context =
+  android.view.ContextThemeWrapper(context, if (dark) R.style.Theme_Medra_Sandbox_Dark else R.style.Theme_Medra_Sandbox_Light)
+
 private fun sandboxWebView(context: Context, allowed: () -> List<String>, onMessage: (String, WebView) -> Unit): WebView {
   val view = WebView(context)
   // The page's height is the view's, so a part that fills the screen (height: 100%) fills exactly the room it was given.

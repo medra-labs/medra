@@ -97,7 +97,7 @@ async def test_renders_run_side_by_side_up_to_the_setting(tmp_path):
     renderer = Renderer(cfg, tmp_path, browser="stand-in")
     running = most = 0
 
-    async def browser(file, width, height, out):
+    async def browser(file, width, height, out, dark=False):
         nonlocal running, most
         running += 1
         most = max(most, running)
@@ -128,11 +128,11 @@ async def test_both_themes_get_their_pictures_whichever_render_finds_them_first(
     real = renderer._browser_now
     first = {"light": True}
 
-    async def light_late(file, width, height, out):
+    async def light_late(file, width, height, out, dark=False):
         if "light" in file.name and out is None and first["light"]:
             first["light"] = False
             await asyncio.sleep(1.5)  # the dark render reads its page and finds the picture meanwhile
-        return await real(file, width, height, out)
+        return await real(file, width, height, out, dark)
 
     renderer._browser_now = light_late  # type: ignore[method-assign]
     html = '<style>img{width:80px;height:80px;display:block}</style><img data-find="Naruto Uzumaki" alt="Naruto">'
@@ -179,3 +179,18 @@ async def test_the_clock_counts_each_tool_and_leaves_the_rest_to_the_model():
     spent = clock.report()
     assert spent["tools"]["app_look"]["calls"] == 2 and spent["tool_seconds"] >= 0.04
     assert "app_look 2x" in spent["line"]
+
+
+@needs_reader
+@pytest.mark.anyio
+async def test_a_dark_render_answers_prefers_color_scheme_as_dark(tmp_path):
+    """A part written with the media query is drawn in the dark render as the phone draws it in Medra's dark."""
+    cfg = settings(tmp_path)
+    renderer = Renderer(cfg, tmp_path)
+    if not renderer.available:
+        pytest.skip("no headless browser on this machine")
+    html = "<style>p{color:#123456}@media (prefers-color-scheme: dark){p{color:#abcdef}}</style><p>Hola</p>"
+    verdict = library_reader(cfg)(f'root = Reply([p])\np = Sandbox({json.dumps(html)}, "Tema", 120)')
+    renders, _ = await renderer.screen(verdict["tree"], verdict["state"], {"app": {"id": "a", "name": "A"}, "lang": "es", "data": {}, "vars": {}}, [], "A")
+    palette = {r.theme: " ".join(r.report["parts"][0]["measure"]["palette"]) for r in renders}
+    assert "rgb(18, 52, 86)" in palette["light"] and "rgb(171, 205, 239)" in palette["dark"]
