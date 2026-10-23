@@ -134,10 +134,11 @@ WAITS = "queued"
 
 def tell_away(settings: Settings, notices: Any, pusher: Any, why: str, conversation: str | None, run: str | None, agent: str | None, action: str, until: str | None, language: str | None) -> dict[str, Any] | None:
     """One notification that opens the conversation, for a phone action while the person is away: [why] is ASKS or
-    WAITS. It goes through the one rule for notifications (notify/book.decide_notice): the server's switch, the person's
+    WAITS. It goes through the gate, the one rule for notifications (notify/book.NoticeBook.decide): the server's switch, the person's
     mute of that agent and the quiet hours. It is Medra's own question, so no grant or daily cap holds it."""
     from medra.harness.manifest import Permission
-    from medra.notify.book import clip, decide_notice
+    from medra.notify.book import clip
+    from medra.wake.gate import Because
 
     if notices is None:
         return None
@@ -153,16 +154,17 @@ def tell_away(settings: Settings, notices: Any, pusher: Any, why: str, conversat
             shown = ""
     title = words.get(why) or why
     line = action if why == ASKS else (words.get("queued_line") or "{action}").format(action=action, until=shown)
-    verdict = decide_notice(
+    verdict = notices.decide(
+        agent=agent,
+        because=Because.QUESTION,
         enabled=settings.notify_enabled,
         has_agent=True,
         permission=Permission.ALLOW,
         approved=True,
         muted=bool(agent) and notices.muted(agent),
-        now=notices.now(),
-        quiet_hours=settings.wake_quiet_hours,
         sent_today=0,
         cap=0,
+        context={"conversation": conversation, "run": run, "from": "phone_" + why},
     )
     row = notices.record(
         {
@@ -177,6 +179,7 @@ def tell_away(settings: Settings, notices: Any, pusher: Any, why: str, conversat
             "from": "phone_" + why,
             "outcome": "sent" if verdict.send else "held",
             "reason": str(verdict.reason),
+            "decision": verdict.decision,
         }
     )
     if verdict.send and pusher is not None:

@@ -5,10 +5,11 @@ from typing import Any
 
 from medra.harness.manifest import Effect, Permission, decide
 from medra.harness.runs import CURRENT, ID
-from medra.notify.book import NoticeBook, clip, decide_notice
+from medra.notify.book import NoticeBook, clip
 from medra.notify.push import Pusher
 from medra.settings import Settings
 from medra.tools.registry import CALLING, Told, ToolEntry, define, says
+from medra.wake.gate import Because
 from medra.wake.waker import current_routine
 
 OPENS = ("conversation", "app", "home")
@@ -48,16 +49,17 @@ def notify_tools(
         calling = CALLING.get()
         agent = calling.agent if calling else None
         agent_id = getattr(agent, "id", None)
-        verdict = decide_notice(
+        verdict = book.decide(
+            agent=agent_id,
+            because=Because.AGENT,
             enabled=settings.notify_enabled,
             has_agent=agent is not None,
             permission=decide(agent, entry.tool) if agent is not None else Permission.DENY,
             approved=bool(calling and calling.approved),
             muted=(book.muted(agent_id) or book.routine_muted(agent_id, current_routine.get())) if agent_id else False,
-            now=book.now(),
-            quiet_hours=settings.wake_quiet_hours,
             sent_today=book.sent_today(agent_id) if agent_id else 0,
             cap=book.cap(agent_id) if agent_id else 0,
+            context={"routine": current_routine.get(), "conversation": scope.conversation if scope else None, "run": scope.run if scope else None, "importance": args.get("importance") or "normal", "from": "notify"},
         )
         row = book.record(
             {
@@ -71,6 +73,7 @@ def notify_tools(
                 "routine": current_routine.get(),
                 "outcome": "sent" if verdict.send else "held",
                 "reason": str(verdict.reason),
+                "decision": verdict.decision,
             }
         )
         facts = {"id": row["id"], "title": title, "line": line, "sent": row.get("outcome") == "sent", "reason": row.get("reason")}

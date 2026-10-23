@@ -21,6 +21,7 @@ from medra.learning.learners import app_habits, at, clock, day_shape, last_night
 from medra.learning.store import LEARNERS, SignalStore
 from medra.memory.book import MemoryBook
 from medra.settings import Settings
+from medra.wake.gate import Because, Facts, Kind
 
 log = logging.getLogger("medra")
 
@@ -38,6 +39,7 @@ class Learner:
         memory: MemoryBook,
         now: Callable[[], datetime] | None = None,
         log_wake: Callable[[dict[str, Any]], None] | None = None,
+        gate: Any = None,
     ):
         self.settings = settings
         self.store = store
@@ -45,6 +47,7 @@ class Learner:
         self.memory = memory
         self.now = now or (lambda: datetime.now().astimezone())
         self.log_wake = log_wake or (lambda row: None)
+        self.gate = gate  # wake/gate.py; the server gives the waker's, so the consolidation is decided and logged there
         self.lock = asyncio.Lock()
 
     def runs(self, name: str) -> bool:
@@ -98,8 +101,21 @@ class Learner:
             switches = self.store.switches()
             switches["consolidated"] = now.date().isoformat()
             self.store._save_switches(switches)  # marked before it runs: a restart in the middle does not run it twice
+            decision = None
+            if self.gate is not None:
+                verdict = self.gate.decide(
+                    Kind.LEARNING,
+                    Facts(),
+                    agent="general",
+                    subject="learning",
+                    because=Because.SCHEDULE if trigger == "time" else Because.HAND,
+                    by_hand=trigger != "time",
+                    context={"routine": "learning", "learners": [n for n in LEARNERS if self.runs(n)]},
+                )
+                decision = verdict.id
             row = {"id": f"l{now.strftime('%Y%m%d%H%M%S')}", "agent": "general", "routine": "learning", "name": self.facts.note_name(self.store.language()), "trigger": {"kind": trigger},
-                   "at": now.isoformat(timespec="seconds"), "conversation": "", "opens": "learning", "outcome": "running"}
+                   "at": now.isoformat(timespec="seconds"), "conversation": "", "opens": "learning", "outcome": "running",
+                   **({"decision": decision} if decision else {})}
             self.log_wake(row)
             try:
                 result = self.consolidate()

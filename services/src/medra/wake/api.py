@@ -131,12 +131,36 @@ def add_wake_routes(app: FastAPI, waker: Waker, routines: RoutineBook, book: Age
             raise failed(error) from error
         return await waker.wake(routine, {"kind": "manual"})
 
+    def why(rows: list[dict[str, Any]], lang: str | None) -> list[dict[str, Any]]:
+        """Each wake with `why`: the gate's decision, the rule that made it and what was known then, as data and in the
+        person's words (wake/gate.py, `Gate.explain`). A wake from before the gate has none."""
+        decisions = waker.gate.log.many([str(r["decision"]) for r in rows if r.get("decision")])
+        out = []
+        for row in rows:
+            found = decisions.get(str(row.get("decision") or ""))
+            out.append({**row, "why": waker.gate.explain(found, lang, wake=row) if found else None})
+        return out
+
     @app.get("/wakes", dependencies=[Depends(authorize)])
-    async def wakes(agent: str | None = None, routine: str | None = None, ran: bool = False, hours: float | None = None, limit: int = 100) -> list[dict[str, Any]]:
+    async def wakes(agent: str | None = None, routine: str | None = None, ran: bool = False, hours: float | None = None, limit: int = 100, lang: str | None = None) -> list[dict[str, Any]]:
         """Every wake, newest first: which routine, what woke it, when, what it did and how it ended (or why it did not
         start). `ran` leaves out the skipped ones, `hours` looks only that far back. A run still going says `waiting` and
-        its `question` when it waits for the person."""
-        return faces(waker.rows(agent=agent, routine=routine, ran=ran, hours=hours, limit=max(1, min(limit, 500))))
+        its `question` when it waits for the person. `why` says why it woke or did not, in [lang]."""
+        return why(faces(waker.rows(agent=agent, routine=routine, ran=ran, hours=hours, limit=max(1, min(limit, 500)))), lang)
+
+    @app.get("/decisions", dependencies=[Depends(authorize)])
+    async def decisions(days: int = 1, agent: str | None = None, kind: str | None = None, limit: int = 200) -> list[dict[str, Any]]:
+        """The gate's decisions of the last [days] days, newest first, each with its features and its outcome as far as it
+        is known. Read only: what a model learns from later (services/README.md, "The gate")."""
+        return waker.gate.rows(max(1, min(days, waker.settings.gate.keep_days)), agent, kind)[: max(1, min(limit, 5000))]
+
+    @app.get("/decisions/stats", dependencies=[Depends(authorize)])
+    async def decision_stats(days: int | None = None, bucket: int | None = None) -> dict[str, Any]:
+        """Counts of the gate's decisions over the last [days] days (`gate.stats_days`): by agent, by kind, by hour in
+        buckets of [bucket] hours (`gate.stats_hour_bucket`), with the rule that decided and the settled outcomes."""
+        g = waker.settings.gate
+        waker.gate.settle()
+        return waker.gate.stats(max(1, min(days or g.stats_days, g.keep_days)), bucket or g.stats_hour_bucket)
 
     @app.get("/wakes/away", dependencies=[Depends(authorize)])
     async def away() -> list[dict[str, Any]]:

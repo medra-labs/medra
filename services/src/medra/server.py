@@ -70,11 +70,12 @@ from medra.tools.weather import Forecast, forecaster
 from medra.wake.api import add_away_routes, add_wake_routes
 from medra.wake.away import Seen, World as AwayWorld, assemble as assemble_away, gather as gather_away, words_in as away_words
 from medra.morning import MorningBook, MorningError, MorningSummary, agent_facts, app_facts, weather_facts
-from medra.notify.book import clip, decide_notice
+from medra.notify.book import clip
 from medra.harness.manifest import Effect
 from medra.tools.registry import available_to, bundle_of, with_bundles
 from medra.wake.routines import Routine, RoutineBook, RoutineError, change_of as routine_change
 from medra.wake.signals import Signals
+from medra.wake.gate import Because, Gate
 from medra.wake.waker import Waker
 
 log = logging.getLogger("medra")
@@ -414,6 +415,16 @@ def create_app(
         return run.id
 
     waker = Waker(settings, routines, runs, begin, active)
+    # One gate decides every wake and every notice and logs each decision (wake/gate.py); the notices share the waker's.
+    gate = waker.gate
+    notices.gate = gate
+    gate.notices = notices.rows
+
+    def tool_writes(name: str) -> bool:
+        entry = tools.get(name)
+        return entry is not None and effect_of(entry.tool) is Effect.WRITE
+
+    gate.writes = tool_writes
     # What each agent's runs wait on or ended in, for its state on the list (harness/agents.py).
     runs.listeners.append(book.heard)
 
@@ -467,6 +478,7 @@ def create_app(
 
     # What agents did while the person was away, for the home's block (wake/away.py).
     away_seen = Seen(settings, waker.now)
+    gate.seen = away_seen
 
     def away_world(language: str | None) -> AwayWorld:
         # The home asks in the phone's language: what runs with nobody there (routines, the summary) is written in it.
@@ -530,16 +542,17 @@ def create_app(
         entry = tools.get("notify")
         if agent is None or entry is None:
             return None
-        verdict = decide_notice(
+        verdict = notices.decide(
+            agent=agent.id,
+            because=Because.SCHEDULE,
             enabled=settings.notify_enabled,
             has_agent=True,
             permission=decide(agent, entry.tool),
             approved=False,
             muted=notices.muted(agent.id),
-            now=notices.now(),
-            quiet_hours=settings.wake_quiet_hours,
             sent_today=notices.sent_today(agent.id),
             cap=notices.cap(agent.id),
+            context={"routine": "morning", "from": "morning"},
         )
         row = notices.record(
             {
@@ -554,16 +567,18 @@ def create_app(
                 "from": "morning",
                 "outcome": "sent" if verdict.send else "held",
                 "reason": str(verdict.reason),
+                "decision": verdict.decision,
             }
         )
         if verdict.send:
             pusher.ping(notices.endpoints())
         return row
 
-    morning = MorningSummary(settings, morning_book, waker.now, morning_facts, morning_turn, lambda day, card: write_card(settings, day, card), lambda day: read_card(settings, day), morning_notify, waker.log.write)
+    morning = MorningSummary(settings, morning_book, waker.now, morning_facts, morning_turn, lambda day, card: write_card(settings, day, card), lambda day: read_card(settings, day), morning_notify, waker.log.write, gate)
 
     # Learning from the person through permissions (medra/learning): signals in, learners, "Lo que sé de ti", offers.
-    learner = Learner(settings, SignalStore(settings, waker.now), FactBook(settings, waker.now), memory, waker.now, waker.log.write)
+    learner = Learner(settings, SignalStore(settings, waker.now), FactBook(settings, waker.now), memory, waker.now, waker.log.write, gate)
+    gate.signals = learner.store
     for entry in learning_tools(learner):
         tools.setdefault(entry.tool.name, entry)
 
