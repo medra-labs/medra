@@ -220,7 +220,7 @@ def test_a_copy_is_a_new_app_with_a_copys_name_in_the_persons_language(tmp_path)
     first = book.duplicate(app_id)
     assert (first["id"], first["name"]) == ("agua-copia", "Agua (copia)")
     assert first["params"]["goal"] == 2000 and first["color"]["name"] == "green" and first["tools"] == ["network:api.open-meteo.com"]
-    assert first["grants"] == []  # the copy asks again
+    assert first["grants"] == [{"tool": "network:api.open-meteo.com", "permission": "allow"}]  # the copy keeps the original's answers
     assert [r["summary"] for r in book.versions_of(first["id"])] == ["Copia de Agua"]
     second = book.duplicate(app_id, lang="en")
     assert (second["id"], second["name"]) == ("agua-copy", "Agua (copy)")

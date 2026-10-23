@@ -698,8 +698,10 @@ class AppBook:
     def duplicate(self, app_id: str, data: bool | None = None, lang: str | None = None) -> dict[str, Any]:
         """A new app made as a copy of this one: the same look, params and tools, a new id and the name of a copy in the
         person's language ([lang], or the app's). Its records come too when [data] says so (app_copy_data when None);
-        otherwise it starts as a new app of its kind would. The answers the person gave for the original's tools are
-        not copied: the copy asks again. Its history starts with the copy."""
+        otherwise it starts as a new app of its kind would. It keeps the answers the person gave for the original's
+        tools (each host, each app it reads or writes to, allowed or refused), so a copy asks nothing the original did
+        not; only a grant on the original's own data is left, since every app has its own. Its history starts with the
+        copy."""
         app = self._instance(app_id)
         template = self.template(app.template)
         if self.settings.max_apps and len(self._all()) >= self.settings.max_apps:
@@ -714,7 +716,8 @@ class AppBook:
         while new_id in taken:
             n += 1
             new_id = f"{base}-{n}"
-        copy = app.model_copy(update={"id": new_id, "name": name, "own_name": name, "created": self._today(), "conversation": None, "grants": [], "state": "active", "note": "", "store": "", "agents": None})
+        kept = [g for g in app.grants if (declared_app(g.tool) or ("", False))[0] != app.id]
+        copy = app.model_copy(update={"id": new_id, "name": name, "own_name": name, "created": self._today(), "conversation": None, "grants": kept, "state": "active", "note": "", "store": "", "agents": None})
         if app.store:
             copy = copy.model_copy(update={"store": self.new_store_key(new_id)})
             ctx = self._context(copy, template)

@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from medra.apps.book import AppBook
 from medra.apps.sandbox import sandbox_faults
+from medra.harness.manifest import Grant, Permission
 from medra.server import create_app
 from medra.settings import Settings
 
@@ -153,13 +154,33 @@ def test_a_grant_does_not_outlive_the_declaration(tmp_path):
         assert read_agua(c).status_code == 200
 
 
-def test_a_copy_asks_again_before_reading_another_app(tmp_path):
-    cfg, book = two_apps(tmp_path)
-    book.grant("comidas", "app:agua", "allow")
+# Every kind of answer an app keeps for its tools: a host, an app it reads, an app it writes to.
+KEPT = ["network:api.open-meteo.com", "app:agua", "app:agua:write"]
+
+
+@pytest.mark.parametrize("answer", ["allow", "deny"])
+@pytest.mark.parametrize("tool", KEPT)
+def test_a_copy_keeps_every_answer_the_original_had(tmp_path, tool, answer):
+    cfg, book = two_apps(tmp_path, KEPT)
+    book.grant("comidas", tool, answer)
     copy = book.duplicate("comidas")
-    assert copy["reads"][0]["permission"] == "ask"
+    assert {g["tool"]: g["permission"] for g in copy["grants"]} == {tool: answer}
     with TestClient(create_app(cfg)) as c:
-        assert c.post(f"/apps/{copy['id']}/tools/app_data", json={"args": {"app": "agua", "action": "read"}}).status_code == 403
+        permissions = {t["name"]: t["permission"] for t in c.get(f"/apps/{copy['id']}/tools").json()}
+        assert permissions[tool] == answer
+        if tool.startswith("app:"):
+            action = "add" if tool.endswith(":write") else "read"
+            got = c.post(f"/apps/{copy['id']}/tools/app_data", json={"args": {"app": "agua", "action": action, "values": {"value": 250}}})
+            assert got.status_code == (200 if answer == "allow" else 403)
+
+
+def test_a_copy_leaves_a_grant_on_the_originals_own_data_since_it_has_its_own(tmp_path):
+    cfg, book = two_apps(tmp_path)
+    agua = book.instance("agua")
+    own = [Grant(tool="app:agua", permission=Permission.ALLOW), Grant(tool="app:agua:write", permission=Permission.ALLOW), Grant(tool="network:api.open-meteo.com", permission=Permission.ALLOW)]
+    book._save(agua.model_copy(update={"grants": own}))
+    copy = book.duplicate("agua")
+    assert [g["tool"] for g in copy["grants"]] == ["network:api.open-meteo.com"]
 
 
 # What a part may declare to read: app:<id> of one of the person's apps, at most app_reads_max of them.
