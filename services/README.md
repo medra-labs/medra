@@ -321,12 +321,9 @@ summary, made at once if the scheduler has not made it yet. Turned off, the day 
   tools in `morning.tools` and, with `morning.connectors`, the connectors given to that agent, only those that do not
   write and run without asking. The guidance names the connected services it may read; with none, it says nothing of
   them. The answer is a screen and one plain line.
-- **Sleep and an alarm.** Only when the person turned on learning their sleep (which needs the screen signal; see
-  "Learning from the person"), the facts also carry last night's sleep from the screen ("7 h 40, from 23:30 to 07:10",
-  with `morning.sleep_line`) and, with `morning.alarm`, a proposed alarm for tomorrow: `morning.alarm_lead_minutes`
-  before tomorrow's first event with a time (from the calendar signal, when allowed), or else the usual waking time, never
-  before `morning.alarm_earliest`, with the bedtime the usual hours of sleep would mean. It is only proposed; nothing sets
-  an alarm.
+- **Sleep.** Only when the person turned on learning their sleep (which needs the screen signal; see "Learning from the
+  person"), the facts also carry last night's sleep from the screen ("7 h 40, from 23:30 to 07:10", with
+  `morning.sleep_line`). The summary proposes no alarm: the adviser's night review does.
 - **The notification.** With `notify` on, one notification (`Tu mañana` and the line, opening the home), decided as any
   agent's: the agent's grant for `notify`, the person's mute, the quiet hours and the daily cap. Its source is `morning`,
   so "Silenciar esto" turns the summary off.
@@ -360,9 +357,6 @@ It is also a source in `GET /notifications/sources` (`id: "morning"`), whose swi
 | `morning.dir` | `data/morning` |
 | `morning.debug_trigger` | `false` |
 | `morning.sleep_line` | `true` |
-| `morning.alarm` | `true` |
-| `morning.alarm_lead_minutes` | `75` |
-| `morning.alarm_earliest` | `05:30` |
 
 ## Learning from the person
 
@@ -404,6 +398,10 @@ signal kind and every learner starts off and is offered (`GET /offers`).
   manifest (`routines`): "Repaso del día" every day at 22:00 and "Repaso de la semana" on Sundays at 19:00. Both can be
   changed or deleted like any routine. Its grants: `learning_read`, `notes_add` and `notify` allowed; the rest follows
   its autonomy.
+- **Tomorrow's alarm.** `learning_read` ends with a proposed alarm for tomorrow when `learning.alarm.on`: tomorrow's first
+  event with a time minus `learning.alarm.lead_minutes` (with the calendar allowed), or else the usual waking time (with
+  the sleep learned), never before `learning.alarm.earliest`, with the bedtime the usual hours of sleep would mean. The
+  night review proposes it in "Consejos" and a notification. It is only proposed; the adviser has no phone tools.
 
 | Endpoint | What it does |
 | --- | --- |
@@ -466,6 +464,7 @@ dismissed is not offered.
 | `learning.note_group` | `about` |
 | `learning.summary_days` | `7` |
 | `learning.adviser` | `adviser` |
+| `learning.alarm` | `on` true, `lead_minutes` 75, `earliest` `05:30` |
 | `offers.enabled` | `true` |
 | `offers.dir` | `data/offers` |
 

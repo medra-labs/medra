@@ -1141,6 +1141,15 @@ class Morning(Strict):
     """The morning summary (morning.py): a short card of the day, made at the time the person chose, on the home and in one
     notification. The person's own on/off, time and notification are kept apart (`dir`) and start from these defaults."""
 
+    @model_validator(mode="before")
+    @classmethod
+    def _older(cls, data: Any) -> Any:
+        """Settings written when the summary proposed tomorrow's alarm: the adviser's night review does now
+        (`learning.alarm`), so those are dropped."""
+        if isinstance(data, dict):
+            data = {k: v for k, v in data.items() if k not in ("alarm", "alarm_lead_minutes", "alarm_earliest")}
+        return data
+
     enabled: bool = Field(default=True, description="Whether the server may make a morning summary at all. Off, the person cannot turn it on either, and the day card works as before.")
     on: bool = Field(default=False, description="Whether the summary is made every morning until the person says otherwise. Off until the person turns it on: it is something they add if they want it, not a fixed part of Medra.")
     at: str = Field(default="07:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="The time of day it is made, as HH:MM, until the person moves it. Inside the quiet hours it waits for them to end.")
@@ -1161,9 +1170,6 @@ class Morning(Strict):
     titles: dict[str, str] = Field(default_factory=lambda: {"en": "Your morning", "es": "Tu mañana"}, description="The title of its notification, by language code.")
     debug_trigger: bool = Field(default=False, description="Whether POST /debug/morning makes the summary now, for trying it out. Off on a real server.")
     sleep_line: bool = Field(default=True, description="Whether the summary says how long the person slept last night. Only when they allowed the screen signal and turned on learning their sleep (learning/).")
-    alarm: bool = Field(default=True, description="Whether the summary proposes an alarm time for tomorrow, from their usual sleep and tomorrow's first event. It only proposes; nothing sets an alarm.")
-    alarm_lead_minutes: int = Field(default=75, ge=0, le=600, description="How long before tomorrow's first event the proposed alarm rings.")
-    alarm_earliest: str = Field(default="05:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="No alarm is proposed earlier than this time, as HH:MM.")
 
 
 Who = Literal["fixed", "propose", "adapt"]
@@ -1249,6 +1255,15 @@ class SleepLearner(Strict):
     window_days: int = Field(default=14, ge=1, description="How many recent days it looks at.")
 
 
+class AlarmProposal(Strict):
+    """The alarm the adviser's night review proposes for tomorrow (learning/consolidate.py, propose_alarm), from the
+    person's usual sleep and tomorrow's first event. It only proposes; nothing sets an alarm."""
+
+    on: bool = Field(default=True, description="Whether the adviser is told a proposed alarm for tomorrow when it reads what Medra learned. Only with the sleep learned or the calendar allowed.")
+    lead_minutes: int = Field(default=75, ge=0, le=600, description="How long before tomorrow's first event the proposed alarm rings.")
+    earliest: str = Field(default="05:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="No alarm is proposed earlier than this time, as HH:MM.")
+
+
 class RoutineLearner(Strict):
     on: bool = Field(default=False, description="Whether Medra learns the person's routines (places and times) from their visits. Offered, never on by itself.")
     min_weeks: int = Field(default=3, ge=1, description="In how many different weeks a visit must repeat on the same weekday at a similar time to be a routine.")
@@ -1324,6 +1339,7 @@ class Learning(Strict):
     routines: RoutineLearner = Field(default_factory=RoutineLearner, description="Learning the person's routines from their visits.")
     apps: AppLearner = Field(default_factory=AppLearner, description="Learning the person's app habits.")
     day: DayLearner = Field(default_factory=DayLearner, description="Learning the usual shape of the person's day.")
+    alarm: AlarmProposal = Field(default_factory=AlarmProposal, description="The alarm the adviser proposes for tomorrow in its night review.")
     max_batch_items: int = Field(default=5000, ge=1, description="The most signals one request may carry.")
     consolidate_at: str = Field(default="03:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="When, every day, the learners run over the signals and the facts are brought up to date, as HH:MM.")
     forget_after_days: int = Field(default=60, ge=1, description="A learned fact not seen again for this many days is dropped. One the person corrected stays.")
@@ -1345,7 +1361,7 @@ def _offer_words() -> dict[str, dict[str, str]]:
             "adviser.title": "Adviser",
             "adviser.what": "An agent that looks over your day each night and your week on Sunday, and proposes or reminds. Hired like any other.",
             "learn.sleep.title": "Learn when you sleep",
-            "learn.sleep.what": "From when the screen goes off and on. The morning summary can then tell you how you slept and propose an alarm.",
+            "learn.sleep.what": "From when the screen goes off and on. The morning summary can then tell you how you slept, and the adviser can propose an alarm.",
             "learn.routines.title": "Learn your routines",
             "learn.routines.what": "From the places you go and when, such as the gym on Tuesdays and Thursdays.",
             "learn.apps.title": "Learn your app habits",
@@ -1367,7 +1383,7 @@ def _offer_words() -> dict[str, dict[str, str]]:
             "adviser.title": "Consejero",
             "adviser.what": "Un agente que repasa tu día cada noche y tu semana el domingo, y propone o recuerda. Se contrata como cualquier otro.",
             "learn.sleep.title": "Aprender cuándo duermes",
-            "learn.sleep.what": "Por cuándo se apaga y se enciende la pantalla. El resumen de la mañana podrá decirte cómo dormiste y proponerte una alarma.",
+            "learn.sleep.what": "Por cuándo se apaga y se enciende la pantalla. El resumen de la mañana podrá decirte cómo dormiste, y el consejero, proponerte una alarma.",
             "learn.routines.title": "Aprender tus rutinas",
             "learn.routines.what": "Por los sitios a los que vas y cuándo, como el gimnasio los martes y jueves.",
             "learn.apps.title": "Aprender cómo usas las apps",

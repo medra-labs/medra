@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from fastapi.testclient import TestClient
 
+from medra.harness.agents import load_templates
 from medra.learning.consolidate import Learner, propose_alarm
 from medra.learning.facts import FactBook, say, words_for
 from medra.learning.kinds import KINDS
@@ -354,7 +355,7 @@ def test_the_morning_says_how_you_slept_only_when_the_person_allowed_it(tmp_path
     learner.store.set_learner("sleep", True)
     learner.consolidate()
     lines = learner.morning_lines(NOW.date())
-    assert "7 h 40" in lines[0] and "A proposed alarm" in lines[1]
+    assert len(lines) == 1 and "7 h 40" in lines[0]  # the summary proposes no alarm: the adviser's night review does
     learner.store.set_kind("screen", False)
     assert learner.morning_lines(NOW.date()) == []
 
@@ -410,6 +411,24 @@ def test_the_adviser_reads_the_facts_and_the_signals(tmp_path):
     text = asyncio.run(tool.run({"days": 3}))
     assert "You usually sleep from 23:30 to 07:10" in text and "Night to" in text and "Notifications from WhatsApp (msg): 1" in text
     assert "location" not in text.split("Signals the person allows:")[1].split("\n")[0]
+
+
+def test_the_adviser_is_told_tomorrows_alarm_for_its_night_review_and_only_while_it_is_on(tmp_path):
+    from medra.learning.api import learning_tools
+
+    learner = learner_for(tmp_path)
+    learner.store.set_kind("screen", True)
+    learner.store.take({"screen": week_of_screen(6)})
+    tool = learning_tools(learner)[0]
+    assert "proposed alarm" not in asyncio.run(tool.run({}))  # nothing to go on: no sleep learned, no calendar
+    learner.store.set_learner("sleep", True)
+    learner.consolidate()
+    text = asyncio.run(tool.run({}))
+    assert "For the night review: A proposed alarm for tomorrow" in text and "07:10" in text.split("For the night review:")[1]
+    learner.settings.learning.alarm.on = False
+    assert "proposed alarm" not in asyncio.run(tool.run({}))
+    night = next(r for r in load_templates()["adviser"].routines if r["name"] == "Repaso del día")
+    assert "alarm" in night["prompt"]
 
 
 def test_the_adviser_is_a_template_offered_with_tools_that_exist(tmp_path):

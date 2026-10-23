@@ -25,7 +25,7 @@
   "routines": [
     {
       "name": "Repaso del día",
-      "prompt": "Look over today: read what Medra learned and the signals of the last day (learning_read), and your note \"Consejos\". If something stands out (short sleep, a routine missed, much more phone than usual, something tomorrow to prepare for), keep one short proposal or reminder in \"Consejos\" and, only if it matters tonight, send one notification. Otherwise end without writing anything.",
+      "prompt": "Look over today: read what Medra learned and the signals of the last day (learning_read), and your note \"Consejos\". If what you read proposes an alarm for tomorrow, propose it: one short line in \"Consejos\" with the time and why, and say it in a notification, so the person can ask Medra to set it. If something else stands out (short sleep, a routine missed, much more phone than usual, something tomorrow to prepare for), keep one short proposal or reminder in \"Consejos\" and, only if it matters tonight, send one notification. Otherwise end without writing anything.",
       "schedule": {"kind": "day", "at": "22:00"}
     },
     {

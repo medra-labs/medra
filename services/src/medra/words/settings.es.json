@@ -215,18 +215,6 @@
   "title": "Cómo dormiste",
   "description": "Si el resumen dice cuánto durmió la persona anoche. Solo cuando permitió la señal de pantalla y activó aprender su sueño (learning/)."
  },
- "morning.alarm": {
-  "title": "Proponer alarma",
-  "description": "Si el resumen propone una hora de alarma para mañana, a partir de su sueño habitual y el primer evento de mañana. Solo la propone; nada pone una alarma."
- },
- "morning.alarm_lead_minutes": {
-  "title": "Antelación de la alarma",
-  "description": "Cuánto antes del primer evento de mañana suena la alarma propuesta."
- },
- "morning.alarm_earliest": {
-  "title": "Alarma más temprana",
-  "description": "No se propone ninguna alarma antes de esta hora, como HH:MM."
- },
  "learning": {
   "title": "Aprender de ti",
   "description": ""
@@ -454,6 +442,22 @@
  "learning.words": {
   "title": "Cómo se dice un dato",
   "description": "Cómo se dice un dato, por código de idioma; el inglés es la reserva."
+ },
+ "learning.alarm": {
+  "title": "Alarma propuesta",
+  "description": "La alarma que el consejero propone para mañana en su repaso de la noche."
+ },
+ "learning.alarm.on": {
+  "title": "Proponer alarma",
+  "description": "Si al consejero se le dice una alarma propuesta para mañana cuando lee lo que Medra aprendió. Solo con el sueño aprendido o el calendario permitido."
+ },
+ "learning.alarm.lead_minutes": {
+  "title": "Antelación de la alarma",
+  "description": "Cuánto antes del primer evento de mañana suena la alarma propuesta."
+ },
+ "learning.alarm.earliest": {
+  "title": "Alarma más temprana",
+  "description": "No se propone ninguna alarma antes de esta hora, como HH:MM."
  },
  "offers": {
   "title": "Ofertas",

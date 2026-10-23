@@ -5,8 +5,8 @@ learns by itself. Once a day at `learning.consolidate_at` (and on POST /learning
 their signals, the facts are brought up to date, old days of signals are deleted, and the note of facts is written again.
 Each run is a line in the wake log, like a routine's.
 
-`morning_lines` gives the morning summary last night's sleep and a proposed alarm, only when the sleep learner runs; and
-`summary` sums up the facts and the signals for the adviser (the learning_read tool).
+`morning_lines` gives the morning summary last night's sleep, only when the sleep learner runs; and `summary` sums up
+the facts and the signals for the adviser (the learning_read tool), with tomorrow's proposed alarm for its night review.
 """
 
 import asyncio
@@ -128,22 +128,27 @@ class Learner:
         return sorted((e for e in events.values() if since <= at(e["start"]).date() <= until), key=lambda e: e["start"])
 
     def morning_lines(self, today: date) -> list[str]:
-        """Last night's sleep and a proposed alarm for tomorrow, as facts for the morning summary. Nothing unless the sleep
-        learner runs (the person allowed the screen and turned it on)."""
-        m = self.settings.morning
+        """Last night's sleep, as a fact for the morning summary. Nothing unless the sleep learner runs (the person allowed
+        the screen and turned it on). The summary proposes no alarm: the adviser's night review does (alarm_line)."""
         if not self.runs("sleep"):
             return []
         lines: list[str] = []
         screen = self.store.read("screen", today - timedelta(days=2), today)
         night = last_night(screen, today, self.settings.learning.sleep)
-        if m.sleep_line and night is not None:
+        if self.settings.morning.sleep_line and night is not None:
             lines.append(f"Last night's sleep, from the screen: {hours_text(night.hours)}, from {clock(minutes(night.start))} to {clock(minutes(night.end))}. "
                          "Say it in one short line (\"you slept 6 h 40\").")
-        if m.alarm:
-            proposal = propose_alarm(self.calendar(today + timedelta(days=1), today + timedelta(days=1)), self.facts_value("sleep.window"), today + timedelta(days=1), m.alarm_lead_minutes, m.alarm_earliest)
-            if proposal:
-                lines.append(proposal)
         return lines
+
+    def alarm_line(self, today: date) -> str | None:
+        """Tomorrow's proposed alarm, for the adviser's night review: from tomorrow's first event (with the calendar
+        allowed) or the usual waking time (with the sleep learned). None when it is off or there is nothing to go on."""
+        a = self.settings.learning.alarm
+        if not a.on:
+            return None
+        tomorrow = today + timedelta(days=1)
+        sleep = self.facts_value("sleep.window") if self.runs("sleep") else None
+        return propose_alarm(self.calendar(tomorrow, tomorrow), sleep, tomorrow, a.lead_minutes, a.earliest)
 
     def facts_value(self, fact_id: str) -> dict[str, Any] | None:
         try:
@@ -193,6 +198,9 @@ class Learner:
             for e in self.calendar(today, today + timedelta(days=2)):
                 when = "all day" if e.get("all_day") else clock(minutes(at(e["start"])))
                 lines.append(f"- Event {at(e['start']).date().isoformat()} {when}: {e.get('title') or '(no title)'}")
+        alarm = self.alarm_line(today)
+        if alarm:
+            lines.append("For the night review: " + alarm)
         return "\n".join(lines)
 
 
