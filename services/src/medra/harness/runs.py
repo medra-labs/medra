@@ -121,6 +121,8 @@ class Runs:
         # Each line is {"id", "text", "run", "state"}: `waiting` until a loop reads it, then `read`; `removed` when the person
         # took it back before that. They are kept until the conversation's next run starts.
         self._steers: dict[str, list[dict[str, str]]] = {}
+        # True once the server is stopping: a run cut then is left open in its log instead of ending as stopped.
+        self.closing = False
 
     def new_id(self) -> str:
         return f"c{int(time.time() * 1000)}{secrets.token_hex(3)}"
@@ -170,7 +172,7 @@ class Runs:
         """Whether work beside the turn (Runs.side) still goes on in the conversation."""
         return any(not t.done() for t in self._side.get(conversation, ()))
 
-    async def append(self, conversation: str, type_: str, text: str = "", run: str | None = None, parent: str | None = None, cause: str | None = None) -> dict[str, Any]:
+    async def append(self, conversation: str, type_: str, text: str = "", run: str | None = None, parent: str | None = None, cause: str | None = None, agent: str | None = None) -> dict[str, Any]:
         """Adds one event to the log, on disk first, and wakes whoever reads it. [parent] is set for an event of a run
         started inside another one (Scope.child). [cause] says what failed, for an `error`: the text stays the words the
         person reads, and the cause is for whoever looks into it (providers/failures.py keeps it free of secrets)."""
@@ -180,6 +182,9 @@ class Runs:
             event["parent"] = parent
         if cause:
             event["cause"] = cause
+        if agent:
+            # A message says which agent it was for, so the conversation's list knows whose it is on any phone.
+            event["agent"] = agent
         log_.path.parent.mkdir(parents=True, exist_ok=True)
         with log_.path.open("a") as out:
             out.write(json.dumps(event, ensure_ascii=False) + "\n")
@@ -246,20 +251,14 @@ class Runs:
         the person's answer, when the server stopped has no end in its log and nothing will ever answer its question. Each
         open question is closed as `expired` with the reason `restart` (it was not a no), and the run ends with an `error`
         whose cause is `interrupted`, so the conversation, the wake log and the home's block say it stopped and why, and
-        nothing waits there forever. Returns the conversations it closed."""
+        nothing waits there forever. A run that waited for a yes is gone on with first (waiting(), harness/resume.py), so it
+        is running by then and left alone. Returns the conversations it closed."""
         closed: list[str] = []
         for path in sorted(self.folder.glob("*/events.jsonl")) if self.folder.exists() else []:
             conversation = path.parent.name
             if not ID.match(conversation) or self.running(conversation):
                 continue
-            # Read apart from the cache, so recovering does not keep every conversation in memory.
-            events = []
-            for line in path.read_text().splitlines():
-                try:
-                    events.append(json.loads(line))
-                except json.JSONDecodeError:
-                    continue
-            run, questions = self.open_run(events)
+            run, questions = self.open_run(self._read(path))
             if run is None:
                 continue
             for question in questions:
@@ -268,7 +267,7 @@ class Runs:
             closed.append(conversation)
         return closed
 
-    async def start(self, conversation: str, message: str, turn: Turn, seed: list[Message] | None = None, on_end: Callable[[], None] | None = None) -> tuple[Run, int]:
+    async def start(self, conversation: str, message: str, turn: Turn, seed: list[Message] | None = None, on_end: Callable[[], None] | None = None, agent: str | None = None) -> tuple[Run, int]:
         """Stores the message and starts its run. Returns the run and the number of the event before the message, so a
         client that reads after it sees its own message first. A conversation that is new here may be seeded with the
         history a client kept before turns ran on the server."""
@@ -283,16 +282,35 @@ class Runs:
         before = self._log(conversation).last
         run = Run("r" + secrets.token_hex(6), conversation)
         self._steers[conversation] = []
-        await self.append(conversation, "message", message, run.id)
+        self.clear_checkpoint(conversation)
+        await self.append(conversation, "message", message, run.id, agent=agent)
+        self._launch(run, lambda: turn(history, message), on_end)
+        return run, before
+
+    async def resume(self, conversation: str, run_id: str, events: Callable[[], AsyncIterator[tuple[str, str]]], on_end: Callable[[], None] | None = None) -> Run:
+        """Goes on with the run [run_id] a restart cut, under its own id and with no new message: its log continues where it
+        stopped, so a client that follows it sees the same run and the same question (harness/resume.py)."""
+        if self.running(conversation):
+            raise RunError("a turn is still running in this conversation", 409)
+        run = Run(run_id, conversation)
+        self._steers.setdefault(conversation, [])
+        self._launch(run, events, on_end)
+        return run
+
+    def _launch(self, run: Run, events: Callable[[], AsyncIterator[tuple[str, str]]], on_end: Callable[[], None] | None) -> None:
+        conversation = run.conversation
 
         async def go() -> None:
             ended = False
             CURRENT.set(Scope(self, conversation, run.id))
             try:
-                async for type_, text in turn(history, message):
+                async for type_, text in events():
                     await self.append(conversation, type_, text, run.id)
                     ended = ended or type_ in ENDS
             except asyncio.CancelledError:
+                if self.closing:
+                    # Cut by the server stopping, not by the person: the log stays open for the next start (recover, resume).
+                    raise
                 await asyncio.shield(self.append(conversation, "stopped", "", run.id))
                 ended = True
             except Exception as error:  # a run that fails says so in the log, with its cause; the trace stays in the server's log
@@ -300,14 +318,72 @@ class Runs:
                 await self.append(conversation, "error", self.error_text, run.id, cause=cause_of(error, self.secrets))
                 ended = True
             finally:
-                if not ended:
+                if not ended and not self.closing:
                     await self.append(conversation, "error", self.error_text, run.id)
-                if on_end:
+                if on_end and not self.closing:
                     on_end()
 
         run.task = asyncio.create_task(go())
         self._running[conversation] = run
-        return run, before
+
+    def _checkpoint_file(self, conversation: str) -> Path:
+        if not ID.match(conversation):
+            raise RunError("that is not a conversation id")
+        return self.folder / conversation / "pending.json"
+
+    def checkpoint(self, conversation: str, data: dict[str, Any]) -> None:
+        """Keeps on disk where the conversation's run waits for the person (harness/resume.py), so a restart can go on from
+        there. Written whole or not at all."""
+        file = self._checkpoint_file(conversation)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        fresh = file.with_suffix(".tmp")
+        fresh.write_text(json.dumps(data, ensure_ascii=False))
+        fresh.replace(file)
+
+    def checkpoint_of(self, conversation: str) -> dict[str, Any] | None:
+        try:
+            data = json.loads(self._checkpoint_file(conversation).read_text())
+        except (OSError, ValueError, RunError):
+            return None
+        return data if isinstance(data, dict) else None
+
+    def clear_checkpoint(self, conversation: str) -> None:
+        try:
+            self._checkpoint_file(conversation).unlink(missing_ok=True)
+        except (OSError, RunError):
+            pass
+
+    def waiting(self) -> list[tuple[str, dict[str, Any]]]:
+        """The runs a restart cut while they waited for the person, with where each one waited: a run with no end in its
+        log, a checkpoint of that same run, and the question it kept still unanswered there. Anything else is closed by
+        recover()."""
+        found: list[tuple[str, dict[str, Any]]] = []
+        for path in sorted(self.folder.glob("*/pending.json")) if self.folder.exists() else []:
+            conversation = path.parent.name
+            if not ID.match(conversation) or self.running(conversation):
+                continue
+            saved = self.checkpoint_of(conversation)
+            run, questions = self.open_run(self._read(path.parent / "events.jsonl"))
+            if saved is None or run is None or saved.get("run") != run or saved.get("question") not in questions:
+                self.clear_checkpoint(conversation)
+                continue
+            found.append((conversation, saved))
+        return found
+
+    @staticmethod
+    def _read(path: Path) -> list[dict[str, Any]]:
+        """A log read apart from the cache, so looking over every conversation does not keep them all in memory."""
+        events = []
+        try:
+            lines = path.read_text().splitlines()
+        except OSError:
+            return events
+        for line in lines:
+            try:
+                events.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+        return events
 
     def steers(self, conversation: str) -> list[dict[str, str]]:
         """The steering lines the run going on in the conversation was given so far, oldest first, without the ones taken back."""

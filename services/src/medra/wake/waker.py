@@ -278,6 +278,12 @@ class Waker:
         self.log.write({"id": row["id"], "run": run})
         return {**row, "run": run}
 
+    def resumed_end(self, conversation: str, run: str) -> None:
+        """A wake's run that went on after a restart (harness/resume.py) ended: its row says how, as any wake's does."""
+        row = next((r for r in self.log.rows() if r.get("run") == run), None)
+        if row is not None:
+            self._ended(row["id"], conversation)
+
     def _ended(self, wake_id: str, conversation: str) -> None:
         try:
             self.log.write({"id": wake_id, **self.result(conversation)})
