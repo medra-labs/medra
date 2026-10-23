@@ -611,6 +611,14 @@
   "title": "Plan sin responder",
   "description": ""
  },
+ "prompts.app_maker_texts": {
+  "title": "Textos del creador de apps",
+  "description": "Lo que las herramientas del planificador y del constructor responden al modelo y los fallos que nombran las comprobaciones del constructor, por clave (maker/words.py las tiene todas). {name} se rellena. Una clave puesta aquí sustituye ese texto; el resto mantienen sus valores por defecto."
+ },
+ "prompts.app_maker_tools": {
+  "title": "Herramientas del creador de apps",
+  "description": "Lo que el modelo lee sobre cada herramienta de make_app, change_app, el planificador y el constructor, por nombre de herramienta, y sobre cada argumento como `tool.argument`. Una clave puesta aquí sustituye esa; el resto mantienen sus valores por defecto."
+ },
  "agents_dir": {
   "title": "Carpeta de agentes",
   "description": ""
@@ -1530,6 +1538,206 @@
  "app_maker_text_cut": {
   "title": "Texto cortado",
   "description": "Qué hace un texto de una parte que queda cortado (por el propio alto de la parte o por una caja que oculta lo que se desborda) o dibujado encima de otro texto: detiene la entrega, se le señala al creador o no se comprueba. El gráfico semanal de Agua perdió la parte de abajo de las letras de los días por un alto de parte demasiado corto, y solo una imagen lo mostró."
+ },
+ "app_maker_contrast_check": {
+  "title": "Comprobación de contraste",
+  "description": "Qué hace un texto de una parte por debajo de app_maker_measure.contrast_min (contrast_large_min para texto grande), una vez contados su propio alfa y la opacidad de sus ancestros: detiene la entrega, solo se mide o no se comprueba."
+ },
+ "app_maker_script_check": {
+  "title": "Comprobación de scripts",
+  "description": "Qué hace una parte cuyo script lanza una excepción, rechaza una promesa o escribe console.error en un render: detiene la entrega, solo se mide o no se comprueba."
+ },
+ "app_maker_sideways_check": {
+  "title": "Comprobación de desplazamiento lateral",
+  "description": "Qué hace una pantalla que se desplaza en horizontal a app_maker_width_dp: detiene la entrega, solo se mide o no se comprueba."
+ },
+ "app_maker_widget_fit_check": {
+  "title": "Ajuste del widget",
+  "description": "Qué hace app_check cuando el widget no tiene una cifra clave o sus textos no cabrían en el tamaño más pequeño según la estimación (app_maker_measure.widget_*): detiene la entrega, se señala o no se comprueba. El render mide el widget con exactitud en ambos casos."
+ },
+ "app_maker_themes": {
+  "title": "Temas del constructor",
+  "description": "Los temas que representa el constructor, en orden. El primero es en el que app_try ejecuta las partes y con el que se juzgan las imágenes vacías; la comprobación del tema necesita los dos."
+ },
+ "app_maker_titles": {
+  "title": "Títulos del creador de apps",
+  "description": "La línea que ve la persona mientras se ejecuta cada herramienta del creador de apps (make_app, change_app, las del planificador y las del constructor), por nombre de herramienta e idioma; el inglés es el idioma de reserva. Una herramienta puesta aquí sustituye esa; el resto mantienen sus valores por defecto."
+ },
+ "app_maker_measure": {
+  "title": "Medidas del constructor",
+  "description": "Los umbrales de las comprobaciones del constructor y cuánto detalla un render."
+ },
+ "app_maker_measure.contrast_min": {
+  "title": "Contraste mínimo",
+  "description": "El contraste mínimo que puede tener un texto de una parte sobre su fondo (WCAG AA para texto de cuerpo). Por debajo, el texto es demasiado tenue para leerse."
+ },
+ "app_maker_measure.contrast_large_min": {
+  "title": "Contraste mínimo para texto grande",
+  "description": "El contraste mínimo para texto grande (a partir de large_text_px)."
+ },
+ "app_maker_measure.large_text_px": {
+  "title": "Umbral de texto grande",
+  "description": "A partir de este tamaño de fuente, en px, un texto cuenta como grande para la comprobación de contraste."
+ },
+ "app_maker_measure.overlap_share": {
+  "title": "Proporción de solapamiento",
+  "description": "Cuánto del menor de dos textos puede tapar el otro antes de que cuenten como dibujados uno encima del otro."
+ },
+ "app_maker_measure.overlap_boxes": {
+  "title": "Textos comparados por solapamiento",
+  "description": "Cuántos textos de una página se comparan entre sí para el solapamiento. Una página más larga se comprueba en sus primeros."
+ },
+ "app_maker_measure.items_listed": {
+  "title": "Casos listados por render",
+  "description": "Cuántos casos de cada tipo (pasado del borde, recortado, cortado, tenue...) lista un render."
+ },
+ "app_maker_measure.palette_samples": {
+  "title": "Muestras de paleta",
+  "description": "Cuántos colores de texto de una parte se comparan entre claro y oscuro para saber si sigue el tema."
+ },
+ "app_maker_measure.part_height_dp": {
+  "title": "Alto de parte en dp",
+  "description": "El alto de una parte que no indica ninguno, en dp. El del teléfono es SandboxLook.boxHeightDp; que coincidan."
+ },
+ "app_maker_measure.tap_start_ms": {
+  "title": "Primer toque en ms",
+  "description": "Cuándo toca app_try el primer selector tras cargar una parte, en ms."
+ },
+ "app_maker_measure.tap_gap_ms": {
+  "title": "Intervalo entre toques",
+  "description": "El tiempo entre dos toques de app_try, en ms."
+ },
+ "app_maker_measure.max_screens": {
+  "title": "Alto máximo en pantallas",
+  "description": "La imagen más alta de una pantalla, en alturas de pantalla. Una página más larga se corta ahí."
+ },
+ "app_maker_measure.widget_char_share": {
+  "title": "Ancho de carácter del widget",
+  "description": "Un ancho aproximado de un carácter, como proporción de su tamaño de fuente, para la estimación de widget de app_check cuando no se representa nada."
+ },
+ "app_maker_measure.widget_figure_px": {
+  "title": "Cifra clave del widget en px",
+  "description": "El tamaño más pequeño al que se dibuja la cifra clave de un widget, para esa estimación."
+ },
+ "app_maker_measure.widget_line_px": {
+  "title": "Líneas del widget en px",
+  "description": "El tamaño de las demás líneas de un widget, para esa estimación."
+ },
+ "app_maker_measure.widget_padding_dp": {
+  "title": "Relleno del widget en dp",
+  "description": "El espacio que ocupa el relleno de un widget de su ancho, por ambos lados, para esa estimación."
+ },
+ "app_maker_limits": {
+  "title": "Límites del creador de apps",
+  "description": "El tamaño de los argumentos de las herramientas del planificador y del constructor y cuánto detallan sus respuestas."
+ },
+ "app_maker_limits.request_chars": {
+  "title": "Longitud de la petición",
+  "description": "La petición más larga que aceptan make_app y change_app."
+ },
+ "app_maker_limits.request_shown_chars": {
+  "title": "Petición mostrada",
+  "description": "Cuánto de la petición muestran la tarjeta de permiso y el paso."
+ },
+ "app_maker_limits.app_name_chars": {
+  "title": "Longitud del nombre de app",
+  "description": "El nombre o id de app más largo que acepta change_app."
+ },
+ "app_maker_limits.doubt_chars": {
+  "title": "Longitud de la duda",
+  "description": "La duda más larga que el constructor puede enviar al planificador."
+ },
+ "app_maker_limits.plan_name_chars": {
+  "title": "Longitud del nombre del plan",
+  "description": "El nombre de app más largo que puede dar un plan."
+ },
+ "app_maker_limits.plan_subject_chars": {
+  "title": "Longitud del asunto del plan",
+  "description": "El asunto más largo que puede dar un plan (lo que nombra la conversación)."
+ },
+ "app_maker_limits.plan_assumed_items": {
+  "title": "Decisiones propias del plan",
+  "description": "Cuántas decisiones importantes propias puede listar un plan."
+ },
+ "app_maker_limits.plan_assumed_chars": {
+  "title": "Longitud de cada supuesto",
+  "description": "Cuánto puede ocupar cada una de ellas."
+ },
+ "app_maker_limits.plan_design_chars": {
+  "title": "Longitud del diseño del plan",
+  "description": "Cuánto puede ocupar cada línea de la idea de diseño del plan."
+ },
+ "app_maker_limits.plan_title_chars": {
+  "title": "Título del plan",
+  "description": "Cuánto de la primera línea del plan titula su tarjeta cuando no tiene nombre."
+ },
+ "app_maker_limits.plan_detail_chars": {
+  "title": "Detalle del plan",
+  "description": "Cuánto de la primera línea del plan dice la notificación de la tarjeta."
+ },
+ "app_maker_limits.replan_note_chars": {
+  "title": "Longitud de la nota al replanificar",
+  "description": "La nota más larga que puede dar la persona cuando sigue planificando."
+ },
+ "app_maker_limits.history_line_chars": {
+  "title": "Longitud de las líneas del historial",
+  "description": "Cuánto de cada mensaje anterior de la conversación lee el planificador."
+ },
+ "app_maker_limits.write_chars": {
+  "title": "Longitud de escritura",
+  "description": "El archivo más largo que el constructor puede escribir de una vez (app_write, el reemplazo de app_patch)."
+ },
+ "app_maker_limits.patch_find_chars": {
+  "title": "Texto buscado en el parche",
+  "description": "El texto más largo que puede buscar app_patch."
+ },
+ "app_maker_limits.fields_max": {
+  "title": "Campos máximos",
+  "description": "Cuántos campos propios pueden añadir las entradas de una app (app_params)."
+ },
+ "app_maker_limits.tools_max": {
+  "title": "Herramientas máximas",
+  "description": "Cuántas herramientas puede dar el constructor a las partes de una app (app_tools)."
+ },
+ "app_maker_limits.try_calls": {
+  "title": "Llamadas de la prueba",
+  "description": "Cuántas llamadas a app_data hace un app_try."
+ },
+ "app_maker_limits.try_taps": {
+  "title": "Toques de la prueba",
+  "description": "Cuántos toques hace un app_try en cada parte."
+ },
+ "app_maker_limits.data_entries_read": {
+  "title": "Entradas de datos leídas",
+  "description": "Cuántas de las últimas entradas da app_read data."
+ },
+ "app_maker_limits.data_told_chars": {
+  "title": "Cifras de datos contadas",
+  "description": "Cuánto de las cifras de los datos temporales cuenta app_try."
+ },
+ "app_maker_limits.bridge_call_chars": {
+  "title": "Llamadas del puente",
+  "description": "Cuánto de cada llamada que hizo una parte a través del puente cuenta app_try."
+ },
+ "app_maker_limits.check_faults_told": {
+  "title": "Fallos listados al comprobar",
+  "description": "Cuántos fallos lista app_check de una vez."
+ },
+ "app_maker_limits.notes_told": {
+  "title": "Avisos listados",
+  "description": "Cuántos puntos que no detienen la entrega listan app_check y app_look."
+ },
+ "app_maker_limits.look_faults_told": {
+  "title": "Fallos listados en la revisión",
+  "description": "Cuántos fallos que detienen la entrega lista app_look."
+ },
+ "app_maker_limits.theme_notes_told": {
+  "title": "Avisos de tema listados",
+  "description": "Cuántas partes que ignoran el tema lista app_look cuando esa comprobación solo avisa."
+ },
+ "app_maker_limits.refused_faults_told": {
+  "title": "Fallos repetidos al rechazar",
+  "description": "Cuántos de los fallos de la revisión repite un app_deliver rechazado."
  },
  "app_maker_widget_sizes": {
   "title": "Tamaños de widget",
