@@ -10,6 +10,7 @@ from fastapi import Body, Depends, FastAPI, HTTPException
 from medra.harness.manifest import Effect
 from medra.learning.consolidate import Learner
 from medra.learning.facts import FactError
+from medra.learning.kinds import kind_settings
 from medra.learning.offers import OfferError, World, accept, dismiss, offers
 from medra.learning.store import SignalError
 from medra.tools.registry import ToolEntry, define
@@ -41,7 +42,8 @@ def flag(body: dict[str, Any]) -> bool:
     return on
 
 
-def add_learning_routes(app: FastAPI, learner: Learner, world: World, authorize: Callable[..., Any]) -> None:
+def add_learning_routes(app: FastAPI, learner: Learner, world: World, authorize: Callable[..., Any], overrides: Any = None) -> None:
+    """[overrides] keeps a choice the person asked to remember as their value of a setting (overrides.py)."""
     store, facts = learner.store, learner.facts
 
     def failed(error: SignalError | FactError | OfferError) -> HTTPException:
@@ -65,11 +67,32 @@ def add_learning_routes(app: FastAPI, learner: Learner, world: World, authorize:
 
     @app.post("/signals/kinds/{kind}", dependencies=[Depends(authorize)])
     async def switch_signal(kind: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+        """Turns a kind on or off. Off, `delete` says whether what was kept goes now (true) or stays until its retention
+        (false); without it the remembered choice (`learning.<kind>.delete_on_off`) decides, and with none it stays.
+        `remember: true` keeps this `delete` as that setting, so the phone does not ask again."""
+        on = flag(body)
+        delete = body.get("delete")
+        if delete is not None and not isinstance(delete, bool):
+            raise HTTPException(400, "delete is true or false")
+        remember = body.get("remember", False)
+        if not isinstance(remember, bool) or (remember and delete is None):
+            raise HTTPException(400, "remember is true or false, and needs delete")
         try:
-            store.set_kind(kind, flag(body))
+            store.set_kind(kind, on)
         except SignalError as error:
             raise failed(error) from None
-        return next(r for r in store.state() if r["kind"] == kind)
+        name = f"learning.{kind}.delete_on_off"
+        if remember:
+            if overrides is None:
+                raise HTTPException(500, "choices cannot be remembered on this server")
+            overrides.set(name, delete)
+        if delete is None:
+            delete = kind_settings(learner.settings, kind).delete_on_off
+        gone = store.delete(kind) if not on and delete else 0
+        row = next(r for r in store.state() if r["kind"] == kind)
+        if remember and row["delete_on_off"] is not body["delete"]:
+            raise HTTPException(500, "the choice was saved but the signal does not show it")
+        return {**row, "deleted_days": gone}
 
     @app.delete("/signals/{kind}", dependencies=[Depends(authorize)])
     async def delete_signals(kind: str) -> dict[str, Any]:

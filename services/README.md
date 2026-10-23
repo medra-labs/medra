@@ -409,7 +409,7 @@ signal kind and every learner starts off and is offered (`GET /offers`).
 | --- | --- |
 | `POST /signals` | `{"signals": {"<kind>": [item, ...], ...}}`, at most `learning.max_batch_items` items (413 above it). Answers `{"kinds": {"<kind>": {"stored", "refused", "reason", "errors"?, "dropped"?}}}`. `reason` is `null`, `off`, `server_off`, `unknown`, `invalid` or `not_a_list`. |
 | `GET /signals` | `{"enabled", "kinds": [{"kind", "on", "retention_days", "permission", "keeps", "days", "last_day"}]}`. `permission` is what the phone must be granted to collect it. |
-| `POST /signals/kinds/{kind}` | `{"on": true/false}`. Answers the kind's row as read back. |
+| `POST /signals/kinds/{kind}` | `{"on": true/false, "delete"?: true/false, "remember"?: true}`. Off, `delete: true` deletes what was kept now and `false` keeps it until its retention; without `delete` the remembered choice decides, and with none it is kept. `remember: true` (with `delete`) keeps the answer as the setting `learning.<kind>.delete_on_off`, which `POST /settings/{name}` with `null` forgets. Answers the kind's row as read back, with `deleted_days`. Each row of `GET /signals` has `delete_on_off` (`null`: the phone asks). |
 | `DELETE /signals/{kind}` | Deletes every day kept of that kind: `{"kind", "deleted_days", "days"}`. |
 | `GET /learning?lang=es` | "Lo que sé de ti": `{"facts": [{"id", "kind", "text", "from", "value", "learned_value", "confidence", "sources", "evidence", "first_seen", "last_seen", "corrected"}], "forgotten", "forgotten_kinds", "learners": [{"name", "on", "signals", "runs"}], "note"}`. |
 | `POST /learning/learners/{name}` | `{"on": true/false}` for `sleep`, `routines`, `apps` or `day`. |

@@ -423,3 +423,40 @@ def test_the_adviser_is_a_template_offered_with_tools_that_exist(tmp_path):
     known = set(build_tools(settings_for(tmp_path))) | {"learning_read", "delegate"}
     assert set(adviser.tools) <= known and "learning_read" in adviser.tools
     assert len(adviser.routines) == 2
+
+
+
+# --- turning a signal off: delete or keep, and the choice remembered as a setting ----------------------------------
+
+
+@pytest.mark.parametrize("kind", list(KINDS))
+def test_turning_any_signal_off_deletes_or_keeps_what_was_kept_and_remembers_the_choice(tmp_path, kind):
+    def kept(client) -> int:
+        return next(r for r in client.get("/signals").json()["kinds"] if r["kind"] == kind)["days"]
+
+    def send(client) -> None:
+        client.post(f"/signals/kinds/{kind}", json={"on": True})
+        assert client.post("/signals", json={"signals": {kind: [sample(kind, datetime.now(ZONE) - timedelta(hours=1))]}}).json()["kinds"][kind]["stored"] == 1
+
+    with TestClient(create_app(settings_for(tmp_path))) as client:
+        assert next(r for r in client.get("/signals").json()["kinds"] if r["kind"] == kind)["delete_on_off"] is None  # nothing remembered: the phone asks
+        send(client)
+        # Kept, this once: the days stay until their retention.
+        off = client.post(f"/signals/kinds/{kind}", json={"on": False, "delete": False}).json()
+        assert off["on"] is False and off["deleted_days"] == 0 and kept(client) == 1 and off["delete_on_off"] is None
+        # Deleted, and remembered as the person's value of the setting.
+        send(client)
+        off = client.post(f"/signals/kinds/{kind}", json={"on": False, "delete": True, "remember": True}).json()
+        assert off["deleted_days"] == 1 and kept(client) == 0 and off["delete_on_off"] is True
+        setting = next(r for r in client.get("/settings").json()["settings"] if r["name"] == f"learning.{kind}.delete_on_off")
+        assert setting["value"] is True and setting["editable"]
+        # With a choice remembered, switching off without saying follows it.
+        send(client)
+        assert client.post(f"/signals/kinds/{kind}", json={"on": False}).json()["deleted_days"] == 1 and kept(client) == 0
+        # Forgotten from Avanzado, the phone asks again and nothing is deleted without an answer.
+        client.post(f"/settings/learning.{kind}.delete_on_off", json={"value": None})
+        send(client)
+        off = client.post(f"/signals/kinds/{kind}", json={"on": False}).json()
+        assert off["deleted_days"] == 0 and kept(client) == 1 and off["delete_on_off"] is None
+        assert client.post(f"/signals/kinds/{kind}", json={"on": False, "remember": True}).status_code == 400
+        assert client.post(f"/signals/kinds/{kind}", json={"on": False, "delete": "yes"}).status_code == 400

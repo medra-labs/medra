@@ -1228,6 +1228,7 @@ class SignalKind(Strict):
 
     on: bool = Field(default=False, description="Whether the server takes this signal before the person says. Off: it is offered, and stored only once the person allows it.")
     retention_days: int = Field(default=60, ge=1, le=3650, description="How many days of this signal are kept. Older days are deleted.")
+    delete_on_off: bool | None = Field(default=None, description="What turning this signal off does with what was kept: true deletes it, false keeps it until its retention. Unset, the phone asks each time, and the person's answer can be remembered here.")
 
 
 class NotificationSignal(SignalKind):

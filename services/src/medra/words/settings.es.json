@@ -251,6 +251,10 @@
   "title": "Días de pantalla guardados",
   "description": "Cuántos días de esta señal se guardan. Los más antiguos se borran."
  },
+ "learning.screen.delete_on_off": {
+  "title": "Al apagar la pantalla, borrar lo guardado",
+  "description": "Qué hace apagar esta señal con lo guardado: sí lo borra, no lo guarda hasta que caduque. Sin elegir, el móvil pregunta cada vez y puede recordar aquí tu respuesta."
+ },
  "learning.app_use": {
   "title": "Uso de apps",
   "description": "Cuánto se usó cada app, por app e intervalo, como lo dan los resúmenes de uso del móvil."
@@ -262,6 +266,10 @@
  "learning.app_use.retention_days": {
   "title": "Días de uso de apps guardados",
   "description": "Cuántos días de esta señal se guardan. Los más antiguos se borran."
+ },
+ "learning.app_use.delete_on_off": {
+  "title": "Al apagar el uso de apps, borrar lo guardado",
+  "description": "Qué hace apagar esta señal con lo guardado: sí lo borra, no lo guarda hasta que caduque. Sin elegir, el móvil pregunta cada vez y puede recordar aquí tu respuesta."
  },
  "learning.notifications": {
   "title": "Notificaciones",
@@ -279,6 +287,10 @@
   "title": "Guardar el texto",
   "description": "Si se puede guardar el título y el texto de una notificación. Apagado, solo se guardan la app y su categoría; el texto que llegue se descarta antes de guardarlo."
  },
+ "learning.notifications.delete_on_off": {
+  "title": "Al apagar las notificaciones, borrar lo guardado",
+  "description": "Qué hace apagar esta señal con lo guardado: sí lo borra, no lo guarda hasta que caduque. Sin elegir, el móvil pregunta cada vez y puede recordar aquí tu respuesta."
+ },
  "learning.calendar": {
   "title": "Calendario",
   "description": "Los eventos del calendario."
@@ -290,6 +302,10 @@
  "learning.calendar.retention_days": {
   "title": "Días de calendario guardados",
   "description": "Cuántos días de esta señal se guardan. Los más antiguos se borran."
+ },
+ "learning.calendar.delete_on_off": {
+  "title": "Al apagar el calendario, borrar lo guardado",
+  "description": "Qué hace apagar esta señal con lo guardado: sí lo borra, no lo guarda hasta que caduque. Sin elegir, el móvil pregunta cada vez y puede recordar aquí tu respuesta."
  },
  "learning.location": {
   "title": "Ubicación",
@@ -306,6 +322,10 @@
  "learning.location.raw": {
   "title": "Guardar coordenadas",
   "description": "Si una visita puede llevar coordenadas. Apagado, solo se guardan el sitio (su grupo o su nombre) y las horas; las coordenadas que lleguen se descartan."
+ },
+ "learning.location.delete_on_off": {
+  "title": "Al apagar los sitios, borrar lo guardado",
+  "description": "Qué hace apagar esta señal con lo guardado: sí lo borra, no lo guarda hasta que caduque. Sin elegir, el móvil pregunta cada vez y puede recordar aquí tu respuesta."
  },
  "learning.sleep": {
   "title": "Sueño",

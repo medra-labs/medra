@@ -203,6 +203,7 @@ class SignalStore:
                 "kind": name,
                 "on": self.settings.learning.enabled and is_on(self.settings, switches, name),
                 "retention_days": setting.retention_days,
+                "delete_on_off": setting.delete_on_off,
                 "permission": spec.permission,
                 "keeps": [f for f in spec.guarded if spec.allows(setting)],
                 "days": len(days),

@@ -701,7 +701,7 @@ def create_app(
     add_wake_routes(app, waker, routines, book, authorize)
     add_away_routes(app, away_world, away_seen, authorize)
     add_change_routes(app, changes, authorize)
-    add_learning_routes(app, learner, offer_world, authorize)
+    add_learning_routes(app, learner, offer_world, authorize, overrides)
     add_notify_routes(app, notices, book, routines, waker, apps, authorize, morning)
 
     @app.get("/morning", dependencies=[Depends(authorize)])
