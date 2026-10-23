@@ -203,6 +203,21 @@ The photos need their credits shown somewhere in the app before it is shared. Th
 
 An agent working on the Android app uses the `android` CLI instead of Android Studio, and reads the skills in `~/.claude/skills` before it writes Compose, navigation or tests. Skills update with `android skills update --all`.
 
+## Learning through permissions
+
+Ajustes has "Añadir a Medra" (`GET /offers`) and "Lo que sé de ti" (`GET /learning`), in `ui/learning/`; the first offer also
+shows at the end of the home's "Mientras no estabas". Accepting walks Android's permissions first (`PermissionFlow`) and only
+then tells the server. The collectors are in `learning/`: `mayCollect` decides for every kind, `Collectors` sends one
+WorkManager batch to `POST /signals`, the screen's receiver and `MedraNotificationListener` only note what they hear between
+batches, and `SignalKeep` holds what waits in the app's private files. What the phone sends is in services/README.md.
+
+- **Checking it on the emulator.** Start a backend and the stand-in model as the smoke test does, build with
+  `-PmedraBackend`, accept each offer from Añadir a Medra and grant what Android asks. A periodic job does not run again
+  before its time even when forced, so turn a signal off and on in "Lo que sé de ti" to send a batch at once. The emulator
+  gives no calendar events and its GPS may ignore `adb emu geo fix`: post synthetic visits and events to `/signals`, then
+  `POST /learning/consolidate`, and the facts show in "Lo que sé de ti". What the phone keeps is under `files/learning/`
+  (`adb shell run-as <package> ls files/learning`).
+
 ## What was checked
 
 On Fedora 44 with Java 25: the emulator boots, the CLI takes a screenshot of it, and `apps/android` builds with `./gradlew assembleDebug`, passes `./gradlew testDebugUnitTest`, installs with `android run --apks=app/build/outputs/apk/debug/app-debug.apk` and opens on the emulator. As the home screen it shows the greeting, the ask bar and the installed apps, a tap opens an app and the home key returns to Medra. The ask bar opens the conversations screen, with sample data, and its filters work. The first conversation opens a chat with a banner and a row of posters, drawn from a small set of pieces (`Piece`) that follow the shared contract. Not checked yet: the exact selector syntax of `android input` and Compose previews.

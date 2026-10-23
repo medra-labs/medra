@@ -411,6 +411,8 @@ signal kind and every learner starts off and is offered (`GET /offers`).
 | `POST /learning/kinds/{kind}/allow` | The kind may be learned again. |
 | `POST /learning/consolidate` | Runs the consolidation now and answers `{"added", "updated", "kept_out", "dropped", "swept_days", "note", "learners"}`. |
 
+The phone side (offers, "Lo que sé de ti" and the collectors) is described in docs/ANDROID.md, "Learning through permissions".
+
 What the phone sends, per kind. Every time is ISO 8601 with its offset (`2026-10-22T23:30:00+02:00`); a time without one
 is refused. Unknown fields are refused.
 
