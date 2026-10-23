@@ -17,6 +17,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from medra.apps import icons
 from medra.apps.book import AppBook, Instance, shows
 from medra.apps.sandbox import sandbox_faults
 from medra.apps.template import AppError, literal
@@ -55,6 +56,7 @@ class Workspace:
         self.given: dict[str, Any] = {}  # params named in this job
         self.widget_on: bool | None = None
         self.fields: list[dict[str, Any]] | None = None  # fields its records add to the template's
+        self.icon: str | None = None  # the icon app_icon set, given to the real app on delivery
         self.screen_written = self.widget_written = False
         self.version = 0
         self.checked = -1
@@ -105,6 +107,7 @@ class Workspace:
         self.app = made["id"]
         self.given = dict(params)
         self.widget_on = widget
+        self.icon = None
         self.screen_written = self.widget_written = False
         self._load(self.book.instance(self.app))
         self.bump()
@@ -194,6 +197,23 @@ class Workspace:
             self.fields = fields
         self.bump()
         return self.said("params_changed") + self.read("app")
+
+    def find_icon(self, query: str) -> str:
+        """The icons of the whole Lucide set that fit [query], by name and tags."""
+        found = icons.search(query, self.settings.app_icon_search)
+        if not found:
+            return self.said("icon_none", query=query)
+        return self.said("icon_found", query=query, found="; ".join(f"{f['name']}: {', '.join(f['tags'])}" for f in found))
+
+    def set_icon(self, name: str) -> str:
+        """The app's icon on the scratch copy, kept for delivery. The real app gets it only when it is delivered."""
+        app_id = self.need()
+        try:
+            shown = self.book.change(app_id, icon=name)
+        except AppError as error:
+            raise Refused(self.said("not_changed", error=error)) from error
+        self.icon = str(shown["icon"])
+        return self.said("icon_set", icon=self.icon)
 
     def set_tools(self, tools: list[str]) -> str:
         self.need()
@@ -348,6 +368,8 @@ class Workspace:
                     self.real.update(app_id, self.given, strict=True)
                 if self.widget_on is not None:
                     self.real.set_state(app_id, widget=self.widget_on)
+            if self.icon is not None:
+                self.real.change(app_id, icon=self.icon)
             if self.fields is not None:
                 self.real.set_fields(app_id, self.fields)
             if self.screen_written:

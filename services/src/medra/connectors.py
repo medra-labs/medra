@@ -1284,7 +1284,7 @@ class Connectors:
 
         return define(
             SUGGEST,
-            {"en": "Suggesting a connection", "es": "Proponiendo una conexión"},
+            {"en": "Suggesting a connection", "es": "Proponiendo un servidor MCP"},
             "Shows the person a card to connect a service whose tools would help with what they asked. Only suggest; they decide.",
             {
                 "connector": {"type": "string", "enum": [e.id for e in self.settings.connector_catalog] or [""], "description": "; ".join(f"{e.id}: {e.title}" for e in self.settings.connector_catalog)},

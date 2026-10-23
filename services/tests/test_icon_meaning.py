@@ -71,7 +71,7 @@ def test_the_fault_names_the_piece_its_words_and_the_icon_to_use_or_to_leave_out
     [fault] = icon_faults(hero("sun", "Noche despejada"), MEANINGS, allowed=drawable())
     assert "Hero" in fault and "sun" in fault and "clear_night" in fault and "use moon" in fault
     [cloudy] = icon_faults(hero("sun", "Nublado"), MEANINGS, allowed=drawable())
-    assert "leave the icon out" in cloudy  # the pieces have no cloud yet
+    assert "use cloud" in cloudy  # the pieces draw every Lucide icon, the cloud among them
 
 
 def test_a_chance_of_rain_is_a_chance_not_the_sky():
@@ -91,7 +91,8 @@ def test_an_icon_is_the_first_of_its_meaning_that_a_piece_can_draw():
 def test_the_maker_is_told_the_icon_of_each_meaning_it_can_draw():
     lines = icon_lines(MEANINGS, drawable())
     assert "clear sun" in lines and "water glass-water" in lines and "undo undo" in lines
-    assert "cloudy" not in lines.replace("partly_cloudy", "")  # no icon the pieces can draw, so it is not offered
+    assert "cloudy cloud" in lines and "snow snowflake" in lines  # the weather skies the old list lacked
+    assert icon_lines(MEANINGS, {"sun"}) == "clear sun"  # a meaning with no icon the pieces draw is not offered
 
 
 def test_the_check_goes_through_split_with_its_own_setting_at_warn():

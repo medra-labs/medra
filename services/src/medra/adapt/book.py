@@ -22,6 +22,7 @@ from medra.adapt.versions import VersionError, Versions
 from medra.harness.agents import AgentBook, AgentError
 from medra.harness.manifest import AgentManifest, Autonomy, Grant, Permission
 from medra.harness.skills import ARCHIVED, NAME, load_skills, skills_of
+from medra.setting_words import shipped_skill_words
 from medra.settings import Settings
 from medra.tools.registry import language_code
 
@@ -342,6 +343,12 @@ class ChangeBook:
         the person's own copy, which wins over it). Recorded as a change made by the person, with its diff and history, as
         an agent's change is, and answered with the skill as it is read back."""
         kind = self.kind_of_skill(name)
+        # A shipped skill's description shown in the person's language and left as it was is the shipped one: the agents
+        # keep reading it as it ships, and only a description the person really changed becomes theirs.
+        shipped = load_skills(self.settings.skills_dir).get(name)
+        if shipped is not None and description.strip() == shipped_skill_words(name, shipped.description, shipped.description, language)[1].strip():
+            current = skills_of(self.settings).get(name)
+            description = current.description if current is not None else shipped.description
         why = self.words(language).get("by_hand", "by hand")
         prepared = self.prepare(kind, {"name": name, "description": description, "body": body, "why": why, "agents": agents or []}, "person")
         self.make(prepared, {})
@@ -462,14 +469,16 @@ class ChangeBook:
             raise ChangeError(f"there is no skill called {name}", 404)
         return self._push_skill(name, {**now, "archived": True}, by, "archive", None, "archived")
 
-    def _every_skill(self) -> tuple[dict[str, Any], set[str]]:
+    def _every_skill(self) -> tuple[dict[str, Any], dict[str, Any]]:
         shipped = load_skills(self.settings.skills_dir)
-        return {**shipped, **load_skills(self.settings.adapting.skills_dir, archived=True)}, set(shipped)
+        return {**shipped, **load_skills(self.settings.adapting.skills_dir, archived=True)}, shipped
 
-    def _skill_row(self, name: str, skill: Any, shipped: set[str], holders: dict[str, list[str]]) -> dict[str, Any]:
+    def _skill_row(self, name: str, skill: Any, shipped: dict[str, Any], holders: dict[str, list[str]], language: str | None = None) -> dict[str, Any]:
+        title, description = shipped_skill_words(name, skill.description, shipped[name].description if name in shipped else None, language)
         return {
             "name": name,
-            "description": skill.description,
+            "title": title,
+            "description": description,
             "archived": (skill.folder / ARCHIVED).exists(),
             "own": skill.folder.is_relative_to(self.settings.adapting.skills_dir),
             "shipped": name in shipped,
@@ -480,20 +489,20 @@ class ChangeBook:
     def _holders(self) -> dict[str, list[str]]:
         return {a: (self.agents.get(a).skills if self.agents.get(a) else []) for a in self.agents.mine()}
 
-    def skills(self) -> list[dict[str, Any]]:
+    def skills(self, language: str | None = None) -> list[dict[str, Any]]:
         """Every skill, shipped or the person's, archived ones included, with who has it. `own` is one in the person's
         folder (theirs, or their copy of a shipped one), `shipped` one that ships with the server."""
         found, shipped = self._every_skill()
         holders = self._holders()
-        return [self._skill_row(n, s, shipped, holders) for n, s in sorted(found.items())]
+        return [self._skill_row(n, s, shipped, holders, language) for n, s in sorted(found.items())]
 
-    def skill(self, name: str) -> dict[str, Any]:
+    def skill(self, name: str, language: str | None = None) -> dict[str, Any]:
         """One skill as the phone shows it to read and edit: its row and its guide (SKILL.md without the front matter)."""
         found, shipped = self._every_skill()
         skill = found.get(name)
         if skill is None:
             raise ChangeError(f"there is no skill called {name}", 404)
-        return {**self._skill_row(name, skill, shipped, self._holders()), "body": skill.body()}
+        return {**self._skill_row(name, skill, shipped, self._holders(), language), "body": skill.body()}
 
     # --- how a change reads to the person -------------------------------------------------------------------------------
 
@@ -504,7 +513,11 @@ class ChangeBook:
     def shown(self, change: dict[str, Any], language: str | None) -> dict[str, Any]:
         """A change as the phone shows it: its title in the person's words, why, the diff and what can be done with it."""
         words = self.words(language)
-        title = words.get(change["kind"], change["kind"]).format(name=change.get("name") or change["subject"])
+        name = change.get("name") or change["subject"]
+        if change["kind"] in (Kind.NEW_SKILL.value, Kind.SKILL_EDIT.value):
+            # A skill that ships with Medra is named by its title in the person's language ("Creador de apps").
+            name = shipped_skill_words(str(change["subject"]), "", None if str(change["subject"]) not in load_skills(self.settings.skills_dir) else "", language)[0] or name
+        title = words.get(change["kind"], change["kind"]).format(name=name)
         actions = ["approve", "decline"] if change["state"] == "proposed" else ["undo"] if change["state"] == "applied" else []
         agent = self.agents.get(str(change.get("by") or ""))
         return {

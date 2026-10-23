@@ -11,18 +11,17 @@ say it in the languages Medra speaks. Everything that picks or judges an icon by
   icon is one of the icons of anything the words say.
 """
 
-import json
 import re
 import unicodedata
 from collections.abc import Collection
 from functools import cache
 from typing import Any
 
+from medra.apps.icons import index as lucide_index
 from medra.maker.pieces import Evaluator
 from medra.maker.words import say
-from medra.settings import ROOT, IconMeanings
+from medra.settings import IconMeanings
 
-LIBRARY = ROOT / "packages" / "library" / "generated" / "library.json"
 
 # The props of a piece (or an item of one) that hold its words, in the order a fault names them.
 TEXT_KEYS = ("title", "label", "name", "text", "meta", "role")
@@ -32,14 +31,10 @@ NUMBER = r"(\d+(?:[.,]\d+)?)\s*%"
 
 @cache
 def drawable() -> frozenset[str]:
-    """The icons the catalogue pieces can draw: the list of Row's icon in the library (the contract's `LeadIcon`).
-    Empty when the library is not there."""
-    try:
-        signature = json.loads(LIBRARY.read_text())["components"]["Row"]["signature"]
-    except (OSError, ValueError, KeyError):
-        return frozenset()
-    found = re.search(r"\bicon\?:\s*((?:\"[^\"]+\"\s*\|?\s*)+)", signature)
-    return frozenset(re.findall(r"\"([^\"]+)\"", found.group(1))) if found else frozenset()
+    """The icons the catalogue pieces can draw: every icon of the Lucide release the phone draws, and the old names that
+    still mean one (apps/lucide.json, the same index as the contract's `Icon`), less the send arrow a row cannot lead with."""
+    found = lucide_index()
+    return frozenset({*found["icons"], *found["aliases"]} - {"arrow-up"})
 
 
 def icon_for(meanings: IconMeanings, key: str, allowed: Collection[str] | None = None) -> str | None:

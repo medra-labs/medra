@@ -1,62 +1,19 @@
-import {
-  BellRing, CalendarClock, Check, Clock, CloudRain, Eye, Footprints, LayoutGrid, MapPin, Moon, NotebookText, Plug, Repeat, Sun, Umbrella, SlidersHorizontal, UserPlus, Watch,
-  GitBranch, Image, ListFilter, Mic, ArrowLeft, ArrowUp, GraduationCap, HandFist, Plane, Search, Sparkles, Bot, CircleHelp, Compass, Cpu, MessageCircle, Users, Zap, FileText, Lock, Monitor, Pause, Play, X, UserMinus, Undo2, Smartphone,
-  Droplet, Wind, Smile, Dumbbell, Flame, GlassWater, TrendingUp,
-} from "@lucide/vue";
+import { icons as all } from "@lucide/vue";
 import type { Component } from "vue";
-import type { Icon } from "@medra/contract";
+import { lucideName } from "@medra/contract";
 
-export const icons: Record<Icon, Component> = {
-  "cloud-rain": CloudRain,
-  droplet: Droplet,
-  wind: Wind,
-  smile: Smile,
-  dumbbell: Dumbbell,
-  flame: Flame,
-  "glass-water": GlassWater,
-  "trending-up": TrendingUp,
-  "calendar-clock": CalendarClock,
-  moon: Moon,
-  "bell-ring": BellRing,
-  repeat: Repeat,
-  "layout-grid": LayoutGrid,
-  "user-plus": UserPlus,
-  "notebook-text": NotebookText,
-  eye: Eye,
-  sun: Sun,
-  "map-pin": MapPin,
-  umbrella: Umbrella,
-  footprints: Footprints,
-  clock: Clock,
-  check: Check,
-  plug: Plug,
-  watch: Watch,
-  sliders: SlidersHorizontal,
-  "file-text": FileText,
-  monitor: Monitor,
-  lock: Lock,
-  pause: Pause,
-  play: Play,
-  x: X,
-  "user-minus": UserMinus,
-  undo: Undo2,
-  smartphone: Smartphone,
-  bot: Bot,
-  zap: Zap,
-  cpu: Cpu,
-  "message-circle": MessageCircle,
-  "circle-help": CircleHelp,
-  users: Users,
-  compass: Compass,
-  sparkles: Sparkles,
-  mic: Mic,
-  image: Image,
-  "git-branch": GitBranch,
-  "list-filter": ListFilter,
-  "arrow-up": ArrowUp,
-  "arrow-left": ArrowLeft,
-  "hand-fist": HandFist,
-  plane: Plane,
-  search: Search,
-  "graduation-cap": GraduationCap,
-};
+const pascal = (name: string) => name.replace(/(^|-)([a-z0-9])/g, (_, __, c: string) => c.toUpperCase());
+
+const lucide = all as unknown as Record<string, Component>;
+
+/**
+ * The component for any Lucide icon a piece names, as the phone draws it: an old name is the icon it still means, and a
+ * name this build of Lucide does not have draws the grid, the same fallback as an app's icon.
+ */
+export function iconOf(name: string | undefined): Component {
+  const found = lucideName(name);
+  return (found && lucide[pascal(found)]) || (name && lucide[pascal(name)]) || lucide.LayoutGrid!;
+}
+
+/** `icons[name]` for the templates: any name, through [iconOf]. */
+export const icons: Record<string, Component> = new Proxy({} as Record<string, Component>, { get: (_, name) => iconOf(String(name)) });

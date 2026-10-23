@@ -88,7 +88,7 @@ def guides() -> dict[str, ConnectorGuide]:
                 step("Tap Sign in. The service's page opens over Medra.", "Toca Iniciar sesión. La página del servicio se abre sobre Medra."),
                 step(
                     "Sign in there and allow Medra. The page sends you back here, and the connection shows as connected.",
-                    "Inicia sesión allí y permite el acceso a Medra. La página te devuelve aquí y la conexión aparece como conectada.",
+                    "Inicia sesión allí y permite el acceso a Medra. La página te devuelve aquí y el servidor MCP aparece como conectado.",
                 ),
             ],
         ),
@@ -152,7 +152,7 @@ def guides() -> dict[str, ConnectorGuide]:
             "Values for a program on your server",
             "Valores para un programa de tu servidor",
             "This connector runs a program on your Medra server, which reads these values when it starts.",
-            "Esta conexión ejecuta un programa en tu servidor de Medra, que lee estos valores al arrancar.",
+            "Este servidor MCP ejecuta un programa en tu servidor de Medra, que lee estos valores al arrancar.",
             [
                 step("Find each value where its field says.", "Busca cada valor donde dice su campo."),
                 step(

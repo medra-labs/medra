@@ -16,7 +16,7 @@ from medra.harness.cards import card_of
 from medra.harness.loop import system_prompt
 from medra.harness.manifest import Permission
 from medra.harness.runs import CURRENT
-from medra.harness.skills import skills_of
+from medra.harness.skills import load_skills, skills_of
 from medra.maker.agent import load_maker
 from medra.providers.arguments import tool_call
 from medra.server import create_app
@@ -282,3 +282,42 @@ def test_a_change_made_by_itself_shows_in_the_block_with_undo(tmp_path):
         assert next(s for s in client.get("/skills").json()["skills"] if s["name"] == "entrevistas")["archived"]
         assert client.post("/changes/nope/approve").status_code == 404
         assert client.post("/history/skill:entrevistas/restore", json={"version": 99}).status_code == 404
+
+
+def test_a_shipped_skill_reads_in_the_persons_language_and_an_unchanged_description_stays_the_shipped_one(tmp_path):
+    settings = server_settings(tmp_path)
+    shipped_description = load_skills(settings.skills_dir)["app-maker"].description
+    with TestClient(create_app(settings)) as client:
+        shipped = next(s for s in client.get("/skills").json()["skills"] if s["name"] == "app-maker")
+        spanish = next(s for s in client.get("/skills?lang=es-ES").json()["skills"] if s["name"] == "app-maker")
+        assert shipped["title"] == "App maker" and spanish["title"] == "Creador de apps"
+        assert spanish["description"] != shipped["description"] and "apps y widgets" in spanish["description"]
+        one = client.get("/skills/app-maker?lang=es").json()
+        assert one["title"] == "Creador de apps" and one["description"] == spanish["description"]
+        # Saved from the phone with only its guide changed: the agents keep the shipped description, in English.
+        saved = client.post("/skills?lang=es", json={"name": "app-maker", "description": spanish["description"], "body": one["body"] + "\n\nMás."})
+        assert saved.status_code == 200, saved.text
+        assert skills_of(settings)["app-maker"].description == shipped_description
+        assert client.get("/skills/app-maker?lang=es").json()["description"] == spanish["description"]
+        # A description the person really wrote is theirs, in every language.
+        client.post("/skills?lang=es", json={"name": "app-maker", "description": "Mis apps.", "body": one["body"]})
+        assert client.get("/skills/app-maker?lang=en").json()["description"] == "Mis apps."
+        assert client.get("/skills/app-maker?lang=es").json()["title"] == "Creador de apps"
+        # Any other skill has no title of its own: the phone makes one of its name.
+        client.post("/skills", json={"name": "entrevistas", "description": "Preparar entrevistas.", "body": "Preguntas."})
+        assert client.get("/skills/entrevistas?lang=es").json()["title"] is None
+
+
+def test_the_change_list_names_a_skill_change_in_the_persons_language(tmp_path):
+    args = json.dumps({"name": "entrevistas", "description": "Preparar entrevistas.", "body": "Preguntas STAR.", "why": "Lo repites cada semana."})
+    model = Model(tool_call("c1", "skill_write", args), "Hecho.")
+    with TestClient(create_app(server_settings(tmp_path), provider_of=lambda s, name: model)) as client:
+        client.post("/runs", json={"message": "hola", "history": []})
+        for _ in range(200):
+            changes = client.get("/changes?lang=es-ES").json()["changes"]
+            if changes:
+                break
+            asyncio.run(asyncio.sleep(0.02))
+        assert changes[0]["title"] == "Skill nueva: entrevistas"
+        assert client.get(f"/changes/{changes[0]['id']}?lang=es").json()["title"] == "Skill nueva: entrevistas"
+        assert [e["title"] for e in client.get("/away?lang=es-ES").json()["entries"] if e["source"] == "change"] == ["Skill nueva: entrevistas"]

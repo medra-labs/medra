@@ -5,6 +5,8 @@ from datetime import date
 
 import pytest
 
+from medra.icons import drawable
+
 from medra.apps.book import AppBook
 from medra.apps.template import AppError, AppTemplate, fill, load_templates, resolve_params
 from medra.check import library_check
@@ -25,8 +27,8 @@ def faults(program: str) -> list[str]:
 
 
 def icons() -> set[str]:
-    hero = next(line for line in (ROOT / "packages/library/generated/prompt.txt").read_text().splitlines() if line.startswith("Hero("))
-    return set(re.findall(r'"([a-z-]+)"', hero.split("title:")[0]))
+    """The icons a piece can draw: every Lucide icon of the release the phone draws (the contract's `Icon`)."""
+    return set(drawable())
 
 
 def test_the_templates_ship_and_validate():

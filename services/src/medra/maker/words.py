@@ -151,6 +151,10 @@ TEXTS: dict[str, str] = {
     "patch_count": "the text to find appears {count} times in the {target}; it must appear exactly once. Give more of the text around it",
     "not_changed": "{error}. Nothing was changed",
     "params_changed": "Changed. ",
+    "icon_found": "Icons for \"{query}\" (name: tags): {found}. Set the one that says what this app is about with app_icon icon.",
+    "icon_none": "No icon fits \"{query}\". Search again in other English words: a thing, an action or a feeling.",
+    "icon_set": "Its icon is {icon} now, and it is kept when you deliver. ",
+    "icon_ask": "Give search (English words for what the app is about) or icon (one name a search gave).",
     "tools_set": "The parts may use: {tools}.",
     "tools_none": "only the app own data",
     "missing_part": "the screen uses {parts}, which has no part",
@@ -220,6 +224,10 @@ TOOLS: dict[str, str] = {
         "Change the app's params by the template's names (a goal, a unit, its cups), turn its widget on or off, and declare "
         "fields its entries keep beyond the template's ({\"name\": \"rounds\", \"kind\": \"number\"}; kinds date, number, text, check, time)."
     ),
+    "app_icon": (
+        "The app's icon, chosen by meaning from the whole Lucide set: search gives the icons whose names and tags fit English words "
+        "(\"water glass\", \"boxing glove\"); icon sets one by its name. Give each app the icon of what it is about, never a generic one such as sparkles."
+    ),
     "app_tools": "Set the tools the app's parts use beyond its own data: network:<host> for each https host they fetch. The person allows each one on the phone.",
     "app_check": "Check the current version: the library's reader on the screen and the widget, the walls on each part, the tools, and whether the widget's plan fits.",
     "app_look": "Check the current version first when it is not checked yet (as app_check does; with a fault nothing is rendered), then render it to pictures, {themes}, the screen at {width} dp and each widget size, and say what was measured on them: what reaches past the edge, what is clipped, text cut by a part's height or drawn over other text, script errors, text that is hard to read.",
@@ -238,6 +246,7 @@ TITLES: dict[str, dict[str, str]] = {
     "app_write": {"en": "Writing the screen and its parts", "es": "Escribiendo la pantalla y sus partes"},
     "app_patch": {"en": "Touching up the app", "es": "Retocando la app"},
     "app_params": {"en": "Setting up what it keeps", "es": "Ajustando lo que guarda"},
+    "app_icon": {"en": "Choosing its icon", "es": "Eligiendo su icono"},
     "app_tools": {"en": "Choosing what the app reaches", "es": "Eligiendo a qué llega la app"},
     "app_check": {"en": "Checking that it works", "es": "Comprobando que funciona"},
     "app_look": {"en": "Checking it and looking at how it shows", "es": "Comprobándola y mirando cómo se ve"},

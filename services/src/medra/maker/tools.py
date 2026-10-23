@@ -173,6 +173,13 @@ def maker_tools(ws: Workspace, renderer: Renderer, settings: Settings, vision: b
     async def params(args: dict[str, Any]) -> str:
         return ws.set_params(args.get("params") or {}, args.get("widget"), args.get("fields"))
 
+    async def icon(args: dict[str, Any]) -> str:
+        if args.get("icon"):
+            return ws.set_icon(str(args["icon"]))
+        if args.get("search"):
+            return ws.find_icon(str(args["search"]))
+        return say(texts, "icon_ask")
+
     async def tools_(args: dict[str, Any]) -> str:
         return ws.set_tools(list(args.get("tools") or []))
 
@@ -321,6 +328,7 @@ def maker_tools(ws: Workspace, renderer: Renderer, settings: Settings, vision: b
         tool("app_patch", {"target": {"type": "string", "enum": ["screen", "part", "widget"]}, "name": {"type": "string", "maxLength": 60}, "find": {"type": "string", "maxLength": limits.patch_find_chars}, "replace": {"type": "string", "maxLength": limits.write_chars}},
              Effect.WRITE, patch, ["target", "find", "replace"]),
         tool("app_params", {"params": {"type": "object"}, "widget": {"type": "boolean"}, "fields": {"type": "array", "maxItems": limits.fields_max, "items": {"type": "object"}}}, Effect.WRITE, params),
+        tool("app_icon", {"search": {"type": "string", "maxLength": 80}, "icon": {"type": "string", "maxLength": 60}}, Effect.WRITE, icon),
         tool("app_tools", {"tools": {"type": "array", "items": {"type": "string", "maxLength": 300}, "maxItems": limits.tools_max}}, Effect.WRITE, tools_, ["tools"]),
         tool("app_check", {}, Effect.READ, check),
         define("app_look", settings.app_maker_titles["app_look"], look_text, {}, Effect.READ, guarded(look)),

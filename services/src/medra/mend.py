@@ -21,6 +21,8 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+from medra.apps.icons import index as lucide_index
+
 # --- A small reader of openui-lang text that keeps where each value is --------------------------------------------------
 
 
@@ -247,7 +249,26 @@ def calls_in(node: Node, name: str) -> list[Call]:
 
 @cache
 def schema_of(path: Path) -> dict:
-    return json.loads(path.read_text())["schema"]
+    """The library's schema, with every icon field's names filled in: the schema says only "string" for an icon, since the
+    contract takes any Lucide icon (packages/contract/src/icon.ts), and the reader names one it does not have as a value
+    outside a list. With the names here, a fix moves an icon to its place or leaves out one Lucide does not have."""
+    root = json.loads(path.read_text())["schema"]
+    every = sorted({*lucide_index()["icons"], *lucide_index()["aliases"]})
+
+    def fill(node: Any) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key == "properties" and isinstance(value, dict) and isinstance(value.get("icon"), dict):
+                    icon = value["icon"]
+                    if icon.get("type") == "string" and "enum" not in icon:
+                        icon["enum"] = every
+                fill(value)
+        elif isinstance(node, list):
+            for item in node:
+                fill(item)
+
+    fill(root)
+    return root
 
 
 def resolved(schema: dict, root: dict) -> dict:

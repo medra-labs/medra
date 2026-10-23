@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from medra.apps.store import AppStore, write_atomic
 from medra.harness.manifest import AppCaller, Grant, Permission
+from medra.apps import icons
 from medra.apps.template import AppError, AppTemplate, Piece, clean_text, fill, load_templates, resolve_params, title_of
 from medra.apps.sectors import SECTOR_VIEWS, due_days
 from medra.apps.views import VIEWS as NOTE_VIEWS
@@ -497,9 +498,11 @@ class AppBook:
         own = app.own_name if name is None else clean_text(name, self.settings.app_max_param_chars)
         update: dict[str, Any] = {"params": resolved, "own_name": own, "name": own or title_of(template, resolved, app.lang)}
         if icon is not None:
-            if icon not in self.settings.app_icons:
-                raise AppError(f"{clean_text(icon, 40)!r} is not an icon an app can have; they are: {', '.join(self.settings.app_icons)}")
-            update["icon"] = icon
+            found = icons.canonical(icon)
+            if found is None:
+                near = icons.near(icon, self.settings.app_icon_near)
+                raise AppError(f"{clean_text(icon, 40)!r} is not a Lucide icon" + (f"; near it: {', '.join(near)}" if near else ""))
+            update["icon"] = found
         if widget is not None:
             update["widget"] = bool(widget)
         if color is not None:

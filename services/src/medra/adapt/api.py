@@ -72,14 +72,15 @@ def add_change_routes(app: FastAPI, book: ChangeBook, authorize: Callable[..., A
         return {"subject": subject, "version": version}
 
     @app.get("/skills", dependencies=[Depends(authorize)])
-    async def skills() -> dict[str, Any]:
-        return {"skills": book.skills()}
+    async def skills(lang: str | None = None) -> dict[str, Any]:
+        """Every skill, with the title and description of a shipped one in [lang] (setting_words.shipped_skill_words)."""
+        return {"skills": book.skills(lang)}
 
     @app.get("/skills/{name}", dependencies=[Depends(authorize)])
-    async def skill(name: str) -> dict[str, Any]:
+    async def skill(name: str, lang: str | None = None) -> dict[str, Any]:
         """One skill to read and edit: what it does, its guide, whose it is and who has it."""
         try:
-            return book.skill(name)
+            return book.skill(name, lang)
         except ChangeError as error:
             raise failed(error) from None
 

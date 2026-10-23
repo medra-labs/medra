@@ -29,7 +29,7 @@ DESCRIPTION = (
     "the fields its entries take (water {{\"value\": 250}}, a mood {{\"mood\": \"Bien\", \"activities\": [\"Deporte\"]}}, a set {{\"exercise\": \"Sentadilla\", \"weight\": 60, \"reps\": 8}}, "
     "a run {{\"value\": 5, \"date\": \"2026-10-19\"}}; an amount in another unit than the app's params.unit goes with its unit, "
     "{{\"value\": 330, \"unit\": \"ml\"}}, and is converted); undo takes the latest out; reminder turns its reminder on or off or moves it "
-    "({{\"on\": true, \"at\": \"08:00\"}} or every, start, end). set changes its settings at once: any of its params, name, icon ({icons}), "
+    "({{\"on\": true, \"at\": \"08:00\"}} or every, start, end). set changes its settings at once: any of its params, name, icon (any Lucide icon name that says what the app is about, such as glass-water or dumbbell), "
     "widget (true or false) and color ({colors}), such as {{\"goal\": 2500, \"color\": \"green\"}}. For a setting use set, which takes a second; "
     "change_app is only for building something it does not have (a section, a chart, a way to use it)."
 )
@@ -241,7 +241,7 @@ def app_data_tools(book: AppBook) -> list[ToolEntry]:
         define(
             NAME,
             TITLE,
-            DESCRIPTION.format(which="one of the person's apps", icons=", ".join(book.settings.app_icons), colors=", ".join(book.settings.app_colors)),
+            DESCRIPTION.format(which="one of the person's apps", colors=", ".join(book.settings.app_colors)),
             {"app": {"type": "string", "maxLength": 80, "description": "The app's name or id."}, **SCHEMA},
             Effect.WRITE,
             runner(book),

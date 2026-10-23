@@ -1145,8 +1145,8 @@ def _adapting_words() -> dict[str, dict[str, str]]:
         "es": {
             "new_agent": "Agente nuevo: {name}",
             "agent_instructions": "Instrucciones de {name}",
-            "new_skill": "Habilidad nueva: {name}",
-            "skill_edit": "La habilidad {name}",
+            "new_skill": "Skill nueva: {name}",
+            "skill_edit": "La skill {name}",
             "proposed": "Propone: {what}",
             "applied": "Cambió: {what}",
             "undo": "Deshecho: {what}",
@@ -1433,7 +1433,7 @@ class Settings(Strict):
             "suggest_connector": {"en": "suggest connecting {connector}", "es": "proponerte conectar {connector}"},
             "agent_make": {"en": "add the agent {name}", "es": "añadir el agente {name}"},
             "instructions_edit": {"en": "change {agent}'s instructions", "es": "cambiar las instrucciones de {agent}"},
-            "skill_write": {"en": "write the skill {name}", "es": "escribir la habilidad {name}"},
+            "skill_write": {"en": "write the skill {name}", "es": "escribir la skill {name}"},
             "tool": {"en": "use {tool}", "es": "usar {tool}"},
         },
         description="What a call would do, by tool (or tool.action) and language, as the question card says it after ask_title: the action and a few words for its details. "
@@ -1602,14 +1602,8 @@ class Settings(Strict):
         description="The colours an app may take as its own hue, by the name a call gives (apps/settle.py). Its free-form parts read it as `--data`. Never a violet.",
     )
     app_color_default: str = Field(default="blue", description="The colour of an app that has not been given one; one of app_colors.")
-    app_icons: list[str] = Field(
-        default_factory=lambda: [
-            "droplet", "glass-water", "moon", "sun", "wind", "smile", "dumbbell", "flame", "footprints", "clock", "check",
-            "bell-ring", "repeat", "notebook-text", "calendar-clock", "map-pin", "umbrella", "cloud-rain", "sparkles", "zap",
-            "plane", "graduation-cap", "layout-grid", "image", "compass", "watch", "monitor", "smartphone", "users", "hand-fist",
-        ],
-        description="The icons an app may be given by name (Lucide names the phone draws).",
-    )
+    app_icon_search: int = Field(default=12, ge=1, description="How many icons a search of the Lucide set gives the model (the app maker's app_icon).")
+    app_icon_near: int = Field(default=5, ge=0, description="How many near icons a refusal of an unknown icon name suggests.")
     app_setting_labels: dict[str, dict[str, str]] = Field(
         default_factory=lambda: {
             "name": {"en": "Name", "es": "Nombre"},

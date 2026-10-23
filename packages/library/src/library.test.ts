@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Piece } from "@medra/contract";
@@ -81,9 +82,28 @@ describe("opening a page", () => {
     expect(sig("Photo")).toMatch(/action\?: ActionExpression\)$/);
   });
 
-  it("keeps the send arrow off a row's and a card's lead", () => {
+  it("takes any Lucide icon, and tells the model so without listing them", () => {
+    expect(sig("Row")).toContain("icon?: string");
+    expect(sig("Hero")).toContain("icon: string");
     expect(sig("Row")).not.toContain('"arrow-up"');
-    expect(sig("Carousel")).not.toContain('"arrow-up"');
-    expect(sig("Row")).toContain('"trending-up"');
+  });
+});
+
+describe("the reader and icons", () => {
+  const read = (program: string) =>
+    JSON.parse(execFileSync(process.execPath, ["--experimental-strip-types", "src/check.ts"], { input: program, encoding: "utf8", stdio: ["pipe", "pipe", "ignore"] })) as {
+      errors: { code: string; message: string; path: string; statement?: string }[];
+    };
+
+  it("takes the weather's skies, which were not on the old list", () => {
+    const skies = ["cloud", "cloud-sun", "cloud-moon", "cloud-fog", "cloud-drizzle", "cloud-lightning", "snowflake"];
+    const program = ["root = Reply([" + skies.map((_, i) => `s${i}`).join(", ") + "])", ...skies.map((icon, i) => `s${i} = Hero("${icon}", "Hoy")`)].join("\n");
+    expect(read(program).errors).toEqual([]);
+  });
+
+  it("names an icon Lucide does not have, and the send arrow leading a row", () => {
+    const { errors } = read('root = Reply([a, b])\na = Hero("nube-rara", "Hoy")\nb = Row("Mañana", null, null, null, null, null, "arrow-up")');
+    expect(errors.map((e) => [e.code, e.path, e.statement])).toEqual([["type-mismatch", "/icon", "a"], ["type-mismatch", "/icon", "b"]]);
+    expect(errors[0]!.message).toContain("nube-rara");
   });
 });

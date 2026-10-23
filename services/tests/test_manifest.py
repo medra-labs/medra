@@ -71,8 +71,10 @@ def test_an_unknown_field_is_rejected():
 
 
 def test_every_icon_the_agents_use_is_a_contract_icon():
-    icons = json.loads(CONTRACT.read_text())["properties"]["icon"]["enum"]
-    assert agent().icon in icons
+    from medra.apps.icons import canonical
+
+    assert json.loads(CONTRACT.read_text())["properties"]["icon"]["type"] == "string"  # any Lucide icon
+    assert canonical(agent().icon) is not None
 
 
 def test_the_agent_is_an_a2a_card():

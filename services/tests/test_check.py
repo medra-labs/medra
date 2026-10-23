@@ -9,8 +9,8 @@ from medra.settings import Settings
 
 
 def test_the_verdict_becomes_sentences_the_model_can_act_on():
-    verdict = {"errors": [{"code": "type-mismatch", "component": "Row", "message": 'field "/icon" expects one of [...] but got "heart"'}], "unresolved": ["detail"]}
-    assert faults_in(verdict) == ['Row: field "/icon" expects one of [...] but got "heart"', "detail is used but never defined"]
+    verdict = {"errors": [{"code": "type-mismatch", "component": "Row", "message": 'field "/icon" expects one of [...] but got "nube-rara"'}], "unresolved": ["detail"]}
+    assert faults_in(verdict) == ['Row: field "/icon" expects one of [...] but got "nube-rara"', "detail is used but never defined"]
     assert faults_in({"errors": [], "unresolved": []}) == []
     # The statement is named when the reader knows it, so the model can write that one alone.
     assert faults_in({"errors": [{"component": "Row", "statement": "water", "message": "bad"}]}) == ["water (Row): bad"]
@@ -47,5 +47,5 @@ def test_only_the_screen_is_read_and_a_reader_that_fails_never_blocks(tmp_path):
 def test_the_real_reader_finds_an_icon_that_does_not_exist():
     check = library_check(Settings())
     assert check('```openui-lang\nroot = Reply([t])\nt = Text("hola")\n```') == []
-    faults = check('```openui-lang\nroot = Reply([r])\nr = Row("a", null, "b", null, null, null, "heart")\n```')
+    faults = check('```openui-lang\nroot = Reply([r])\nr = Row("a", null, "b", null, null, null, "nube-rara")\n```')
     assert faults and "Row" in faults[0]

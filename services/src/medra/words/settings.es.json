@@ -100,20 +100,20 @@
   "description": "Quién puede cambiar las instrucciones de un agente."
  },
  "adapting.new_skill": {
-  "title": "Habilidades nuevas",
-  "description": "Quién puede añadir una habilidad nueva."
+  "title": "Skills nuevas",
+  "description": "Quién puede añadir una skill nueva."
  },
  "adapting.skill_edit": {
-  "title": "Edición de habilidades",
-  "description": "Quién puede cambiar una habilidad que ya existe."
+  "title": "Edición de skills",
+  "description": "Quién puede cambiar una skill que ya existe."
  },
  "adapting.dir": {
   "title": "Carpeta de cambios",
-  "description": "Dónde se guardan las elecciones de la persona, cada propuesta y cambio, el historial de cada agente y habilidad, y los agentes creados así."
+  "description": "Dónde se guardan las elecciones de la persona, cada propuesta y cambio, el historial de cada agente y skill, y los agentes creados así."
  },
  "adapting.skills_dir": {
-  "title": "Carpeta de habilidades",
-  "description": "Las habilidades propias de la persona, creadas o cambiadas así. Una de aquí con el nombre de una habilidad incluida se usa en su lugar."
+  "title": "Carpeta de skills",
+  "description": "Las skills propias de la persona, creadas o cambiadas así. Una de aquí con el nombre de una skill incluida se usa en su lugar."
  },
  "adapting.instructions_chars": {
   "title": "Longitud de las instrucciones",
@@ -165,15 +165,15 @@
  },
  "morning.agent": {
   "title": "Agente",
-  "description": "El agente que lo escribe: su ruta de modelo, sus notas y las conexiones que se le dan."
+  "description": "El agente que lo escribe: su ruta de modelo, sus notas y los servidores MCP que se le dan."
  },
  "morning.tools": {
   "title": "Herramientas",
-  "description": "Las herramientas que puede usar además de las de las conexiones, y solo aquellas que tiene el agente, que no escriben y que el agente puede usar sin preguntar."
+  "description": "Las herramientas que puede usar además de las de los servidores MCP, y solo aquellas que tiene el agente, que no escriben y que el agente puede usar sin preguntar."
  },
  "morning.connectors": {
-  "title": "Conexiones",
-  "description": "Si puede leer las conexiones dadas a su agente (un calendario, por ejemplo), con los mismos permisos que cualquier turno: una herramienta que preguntaría no se ejecuta."
+  "title": "Servidores MCP",
+  "description": "Si puede leer los servidores MCP dados a su agente (un calendario, por ejemplo), con los mismos permisos que cualquier turno: una herramienta que preguntaría no se ejecuta."
  },
  "morning.place": {
   "title": "Lugar",
@@ -276,7 +276,7 @@
   "description": ""
  },
  "prompts.skills": {
-  "title": "Habilidades",
+  "title": "Skills",
   "description": ""
  },
  "prompts.memory": {
@@ -376,23 +376,23 @@
   "description": "Por qué se retuvo una notificación, según el motivo, tal como se le dice al modelo."
  },
  "prompts.connectors": {
-  "title": "Conexiones",
+  "title": "Servidores MCP",
   "description": ""
  },
  "prompts.connector_error": {
-  "title": "Error de conexión",
+  "title": "Error del servidor MCP",
   "description": ""
  },
  "prompts.connector_timeout": {
-  "title": "Conexión sin respuesta",
+  "title": "Servidor MCP sin respuesta",
   "description": ""
  },
  "prompts.connector_unreachable": {
-  "title": "Conexión inaccesible",
+  "title": "Servidor MCP inaccesible",
   "description": ""
  },
  "prompts.connector_needs_sign_in": {
-  "title": "Conexión sin sesión",
+  "title": "Servidor MCP sin sesión",
   "description": ""
  },
  "prompts.adapting": {
@@ -404,19 +404,19 @@
   "description": "Lo que una herramienta que cambia piezas de Medra le dice al modelo, según el resultado."
  },
  "prompts.connector_suggest": {
-  "title": "Sugerir conexión",
+  "title": "Sugerir un servidor MCP",
   "description": ""
  },
  "prompts.connector_suggested": {
-  "title": "Conexión sugerida",
+  "title": "Servidor MCP sugerido",
   "description": ""
  },
  "prompts.connector_already": {
-  "title": "Conexión ya existente",
+  "title": "Servidor MCP ya añadido",
   "description": ""
  },
  "prompts.connector_unknown": {
-  "title": "Conexión desconocida",
+  "title": "Servidor MCP desconocido",
   "description": ""
  },
  "prompts.tool_failed": {
@@ -528,7 +528,7 @@
   "description": ""
  },
  "prompts.app_maker_skill": {
-  "title": "Habilidad del creador de apps",
+  "title": "Skill del creador de apps",
   "description": ""
  },
  "prompts.app_planner_job": {
@@ -712,8 +712,8 @@
   "description": ""
  },
  "skills_dir": {
-  "title": "Carpeta de habilidades",
-  "description": "Las habilidades que pueden cargar los agentes, una carpeta cada una con un SKILL.md (ver harness/skills.py)."
+  "title": "Carpeta de skills",
+  "description": "Las skills que pueden cargar los agentes, una carpeta cada una con un SKILL.md (ver harness/skills.py)."
  },
  "check_enabled": {
   "title": "Comprobación activada",
@@ -800,51 +800,51 @@
   "description": "La variable que guarda el token de administración, leída del entorno o de `.env`, para que no tenga que vivir en medra.toml."
  },
  "connectors": {
-  "title": "Conexiones",
+  "title": "Servidores MCP",
   "description": "Servicios de fuera que traen herramientas por MCP. Ver docs/SELF-HOSTING.md, «Connectors»."
  },
  "connectors_dir": {
-  "title": "Carpeta de conexiones",
-  "description": "Lo que la persona cambió de cada conexión desde el teléfono, y el registro propio de cada servidor stdio."
+  "title": "Carpeta de servidores MCP",
+  "description": "Lo que la persona cambió de cada servidor MCP desde el teléfono, y el registro propio de cada servidor stdio."
  },
  "connector_start_timeout_seconds": {
-  "title": "Segundos de arranque de conexión",
-  "description": "Cuánto puede tardar una conexión en arrancar y listar sus herramientas antes de contar como fallida."
+  "title": "Segundos de arranque del servidor MCP",
+  "description": "Cuánto puede tardar un servidor MCP en arrancar y listar sus herramientas antes de contar como fallido."
  },
  "connector_call_timeout_seconds": {
-  "title": "Segundos de llamada de conexión",
-  "description": "Cuánto puede tardar una llamada a la herramienta de una conexión."
+  "title": "Segundos de llamada del servidor MCP",
+  "description": "Cuánto puede tardar una llamada a la herramienta de un servidor MCP."
  },
  "connector_ping_seconds": {
-  "title": "Segundos de ping de conexión",
-  "description": "Cada cuánto se le vuelven a pedir sus herramientas a una conexión conectada, para que una que se fue se vea como fallida y se arranque de nuevo, y una que cambió sus herramientas las tenga cambiadas."
+  "title": "Segundos de ping del servidor MCP",
+  "description": "Cada cuánto se le vuelven a pedir sus herramientas a un servidor MCP conectado, para que uno que se fue se vea como fallido y se arranque de nuevo, y uno que cambió sus herramientas las tenga cambiadas."
  },
  "connector_retry_seconds": {
-  "title": "Segundos de reintento de conexión",
-  "description": "Cuánto espera una conexión que falló antes de volver a intentarlo. La espera se duplica cada vez."
+  "title": "Segundos de reintento del servidor MCP",
+  "description": "Cuánto espera un servidor MCP que falló antes de volver a intentarlo. La espera se duplica cada vez."
  },
  "connector_retry_max_seconds": {
   "title": "Segundos máximos de reintento",
-  "description": "La espera más larga entre dos intentos de una conexión que no para de fallar."
+  "description": "La espera más larga entre dos intentos de un servidor MCP que no para de fallar."
  },
  "connector_titles": {
-  "title": "Títulos de conexiones",
-  "description": "Qué dice la línea de estado para la herramienta de una conexión que no tiene título propio, por idioma."
+  "title": "Títulos de servidores MCP",
+  "description": "Qué dice la línea de estado para la herramienta de un servidor MCP que no tiene título propio, por idioma."
  },
  "connector_catalog": {
-  "title": "Catálogo de conexiones",
-  "description": "Los servicios que el teléfono puede añadir con un toque. Solo esta lista puede añadir una conexión stdio."
+  "title": "Catálogo de servidores MCP",
+  "description": "Los servidores MCP que el teléfono puede añadir con un toque. Solo esta lista puede añadir un servidor stdio."
  },
  "connector_oauth_clients": {
-  "title": "Clientes OAuth de conexiones",
-  "description": "Los clientes OAuth propios de la persona, por nombre de conexión o id de catálogo. Uno puesto aquí se usa antes que nada."
+  "title": "Clientes OAuth de servidores MCP",
+  "description": "Los clientes OAuth propios de la persona, por nombre del servidor MCP o id de catálogo. Uno puesto aquí se usa antes que nada."
  },
  "connector_guides": {
-  "title": "Guías de conexiones",
-  "description": "Las guías que muestra el teléfono para configurar una conexión, por id: una por servicio que necesita pasos (google, github, home_assistant, notion, slack) y una por tipo de configuración (sign_in, own_client, token, headers, env). Escribir una reemplaza la predeterminada con ese id."
+  "title": "Guías de servidores MCP",
+  "description": "Las guías que muestra el teléfono para configurar un servidor MCP, por id: una por servicio que necesita pasos (google, github, home_assistant, notion, slack) y una por tipo de configuración (sign_in, own_client, token, headers, env). Escribir una reemplaza la predeterminada con ese id."
  },
  "connector_registry_url": {
-  "title": "URL del registro de conexiones",
+  "title": "URL del registro de servidores MCP",
   "description": "El registro MCP que lee la búsqueda del catálogo (su lista `servers`). Vacío, el catálogo es solo connector_catalog."
  },
  "connector_registry_refresh_hours": {
@@ -877,11 +877,11 @@
  },
  "connector_value_max_chars": {
   "title": "Caracteres máximos de un valor",
-  "description": "El valor más largo que el teléfono puede dar a una conexión (una clave, un token, un secreto de cliente)."
+  "description": "El valor más largo que el teléfono puede dar a un servidor MCP (una clave, un token, un secreto de cliente)."
  },
  "connector_setup_wait_seconds": {
   "title": "Segundos de espera de configuración",
-  "description": "Cuánto espera la configuración de una conexión a que se conecte antes de responder con su estado."
+  "description": "Cuánto espera la configuración de un servidor MCP a que se conecte antes de responder con su estado."
  },
  "connector_key_env": {
   "title": "Variable de la clave",
@@ -909,15 +909,15 @@
  },
  "connector_card_chars": {
   "title": "Caracteres de la tarjeta",
-  "description": "Cuánto de lo que respondió una conexión guarda la tarjeta de la conversación, para poder abrir una llamada."
+  "description": "Cuánto de lo que respondió un servidor MCP guarda la tarjeta de la conversación, para poder abrir una llamada."
  },
  "connector_card_lines": {
   "title": "Líneas de la tarjeta",
   "description": "Cuántas líneas de lo que se pidió guarda la tarjeta."
  },
  "connector_always": {
-  "title": "Siempre de la conexión",
-  "description": "La respuesta de la tarjeta de pregunta que pone la herramienta de una conexión en Siempre, por idioma."
+  "title": "Siempre del servidor MCP",
+  "description": "La respuesta de la tarjeta de pregunta que pone la herramienta de un servidor MCP en Siempre, por idioma."
  },
  "connector_signed_in_page": {
   "title": "Página de inicio correcto",
@@ -1308,12 +1308,12 @@
   "description": "El nivel de un agente contratado en cada app que la persona no le diera al contratarlo ni fijara luego en su tarjeta. Jose (2026-10-20): un contrato solo tiene las apps dadas al contratar y pide el resto. Un «all» guardado de antes se interpreta como cambio."
  },
  "agent_other_skills": {
-  "title": "Las demás habilidades",
-  "description": "Si un agente tiene cada habilidad que la persona no le dio ni le quitó una a una, también las que se hagan después. Apagado deja lo de antes: un agente solo tiene las habilidades que se le dieron."
+  "title": "Las demás skills",
+  "description": "Si un agente tiene cada skill que la persona no le dio ni le quitó una a una, también las que se hagan después. Apagado deja lo de antes: un agente solo tiene las skills que se le dieron."
  },
  "agent_other_connections": {
-  "title": "Las demás conexiones",
-  "description": "Si un agente puede usar cada conexión que la persona no le dio ni le quitó una a una, también las que se añadan después. Apagado deja lo de antes: un agente solo tiene las conexiones que se le dieron."
+  "title": "Los demás servidores MCP",
+  "description": "Si un agente puede usar cada servidor MCP que la persona no le dio ni le quitó uno a uno, también los que se añadan después. Apagado deja lo de antes: un agente solo tiene los servidores MCP que se le dieron."
  },
  "hired_agent_given_level": {
   "title": "Nivel inicial al contratar",
@@ -1339,9 +1339,13 @@
   "title": "Color por defecto",
   "description": "El color de una app a la que no se le ha dado uno; uno de app_colors."
  },
- "app_icons": {
-  "title": "Iconos de apps",
-  "description": "Los iconos que se pueden dar a una app por nombre (nombres de Lucide que dibuja el teléfono)."
+ "app_icon_search": {
+  "title": "Resultados al buscar iconos",
+  "description": "Cuántos iconos da al modelo una búsqueda en el set de Lucide (app_icon del creador de apps)."
+ },
+ "app_icon_near": {
+  "title": "Iconos parecidos sugeridos",
+  "description": "Cuántos iconos parecidos sugiere el rechazo de un nombre de icono que no existe."
  },
  "app_setting_labels": {
   "title": "Etiquetas de ajustes de apps",
@@ -1476,12 +1480,12 @@
   "description": "Si el creador de apps representa la app en imágenes (claro y oscuro, la pantalla a app_maker_width_dp y cada tamaño de widget) y las mira. Apagado, comprueba el diseño solo a partir del programa."
  },
  "app_maker_skill": {
-  "title": "Habilidad del creador de apps",
-  "description": "La habilidad que carga el creador de apps antes de empezar."
+  "title": "Skill del creador de apps",
+  "description": "La skill que carga el creador de apps antes de empezar."
  },
  "app_maker_sector_guide": {
   "title": "Guía de sectores del creador",
-  "description": "La referencia de esa habilidad, con una guía por sector, que se carga con ella."
+  "description": "La referencia de esa skill, con una guía por sector, que se carga con ella."
  },
  "app_maker_dir": {
   "title": "Carpeta del creador de apps",
@@ -1797,7 +1801,7 @@
  },
  "app_maker_layout_guide": {
   "title": "Guía de diseños",
-  "description": "La referencia de la habilidad del creador de apps con diseños sólidos por tipo de app, que se carga con ella como inspiración (nunca como plantillas)."
+  "description": "La referencia de la skill del creador de apps con diseños sólidos por tipo de app, que se carga con ella como inspiración (nunca como plantillas)."
  },
  "app_kinds": {
   "title": "Tipos de app",
