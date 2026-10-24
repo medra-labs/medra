@@ -10,8 +10,8 @@ Decisions are in `DECISIONS.md` ("A first, basic personalization", "Learning fro
    base style (warm, professional, direct, explanatory, with humour), how long and how visual they like answers, and two
    texts of their own: what Medra should know about them and how they want it to answer. Built
    (`services/src/medra/profile.py`).
-2. **What Medra learns from what they do.** The same preferences, and later others, with a value guessed from
-   behaviour and a confidence. Not built; the data model has room for it.
+2. **What Medra learns from what they do.** Dimensions of form with a value learned from behaviour and a confidence,
+   per context (see "Learned form" below). Not built; the data model has room for it.
 3. **A wider model.** What to show and when, how the interface looks, how much each agent may do alone. It is the
    learning described in `DECISIONS.md` under "Learning from the person", and it uses the same store and the same way
    into the prompt where a preference is about words, and settings of the phone where it is about the interface.
@@ -90,6 +90,69 @@ answers has no place in it. The words are settings (`prompts.profile`, `prompts.
 `services/tests/test_profile.py` runs every kind of role in `roles.py` through its real path and finds the profile in
 what the model was told, so a new role that misses it fails the test. Learned preferences will reach the prompt through
 the same function, because it reads the value that counts and does not care where it came from.
+
+## Learned form: dimensions, not sentences
+
+Decided on 2026-10-24 (Jose). Jose called it a big step for how we interact with the system. Layer 2 is built as a
+small statistical model of how the person likes things said and shown. The LLM does not write notes about them as it
+goes; it receives the model's numbers, already decided.
+
+**Dimensions.** The model is a set of named, typed dimensions, each a number between 0 and 1 with a confidence. The list
+grows over time:
+- length;
+- visual or text;
+- technical tone;
+- emojis;
+- how much to get ahead of the person;
+- how often to interrupt them.
+
+Each dimension may depend on the context: the moment (morning on a weekday, evening, weekend), the place (class, home,
+out) and the device (phone, computer). "Short in class on the phone" and "longer at home in the evening" are both true.
+
+**How it learns.** Every signal moves the dimension it speaks to, a little, by Bayesian updating, so the confidence
+grows with evidence and stays low on thin data:
+- asking for shorter;
+- cutting an answer off;
+- opening the table and skipping the text;
+- ignoring a notice;
+- editing what an agent wrote.
+
+Now and then Medra shows a variant (a table instead of text, a shorter answer) and keeps what works better. This is a
+contextual bandit: it explores a little, never in a way that costs the person, and it does not wait for complaints.
+
+**How the LLM receives it.** Code turns the numbers into a short block of instructions with fixed rules, so the same
+numbers always give the same words. Only dimensions with enough confidence are included; the others are left to the
+model. An example, for Tuesday 9:40, in class, on the phone, with length 0.82 (confidence 0.9) and visual 0.70 (0.8):
+
+```
+How to answer this person now (phone, in class, morning):
+- Very short: three lines at most. They are in class.
+- A table or a list rather than a paragraph.
+- No greetings, no filler, no emojis.
+- Direct tone; technical terms are fine.
+```
+
+Some dimensions never go through the LLM:
+- **When to interrupt** is decided by the gate's small model.
+- **Length** also caps the call itself.
+- **The kind of screen** can be a parameter of the generated interface rather than a suggestion.
+
+**Visible and in the person's hands.** In "Lo que sé de ti" each dimension is a slider showing where it stands, how sure
+it is, why ("you asked for shorter 37 times") and in which contexts. Moving a slider makes it the person's value, which
+always wins. A large change is proposed, not applied, as in "Proposed before it applies" above.
+
+**Form only.** The dimensions are about form (length, format, tone, timing), by design. None of them is about what the
+person believes or wants to hear, so the model cannot learn to agree with them. A fixed check runs from time to time:
+the same questions with and without the profile, where the honest answer disagrees with the person. If the profile
+makes the agents agree more, the check fails. `docs/research-user-modeling.md` explains why: memory profiles have raised
+sycophancy in other assistants.
+
+**Where it comes from.** Netflix chooses artwork per person with bandits, and Duolingo learns when to send each person a
+reminder. Recommenders model people as numbers, but as content tastes and hidden from them. ChatGPT and Claude let
+people pick a style by hand, but they don't learn it. Learning the form of an assistant's answers and interfaces from
+behaviour, in readable dimensions inside the person's limits, is not something we found done anywhere. The LLM keeps one
+job here: when it sees a pattern that no dimension covers ("seems to prefer examples with code"), it proposes a new
+dimension.
 
 ## Readable and editable
 
