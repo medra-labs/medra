@@ -1,6 +1,6 @@
 # Roadmap
 
-Provisional. Each step should leave something that works on its own. Decisions and their reasons are in `docs/DECISIONS.md`; this file only says where each part stands. Last updated 2026-10-22.
+Provisional. Each step should leave something that works on its own. Decisions and their reasons are in `docs/DECISIONS.md`; this file only says where each part stands. Last updated 2026-10-24.
 
 ## Where it stands
 
@@ -35,14 +35,23 @@ Provisional. Each step should leave something that works on its own. Decisions a
    - Done: a morning summary at the person's time (after the quiet hours): the weather, the calendar when one is connected, the apps' goals and reminders, and what agents did or wait on, as today's day card and one notification, switched and moved from the block and from Notificaciones.
    - Done: agents and routines send notifications (`notify`), held by the grant, a mute per agent, quiet hours and a daily cap, each logged with its reason; the phone fetches them, and with a self-hosted ntfy gets them at once through UnifiedPush.
    - Done: one place for everything that notifies the person. "Notificaciones" in Medra settings lists app reminders, routines and agents, with when, why and a switch, and every notification carries "Silenciar esto".
-   - Later: small specific models that wake an agent on a signal or keep watching (the watcher in `VISION.md`), first on the server, then on the phone for what should not leave it; signals from the phone (a notification, a place, charging) and from connectors.
+   - Done: signals from the phone (screen, app use, notifications, calendar, visits, location points), each turned on by the person with Android's permission and kept with when the phone was collecting it.
+   - Done: one gate decides every wake and notice and logs it with what was known and what came of it. A phone notification is routed to the agents it concerns (BM25, meaning with the `search` extra, a model in between when allowed), and the person corrects a route from the wake log. A model of when an agent should wake is fitted each night in shadow: it records, the rules decide.
+   - Later: the wake model deciding once there is enough data; small models that keep watching (the watcher in `VISION.md`), on the phone for what should not leave it; signals from connectors.
 7. **Specialists and teams.** Hired agents with a term and autonomy exist. Done in a first form: Medra is the front door and hands a task to a hired agent (`delegate`), which works as itself in a block nested in the conversation, with its avatar and name; hired agents ask each other the same way, up to a depth that is a setting; and the person steers a running turn by writing in the bar while it works: the line waits above the bar until an agent reads it at its next step, and goes as the next message if the turn ends first. A handed task shows the short title the caller gave it. Later: teams of specialists for one area, and agents that settle things between them in the background.
 8. **The system makes things.** It starts with what the person asks for in words (apps, widgets, agents), which works today. Done in a first form: the system adapts its own pieces under the person's setting. An agent can add an agent, change an agent's instructions, or write or change a skill; for each kind the person chooses in Ajustes, under Autonomía, whether only they change it, the system proposes, or the system does it and says so. A proposal shows with its diff and reason in the conversation and in "Mientras no estabas", with approve and decline; a change made by itself shows there with undo; every agent and skill keeps its history, and nothing is deleted. Later: skills the agents learn from experience and keep on the person's server, reviewed now and then (unused ones archived, never deleted; the ones the person pins left alone); and offers from what the person repeats by hand.
-9. **Knowing the person.** Done in a first form: "Lo que Medra sabe de ti" shows the notes agents use by group, who read each one and its log, and the person changes any line, which wins over what an agent writes later; an agent says in one line when it kept something, with a card that opens the note there. Later, and on purpose: it is the hardest part. A model of the person that learns what to show and when, how it should look and how much it may do alone, always readable and editable. Until then the system knows only what the notes, the apps' data and the person's answers say. The first layer of that model is built: a profile the person sets on the phone (name, how to address them, language, how they like answers), which every agent, routine and app role reads through one function, with room for learned preferences proposed before they apply (`docs/USER_MODEL.md`).
-10. **Deeper system access.** Only if the home screen mode turns out not to be enough.
+9. **Knowing the person.** Done in a first form: "Lo que Medra sabe de ti" shows the notes agents use by group, who read each one and its log, and the person changes any line, which wins over what an agent writes later; an agent says in one line when it kept something, with a card that opens the note there. The first layer of the user model is built: a profile the person sets on the phone (name, how to address them, language, how they like answers), which every agent, routine and app role reads through one function (`docs/USER_MODEL.md`). Done for v1, each part optional:
+   - Memory: every line of a note keeps its origin and since when it holds, and can be invalidated and restored. "Lo que sé de ti" is the one view of facts, places, preferences, notes and proposals. Finished conversations are summed up at night and changes to the notes proposed; the person accepts them in their own words or rejects them.
+   - The day: visits and usual places from location points (HDBSCAN), named through Google Places or OpenStreetMap, with a question once about an unsure place; the day cut into segments; sleep read as a small hidden Markov model in shadow beside the rule.
+   - The learned form: length, visual and interrupt as Beta posteriors per context, turned by code into a fixed block of instructions, compared against a fixed style on alternating days, and a monthly sycophancy check.
+   - Notes searched by words and meaning (BM25, local embeddings, RRF).
+   - Later: the form's sliders in "Lo que sé de ti", the phone sending what the person reads, and learned models that act instead of recording.
+10. **The phone's own models.** Done: reading the text in a photo (ML Kit), reading aloud (the phone's voice), listening through the system's dialog and translating on the device, as resources an app or an agent is given, each turned on in the settings and allowed per app and per agent.
+11. **Deeper system access.** Only if the home screen mode turns out not to be enough.
 
 ## In progress now
 
+- v1: the five phases of the roadmap are built, each optional. Done on the server: one table of optional features (`GET /features`), one rule for jobs missed during a restart, and a release in one command. Next, the phone's side: every piece off on the phone, working offline, battery, a full audit and polish. After that Jose's own system moves into Medra; its first piece, the alarm clock, runs in shadow (`docs/plans/`).
 - What's new in the app: its pictures are cut to a fixed shape and cannot be opened large. Show each at its own proportions, and open it full screen with zoom on a tap (Jose, 2026-10-21).
 - Models per role chosen on the phone, and a fallback model when one fails or misbehaves: built (`docs/DECISIONS.md`).
 - The person's profile, the first layer of the user model: built (`docs/USER_MODEL.md`).
@@ -58,7 +67,7 @@ Provisional. Each step should leave something that works on its own. Decisions a
 - Backups of the server's data; apps that work without a connection; battery and smoothness measured on a real phone; TalkBack checked.
 - A first run for someone else: install the server, pair the phone, choose the model.
 - Each app as its own APK, then a place to share apps, and agents shared as recipes without the person's data.
-- Models in apps (`medra.model`) and small ML models as tools.
+- Models in apps (`medra.model`).
 - The web demo and the landing brought up to date with what the app does now.
 - License, name and domain check before any public launch.
 

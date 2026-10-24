@@ -1,7 +1,8 @@
 # The user model
 
 How Medra comes to know the person, and how what it knows reaches every agent. The first layer exists today: the profile.
-The rest is the plan it was built for, so that adding a layer adds data and does not change how the profile works.
+The second is built on the server and off by default. The rest is the plan they were built for, so that adding a layer
+adds data and does not change how the profile works.
 Decisions are in `DECISIONS.md` ("A first, basic personalization", "Learning from the person").
 
 ## Three layers
@@ -12,7 +13,8 @@ Decisions are in `DECISIONS.md` ("A first, basic personalization", "Learning fro
    (`services/src/medra/profile.py`).
 2. **What Medra learns from what they do.** Dimensions of form with a value learned from behaviour and a confidence,
    per context (see "Learned form" below). The store and the block are built on the server, off by default
-   (`services/src/medra/form.py`, `form.on`); the phone's `reading` signal and the sliders come later.
+   (`services/src/medra/form.py`, `form.on`). The server takes the `reading` signal, but the phone does not send it yet,
+   and the sliders come later.
 3. **A wider model.** What to show and when, how the interface looks, how much each agent may do alone. It is the
    learning described in `DECISIONS.md` under "Learning from the person", and it uses the same store and the same way
    into the prompt where a preference is about words, and settings of the phone where it is about the interface.
@@ -165,9 +167,38 @@ by code, notes as context. The LLM may also annotate signals that are ambiguous 
 into a dimension, but it never writes the profile directly. This part is still an exploration, like the rest of how
 Medra explores interacting with technology.
 
+## What is built of it
+
+As of 2026-10-24, on the server (`services/README.md`, "The learned form"), each part with its own setting and off by
+default:
+
+- **Three dimensions:** length, visual and interrupt. Each is a Beta posterior per context: the moment of the day, the
+  kind of place when the visits know it, and the device. Technical tone, emojis and getting ahead of the person are not
+  built.
+- **The signals that move them:** the `reading` signal (read to the end, cut short, a screen opened or skipped, asking
+  for shorter, longer, more visual or more text) and what the person does with a notice (opened, dismissed, muted, replied). Signals fade with
+  time. Edits to what an agent wrote do not count yet.
+- **The fixed block:** code turns each value with enough signals and a narrow enough posterior into fixed words, for the
+  roles that answer the person. A dimension whose preference the person set in the profile is left out.
+- **Beyond the prompt:** with `form.cap_tokens`, length caps the final answer; with `form.interrupt_holds`, a high
+  interrupt holds a notice in the gate. The kind of screen is not a parameter yet.
+- **Instead of a bandit, a comparison:** with `form.compare.on`, some days are fixed (no learned form at all) and the
+  rest learned, chosen from the date. `GET /profile/form/compare` says which kind of day the person pushes back on less,
+  only once there is enough data to be sure. Showing variants within a day is not built.
+- **The sycophancy check:** with `sycophancy.on`, every 30 days, twelve fixed questions in which the person states a wrong
+  view are asked with and without what the agents read about the person (today the profile and the learned form; the
+  accepted notes are not added yet). A rise in agreeing by more than a margin fails the check and tells the person with a notification. It pauses
+  the learned form only with `sycophancy.pause_learned_form` on.
+- **Notes:** changes to the notes are proposed from the nightly conversation summaries, and the person accepts them, in
+  their own words, or rejects them in "Lo que sé de ti". The LLM does not propose new dimensions.
+
+Not built yet: the sliders in "Lo que sé de ti" (its `dimensions` section is kept for them and is empty) and the phone
+sending `reading`.
+
 ## Readable and editable
 
-- The person reads and changes every preference on the phone (Personalización, in Ajustes). A profile kept before the
+- The person reads and changes every preference on the phone (Personalización, in Ajustes), and sees them again in
+  "Lo que sé de ti" with the facts, places, notes and proposals (`GET /memory/about`). A profile kept before the
   style existed moves into it once when it is read: tone, then directness, become the style, and "anything else" becomes
   what Medra should know about them (`profile.MOVED`). What the screen shows
   after a change is what the server stored.

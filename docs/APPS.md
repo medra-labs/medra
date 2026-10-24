@@ -8,6 +8,11 @@ base for (`fits`), and `canvas` is the blank start for anything else. They are s
 ignore. The table below is what the best apps do, not a structure to copy (the app-maker skill's `sectors.md` and
 `layouts.md` say the same to the builder).
 
+A part can also use what the phone does with its own models, once the person has turned each on: read the text in a
+photo (`cap:ocr`), listen through the system's speech dialog (`cap:listen`), read a text aloud (`cap:speak`) and
+translate on the device (`cap:translate`). It declares each among its tools, and the person allows it for that app the
+first time (`docs/SANDBOX.md`, "The walls"). In the web demo every one of them answers that it is unavailable.
+
 Sources are listed under the table. Some details come from store listings and reviews that may be out of date; where
 a row says "unverified", it is from general knowledge of the app and was not checked against a source.
 

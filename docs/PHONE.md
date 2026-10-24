@@ -10,7 +10,24 @@ that the phone pairs with the person's own server ("Connect with your Medra", `d
 itself from it (`docs/ANDROID.md`, "The server: developing, deploying, updating"). The phone never talks to the
 development backend on this computer, so development data and real data stay apart.
 
+The build is for 64-bit ARM phones (arm64-v8a) and the emulator (x86_64). A 32-bit phone needs a build made with
+`-PmedraAbis=armeabi-v7a,arm64-v8a,x86,x86_64` (`docs/ANDROID.md`, "What the phone does with small models").
+
 The keyboard needs a note of its own: see "The keyboard on a real phone" in `ANDROID.md`.
+
+## What Medra asks of the phone
+
+Nothing below is on until the person turns it on, and each asks Android's permission only when it is turned on.
+
+- **Signals.** Screen and app use need usage access, notifications need notification access, the calendar needs to read
+  it, and visits and location points need location all the time (`docs/ANDROID.md`, "Learning through permissions").
+  Points come every few minutes through Android's location requests, so they cost some battery.
+- **The phone's own models.** Reading the text in a photo uses ML Kit through Google Play services. Reading aloud uses
+  the phone's text-to-speech engine and its voices. Listening opens the system's speech dialog, so Medra itself never
+  holds the microphone. Translating downloads each language pack the first time it is needed, on Wi-Fi only by default,
+  and then works offline. Each one is turned on in the server's settings (`capabilities.<id>.on`). Then an app asks the
+  person the first time it uses one (Siempre, Solo esta vez or Nunca), and an agent follows its autonomy until the
+  person chooses Siempre or Nunca for it.
 
 ## Where the storage and the memory go
 

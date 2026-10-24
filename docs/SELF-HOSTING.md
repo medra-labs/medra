@@ -14,7 +14,7 @@ docker compose up -d --build
 ```
 
 `deploy/docker-compose.yml` builds the image from `deploy/Dockerfile` and listens on `127.0.0.1:8000` only
-(`MEDRA_PORT` changes the port). What the server keeps (notes, apps, agents, the paired phones, the app's latest build)
+(`MEDRA_PORT` changes the port). What the server keeps (notes, apps, agents, what it learned, the paired phones, the app's latest build)
 lives in `deploy/data`. `curl localhost:8000/health` answers `{"ok": true}` when it is up. Set `TZ` to your time zone
 (`TZ=Europe/Madrid docker compose up -d`), so the times the server writes, such as "updated at 09:10", are yours.
 
@@ -383,3 +383,60 @@ command = "npx"
 args = ["-y", "some-weather-mcp@1.2.0"]
 fields = [{ name = "api_key", env = "WEATHER_API_KEY", label = { en = "API key", es = "Clave de API" } }]
 ```
+
+## 7. Optional features
+
+Each piece of Medra beyond the basics is a row of one table (`services/src/medra/features.py`): the settings that turn
+it on, the features it needs, and what it sends outside your server while it is on. With a piece off, Medra works as
+before. `GET /features?lang=es` lists every row, whether it is on now, and where it sends things (a model, a place
+service, an embeddings service, a connector).
+
+On by default: each line of a note keeps its origin and validity and can be invalidated and restored, "Lo que sé de ti"
+shows everything in one place, and the decision log of the gate is kept. Signals and learners stay off until the person
+turns them on from the phone ("Añadir a Medra"). The rest is off until you turn it on in `deploy/data/medra.toml`:
+
+```toml
+[memory_search]
+mode = "hybrid"            # notes by words and meaning; "bm25" for words only
+
+[memory_digest]
+on = true                  # sum up each finished conversation at night
+
+[memory_proposals]
+on = true                  # propose changes to the notes from those summaries; nothing is written until accepted
+
+[router]
+enabled = true             # send a phone notification to the agents it concerns (needs the notifications signal)
+
+[gate.model]
+mode = "shadow"            # fit a model of when an agent should wake; it only records, the rules still decide
+
+[form]
+on = true                  # learn how long and how visual answers should be, and how often to interrupt
+
+[sycophancy]
+on = true                  # once a month, the same questions with and without what the agents read about the person
+
+[alarm_clock]
+mode = "shadow"            # each evening, work out tomorrow's wake and record it; nothing fires
+
+[capabilities.ocr]
+on = true                  # likewise listen, speak and translate: models on the phone, offered to apps and agents
+```
+
+Every name, default and range is in `services/src/medra/settings.py`, and `services/README.md` says what each does.
+
+- **Searching by meaning** needs the `search` extra in the image, about 100 MB more:
+  `docker compose build --build-arg EXTRAS=search`, or `args: { EXTRAS: search }` under `build` in the compose file.
+  The model is downloaded once, on the first search, into `deploy/data/models` (about 220 MB). It needs about 630 MB of
+  RAM while loaded and is let go after 10 idle minutes (`memory_search.unload_after_seconds`). Lines are embedded on
+  your server; `memory_search.embeddings = "api"` sends every line of the notes to an embeddings service instead.
+  Without the extra, `hybrid` searches the notes as written.
+- **Naming places.** While visits are found, a new place is named once. With `GOOGLE_PLACES_API_KEY` in `.env` it asks
+  Google Places, otherwise OpenStreetMap through Overpass; `learning.places.provider = "off"` sends nothing. What goes
+  out is the place's centre rounded to 30 metres, at most 10 lookups a night. A place where the person sleeps is not
+  sent: Medra asks the person about it instead.
+- **After a restart.** Every job that runs at a time of day (routines, the morning summary, the nightly consolidation,
+  the wake model's fit, the sycophancy check, the day card, the alarm clock) marks its slot before it starts, so a
+  restart never runs one twice. A slot missed while the server was down runs once when it is back, if it is recent
+  enough (each job has its own window, such as `learning.consolidate_catch_up_hours`), and is skipped otherwise.

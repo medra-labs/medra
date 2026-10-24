@@ -63,6 +63,11 @@ uses the copy built into the APK until it has one. The builder's renders draw wi
   only once the person allowed that pair; the answer is kept with the reading app like a host's. Until then the call
   is refused and the part gets nothing of the other app. It adds to, undoes or changes another app's data only when it
   declares `app:<id>:write` and the person allowed that pair too, a grant apart from reading (`apps/reach.py`).
+- **The phone's models.** A part reads the text in a photo, listens, reads aloud or translates only through the bridge
+  (`medra.ocr`, `medra.listen`, `medra.speak`, `medra.translate`), and only when it declares `cap:<id>` among its tools,
+  the person turned that capability on, and allowed it for that app (Siempre, Solo esta vez or Nunca, kept with the
+  app). A refusal rejects with its code (`denied`, `unavailable`, `cancelled`, `invalid`, `failed`), and a part cannot
+  tell a capability that is off from one it was not allowed. The web demo answers `unavailable` to all four.
 - **Nothing else.** Scripts only inline, no `eval` or `new Function`, no files, no content, no storage, no cookies, no
   window, no navigation, no frames, no forms. On Android the WebView has file and content access off, storage off, one
   window, navigation refused, permissions denied and a JavaScript interface that only takes the bridge's messages.

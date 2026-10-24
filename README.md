@@ -25,7 +25,17 @@ The name comes from the Galician word *medrar*, to grow. A person and their agen
 
 ## Where it stands
 
-The web demo runs: a phone simulated in the browser that plays scripted scenarios. No model runs behind it. The Android app is a first home screen that runs in the emulator, and the backend is still empty.
+The Android app is a launcher: a home of its own, conversations with agents, apps the agents make, routines and notifications. It pairs with a server the person runs themselves ([docs/SELF-HOSTING.md](docs/SELF-HOSTING.md)), where the agents, the memory and what Medra learns live. The web demo is a phone simulated in the browser that plays scripted scenarios, with no model behind it.
+
+Each piece beyond the basics is optional: it has a setting, and with it off Medra works as before. `GET /features` lists them. What is built:
+
+- **Memory.** Every line of a note keeps where it came from and since when it holds, and can be invalidated and restored. "Lo que sé de ti", on the phone, shows what Medra knows in one place: facts, places, preferences, notes and proposals. At night each finished conversation is summed up, and changes to the notes are proposed; nothing is written until the person accepts.
+- **The day.** With the person's permission, the phone sends location points. The server finds visits and usual places in them (HDBSCAN), names the places through Google Places or OpenStreetMap, and asks once about a place it is unsure of. It also cuts the day into segments.
+- **Deciding.** Notes are searched by their words and their meaning (BM25 and local embeddings, fused with RRF). A notification on the phone is routed to the agents it concerns, and the person can correct the route.
+- **Knowing the person.** How long and how visual answers should be, and how often to interrupt, are learned from what the person does, per context. Code turns them into a fixed block of instructions for the model. On some days Medra answers without them, to compare. Once a month a sycophancy check asks the agents the same questions with and without what they read about the person.
+- **The phone's own models.** Reading the text in a photo, reading aloud, listening through the system's dialog and translating on the device, each with the person's permission per app and per agent.
+
+Some models run in shadow: they record what they would decide while the rules still decide. These are a model of when an agent should wake, sleep read as a small hidden Markov model, and an alarm clock that works out tomorrow's wake each evening.
 
 ## Try it
 

@@ -25,7 +25,17 @@ El nombre viene de la palabra gallega *medrar*, crecer. Una persona y sus agente
 
 ## Dónde estamos
 
-La demo web funciona: un móvil simulado en el navegador que reproduce escenarios guionizados. No hay ningún modelo detrás. La app de Android es una primera pantalla de inicio que corre en el emulador, y el backend sigue vacío.
+La app de Android es un launcher: un inicio propio, conversaciones con agentes, apps que hacen los agentes, rutinas y notificaciones. Se empareja con un servidor que la persona ejecuta por su cuenta ([docs/SELF-HOSTING.md](docs/SELF-HOSTING.md)), donde viven los agentes, la memoria y lo que Medra aprende. La demo web es un móvil simulado en el navegador que reproduce escenarios guionizados, sin ningún modelo detrás.
+
+Cada pieza más allá de lo básico es opcional: tiene un ajuste, y apagada Medra funciona como antes. `GET /features` las lista. Lo que está hecho:
+
+- **Memoria.** Cada línea de una nota guarda de dónde viene y desde cuándo vale, y se puede invalidar y recuperar. «Lo que sé de ti», en el móvil, muestra en un sitio lo que Medra sabe: hechos, lugares, preferencias, notas y propuestas. Por la noche se resume cada conversación terminada y se proponen cambios a las notas; no se escribe nada hasta que la persona acepta.
+- **El día.** Con el permiso de la persona, el móvil envía puntos de ubicación. El servidor encuentra en ellos visitas y sitios habituales (HDBSCAN), les pone nombre con Google Places u OpenStreetMap y pregunta una vez por un sitio del que no está seguro. También divide el día en tramos.
+- **Decidir.** Las notas se buscan por sus palabras y por su significado (BM25 y embeddings locales, combinados con RRF). Una notificación del móvil va a los agentes a los que concierne, y la persona puede corregir a quién va.
+- **Conocer a la persona.** Lo largas y lo visuales que deben ser las respuestas, y cada cuánto interrumpir, se aprende de lo que hace la persona, en cada contexto. El código lo convierte en un bloque fijo de instrucciones para el modelo. Algunos días Medra responde sin él, para comparar. Una vez al mes, una prueba de complacencia (sycophancy) hace a los agentes las mismas preguntas con y sin lo que leen sobre la persona.
+- **Los modelos del propio móvil.** Leer el texto de una foto, leer en voz alta, escuchar con el diálogo del sistema y traducir en el dispositivo, cada uno con el permiso de la persona para cada app y cada agente.
+
+Algunos modelos corren en sombra: anotan lo que decidirían mientras siguen decidiendo las reglas. Son un modelo de cuándo debe despertar un agente, el sueño leído como un pequeño modelo oculto de Markov y un despertador que calcula cada tarde a qué hora despertar al día siguiente.
 
 ## Probarlo
 

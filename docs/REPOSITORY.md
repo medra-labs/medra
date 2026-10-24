@@ -4,13 +4,13 @@
 
 | Path | Purpose |
 | --- | --- |
-| `apps/android` | The Android launcher (Kotlin, Compose, Gradle). A Compose project that runs in the emulator as a first home screen: a greeting, the ask bar and the apps. Set up in `docs/ANDROID.md`. |
+| `apps/android` | The Android launcher (Kotlin, Compose, Gradle): the home, conversations, agents, apps, routines, notifications and what the person allows Medra to learn. Set up in `docs/ANDROID.md`. |
 | `apps/web` | The landing page and the web demo: a phone simulated in the browser, with scripted scenarios. |
 | `packages/openui-kotlin` | An OpenUI Lang 1.0 client in plain Kotlin, tested with the specification's own fixtures. Gradle, outside pnpm. |
 | `packages/contract` | The catalogue of interface pieces and the scenarios that exercise it, with its JSON Schema. |
-| `services` | The Python backend. For now the agent manifest and its permission rule; the agent loop and the model providers come next. |
+| `services` | The Python backend each person runs for themselves: the agent loop, tools, connectors, memory, apps, routines and learning. See `services/README.md`. |
 | `packages/library` | The pieces as an OpenUI library, derived from the contract. Generates the spec and the system prompt. |
-| `services` | Agent backend (Python). Empty for now. |
+| `deploy` | Running the server with Docker (`docs/SELF-HOSTING.md`), and one server's deploy and release scripts in `deploy/brainserver`. |
 | `scripts` | Setup scripts. `setup-android.sh` installs the Android toolchain, see `docs/ANDROID.md`. |
 | `assets` | The logo, and the brand explorations in `assets/identity`. |
 | `docs` | Vision, design, decisions, research notes and references. |

@@ -166,7 +166,7 @@ the events that wake it, and to pause, wake now or delete it. The history button
 never had it. The home's "While you were away" block (`BlockKind.Away`) reads `GET /wakes/away` with the other blocks, every
 `feedRefreshSeconds` while Medra is in front, and shows one card per routine; a home made before the block existed is given
 it once, the first time a routine has done something (`offerBlock`). A routine's run that is still going is handed to
-`QuestionWatch`, so its question becomes the same notification as any run's. Tests: `RoutinesLogicTest`,
+`QuestionWatch`, so its question becomes the same notification as any run's. A wake that a routed notification caused can be corrected in the log, as "not for this agent" or sent to another agent (`POST /router/corrections`), and the routines screen lists what the router learned for the agent from those corrections, each with a button to delete it. Tests: `RoutinesLogicTest`,
 `RoutineEditorUiTest`, `RoutinesViewModelTest`, `AwayBlockUiTest` and `AwayBlockPlacementTest`.
 
 ## Widgets
@@ -185,7 +185,7 @@ An app opens as an installed app does, in a task of its own (`ui/apps/AppActivit
 
 ## What the phone does with small models
 
-`phone/Capabilities.kt` is the phone's side of `services/src/medra/capabilities.py`: `medra.ocr` reads the text in a photo with ML Kit through Play services (`PhoneOcr.kt`, the system photo picker when no picture is given) and `medra.speak` reads a text aloud with the phone's text-to-speech engine (`PhoneSpeech.kt`). An app's part calls them through the bridge's `cap` call, and an agent through `phone_ocr` and `phone_speak`, which reach the phone as phone actions. One function, `capabilityAllowed`, decides for both from what the server decided, and a refusal carries its code (`denied`, `unavailable`, `cancelled`, `invalid`, `failed`). How long the phone waits and how large a picture it takes are `CapabilitySettings`. Listening and translating answer `unavailable` until they are built.
+`phone/Capabilities.kt` is the phone's side of `services/src/medra/capabilities.py`: `medra.ocr` reads the text in a photo with ML Kit through Play services (`PhoneOcr.kt`, the system photo picker when no picture is given), `medra.speak` reads a text aloud with the phone's text-to-speech engine (`PhoneSpeech.kt`), `medra.listen` opens the system's own speech dialog, so Medra asks for no microphone permission and gets only the words (`PhoneListen.kt`), and `medra.translate` translates on the device with ML Kit's translator, whose language packs download the first time they are needed, on Wi-Fi only unless `capabilities.translate.wifi_only` is off (`PhoneTranslate.kt`). An app's part calls them through the bridge's `cap` call, and an agent through `phone_ocr`, `phone_speak`, `phone_listen` and `phone_translate`, which reach the phone as phone actions. One function, `capabilityAllowed`, decides for all of them from what the server decided, and a refusal carries its code (`denied`, `unavailable`, `cancelled`, `invalid`, `failed`). How long the phone waits and how large a picture it takes are `CapabilitySettings`. The translator's native library is why the APK is built for arm64-v8a and x86_64 only; `-PmedraAbis=armeabi-v7a,arm64-v8a,x86,x86_64` builds for every ABI.
 
 ## Medra's own bottom bar
 
@@ -209,7 +209,7 @@ An agent working on the Android app uses the `android` CLI instead of Android St
 
 ## Learning through permissions
 
-Ajustes has "Añadir a Medra" (`GET /offers`) and "Lo que sé de ti" (`GET /learning`), in `ui/learning/`; the first offer also
+Ajustes has "Añadir a Medra" (`GET /offers`) and "Lo que sé de ti", in `ui/learning/`. "Lo que sé de ti" shows what Medra knows by section (`GET /memory/about`: facts, places, preferences, notes and proposals), each item with the actions it offers, such as correct, invalidate, restore or forget; a proposal for a note is accepted, in the person's own words, or rejected there, and a place Medra is unsure of is asked about there. The signals and learners it lists come from `GET /signals` and `GET /learning`. The first offer also
 shows at the end of the home's "Mientras no estabas". Accepting walks Android's permissions first (`PermissionFlow`) and only
 then tells the server. The collectors are in `learning/`: `mayCollect` decides for every kind, `Collectors` sends one
 WorkManager batch to `POST /signals`, the screen's receiver and `MedraNotificationListener` only note what they hear between
