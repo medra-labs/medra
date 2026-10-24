@@ -287,7 +287,9 @@ private fun PermissionCard(q: Question, inApp: Boolean, answer: (Boolean) -> Uni
       val capability = dev.medra.app.phone.Capability.ofKey(q.tool)
       val words = when (q.asked) {
         SandboxDocument.Asked.Network -> R.string.sandbox_wants_network
+        SandboxDocument.Asked.Send -> R.string.sandbox_wants_send
         SandboxDocument.Asked.AppData -> R.string.sandbox_wants_app_data
+        SandboxDocument.Asked.Routine -> R.string.sandbox_wants_routine
         SandboxDocument.Asked.Capability -> when (capability) {
           dev.medra.app.phone.Capability.Ocr -> R.string.sandbox_wants_ocr
           dev.medra.app.phone.Capability.Speak -> R.string.sandbox_wants_speak
@@ -308,7 +310,7 @@ private fun PermissionCard(q: Question, inApp: Boolean, answer: (Boolean) -> Uni
       }
       if (q.asked == SandboxDocument.Asked.AppData) Text(stringResource(R.string.sandbox_reads_other_only), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
       else if (stays != null) Text(stringResource(stays), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-      else if (inApp && q.asked != SandboxDocument.Asked.Capability) Text(stringResource(R.string.sandbox_reads_own), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+      else if (inApp && (q.asked == SandboxDocument.Asked.Network || q.asked == SandboxDocument.Asked.Tool)) Text(stringResource(R.string.sandbox_reads_own), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.sandbox_allow), color = colors.onPrimary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.background(colors.primary, CircleShape).pressTone(CircleShape) { answer(true) }.padding(horizontal = 18.dp, vertical = 11.dp))
         Text(stringResource(R.string.sandbox_no), color = colors.onSurface, style = MaterialTheme.typography.labelLarge, modifier = Modifier.background(colors.surfaceContainer, CircleShape).pressTone(CircleShape) { answer(false) }.padding(horizontal = 18.dp, vertical = 11.dp))

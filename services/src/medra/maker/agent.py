@@ -50,6 +50,8 @@ from medra.providers.failures import cause_of
 from medra.providers.fallback import route_for
 from medra.settings import Settings, provider_secrets
 from medra.tools.registry import Invalid, Said, Told, ToolEntry, define, in_language
+from medra.tools.routines import for_builder as routines_for_builder
+from medra.wake.routines import RoutineBook
 
 log = logging.getLogger("medra")
 
@@ -212,6 +214,8 @@ async def run_job(
             skill=skill.read(), sectors=skill.read(settings.app_maker_sector_guide) or "", layouts=skill.read(settings.app_maker_layout_guide) or ""
         )
     if told := capabilities.for_builder(settings):
+        message += "\n\n" + told
+    if told := routines_for_builder(settings, RoutineBook(settings)):
         message += "\n\n" + told
     message += "\n\n" + words.app_maker_icons.format(icons=icon_lines(settings.app_icon_meanings, drawable()))
     looks = settings.app_maker_look and renderer.available

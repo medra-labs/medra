@@ -1931,6 +1931,10 @@
   "title": "Apps que puede leer una app",
   "description": "De cuántas otras apps puede leer datos una app con sus partes libres (`app:<id>` entre sus herramientas), y cada una solo cuando la persona lo permite."
  },
+ "app_routines_max": {
+  "title": "Rutinas que puede lanzar una app",
+  "description": "Cuántas de tus rutinas puede lanzar y leer una app con sus partes libres (`routine:<agente>/<id>` entre sus herramientas), y cada una solo cuando la persona lo permite."
+ },
  "core_agent_apps": {
   "title": "Apps del agente principal",
   "description": "El nivel del agente principal (el de Medra) en cada app que la persona no le haya fijado: ninguno (no ve la app), lectura, o lectura y cambio. Jose (2026-10-20): Medra lee y cambia todas las apps. Un «all» guardado de antes se interpreta como cambio."
@@ -3451,6 +3455,10 @@
   "title": "Capacidades para el constructor",
   "description": ""
  },
+ "prompts.app_maker_routines": {
+  "title": "Rutinas para el constructor",
+  "description": ""
+ },
  "form": {
   "title": "Forma aprendida",
   "description": "La forma aprendida: cómo le gusta a la persona que se le digan y se le muestren las cosas, aprendido de lo que hace, según el contexto."
@@ -3870,6 +3878,18 @@
  "steps.keep_runs": {
   "title": "Ejecuciones guardadas",
   "description": "Cuántas ejecuciones de pasos se guardan. Las más antiguas se borran primero."
+ },
+ "steps.app_wait_seconds": {
+  "title": "Espera al lanzar desde una app",
+  "description": "Cuánto espera una app que lanza una rutina (medra.routines.run) a que la ejecución acabe antes de contestar que sigue en marcha, en segundos."
+ },
+ "steps.app_poll_seconds": {
+  "title": "Cada cuánto mira la app",
+  "description": "Cada cuánto mira esa llamada si la ejecución ya acabó, en segundos."
+ },
+ "steps.app_runs": {
+  "title": "Ejecuciones que lee una app",
+  "description": "Cuántas de las últimas ejecuciones de una rutina lee una app con medra.routines.runs."
  },
  "prompts.wake_prepare": {
   "title": "Preparar el texto de una rutina",

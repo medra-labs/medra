@@ -39,6 +39,8 @@ NETWORK = "network:"
 APP = "app:"  # app:<id>: its parts read the data of another of the person's apps (apps/reach.py)
 WRITE = ":write"  # app:<id>:write: its parts add to or change it, under a grant of its own
 CAP = "cap:"  # cap:<id>: its parts use a capability of the phone (medra/capabilities.py), under a grant of its own
+ROUTINE = "routine:"  # routine:<agent>/<id>: its parts run that routine and read its runs (tools/routines.py)
+ROUTINE_REF = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}/[a-z0-9][a-z0-9_-]{0,63}$")
 APP_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 
 
@@ -49,9 +51,16 @@ def reads_of(tools: list[str], write: bool = False) -> list[str]:
     return [a[: -len(WRITE)] for a in found if a.endswith(WRITE)] if write else [a for a in found if not a.endswith(WRITE)]
 
 
-def hosts_of(tools: list[str]) -> list[str]:
-    """The https hosts among a part's tools: "network:api.open-meteo.com" is api.open-meteo.com."""
-    return [t[len(NETWORK) :].lower() for t in tools if t.startswith(NETWORK)]
+def hosts_of(tools: list[str], write: bool = False) -> list[str]:
+    """The https hosts among a part's tools: "network:api.open-meteo.com" is api.open-meteo.com, which its parts read.
+    With [write], the hosts declared as "network:<host>:write", which they change with medra.send."""
+    found = [t[len(NETWORK) :].lower() for t in tools if t.startswith(NETWORK)]
+    return [h[: -len(WRITE)] for h in found if h.endswith(WRITE)] if write else [h for h in found if not h.endswith(WRITE)]
+
+
+def routines_of(tools: list[str]) -> list[str]:
+    """The routines among a part's tools: "routine:general/a1b2" is general/a1b2."""
+    return [t[len(ROUTINE) :] for t in tools if t.startswith(ROUTINE)]
 
 
 def sandbox_faults(
@@ -65,6 +74,8 @@ def sandbox_faults(
     apps: set[str] | None = None,
     max_reads: int = 4,
     capabilities: set[str] | None = None,
+    routines: set[str] | None = None,
+    max_routines: int = 4,
 ) -> list[str]:
     """What is wrong with a part, as short reasons. Empty when it may go out. An https address is fine when its host is
     declared among [tools] as network:<host>; a tool name must be one the registry has ([known], when given). A rule
@@ -72,13 +83,22 @@ def sandbox_faults(
     (settings.sandbox_fault_quote_chars and sandbox_fault_quotes): without them a model searched a long part by guessing.
     Another app's data is declared as app:<id> to read it and app:<id>:write to add to it or change it, at most
     [max_reads] of each, each one of the person's apps ([apps], when given). A capability of the phone is declared as
-    cap:<id>, and only one the person turned on ([capabilities], their ids, when given) may be."""
+    cap:<id>, and only one the person turned on ([capabilities], their ids, when given) may be. A host it changes with
+    medra.send is declared as network:<host>:write, and counts as a host. One of the person's routines it runs is declared
+    as routine:<agent>/<id>, at most [max_routines], each one of theirs ([routines], when given)."""
     faults = []
     declared = list(tools or [])
     hosts = hosts_of(declared)
-    if len(hosts) > max_domains:
-        faults.append(f"it declares {len(hosts)} hosts and may declare {max_domains}")
-    faults += [f"{h!r} is not a host name such as api.open-meteo.com" for h in hosts if not DOMAIN.match(h)]
+    every_host = list(dict.fromkeys(hosts + hosts_of(declared, write=True)))
+    if len(every_host) > max_domains:
+        faults.append(f"it declares {len(every_host)} hosts and may declare {max_domains}")
+    faults += [f"{h!r} is not a host name such as api.open-meteo.com" for h in every_host if not DOMAIN.match(h)]
+    runs = routines_of(declared)
+    if len(runs) > max_routines:
+        faults.append(f"it runs {len(runs)} routines and may run {max_routines}")
+    faults += [f"{r!r} is not a routine as <agent>/<id>, such as general/a1b2c3d4" for r in runs if not ROUTINE_REF.match(r)]
+    if routines is not None:
+        faults += [f"there is no routine {r}; the person's routines are: {', '.join(sorted(routines)) or 'none'}" for r in runs if ROUTINE_REF.match(r) and r not in routines]
     reads = reads_of(declared)
     writes = reads_of(declared, write=True)
     if len(reads) > max_reads:
@@ -92,11 +112,11 @@ def sandbox_faults(
     if capabilities is not None:
         on = ", ".join(f"{CAP}{c}" for c in sorted(capabilities)) or "none"
         faults += [f"{t!r} is not a capability the person turned on; the ones on are: {on}" for t in declared if t.startswith(CAP) and t[len(CAP) :] not in capabilities]
-    names = [t for t in declared if not t.startswith(NETWORK) and not t.startswith(APP) and not t.startswith(CAP)]
+    names = [t for t in declared if not t.startswith((NETWORK, APP, CAP, ROUTINE))]
     faults += [f"{t!r} is not a tool name" for t in names if not TOOL.match(t)]
     if known is not None:
         faults += [f"there is no tool called {t}" for t in names if TOOL.match(t) and t not in known]
-    undeclared = sorted({h.lower() for h in HTTPS.findall(html)} - set(hosts))
+    undeclared = sorted({h.lower() for h in HTTPS.findall(html)} - set(every_host))
     if undeclared:
         faults.append("it reaches " + ", ".join(undeclared) + ", which it does not declare in tools as network:<host>")
     if not html.strip():

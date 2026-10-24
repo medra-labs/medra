@@ -81,6 +81,8 @@ from medra.backup import Backups, add_data_routes, data_epoch
 from medra.settings import Settings, auth_token, load_settings, provider_secrets
 from medra.tools.catalogue import build_tools
 from medra.tools.registry import ToolEntry, decide_entry, scope_of
+from medra.tools.routines import declared_routine, routine_tools
+from medra.net_rule import WRITE_GRANT
 from medra.tools.weather import Forecast, forecaster
 from medra.wake.api import add_away_routes, add_router_routes, add_wake_routes
 from medra.wake.corrections import RouterMemory
@@ -460,6 +462,8 @@ def create_app(
 
     waker = Waker(settings, routines, runs, begin, active, steps=step_runner)
     step_runner.now = waker.now
+    # An app's part runs a routine by hand and reads its runs (medra.routines.run and .runs, tools/routines.py).
+    tools.update({e.tool.name: e for e in routine_tools(settings, routines, waker)})
     # One gate decides every wake and every notice and logs each decision (wake/gate.py); the notices share the waker's.
     gate = waker.gate
     notices.gate = gate
@@ -1273,18 +1277,42 @@ def create_app(
 
     def app_tool(app_id: str, name: str, args: dict[str, Any]):
         """The tool an app's call names, the permission it needs, and the args it runs with. A call to net_fetch is decided
-        by the host it reaches (network:<host>), so one Allow covers a direct request and one through the server."""
+        by the host it reaches (network:<host>), so one Allow covers a direct request and one through the server; net_send
+        by its write grant (network:<host>:write); routine_run and routine_runs by the routine (routine:<agent>/<id>)."""
         entry = tools.get(name)
         if entry is None or name.startswith(NETWORK):
             raise HTTPException(404, f"there is no tool called {name}")
         caller = apps.caller(app_id)
         if name == "app_data":
             args = {**args, "app": reached(app_id, args.get("app"))}
+        if name == "routine_run":
+            # The wake log says which app ran it; the part cannot say another.
+            args = {**args, "app": app_id}
         key = scope_of(entry, args)
         if entry.scope is not None and key is None:
             raise HTTPException(400, f"{name} cannot tell what this call reaches; check its arguments")
-        asked = network_tool(key[len(NETWORK) :]) if key and key.startswith(NETWORK) else entry.tool
+        asked = network_tool(host_in(key)) if key and key.startswith(NETWORK) and not key.endswith(WRITE_GRANT) else entry.tool
         return entry, asked, key or name, decide_entry(caller, entry, args), args
+
+    def host_in(key: str) -> str:
+        """The host a network grant names: network:<host> and network:<host>:write are both <host>."""
+        return key[len(NETWORK) :].removesuffix(WRITE_GRANT)
+
+    def asked_title(wanted: str, entry: ToolEntry | None, asked: Any, language: str | None) -> str:
+        """What a question about [wanted] names, for every kind of grant an app's part needs: the host for a host (read or
+        write, the phone says which), the routine's name for a routine, the tool's own title for anything else."""
+        if wanted.startswith(NETWORK):
+            return host_in(wanted)
+        ref = declared_routine(wanted)
+        if ref is not None:
+            agent_id, _, routine_id = ref.partition("/")
+            try:
+                return routines.get(agent_id, routine_id).name
+            except RoutineError:
+                return ref
+        if entry is not None and asked is entry.tool:
+            return entry.title_in(language)
+        return asked.title or asked.name
 
     @app.get("/apps/{app_id}/tools", dependencies=[Depends(authorize)])
     async def app_tools(app_id: str) -> list[dict[str, Any]]:
@@ -1315,6 +1343,16 @@ def create_app(
                 effect, action = (Effect.WRITE, "add") if write else (Effect.READ, "read")
                 out.append({"name": name, "title": title, "effect": effect.value, "permission": decide_entry(caller, tools["app_data"], {"app": other, "action": action}).value})
                 continue
+            ref = declared_routine(name)
+            if ref is not None and "routine_run" in tools:
+                # A routine: one answer covers running it and reading its runs (tools/routines.py).
+                entry = tools["routine_run"]
+                out.append({"name": name, "title": asked_title(name, None, None, language), "effect": effect_of(entry.tool).value, "permission": decide_entry(caller, entry, {"routine": ref}).value})
+                continue
+            if name.startswith(NETWORK) and name.endswith(WRITE_GRANT) and "net_send" in tools:
+                # Changing something on a host goes through net_send, under the host's write grant.
+                out.append({"name": name, "title": host_in(name), "effect": effect_of(tools["net_send"].tool).value, "permission": decide_call(caller, tools["net_send"].tool, name).value})
+                continue
             tool = network_tool(name[len(NETWORK) :]) if name.startswith(NETWORK) else (tools[name].tool if name in tools else None)
             if tool is not None:
                 title = tools[name].title_in(language) if name in tools else tool.title or name
@@ -1333,7 +1371,7 @@ def create_app(
         if permission is not Permission.ALLOW:
             language = apps.instance(app_id).lang
             detail = entry.describe(args, language) if entry.describe and permission is Permission.ASK else None
-            title = entry.title_in(language) if asked is entry.tool else asked.title or asked.name
+            title = asked_title(wanted, entry, asked, language)
             raise HTTPException(403, {"permission": permission.value, "tool": wanted, "title": title, "effect": effect_of(asked).value, "detail": detail[1] if detail else None})
         result = await entry.run(args)
         try:
