@@ -97,6 +97,7 @@ PLACES: tuple[Place, ...] = (
     Place("morning", lambda s: s.morning.dir, "person"),
     Place("day_cards", lambda s: s.proactive_dir, "person"),
     Place("wakes", lambda s: s.wake_dir, "person"),
+    Place("steps", lambda s: s.steps.dir or s.wake_dir / "steps", "person"),
     Place("router", lambda s: s.router.file or s.wake_dir / "router.json", "person"),
     Place("gate", lambda s: s.gate.dir, "person"),
     Place("phone_actions", lambda s: s.phone_actions.dir, "person"),

@@ -14,7 +14,7 @@ import httpx
 
 from medra.harness.manifest import Effect
 from medra.net_rule import WRITE, HostBook, Net, Resolver
-from medra.tools.registry import Said, ToolEntry, define
+from medra.tools.registry import Failed, Said, ToolEntry, define
 
 
 def host_of(url: str) -> str | None:
@@ -54,7 +54,7 @@ def net_tools(
     async def send(args: dict[str, Any]) -> str:
         method = method_of(args)
         if method not in WRITE:
-            return "The method must be POST, PUT, PATCH or DELETE."
+            return Failed("The method must be POST, PUT, PATCH or DELETE.")
         return await net.call(method, str(args.get("url", "")), args.get("body"))
 
     def send_scope(args: dict[str, Any]) -> str | None:

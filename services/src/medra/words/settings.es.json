@@ -3786,5 +3786,85 @@
  "forget.restart": {
   "title": "Reiniciar después",
   "description": "Si el servidor arranca de nuevo tras borrarlo todo, para que no vuelva a escribir nada de lo que tenía en memoria. En Docker vuelve solo."
+ },
+ "steps": {
+  "title": "Rutinas de pasos fijos",
+  "description": "Lo que una rutina hace en el servidor sin modelo: cada paso comprobado, reintentado y con un plan alternativo."
+ },
+ "steps.on": {
+  "title": "Pasos fijos activados",
+  "description": "Si las rutinas hacen sus pasos fijos. Apagado, una rutina con pasos no se ejecuta; una con solo instrucciones funciona igual que antes."
+ },
+ "steps.dir": {
+  "title": "Carpeta de los pasos",
+  "description": "Dónde se guarda cada ejecución de los pasos de una rutina, un archivo por ejecución dentro de `runs`. Sin valor, `steps` dentro de wake_dir."
+ },
+ "steps.catch_up_hours": {
+  "title": "Margen para recuperar",
+  "description": "Una hora de una rutina con pasos que se perdió con el servidor parado se ejecuta una vez al volver, si como mucho tiene esta antigüedad; una rutina puede pedir menos (catch_up_minutes). Una alarma dos horas tarde no sirve."
+ },
+ "steps.max_steps": {
+  "title": "Pasos como máximo",
+  "description": "Cuántos pasos puede tener una rutina, y cuántos su plan alternativo."
+ },
+ "steps.max_wait_seconds": {
+  "title": "Espera más larga",
+  "description": "Lo más que puede esperar un paso de espera, en segundos."
+ },
+ "steps.timeout_seconds": {
+  "title": "Tiempo de un paso",
+  "description": "Cuánto puede tardar un paso que no lo dice, en segundos: una llamada, las lecturas de una comprobación o la espera de un texto preparado."
+ },
+ "steps.max_timeout_seconds": {
+  "title": "Tiempo máximo de un paso",
+  "description": "El tiempo más largo que puede pedir un paso, en segundos."
+ },
+ "steps.retries": {
+  "title": "Reintentos",
+  "description": "Cuántas veces se vuelve a probar un paso que falla, si el paso no lo dice."
+ },
+ "steps.max_retries": {
+  "title": "Reintentos como máximo",
+  "description": "Los reintentos más que puede pedir un paso."
+ },
+ "steps.backoff_seconds": {
+  "title": "Pausa antes de reintentar",
+  "description": "La pausa antes del primer reintento si el paso no la dice, en segundos; se duplica en cada reintento siguiente."
+ },
+ "steps.check_every_seconds": {
+  "title": "Cada cuánto comprueba",
+  "description": "Cada cuántos segundos vuelve a leer una comprobación que no lo dice."
+ },
+ "steps.on_fail": {
+  "title": "Si un paso falla",
+  "description": "Qué hace un paso que falla si no lo dice. stop: la ejecución termina. continue: sigue el paso siguiente. fallback: el plan alternativo de la rutina se ejecuta una vez y la ejecución termina."
+ },
+ "steps.prepare_offset_minutes": {
+  "title": "Minutos hasta el texto",
+  "description": "Cuántos minutos después de empezar los pasos empieza el turno del modelo de la rutina, si la rutina no lo dice. 0 es a la vez, a la hora."
+ },
+ "steps.prepare_poll_seconds": {
+  "title": "Cada cuánto mira el texto",
+  "description": "Cada cuántos segundos mira un paso que entrega un texto preparado si ya está listo."
+ },
+ "steps.prepare_max_chars": {
+  "title": "Texto más largo",
+  "description": "El texto más largo que el turno del modelo puede preparar para los pasos."
+ },
+ "steps.never_tools": {
+  "title": "Herramientas prohibidas",
+  "description": "Herramientas que un paso no puede usar nunca, además de las acciones del teléfono: no hay nadie para contestar, y un paso no debe despertar a un modelo."
+ },
+ "steps.check_tools": {
+  "title": "Herramientas para comprobar",
+  "description": "Herramientas con las que una comprobación puede leer, además de las que solo leen. Una comprobación nunca cambia nada."
+ },
+ "steps.keep_runs": {
+  "title": "Ejecuciones guardadas",
+  "description": "Cuántas ejecuciones de pasos se guardan. Las más antiguas se borran primero."
+ },
+ "prompts.wake_prepare": {
+  "title": "Preparar el texto de una rutina",
+  "description": "Lo que se le dice al turno del modelo de una rutina cuando prepara un texto para sus pasos fijos. {prompt} es el de la rutina, {key} el nombre que espera el paso."
  }
 }

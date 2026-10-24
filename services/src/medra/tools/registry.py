@@ -133,6 +133,11 @@ class Told(str):
         return told
 
 
+class Failed(str):
+    """What a tool says when its call did not do what was asked (the host refused, the address is not allowed). Plain text
+    to the model, which reads why; a routine's step (medra/steps.py) counts it as a failure and retries or falls back."""
+
+
 @dataclass(frozen=True)
 class ToolEntry:
     tool: Tool

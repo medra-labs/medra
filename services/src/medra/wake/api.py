@@ -137,6 +137,18 @@ def add_wake_routes(app: FastAPI, waker: Waker, routines: RoutineBook, book: Age
             raise failed(error) from error
         return await waker.wake(routine, {"kind": "manual"})
 
+    @app.get("/routines/{agent_id}/{routine_id}/runs", dependencies=[Depends(authorize)])
+    async def routine_runs(agent_id: str, routine_id: str, limit: int = 20) -> dict[str, Any]:
+        """The runs of a routine's fixed steps, newest first (medra/steps.py): each step with its line in the tool's own
+        words, how it ended, how many tries and polls it took and why it failed; whether the fallback ran and how the run
+        ended (`done`, `failed`, `interrupted` or still `running`)."""
+        agent_of(agent_id)
+        try:
+            routines.get(agent_id, routine_id)
+        except RoutineError as error:
+            raise failed(error) from error
+        return {"runs": waker.steps.of(agent_id, routine_id, max(1, min(limit, waker.settings.steps.keep_runs)))}
+
     def why(rows: list[dict[str, Any]], lang: str | None) -> list[dict[str, Any]]:
         """Each wake with `why`: the gate's decision, the rule that made it and what was known then, as data and in the
         person's words (wake/gate.py, `Gate.explain`). A wake from before the gate has none."""

@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from medra.atomic import write_atomic
 from medra.harness.manifest import NETWORK
+from medra.tools.registry import Failed
 
 READ = frozenset({"GET", "HEAD"})
 WRITE = frozenset({"POST", "PUT", "PATCH", "DELETE"})
@@ -274,12 +275,12 @@ class Net:
             ips = await (self.resolver or resolve)(target.host, target.port)
         verdict = decide(method, url, connection, ips)
         if not verdict.allowed or target is None or verdict.ip is None:
-            return verdict.reason
+            return Failed(verdict.reason)
         payload = None
         if body is not None:
             payload = json.dumps(body).encode()
             if len(payload) > self.max_body_bytes:
-                return f"The body is larger than {self.max_body_bytes} bytes."
+                return Failed(f"The body is larger than {self.max_body_bytes} bytes.")
         keys = {**{h.lower(): v for h, v in (self.secrets or {}).items()}.get(target.host, {})}
         if connection is not None and connection.headers and self.vault is not None:
             keys.update(self.vault(connection.headers))
@@ -298,13 +299,13 @@ class Net:
                     async for chunk in response.aiter_bytes():
                         data += chunk
                         if len(data) > self.max_bytes:
-                            return f"The answer is larger than {self.max_bytes} bytes."
+                            return Failed(f"The answer is larger than {self.max_bytes} bytes.")
                 finally:
                     await response.aclose()
         except httpx.HTTPError as error:
-            return f"The source could not be reached ({type(error).__name__})."
+            return Failed(f"The source could not be reached ({type(error).__name__}).")
         if response.is_redirect:
-            return "The address redirects; give the final https address."
+            return Failed("The address redirects; give the final https address.")
         if response.status_code >= 400:
-            return f"The source answered {response.status_code}."
+            return Failed(f"The source answered {response.status_code}.")
         return mask(data.decode(response.encoding or "utf-8", errors="replace"), list(keys.values()), self.mask_min_chars)

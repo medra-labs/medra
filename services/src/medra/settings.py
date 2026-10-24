@@ -607,6 +607,15 @@ class PromptTexts(Strict):
         "(This is your routine \"{name}\", woken {why} at {time}; the person is not here now. They will see your answer later as a short "
         "card on their home, so start with what you did or found. Anything that needs their permission waits for them.)"
     )
+    wake_prepare: str = Field(
+        default=(
+            "{prompt}\n\n"
+            "(This is your routine \"{name}\", at {time}; its fixed steps are running now and one of them delivers your text. "
+            "When the text is ready, call routine_prepare with the key \"{key}\" and the text, once. If it is late, the steps "
+            "use a text of their own.)"
+        ),
+        description="What a routine's model turn is told when it prepares a text for its fixed steps. {prompt} is the routine's, {key} the name the step waits for.",
+    )
     wake_by_time: str = "on its schedule, for {slot}"
     wake_by_hand: str = "by hand"
     wake_by_event: dict[str, str] = Field(
@@ -2527,6 +2536,30 @@ class Backup(Strict):
     exclude: list[str] = Field(default_factory=list, description="More paths inside the data folder to leave out of the copies, as patterns such as `maker` or `apps/*.bak`.")
 
 
+class Steps(Strict):
+    """Routines of fixed steps (medra/steps.py, docs/PLATFORM.md "Engineering"): the steps a routine runs on the server with
+    no model, each checked, retried and with a fallback, and the model turn that prepares a text beside them."""
+
+    on: bool = Field(default=True, description="Whether routines run their fixed steps. Off, a routine with steps does not run; one with only a prompt works as before.")
+    dir: Path | None = Field(default=None, description="Where each run of a routine's steps is kept, one file per run under `runs`. Unset, `steps` inside wake_dir.")
+    catch_up_hours: float = Field(default=0.5, ge=0, description="A slot of a routine with steps missed while the server was down runs once when it is back, if it is at most this old; a routine may ask for less (catch_up_minutes). An alarm two hours late is no use.")
+    max_steps: int = Field(default=30, ge=1, description="How many steps a routine may have, and how many its fallback may have.")
+    max_wait_seconds: float = Field(default=3600.0, gt=0, description="The longest a wait step may wait, in seconds.")
+    timeout_seconds: float = Field(default=30.0, gt=0, description="How long a step may take when it does not say, in seconds: a call, the polls of a check, or the wait for a prepared text.")
+    max_timeout_seconds: float = Field(default=3600.0, gt=0, description="The longest timeout a step may ask for, in seconds.")
+    retries: int = Field(default=0, ge=0, description="How many times a step that fails is tried again when it does not say.")
+    max_retries: int = Field(default=10, ge=0, description="The most retries a step may ask for.")
+    backoff_seconds: float = Field(default=5.0, ge=0, description="The pause before the first retry when a step does not say, in seconds; it doubles at each retry after.")
+    check_every_seconds: float = Field(default=5.0, gt=0, description="How often a check reads again when it does not say, in seconds.")
+    on_fail: Literal["stop", "continue", "fallback"] = Field(default="fallback", description="What a failed step does when it does not say. stop: the run ends. continue: the next step runs. fallback: the routine's fallback steps run once and the run ends.")
+    prepare_offset_minutes: int = Field(default=0, ge=0, description="How many minutes after the steps start the routine's model turn starts, when the routine does not say. 0 is beside them, at the hour.")
+    prepare_poll_seconds: float = Field(default=2.0, gt=0, description="How often a step that delivers a prepared text looks whether it is ready, in seconds.")
+    prepare_max_chars: int = Field(default=4000, ge=1, description="The longest text the model turn may prepare for the steps.")
+    never_tools: list[str] = Field(default_factory=lambda: ["ask_person", "delegate", "routine_prepare", "notify"], description="Tools a step may never call, besides the phone's actions: nobody is there to answer, and a step must not wake a model.")
+    check_tools: list[str] = Field(default_factory=lambda: ["net_fetch"], description="Tools a check may read with besides the ones that only read. A check never changes anything.")
+    keep_runs: int = Field(default=200, ge=1, description="How many runs of steps are kept. The oldest go first.")
+
+
 class Forget(Strict):
     """Deleting everything Medra knows about the person (POST /forget-everything, medra/backup.py, batch V9)."""
 
@@ -2858,6 +2891,7 @@ class Settings(Strict):
     sycophancy: Sycophancy = Field(default_factory=Sycophancy, description="A check, from time to time, that what the agents read about the person does not make them agree with a wrong view more often.")
     alarm_clock: AlarmClock = Field(default_factory=AlarmClock, description="The Despertador: tomorrow's wake time, worked out each evening from the calendar and the sleep learned.")
     backup: Backup = Field(default_factory=Backup, description="A copy of the data folder each night, kept as dated archives.")
+    steps: Steps = Field(default_factory=Steps, description="Routines of fixed steps: what a routine does on the server with no model, checked, retried and with a fallback.")
     forget: Forget = Field(default_factory=Forget, description="Deleting everything Medra knows about the person.")
     memory_history_max: int = Field(default=500, ge=1, description="How many lines that no longer hold the history of one note keeps; the same for learned facts and for preferences.")
     approval_seconds: float = Field(default=120.0, gt=0, description="How long a question to the person waits for an answer before it counts as no.")
@@ -2995,6 +3029,7 @@ class Settings(Strict):
             "skill_read": {"en": "read its guide {name}", "es": "leer su guía {name}"},
             "net_fetch": {"en": "open {host}", "es": "abrir {host}"},
             "net_send": {"en": "send something to {host}", "es": "enviar algo a {host}"},
+            "routine_prepare": {"en": "keep the text its routine delivers", "es": "guardar el texto que entrega su rutina"},
             "web_search": {"en": "search the web for “{query}”", "es": "buscar «{query}» en internet"},
             "image_search": {"en": "look for pictures of “{query}”", "es": "buscar fotos de «{query}»"},
             "app_offer": {"en": "offer you an app: {name}", "es": "ofrecerte una app: {name}"},

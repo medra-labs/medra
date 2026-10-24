@@ -14,6 +14,7 @@ from medra.notify.book import NoticeBook
 from medra.notify.push import Pusher
 from medra.search.notes import NotesSearch
 from medra.settings import Settings
+from medra.steps import prepare_tools
 from medra.tools.app_data import app_data_tools
 from medra.tools.app_history import app_history_tools
 from medra.tools.ask import ask_tools
@@ -72,6 +73,8 @@ def build_tools(
             entries += delegate_tools(settings, book, provider_of, library_reader(settings), known)
     # Asking the person and notifying them are for agents, never for an app's parts, so they are not among the tools a part may declare.
     entries += ask_tools(settings)
+    # The model turn beside a routine's fixed steps keeps its text with it; only that turn is given it (medra/steps.py).
+    entries += prepare_tools(settings)
     entries += nudge_tools(settings)
     # What an agent does on the phone through its intents: for agents only, like asking and notifying.
     # Opening an app finds the person's own apps too; an action the phone cannot do at once waits in its queue; the first

@@ -31,6 +31,8 @@ class Job:
 
 JOBS: tuple[Job, ...] = (
     Job("routines", "wake_catch_up_hours", "wake/waker.py"),
+    # A routine with fixed steps (medra/steps.py): a short window, since an alarm two hours late is no use.
+    Job("steps", "steps.catch_up_hours", "wake/waker.py"),
     Job("morning", "morning.catch_up_hours", "morning.py"),
     Job("consolidation", "learning.consolidate_catch_up_hours", "learning/consolidate.py"),
     Job("wake_model", "gate.model.fit_catch_up_hours", "wake/gate.py"),
@@ -50,9 +52,16 @@ def window(settings: Settings, job_id: str) -> timedelta:
     return timedelta(hours=float(value))
 
 
-def missed(settings: Settings, job_id: str, now: datetime, slot: datetime) -> bool:
-    """The one catch-up rule: whether [slot] is too old to run at [now]. Every job in the table asks it."""
-    return now - slot > window(settings, job_id)
+def missed(settings: Settings, job_id: str, now: datetime, slot: datetime, shorter: timedelta | None = None) -> bool:
+    """The one catch-up rule: whether [slot] is too old to run at [now]. Every job in the table asks it. [shorter] is a
+    window one item of the job asks for (a routine's `catch_up_minutes`); it can only narrow the job's own."""
+    return now - slot > limit(settings, job_id, shorter)
+
+
+def limit(settings: Settings, job_id: str, shorter: timedelta | None = None) -> timedelta:
+    """The window [missed] reads: the job's own, or [shorter] when it is less."""
+    own = window(settings, job_id)
+    return min(own, shorter) if shorter is not None else own
 
 
 def latest_slot(now: datetime, at: str, last: str | None, every_days: int = 1) -> datetime | None:

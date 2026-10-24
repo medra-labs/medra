@@ -1,6 +1,6 @@
 """The gate: the one place that decides whether an agent wakes or a notice goes out (docs/DECISIONS.md, "The gate").
 
-Every kind of decision goes through `Gate.decide`: a routine's slot, an event on the server, a routine woken by hand, the
+Every kind of decision goes through `Gate.decide`: a routine's slot, an event on the server, a routine's fixed steps, a routine woken by hand, the
 morning summary, learning's consolidation, each conversation digest, the note proposals made from it, the sycophancy check and every notice. Today the gate has one layer, the rules that were spread over
 the waker and the notice book (`RULES`, in the order they always ran), so what it decides is what was decided before.
 
@@ -36,6 +36,7 @@ class Kind(StrEnum):
     ROUTINE_TIME = "routine_time"  # a routine's slot came
     ROUTINE_EVENT = "routine_event"  # an event on the server reached a routine that listens to it
     ROUTINE_MANUAL = "routine_manual"  # the person woke a routine by hand
+    ROUTINE_STEPS = "routine_steps"  # a slot or an event of a routine with fixed steps (medra/steps.py): no daily cap
     MORNING = "morning"  # the morning summary, an offer the person took
     LEARNING = "learning"  # learning's nightly consolidation, an offer the person took
     NOTICE = "notice"  # a notification to the person's phone
@@ -128,6 +129,16 @@ RULES: dict[Kind, list[tuple[Rule, Check, Then]]] = {
         (Rule.QUIET, lambda f: f.quiet, Then.SKIP),
         (Rule.AGENT_PAUSED, lambda f: not f.active, Then.SKIP),
         (Rule.CAP, lambda f: bool(f.cap) and f.count_today >= f.cap, Then.SKIP),
+        (Rule.STILL_RUNNING, lambda f: f.running, Then.SKIP),
+    ],
+    # Fixed steps keep no daily cap: an alarm is not one wake too many. Quiet hours hold its slot unless the routine says
+    # `quiet: ignore` (the waker then says the facts are not quiet), and its catch-up window is short (medra/schedule.py).
+    Kind.ROUTINE_STEPS: [
+        (Rule.OFF, lambda f: not f.enabled, Then.SKIP),
+        (Rule.COOLDOWN, lambda f: f.cooling, Then.DROP),
+        (Rule.QUIET, lambda f: f.quiet, Then.HOLD),
+        (Rule.MISSED, lambda f: f.missed, Then.SKIP),
+        (Rule.AGENT_PAUSED, lambda f: not f.active, Then.SKIP),
         (Rule.STILL_RUNNING, lambda f: f.running, Then.SKIP),
     ],
     Kind.ROUTINE_MANUAL: [
