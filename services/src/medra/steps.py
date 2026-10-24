@@ -10,7 +10,8 @@ Each has `retries`, `backoff_s`, `timeout_s`, `idempotent` and `on_fail` (`stop`
 leaves out comes from the settings. A routine's `fallback` is a list of steps run once when a step fails that way.
 
 Not supported, on purpose: loops, conditions beyond `on_fail`, expressions, code, nesting, jumps. Templates in a step's
-arguments are only `{{wake.time}}` and `{{prepared.<key>}}`.
+arguments are only `{{wake.time}}` and `{{prepared.<key>}}`, and never in an argument that decides where the call goes
+(`chosen_by_template`).
 
 The model is kept off the critical path: the routine's model turn runs beside the steps and keeps its text with the tool
 `routine_prepare(key, text)`; the step that delivers it waits for it up to its own timeout, then uses its `default`.
@@ -34,7 +35,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from medra.atomic import write_atomic
 from medra.harness.manifest import Effect, Permission, Runs, effect_of, tool_meta
 from medra.settings import Settings
-from medra.tools.registry import Failed, Said, ToolEntry, define
+from medra.tools.registry import Failed, Said, ToolEntry, define, scope_of
 
 if TYPE_CHECKING:
     from medra.wake.routines import Routine
@@ -223,6 +224,30 @@ def validate(routine: "Routine", settings: Settings) -> None:
                 raise ValueError(f"{where}: the fallback runs once; a step in it stops or continues")
 
 
+# What a template could become when the step runs: an argument whose call reaches somewhere else for one of them is one
+# whose template would choose where the call goes.
+PROBES = ("", "probe", "probe.invalid/x", "https://probe.invalid/x", "general/probe")
+
+
+def chosen_by_template(entry: ToolEntry, args: dict[str, Any], literal: list[str]) -> list[str]:
+    """The one rule for where a step's templates may stand, for every tool: the arguments of [args] that hold a template
+    and form where the call goes. One named in [literal] (`steps.literal_args`, the url: a host's grant does not cover
+    which path or service of it is called), or one whose filled text changes the call's scope (registry.scope_of). Text
+    the model turn keeps goes only in what a call carries."""
+    out = []
+    for name, value in args.items():
+        found = templates(value)
+        if not found:
+            continue
+        if name in literal:
+            out.append(name)
+            continue
+        reached = {scope_of(entry, {**args, name: fill(value, probe, {t[len("prepared.") :]: probe for t in found})}) for probe in PROBES}
+        if len(reached) > 1:
+            out.append(name)
+    return out
+
+
 def refusal(routine: "Routine", settings: Settings, tools: dict[str, ToolEntry], permission: Callable[[str, ToolEntry, dict[str, Any]], Permission]) -> str | None:
     """Why the routine's steps cannot be saved with the tools there are and the agent's permissions now, or None. Every
     step goes through [permission] (the agent's `decide_entry`): a step that would ask is refused, since nobody is there to
@@ -240,6 +265,8 @@ def refusal(routine: "Routine", settings: Settings, tools: dict[str, ToolEntry],
                 return f"{where}: a step calls only tools that run on the server, never a question or a phone action"
             if step.kind == "check" and effect_of(entry.tool) is not Effect.READ and step.tool not in settings.steps.check_tools:
                 return f"{where}: a check reads with a tool that changes nothing"
+            if chosen := chosen_by_template(entry, step.args, settings.steps.literal_args):
+                return f"{where}: {', '.join(chosen)} decides where the call goes, so it cannot hold a template; write it out"
             args = fill(step.args, "00:00", {k: step.default or "" for k in wanted_keys(step)})
             said = permission(routine.agent, entry, args)
             if said is Permission.ASK:

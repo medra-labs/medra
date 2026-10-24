@@ -3863,6 +3863,10 @@
   "title": "Herramientas prohibidas",
   "description": "Herramientas que un paso no puede usar nunca, además de las acciones del teléfono: no hay nadie para contestar, y un paso no debe despertar a un modelo."
  },
+ "steps.literal_args": {
+  "title": "Argumentos fijos",
+  "description": "Argumentos de un paso que nunca llevan una plantilla, además de cualquiera que decida a dónde llega la llamada: un texto preparado va en lo que la llamada lleva, nunca en a dónde va."
+ },
  "steps.check_tools": {
   "title": "Herramientas para comprobar",
   "description": "Herramientas con las que una comprobación puede leer, además de las que solo leen. Una comprobación nunca cambia nada."

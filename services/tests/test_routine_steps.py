@@ -15,7 +15,7 @@ from medra.harness.manifest import AgentManifest, Effect, Grant, Permission
 from medra.harness.manifest import Runs as ToolRuns
 from medra.net_rule import Connection, HostBook
 from medra.server import create_app
-from medra.steps import RunStore, Step, StepRunner, fill, holds, pointed, prepare_tools
+from medra.steps import RunStore, Step, StepRunner, chosen_by_template, fill, holds, pointed, prepare_tools
 from medra.tools.net import net_tools
 from medra.tools.registry import decide_entry, define
 from medra.wake.routines import RoutineBook, RoutineChange, RoutineError, Schedule
@@ -331,6 +331,44 @@ def test_a_check_reads_a_json_pointer_and_compares(document, pointer, op, value,
 def test_templates_are_only_the_wake_time_and_the_prepared_texts():
     filled = fill({"say": "{{prepared.speech}} ({{ wake.time }})", "n": [1, "{{other}}"]}, "07:00", {"speech": "Hola"})
     assert filled == {"say": "Hola (07:00)", "n": [1, "{{other}}"]}
+
+
+HA_URL = "http://ha.example:8123/api/services/script/turn_on"
+
+
+@pytest.mark.parametrize(
+    ("tool", "args", "chosen"),
+    [
+        # What the call carries may hold a prepared text or the time.
+        ("net_send", {"url": HA_URL, "method": "POST", "body": {"message": "{{prepared.speech}}"}}, []),
+        ("net_send", {"url": HA_URL, "method": "POST", "body": "{{wake.time}}"}, []),
+        # Where it goes may not: the path or service on an allowed host, the host, the method.
+        ("net_send", {"url": "http://ha.example:8123/api/services/{{prepared.speech}}", "method": "POST"}, ["url"]),
+        ("net_send", {"url": "https://{{prepared.speech}}/x", "method": "POST"}, ["url"]),
+        ("net_send", {"url": HA_URL + "?at={{wake.time}}", "method": "POST"}, ["url"]),
+        ("net_send", {"url": HA_URL, "method": "{{prepared.speech}}"}, ["method"]),
+        ("net_fetch", {"url": "http://ha.example:8123/api/states/{{prepared.speech}}"}, ["url"]),
+        # Any argument that decides the call's scope, whatever its name.
+        ("scoped", {"target": "{{prepared.speech}}", "text": "x"}, ["target"]),
+        ("scoped", {"target": "a", "text": "{{prepared.speech}}"}, []),
+        ("plain", {"text": "{{prepared.speech}}"}, []),
+    ],
+)
+def test_a_template_never_decides_where_a_step_goes(tmp_path, tool, args, chosen):
+    w = World(tmp_path)
+    tools = {
+        **w.tools,
+        "scoped": define("scoped", "Scoped", "x", {}, Effect.WRITE, lambda a: None, scope=lambda a: f"thing:{a.get('target')}"),
+        "plain": define("plain", "Plain", "x", {}, Effect.WRITE, lambda a: None),
+    }
+    assert chosen_by_template(tools[tool], args, w.settings.steps.literal_args) == chosen
+
+
+def test_a_step_whose_template_picks_the_service_is_refused_when_saved(tmp_path):
+    w = World(tmp_path)
+    step = {**SUNRISE, "args": {**SUNRISE["args"], "url": "http://ha.example:8123/api/services/script/{{prepared.speech}}"}, "default": "turn_on"}
+    with pytest.raises(RoutineError, match="url decides where the call goes"):
+        w.routine([step], prompt="x", prepare={"key": "speech"})
 
 
 @pytest.mark.anyio

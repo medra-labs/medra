@@ -2572,6 +2572,10 @@ class Steps(Strict):
     prepare_max_chars: int = Field(default=4000, ge=1, description="The longest text the model turn may prepare for the steps.")
     never_tools: list[str] = Field(default_factory=lambda: ["ask_person", "delegate", "routine_prepare", "routine_propose", "notify", "routine_run"], description="Tools a step may never call, besides the phone's actions: nobody is there to answer, and a step must not wake a model.")
     check_tools: list[str] = Field(default_factory=lambda: ["net_fetch"], description="Tools a check may read with besides the ones that only read. A check never changes anything.")
+    literal_args: list[str] = Field(
+        default_factory=lambda: ["url", "method"],
+        description="Arguments of a step that never hold a template, besides any argument that decides what the call reaches: a prepared text goes in what a call carries, never in where it goes.",
+    )
     keep_runs: int = Field(default=200, ge=1, description="How many runs of steps are kept. The oldest go first.")
     away: Literal["failures", "always"] = Field(default="failures", description="When a run of a routine's steps shows in \"Mientras no estabas\", for a routine that does not say: only when it fails, or always.")
     try_wait_seconds: float = Field(default=90.0, gt=0, description="How long \"Probar ahora\" waits for the run to end before it answers with the run as it stands, in seconds.")
