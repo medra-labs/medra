@@ -17,6 +17,11 @@ It runs at a time, so it is a row of the schedule table (medra/schedule.py): the
 restart in the middle never works it out twice, and an evening missed while the server was down is worked out once if it
 is at most `catch_up_hours` old. It is optional, so it is a row of the features table (medra/features.py) too. Agents read
 the last evening in `learning_read` (Learner.summary), and the phone and the person read every evening on GET /alarm-clock.
+
+Tonight's alarm (GET /alarm-clock/tonight, docs/PLATFORM.md, "The phone as a dead man's switch") is the newest evening as
+an absolute moment: the phone sets its own alarm at `ring_at_epoch + grace_seconds` and, when it fires, rings unless the
+server says the night is `verified` (the house woke the person) or `disarmed`. The steps' checks mark it (`mark`), and each
+change, a new evening included, pushes "check now" to the phone through the notify path, so it reads the night again.
 """
 
 import asyncio
@@ -27,7 +32,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI
+from fastapi import Body, Depends, FastAPI, HTTPException
 
 from medra.atomic import append_line, write_atomic
 from medra.learning.consolidate import WEEKDAYS, alarm_choice
@@ -36,6 +41,12 @@ from medra.schedule import latest_slot, missed
 from medra.settings import Settings
 
 log = logging.getLogger("medra")
+
+# What tonight's alarm can be: armed (the phone rings at ring_at + grace unless told otherwise), disarmed (nobody rings
+# tonight), verified (the house woke the person, the phone stays silent), off (no wake tonight, or the Despertador is off).
+STATES = ("armed", "disarmed", "verified", "off")
+# What a night can be marked as. armed takes a mark back.
+MARKS = ("armed", "disarmed", "verified")
 
 REFUSED = "active is not built yet (it comes with firing and checking, P3), so it works as shadow and fires nothing"
 
@@ -75,6 +86,29 @@ def work_out(events: list[dict[str, Any]], sleep: dict[str, Any] | None, morning
     return {"for": morning.isoformat(), "time": clock(wake) if wake is not None else None, "source": source, "why": why, "steps": steps, "text": text}
 
 
+def ring_epoch(morning: str, hm: str, zone: Any = None) -> int:
+    """[morning]'s [hm] (HH:MM) as seconds since the epoch, read in [zone] (a ZoneInfo), or the server's own zone. The zone of
+    that morning is used, so a night across a daylight saving change rings at the right hour."""
+    h, m = (int(p) for p in hm.split(":"))
+    local = datetime.combine(date.fromisoformat(morning), datetime.min.time()).replace(hour=h, minute=m)
+    return int((local.replace(tzinfo=zone) if zone is not None else local.astimezone()).timestamp())
+
+
+def night_id(row: dict[str, Any]) -> str | None:
+    """The id of an evening's alarm: its morning and time, so working it out again to another time is another night."""
+    return f"{row['for']}T{row['time']}" if row.get("for") and row.get("time") else None
+
+
+def tonight_of(mode: str, newest: dict[str, Any] | None, marks: dict[str, str], grace_minutes: int, zone: Any = None) -> dict[str, Any]:
+    """Tonight's alarm as the phone reads it, from the newest evening kept and the marks given to it."""
+    grace = grace_minutes * 60
+    nid = night_id(newest) if newest else None
+    if mode == "off" or nid is None:
+        return {"ring_at_epoch": None, "grace_seconds": grace, "state": "off", "night_id": None}
+    state = marks.get(nid, "armed")
+    return {"ring_at_epoch": ring_epoch(newest["for"], newest["time"], zone), "grace_seconds": grace, "state": state if state in STATES else "armed", "night_id": nid}
+
+
 class AlarmClock:
     """The Despertador's evenings, kept in `alarm_clock.dir`. [learner] gives the calendar signal and the sleep learned."""
 
@@ -83,6 +117,8 @@ class AlarmClock:
         self.learner = learner
         self.now = now or (lambda: datetime.now().astimezone())
         self.lock = asyncio.Lock()
+        # Called when tonight's alarm changes (a new evening, a mark): the server pushes "check now" to the phone.
+        self.on_change: Callable[[], None] = lambda: None
 
     @property
     def folder(self) -> Path:
@@ -165,7 +201,8 @@ class AlarmClock:
             if a.mode == "active":
                 row["refused"] = REFUSED
             self.keep(row)
-            return row
+        self.changed()
+        return row
 
     async def tick(self) -> dict[str, Any] | None:
         slot = self.slot(self.now())
@@ -179,6 +216,46 @@ class AlarmClock:
             except Exception:
                 log.exception("the Despertador's evening failed")
             await sleep(self.settings.wake_tick_seconds)
+
+    # --- tonight's alarm on the phone -------------------------------------------------------------------------------------
+
+    def zone(self) -> Any:
+        from zoneinfo import ZoneInfo
+
+        return ZoneInfo(self.settings.wake_timezone) if self.settings.wake_timezone else None
+
+    def marks(self) -> dict[str, str]:
+        found = self.state().get("marks")
+        return {str(k): str(v) for k, v in found.items()} if isinstance(found, dict) else {}
+
+    def tonight(self) -> dict[str, Any]:
+        """Tonight's alarm for the phone: when to ring (an absolute moment), the grace after it, its state and its id."""
+        nights = self.nights()
+        a = self.settings.alarm_clock
+        return tonight_of(a.mode, nights[0] if nights else None, self.marks(), a.grace_minutes, self.zone())
+
+    def mark(self, nid: str, state: str) -> dict[str, Any] | None:
+        """Marks tonight's alarm [state] (verified when the house woke the person, disarmed when nobody should ring, armed to
+        take a mark back) and pushes the change to the phone. None when [nid] is not tonight's night: a check that comes late
+        never marks the next one."""
+        if state not in MARKS:
+            raise ValueError(f"a night is marked one of {', '.join(MARKS)}")
+        now = self.tonight()
+        if now["night_id"] is None or now["night_id"] != nid:
+            return None
+        if now["state"] != state:
+            kept = {r for r in (night_id(x) for x in self.nights()) if r}
+            marks = {k: v for k, v in self.marks().items() if k in kept}
+            marks[nid] = state
+            write_atomic(self.folder / "state.json", json.dumps({**self.state(), "marks": marks}, indent=2))
+            self.changed()
+        return self.tonight()
+
+    def changed(self) -> None:
+        try:
+            self.on_change()
+        except Exception:
+            log.exception("telling the phone that tonight's alarm changed failed")
 
     # --- what others read ------------------------------------------------------------------------------------------------
 
@@ -228,3 +305,22 @@ def add_alarm_clock_routes(app: FastAPI, clock_: AlarmClock, authorize: Callable
         if clock_.settings.alarm_clock.mode == "off":
             return {"row": None, "reason": "off"}
         return {"row": await clock_.evening()}
+
+    @app.get("/alarm-clock/tonight", dependencies=[Depends(authorize)])
+    async def alarm_clock_tonight() -> dict[str, Any]:
+        """Tonight's alarm for the phone: `ring_at_epoch` (seconds), `grace_seconds`, `state` (armed, disarmed, verified or
+        off) and `night_id`. The phone rings at ring_at + grace unless the state is verified or disarmed."""
+        return clock_.tonight()
+
+    @app.post("/alarm-clock/tonight", dependencies=[Depends(authorize)])
+    async def alarm_clock_mark(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+        """Marks tonight's alarm: `{night_id, state}` with state verified, disarmed or armed. 409 when the night is not
+        tonight's; the phone is told through the push."""
+        state, nid = str(body.get("state") or ""), str(body.get("night_id") or "")
+        if state not in MARKS:
+            raise HTTPException(422, f"state is one of {', '.join(MARKS)}")
+        async with clock_.lock:
+            found = clock_.mark(nid, state)
+        if found is None:
+            raise HTTPException(409, "that night is not tonight's")
+        return found

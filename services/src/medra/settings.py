@@ -2501,6 +2501,7 @@ class AlarmClock(Strict):
     catch_up_hours: float = Field(default=6.0, ge=0, description="An evening missed while the server was down is worked out once when it is back, if its time is at most this old. An older one is skipped.")
     shadow_days: int = Field(default=7, ge=1, description="How many evenings in shadow before it may go active.")
     keep_days: int = Field(default=60, ge=1, description="How many evenings are kept.")
+    grace_minutes: int = Field(default=15, ge=0, le=180, description="The phone's alarm, when the house did not wake the person: it rings this many minutes after the wake time unless the server says the night was verified (GET /alarm-clock/tonight).")
     dir: Path = Field(default=ROOT / "data" / "alarm_clock", description="Where the evenings it worked out and its state are kept.")
 
     @field_validator("days")
