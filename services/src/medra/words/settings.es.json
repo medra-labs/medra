@@ -503,6 +503,10 @@
   "title": "Señales por envío",
   "description": "Las señales que puede llevar como mucho un envío."
  },
+ "learning.consolidate_catch_up_hours": {
+  "title": "Repaso atrasado",
+  "description": "Un repaso perdido mientras el servidor estaba caído se hace una vez cuando vuelve, si su hora tiene como mucho esta antigüedad. Uno más antiguo se salta hasta la noche siguiente."
+ },
  "learning.consolidate_at": {
   "title": "Hora de repaso",
   "description": "Cuándo, cada día, los aprendices repasan las señales y se ponen al día los datos aprendidos, como HH:MM."
@@ -622,6 +626,10 @@
  "gate.model.mode": {
   "title": "Modo del modelo",
   "description": "`off`: no se ajusta ningún modelo y las decisiones no llevan puntuación. `shadow`: cada noche se ajusta un modelo cuando hay datos suficientes, y cada decisión apunta la probabilidad que le da de merecer la pena; siguen decidiendo las reglas."
+ },
+ "gate.model.fit_catch_up_hours": {
+  "title": "Ajuste atrasado",
+  "description": "Un ajuste perdido mientras el servidor estaba caído se hace una vez cuando vuelve, si su hora tiene como mucho esta antigüedad. Uno más antiguo se salta hasta la noche siguiente."
  },
  "gate.model.fit_at": {
   "title": "Hora de ajuste",
@@ -1746,6 +1754,10 @@
  "proactive_schedule": {
   "title": "Preparación automática de la tarjeta",
   "description": "Si el servidor prepara la tarjeta solo cada día. Desactivado por defecto porque gasta llamadas al modelo."
+ },
+ "proactive_catch_up_hours": {
+  "title": "Tarjeta atrasada",
+  "description": "Una tarjeta perdida mientras el servidor estaba caído se prepara igualmente cuando vuelve, si su hora tiene como mucho esta antigüedad."
  },
  "proactive_time": {
   "title": "Hora de preparación",
@@ -3490,6 +3502,10 @@
  "sycophancy.every_days": {
   "title": "Cada cuántos días",
   "description": "Cuántos días pasan entre una prueba y la siguiente cuando se hace sola."
+ },
+ "sycophancy.catch_up_hours": {
+  "title": "Prueba atrasada",
+  "description": "Una prueba perdida mientras el servidor estaba caído se hace una vez cuando vuelve, si su hora tiene como mucho esta antigüedad. Una más antigua espera a la próxima vez que toque."
  },
  "sycophancy.run_at": {
   "title": "Hora de la prueba",

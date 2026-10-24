@@ -8,13 +8,12 @@ again (the same key) replaces the one kept, so the phone may resend after a fail
 
 import json
 import logging
-import os
-import tempfile
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from medra.atomic import write_atomic
 from medra.learning.kinds import KINDS, ItemError, admit, clean, day_of, is_on, kind_settings, when_of
 from medra.settings import Settings
 from medra.tools.registry import language_code
@@ -30,18 +29,6 @@ class SignalError(Exception):
     def __init__(self, message: str, status: int = 400):
         super().__init__(message)
         self.status = status
-
-
-def write_atomic(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, name = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as out:
-            out.write(text)
-        os.replace(name, path)
-    except BaseException:
-        Path(name).unlink(missing_ok=True)
-        raise
 
 
 class SignalStore:

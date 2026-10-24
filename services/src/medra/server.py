@@ -59,6 +59,7 @@ from medra.pages import Pages, add_page_routes
 from medra.examples import add_example_routes
 from medra.incognito import INCOGNITO, forget as forget_incognito, is_incognito, mark_incognito, sweep as sweep_incognito, with_incognito
 from medra.images import RATIOS, ImageFinder, ImageFindError, RateLimited
+from medra.schedule import close_cut
 from medra.proactive import ProactiveError, prepare_day_card, quiet_turn, read_card, run_schedule, write_card
 from medra.devices import PairingRefused
 from medra.pair import devices_of
@@ -732,6 +733,13 @@ def create_app(
                 log.info("closed %d runs a restart cut: %s", len(closed), ", ".join(closed))
         except Exception:
             log.exception("closing the runs a restart cut failed")
+        # The morning summary or the consolidation a restart cut is closed as interrupted, not run again (medra/schedule.py).
+        try:
+            cut = close_cut(waker.log.rows(), waker.log.write, waker.now())
+            if cut:
+                log.info("closed %d scheduled jobs a restart cut: %s", len(cut), ", ".join(cut))
+        except Exception:
+            log.exception("closing the scheduled jobs a restart cut failed")
         if settings.morning.enabled:
             tasks.append(asyncio.create_task(morning.run()))
         if settings.learning.enabled:

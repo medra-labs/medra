@@ -25,6 +25,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from medra.atomic import append_line
 from medra.harness.runs import ID, Runs
 from medra.incognito import is_incognito
 from medra.learning.store import write_atomic
@@ -283,8 +284,6 @@ class Digests:
         day = now.date().isoformat()
         row = {"conversation": part.conversation, "agent": part.agent, "summary": summary, "from_seq": part.from_seq, "to_seq": part.to_seq, "at": now.isoformat(timespec="seconds")}
         if not any(r.get("conversation") == part.conversation and r.get("to_seq") == part.to_seq for r in self.episodes(day)):
-            self.folder.mkdir(parents=True, exist_ok=True)
-            with self.day_file(day).open("a", encoding="utf-8") as out:
-                out.write(json.dumps(row, ensure_ascii=False) + "\n")
+            append_line(self.day_file(day), json.dumps(row, ensure_ascii=False))
         self._mark(part.conversation, part.to_seq)
         return row

@@ -17,6 +17,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from medra.atomic import write_atomic
 from medra.adapt.rule import CallerKind, Kind, Who
 from medra.adapt.versions import VersionError, Versions
 from medra.harness.agents import AgentBook, AgentError
@@ -110,10 +111,7 @@ class ChangeBook:
     # --- the changes -----------------------------------------------------------------------------------------------------
 
     def _write(self, file: Path, data: Any) -> None:
-        file.parent.mkdir(parents=True, exist_ok=True)
-        temporary = file.with_suffix(".tmp")
-        temporary.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
-        temporary.replace(file)
+        write_atomic(file, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
     def every(self) -> list[dict[str, Any]]:
         try:
@@ -285,10 +283,10 @@ class ChangeBook:
         folder = self._skill_folder(name)
         folder.mkdir(parents=True, exist_ok=True)
         if content.get("text"):
-            (folder / "SKILL.md").write_text(str(content["text"]), encoding="utf-8")
+            write_atomic(folder / "SKILL.md", str(content["text"]))
         mark = folder / ARCHIVED
         if content.get("archived"):
-            mark.write_text(self.now() + "\n")
+            write_atomic(mark, self.now() + "\n")
         elif mark.exists():
             mark.unlink()
 
@@ -365,8 +363,7 @@ class ChangeBook:
             if self.agents.taken(subject):
                 raise ChangeError(f"there is already an agent called {subject}")
             manifest = AgentManifest.model_validate({**content, "autonomy": Autonomy(), "grants": [Grant(tool="weather_forecast", permission=Permission.ALLOW)] if "weather_forecast" in content.get("tools", []) else []})
-            self.agents.made_dir.mkdir(parents=True, exist_ok=True)
-            (self.agents.made_dir / f"{subject}.json").write_text(manifest.model_dump_json(indent=2, exclude={"access"}) + "\n")
+            write_atomic(self.agents.made_dir / f"{subject}.json", manifest.model_dump_json(indent=2, exclude={"access"}) + "\n")
             try:
                 self.agents.hire(subject)
             except AgentError as error:

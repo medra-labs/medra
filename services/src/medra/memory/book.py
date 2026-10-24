@@ -27,6 +27,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from medra.atomic import write_atomic
+
 # A note's name: letters, digits, spaces, dots, dashes and underscores. No separators, no leading dot.
 NAME = re.compile(r"^\w[\w .-]{0,99}$")
 
@@ -183,8 +185,7 @@ class MemoryBook:
             raise NoteError("that is not a valid note name: use letters, digits, spaces, dots, dashes or underscores")
         if len(text.encode()) > self.max_bytes:
             raise NoteError("the note would pass the size limit", 409)
-        self.notes_dir.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        write_atomic(path, text)
 
     def _meta_file(self, name: str) -> Path:
         return self.meta_dir / f"{name}.json"
@@ -205,11 +206,7 @@ class MemoryBook:
             # Every write goes through `_current` first, which brings an older meta up to version 2.
             meta.setdefault("lines", {})
             meta["version"] = VERSION
-        self.meta_dir.mkdir(parents=True, exist_ok=True)
-        file = self._meta_file(name)
-        temp = file.with_suffix(".tmp")
-        temp.write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
-        temp.replace(file)
+        write_atomic(self._meta_file(name), json.dumps(meta, ensure_ascii=False, indent=1))
 
     def _current(self, name: str) -> dict[str, Any]:
         """The note's meta, with a change made to the file outside Medra logged once, and an older meta brought up to

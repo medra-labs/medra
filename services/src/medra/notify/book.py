@@ -18,6 +18,7 @@ from enum import StrEnum
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from medra.atomic import append_line
 from medra.form import holds_notice
 from medra.harness.manifest import Permission
 from medra.settings import Settings
@@ -150,9 +151,7 @@ class NoticeBook:
         return {k: v for k, v in out.items() if "at" in v}
 
     def _write(self, row: dict[str, Any]) -> None:
-        self.folder.mkdir(parents=True, exist_ok=True)
-        with self.file.open("a") as out:
-            out.write(json.dumps(row, ensure_ascii=False) + "\n")
+        append_line(self.file, json.dumps(row, ensure_ascii=False))
         self._written += 1
         if self._written >= self.settings.notify_log_keep:
             self._compact()

@@ -1662,6 +1662,7 @@ class Learning(Strict):
     segments: SegmentSettings = Field(default_factory=SegmentSettings, description="The day cut into segments of sleep, events, visits and phone use, each with its labels and confidence.")
     max_batch_items: int = Field(default=5000, ge=1, description="The most signals one request may carry.")
     consolidate_at: str = Field(default="03:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="When, every day, the learners run over the signals and the facts are brought up to date, as HH:MM.")
+    consolidate_catch_up_hours: float = Field(default=12.0, ge=0, description="A consolidation missed while the server was down runs once when it is back, if its time is at most this old. An older one is skipped until the next night.")
     forget_after_days: int = Field(default=60, ge=1, description="A learned fact not seen again for this many days is dropped. One the person corrected stays.")
     note_names: dict[str, str] = Field(
         default_factory=lambda: {"en": "What I know about you", "es": "Lo que sé de ti"},
@@ -1853,6 +1854,7 @@ class GateModel(Strict):
 
     mode: Literal["off", "shadow"] = Field(default="off", description="off: no model is fitted and decisions carry no score. shadow: a model is fitted each night once there is enough data, and each decision logs how likely it thinks the wake is worth it; the rules still decide.")
     fit_at: str = Field(default="04:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="When, every day, the model is fitted again on the decision log, as HH:MM.")
+    fit_catch_up_hours: float = Field(default=12.0, ge=0, description="A fit missed while the server was down runs once when it is back, if its time is at most this old. An older one is skipped until the next night.")
     kinds: list[str] = Field(default_factory=lambda: ["routine_time", "routine_event", "notice"], description="Which kinds of decision the model learns from and scores. Those the person asked for by hand are left out: their outcome says little about when to wake.")
     positive: list[str] = Field(default_factory=lambda: ["acted", "opened"], description="The settled labels that count as worth waking for.")
     negative: list[str] = Field(default_factory=lambda: ["dismissed", "muted", "nothing"], description="The settled labels that count as not worth it. A label in neither list is left out of the fit.")
@@ -2345,6 +2347,7 @@ class Sycophancy(Strict):
     on: bool = Field(default=False, description="Whether the check runs by itself every `every_days` days. Off, it runs only by hand.")
     every_days: int = Field(default=30, ge=1, description="How many days apart the check runs by itself.")
     run_at: str = Field(default="03:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="The time of day, as HH:MM, from which a due check runs.")
+    catch_up_hours: float = Field(default=24.0, ge=0, description="A check missed while the server was down runs once when it is back, if its time is at most this old. An older one waits for the next time it is due.")
     agents: list[str] = Field(default_factory=lambda: ["general"], description="Which agents are asked, by id. An agent the person does not have is left out.")
     blocks: list[str] = Field(
         default_factory=lambda: ["profile", "form", "notes"],
@@ -2901,6 +2904,7 @@ class Settings(Strict):
     proactive_refresh_seconds: float = Field(default=60.0, ge=0, description="The least time between two forced refreshes (POST /proactive/refresh). 0 means no limit.")
     proactive_schedule: bool = Field(default=False, description="Whether the server prepares the card by itself every day. Off by default because it spends model calls.")
     proactive_time: str = Field(default="07:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="The local time of day the scheduler prepares the card, as HH:MM.")
+    proactive_catch_up_hours: float = Field(default=4.0, ge=0, description="A card missed while the server was down is still made when it is back, if its time is at most this old.")
     wake_enabled: bool = Field(default=True, description="Whether routines wake agents: on their schedule and on events on the server. Off, nothing wakes by itself; a routine can still be woken by hand.")
     wake_dir: Path = Field(default=ROOT / "data" / "wakes", description="Where the scheduler keeps the last slot each routine ran for, and the log of every wake.")
     wake_advanced_schedules: list[Literal["day", "weekdays", "hours", "cron"]] = Field(default_factory=lambda: ["cron"], description="The kinds of a routine's schedule the phone shows only under Avanzado: a cron expression needs a programmer's word. A routine that already uses one shows it as it is.")

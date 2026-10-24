@@ -14,6 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from medra.atomic import write_atomic
 from medra.harness.manifest import AgentManifest
 from medra.providers.fallback import ProviderOf, Route, chain, route_for
 from medra.settings import Settings
@@ -121,8 +122,7 @@ class ModelRoles:
             raise ValueError(model)
         choices = {**self._read(), role: model} if model else {k: v for k, v in self._read().items() if k != role}
         file = self.settings.model_choices_file
-        file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text(json.dumps(choices, indent=2, ensure_ascii=False) + "\n")
+        write_atomic(file, json.dumps(choices, indent=2, ensure_ascii=False) + "\n")
         self.choices = self._read()
         self._apply()
         return self.row(role)

@@ -11,13 +11,13 @@ the in-app agent, widgets and summaries, the app maker) goes through `AppBook`, 
 
 import json
 import os
-import tempfile
 import threading
 from datetime import date
 from pathlib import Path
 from typing import Any
 
 from medra.apps.template import AppError, Piece, clean_text, date_of, number_of, time_of
+from medra.atomic import write_atomic
 
 VERSION = 1
 # One lock per store file: the bridge and an agent may write to the same app at once, and a write reads the file first.
@@ -148,18 +148,3 @@ class AppStore:
             return
         keep_in.mkdir(parents=True, exist_ok=True)
         os.replace(file, keep_in / file.name)
-
-
-def write_atomic(path: Path, text: str) -> None:
-    """Written to a temporary file in the same folder, flushed to disk and renamed, so a reader never sees half of it."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}-", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as out:
-            out.write(text)
-            out.flush()
-            os.fsync(out.fileno())
-        os.replace(name, path)
-    except BaseException:
-        Path(name).unlink(missing_ok=True)
-        raise

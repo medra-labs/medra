@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from medra.adapt.versions import Versions
+from medra.atomic import write_atomic
 from medra.apps.access import AccessBook, AccessError
 from medra.harness.manifest import AgentManifest, AgentState, AppAccess, Grant, AppLevel, Effect, Runs, given, tool_meta
 from medra.harness.skills import skills_of
@@ -314,7 +315,7 @@ class AgentBook:
         if not line or (not self.is_core(agent_id) and self.get(agent_id) is None):
             return
         self.settings.agents_dir.mkdir(parents=True, exist_ok=True)
-        self._said_file(agent_id).write_text(line + "\n")
+        write_atomic(self._said_file(agent_id), line + "\n")
 
     def hire(self, template_id: str, days: int | None = None, apps: dict[str, str] | None = None, others: str | None = None) -> AgentManifest:
         """Hires [template_id] for [days] (the default term when None), with the level in each app chosen as it is hired
@@ -333,7 +334,7 @@ class AgentBook:
             rest = AppLevel(others) if others is not None else None
         except ValueError as error:
             raise AgentError("a level is none, read or change") from error
-        self._file(template_id).write_text(json.dumps(json.loads(hired.model_dump_json(exclude={"access"})), indent=2, ensure_ascii=False) + "\n")
+        write_atomic(self._file(template_id), json.dumps(json.loads(hired.model_dump_json(exclude={"access"})), indent=2, ensure_ascii=False) + "\n")
         self.access.forget(template_id)
         if levels or rest is not None:
             self.access.set_all(template_id, levels, rest)
@@ -346,7 +347,7 @@ class AgentBook:
         if agent is None:
             raise AgentError("that agent is not yours")
         changed = agent.model_copy(update={"state": state})
-        self._file(agent_id).write_text(json.dumps(json.loads(changed.model_dump_json(exclude={"access"})), indent=2, ensure_ascii=False) + "\n")
+        write_atomic(self._file(agent_id), json.dumps(json.loads(changed.model_dump_json(exclude={"access"})), indent=2, ensure_ascii=False) + "\n")
         return changed
 
     def terms(self, agent_id: str, days: int | None = None, autonomy: str | None = None, change_term: bool = True) -> AgentManifest:
@@ -366,7 +367,7 @@ class AgentBook:
                 raise AgentError("a term is at least a day")
             change["ends"] = self._today() + timedelta(days=days) if days else None
         changed = agent.model_copy(update=change)
-        self._file(agent_id).write_text(json.dumps(json.loads(changed.model_dump_json(exclude={"access"})), indent=2, ensure_ascii=False) + "\n")
+        write_atomic(self._file(agent_id), json.dumps(json.loads(changed.model_dump_json(exclude={"access"})), indent=2, ensure_ascii=False) + "\n")
         return changed
 
     def pause(self, agent_id: str) -> AgentManifest:
