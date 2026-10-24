@@ -140,7 +140,8 @@ class FactBook:
             if fact.get("person"):
                 continue
             try:
-                seen = datetime.fromisoformat(fact.get("last_seen", ""))
+                # A fact the person brought back counts as seen then, so it is not dropped again the same night.
+                seen = datetime.fromisoformat(fact.get("restored") or fact.get("last_seen", ""))
             except ValueError:
                 seen = oldest - timedelta(days=1)
             if seen < oldest:
@@ -205,6 +206,24 @@ class FactBook:
         self._retire(data, fact_id, "forgotten")
         data["forgotten"][fact_id] = now_iso(self.now())
         self._write(data)
+
+    def restore(self, fact_id: str) -> dict[str, Any]:
+        """Brings the fact back from the history as it was when it stopped holding, and it may be learned again. Refused
+        while its whole kind is forgotten: the kind is allowed first."""
+        data = self._read()
+        at = next((i for i in range(len(data["history"]) - 1, -1, -1) if data["history"][i].get("id") == fact_id), None)
+        if at is None or fact_id in data["facts"]:
+            raise FactError("that fact is not in the history", 404)
+        entry = data["history"][at]
+        if entry.get("kind") in data["forgotten_kinds"]:
+            raise FactError("every fact of that kind is forgotten; allow the kind first", 409)
+        data["history"].pop(at)
+        fact = {k: v for k, v in entry.items() if k not in ("valid_from", "valid_until", "reason")}
+        fact["restored"] = now_iso(self.now())
+        data["facts"][fact_id] = fact
+        data["forgotten"].pop(fact_id, None)
+        self._write(data)
+        return fact
 
     def forget_kind(self, kind: str) -> list[str]:
         if kind not in FACT_KINDS:

@@ -1031,6 +1031,26 @@
   "title": "Invalidar en vez de borrar",
   "description": "Si una línea que borras, un dato aprendido que se olvida y una preferencia que cambias pasan a un historial, fuera de la vista de los agentes, en vez de borrarse. Así los agentes también pueden decir que una línea ya no es así."
  },
+ "memory_view": {
+  "title": "Lo que sé de ti",
+  "description": "Todo lo que Medra sabe de ti en un solo sitio, con su origen."
+ },
+ "memory_view.on": {
+  "title": "Un solo sitio para lo que sé de ti",
+  "description": "Si todo lo que Medra sabe de ti se muestra en un solo sitio, cada cosa con su origen y lo que puedes hacer con ella. Desactivado, `/memory/about` no existe."
+ },
+ "memory_view.sections": {
+  "title": "Secciones",
+  "description": "Las secciones de esa vista, en este orden. `dimensions` queda para más adelante y hoy está vacía."
+ },
+ "memory_view.titles": {
+  "title": "Títulos de las secciones",
+  "description": "El título de cada sección por idioma; si falta, el inglés."
+ },
+ "memory_view.max_items": {
+  "title": "Elementos por sección",
+  "description": "Cuántos elementos manda una sección de una vez. Los demás llegan con `offset`, y las notas se pueden pedir grupo a grupo."
+ },
  "memory_history_max": {
   "title": "Historial por nota",
   "description": "Cuántas líneas que ya no valen guarda el historial de una nota; lo mismo para los datos aprendidos y las preferencias."
