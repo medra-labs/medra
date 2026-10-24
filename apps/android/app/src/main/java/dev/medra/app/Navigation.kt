@@ -260,6 +260,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   val askOrigin = remember { AskBarOrigin() }
   val toastSettings = remember { ToastSettings() }
   val toasts = remember { ToastHost(toastSettings) }
+  // Something the person asked for that could not reach the server is not done, and says so (data/Offline.kt, batch V4).
+  LaunchedEffect(Unit) { Connection.shared().refusals.collect { toasts.show(context.getString(R.string.offline_not_done), context.getString(R.string.offline_not_done_hint)) } }
 
   // A scenario and step, or an OpenUI sample, can be opened from outside, for checking a screen quickly:
   // adb shell am start -n dev.medra.app/.MainActivity --es scenario rain --ei step 1

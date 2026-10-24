@@ -76,7 +76,7 @@ from medra.search.embed import local_embedder
 from medra.sycophancy import Answerer, SycophancyCheck, add_sycophancy_routes
 from medra.talk_notes import notes_prompt
 from medra.alarm_clock import AlarmClock, add_alarm_clock_routes
-from medra.backup import Backups, add_data_routes
+from medra.backup import Backups, add_data_routes, data_epoch
 from medra.settings import Settings, auth_token, load_settings, provider_secrets
 from medra.tools.catalogue import build_tools
 from medra.tools.registry import ToolEntry, decide_entry, scope_of
@@ -881,9 +881,10 @@ def create_app(
 
     @app.get("/devices/me", dependencies=[Depends(authorize)])
     async def this_device(request: Request) -> dict[str, object]:
-        """The device the token belongs to. The app asks this to tell whether its token is still let in."""
+        """The device the token belongs to, and the data epoch. The app asks this to tell whether its token is still let in,
+        and whether the server forgot everything since it last asked (the epoch changed)."""
         device = request.state.device
-        return device.public() if device is not None else {"id": None}
+        return {**(device.public() if device is not None else {"id": None}), "data_epoch": data_epoch(settings)}
 
     @app.delete("/devices/me", dependencies=[Depends(authorize)])
     async def unpair(request: Request) -> dict[str, bool]:

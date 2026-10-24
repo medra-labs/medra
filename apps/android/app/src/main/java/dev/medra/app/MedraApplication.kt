@@ -52,8 +52,10 @@ class MedraApplication : Application() {
     // The parts' stylesheet: the copy the server last gave, or the one built in, and asked again whenever the server is reached.
     val stylesheet = dev.medra.app.data.Stylesheet(File(filesDir, "sandbox")) { assets.open("sandbox/medra.css").bufferedReader().use { it.readText() } }
     dev.medra.app.data.Stylesheet.install(stylesheet)
-    // Whenever the server can be reached, the update check runs if it is due, and widgets that went stale read again.
-    scope.launch { connection.state.filter { it == Reach.Reachable }.collect { updater.checkIfDue(); stylesheet.refresh(connection); dev.medra.app.features.Features.refresh(this@MedraApplication) } }
+    // Whenever the server can be reached, the update check runs if it is due, and widgets that went stale read again. What
+    // the phone keeps of a server that forgot everything goes (ServerEpoch), and the features and the signals' switches are
+    // read again, so a collector switched on or off elsewhere follows at once.
+    scope.launch { connection.state.filter { it == Reach.Reachable }.collect { updater.checkIfDue(); stylesheet.refresh(connection); dev.medra.app.data.ServerEpoch.check(this@MedraApplication, connection); dev.medra.app.learning.Collectors.refresh(this@MedraApplication) } }
     scope.launch { connection.recovered.collect { WidgetRefresh.once(this@MedraApplication); updater.checkIfDue() } }
   }
 }

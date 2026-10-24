@@ -77,11 +77,16 @@ class LearningViewModel(
   private val features: suspend () -> Unit = {},
   /** What Android grants now. */
   private val granted: () -> Set<PhonePermission> = { emptySet() },
+  /** Fires when the server can be reached again: everything is read again then, with no tap. */
+  recovered: kotlinx.coroutines.flow.Flow<Unit> = kotlinx.coroutines.flow.emptyFlow(),
 ) : ViewModel() {
   private val _state = MutableStateFlow(LearningState())
   val state: StateFlow<LearningState> = _state
 
-  init { load() }
+  init {
+    load()
+    viewModelScope.launch { recovered.collect { reload() } }
+  }
 
   fun load() {
     viewModelScope.launch { reload() }

@@ -3786,5 +3786,9 @@
  "forget.restart": {
   "title": "Reiniciar después",
   "description": "Si el servidor arranca de nuevo tras borrarlo todo, para que no vuelva a escribir nada de lo que tenía en memoria. En Docker vuelve solo."
+ },
+ "forget.epoch_file": {
+  "title": "Marca de los datos",
+  "description": "Un identificador que cambia al borrarlo todo. El móvil lo lee para saber que debe olvidar lo que guardaba del servidor."
  }
 }

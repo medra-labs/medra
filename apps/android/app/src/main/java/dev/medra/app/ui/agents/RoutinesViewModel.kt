@@ -89,13 +89,19 @@ data class RoutinesState(
 )
 
 /** One agent's routines: listed, made, changed, paused, woken by hand and deleted, each change read back from the server. */
-class RoutinesViewModel(private val agentId: String, private val api: RoutinesApi = RoutinesApi.of()) : ViewModel() {
+class RoutinesViewModel(
+  private val agentId: String,
+  private val api: RoutinesApi = RoutinesApi.of(),
+  /** Fires when the server can be reached again: the routines are read again then, with no tap. */
+  recovered: kotlinx.coroutines.flow.Flow<Unit> = kotlinx.coroutines.flow.emptyFlow(),
+) : ViewModel() {
   private val _state = MutableStateFlow(RoutinesState())
   val state: StateFlow<RoutinesState> = _state
 
   init {
     viewModelScope.launch { api.agent(agentId)?.let { a -> _state.update { it.copy(agent = a) } } }
     load()
+    viewModelScope.launch { recovered.collect { load() } }
   }
 
   fun load() {

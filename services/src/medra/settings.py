@@ -2533,6 +2533,7 @@ class Forget(Strict):
     confirm_seconds: int = Field(default=300, ge=10, description="How long the confirmation that a deletion asks for stays valid, in seconds.")
     backups: bool = Field(default=True, description="Whether deleting everything also deletes the copies of the data folder, which hold the same.")
     restart: bool = Field(default=True, description="Whether the server starts again after deleting everything, so nothing it held in memory is written back. In Docker it comes back by itself.")
+    epoch_file: Path = Field(default=ROOT / "data" / "epoch.json", description="The data epoch: an id the deletion changes, which `GET /devices/me` gives as `data_epoch` so a phone knows to forget what it kept of the server.")
 
 
 class FormBand(Strict):

@@ -22,4 +22,9 @@ object LiveCache {
   fun forget(context: Context, id: String) {
     prefs(context).edit().remove(id).apply()
   }
+
+  /** Drops every kept screen (the server forgot everything, ServerEpoch). */
+  fun forgetAll(context: Context) {
+    prefs(context).edit().clear().apply()
+  }
 }

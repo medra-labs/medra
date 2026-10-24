@@ -44,4 +44,8 @@
     <string name="pair_link">Your Medra</string>
     <string name="whats_new_none">No notes for this version</string>
     <string name="whats_new_none_hint">Version %1$s came without a list of what is new.</string>
+
+    <!-- Something the person asked for, not done because the server could not be reached (batch V4). -->
+    <string name="offline_not_done">Not done: no connection to your Medra</string>
+    <string name="offline_not_done_hint">Try again once the line at the top is gone.</string>
 </resources>

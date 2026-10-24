@@ -45,7 +45,9 @@ class PhoneNetwork(context: Context) {
     /** Makes the app's one connection: the paired server from the encrypted store, this phone's network, and its callback. */
     fun connect(context: Context, scope: CoroutineScope, settings: ConnectionSettings = ConnectionSettings()): Connection {
       val network = PhoneNetwork(context)
-      val connection = Connection(settings, ServerStore(context), network::view, scope)
+      // The reads the screens show are kept on the phone, so they still show while the server cannot be reached (batch V4).
+      val kept = FileKeptReads(java.io.File(context.applicationContext.noBackupFilesDir, "kept"))
+      val connection = Connection(settings, ServerStore(context), network::view, scope, kept = kept)
       Connection.install(connection)
       network.listen { connection.networkChanged() }
       connection.start()

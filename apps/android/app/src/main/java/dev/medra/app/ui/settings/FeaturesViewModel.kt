@@ -88,12 +88,15 @@ class FeaturesViewModel(
    * because `learning.enabled` and each kind's setting change what the server collects, and the collectors gate on both.
    */
   private val afterChange: suspend () -> Unit = {},
+  /** Fires when the server can be reached again: the features are read again then, with no tap. */
+  recovered: kotlinx.coroutines.flow.Flow<Unit> = kotlinx.coroutines.flow.emptyFlow(),
 ) : ViewModel() {
   private val _state = MutableStateFlow(FeaturesState())
   val state: StateFlow<FeaturesState> = _state
 
   init {
     load()
+    viewModelScope.launch { recovered.collect { load() } }
   }
 
   fun load() {
