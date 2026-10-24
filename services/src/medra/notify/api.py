@@ -15,6 +15,10 @@ from medra.wake.routines import RoutineBook
 from medra.wake.waker import Waker
 
 
+# What the phone may say the person did with a notification it showed.
+NOTICE_OUTCOMES = ("opened", "dismissed", "muted")
+
+
 def device_of(request: Request) -> tuple[str, float | None]:
     """The phone that asks, as a key, and when it was paired. The admin token and an open server share one key."""
     device = getattr(request.state, "device", None)
@@ -82,6 +86,27 @@ def add_notify_routes(app: FastAPI, notices: NoticeBook, book: AgentBook, routin
             raise HTTPException(400, "ids is a list of notification ids")
         device, _ = device_of(request)
         return {"delivered": notices.delivered(device, ids)}
+
+    @app.post("/notifications/outcome", dependencies=[Depends(authorize)])
+    async def outcome(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, list[str]]:
+        """What the person did with notifications this phone showed: `{"outcomes": [{"id": notice id, "what": "opened" |
+        "dismissed" | "muted", "at": when, with its offset}]}`. Each becomes part of its decision's outcome in the gate's log
+        (wake/gate.py). Sending one again changes nothing. Answers with the ids that were recorded."""
+        items = body.get("outcomes")
+        if not isinstance(items, list) or len(items) > 200 or not all(isinstance(i, dict) for i in items):
+            raise HTTPException(400, "outcomes is a list of {id, what, at}")
+        device, _ = device_of(request)
+        recorded = []
+        for item in items:
+            notice_id, what, at = item.get("id"), item.get("what"), item.get("at")
+            if not isinstance(notice_id, str) or what not in NOTICE_OUTCOMES or (at is not None and not isinstance(at, str)):
+                raise HTTPException(400, f"each outcome is an id, what ({', '.join(NOTICE_OUTCOMES)}) and an optional at")
+            row = notices.get(notice_id)
+            if row is None or not row.get("decision"):
+                continue
+            if notices.gate.person(str(row["decision"]), what, at, via=device):
+                recorded.append(notice_id)
+        return {"recorded": recorded}
 
     @app.get("/notifications/push", dependencies=[Depends(authorize)])
     async def push_state(request: Request) -> dict[str, Any]:

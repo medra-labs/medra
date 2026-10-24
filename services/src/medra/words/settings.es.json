@@ -475,6 +475,42 @@
   "title": "Palabras de las ofertas",
   "description": "Cómo se llama cada oferta, qué hace y qué necesita, por código de idioma; el inglés es la reserva."
  },
+ "gate": {
+  "title": "Decidir cuándo despertar",
+  "description": ""
+ },
+ "gate.log": {
+  "title": "Registro de decisiones",
+  "description": "Si cada decisión sobre despertar a un agente o enviar un aviso se apunta en el registro de decisiones, con lo que se sabía entonces y lo que salió de ella."
+ },
+ "gate.dir": {
+  "title": "Carpeta de decisiones",
+  "description": "Dónde se guarda el registro de decisiones, un archivo por día."
+ },
+ "gate.keep_days": {
+  "title": "Días de decisiones",
+  "description": "Cuántos días del registro de decisiones se guardan. Los más antiguos se borran."
+ },
+ "gate.outcome_hours": {
+  "title": "Horas para el resultado",
+  "description": "Durante cuánto tiempo después de una decisión lo que haga la persona cuenta como su resultado. Pasado ese tiempo el resultado queda fijado, como nada si no salió nada."
+ },
+ "gate.settle_every_minutes": {
+  "title": "Fijar resultados cada",
+  "description": "Cada cuánto se fijan en el registro los resultados que ya pasaron su tiempo."
+ },
+ "gate.stats_days": {
+  "title": "Días de los recuentos",
+  "description": "Cuántos días miran hacia atrás los recuentos de decisiones cuando no se pide otro número."
+ },
+ "gate.stats_hour_bucket": {
+  "title": "Horas por tramo",
+  "description": "Cuántas horas tiene cada tramo de los recuentos de decisiones por hora, cuando no se pide otro número."
+ },
+ "gate.words": {
+  "title": "Palabras del porqué",
+  "description": "Cómo se le dice a la persona por qué se despertó un agente, qué regla decidió y lo que se sabía entonces, por código de idioma; el inglés es la reserva."
+ },
  "steering": {
   "title": "Guiado",
   "description": ""

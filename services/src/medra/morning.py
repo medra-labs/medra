@@ -27,6 +27,7 @@ from typing import Any
 from medra.notify.book import clip
 from medra.settings import Settings
 from medra.tools.registry import in_language, language_code
+from medra.wake.gate import Because, Facts, Gate, Kind, Verdict, rules
 from medra.wake.waker import quiet
 
 log = logging.getLogger("medra")
@@ -59,15 +60,27 @@ def slot_of(day: date, at: str, quiet_hours: str | None, zone: Any) -> datetime:
     return slot
 
 
-def due(now: datetime, choice: dict[str, Any], made: str | None, settings: Settings) -> datetime | None:
-    """The slot to make today's summary for, when it is due now: it is on, its time has come, today's is not made yet, and
-    its time is not older than `catch_up_hours` (a server that was down all morning does not send it at night)."""
+def candidate(now: datetime, choice: dict[str, Any], made: str | None, settings: Settings) -> datetime | None:
+    """Today's slot, when the summary is something to decide on now: the person has it on, its time has come and today's is
+    not made yet. Whether it is made then is the gate's (wake/gate.py)."""
     if not settings.morning.enabled or not choice.get("on"):
         return None
     slot = slot_of(now.date(), choice["at"], settings.wake_quiet_hours, now.tzinfo)
     if slot > now or made == now.date().isoformat():
         return None
-    if now - slot > timedelta(hours=settings.morning.catch_up_hours):
+    return slot
+
+
+def morning_facts(now: datetime, slot: datetime, settings: Settings) -> Facts:
+    """What the gate's rules for the summary look at: whether its time is older than `catch_up_hours` (a server that was down
+    all morning does not send it at night)."""
+    return Facts(missed=now - slot > timedelta(hours=settings.morning.catch_up_hours))
+
+
+def due(now: datetime, choice: dict[str, Any], made: str | None, settings: Settings) -> datetime | None:
+    """The slot to make today's summary for, when it is due now: a candidate the gate's rules let through."""
+    slot = candidate(now, choice, made, settings)
+    if slot is None or not rules(Kind.MORNING, morning_facts(now, slot, settings)).go:
         return None
     return slot
 
@@ -222,6 +235,7 @@ class MorningSummary:
         read: Callable[[date], dict[str, Any] | None],
         notify: Callable[[str, str], dict[str, Any] | None],
         log_wake: Callable[[dict[str, Any]], None],
+        gate: Gate | None = None,
     ):
         """[facts] gives the lines it knows and the connected services; [turn] runs the agent's quiet turn and gives its text
         and the tools it used; [keep] stores the card as the day's; [notify] sends its notification under every rule (None
@@ -235,6 +249,7 @@ class MorningSummary:
         self.read = read
         self.notify = notify
         self.log_wake = log_wake
+        self.gate = gate or Gate(settings, now)
         self.lock = asyncio.Lock()
 
     def name(self, language: str | None) -> str:
@@ -272,17 +287,36 @@ class MorningSummary:
     async def tick(self) -> dict[str, Any] | None:
         """One look at the clock: makes today's summary when it is due."""
         now = self.now()
-        slot = due(now, self.book.choice(), self.book.made(), self.settings)
+        slot = candidate(now, self.book.choice(), self.book.made(), self.settings)
         if slot is None:
             return None
-        return await self.make({"kind": "time", "slot": slot.isoformat(timespec="minutes")})
+        trigger = {"kind": "time", "slot": slot.isoformat(timespec="minutes")}
+        verdict = self.decide(trigger, morning_facts(now, slot, self.settings))
+        if not verdict.go:
+            return None
+        return await self.make(trigger, verdict=verdict)
+
+    def decide(self, trigger: dict[str, Any], facts: Facts) -> Verdict:
+        """The gate's decision on making the summary: by its rules on schedule, let through when the person or the home
+        asked."""
+        by_hand = trigger.get("kind") != "time"
+        return self.gate.decide(
+            Kind.MORNING,
+            facts,
+            agent=self.settings.morning.agent,
+            subject="morning",
+            because=Because.HAND if trigger.get("kind") == "manual" else Because.SCHEDULE,
+            by_hand=by_hand,
+            occasion=self.now().date().isoformat(),
+            context={"routine": "morning", "slot": trigger.get("slot"), "asked": trigger.get("kind") if by_hand else None},
+        )
 
     def today(self) -> dict[str, Any] | None:
         """Today's summary, when it was made."""
         found = self.read(self.now().date())
         return found if found and found.get("kind") == "morning" else None
 
-    async def make(self, trigger: dict[str, Any], again: bool = False) -> dict[str, Any]:
+    async def make(self, trigger: dict[str, Any], again: bool = False, verdict: Verdict | None = None) -> dict[str, Any]:
         """Makes today's summary, keeps it as today's card and sends its notification; one already made today is given back
         unless [again]. Today is marked made before the run starts, so a restart in the middle does not make it twice, and
         two requests at once make it once. Returns the card; raises MorningError when it failed."""
@@ -292,10 +326,13 @@ class MorningSummary:
             if not again and (found := self.today()) is not None:
                 return found
             self.book.mark_made(today)
+            # Made by the scheduler, the gate decided already; asked by the person or the home, it is decided here.
+            verdict = verdict or self.decide(trigger, Facts())
             choice = self.book.choice()
             language = choice.get("language") or self.settings.language or "en"
             row = {"id": f"m{today.strftime('%Y%m%d')}{now.strftime('%H%M%S')}", "agent": self.settings.morning.agent, "routine": "morning", "name": self.name(language),
-                   "trigger": trigger, "at": now.isoformat(timespec="seconds"), "conversation": "", "opens": "home", "outcome": "running"}
+                   "trigger": trigger, "at": now.isoformat(timespec="seconds"), "conversation": "", "opens": "home", "outcome": "running",
+                   **({"decision": verdict.id} if verdict.id else {})}
             self.log_wake(row)
             try:
                 lines, services = await self.facts()

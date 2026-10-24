@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 
 from medra.harness.manifest import Permission
 from medra.settings import Settings
+from medra.wake.gate import Because, Facts, Gate, Kind, rules
 from medra.wake.waker import quiet
 
 # A device that is not a paired phone (the admin token, an open development server) fetches under this key.
@@ -44,6 +45,7 @@ SENT = "sent"
 class Verdict:
     send: bool
     reason: str  # SENT, or one of Held
+    decision: str | None = None  # the gate's decision in its log
 
 
 def decide_notice(
@@ -58,22 +60,25 @@ def decide_notice(
     sent_today: int,
     cap: int,
 ) -> Verdict:
-    """Whether one notification goes out, and why not when it does not. Every notification goes through here, in this order:
-    the server's switch, an agent behind the call, the agent's grant (a call that asked goes out only if the person said
-    yes), the person's mute, the quiet hours, then the agent's cap for the day (0 is no cap)."""
-    if not enabled:
-        return Verdict(False, Held.OFF)
-    if not has_agent:
-        return Verdict(False, Held.NO_AGENT)
-    if permission is Permission.DENY or (permission is Permission.ASK and not approved):
-        return Verdict(False, Held.NOT_GRANTED)
-    if muted:
-        return Verdict(False, Held.MUTED)
-    if quiet(now, quiet_hours):
-        return Verdict(False, Held.QUIET)
-    if cap and sent_today >= cap:
-        return Verdict(False, Held.CAP)
-    return Verdict(True, SENT)
+    """Whether one notification goes out, and why not when it does not, by the gate's rules for notices (wake/gate.py,
+    `RULES[Kind.NOTICE]`), in this order: the server's switch, an agent behind the call, the agent's grant (a call that
+    asked goes out only if the person said yes), the person's mute, the quiet hours, then the agent's cap for the day (0 is
+    no cap). `NoticeBook.decide` is the same and also logs the decision."""
+    verdict = rules(Kind.NOTICE, notice_facts(enabled, has_agent, permission, approved, muted, now, quiet_hours, sent_today, cap))
+    return Verdict(verdict.go, SENT if verdict.go else Held(str(verdict.rule)))
+
+
+def notice_facts(enabled: bool, has_agent: bool, permission: Permission, approved: bool, muted: bool, now: datetime, quiet_hours: str | None, sent_today: int, cap: int) -> Facts:
+    return Facts(
+        enabled=enabled,
+        has_agent=has_agent,
+        granted=not (permission is Permission.DENY or (permission is Permission.ASK and not approved)),
+        muted=muted,
+        quiet=quiet(now, quiet_hours),
+        quiet_hours=quiet_hours,
+        count_today=sent_today,
+        cap=cap,
+    )
 
 
 def clip(text: str, limit: int) -> str:
@@ -95,6 +100,28 @@ class NoticeBook:
         self.folder = settings.notify_dir
         self.file = self.folder / "log.jsonl"
         self._written = 0
+        # Every notice is decided by the gate, which logs it; the server gives the waker's gate here.
+        self.gate = Gate(settings, self.now, notices=self.rows)
+
+    def decide(
+        self,
+        *,
+        agent: str | None,
+        because: Because,
+        enabled: bool,
+        has_agent: bool,
+        permission: Permission,
+        approved: bool,
+        muted: bool,
+        sent_today: int,
+        cap: int,
+        context: dict[str, Any] | None = None,
+    ) -> Verdict:
+        """Whether one notification goes out, through the gate (logged with what was known then)."""
+        now = self.now()
+        facts = notice_facts(enabled, has_agent, permission, approved, muted, now, self.settings.wake_quiet_hours, sent_today, cap)
+        verdict = self.gate.decide(Kind.NOTICE, facts, agent=agent, subject="notice", because=because, context=context)
+        return Verdict(verdict.go, SENT if verdict.go else Held(str(verdict.rule)), verdict.id)
 
     # --- the log -----------------------------------------------------------------------------------------------------
 

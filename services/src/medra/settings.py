@@ -1415,6 +1415,121 @@ class Offers(Strict):
     words: dict[str, dict[str, str]] = Field(default_factory=_offer_words, description="What each offer is called, what it does and what it needs, by language code; English is the fallback.")
 
 
+def _gate_words() -> dict[str, dict[str, str]]:
+    return {
+        "en": {
+            "because.schedule": "It was due at {slot}",
+            "because.event": "Because {event}",
+            "because.hand": "You woke it",
+            "because.agent": "The agent wanted to tell you something",
+            "because.question": "A question was waiting for you",
+            "because.signal": "Something your phone told Medra",
+            "event.note_written": "a note was written",
+            "event.app_entry": "an app got an entry",
+            "event.conversation_ended": "a conversation ended",
+            "event.live_app_refreshed": "a live app was refreshed",
+            "rule.allowed": "Your rules let it through",
+            "rule.by_hand": "You asked, so no rule holds it back",
+            "rule.off": "It is turned off on the server",
+            "rule.no_agent": "No agent was behind it",
+            "rule.not_granted": "The agent may not send you notifications",
+            "rule.muted": "You muted it",
+            "rule.quiet": "Quiet hours ({quiet_hours})",
+            "rule.cooldown": "It had just woken for the same thing",
+            "rule.missed": "Its time had passed too long ago",
+            "rule.agent_paused": "The agent is paused",
+            "rule.cap": "It reached today's limit of {cap}",
+            "rule.still_running": "It was still busy with the time before",
+            "decision.go": "It went ahead",
+            "decision.skip": "It did not go ahead",
+            "decision.hold": "It waited for the quiet hours to end",
+            "decision.drop": "It did not go ahead",
+            "feature.when": "{weekday} at {time}",
+            "feature.since_minutes": "{minutes} min after the last time it woke",
+            "feature.since_hours": "{hours} h after the last time it woke",
+            "feature.first": "The first time it woke",
+            "feature.today": "{count} times today before this",
+            "feature.screen.on": "Your screen had been on for {minutes} min",
+            "feature.screen.off": "Your screen had been off for {minutes} min",
+            "feature.place": "You were last at {place}",
+            "feature.history": "The last times: {labels}",
+            "label.acted": "you answered",
+            "label.opened": "you opened it",
+            "label.seen": "you saw it",
+            "label.dismissed": "you dismissed it",
+            "label.muted": "you muted it",
+            "label.produced": "it did something you did not look at",
+            "label.nothing": "nothing came of it",
+            "label.pending": "too soon to tell",
+            "label.not_run": "it did not run",
+            "weekdays": "Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday",
+            "and": ", ",
+        },
+        "es": {
+            "because.schedule": "Le tocaba a las {slot}",
+            "because.event": "Porque {event}",
+            "because.hand": "Lo despertaste tú",
+            "because.agent": "El agente quería avisarte de algo",
+            "because.question": "Había una pregunta esperándote",
+            "because.signal": "Algo que tu móvil le contó a Medra",
+            "event.note_written": "se escribió una nota",
+            "event.app_entry": "hubo una entrada en una app",
+            "event.conversation_ended": "terminó una conversación",
+            "event.live_app_refreshed": "se actualizó una app en vivo",
+            "rule.allowed": "Tus reglas lo dejaron pasar",
+            "rule.by_hand": "Lo pediste tú, así que ninguna regla lo frena",
+            "rule.off": "Está apagado en el servidor",
+            "rule.no_agent": "No había ningún agente detrás",
+            "rule.not_granted": "El agente no tiene permiso para avisarte",
+            "rule.muted": "Lo silenciaste",
+            "rule.quiet": "Horas de silencio ({quiet_hours})",
+            "rule.cooldown": "Acababa de despertarse por lo mismo",
+            "rule.missed": "Su hora pasó hace demasiado",
+            "rule.agent_paused": "El agente está en pausa",
+            "rule.cap": "Llegó al límite de hoy, {cap}",
+            "rule.still_running": "Seguía ocupado con la vez anterior",
+            "decision.go": "Siguió adelante",
+            "decision.skip": "No siguió adelante",
+            "decision.hold": "Esperó a que acabaran las horas de silencio",
+            "decision.drop": "No siguió adelante",
+            "feature.when": "{weekday} a las {time}",
+            "feature.since_minutes": "{minutes} min después de la última vez",
+            "feature.since_hours": "{hours} h después de la última vez",
+            "feature.first": "La primera vez que se despertaba",
+            "feature.today": "{count} veces hoy antes de esta",
+            "feature.screen.on": "Tu pantalla llevaba {minutes} min encendida",
+            "feature.screen.off": "Tu pantalla llevaba {minutes} min apagada",
+            "feature.place": "Lo último fue en {place}",
+            "feature.history": "Las últimas veces: {labels}",
+            "label.acted": "respondiste",
+            "label.opened": "lo abriste",
+            "label.seen": "lo viste",
+            "label.dismissed": "lo descartaste",
+            "label.muted": "lo silenciaste",
+            "label.produced": "hizo algo que no miraste",
+            "label.nothing": "no salió nada",
+            "label.pending": "aún es pronto para saberlo",
+            "label.not_run": "no llegó a hacerse",
+            "weekdays": "lunes,martes,miércoles,jueves,viernes,sábado,domingo",
+            "and": ", ",
+        },
+    }
+
+
+class Gate(Strict):
+    """The one place that decides whether an agent wakes or a notice goes out (wake/gate.py), and the log of every decision
+    with what was known then and what came of it, for learning later when to wake. Today it decides by the rules only."""
+
+    log: bool = Field(default=True, description="Whether every decision on waking an agent or sending a notice is written to the decision log, with what was known then and what came of it.")
+    dir: Path = Field(default=ROOT / "data" / "gate", description="Where the decision log is kept, one file per day.")
+    keep_days: int = Field(default=400, ge=1, description="How many days of the decision log are kept. Older days are deleted.")
+    outcome_hours: float = Field(default=24.0, gt=0, description="How long after a decision what the person does still counts as its outcome. After it the outcome is settled, as nothing when nothing came of it.")
+    settle_every_minutes: float = Field(default=60.0, gt=0, description="How often the outcomes past their time are settled in the log.")
+    stats_days: int = Field(default=30, ge=1, description="How many days the decision counts look back over when no other number is asked for.")
+    stats_hour_bucket: int = Field(default=3, ge=1, le=24, description="How many hours each bucket of the decision counts by hour holds, when no other number is asked for.")
+    words: dict[str, dict[str, str]] = Field(default_factory=_gate_words, description="How a wake's reason, its rule and what was known then are said to the person, by language code; English is the fallback.")
+
+
 class Example(Strict):
     """One request an empty conversation offers to send: its words by language code, and its icon."""
 
@@ -1645,6 +1760,7 @@ class Settings(Strict):
     morning: Morning = Field(default_factory=Morning)
     learning: Learning = Field(default_factory=Learning)
     offers: Offers = Field(default_factory=Offers)
+    gate: Gate = Field(default_factory=Gate)
     steering: Steering = Field(default_factory=Steering)
     examples: Examples = Field(default_factory=Examples)
     incognito: Incognito = Field(default_factory=Incognito)

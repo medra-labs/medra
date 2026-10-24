@@ -24,6 +24,7 @@ from cronsim import CronSim
 from medra.harness.agents import first_line
 from medra.harness.runs import ENDS, RunError, Runs
 from medra.settings import Settings
+from medra.wake.gate import Because, Facts, Gate, Kind, Then, Verdict
 from medra.wake.routines import Event, EventKind, Routine, RoutineBook, cron_of, route
 
 log = logging.getLogger("medra")
@@ -113,6 +114,7 @@ class Waker:
         begin: Callable[[Routine, str, Callable[[], None]], Awaitable[str]],
         active: Callable[[str], bool],
         now: Callable[[], datetime] | None = None,
+        gate: Gate | None = None,
     ):
         """[begin] starts the routine's turn with a message and a callback for its end, and returns the run's id (it raises
         RunError when it cannot). [active] says whether an agent may work now (it is the person's and not paused)."""
@@ -127,6 +129,12 @@ class Waker:
         self.state_file = settings.wake_dir / "state.json"
         self._last_event: dict[str, datetime] = {}
         self._tasks: set[asyncio.Task] = set()
+        # Every decision on waking goes through the gate (wake/gate.py), which logs it with what was known then.
+        self.gate = gate or Gate(settings, self.now)
+        self.gate.wakes = self.gate.wakes or self.log.rows
+        self.gate.runs = self.gate.runs or runs
+        # The decision of each routine's run going on now, for what the run produces (Event.by).
+        self._deciding: dict[str, str] = {}
 
     # --- the scheduler -------------------------------------------------------------------------------------------
 
@@ -160,17 +168,18 @@ class Waker:
                 except ValueError:
                     pass
             slot, count = due_slot(cron_of(routine.schedule), after, now)
-            if slot is None or quiet(now, self.settings.wake_quiet_hours):
+            if slot is None:
+                continue
+            trigger = {"kind": "time", "slot": slot.isoformat(timespec="minutes"), "missed": count - 1}
+            row = self._row(routine, trigger)
+            verdict = self.consider(routine, trigger, row, missed=now - slot > timedelta(hours=self.settings.wake_catch_up_hours))
+            if verdict.then is Then.HOLD:
                 # In quiet hours the slot is left due: it runs once when they end.
                 continue
             # Written before the run starts, so a restart in the middle never runs this slot again.
             state[routine.id] = slot.isoformat()
             self._save_state(state)
-            trigger = {"kind": "time", "slot": slot.isoformat(timespec="minutes"), "missed": count - 1}
-            if now - slot > timedelta(hours=self.settings.wake_catch_up_hours):
-                woken.append(self._skip(routine, trigger, "missed"))
-                continue
-            woken.append(await self.wake(routine, trigger))
+            woken.append(await self._act(routine, trigger, row, verdict))
         known = {r.id for r in every}
         if any(k not in known for k in state):
             # A routine that was deleted leaves no slot behind.
@@ -184,6 +193,10 @@ class Waker:
                 await self.tick()
             except Exception:
                 log.exception("the routines scheduler failed")
+            try:
+                self.gate.settle()
+            except Exception:
+                log.exception("settling the outcomes of the decisions failed")
             await sleep(self.settings.wake_tick_seconds)
 
     # --- events ----------------------------------------------------------------------------------------------------
@@ -191,22 +204,37 @@ class Waker:
     def emit(self, kind: EventKind | str, **detail: Any) -> list[Routine]:
         """Something happened on the server. The routines that listen to it wake, each in a task of its own, and the ones
         woken are returned. An event caused by a routine's run wakes nobody (routines.listens)."""
-        if not self.settings.wake_enabled:
-            return []
         event = Event(kind=EventKind(kind), detail={k: str(v) for k, v in detail.items() if v is not None}, by=current_routine.get())
+        if event.by is not None:
+            # What a routine's run causes is what it produced (its decision's outcome), and wakes nobody.
+            produced = {EventKind.NOTE_WRITTEN: "note", EventKind.APP_ENTRY: "changed", EventKind.LIVE_APP_REFRESHED: "changed"}.get(event.kind)
+            if produced:
+                self.gate.produced(self._deciding.get(event.by), produced)
+            return []
         now = self.now()
         woken = []
         for routine in route(event, self.routines.every()):
             last = self._last_event.get(routine.id)
-            if last is not None and (now - last).total_seconds() < self.settings.wake_event_cooldown_seconds:
+            cooling = last is not None and (now - last).total_seconds() < self.settings.wake_event_cooldown_seconds
+            trigger = {"kind": "event", "event": event.kind.value, "detail": event.detail}
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:  # no loop: nothing can run now
+                loop = None
+            row = self._row(routine, trigger)
+            # Decided now, and its row written now, so a burst for two routines of one agent counts the first in the cap.
+            verdict = self.consider(routine, trigger, row, cooling=cooling, occasion=last.isoformat() if cooling and last else now.date().isoformat())
+            if verdict.then is Then.DROP:
                 continue
             self._last_event[routine.id] = now
             woken.append(routine)
-            trigger = {"kind": "event", "event": event.kind.value, "detail": event.detail}
-            try:
-                task = asyncio.get_running_loop().create_task(self.wake(routine, trigger), context=contextvars.Context())
-            except RuntimeError:  # no loop: nothing can run now
+            if loop is None:
                 continue
+            if verdict.then is not Then.GO:
+                self._skip_row(row, verdict)
+                continue
+            row = self._running(row, verdict)
+            task = loop.create_task(self._start(routine, row), context=contextvars.Context())
             self._tasks.add(task)
             task.add_done_callback(self._tasks.discard)
         return woken
@@ -223,11 +251,6 @@ class Waker:
             "at": self.now().isoformat(timespec="seconds"),
             "conversation": routine.conversation,
         }
-
-    def _skip(self, routine: Routine, trigger: dict[str, Any], why: str) -> dict[str, Any]:
-        row = {**self._row(routine, trigger), "outcome": SKIPPED, "reason": why}
-        self.log.write(row)
-        return row
 
     def woken_today(self, agent: str) -> int:
         """How many times [agent] was woken today by its schedule or events (by hand does not count)."""
@@ -251,25 +274,62 @@ class Waker:
 
     async def wake(self, routine: Routine, trigger: dict[str, Any]) -> dict[str, Any]:
         """Wakes [routine] for [trigger] unless something says not now, which is logged as the reason. By hand skips the
-        quiet hours and the daily cap: the person asked."""
-        by_hand = trigger["kind"] == "manual"
-        if not by_hand and not self.settings.wake_enabled:
-            return self._skip(routine, trigger, "off")
-        if not by_hand and quiet(self.now(), self.settings.wake_quiet_hours):
-            return self._skip(routine, trigger, "quiet")
-        if not self.active(routine.agent):
-            return self._skip(routine, trigger, "agent_paused")
-        limit = self.cap(routine.agent)
-        if not by_hand and limit and self.woken_today(routine.agent) >= limit:
-            return self._skip(routine, trigger, "cap")
-        if self.runs.running(routine.conversation):
-            return self._skip(routine, trigger, "still_running")
-        row = {**self._row(routine, trigger), "outcome": RUNNING}
-        self.log.write(row)
-        message = self.settings.prompts.wake.format(prompt=routine.prompt, name=routine.name, why=self.why(trigger), time=self.now().strftime("%H:%M"))
+        quiet hours and the daily cap: the person asked. The gate decides (wake/gate.py)."""
+        row = self._row(routine, trigger)
+        verdict = self.consider(routine, trigger, row)
+        return await self._act(routine, trigger, row, verdict)
+
+    def consider(self, routine: Routine, trigger: dict[str, Any], row: dict[str, Any], cooling: bool = False, missed: bool = False, occasion: str | None = None) -> Verdict:
+        """The gate's decision on waking [routine] for [trigger] now, with what the rules look at."""
+        kind = {"time": Kind.ROUTINE_TIME, "event": Kind.ROUTINE_EVENT}.get(trigger["kind"], Kind.ROUTINE_MANUAL)
+        because = {Kind.ROUTINE_TIME: Because.SCHEDULE, Kind.ROUTINE_EVENT: Because.EVENT}.get(kind, Because.HAND)
+        now = self.now()
+        facts = Facts(
+            enabled=self.settings.wake_enabled,
+            quiet=quiet(now, self.settings.wake_quiet_hours),
+            quiet_hours=self.settings.wake_quiet_hours,
+            cooling=cooling,
+            missed=missed,
+            active=self.active(routine.agent),
+            count_today=self.woken_today(routine.agent),
+            cap=self.cap(routine.agent),
+            running=bool(self.runs.running(routine.conversation)),
+        )
+        if kind is Kind.ROUTINE_TIME and occasion is None:
+            occasion = str(trigger.get("slot"))
+        context = {"routine": routine.id, "wake": row["id"], "conversation": routine.conversation, "slot": trigger.get("slot"), "event": trigger.get("event"), "detail": trigger.get("detail") or None}
+        return self.gate.decide(kind, facts, agent=routine.agent, subject=routine.id, because=because, occasion=occasion, context=context)
+
+    async def _act(self, routine: Routine, trigger: dict[str, Any], row: dict[str, Any], verdict: Verdict) -> dict[str, Any]:
+        """Does what the gate decided: starts the run, or logs why not."""
+        if not verdict.go:
+            return self._skip_row(row, verdict)
+        return await self._start(routine, self._running(row, verdict))
+
+    def _skip_row(self, row: dict[str, Any], verdict: Verdict) -> dict[str, Any]:
+        out = {**row, "outcome": SKIPPED, "reason": str(verdict.rule), **({"decision": verdict.id} if verdict.id else {})}
+        self.log.write(out)
+        return out
+
+    def _running(self, row: dict[str, Any], verdict: Verdict) -> dict[str, Any]:
+        out = {**row, "outcome": RUNNING, **({"decision": verdict.id} if verdict.id else {})}
+        self.log.write(out)
+        return out
+
+    async def _start(self, routine: Routine, row: dict[str, Any]) -> dict[str, Any]:
+        """Starts the routine's run for its [row], already written as running."""
+        message = self.settings.prompts.wake.format(prompt=routine.prompt, name=routine.name, why=self.why(row["trigger"]), time=self.now().strftime("%H:%M"))
         token = current_routine.set(routine.id)
+        if row.get("decision"):
+            self._deciding[routine.id] = row["decision"]
+
+        def ended() -> None:
+            if self._deciding.get(routine.id) == row.get("decision"):
+                self._deciding.pop(routine.id, None)
+            self._ended(row["id"], routine.conversation)
+
         try:
-            run = await self.begin(routine, message, lambda: self._ended(row["id"], routine.conversation))
+            run = await self.begin(routine, message, ended)
         except RunError as error:
             self.log.write({"id": row["id"], "outcome": SKIPPED, "reason": "busy" if error.status == 429 else "still_running"})
             return {**row, "outcome": SKIPPED}

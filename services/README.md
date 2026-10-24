@@ -270,7 +270,7 @@ a `schedule`, `events` or both. The code is in `src/medra/wake`.
   at, conversation, run, outcome, reason, summary, did}`. `trigger` is `{"kind": "time", "slot", "missed"}`,
   `{"kind": "event", "event", "detail"}` or `{"kind": "manual"}`. `outcome` is `running`, `waiting` (with `question`),
   `done`, `error`, `stopped`, `interrupted` (the server stopped mid-run) or `skipped` with a `reason`: `quiet`, `cap`,
-  `agent_paused`, `still_running`, `busy`, `missed` or `off`.
+  `agent_paused`, `still_running`, `busy`, `missed` or `off`. `decision` is the gate's decision behind it ("The gate").
 
 | Endpoint | What it does |
 | --- | --- |
@@ -279,10 +279,86 @@ a `schedule`, `events` or both. The code is in `src/medra/wake`.
 | `POST /agents/{id}/routines/{rid}` | Changes the fields given; `{"paused": true}` pauses it. A new schedule counts from now. |
 | `DELETE /agents/{id}/routines/{rid}` | Deletes it. Its conversation and its log lines stay. Letting an agent go deletes its routines. |
 | `POST /agents/{id}/routines/{rid}/wake` | Wakes it now, by hand, past quiet hours and the cap. |
-| `GET /wakes?agent=&routine=&ran=&hours=&limit=` | The log, newest first. `ran=true` leaves out the skipped ones. |
+| `GET /wakes?agent=&routine=&ran=&hours=&limit=&lang=` | The log, newest first. `ran=true` leaves out the skipped ones. Each row has `why` in `lang` ("The gate"). |
 | `GET /wakes/away` | The runs of the last `wake_away_hours` (at most `wake_away_max`), with the agent's name and icon. Kept for older phones; the home reads `GET /away`. |
 
 The day card stays a mechanism of its own (see docs/DECISIONS.md for why); the morning summary, below, makes it on a schedule.
+
+## The gate
+
+Every decision on whether an agent wakes, or a notice goes out, is made in one place: `Gate.decide` in
+`src/medra/wake/gate.py` (docs/DECISIONS.md, "The gate"). Each decision is written to a log with what was known at that
+moment, and what came of it is added later, so a model can learn from it. This step only logs: the gate has one layer,
+the rules that were already there, and decides exactly what was decided before.
+
+- **Kinds.** `routine_time` (a routine's slot), `routine_event` (an event on the server reached a routine that listens),
+  `routine_manual` (woken by hand), `morning` (the morning summary), `learning` (the nightly consolidation) and `notice`
+  (any notification: the `notify` tool, the morning summary's, and the one for a phone action that waits). `RULES` has
+  each kind's rules in their old order, each with what happens when it holds: `go`, `skip` (the wake or notice log says
+  why), `hold` (a slot in quiet hours stays due) or `drop` (only the decision log says it: an event inside its cooldown or
+  while waking is off, a morning slot too old). `test_gate.py` checks every kind against a copy of the code from before
+  the gate, over every combination of the facts the rules read.
+- **Not decided.** Something nobody turned on is not a candidate and is not logged: a routine with no slot due, the morning
+  summary while it is off or before its time, learning while no learner runs.
+- **The log.** `gate.dir/decisions-<day>.jsonl` (`data/gate`), append-only, one file per day, kept `gate.keep_days` (400).
+  `gate.log` off stops writing it and changes nothing else. A slot held by quiet hours, or a burst of events in a
+  cooldown, is one line, not one per look. Each row:
+
+  ```json
+  {"id": "g20261023-1a2b3c4d5e", "v": 1, "at": "2026-10-23T08:00:20+02:00", "kind": "routine_time",
+   "agent": "general", "subject": "<routine id | morning | learning | notice>",
+   "because": "schedule | event | signal | hand | agent | question", "layer": "rules",
+   "rule": "allowed | by_hand | off | no_agent | not_granted | muted | quiet | cooldown | missed | agent_paused | cap | still_running",
+   "decision": "go | skip | hold | drop",
+   "facts": {"quiet_hours": "23:00-07:00", "cap": 12, "count_today": 3},
+   "context": {"routine": "...", "wake": "k...", "conversation": "...", "slot": "...", "event": "app_entry", "detail": {}, "run": "...", "importance": "normal", "from": "notify"},
+   "features": {...}}
+  ```
+
+  The wake log's row (`decision`) and the notice log's row (`decision`) point to it. `signal` is in the schema for wakes
+  from the phone's signals, which do not exist yet.
+- **Features, version 1.** A fixed schema, not a setting; a change to it is a new `v`. Missing is `null`.
+
+  | Feature | What it is |
+  | --- | --- |
+  | `hour`, `weekday` | Local hour (0-23) and weekday (0 is Monday) of the decision. |
+  | `minutes_since_wake` | Minutes since this agent's last wake that ran (any trigger). |
+  | `wakes_today` | This agent's wakes today by schedule or event, the count its cap uses. |
+  | `minutes_since_notice`, `notices_today` | The same for its notices sent. |
+  | `screen`, `screen_minutes` | The phone's last screen state (`on`/`off`) and minutes since then. Only while the `screen` signal is on. |
+  | `place`, `place_minutes` | The last visit's name (or cluster id) and minutes since it ended. Only while `location` is on. |
+  | `history` | The labels of this agent's last 5 decisions that went, newest first; `pending` while not settled. |
+
+- **Outcomes.** Filled in from what the server sees, as lines with the decision's id in its day's file:
+  `produced` (what the run did: `changed` for a write tool or an app made or changed, `note` for a note its run wrote,
+  `proposal` for a question or offer it put to the person, `notice` for a notification sent, `card` for the morning
+  summary) and `person` (what the person did: `accepted` or `dismissed` a question in that run, `replied` in its
+  conversation, `opened` the conversation or the notice, `seen` it in "Mientras no estabas", `dismissed` or `muted` the
+  notice, `shown` when a phone showed the notice). After `gate.outcome_hours` (24) an `outcome` line settles it with one
+  `label`: `acted`, `opened`, `seen`, `dismissed`, `muted`, `produced` (it did something nobody looked at), `nothing`, or
+  `not_run` (it did not go, or its run never started). Before that the label is `pending`, or what the person already did.
+  The scheduler settles every `gate.settle_every_minutes` (60).
+- **Why it woke.** `GET /wakes?lang=es` gives each wake a `why`: `{decision, kind, because, layer, rule, went, features,
+  outcome, says}`, where `says` has `because`, `rule`, `decision`, `known` (one line per feature worth saying) and
+  `outcome` in the person's words (`gate.words`). A wake from before the gate has `why: null`.
+
+What the phone sends about a notification it showed (the server cannot see it):
+
+```http
+POST /notifications/outcome
+{"outcomes": [{"id": "n1a2b3c4d5e6", "what": "opened", "at": "2026-10-23T08:01:12+02:00"}]}
+```
+
+`what` is `opened` (the person tapped it), `dismissed` (swiped it away, from the notification's delete intent) or `muted`
+(they tapped "Silenciar esto" on it); `at` is optional, with its offset. At most 200 at a time; an unknown id is left out
+of the answer, `{"recorded": [ids]}`, and sending one again changes nothing. A phone keeps what it could not send and
+sends it with its next fetch.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /decisions?days=&agent=&kind=&limit=` | The decisions of the last `days` (1), newest first, with features and their outcome so far. Read only. |
+| `GET /decisions/stats?days=&bucket=` | Counts over `days` (`gate.stats_days`, 30): `total`, `by_agent`, `by_kind`, `by_hour` in buckets of `bucket` hours (`gate.stats_hour_bucket`, 3), each `{considered, went, rules, outcomes}`. Outcomes are settled labels; the rest count as `pending`. |
+| `POST /notifications/outcome` | What the person did with notifications the phone showed. |
 
 ## While you were away
 
@@ -491,7 +567,8 @@ notifications"). The code is in `src/medra/notify` and `src/medra/tools/notify.p
   conversation on the server opens the home. Its effect is `write`, so it follows the agent's grant and autonomy like any
   tool; the shipped agents are granted it (`allow`). A routine's run has it when its agent has it. Titles and lines are
   cut at a word to `notify_title_max_chars` and `notify_line_max_chars`.
-- **Whether it goes out.** One function, `decide_notice` in `notify/book.py`, in this order: `notify_enabled`, an agent
+- **Whether it goes out.** The gate decides (`NoticeBook.decide`, "The gate"), by the same rules as `decide_notice` in
+  `notify/book.py`, in this order: `notify_enabled`, an agent
   behind the call, the agent's grant (a call that asked goes out only after a yes), the person's mute for the agent, the
   waking quiet hours (`wake_quiet_hours`, in `wake_timezone`) and `notify_max_per_day` per agent
   (`notify_max_per_day_by_agent` for one agent). A held one is not sent later; the model is told why
@@ -524,6 +601,7 @@ notifications"). The code is in `src/medra/notify` and `src/medra/tools/notify.p
 | `GET /notifications?agent=&limit=` | The log, newest first, with the agent's name and icon, the routine's name and what woke it (`trigger`). |
 | `GET /notifications/pending` | What this phone has not shown yet, oldest first. |
 | `POST /notifications/delivered` | `{"ids": [...]}`: this phone showed them. |
+| `POST /notifications/outcome` | `{"outcomes": [{id, what, at}]}`: what the person did with them ("The gate"). |
 | `GET /agents/{id}/notifications` | Whether the agent is muted, and how many it sent today of its cap. |
 | `POST /agents/{id}/notifications` | `{"muted": true}` mutes the agent, `false` lets its notifications out again. `GET /agents` says `muted` too. |
 | `GET /notifications/push` | Whether a push server is set up and this phone gave it an address. |
