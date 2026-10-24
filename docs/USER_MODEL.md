@@ -154,6 +154,16 @@ behaviour, in readable dimensions inside the person's limits, is not something w
 job here: when it sees a pattern that no dimension covers ("seems to prefer examples with code"), it proposes a new
 dimension.
 
+**Dimensions and notes.** Not everything about a person is a number that moves with clicks. Some things are
+qualitative or tied to a topic: they understand better with boxing analogies, they want ML explained from scratch but
+Android said straight, it is exam season, they said once that they don't want to be asked about setup. Those are
+notes. The LLM writes them, as proposals the person sees, accepts or deletes, each saying where it came from. The rule
+of thumb: what repeats and can be measured from signals is a dimension and belongs to statistics; a nuance, something
+tied to a topic or something the person said in words is a note. Both reach the LLM: dimensions as the fixed block made
+by code, notes as context. The LLM may also annotate signals that are ambiguous ("cut short: probably too long, 0.6")
+into a dimension, but it never writes the profile directly. This part is still an exploration, like the rest of how
+Medra explores interacting with technology.
+
 ## Readable and editable
 
 - The person reads and changes every preference on the phone (Personalización, in Ajustes). A profile kept before the
