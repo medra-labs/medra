@@ -1,7 +1,8 @@
 """Routines: what wakes an agent with nobody talking to it (docs/DECISIONS.md, "An agent can be woken in several ways").
 
-A routine belongs to one agent and has its own prompt, since it runs without a conversation's context. It wakes on a
-schedule, on events on the server, or both. A schedule is a cron expression or one of three simple forms (every day at a
+A routine belongs to one agent and has its own prompt, since it runs without a conversation's context, fixed steps the
+server runs with no model (medra/steps.py), or both: a wake is a wake. It wakes on a schedule, on events on the server,
+or both. A schedule is a cron expression or one of three simple forms (every day at a
 time, weekdays at a time, every few hours between two times); every form becomes a cron expression in `cron_of`, so one
 scheduler reads them all. Routines are kept with the agents, one JSON file per agent in `routines/` of the agents' folder.
 """
@@ -12,12 +13,14 @@ import secrets
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
+from collections.abc import Callable
 from typing import Any, Literal
 
 from cronsim import CronSim, CronSimError
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from medra.settings import Settings
+from medra.steps import Prepare, Step, refusal, validate
 
 CLOCK = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 ROUTINE_ID = re.compile(r"^[a-z0-9]{1,24}$")
@@ -135,10 +138,20 @@ class Routine(Strict):
     id: str
     agent: str
     name: str = Field(min_length=1, max_length=80)
-    prompt: str = Field(min_length=1)
+    # What its model turn is told. A routine has a prompt, steps or both.
+    prompt: str | None = None
     schedule: Schedule | None = None
     events: list[EventRule] = Field(default_factory=list)
     paused: bool = False
+    # Fixed steps the server runs with no model, and the steps run once when one of them fails that way (medra/steps.py).
+    steps: list[Step] = Field(default_factory=list)
+    fallback: list[Step] = Field(default_factory=list)
+    # The model turn beside the steps that keeps a text one of them delivers.
+    prepare: Prepare | None = None
+    # `ignore`: quiet hours do not hold it (an alarm). Only for a routine with steps.
+    quiet: Literal["respect", "ignore"] = "respect"
+    # A catch-up window shorter than `steps.catch_up_hours`, for a routine with steps.
+    catch_up_minutes: int | None = Field(default=None, ge=0, le=1440)
     # Its own conversation, where every wake is one turn: the routine sees what it did before.
     conversation: str
     created: datetime
@@ -154,6 +167,11 @@ class RoutineChange(Strict):
     schedule: Schedule | None = None
     events: list[EventRule] | None = None
     paused: bool | None = None
+    steps: list[Step] | None = None
+    fallback: list[Step] | None = None
+    prepare: Prepare | None = None
+    quiet: Literal["respect", "ignore"] | None = None
+    catch_up_minutes: int | None = None
 
 
 def change_of(body: Any) -> RoutineChange:
@@ -199,6 +217,10 @@ class RoutineBook:
     def __init__(self, settings: Settings, now=None):
         self.settings = settings
         self._now = now or (lambda: datetime.now().astimezone())
+        # The registry and what each agent may call, for the steps of a routine being saved (the server sets them). Unset,
+        # only what steps must be whatever the tools is checked.
+        self.tools: Callable[[], dict[str, Any]] | None = None
+        self.permission: Callable[[str, Any, dict[str, Any]], Any] | None = None
 
     def _file(self, agent: str) -> Path:
         # In a folder of their own, so the agents' folder still holds only manifests.
@@ -236,8 +258,23 @@ class RoutineBook:
     def _checked(self, routine: Routine) -> Routine:
         if routine.schedule is None and not routine.events:
             raise RoutineError("a routine needs a schedule, an event or both")
-        if len(routine.prompt) > self.settings.routine_prompt_max_chars:
+        if not routine.prompt and not routine.steps:
+            raise RoutineError("a routine needs a prompt, steps or both")
+        if len(routine.prompt or "") > self.settings.routine_prompt_max_chars or len((routine.prepare.prompt if routine.prepare else None) or "") > self.settings.routine_prompt_max_chars:
             raise RoutineError("the prompt is too long")
+        if not routine.steps and (routine.fallback or routine.prepare or routine.quiet == "ignore" or routine.catch_up_minutes is not None):
+            raise RoutineError("fallback, prepare, quiet and catch_up_minutes are for a routine with steps")
+        if routine.prepare and not (routine.prepare.prompt or routine.prompt):
+            raise RoutineError("prepare needs a prompt, its own or the routine's")
+        try:
+            validate(routine, self.settings)
+        except ValueError as error:
+            raise RoutineError(str(error)) from error
+        if (routine.steps or routine.fallback) and self.tools is not None and self.permission is not None:
+            # Every step through the agent's permissions now: nobody is there to say yes when it runs.
+            why = refusal(routine, self.settings, self.tools(), self.permission)
+            if why:
+                raise RoutineError(why)
         if len(routine.events) > self.settings.routine_max_events:
             raise RoutineError("the routine listens to too many events")
         return routine
@@ -253,10 +290,15 @@ class RoutineBook:
                 id=routine_id,
                 agent=agent,
                 name=(change.name or "").strip(),
-                prompt=(change.prompt or "").strip(),
+                prompt=(change.prompt or "").strip() or None,
                 schedule=change.schedule,
                 events=change.events or [],
                 paused=bool(change.paused),
+                steps=change.steps or [],
+                fallback=change.fallback or [],
+                prepare=change.prepare,
+                quiet=change.quiet or "respect",
+                catch_up_minutes=change.catch_up_minutes,
                 conversation=f"w_{Path(agent).name[:40]}_{routine_id}",
                 created=now,
                 since=now,
@@ -273,6 +315,11 @@ class RoutineBook:
         values: dict[str, Any] = json.loads(old.model_dump_json())
         for key, value in given.items():
             values[key] = value.strip() if isinstance(value, str) else value
+        if "prompt" in given:
+            values["prompt"] = values["prompt"] or None
+        for key, empty in (("steps", []), ("fallback", []), ("quiet", "respect")):
+            if key in given and given[key] is None:
+                values[key] = empty
         if "schedule" in given and given["schedule"] != (old.schedule.model_dump() if old.schedule else None):
             values["since"] = self._now().isoformat()
         if old.paused and given.get("paused") is False:

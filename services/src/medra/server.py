@@ -36,9 +36,9 @@ from medra.harness.approvals import ALWAYS, NEVER, Approvals
 from medra.tools.phone_queue import ASKS, PhoneQueue, tell_away
 from medra.harness.delegation import TOOL as DELEGATE, delegation_tools, with_team
 from medra.harness.steering import clean_line
-from medra.harness.manifest import NETWORK, AgentState, Permission, decide, decide_call, effect_of, network_tool, tool_meta
+from medra.harness.manifest import NETWORK, AgentState, Grant, Permission, decide, decide_call, effect_of, network_tool, tool_meta
 from medra.harness.manifest import Runs as ToolRuns
-from medra.harness.loop import Check, run_turn
+from medra.harness.loop import Check, run_turn, step_line
 from medra.harness.resume import snapshot, usable
 from medra.harness.runs import CURRENT, ID, RunError, Runs
 from medra.harness.titles import Source, Titles
@@ -93,6 +93,7 @@ from medra.wake.router import Notifications, Router, asker, candidates_of
 from medra.wake.signals import Signals
 from medra.wake.gate import Because, Gate
 from medra.wake.waker import Waker
+from medra.steps import PREPARING, StepRunner
 
 log = logging.getLogger("medra")
 
@@ -342,6 +343,23 @@ def create_app(
 
     routines = RoutineBook(settings)
 
+    def step_permission(agent_id: str, entry: ToolEntry, args: dict[str, Any]) -> Permission:
+        """What a routine's step may do for [agent_id] now, by the one rule for every call (decide_entry)."""
+        agent = book.get(agent_id)
+        if agent is None:
+            return Permission.DENY
+        return decide_entry(with_bundles(agent, tools), entry, args)
+
+    # A routine's steps are checked against the registry and the agent's permissions when it is saved (medra/steps.py).
+    routines.tools = lambda: tools
+    routines.permission = step_permission
+    step_runner = StepRunner(
+        settings,
+        lambda: tools,
+        step_permission,
+        line=lambda entry, args: step_line(entry, json.dumps(args), settings, settings.language),
+    )
+
     def keeper(turn: dict[str, Any]) -> Callable[..., None]:
         """What a turn tells each time it waits for a permission: kept next to its log, so a restart goes on from there
         (harness/resume.py). [turn] says whose turn it is, to make it again."""
@@ -412,6 +430,9 @@ def create_app(
             raise RunError("too many conversations at once", 429)
         provider = roles.route(provider_of, "routines", agent)
         patient = settings.model_copy(update={"approval_seconds": settings.run_approval_seconds})
+        if PREPARING.get() is not None and "routine_prepare" in tools:
+            # The model turn beside a routine's steps keeps its text for them (medra/steps.py), and only here.
+            agent = agent.model_copy(update={"tools": [*agent.tools, "routine_prepare"], "grants": [*agent.grants, Grant(tool="routine_prepare", permission=Permission.ALLOW)]})
 
         # Nobody sends a locale with a wake: the phone's language, as the last phone told the server, words its questions.
         locale = settings.language or morning_book.choice().get("language")
@@ -430,13 +451,14 @@ def create_app(
 
         book.started(agent.id)
         try:
-            run, _ = await runs.start(routine.conversation, routine.prompt, turn, on_end=end, agent=agent.id)
+            run, _ = await runs.start(routine.conversation, routine.prompt or "", turn, on_end=end, agent=agent.id)
         except RunError:
             book.finished(agent.id)
             raise
         return run.id
 
-    waker = Waker(settings, routines, runs, begin, active)
+    waker = Waker(settings, routines, runs, begin, active, steps=step_runner)
+    step_runner.now = waker.now
     # One gate decides every wake and every notice and logs each decision (wake/gate.py); the notices share the waker's.
     gate = waker.gate
     notices.gate = gate
@@ -753,6 +775,13 @@ def create_app(
                 log.info("closed %d scheduled jobs a restart cut: %s", len(cut), ", ".join(cut))
         except Exception:
             log.exception("closing the scheduled jobs a restart cut failed")
+        # A routine's steps a restart cut go on inside their window, or close and run their fallback (medra/steps.py).
+        try:
+            going = await waker.recover_steps()
+            if going:
+                log.info("went on with %d runs of steps a restart cut: %s", len(going), ", ".join(going))
+        except Exception:
+            log.exception("going on with the routines' steps a restart cut failed")
         if settings.morning.enabled:
             tasks.append(asyncio.create_task(morning.run()))
         if settings.learning.enabled:

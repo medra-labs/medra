@@ -26,6 +26,9 @@ from medra.proactive import card_tick
 from medra.schedule import JOBS, close_cut, latest_slot, missed, window
 from medra.settings import Settings
 from medra.sycophancy import Answerer, SycophancyCheck
+from medra.harness.manifest import Effect
+from medra.steps import Step, StepRunner
+from medra.tools.registry import define
 from medra.wake.gate import Gate
 from medra.wake.routines import RoutineBook, RoutineChange, Schedule
 from medra.wake.waker import WakeLog, Waker
@@ -114,6 +117,36 @@ class Routines(Harness):
 
     async def step(self):
         return await self.waker.tick()
+
+
+class Steps(Harness):
+    """A routine with fixed steps (medra/steps.py): its one step is the work. Its steps run in a task of their own, which
+    a tick waits for here; a start goes on with what a stop cut (Waker.recover_steps) before its first tick."""
+
+    at = "07:00"
+
+    def setup(self):
+        self.book = RoutineBook(self.settings, now=self.clock)
+        self.book.create("general", RoutineChange(name="Alarm", schedule=Schedule(kind="day", at=self.at), steps=[Step(kind="call", tool="ping")]))
+
+    def start(self):
+        async def ping(args):
+            self.work.hit(self.now)
+            return "ok"
+
+        tools = {"ping": define("ping", "Ping", "Ping.", {}, Effect.EXTERNAL, ping)}
+        self.book = RoutineBook(self.settings, now=self.clock)
+        self.waker = Waker(self.settings, self.book, FakeRuns(), None, lambda agent: True, now=self.clock, steps=StepRunner(self.settings, lambda: tools, now=self.clock))
+        self.log = self.waker.log
+        self.fresh = True
+
+    async def step(self):
+        if self.fresh:
+            self.fresh = False
+            await self.waker.recover_steps()
+        woke = await self.waker.tick()
+        await asyncio.gather(*list(self.waker._tasks))
+        return woke
 
 
 class Morning(Harness):
@@ -290,6 +323,7 @@ HARNESSES: dict[str, Callable[[Any], Harness]] = {
     "backup": Backup,
     "alarm_clock": Despertador,
     "routines": Routines,
+    "steps": Steps,
     "morning": Morning,
     "consolidation": Consolidation,
     "wake_model": WakeModel,

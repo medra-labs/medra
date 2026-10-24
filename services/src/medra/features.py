@@ -110,6 +110,8 @@ FEATURES: tuple[Feature, ...] = (
     Feature("morning", ("morning.enabled", "morning.on"), {"morning.enabled": False}, lambda n: n.settings.morning.enabled and n.morning(), sends=(Send("model", "agent"),), person=("morning", "on")),
     Feature("offers", ("offers.enabled",), {"offers.enabled": False}, lambda n: n.settings.offers.enabled),
     Feature("routines", ("wake_enabled",), {"wake_enabled": False}, lambda n: n.settings.wake_enabled, sends=(Send("model", "routines"),)),
+    # A routine's fixed steps reach the person's own hosts (net_rule.HostBook) with no model.
+    Feature("steps", ("steps.on",), {"steps.on": False}, lambda n: n.settings.steps.on, ("routines",), (Send("home"),)),
     Feature("notify", ("notify_enabled",), {"notify_enabled": False}, lambda n: n.settings.notify_enabled),
     Feature("day_card", ("proactive_enabled",), {"proactive_enabled": False}, lambda n: n.settings.proactive_enabled, sends=(Send("model", "day_card"),)),
     Feature("day_card.schedule", ("proactive_schedule",), {"proactive_schedule": False}, lambda n: n.settings.proactive_schedule, ("day_card",), (Send("model", "day_card"),)),

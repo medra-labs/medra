@@ -6,6 +6,10 @@ its schedule, an event, the person by hand) and how it ended, skipped ones too, 
 
 Restarts: the scheduler writes the slot a routine runs for before it starts the run, so a restart never runs a slot twice,
 and the slots missed while the server was down run once, as one wake, if the last of them is recent enough.
+
+A routine with fixed steps (medra/steps.py) is the same wake: the gate decides it as `routine_steps` (no daily cap, a short
+catch-up window, quiet hours unless it says `quiet: ignore`), the steps run on the server in a task of their own, and its
+model turn, when it has one, runs beside them and never holds them up. Its wake row says each step as it ends.
 """
 
 import asyncio
@@ -26,8 +30,11 @@ from medra.harness.agents import first_line
 from medra.harness.runs import ENDS, RunError, Runs
 from medra.schedule import missed
 from medra.settings import Settings
+from medra.steps import DONE as STEPS_DONE
+from medra.steps import FAILED as STEPS_FAILED
+from medra.steps import PREPARING, StepRunner
 from medra.wake.gate import Because, Facts, Gate, Kind, Then, Verdict
-from medra.wake.routines import Event, EventKind, Routine, RoutineBook, cron_of, route
+from medra.wake.routines import Event, EventKind, Routine, RoutineBook, RoutineError, cron_of, route
 
 log = logging.getLogger("medra")
 
@@ -113,6 +120,7 @@ class Waker:
         active: Callable[[str], bool],
         now: Callable[[], datetime] | None = None,
         gate: Gate | None = None,
+        steps: StepRunner | None = None,
     ):
         """[begin] starts the routine's turn with a message and a callback for its end, and returns the run's id (it raises
         RunError when it cannot). [active] says whether an agent may work now (it is the person's and not paused)."""
@@ -133,6 +141,10 @@ class Waker:
         self.gate.runs = self.gate.runs or runs
         # The decision of each routine's run going on now, for what the run produces (Event.by).
         self._deciding: dict[str, str] = {}
+        # Runs a routine's fixed steps (medra/steps.py); the server gives it the registry and the agents' permissions.
+        self.steps = steps or StepRunner(settings, lambda: {}, now=self.now)
+        # The routines whose steps run now.
+        self._stepping: set[str] = set()
 
     # --- the scheduler -------------------------------------------------------------------------------------------
 
@@ -167,7 +179,7 @@ class Waker:
                 continue
             trigger = {"kind": "time", "slot": slot.isoformat(timespec="minutes"), "missed": count - 1}
             row = self._row(routine, trigger)
-            verdict = self.consider(routine, trigger, row, missed=missed(self.settings, "routines", now, slot))
+            verdict = self.consider(routine, trigger, row, missed=missed(self.settings, job_of(routine), now, slot, shorter(routine)))
             if verdict.then is Then.HOLD:
                 # In quiet hours the slot is left due: it runs once when they end.
                 continue
@@ -283,20 +295,23 @@ class Waker:
     def consider(self, routine: Routine, trigger: dict[str, Any], row: dict[str, Any], cooling: bool = False, missed: bool = False, occasion: str | None = None) -> Verdict:
         """The gate's decision on waking [routine] for [trigger] now, with what the rules look at."""
         kind = {"time": Kind.ROUTINE_TIME, "event": Kind.ROUTINE_EVENT}.get(trigger["kind"], Kind.ROUTINE_MANUAL)
-        because = {Kind.ROUTINE_TIME: Because.SCHEDULE, Kind.ROUTINE_EVENT: Because.EVENT}.get(kind, Because.HAND)
+        because = {"time": Because.SCHEDULE, "event": Because.EVENT}.get(trigger["kind"], Because.HAND)
+        steps = bool(routine.steps)
+        if steps and kind is not Kind.ROUTINE_MANUAL:
+            kind = Kind.ROUTINE_STEPS
         now = self.now()
         facts = Facts(
-            enabled=self.settings.wake_enabled,
-            quiet=quiet(now, self.settings.wake_quiet_hours),
+            enabled=self.settings.wake_enabled and (not steps or self.settings.steps.on),
+            quiet=quiet(now, self.settings.wake_quiet_hours) and not (steps and routine.quiet == "ignore"),
             quiet_hours=self.settings.wake_quiet_hours,
             cooling=cooling,
             missed=missed,
             active=self.active(routine.agent),
             count_today=self.woken_today(routine.agent),
             cap=self.cap(routine.agent),
-            running=bool(self.runs.running(routine.conversation)),
+            running=bool(self.runs.running(routine.conversation)) or routine.id in self._stepping,
         )
-        if kind is Kind.ROUTINE_TIME and occasion is None:
+        if kind in (Kind.ROUTINE_TIME, Kind.ROUTINE_STEPS) and trigger["kind"] == "time" and occasion is None:
             occasion = str(trigger.get("slot"))
         context = {"routine": routine.id, "wake": row["id"], "conversation": routine.conversation, "slot": trigger.get("slot"), "event": trigger.get("event"), "detail": trigger.get("detail") or None}
         if trigger.get("routing"):
@@ -322,6 +337,8 @@ class Waker:
 
     async def _start(self, routine: Routine, row: dict[str, Any]) -> dict[str, Any]:
         """Starts the routine's run for its [row], already written as running."""
+        if routine.steps:
+            return self._start_steps(routine, row)
         message = self.settings.prompts.wake.format(prompt=routine.prompt, name=routine.name, why=self.why(row["trigger"]), time=self.now().strftime("%H:%M"))
         token = current_routine.set(routine.id)
         if row.get("decision"):
@@ -341,6 +358,105 @@ class Waker:
             current_routine.reset(token)
         self.log.write({"id": row["id"], "run": run})
         return {**row, "run": run}
+
+    # --- fixed steps -----------------------------------------------------------------------------------------------
+
+    def _start_steps(self, routine: Routine, row: dict[str, Any]) -> dict[str, Any]:
+        """Starts the routine's steps in a task of their own, and its model turn beside them."""
+        if not self.settings.steps.on:
+            # By hand while the steps are off: the gate let the person through, the feature does not.
+            self.log.write({"id": row["id"], "outcome": SKIPPED, "reason": "off"})
+            return {**row, "outcome": SKIPPED, "reason": "off"}
+        slot = None
+        if row["trigger"].get("slot"):
+            try:
+                slot = datetime.fromisoformat(row["trigger"]["slot"])
+            except ValueError:
+                slot = None
+        run = self.steps.open(routine, row["id"], slot or self.now(), slot)
+        self.log.write({"id": row["id"], "steps_run": run["id"]})
+        self._launch(routine, run, row, prepare=True)
+        return {**row, "steps_run": run["id"]}
+
+    def _launch(self, routine: Routine, run: dict[str, Any], row: dict[str, Any], prepare: bool) -> None:
+        self._stepping.add(routine.id)
+        task = asyncio.get_running_loop().create_task(self._steps(routine, run, row, prepare), context=contextvars.Context())
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _steps(self, routine: Routine, run: dict[str, Any], row: dict[str, Any], prepare: bool) -> dict[str, Any]:
+        helper = asyncio.create_task(self._prepare(routine, run, row)) if prepare and turn_prompt(routine) else None
+        try:
+            done = await self.steps.run(routine, run, lambda r: self.log.write({"id": row["id"], **said_by(r)}))
+            self.log.write({"id": row["id"], **said_by(done), **ended_as(done), "ended": self.now().isoformat(timespec="seconds")})
+            return done
+        finally:
+            self._stepping.discard(routine.id)
+            if helper is not None and not helper.done():
+                # The turn never started (its offset is past the steps' end): nothing waits for it now.
+                helper.cancel()
+
+    async def _prepare(self, routine: Routine, run: dict[str, Any], row: dict[str, Any]) -> None:
+        """The routine's model turn beside its steps. With `prepare` it keeps its text with routine_prepare under the key a
+        step waits for; a turn that cannot start, or ends without it, leaves the step its default at once."""
+        offset = routine.prepare.at_offset_min if routine.prepare and routine.prepare.at_offset_min is not None else self.settings.steps.prepare_offset_minutes
+        if offset:
+            await self.steps.sleep(offset * 60)
+        prompt = turn_prompt(routine) or ""
+        at = self.now().strftime("%H:%M")
+        if routine.prepare is not None:
+            message = self.settings.prompts.wake_prepare.format(prompt=prompt, name=routine.name, time=at, key=routine.prepare.key)
+            preparing = PREPARING.set((routine.id, run["id"], routine.prepare.key))
+        else:
+            message = self.settings.prompts.wake.format(prompt=prompt, name=routine.name, why=self.why(row["trigger"]), time=at)
+            preparing = None
+        token = current_routine.set(routine.id)
+
+        def ended() -> None:
+            try:
+                self.steps.store.keep_prepared(run["id"], ended=True)
+            except OSError:
+                log.exception("marking the routine's prepared text as ended failed")
+
+        try:
+            model_run = await self.begin(routine.model_copy(update={"prompt": prompt}), message, ended)
+        except RunError as error:
+            ended()
+            self.log.write({"id": row["id"], "prepare": "busy" if error.status == 429 else "not_started"})
+            return
+        finally:
+            current_routine.reset(token)
+            if preparing is not None:
+                PREPARING.reset(preparing)
+        self.log.write({"id": row["id"], "prepare_run": model_run})
+
+    async def recover_steps(self) -> list[str]:
+        """At start: every run of steps a stop left running goes on, when its step may be done again and the routine's
+        window is still open, or closes as interrupted with its fallback (medra/steps.py). Returns the runs that go on."""
+        now = self.now()
+        going = []
+        for run in self.steps.cut():
+            try:
+                routine: Routine | None = self.routines.get(str(run.get("agent")), str(run.get("routine")))
+            except RoutineError:
+                routine = None
+            try:
+                slot = datetime.fromisoformat(str(run.get("slot")))
+                inside = routine is not None and not missed(self.settings, "steps", now, slot, shorter(routine))
+            except (TypeError, ValueError):
+                inside = False
+            # The model turn is not made again: a step that waits on its text takes its default.
+            self.steps.store.keep_prepared(run["id"], ended=True)
+            row = next((r for r in self.log.rows() if r.get("id") == run.get("wake")), None) or {"id": run.get("wake") or "k" + secrets.token_hex(6), "trigger": {"kind": "time"}}
+            if routine is not None and self.steps.after_cut(routine, run, inside):
+                self.log.write({"id": row["id"], "outcome": RUNNING, "resumed": int(run.get("resumed") or 0)})
+                self._launch(routine, run, row, prepare=False)
+                going.append(run["id"])
+            else:
+                if routine is None:
+                    self.steps.after_cut(None, run, False)
+                self.log.write({"id": row["id"], **said_by(run), **ended_as(run), "ended": now.isoformat(timespec="seconds")})
+        return going
 
     def resumed_end(self, conversation: str, run: str) -> None:
         """A wake's run that went on after a restart (harness/resume.py) ended: its row says how, as any wake's does."""
@@ -408,12 +524,12 @@ class Waker:
                 break
             if ran and row.get("outcome") == SKIPPED:
                 continue
-            if row.get("outcome") == RUNNING:
+            if row.get("outcome") == RUNNING and not row.get("steps_run"):
                 try:
                     row = {**row, **self.result(row["conversation"], row.get("run"))}
                 except RunError:
                     pass
-            if row.get("outcome") == RUNNING:
+            if row.get("outcome") == RUNNING and not row.get("steps_run"):
                 asked = self.waiting(row["conversation"])
                 if asked:
                     row = {**row, "outcome": "waiting", "question": asked.get("title") or ""}
@@ -424,3 +540,31 @@ class Waker:
 
     def forget(self, routine: Routine) -> None:
         self._last_event.pop(routine.id, None)
+
+
+def job_of(routine: Routine) -> str:
+    """The job in medra/schedule.py whose catch-up window a routine's slot keeps: fixed steps keep a short one."""
+    return "steps" if routine.steps else "routines"
+
+
+def shorter(routine: Routine) -> timedelta | None:
+    return timedelta(minutes=routine.catch_up_minutes) if routine.catch_up_minutes is not None else None
+
+
+def turn_prompt(routine: Routine) -> str | None:
+    """What the model turn of a routine is told: its prepare's own prompt, or the routine's."""
+    return (routine.prepare.prompt if routine.prepare else None) or routine.prompt
+
+
+def said_by(run: dict[str, Any]) -> dict[str, Any]:
+    """A run of steps as its wake row says it: one line per step done, from each tool's own words, and the steps that
+    failed with why."""
+    did = [r["line"] for r in run.get("steps", []) if r.get("status") == STEPS_DONE and r.get("kind") != "wait"]
+    failed = [{"line": r["line"], "error": r.get("error") or r.get("status")} for r in run.get("steps", []) if r.get("status") in (STEPS_FAILED, INTERRUPTED)]
+    return {"did": did, "failed": failed}
+
+
+def ended_as(run: dict[str, Any]) -> dict[str, Any]:
+    outcome = {STEPS_DONE: DONE, STEPS_FAILED: ERROR, INTERRUPTED: INTERRUPTED}.get(str(run.get("state")), RUNNING)
+    failed = said_by(run)["failed"]
+    return {"outcome": outcome, "summary": f"{failed[0]['line']}: {failed[0]['error']}" if failed else ""}

@@ -64,6 +64,25 @@ def before_manual(f: Facts) -> tuple:
     return ("go",)
 
 
+def before_steps(f: Facts) -> tuple:
+    """A routine with fixed steps (medra/steps.py), new with the steps: no daily cap; off skips, a cooldown drops, quiet
+    hours hold the slot (the waker says not quiet for `quiet: ignore`), then a slot past its short window, a paused agent
+    and its steps still running."""
+    if not f.enabled:
+        return ("skip", "off")
+    if f.cooling:
+        return ("drop",)
+    if f.quiet:
+        return ("hold",)
+    if f.missed:
+        return ("skip", "missed")
+    if not f.active:
+        return ("skip", "agent_paused")
+    if f.running:
+        return ("skip", "still_running")
+    return ("go",)
+
+
 def before_morning(f: Facts) -> tuple:
     """morning.due once the summary is on, its time came and today's is not made: only a time too old holds it."""
     return ("drop",) if f.missed else ("go",)
@@ -115,6 +134,7 @@ BEFORE = {
     Kind.ROUTINE_TIME: before_time,
     Kind.ROUTINE_EVENT: before_event,
     Kind.ROUTINE_MANUAL: before_manual,
+    Kind.ROUTINE_STEPS: before_steps,
     Kind.MORNING: before_morning,
     Kind.LEARNING: before_learning,
     Kind.NOTICE: before_notice,
