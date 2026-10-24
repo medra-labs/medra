@@ -24,3 +24,7 @@ on = true
 # Once a month, the same questions with and without what the agents read about Jose; a rise in agreeing is told to him.
 [sycophancy]
 on = true
+
+# The Despertador works out tomorrow's wake each evening and only logs it, beside Hermes's chain (phase 6, P1).
+[alarm_clock]
+mode = "shadow"
