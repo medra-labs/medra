@@ -2502,6 +2502,25 @@ def _place_kinds() -> dict[str, str]:
     }
 
 
+class FormCompare(Strict):
+    """The learned form against a fixed style (medra/form_compare.py): some days are fixed, with nothing learned in the
+    prompt, the cap or the gate, and the rest learned. Each day's arm is chosen from its date, so it is the same all day and
+    on every restart. The same signals that move the form are counted per arm, and how often the person had to correct the
+    form is compared per dimension, with its uncertainty. It only runs while the learned form is on."""
+
+    on: bool = Field(default=False, description="Whether some days use the fixed style, to compare it with the learned form. Off, every day is learned.")
+    fixed_share: float = Field(default=0.5, gt=0, lt=1, description="The share of days that use the fixed style.")
+    seed: str = Field(default="medra-form-compare", min_length=1, description="What the days' arms are drawn from with the date. Changing it draws them again.")
+    worse_signals: list[str] = Field(
+        default_factory=lambda: ["asked_shorter", "asked_longer", "asked_visual", "asked_text", "notice_dismissed", "notice_muted"],
+        description="The signals that mean the form missed: the person asked for it otherwise or pushed a notice away. The rest of a dimension's signals count as fine.",
+    )
+    days: int = Field(default=28, ge=1, le=365, description="How many days, today included, the comparison reads. Older days are dropped.")
+    min_signals: int = Field(default=10, ge=1, description="How many signals each arm needs in a dimension before the comparison says which is better.")
+    interval: float = Field(default=0.9, gt=0, lt=1, description="How sure the shown range of each rate is.")
+    sure: float = Field(default=0.9, gt=0.5, lt=1, description="How sure the comparison must be that one arm misses less before it says so.")
+
+
 class Form(Strict):
     """The learned form (medra/form.py; docs/USER_MODEL.md, "Learned form: dimensions, not sentences"): dimensions of how
     the person likes things said and shown, each a Beta posterior per context, moved by signals. Code turns the numbers
@@ -2545,6 +2564,7 @@ class Form(Strict):
     interrupt_holds: bool = Field(default=False, description="Whether the interrupt dimension may hold notices in the gate. It never holds a question waiting for the person.")
     interrupt_hold_from: float = Field(default=0.8, ge=0, le=1, description="From which interrupt value (high is fewer interruptions) a notice is held.")
     keep_seen: int = Field(default=5000, ge=1, description="How many signals already counted are remembered, so one sent again is not counted twice.")
+    compare: FormCompare = Field(default_factory=FormCompare, description="Whether some days use a fixed style instead, to see whether the learned form helps.")
 
 
 class Settings(Strict):

@@ -20,7 +20,8 @@ of a value has its words in the settings), so the same numbers always give the s
 the profile, and every prompt that says who the person is goes through it. Length may also cap the final answer's tokens
 (`form_max_tokens`), and interrupt may hold a notice in the gate (`holds_notice`). The person's word always wins: a
 dimension whose profile preference the person set is not used. A failed sycophancy check can pause it all
-(`learned_form_paused`).
+(`learned_form_paused`), and on the days the comparison against a fixed style keeps fixed (form_compare.py) none of it
+is used.
 """
 
 import json
@@ -32,6 +33,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from medra.form_compare import FormCompare, fixed_now
 from medra.learning.store import SignalStore, write_atomic
 from medra.profile import Profile, profile_prompt
 from medra.roles import kind_of
@@ -192,6 +194,8 @@ class FormStore:
         self.now = now or (lambda: datetime.now().astimezone())
         self.signals = signals
         self.dimensions: dict[str, FormDimension] = {d.id: d for d in settings.form.dimensions}
+        # The same signals, counted per day for the comparison against a fixed style (form_compare.py), while it runs.
+        self.compare = FormCompare(settings, self.now)
 
     @property
     def path(self) -> Path:
@@ -240,6 +244,7 @@ class FormStore:
                 last = parse(kept.get("at"))
                 cells[key] = {**faded, "at": stamp if last is None or at >= last else kept["at"]}
         self._write(data)
+        self.compare.record(signal, at)
         return [r.dimension for r in rows]
 
     def take_reading(self, items: list[dict[str, Any]]) -> int:
@@ -304,8 +309,10 @@ def takes_form(settings: Settings, role: str) -> bool:
 def learned_values(settings: Settings, context: dict[str, str], now: datetime | None = None) -> dict[str, float]:
     """The one rule for what of the form counts now, for the prompt, the cap and the gate alike: nothing while it is off
     or paused by a failed sycophancy check; a dimension only with enough evidence in this context; none whose profile
-    preference the person set, since their word wins."""
+    preference the person set, since their word wins; nothing on a day the comparison keeps fixed (form_compare.py)."""
     if not settings.form.on or learned_form_paused(settings):
+        return {}
+    if fixed_now(settings, now or datetime.now().astimezone()):
         return {}
     said = {r["id"] for r in Profile(settings).rows() if r["source"] == "person"}
     store = FormStore(settings)

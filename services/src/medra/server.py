@@ -67,6 +67,7 @@ from medra.providers.base import Message, ModelProvider
 from medra.providers.openai_compatible import provider_for
 from medra.overrides import OverrideError, Overrides
 from medra.form import FormStore, form_prompt
+from medra.form_compare import add_form_compare_routes
 from medra.profile import Profile, ProfileError, profile_prompt
 from medra.roles import ModelRoles
 from medra.search.embed import local_embedder
@@ -601,6 +602,8 @@ def create_app(
     # The learned form (medra/form.py): `reading` signals and what the person does about a notice move it, while form.on.
     learner.form = FormStore(settings, waker.now, learner.store)
     gate.heard = learner.form.heard_notice
+    # With form.compare on, some days use a fixed style instead, and the same signals are compared per arm (form_compare.py).
+    learner.form_compare = learner.form.compare
     # Each finished conversation summed up at night, after the learners (memory/digest.py), on the `memory` role.
     learner.digests = Digests(settings, runs, settings.memory_digest.dir or memory.meta_dir / "episodes", lambda: roles.route(provider_of, "memory"), waker.now, gate)
     # A visit that just ended is said on the events hub, which wakes only the routines set to listen to it (visit_events.py).
@@ -798,6 +801,7 @@ def create_app(
     add_change_routes(app, changes, authorize)
     add_learning_routes(app, learner, offer_world, authorize, overrides)
     add_sycophancy_routes(app, sycophancy, authorize)
+    add_form_compare_routes(app, learner.form_compare, authorize)
     add_notify_routes(app, notices, book, routines, waker, apps, authorize, morning)
 
     @app.get("/morning", dependencies=[Depends(authorize)])

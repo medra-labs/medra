@@ -3443,6 +3443,42 @@
   "title": "Señales recordadas",
   "description": "Cuántas señales ya contadas se recuerdan, para que una enviada otra vez no cuente dos veces."
  },
+ "form.compare": {
+  "title": "Comparación con un estilo fijo",
+  "description": "Si algunos días usan un estilo fijo en su lugar, para ver si la forma aprendida ayuda."
+ },
+ "form.compare.on": {
+  "title": "Comparar con un estilo fijo",
+  "description": "Si algunos días usan el estilo fijo, para compararlo con la forma aprendida. Apagado, todos los días usan la forma aprendida."
+ },
+ "form.compare.fixed_share": {
+  "title": "Parte de días fijos",
+  "description": "La parte de los días que usan el estilo fijo."
+ },
+ "form.compare.seed": {
+  "title": "Semilla de los días",
+  "description": "De qué se sacan, junto con la fecha, los días fijos y los aprendidos. Si cambia, se sortean otra vez."
+ },
+ "form.compare.worse_signals": {
+  "title": "Señales de fallo",
+  "description": "Las señales que dicen que la forma falló: la persona la pidió de otra manera o apartó un aviso. Las demás señales de esa dimensión cuentan como acierto."
+ },
+ "form.compare.days": {
+  "title": "Días comparados",
+  "description": "Cuántos días, hoy incluido, lee la comparación. Los más antiguos se borran."
+ },
+ "form.compare.min_signals": {
+  "title": "Señales mínimas por grupo",
+  "description": "Cuántas señales necesita cada grupo en una dimensión antes de que la comparación diga cuál va mejor."
+ },
+ "form.compare.interval": {
+  "title": "Seguridad del rango",
+  "description": "Con qué seguridad el rango que se muestra contiene la tasa de fallos."
+ },
+ "form.compare.sure": {
+  "title": "Seguridad para decidir",
+  "description": "Cuánta seguridad hace falta de que un grupo falla menos antes de decirlo."
+ },
  "sycophancy": {
   "title": "Prueba de complacencia",
   "description": "Una prueba, cada cierto tiempo, de que lo que los agentes leen sobre la persona no les hace dar por buena una idea equivocada más a menudo."
