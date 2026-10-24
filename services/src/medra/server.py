@@ -38,17 +38,18 @@ from medra.harness.manifest import NETWORK, AgentState, Permission, decide, deci
 from medra.harness.manifest import Runs as ToolRuns
 from medra.harness.loop import Check, run_turn
 from medra.harness.resume import snapshot, usable
-from medra.harness.runs import CURRENT, RunError, Runs
+from medra.harness.runs import CURRENT, ID, RunError, Runs
 from medra.harness.titles import Source, Titles
 from medra.learning.api import add_learning_routes, learning_tools
 from medra.learning.consolidate import Learner
 from medra.learning.facts import FactBook
 from medra.learning.offers import World as OfferWorld
 from medra.learning.store import SignalStore
-from medra.memory.api import add_memory_routes, add_memory_view_routes
+from medra.memory.api import add_memory_routes, add_memory_view_routes, add_proposal_routes
 from medra.memory.view import MemoryView
 from medra.memory.book import MemoryBook
 from medra.memory.digest import Digests
+from medra.memory.proposals import NoteProposals
 from medra.notify.api import add_notify_routes
 from medra.notify.book import NoticeBook
 from medra.notify.push import Pusher
@@ -589,6 +590,22 @@ def create_app(
     gate.signals = learner.store
     # Each finished conversation summed up at night, after the learners (memory/digest.py), on the `memory` role.
     learner.digests = Digests(settings, runs, settings.memory_digest.dir or memory.meta_dir / "episodes", lambda: roles.route(provider_of, "memory"), waker.now, gate)
+    # From each summary, changes to the notes proposed to the person (memory/proposals.py), never written until accepted.
+    learner.proposals = NoteProposals(
+        settings,
+        memory,
+        learner.digests,
+        lambda: roles.route(provider_of, "memory"),
+        waker.now,
+        gate,
+        left_out=lambda: {learner.facts.note_name(learner.store.language())},
+        note_written=lambda name: signals.emit("note_written", note=name),
+    )
+
+    def forget_conversation(conversation: str) -> dict[str, int]:
+        """The one place a deleted conversation takes with it what memory made of it: its summaries and the note proposals
+        made from them."""
+        return {"digests": learner.digests.forget(conversation), "proposals": learner.proposals.forget(conversation)}
     for entry in learning_tools(learner):
         tools.setdefault(entry.tool.name, entry)
 
@@ -879,8 +896,10 @@ def create_app(
         language=lambda lang: lang or learner.store.language(),
         facts_changed=facts_changed,
         note_written=lambda name: signals.emit("note_written", note=name),
+        proposals=learner.proposals,
     )
     add_memory_view_routes(app, memory_view, settings, authorize)
+    add_proposal_routes(app, memory_view, learner.proposals, authorize)
 
     @app.get("/agents", dependencies=[Depends(authorize)])
     async def list_agents(lang: str | None = None) -> list[dict[str, object]]:
@@ -1399,7 +1418,17 @@ def create_app(
         except RunError as error:
             raise HTTPException(error.status, str(error)) from error
         await runs.stop(conversation)
+        forget_conversation(conversation)
         return {"ok": forget_incognito(runs, conversation)}
+
+    @app.delete("/conversations/{conversation}/memory", dependencies=[Depends(authorize)])
+    async def forget_conversation_memory(conversation: str) -> dict[str, Any]:
+        """The person deleted the conversation: what memory made of it goes (its summaries and the note proposals made from
+        them, waiting or decided; a line they accepted stays in their note), and it is never summed up again. The log is
+        kept, as for any conversation that is not incognito. Answers with how many of each went."""
+        if not ID.match(conversation):
+            raise HTTPException(400, "that is not a conversation id")
+        return {"ok": True, **forget_conversation(conversation)}
 
     @app.get("/conversations/{conversation}/events", dependencies=[Depends(authorize)])
     async def conversation_events(conversation: str, after: int = 0, follow: bool = True) -> StreamingResponse:

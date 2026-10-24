@@ -438,6 +438,60 @@ class MemoryBook:
         self._save_meta(name, meta)
         return at, old
 
+    def proposal_applies(self, name: str, op: str, line: str | None, new: str | None, proposal: str, group: str | None = None) -> str | None:
+        """The person accepted the proposal [proposal]: [op] is `add` ([new] at the end of the note, made when it is not
+        there), `update` (the first line that is the same thing as [line] becomes [new]) or `invalidate` ([line] leaves the
+        note for its history). It is the person's decision, so it is logged as theirs and an agent that writes the old line
+        again is not obeyed; each new line comes from the proposal. Returns the line as it is in the note now (None after an
+        invalidation)."""
+        path = self.path(name)
+        if path is None:
+            raise NoteError("that is not a valid note name: use letters, digits, spaces, dots, dashes or underscores")
+        if op != "add" and not self.exists(name):
+            raise NoteError("there is no note by that name", 404)
+        meta = self._current(name)
+        made = not path.is_file()
+        lines = lines_of(self.read(name))
+        clean = None if new is None else " ".join(str(new).splitlines()).strip()
+        by = source_of(PROPOSAL, proposal)
+        if op in ("add", "update") and not clean:
+            raise NoteError("a line needs some text")
+        if op == "add":
+            last = next((kept for kept in reversed(lines) if kept.strip() and not kept.lstrip().startswith("#")), None)
+            if last is not None and clean is not None:
+                clean = keep_mark(last, clean)  # a list goes on as a list
+            lines.append(clean)
+            meta["removed"] = [r for r in meta.get("removed", []) if r.get("plain") != plain(clean)]
+            self._log(meta, PERSON, "add", len(lines) - 1, clean, proposal=proposal)
+            self.record(meta, PROPOSAL, clean, proposal)
+            if made:
+                meta["group"] = group if group in self.groups else self.default_group
+        elif op in ("update", "invalidate"):
+            key = plain(line or "")
+            at = next((i for i, kept in enumerate(lines) if key and plain(kept) == key), None)
+            if at is None:
+                raise NoteError("that line is not in the note any more", 409)
+            old = lines[at]
+            if op == "update":
+                lines[at] = keep_mark(old, clean)
+                self._remember_removed(meta, old, lines[at])
+                self._log(meta, PERSON, "edit", at, lines[at], old, proposal=proposal)
+                self._retire(meta, old, "updated", by, still=any(plain(kept) == key for i, kept in enumerate(lines) if i != at))
+                self.record(meta, PROPOSAL, lines[at], proposal)
+            else:
+                lines.pop(at)
+                self._remember_removed(meta, old, None)
+                self._log(meta, PERSON, "delete", at, None, old, invalidated=True, proposal=proposal)
+                self._retire(meta, old, "invalidated", by, still=any(plain(kept) == key for kept in lines), keep=True)
+        else:
+            raise NoteError("the change is add, update or invalidate")
+        self._write(name, text_of(lines))
+        meta["hash"] = digest(self.read(name))
+        self._save_meta(name, meta)
+        if op == "invalidate":
+            return None
+        return lines[-1] if op == "add" else lines[at]
+
     def person_removed(self, name: str) -> list[dict[str, Any]]:
         """The lines of [name] the person changed (`now` is their line) or deleted (`now` is None), as `plain`, `was`, `now`."""
         if not self.exists(name):
@@ -651,6 +705,15 @@ class MemoryBook:
             "history": list(reversed([h for h in meta.get("history") or [] if isinstance(h, dict)])),
             "log": list(reversed(meta.get("log") or [])),
         }
+
+
+def keep_mark(line: str, text: str) -> str:
+    """New words for [line], with the list mark it had when they bring none."""
+    new = " ".join(text.split())
+    mark = line[: len(line) - len(line.lstrip())] + (line.lstrip()[:2] if line.lstrip()[:2] in ("- ", "* ", "+ ") else "")
+    if mark.strip() and not new.startswith(mark.strip()):
+        return mark + new
+    return new
 
 
 def plain_heading(line: str) -> str:

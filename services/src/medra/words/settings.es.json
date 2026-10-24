@@ -871,6 +871,14 @@
   "title": "Instrucciones del resumen",
   "description": "Lo que se le dice al modelo que resume cada conversación por la noche."
  },
+ "prompts.memory_proposals": {
+  "title": "Instrucciones de las propuestas",
+  "description": "Lo que se le dice al modelo que propone cambios a tus notas a partir del resumen de cada conversación. Responde en JSON."
+ },
+ "prompts.memory_proposals_input": {
+  "title": "Entrada de las propuestas",
+  "description": "Cómo recibe el modelo que propone cambios el resumen y las líneas de tus notas: {summary}, {notes} y {lines}."
+ },
  "prompts.app_maker_skill": {
   "title": "Skill del creador de apps",
   "description": ""
@@ -1094,6 +1102,54 @@
  "memory_digest.dir": {
   "title": "Carpeta de resúmenes",
   "description": "Dónde se guardan los resúmenes, un archivo por día, con lo que ya se resumió. Sin valor, una carpeta `episodes` dentro de memory_dir."
+ },
+ "memory_proposals": {
+  "title": "Propuestas para tus notas",
+  "description": "Cambios a tus notas propuestos a partir del resumen de cada conversación; solo se escriben si los aceptas."
+ },
+ "memory_proposals.on": {
+  "title": "Proponer cambios a tus notas",
+  "description": "Si cada noche, después de los resúmenes, el modelo propone cambios a tus notas a partir de cada resumen nuevo. Viene desactivado; necesita los resúmenes activados."
+ },
+ "memory_proposals.max_per_night": {
+  "title": "Propuestas por noche",
+  "description": "Cuántas propuestas se hacen como mucho en una noche. Los resúmenes que queden esperan a la siguiente."
+ },
+ "memory_proposals.expire_days": {
+  "title": "Días que espera una propuesta",
+  "description": "Cuántos días espera una propuesta a que decidas. Pasado ese tiempo ya no se muestra."
+ },
+ "memory_proposals.look_back_days": {
+  "title": "Días de resúmenes",
+  "description": "Cuántos días de resúmenes lee cada noche para proponer cambios."
+ },
+ "memory_proposals.max_related": {
+  "title": "Líneas relacionadas",
+  "description": "Cuántas líneas de tus notas relacionadas con un resumen ve el modelo como mucho."
+ },
+ "memory_proposals.min_word_chars": {
+  "title": "Letras que se comparan",
+  "description": "Cuántas primeras letras de cada palabra del resumen se buscan al principio de las palabras de tus notas. Las palabras más cortas se dejan fuera."
+ },
+ "memory_proposals.max_line_chars": {
+  "title": "Largo máximo de una línea",
+  "description": "Cuántos caracteres puede tener una línea propuesta; una más larga se descarta."
+ },
+ "memory_proposals.timeout_seconds": {
+  "title": "Segundos por resumen",
+  "description": "Cuánto puede tardar el modelo con un resumen antes de dejarlo para la noche siguiente."
+ },
+ "memory_proposals.untrusted_tools": {
+  "title": "Herramientas de fuera",
+  "description": "Herramientas cuyos resultados vienen de fuera de Medra (la web, un archivo, el correo o las notificaciones por una conexión: `*__*` es cualquier herramienta de una conexión). Una propuesta de una conversación que usó alguna se marca como no fiable."
+ },
+ "memory_proposals.keep_decided": {
+  "title": "Propuestas decididas guardadas",
+  "description": "Cuántas propuestas ya decididas se guardan, para medir cuántas se aceptan."
+ },
+ "memory_proposals.file": {
+  "title": "Archivo de propuestas",
+  "description": "Dónde se guardan las propuestas. Sin valor, `proposals.json` dentro de memory_dir."
  },
  "approval_seconds": {
   "title": "Segundos de aprobación",
@@ -2284,8 +2340,8 @@
   "description": "El modelo que usa el titulador, por su nombre en `models`. El `default` incluido es el modelo más barato configurado; un título no necesita uno más potente."
  },
  "memory_model": {
-  "title": "Modelo de los resúmenes",
-  "description": "El modelo que resume cada conversación por la noche (el rol `memory`), por su nombre en `models`. El valor incluido es el mismo que el del titulador, el modelo más barato configurado."
+  "title": "Modelo de la memoria",
+  "description": "El modelo que resume cada conversación por la noche y propone cambios a las notas (el rol `memory`), por su nombre en `models`. El valor incluido es el mismo que el del titulador, el modelo más barato configurado."
  },
  "title_max_words": {
   "title": "Palabras máximas del título",

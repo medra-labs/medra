@@ -186,6 +186,7 @@ note line's id is `<note>:<hash of its plain text>`; the note of facts is shown 
 | --- | --- |
 | `GET /memory/about?lang=&section=&group=&offset=` | The sections in `memory_view.sections` order, each `{id, kind, title, items, total, more}`, at most `memory_view.max_items` items from `offset`. What holds comes first, then what stopped holding. `group` narrows the notes. |
 | `POST /memory/about/{kind}/{id}/{action}` | `correct` (`{"text"}` or `{"value"}`), `invalidate` (`{"reason"}`), `restore` or `forget`, routed to the memory book, the fact book or the profile. Answers `{"item"}` as read back. 405 for a pair the kind never takes, 409 for an action the item does not offer in its state. |
+| `POST /memory/proposals/{id}/accept\|reject` | The person's answer to a change proposed for a note (kind `note_proposal` in the `proposals` section). `accept` takes `{"text"}`, their own words for the new line. Answers `{"proposal", "item"}`: the proposal as decided and, after an accept, the note's line as the view reads it back. 404 for no such proposal, 409 for one already decided or a line that changed. |
 
 Notes take correct, invalidate and restore; facts take correct, forget and restore (restore is refused while the fact's
 whole kind is forgotten); preferences take correct, forget and restore (the last replaced value). Proposals are listed and
@@ -317,7 +318,8 @@ the rules that were already there, and decides exactly what was decided before.
 
 - **Kinds.** `routine_time` (a routine's slot), `routine_event` (an event on the server reached a routine that listens),
   `routine_manual` (woken by hand), `morning` (the morning summary), `learning` (the nightly consolidation), `digest`
-  (one conversation summed up at night: off and the night's cap hold it) and `notice`
+  (one conversation summed up at night: off and the night's cap hold it), `proposal` (changes to the notes proposed from
+  one summary: off and the night's cap hold it) and `notice`
   (any notification: the `notify` tool, the morning summary's, and the one for a phone action that waits). `RULES` has
   each kind's rules in their old order, each with what happens when it holds: `go`, `skip` (the wake or notice log says
   why), `hold` (a slot in quiet hours stays due) or `drop` (only the decision log says it: an event inside its cooldown or
@@ -558,6 +560,22 @@ signal kind and every learner starts off and is offered (`GET /offers`).
   (`memory_digest.dir`): `{conversation, agent, summary, from_seq, to_seq, at}`. What was digested is kept per
   conversation in `episodes/state.json`, so a restart writes nothing twice. Each conversation goes through the gate
   (`digest`); past `memory_digest.max_per_night` (20) the rest waits for the next night, and so does a failed summary.
+  `DELETE /conversations/{id}/memory`, for a conversation the person deleted, takes its summaries out of the day files
+  and its proposals out of `proposals.json`, and the conversation is never summed up again; its log stays, as for every
+  conversation that is not incognito. Deleting an incognito conversation goes through the same function.
+- **Note proposals.** With `memory_proposals.on` (off, not offered yet), the same run then reads each new summary of the
+  last `memory_proposals.look_back_days` (3) (`src/medra/memory/proposals.py`). It gathers the lines of the notes whose
+  words start as the summary's words do (`min_word_chars`, 5; at most `max_related`, 30) and asks the `memory` role
+  (`prompts.memory_proposals`, `prompts.memory_proposals_input`) for Mem0's four operations as JSON: `add`, `update`,
+  `invalidate` or `none`. What is kept goes to `proposals.json` inside memory_dir (`memory_proposals.file`):
+  `{id, op, note, line, new, reason, source: {conversation, seq, agent}, untrusted, state, made}`. A proposal is left
+  out when its note or line is not there, it says nothing new, it brings back a line the person removed, it is for the
+  facts' note or an app's data, or it was proposed or rejected before. A conversation whose turns used a tool in
+  `memory_proposals.untrusted_tools` (the web, files, any connection's tool) marks its proposals `untrusted`. Nothing
+  is written to a note until the person accepts; then `MemoryBook.proposal_applies` writes it as the person's decision
+  with the proposal as the line's origin, and it is read back before the answer. Each summary goes through the gate
+  (`proposal`); past `max_per_night` (10) proposals the rest waits. A proposal waits `expire_days` (14) and then is no
+  longer shown.
 - **The adviser.** A template (`agents/adviser.json`) the person can hire like any other, offered and never hired by
   itself. It reads with `learning_read` (the facts and a summary of the allowed signals of the last days) and its notes,
   and keeps what it proposes in the note "Consejos", which the chat reads too. Hiring it gives it two routines from its
@@ -582,7 +600,7 @@ signal kind and every learner starts off and is offered (`GET /offers`).
 | `POST /learning/facts/{id}/allow` | A forgotten fact may be learned again. |
 | `POST /learning/kinds/{kind}/forget` | Forgets every fact of `sleep`, `routine`, `app` or `day`, and keeps the kind from being learned again. |
 | `POST /learning/kinds/{kind}/allow` | The kind may be learned again. |
-| `POST /learning/consolidate` | Runs the consolidation now and answers `{"added", "updated", "kept_out", "dropped", "swept_days", "note", "learners"}`, and `"digests": {"digested", "held", "failed"}` while the digests are on. |
+| `POST /learning/consolidate` | Runs the consolidation now and answers `{"added", "updated", "kept_out", "dropped", "swept_days", "note", "learners"}`, and `"digests": {"digested", "held", "failed"}` while the digests are on, with `"proposals": {"proposed", "read", "held", "failed"}` while the proposals are on too. |
 
 The phone side (offers, "Lo que sé de ti" and the collectors) is described in docs/ANDROID.md, "Learning through permissions".
 
@@ -637,6 +655,7 @@ dismissed is not offered.
 | `learning.visits` | `on` true, `window_days` 30, `radius_m` 100, `min_minutes` 10, `gap_minutes` 30, `max_accuracy_m` 200, `confidence` 0.8 |
 | `learning.places` | `min_visits` 3, `habitual_days` 3, `radius_m` 150, `merge_m` 50, `match_m` 100, `split_ratio` 3, `split_min_visits` 3 |
 | `memory_digest` | `on` false, `min_messages` 4, `max_per_night` 20, `look_back_days` 2, `max_chars` 12000, `timeout_seconds` 60 |
+| `memory_proposals` | `on` false, `max_per_night` 10, `expire_days` 14, `look_back_days` 3, `max_related` 30, `min_word_chars` 5, `max_line_chars` 300, `timeout_seconds` 60, `untrusted_tools` web_search, net_fetch, image_search, attachment_read, `*__*`, `keep_decided` 500 |
 | `memory_model` | `default` (the titler's) |
 | `offers.enabled` | `true` |
 | `offers.dir` | `data/offers` |

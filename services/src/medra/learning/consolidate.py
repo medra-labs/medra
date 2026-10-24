@@ -55,6 +55,7 @@ class Learner:
         self.log_wake = log_wake or (lambda row: None)
         self.gate = gate  # wake/gate.py; the server gives the waker's, so the consolidation is decided and logged there
         self.digests: Any = None  # memory/digest.py; the server gives it, and each night sums up the conversations after the learners
+        self.proposals: Any = None  # memory/proposals.py; after the summaries, changes to the notes proposed to the person
         self.coverage = Coverage(store)
         self.inferred = InferredStore(settings, self.now)
         # Which places provider names new places, by name (naming.py); tests give a fake one so nothing goes out.
@@ -178,12 +179,17 @@ class Learner:
                 if self.digesting():
                     # After the learners: each finished conversation summed up (memory/digest.py), decided by the gate.
                     result["digests"] = await self.digests.night(by_hand=trigger != "time")
+                    if self.proposals is not None and self.proposals.on:
+                        # From the summaries, changes to the notes proposed to the person (memory/proposals.py).
+                        result["proposals"] = await self.proposals.night(by_hand=trigger != "time")
             except Exception as error:
                 self.log_wake({"id": row["id"], "outcome": "error", "reason": str(error)[:200], "ended": self.now().isoformat(timespec="seconds")})
                 raise
             summary = f"{len(result['added'])} new, {len(result['updated'])} seen again, {len(result['dropped'])} dropped"
             if "digests" in result:
                 summary += f", {len(result['digests']['digested'])} conversations summed up"
+            if "proposals" in result:
+                summary += f", {len(result['proposals']['proposed'])} changes to the notes proposed"
             self.log_wake({"id": row["id"], "outcome": "done", "summary": summary, "ended": self.now().isoformat(timespec="seconds")})
             return result
 

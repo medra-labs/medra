@@ -3,6 +3,8 @@ facts, preferences, note lines and proposals in one shape with their origins, an
 changes one through `apply`, answering with the item as read back. Every kind and action is in one table, refused pairs
 included. Every fixture here is invented."""
 
+import json
+from datetime import datetime
 from urllib.parse import quote
 
 import pytest
@@ -10,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from medra.learning.facts import FactBook
 from medra.memory.book import SOURCES, MemoryBook
-from medra.memory.view import ACTIONS, CORRECT, FACT, FORGET, HOLDS, INVALIDATE, INVALIDATED, KINDS, LEARNED, NOTE, OFFERS, PREFERENCE, PROPOSED, RESTORE, WAITING, actions_of
+from medra.memory.view import ACTIONS, CORRECT, FACT, FORGET, HOLDS, INVALIDATE, INVALIDATED, KINDS, LEARNED, NOTE, NOTE_PROPOSAL, OFFERS, PREFERENCE, PROPOSED, RESTORE, WAITING, actions_of
 from medra.profile import Profile
 from medra.server import create_app
 from medra.settings import MemoryViewSettings, Settings
@@ -41,6 +43,10 @@ def make_world(tmp_path, **kw):
     profile.set("style", "playful")
     profile.learn("length", "short", 0.7)
     profile.propose("visual", "mixed", 0.6, "Most answers they kept had a figure")
+    # A change to a note proposed from a conversation (memory/proposals.py), waiting for the person.
+    proposed = {"id": "np1", "op": "add", "note": "study", "line": None, "new": "Studies with music on", "reason": "They said so", "source": {"conversation": "c1", "seq": 4, "agent": "study"},
+                "untrusted": False, "state": "proposed", "made": datetime.now().astimezone().isoformat(timespec="seconds")}
+    (memory.meta_dir / "proposals.json").write_text(json.dumps({"proposals": [proposed]}))
     return cfg, TestClient(create_app(cfg))
 
 
@@ -91,8 +97,11 @@ def test_the_view_has_every_section_in_order_and_one_shape(world):
     assert [(n["text"], n["state"]) for n in notes] == [("Study", HOLDS), ("Studies in the evening", HOLDS), ("Likes 45 minute blocks", INVALIDATED)]
     assert notes[1]["origin"]["kind"] == "outside" and notes[2]["context"]["reason"] == "changed" and notes[0]["context"]["heading"]
     assert notes[1]["context"]["group_title"]
-    proposal = sections["proposals"]["items"][0]
+    proposal, note_proposal = sections["proposals"]["items"]
     assert proposal["state"] == WAITING and proposal["actions"] == [] and proposal["context"]["preference"] == "visual"
+    assert note_proposal["kind"] == NOTE_PROPOSAL and note_proposal["state"] == WAITING and note_proposal["actions"] == []
+    assert note_proposal["text"] == "Studies with music on" and note_proposal["origin"] == {"kind": "conversation", "id": "c1", "agent": "study"}
+    assert note_proposal["context"]["op"] == "add" and note_proposal["context"]["expires"]
 
 
 def test_the_note_of_facts_shows_as_facts_not_twice(world):
@@ -136,6 +145,7 @@ def test_what_each_kind_offers_by_state():
     assert actions_of(PREFERENCE, LEARNED) == [CORRECT]
     assert actions_of(PREFERENCE, INVALIDATED) == [RESTORE]
     assert actions_of(PROPOSED, WAITING) == []
+    assert actions_of(NOTE_PROPOSAL, WAITING) == []
     assert set(OFFERS) == set(KINDS)
     assert all(a in ACTIONS for states in OFFERS.values() for actions in states.values() for a in actions)
 
@@ -166,6 +176,7 @@ CASES = [
     (PREFERENCE, RESTORE, INVALIDATED, None, 200, lambda cfg, item: item["state"] == HOLDS and Profile(cfg).row("style")["value"] == "warm" and Profile(cfg).history("style")[0]["value"] == "playful"),
     (PREFERENCE, INVALIDATE, HOLDS, None, 405, None),
     *[(PROPOSED, action, WAITING, None, 405, None) for action in ACTIONS],
+    *[(NOTE_PROPOSAL, action, WAITING, None, 405, None) for action in ACTIONS],
 ]
 
 
