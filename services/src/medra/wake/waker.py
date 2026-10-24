@@ -197,6 +197,10 @@ class Waker:
                 self.gate.settle()
             except Exception:
                 log.exception("settling the outcomes of the decisions failed")
+            try:
+                self.gate.fit_model()
+            except Exception:
+                log.exception("fitting the wake model failed")
             await sleep(self.settings.wake_tick_seconds)
 
     # --- events ----------------------------------------------------------------------------------------------------

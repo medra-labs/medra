@@ -438,6 +438,8 @@ class Learner:
         if self.runs("sleep") and self.settings.learning.sleep.hmm.on:
             lines += sleep_comparison_text(self.sleep_comparison(), self.settings.learning.sleep.hmm.compare_lines)
         lines += self.segment_lines(today)
+        if self.gate is not None:
+            lines += self.gate.model.lines()
         alarm = self.alarm_line(today)
         if alarm:
             lines.append("For the night review: " + alarm)

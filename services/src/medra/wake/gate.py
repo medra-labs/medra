@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from medra.settings import Settings
+from medra.wake.model import WakeModel
 
 # The schema of the features each decision keeps. A change to what is computed, or how, is a new version.
 FEATURES_VERSION = 1
@@ -288,6 +289,7 @@ class Gate:
 
     def __post_init__(self) -> None:
         self.log = DecisionLog(self.settings.gate.dir)
+        self.model = WakeModel(self.settings, lambda: self.log.since(""))
 
     # --- deciding --------------------------------------------------------------------------------------------------------
 
@@ -332,6 +334,13 @@ class Gate:
             "context": {k: v for k, v in (context or {}).items() if v is not None},
             "features": self.features(agent, now),
         }
+        try:
+            # The wake model in shadow (wake/model.py): its guess goes in the log and nowhere else.
+            shadow = self.model.shadow(str(kind), row["features"])
+        except Exception:
+            shadow = None
+        if shadow is not None:
+            row["shadow_p"] = shadow
         try:
             self.log.append(now.date().isoformat(), row)
         except OSError:
@@ -538,6 +547,17 @@ class Gate:
         if last_full != through:
             self._save_state({**state, "settled_through": last_full})
         return count
+
+    def fit_model(self, force: bool = False) -> dict[str, Any] | None:
+        """Fits the wake model once a day at `gate.model.fit_at` (or now, with [force]) while it is not off. Returns its
+        report, or None when it was not its time."""
+        now = self.now()
+        state = self._state()
+        if self.settings.gate.model.mode == "off" or not (force or self.model.due(now, state.get("model_fitted"))):
+            return None
+        # Marked before it runs: a fit that fails is not tried again every tick.
+        self._save_state({**state, "model_fitted": now.date().isoformat()})
+        return self.model.fit(now)
 
     def _state(self) -> dict[str, Any]:
         try:

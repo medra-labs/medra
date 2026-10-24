@@ -28,7 +28,8 @@ def learning_tools(learner: Learner) -> list[ToolEntry]:
             "What Medra learned about the person (\"Lo que sé de ti\": each fact with where it came from and how sure) and a "
             "summary of the signals they allow for the last days: nights of sleep, phone and app use, notifications by app, "
             "visits to places, the calendar's next events, and the last days cut into segments (sleep, events, visits, phone use), "
-            "each with what it likely was and how likely, and how often the sleep rule and a shadow sleep model agree. Only what the person allowed.",
+            "each with what it likely was and how likely, how often the sleep rule and a shadow sleep model agree, and, while it runs "
+            "in shadow, how the wake model does against always waking. Only what the person allowed.",
             {"days": {"type": "integer", "minimum": 1, "maximum": 60, "description": "How many days back. Unset, a week."}},
             Effect.READ,
             read,

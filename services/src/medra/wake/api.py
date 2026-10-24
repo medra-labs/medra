@@ -162,6 +162,13 @@ def add_wake_routes(app: FastAPI, waker: Waker, routines: RoutineBook, book: Age
         waker.gate.settle()
         return waker.gate.stats(max(1, min(days or g.stats_days, g.keep_days)), bucket or g.stats_hour_bucket)
 
+    @app.get("/decisions/model", dependencies=[Depends(authorize)])
+    async def decision_model() -> dict[str, Any]:
+        """The wake model in shadow (wake/model.py): `mode`, the settled decisions there are against what the fit needs
+        (`data`), and the last fit's report (`last`): its weights by feature and, on held-out days, AUC, Brier, precision
+        and recall against always waking. It only scores; the rules decide."""
+        return waker.gate.model.report()
+
     @app.get("/wakes/away", dependencies=[Depends(authorize)])
     async def away() -> list[dict[str, Any]]:
         """What routines did lately, for the home's "while you were away" block: the runs of the last `wake_away_hours`, at

@@ -599,6 +599,54 @@
   "title": "Horas por tramo",
   "description": "Cuántas horas tiene cada tramo de los recuentos de decisiones por hora, cuando no se pide otro número."
  },
+ "gate.model": {
+  "title": "Modelo de despertar",
+  "description": "Un modelo de si merece la pena despertar, aprendido del registro de decisiones. En sombra solo apunta su estimación; deciden las reglas."
+ },
+ "gate.model.mode": {
+  "title": "Modo del modelo",
+  "description": "`off`: no se ajusta ningún modelo y las decisiones no llevan puntuación. `shadow`: cada noche se ajusta un modelo cuando hay datos suficientes, y cada decisión apunta la probabilidad que le da de merecer la pena; siguen decidiendo las reglas."
+ },
+ "gate.model.fit_at": {
+  "title": "Hora de ajuste",
+  "description": "A qué hora, cada día, se vuelve a ajustar el modelo con el registro de decisiones, como HH:MM."
+ },
+ "gate.model.kinds": {
+  "title": "Tipos que aprende",
+  "description": "De qué tipos de decisión aprende el modelo y a cuáles pone nota. Se dejan fuera las que la persona pidió a mano: su resultado dice poco de cuándo despertar."
+ },
+ "gate.model.positive": {
+  "title": "Etiquetas buenas",
+  "description": "Las etiquetas fijadas que cuentan como que mereció la pena despertar."
+ },
+ "gate.model.negative": {
+  "title": "Etiquetas malas",
+  "description": "Las etiquetas fijadas que cuentan como que no mereció la pena. Una etiqueta que no esté en ninguna de las dos listas queda fuera del ajuste."
+ },
+ "gate.model.min_labels": {
+  "title": "Mínimo de decisiones",
+  "description": "Cuántas decisiones fijadas, buenas o malas, debe tener el registro para ajustar el modelo."
+ },
+ "gate.model.min_per_class": {
+  "title": "Mínimo por clase",
+  "description": "Cuántas de ellas tienen que ser buenas, y cuántas malas, para ajustar el modelo."
+ },
+ "gate.model.min_days": {
+  "title": "Mínimo de días",
+  "description": "Cuántos días, de la primera decisión fijada a la última, debe abarcar el registro para ajustar el modelo."
+ },
+ "gate.model.holdout_days": {
+  "title": "Días de prueba",
+  "description": "Cuántos de los últimos días se apartan del ajuste para medir el modelo frente a despertar siempre."
+ },
+ "gate.model.threshold": {
+  "title": "Umbral del modelo",
+  "description": "La probabilidad a partir de la cual el modelo despertaría, para su precisión y su exhaustividad en el informe."
+ },
+ "gate.model.strength": {
+  "title": "Libertad del modelo",
+  "description": "Cuánto se deja llevar el modelo por los datos (la inversa de su regularización). Más bajo mantiene sus pesos pequeños con pocos datos."
+ },
  "gate.words": {
   "title": "Palabras del porqué",
   "description": "Cómo se le dice a la persona por qué se despertó un agente, qué regla decidió y lo que se sabía entonces, por código de idioma; el inglés es la reserva."

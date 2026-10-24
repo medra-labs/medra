@@ -1814,6 +1814,30 @@ def _gate_words() -> dict[str, dict[str, str]]:
     }
 
 
+class GateModel(Strict):
+    """A small model of whether a wake is worth it (wake/model.py): a logistic regression fitted each night on the settled
+    decisions of the log, once there are enough of them. In shadow it only writes its probability, `shadow_p`, next to
+    each decision; the rules still decide."""
+
+    mode: Literal["off", "shadow"] = Field(default="off", description="off: no model is fitted and decisions carry no score. shadow: a model is fitted each night once there is enough data, and each decision logs how likely it thinks the wake is worth it; the rules still decide.")
+    fit_at: str = Field(default="04:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="When, every day, the model is fitted again on the decision log, as HH:MM.")
+    kinds: list[str] = Field(default_factory=lambda: ["routine_time", "routine_event", "notice"], description="Which kinds of decision the model learns from and scores. Those the person asked for by hand are left out: their outcome says little about when to wake.")
+    positive: list[str] = Field(default_factory=lambda: ["acted", "opened"], description="The settled labels that count as worth waking for.")
+    negative: list[str] = Field(default_factory=lambda: ["dismissed", "muted", "nothing"], description="The settled labels that count as not worth it. A label in neither list is left out of the fit.")
+    min_labels: int = Field(default=300, ge=2, description="How many settled decisions, worth it or not, the log must have before the model is fitted.")
+    min_per_class: int = Field(default=50, ge=1, description="How many of those must be worth it, and how many not, before the model is fitted.")
+    min_days: int = Field(default=28, ge=1, description="How many days, from the first settled decision to the last, the log must span before the model is fitted.")
+    holdout_days: int = Field(default=7, ge=1, description="How many of the last days are kept out of the fit to measure the model against always waking.")
+    threshold: float = Field(default=0.5, gt=0, lt=1, description="The probability from which the model would wake, for its precision and recall in the report.")
+    strength: float = Field(default=1.0, gt=0, description="How freely the model follows the data (the inverse of its regularization). Lower keeps its weights small on little data.")
+
+    @model_validator(mode="after")
+    def _apart(self) -> "GateModel":
+        if set(self.positive) & set(self.negative):
+            raise ValueError("gate.model.positive and gate.model.negative must not share a label")
+        return self
+
+
 class Gate(Strict):
     """The one place that decides whether an agent wakes or a notice goes out (wake/gate.py), and the log of every decision
     with what was known then and what came of it, for learning later when to wake. Today it decides by the rules only."""
@@ -1825,6 +1849,7 @@ class Gate(Strict):
     settle_every_minutes: float = Field(default=60.0, gt=0, description="How often the outcomes past their time are settled in the log.")
     stats_days: int = Field(default=30, ge=1, description="How many days the decision counts look back over when no other number is asked for.")
     stats_hour_bucket: int = Field(default=3, ge=1, le=24, description="How many hours each bucket of the decision counts by hour holds, when no other number is asked for.")
+    model: GateModel = Field(default_factory=GateModel, description="A model of whether a wake is worth it, learned from the decision log. In shadow it only records its guess; the rules decide.")
     words: dict[str, dict[str, str]] = Field(default_factory=_gate_words, description="How a wake's reason, its rule and what was known then are said to the person, by language code; English is the fallback.")
 
 

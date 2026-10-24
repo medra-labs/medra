@@ -366,6 +366,14 @@ the rules that were already there, and decides exactly what was decided before.
   `label`: `acted`, `opened`, `seen`, `dismissed`, `muted`, `produced` (it did something nobody looked at), `nothing`, or
   `not_run` (it did not go, or its run never started). Before that the label is `pending`, or what the person already did.
   The scheduler settles every `gate.settle_every_minutes` (60).
+- **The wake model, in shadow.** `src/medra/wake/model.py`, off until `gate.model.mode` is `shadow`. Each night at
+  `gate.model.fit_at` (04:00) a logistic regression is fitted on the settled decisions that went, of the kinds in
+  `gate.model.kinds` (`routine_time`, `routine_event`, `notice`): labels in `positive` (`acted`, `opened`) are worth it,
+  those in `negative` (`dismissed`, `muted`, `nothing`) are not, the rest are left out. It fits only with `min_labels`
+  (300), `min_per_class` (50) and `min_days` (28). A fit without the last `holdout_days` (7) is first scored on them
+  against always waking (AUC, Brier, precision and recall at `threshold`). The model is plain numbers in
+  `gate.dir/model.json` with its report; each decision of those kinds then logs `shadow_p`, and the rules still decide.
+  The adviser's `learning_read` reads the report in three lines.
 - **Why it woke.** `GET /wakes?lang=es` gives each wake a `why`: `{decision, kind, because, layer, rule, went, features,
   outcome, says}`, where `says` has `because`, `rule`, `decision`, `known` (one line per feature worth saying) and
   `outcome` in the person's words (`gate.words`). A wake from before the gate has `why: null`.
@@ -387,6 +395,7 @@ sends it with its next fetch.
 | `GET /decisions?days=&agent=&kind=&limit=` | The decisions of the last `days` (1), newest first, with features and their outcome so far. Read only. |
 | `GET /decisions/stats?days=&bucket=` | Counts over `days` (`gate.stats_days`, 30): `total`, `by_agent`, `by_kind`, `by_hour` in buckets of `bucket` hours (`gate.stats_hour_bucket`, 3), each `{considered, went, rules, outcomes}`. Outcomes are settled labels; the rest count as `pending`. |
 | `POST /notifications/outcome` | What the person did with notifications the phone showed. |
+| `GET /decisions/model` | The wake model in shadow: `mode`, `data` (the settled decisions there are against what the fit needs) and `last` (the last fit's report). |
 
 ## While you were away
 
