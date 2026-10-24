@@ -44,6 +44,12 @@ interface SandboxHost {
 
   /** The name of the person's app [id], for a question about reading its data; null when it is not known. */
   suspend fun appName(id: String): String? = null
+
+  /**
+   * What the server says of capability [id] for this app (its permission now and how the person set it), or null when the
+   * app does not declare it or the server could not be asked: phone/Capabilities.kt reads null as denied.
+   */
+  suspend fun capability(id: String): dev.medra.app.phone.CapGrant? = null
 }
 
 /** The host for a part outside an app: it has the screen's variables and nothing else. */
@@ -91,7 +97,14 @@ object BridgeProtocol {
       context?.let { put("context", it) }
     }).toString()
 
-  fun refused(id: Long, error: String): String = JsonObject(mapOf("id" to JsonPrimitive(id), "ok" to JsonPrimitive(false), "error" to JsonPrimitive(error))).toString()
+  /** A call that cannot go on: [error] says why, and [code] (a capability's, phone/Capabilities.kt) is the rejection's `error.code`. */
+  fun refused(id: Long, error: String, code: String? = null): String =
+    JsonObject(buildMap {
+      put("id", JsonPrimitive(id))
+      put("ok", JsonPrimitive(false))
+      put("error", JsonPrimitive(error))
+      code?.let { put("code", JsonPrimitive(it)) }
+    }).toString()
 
   fun pushContext(context: JsonObject): String = JsonObject(mapOf("event" to JsonPrimitive("context"), "context" to context)).toString()
 

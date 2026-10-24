@@ -37,6 +37,10 @@
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
+        <!-- The phone's text-to-speech engine, for reading a text aloud (medra.speak, phone_speak). -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
         <!-- "Open Tailscale", when the server's address is a tailnet one. -->
         <package android:name="com.tailscale.ipn" />
     </queries>
@@ -86,6 +90,13 @@
             android:theme="@style/Theme.Medra.App" />
 
         <!-- Picks which of the person's apps a widget shows. Launchers open it when the widget is placed. -->
+        <!-- Opens the system's photo picker for a reading (medra.ocr, phone_ocr) and closes with the photo picked. -->
+        <activity
+            android:name=".phone.PhotoPickActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.Medra.Pick" />
+
         <activity
             android:name=".widgets.WidgetConfigActivity"
             android:exported="true"

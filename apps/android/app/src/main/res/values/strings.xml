@@ -162,6 +162,9 @@
     <string name="sandbox_wants_network">This app wants to connect to %1$s</string>
     <string name="sandbox_wants_tool">This app wants to use %1$s</string>
     <string name="sandbox_reads_own">It also reads your entries in this app</string>
+    <string name="sandbox_wants_ocr">This app wants to read the text in a photo you pick</string>
+    <string name="sandbox_wants_speak">This app wants to read text aloud</string>
+    <string name="sandbox_ocr_stays">The photo stays on this phone. The app only gets its text.</string>
     <string name="sandbox_no">No</string>
     <!-- The words of a button in an app's free-form part that goes back or cancels: the system's back taps it first. -->
     <!-- The same in English, read in every language too, since a part may be written in English. -->
@@ -372,6 +375,10 @@
     <string name="phone_not_shown">Nothing came up on screen</string>
     <string name="phone_failed">The phone couldn\'t do it</string>
     <string name="phone_not_done">Not done</string>
+    <string name="phone_cap_done">Done on the phone</string>
+    <string name="phone_cap_cancelled">Closed before it finished</string>
+    <string name="phone_cap_unavailable">This phone can\'t do it right now</string>
+    <string name="phone_cap_denied">Not allowed on this phone</string>
 
     <!-- Learning through permissions: the offers and "Lo que sé de ti" (ui/learning). -->
     <string name="removed_fact">Forgot %1$s</string>

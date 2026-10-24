@@ -64,6 +64,14 @@ import dev.medra.app.ui.actions.disclosureOut
 import dev.medra.app.ui.motion.LocalMotion
 import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.data.PictureFinder
+import dev.medra.app.phone.CapCaller
+import dev.medra.app.phone.CapError
+import dev.medra.app.phone.CapResult
+import dev.medra.app.phone.CapVerdict
+import dev.medra.app.phone.Capability
+import dev.medra.app.phone.PhoneCapabilities
+import dev.medra.app.phone.PhoneSpeech
+import dev.medra.app.phone.capabilityAllowed
 import dev.medra.app.ui.render.LocalLive
 import dev.medra.app.ui.render.LocalPictureFinder
 import dev.medra.app.ui.render.apps.Bell
@@ -174,7 +182,8 @@ fun PieceSandbox(p: Piece.Sandbox, fill: Boolean = false) {
       scope.launch { answer(call, view, current.value, hostNow.value, liveNow.value, questions, finder, look.maxPictureBytes, drafts) }
     }
   }
-  DisposableEffect(webView) { onDispose { webView.keepScreenOn = false; webView.destroy() } }
+  // A part that goes away takes its voice with it (medra.speak).
+  DisposableEffect(webView) { onDispose { PhoneSpeech.stop(webView); webView.keepScreenOn = false; webView.destroy() } }
   // Inside an app, the system's back first closes what the part has open (its form, a dialog) and only then leaves.
   val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
   val lifecycle = LocalLifecycleOwner.current
@@ -275,15 +284,23 @@ private fun PermissionCard(q: Question, inApp: Boolean, answer: (Boolean) -> Uni
   val colors = MaterialTheme.colorScheme
   run {
     Column(Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(20.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      val capability = dev.medra.app.phone.Capability.ofKey(q.tool)
       val words = when (q.asked) {
         SandboxDocument.Asked.Network -> R.string.sandbox_wants_network
         SandboxDocument.Asked.AppData -> R.string.sandbox_wants_app_data
+        SandboxDocument.Asked.Capability -> when (capability) {
+          dev.medra.app.phone.Capability.Ocr -> R.string.sandbox_wants_ocr
+          dev.medra.app.phone.Capability.Speak -> R.string.sandbox_wants_speak
+          else -> R.string.sandbox_wants_tool
+        }
         SandboxDocument.Asked.Tool -> R.string.sandbox_wants_tool
       }
       Text(stringResource(words, q.title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-      // Reading another app is only reading: it never changes it. Anything else may also read this app's own entries.
+      // Reading another app is only reading: it never changes it. A photo read on the phone stays there. Anything else may
+      // also read this app's own entries.
       if (q.asked == SandboxDocument.Asked.AppData) Text(stringResource(R.string.sandbox_reads_other_only), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-      else if (inApp) Text(stringResource(R.string.sandbox_reads_own), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+      else if (capability == dev.medra.app.phone.Capability.Ocr) Text(stringResource(R.string.sandbox_ocr_stays), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+      else if (inApp && q.asked != SandboxDocument.Asked.Capability) Text(stringResource(R.string.sandbox_reads_own), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.sandbox_allow), color = colors.onPrimary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.background(colors.primary, CircleShape).pressTone(CircleShape) { answer(true) }.padding(horizontal = 18.dp, vertical = 11.dp))
         Text(stringResource(R.string.sandbox_no), color = colors.onSurface, style = MaterialTheme.typography.labelLarge, modifier = Modifier.background(colors.surfaceContainer, CircleShape).pressTone(CircleShape) { answer(false) }.padding(horizontal = 18.dp, vertical = 11.dp))
@@ -354,6 +371,12 @@ private suspend fun answer(call: BridgeCall, view: WebView, ctx: JsonObject, hos
       send(view, BridgeProtocol.ok(call.id, value = url?.let { JsonPrimitive(it) } ?: JsonNull))
     }
     "awake" -> view.post { view.keepScreenOn = (call.args as? JsonPrimitive)?.contentOrNull == "true"; send(view, BridgeProtocol.ok(call.id)) }
+    // medra.ocr, medra.speak and the rest of the phone's capabilities (phone/Capabilities.kt).
+    "cap" -> {
+      val o = call.args as? JsonObject
+      val cap = (o?.get("id") as? JsonPrimitive)?.contentOrNull.orEmpty()
+      runCapability(call.id, cap, o?.get("args") as? JsonObject ?: JsonObject(emptyMap()), view, host, questions)
+    }
     else -> send(view, BridgeProtocol.refused(call.id, "the bridge has no ${call.op}"))
   }
 }
@@ -368,6 +391,35 @@ private suspend fun runTool(id: Long, name: String, args: JsonObject, view: WebV
       CoroutineScope(Dispatchers.Main).launch {
         host.grant(answer.tool, allow)
         if (allow) runTool(id, name, args, view, host, questions, ctx) else send(view, BridgeProtocol.refused(id, "the person did not allow it"))
+      }
+    }
+  }
+}
+
+/**
+ * A capability call of a part: the one rule says whether it goes on (capabilityAllowed, from what the server decided for
+ * this app), the person is asked under the part when the server says to ask, and the phone does it. A refusal carries
+ * its code, as the bridge's contract says (denied, unavailable, cancelled, invalid, failed).
+ */
+private suspend fun runCapability(id: Long, cap: String, args: JsonObject, view: WebView, host: SandboxHost, questions: MutableList<Question>) {
+  val grant = if (host.app != null) withContext(Dispatchers.IO) { host.capability(cap) } else null
+  val caller = if (host.app != null) CapCaller.App else CapCaller.Chat
+  when (val verdict = capabilityAllowed(caller, cap, grant)) {
+    is CapVerdict.Refused -> send(view, BridgeProtocol.refused(id, verdict.code, verdict.code))
+    is CapVerdict.Ask -> {
+      val key = Capability.of(cap)?.key ?: return send(view, BridgeProtocol.refused(id, CapError.DENIED, CapError.DENIED))
+      questions += Question(key, verdict.title) { allow ->
+        CoroutineScope(Dispatchers.Main).launch {
+          host.grant(key, allow)
+          if (allow) runCapability(id, cap, args, view, host, questions) else send(view, BridgeProtocol.refused(id, CapError.DENIED, CapError.DENIED))
+        }
+      }
+    }
+    CapVerdict.Go -> {
+      val capability = Capability.of(cap) ?: return send(view, BridgeProtocol.refused(id, CapError.DENIED, CapError.DENIED))
+      when (val result = PhoneCapabilities.run(view.context, capability, args, grant?.options ?: JsonObject(emptyMap()), owner = view)) {
+        is CapResult.Done -> send(view, BridgeProtocol.ok(id, value = result.value))
+        is CapResult.Failed -> send(view, BridgeProtocol.refused(id, result.message, result.code))
       }
     }
   }

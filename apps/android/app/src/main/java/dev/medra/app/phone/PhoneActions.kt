@@ -79,7 +79,7 @@ sealed interface PhoneTarget {
  * What an agent asks the phone to do: the kind, its fields as the server sent them, the line that says it, which app an
  * `open_app` means ([target]) and until when it may still be done ([until], ISO 8601 with its offset, null when not said).
  */
-data class PhoneAction(val kind: String, val params: JsonObject, val title: String, val target: PhoneTarget = PhoneTarget.Installed, val until: String? = null) {
+data class PhoneAction(val kind: String, val params: JsonObject, val title: String, val target: PhoneTarget = PhoneTarget.Installed, val until: String? = null, val options: JsonObject = JsonObject(emptyMap())) {
   companion object {
     /**
      * An action as the server writes it, in an `ask` event of `kind: phone` or a row of `GET /phone/actions`: the one
@@ -89,7 +89,8 @@ data class PhoneAction(val kind: String, val params: JsonObject, val title: Stri
       val kind = (o["action"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
       val params = o["params"] as? JsonObject ?: return null
       val until = (o["until"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
-      return PhoneAction(kind, params, (o["title"] as? JsonPrimitive)?.contentOrNull.orEmpty(), PhoneTarget.of(o["target"] as? JsonObject), until)
+      // A capability's action (phone/Capabilities.kt) carries how the person set it: the voice's language, how much text.
+      return PhoneAction(kind, params, (o["title"] as? JsonPrimitive)?.contentOrNull.orEmpty(), PhoneTarget.of(o["target"] as? JsonObject), until, o["options"] as? JsonObject ?: JsonObject(emptyMap()))
     }
   }
 }
@@ -97,9 +98,10 @@ data class PhoneAction(val kind: String, val params: JsonObject, val title: Stri
 /**
  * What came of an action, as the phone saw it: [done] with the [app] that showed it (null when it is the system's chooser or
  * a name the phone cannot read), or why nothing showed ([why], one of [PhoneResult.Companion]'s), with the [name] asked for and
- * the [candidates] that matched it when an app's name was not one.
+ * the [candidates] that matched it when an app's name was not one. A capability's action (phone/Capabilities.kt) gives back
+ * its [result] (the text read from a photo), and its [why] is one of [CapError]'s.
  */
-data class PhoneResult(val done: Boolean, val why: String? = null, val app: String? = null, val name: String? = null, val candidates: List<String> = emptyList(), val error: String? = null) {
+data class PhoneResult(val done: Boolean, val why: String? = null, val app: String? = null, val name: String? = null, val candidates: List<String> = emptyList(), val error: String? = null, val result: JsonObject? = null) {
   companion object {
     /** No app on the phone handles the intent. */
     const val NO_APP = "no_app"
@@ -130,11 +132,16 @@ object MedraForeground {
   /** The link of the Medra screen resumed last (an app's `medra://app/<id>`), or null for one opened without a link. */
   private val front = MutableStateFlow<String?>(null)
 
+  /** The Medra screen resumed last, while it is resumed, so a screen Medra opens for a call (the photo picker) joins its task. */
+  @Volatile private var current: java.lang.ref.WeakReference<Activity>? = null
+
+  fun activity(): Activity? = current?.get()?.takeIf { !it.isFinishing && resumed.value > 0 }
+
   /** Counts Medra's resumed activities, from the application, for every screen at once. */
   fun track(application: Application) {
     application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
-      override fun onActivityResumed(activity: Activity) { front.value = activity.intent?.dataString; resumed.value += 1 }
-      override fun onActivityPaused(activity: Activity) { resumed.value = maxOf(0, resumed.value - 1) }
+      override fun onActivityResumed(activity: Activity) { front.value = activity.intent?.dataString; current = java.lang.ref.WeakReference(activity); resumed.value += 1 }
+      override fun onActivityPaused(activity: Activity) { if (current?.get() === activity) current = null; resumed.value = maxOf(0, resumed.value - 1) }
       override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
       override fun onActivityStarted(activity: Activity) {}
       override fun onActivityStopped(activity: Activity) {}
@@ -380,8 +387,14 @@ fun interface PhoneActor {
   suspend fun perform(action: PhoneAction): PhoneResult
 
   companion object {
-    /** The phone's own: its installed apps are read only for an action that names one. */
+    /**
+     * The phone's own: its installed apps are read only for an action that names one. A capability (reading a photo,
+     * speaking) is done by the phone's small models instead of an intent (phone/Capabilities.kt).
+     */
     fun of(context: Context, settings: PhoneActionSettings = PhoneActionSettings()): PhoneActor =
-      PhoneActor { action -> PhoneActions.perform(context, action, { dev.medra.app.data.PackageManagerApps(context).launchable() }, settings) }
+      PhoneActor { action ->
+        Capability.of(action.kind)?.let { PhoneCapabilities.perform(context, it, action) }
+          ?: PhoneActions.perform(context, action, { dev.medra.app.data.PackageManagerApps(context).launchable() }, settings)
+      }
   }
 }

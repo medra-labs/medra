@@ -58,6 +58,9 @@ function onMessage(e: MessageEvent) {
     case "image":
       // No backend to find a picture with: the part gets none and shows what it does without one.
       return reply({ ok: true, value: null });
+    case "cap":
+      // medra.ocr, medra.speak and the rest need a phone: in the demo they fail as unavailable (bridge.md).
+      return reply({ ok: false, code: "unavailable", error: "the web demo has no phone to do this" });
     default:
       return reply({ ok: false, error: "the demo has no backend, so a part's tools are not there" });
   }

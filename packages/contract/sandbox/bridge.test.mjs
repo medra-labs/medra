@@ -130,3 +130,26 @@ test("what is typed is kept, put back in the same field when the form opens agai
   await saving;
   assert.deepEqual(again.posted.filter((m) => m.op === "draft").at(-1).args, {});
 });
+
+test("every capability goes to the host as one cap call, and a refusal rejects with its code", async () => {
+  const p = page();
+  const table = [
+    [() => p.medra.ocr(), { id: "ocr", args: {} }, "denied"],
+    [() => p.medra.ocr("data:image/png;base64,AAAA"), { id: "ocr", args: { image: "data:image/png;base64,AAAA" } }, "invalid"],
+    [() => p.medra.speak("Hola", { rate: 1.2 }), { id: "speak", args: { text: "Hola", rate: 1.2 } }, "cancelled"],
+    [() => p.medra.listen({ language: "es-ES" }), { id: "listen", args: { language: "es-ES" } }, "unavailable"],
+    [() => p.medra.translate("Hola", { to: "en" }), { id: "translate", args: { text: "Hola", to: "en" } }, "failed"],
+  ];
+  for (const [call, sent, code] of table) {
+    const promise = call();
+    const msg = p.posted.at(-1);
+    assert.equal(msg.op, "cap");
+    assert.deepEqual(msg.args, sent);
+    p.answer(msg.id, { ok: false, code, error: "why" });
+    await assert.rejects(promise, (e) => e.code === code && e.message === "why");
+  }
+  // Allowed: the call resolves with what the phone gave back.
+  const reading = p.medra.ocr();
+  p.answer(p.posted.at(-1).id, { ok: true, value: { text: "Pan 1,20", blocks: [] } });
+  assert.deepEqual(await reading, { text: "Pan 1,20", blocks: [] });
+});

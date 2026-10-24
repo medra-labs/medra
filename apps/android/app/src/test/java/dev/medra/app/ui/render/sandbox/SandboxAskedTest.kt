@@ -18,6 +18,11 @@ class SandboxAskedTest {
       "app_data" to SandboxDocument.Asked.Tool,
       "app:" to SandboxDocument.Asked.Tool,
       "notes_read" to SandboxDocument.Asked.Tool,
+      "cap:ocr" to SandboxDocument.Asked.Capability,
+      "cap:speak" to SandboxDocument.Asked.Capability,
+      "cap:listen" to SandboxDocument.Asked.Capability,
+      "cap:translate" to SandboxDocument.Asked.Capability,
+      "cap:fly" to SandboxDocument.Asked.Tool,
     )
     for ((tool, asked) in table) assertEquals(tool, asked, SandboxDocument.asked(tool))
     assertEquals("agua", SandboxDocument.appOf("app:agua"))

@@ -59,7 +59,12 @@
     if (msg.ok) {
       if (msg.context) apply(msg.context);
       waiting.resolve(msg.context || msg.value);
-    } else waiting.reject(new Error(msg.error || "refused"));
+    } else {
+      // A capability's refusal says why in error.code (denied, unavailable, cancelled, invalid, failed).
+      var error = new Error(msg.error || "refused");
+      if (msg.code) error.code = msg.code;
+      waiting.reject(error);
+    }
   }
 
   window.__medraReceive = receive;
@@ -74,6 +79,10 @@
     /** Runs a tool. Resolves with its answer (text, or the new context for the app's own data). */
     call: function (name, args) { return send("tool", { name: name, args: args || {} }); },
   });
+
+  // What the phone does with a small model of its own, each declared as cap:<id> and allowed by the person per app
+  // (services/skills/app-maker/references/bridge.md). Every one is a "cap" call; a refusal rejects with error.code.
+  function capability(id, args) { return send("cap", { id: id, args: args || {} }); }
 
   // ready works as a promise (medra.ready.then(...)) and as a call (medra.ready().then(...), await medra.ready()).
   function readyBoth() { return ready; }
@@ -110,6 +119,14 @@
      * ratio is "wide", "square" or "cover". An element with data-find="..." gets its picture by itself.
      */
     image: function (find, ratio) { return send("image", { find: String(find || ""), ratio: ratio || null }).then(function (v) { return v || null; }, function () { return null; }); },
+    /** The text in a picture: { text, blocks: [{ text, box }] }. image is a data: URL; left out, the phone opens its photo picker. */
+    ocr: function (image) { return capability("ocr", image === undefined || image === null ? {} : { image: image }); },
+    /** What the person says, as text: { text, alternatives, language }. opts: { language, prompt }. */
+    listen: function (opts) { return capability("listen", opts || {}); },
+    /** Reads text aloud; resolves { spoken: true } once it finished. opts: { language, rate, pitch }. */
+    speak: function (text, opts) { var o = opts || {}; return capability("speak", { text: text, language: o.language, rate: o.rate, pitch: o.pitch }); },
+    /** A text in another language: { text, from, to }. opts: { to, from }. */
+    translate: function (text, opts) { var o = opts || {}; return capability("translate", { text: text, to: o.to, from: o.from }); },
     /** The system's back while the part is on screen: cb closes what the part has open and returns true, or returns false to let back go on. */
     onBack: function (cb) { if (typeof cb === "function") backs.push(cb); },
   };

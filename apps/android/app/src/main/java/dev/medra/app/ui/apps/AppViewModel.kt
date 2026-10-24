@@ -290,6 +290,9 @@ class AppViewModel(
   /** The name of the person's app [other], for a question about reading its data. */
   suspend fun appName(other: String): String? = source.appName(other)
 
+  /** What the server says of a capability of the phone for this app's parts, read at each call. */
+  suspend fun capability(cap: String): dev.medra.app.phone.CapGrant? = source.capability(id, cap)
+
   /** Forgets every answer the person gave this app, so each tool and host asks again. */
   fun forgetAnswers() {
     viewModelScope.launch {

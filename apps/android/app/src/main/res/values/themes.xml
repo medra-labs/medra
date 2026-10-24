@@ -8,6 +8,7 @@
         <item name="android:windowBackground">@color/medra_ground</item>
     </style>
     <!-- A free-form part's WebView: its prefers-color-scheme follows isLightTheme, so it is made in Medra's light or dark. -->
+    <style name="Theme.Medra.Pick" parent="android:Theme.Translucent.NoTitleBar" />
     <style name="Theme.Medra.Sandbox.Light" parent="android:Theme.Material.Light.NoActionBar" />
     <style name="Theme.Medra.Sandbox.Dark" parent="android:Theme.Material.NoActionBar" />
 </resources>

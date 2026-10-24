@@ -15,13 +15,17 @@ object SandboxDocument {
   /** What a part declares to read another app's data: "app:agua" reads Agua, never changes it. */
   const val APP = "app:"
 
-  /** What a question about [tool] is about: a host to connect to, another app's data to read, or one of Medra's tools. */
-  enum class Asked { Network, AppData, Tool }
+  /**
+   * What a question about [tool] is about: a host to connect to, another app's data to read, something the phone does with
+   * a small model of its own (`cap:ocr`, phone/Capabilities.kt), or one of Medra's tools.
+   */
+  enum class Asked { Network, AppData, Capability, Tool }
 
   /** The one rule for every kind of question a part's tool raises, so each is asked in its own words. */
   fun asked(tool: String): Asked = when {
     tool.startsWith(NETWORK) -> Asked.Network
     tool.startsWith(APP) && tool.length > APP.length -> Asked.AppData
+    dev.medra.app.phone.Capability.ofKey(tool) != null -> Asked.Capability
     else -> Asked.Tool
   }
 
