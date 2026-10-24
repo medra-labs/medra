@@ -67,6 +67,7 @@ class Learner:
         self.sycophancy: Any = None  # medra/sycophancy.py; the server gives it, and its last result is in the summary
         self.notifications: Any = None  # wake/router.py; the server gives it, and notifications that arrive become events
         self.form: Any = None  # medra/form.py's FormStore; the server gives it, and `reading` signals move the learned form
+        self.form_compare: Any = None  # medra/form_compare.py; the server gives it, and the comparison is in the summary
         self.coverage = Coverage(store)
         self.inferred = InferredStore(settings, self.now)
         # Which places provider names new places, by name (naming.py); tests give a fake one so nothing goes out.
@@ -444,6 +445,8 @@ class Learner:
             lines += self.gate.model.lines()
         if self.sycophancy is not None:
             lines += self.sycophancy.lines()
+        if self.form_compare is not None:
+            lines += self.form_compare.lines()
         alarm = self.alarm_line(today)
         if alarm:
             lines.append("For the night review: " + alarm)
