@@ -106,9 +106,11 @@ class FactBook:
             "forgotten": raw.get("forgotten") if isinstance(raw.get("forgotten"), dict) else {},
             "forgotten_kinds": raw.get("forgotten_kinds") if isinstance(raw.get("forgotten_kinds"), dict) else {},
             "note": raw.get("note") if isinstance(raw.get("note"), dict) else {},
+            "history": [h for h in raw.get("history") or [] if isinstance(h, dict)] if isinstance(raw.get("history"), list) else [],
         }
 
     def _write(self, data: dict[str, Any]) -> None:
+        data["history"] = data.get("history", [])[-self.settings.memory_history_max :]
         write_atomic(self.path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
     # --- the learners ------------------------------------------------------------------------------------------
@@ -142,10 +144,17 @@ class FactBook:
             except ValueError:
                 seen = oldest - timedelta(days=1)
             if seen < oldest:
-                del data["facts"][fact_id]
+                self._retire(data, fact_id, "not_seen")
                 out["dropped"].append(fact_id)
         self._write(data)
         return out
+
+    def _retire(self, data: dict[str, Any], fact_id: str, reason: str) -> None:
+        """The fact no longer holds. With `memory_invalidate` it goes to the history, with since when it held
+        (`valid_from`, when it was first seen), until when (`valid_until`) and why; without, it is deleted."""
+        fact = data["facts"].pop(fact_id, None)
+        if fact is not None and self.settings.memory_invalidate:
+            data["history"].append({**fact, "valid_from": fact.get("first_seen"), "valid_until": now_iso(self.now()), "reason": reason})
 
     # --- the person ------------------------------------------------------------------------------------------
 
@@ -188,11 +197,12 @@ class FactBook:
         return fact
 
     def forget(self, fact_id: str) -> None:
-        """Deletes the fact and keeps its id as forgotten: it is not learned again until the person allows it."""
+        """Takes the fact out (to the history, with `memory_invalidate`) and keeps its id as forgotten: it is not learned
+        again until the person allows it."""
         data = self._read()
         if fact_id not in data["facts"] and fact_id not in data["forgotten"]:
             raise FactError("there is no such fact", 404)
-        data["facts"].pop(fact_id, None)
+        self._retire(data, fact_id, "forgotten")
         data["forgotten"][fact_id] = now_iso(self.now())
         self._write(data)
 
@@ -202,7 +212,7 @@ class FactBook:
         data = self._read()
         gone = [i for i, f in data["facts"].items() if f.get("kind") == kind]
         for fact_id in gone:
-            del data["facts"][fact_id]
+            self._retire(data, fact_id, "forgotten")
         data["forgotten_kinds"][kind] = now_iso(self.now())
         self._write(data)
         return gone
@@ -249,6 +259,8 @@ class FactBook:
             "facts": [self.row(f, words) for f in facts],
             "forgotten": sorted(data["forgotten"]),
             "forgotten_kinds": sorted(data["forgotten_kinds"]),
+            # The facts that no longer hold, newest first, each with until when it held and why.
+            "history": [{**self.row(f, words), "valid_from": f.get("valid_from"), "valid_until": f.get("valid_until"), "reason": f.get("reason")} for f in reversed(data["history"]) if f.get("id") and f.get("kind")],
         }
 
     # --- the note ---------------------------------------------------------------------------------------------
@@ -285,7 +297,7 @@ class FactBook:
         if not lines and not memory.exists(name):
             return name
         try:
-            memory.agent_sets(name, list(lines.values()), WRITER, self.settings.learning.note_group)
+            memory.agent_sets(name, list(lines.values()), WRITER, self.settings.learning.note_group, ids=list(lines))
         except NoteError:
             log.warning("the note of facts %s could not be written", name)
             return name

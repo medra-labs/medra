@@ -15,6 +15,7 @@
     "notes_search",
     "weather_forecast",
     "notes_add",
+    "notes_invalidate",
     "web_search",
     "image_search",
     "app_offer",

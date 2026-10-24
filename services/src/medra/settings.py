@@ -1593,7 +1593,7 @@ class Incognito(Strict):
 
     enabled: bool = Field(default=True, description="Whether a conversation can be started in incognito.")
     tools_out: list[str] = Field(
-        default_factory=lambda: ["notes_add", "skill_write", "instructions_edit", "agent_make"],
+        default_factory=lambda: ["notes_add", "notes_invalidate", "skill_write", "instructions_edit", "agent_make"],
         description="The tools an agent does not get in an incognito conversation: those that write what Medra keeps about the person.",
     )
     instruction: str = Field(
@@ -1817,6 +1817,9 @@ class Settings(Strict):
     memory_default_group: str = Field(default="other", description="The group of a note that has none.")
     memory_log_max: int = Field(default=500, ge=1, description="How many changes the log of one note keeps.")
     memory_show_app_notes: bool = Field(default=False, description="Whether the notes apps keep their data in show among what Medra knows about the person.")
+    memory_provenance: bool = Field(default=True, description="Whether each line of a note keeps where it came from (the person, an agent, a conversation, a signal, a proposal, an edit outside Medra) and since when it holds.")
+    memory_invalidate: bool = Field(default=True, description="Whether a line the person deletes, a learned fact that is forgotten or dropped, and a preference that is replaced are kept in a history, out of the agents' sight, instead of being deleted. Agents can then say a line no longer holds (notes_invalidate).")
+    memory_history_max: int = Field(default=500, ge=1, description="How many lines that no longer hold the history of one note keeps; the same for learned facts and for preferences.")
     approval_seconds: float = Field(default=120.0, gt=0, description="How long a question to the person waits for an answer before it counts as no.")
     conversations_dir: Path = Field(default=ROOT / "data" / "conversations", description="Where the conversations whose turns run on the server are kept: one folder each, with its log of events.")
     run_approval_seconds: float = Field(default=86_400.0, gt=0, description="How long a turn running on the server waits for the person's answer to a question. The phone may be away, so it waits long; no answer in time counts as no.")
@@ -1940,6 +1943,7 @@ class Settings(Strict):
             "app_data.between": {"en": "from {start} to {end}", "es": "de {start} a {end}"},
             "app_data.on": {"en": "on {date}", "es": "el {date}"},
             "notes_add": {"en": "keep this in {note}", "es": "guardar esto en {note}"},
+            "notes_invalidate": {"en": "take this out of {note}, as it no longer holds", "es": "quitar esto de {note}, porque ya no es así"},
             "notes_list": {"en": "look at your notes", "es": "ver tus notas"},
             "learning_read": {"en": "look at what Medra learned about you", "es": "mirar lo que Medra sabe de ti"},
             "notes_read": {"en": "read your note {note}", "es": "leer tu nota {note}"},

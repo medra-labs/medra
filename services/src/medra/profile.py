@@ -107,12 +107,14 @@ class Profile:
             raw = json.loads(self.path.read_text()) if self.path.exists() else {}
         except (OSError, json.JSONDecodeError):
             log.warning("the profile in %s could not be read; it is taken as empty", self.path)
-            return {"preferences": {}, "proposals": []}
+            return {"preferences": {}, "proposals": [], "history": []}
         if not isinstance(raw, dict):
             raw = {}
         prefs = raw.get("preferences") if isinstance(raw.get("preferences"), dict) else {}
         proposals = [p for p in raw.get("proposals", []) if isinstance(p, dict)] if isinstance(raw.get("proposals"), list) else []
-        data = {"preferences": prefs, "proposals": proposals}
+        # The person's values each preference held before the one it holds now (`memory_invalidate`).
+        history = [h for h in raw.get("history", []) if isinstance(h, dict)] if isinstance(raw.get("history"), list) else []
+        data = {"preferences": prefs, "proposals": proposals, "history": history}
         if migrated(prefs):
             try:
                 self._write(data)  # once: the file holds the new preferences from now on
@@ -122,6 +124,8 @@ class Profile:
 
     def _write(self, data: dict[str, Any]) -> None:
         """Written to a temporary file in the same folder and renamed, so a reader never sees half of it."""
+        if "history" in data:
+            data["history"] = data["history"][-self.settings.memory_history_max :]
         folder = self.path.parent
         folder.mkdir(parents=True, exist_ok=True)
         fd, name = tempfile.mkstemp(dir=folder, prefix=".profile-", suffix=".tmp")
@@ -186,6 +190,10 @@ class Profile:
         """The value that counts for each preference that has one."""
         return {r["id"]: r["value"] for r in self.rows() if r["value"]}
 
+    def history(self, pref_id: str | None = None) -> list[dict[str, Any]]:
+        """The person's values that were replaced, newest first; with [pref_id], those of one preference."""
+        return [h for h in reversed(self._read()["history"]) if pref_id is None or h.get("preference") == pref_id]
+
     def proposals(self) -> list[dict[str, Any]]:
         """What is proposed to the person and not decided yet, oldest first."""
         return [p for p in self._read()["proposals"] if p.get("state") == "proposed" and p.get("preference") in self.preferences]
@@ -200,6 +208,10 @@ class Profile:
         data = self._read()
         entry = data["preferences"].get(pref_id)
         entry = dict(entry) if isinstance(entry, dict) else {}
+        old = entry.get("person")
+        if self.settings.memory_invalidate and isinstance(old, dict) and old.get("value") is not None and old.get("value") != kept:
+            # The value it replaces is kept, with since when and until when it held.
+            data.setdefault("history", []).append({"preference": pref_id, "value": old.get("value"), "valid_from": old.get("changed"), "valid_until": now(), **({"via": old["via"]} if old.get("via") else {})})
         if kept is None:
             entry.pop("person", None)
         else:

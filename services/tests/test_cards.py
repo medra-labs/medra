@@ -36,6 +36,11 @@ def water(book):
     book.create("hydration", {"what": "Agua"}, lang="es")
 
 
+def shopping(book):
+    book.settings.notes_dir.mkdir(parents=True, exist_ok=True)
+    (book.settings.notes_dir / "Compra.md").write_text("# Compra\n- Pan\n- Leche\n")
+
+
 def water_renamed(book):
     water(book)
     book.change("agua", name="Mi agua")
@@ -45,6 +50,7 @@ def water_renamed(book):
 # missing here fails the first test, so a new one gets its card.
 CASES = [
     ("notes_add", None, {"name": "Compra", "text": "Leche"}, {"type": "card", "kind": "note", "name": "Compra", "line": "Leche", "made": True, "added": "Leche", "at": 0}),
+    ("notes_invalidate", shopping, {"name": "Compra", "line": "pan"}, {"type": "card", "kind": "note", "name": "Compra", "line": "Compra", "made": False, "invalidated": "Pan", "at": 1}),
     ("app_make", None, {"template": "tracker", "params": {"what": "Peso", "unit": "kg"}, "language": "es"}, {"type": "app", "action": "made", "id": "peso"}),
     ("app_update", water, {"app": "Agua", "params": {"goal": 10}}, {"type": "app", "action": "changed", "id": "agua"}),
     ("app_data", water, {"app": "Agua", "action": "add", "values": {"value": 250}}, {"type": "app", "action": "logged", "id": "agua"}),

@@ -152,12 +152,18 @@ What Medra knows about the person is the notes (`notes_dir`), as plain Markdown,
 read or wrote it with the time, and a log of each change to a line. Every notes tool goes through it, and so do these
 endpoints:
 
+With `memory_provenance` on, each line also keeps where it came from (`person`, `agent`, `conversation` with its id,
+`signal`, `proposal`, `outside`) and since when it holds: a note read with `GET /memory/notes/{name}` has `origins`
+beside `lines`. With `memory_invalidate` on, a line that no longer holds leaves the `.md` and goes to the note's
+`history` (at most `memory_history_max`), agents get `notes_invalidate`, and forgotten facts and replaced preferences
+are kept the same way. An older memory folder is copied to `before-v2/` and brought up to this once, at start.
+
 | Endpoint | What it does |
 | --- | --- |
 | `GET /memory?agent=&lang=` | The notes by group, in the order of `memory_groups`, newest change first; `agent` narrows to the notes it used |
 | `GET /memory/notes/{name}` | The note's lines, group, last change (`person`, `agent`, `outside`), who used it, and its log newest first |
 | `GET /memory/notes/{name}/log` | Only the log |
-| `POST /memory/notes/{name}/lines` | `{"op": "edit"\|"delete"\|"add", "at", "text", "was"}`; a stale `was` is a 409 with the note as it is |
+| `POST /memory/notes/{name}/lines` | `{"op": "edit"\|"delete"\|"invalidate"\|"add"\|"restore", "at", "text", "was", "reason"}`; a stale `was` is a 409 with the note as it is. `invalidate` takes the line out and keeps it in the note's `history`; with `memory_invalidate` on, `delete` does the same. `restore` brings back the history line `text` with its origin |
 | `POST /memory/notes` | A note the person starts: `{"name", "group", "text"}` |
 | `POST /memory/notes/{name}/group` | Moves it to another group |
 | `POST /memory/notes/{name}/rename` | `{"name"}`: renames it, with its lines, group, readers and log (which says `rename`, `was` the old name). Answers the note under its new name. 409 when the name is taken or an app keeps its data in the note, 400 for a name that is not one. |

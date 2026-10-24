@@ -13,6 +13,7 @@
     "notes_read",
     "notes_search",
     "notes_add",
+    "notes_invalidate",
     "notify",
     "offer_nudges",
     "skill_read"

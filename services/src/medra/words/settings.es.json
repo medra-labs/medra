@@ -1007,6 +1007,18 @@
   "title": "Mostrar notas de apps",
   "description": "Si las notas que las apps guardan con sus datos aparecen entre lo que Medra sabe de la persona."
  },
+ "memory_provenance": {
+  "title": "Origen de cada línea",
+  "description": "Si cada línea de una nota guarda de dónde vino (tú, un agente, una conversación, una señal, una propuesta o un cambio hecho fuera de Medra) y desde cuándo vale."
+ },
+ "memory_invalidate": {
+  "title": "Invalidar en vez de borrar",
+  "description": "Si una línea que borras, un dato aprendido que se olvida y una preferencia que cambias pasan a un historial, fuera de la vista de los agentes, en vez de borrarse. Así los agentes también pueden decir que una línea ya no es así."
+ },
+ "memory_history_max": {
+  "title": "Historial por nota",
+  "description": "Cuántas líneas que ya no valen guarda el historial de una nota; lo mismo para los datos aprendidos y las preferencias."
+ },
  "approval_seconds": {
   "title": "Segundos de aprobación",
   "description": "Cuánto espera una pregunta a la persona una respuesta antes de contar como no."

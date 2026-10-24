@@ -74,16 +74,21 @@ def add_memory_routes(app: FastAPI, memory: MemoryBook, book: AgentBook, setting
         """The person changes one line: `{"op": "edit", "at": 2, "text": "...", "was": "..."}`, `{"op": "delete", "at": 2,
         "was": "..."}` or `{"op": "add", "text": "...", "at": 3}` (no `at`: at the end). `was` is the line as the phone
         showed it; when the note changed since, nothing is done and a 409 carries the note as it is now. Their version
-        wins: an agent that writes a line they changed or deleted again is not obeyed. Answers with the note."""
+        wins: an agent that writes a line they changed or deleted again is not obeyed. Answers with the note.
+
+        `{"op": "invalidate", "at": 2, "was": "...", "reason": "..."}` says the line no longer holds: it leaves the note
+        and stays in its `history`. With `memory_invalidate` on, a `delete` does the same. `{"op": "restore", "text":
+        "...", "at": 3}` brings a line of the history back (no `at`: at the end), with its origin."""
         at = body.get("at")
         if at is not None and not isinstance(at, int):
             raise HTTPException(400, "at is a line number")
         text = body.get("text")
         was = body.get("was")
-        if (text is not None and not isinstance(text, str)) or (was is not None and not isinstance(was, str)):
-            raise HTTPException(400, "text and was are text")
+        reason = body.get("reason")
+        if any(value is not None and not isinstance(value, str) for value in (text, was, reason)):
+            raise HTTPException(400, "text, was and reason are text")
         try:
-            memory.person_changes(name, str(body.get("op")), at, text, was)
+            memory.person_changes(name, str(body.get("op")), at, text, was, reason)
         except NoteError as error:
             raise failed(error, name) from None
         wrote(name)

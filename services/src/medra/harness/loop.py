@@ -16,6 +16,7 @@ from medra.harness.approvals import ALWAYS, NEVER, RESTART, Approval, Approvals,
 from medra.harness.cards import card_of
 from medra.harness.manifest import AgentManifest, Permission, Runs, tool_meta
 from medra.harness.resume import calls_of
+from medra.harness.runs import CURRENT
 from medra.harness.skills import listing, skills_of
 from medra.harness.steering import steer_reader
 from medra.profile import profile_prompt
@@ -517,7 +518,8 @@ async def run_tool(agent: AgentManifest, entry: ToolEntry | None, call: ToolCall
     try:
         arguments = json.loads(call.arguments)
         jsonschema.validate(arguments, entry.tool.input_schema)
-        calling = CALLING.set(Calling(agent, approved, language))
+        scope = CURRENT.get()
+        calling = CALLING.set(Calling(agent, approved, language, scope.conversation if scope else None))
         try:
             result = await entry.run(arguments)
         finally:
