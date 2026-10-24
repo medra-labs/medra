@@ -1157,6 +1157,9 @@ def _away_words() -> dict[str, dict[str, str]]:
             "proposals_title": "Changes to your notes",
             "proposal_one": "1 change waits for your answer",
             "proposals": "{count} changes wait for your answer",
+            "places_title": "Places",
+            "place_one": "1 place waits for a name",
+            "places": "{count} places wait for a name",
         },
         "es": {
             "working": "Trabajando en ello",
@@ -1176,6 +1179,9 @@ def _away_words() -> dict[str, dict[str, str]]:
             "proposals_title": "Cambios para tus notas",
             "proposal_one": "1 cambio espera tu respuesta",
             "proposals": "{count} cambios esperan tu respuesta",
+            "places_title": "Lugares",
+            "place_one": "1 sitio espera un nombre",
+            "places": "{count} sitios esperan un nombre",
         },
     }
 
@@ -1183,9 +1189,9 @@ def _away_words() -> dict[str, dict[str, str]]:
 class Away(Strict):
     """The home's "Mientras no estabas" block: what agents did in the background since the person last looked (away.py)."""
 
-    sources: list[Literal["routine", "run", "delegated", "app", "note", "change", "proposal"]] = Field(
-        default_factory=lambda: ["routine", "run", "delegated", "app", "note", "change", "proposal"],
-        description="The kinds of background work the block gathers: routines' wakes, turns that wait or failed, work handed to another agent, apps made or changed, notes kept, changes the system proposed or made to its own pieces, and how many changes to the person's notes wait for their answer.",
+    sources: list[Literal["routine", "run", "delegated", "app", "note", "change", "proposal", "place"]] = Field(
+        default_factory=lambda: ["routine", "run", "delegated", "app", "note", "change", "proposal", "place"],
+        description="The kinds of background work the block gathers: routines' wakes, turns that wait or failed, work handed to another agent, apps made or changed, notes kept, changes the system proposed or made to its own pieces, how many changes to the person's notes wait for their answer, and how many places wait for a name.",
     )
     seen_keep: int = Field(default=500, ge=10, description="How many entries the person has seen are remembered, so they do not come back. The oldest go first.")
     earlier_max: int = Field(default=20, ge=0, description="How many entries already seen the wake log still lists under 'already seen'.")
@@ -1575,6 +1581,15 @@ class PlaceSettings(Strict):
     home_hours: str = Field(default="01:00-05:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$", description="A place where the person spends this whole stretch of the night, as HH:MM-HH:MM, is taken as a home.")
     home_nights: int = Field(default=2, ge=1, description="On how many nights the person must spend that stretch at a place for it to be taken as a home.")
     lookup_home: bool = Field(default=False, description="Whether a place taken as a home is sent to the provider. Off, Medra asks about it instead and its coordinates stay here.")
+    ask: Literal["as_it_comes", "weekly", "never"] = Field(
+        default="as_it_comes",
+        description="How Medra asks about a place it is unsure of, once per place and never interrupting: as_it_comes keeps the question in what Medra knows and counts it in the home's block as it comes, weekly brings the questions together on review_weekday, never only lists the places for the person to name when they like.",
+    )
+    review_weekday: int = Field(default=7, ge=1, le=7, description="The day of the week, 1 for Monday to 7 for Sunday, when the weekly review of places brings its questions.")
+    home_name: dict[str, str] = Field(
+        default_factory=lambda: {"en": "Home", "es": "Casa"},
+        description="The name a place takes when the person says it is their home, by language code; English is the fallback.",
+    )
     google: GooglePlaces = Field(default_factory=GooglePlaces, description="Google Places, used when its key is on the server.")
     osm: OsmPlaces = Field(default_factory=OsmPlaces, description="OpenStreetMap through Overpass, used when there is no Google key.")
     ranking: PlaceRanking = Field(default_factory=PlaceRanking, description="How the candidates around a place are ranked.")
@@ -2154,7 +2169,7 @@ class MemoryViewSettings(Strict):
     titles: dict[str, dict[str, str]] = Field(
         default_factory=lambda: {
             "facts": {"en": "What I learned", "es": "Lo que he aprendido"},
-            "places": {"en": "Your places", "es": "Tus sitios"},
+            "places": {"en": "Places", "es": "Lugares"},
             "preferences": {"en": "Your preferences", "es": "Tus preferencias"},
             "notes": {"en": "Your notes", "es": "Tus notas"},
             "proposals": {"en": "Proposals", "es": "Propuestas"},

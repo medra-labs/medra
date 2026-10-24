@@ -7,6 +7,7 @@ import dev.medra.app.data.Decided
 import dev.medra.app.data.KnownItem
 import dev.medra.app.data.KnownOrigin
 import dev.medra.app.settings.RemovalKind
+import kotlinx.serialization.json.JsonPrimitive
 
 /** The kinds of item `GET /memory/about` sends (services/src/medra/memory/view.py, KINDS). */
 object Known {
@@ -22,7 +23,9 @@ object Known {
   const val INVALIDATE = "invalidate"
   const val RESTORE = "restore"
   const val FORGET = "forget"
-  val ACTIONS = listOf(CORRECT, INVALIDATE, RESTORE, FORGET)
+  /** A place the person says is not a place: Medra stops asking about it. */
+  const val NOT_PLACE = "not_place"
+  val ACTIONS = listOf(CORRECT, INVALIDATE, RESTORE, FORGET, NOT_PLACE)
 
   /**
    * The person's answers to a proposal for their notes. They are not actions of the view (the server lists none for a
@@ -78,12 +81,16 @@ fun memoryAction(kind: String, action: String): MemoryAction? =
       Known.NOTE, Known.FACT -> MemoryAction.Edit(R.string.learning_correct, "pencil")
       // A preference is a choice or a text with its own rules: it is changed where all of them are.
       Known.PREFERENCE -> MemoryAction.Elsewhere(R.string.known_change_preference, "sliders-horizontal")
+      // The person's own name for a place; one of its options is a tap of its own ([placeChoices]).
+      Known.PLACE -> MemoryAction.Edit(R.string.place_rename, "pencil")
       else -> null
     }
+    Known.NOT_PLACE -> if (kind == Known.PLACE) MemoryAction.Now(R.string.place_not_a_place, "map-pin-off") else null
     Known.INVALIDATE -> if (kind == Known.NOTE) MemoryAction.Remove(R.string.known_invalidate, "circle-slash", RemovalKind.KnownLine) else null
     Known.FORGET -> when (kind) {
       Known.FACT -> MemoryAction.Remove(R.string.learning_forget, "eraser", RemovalKind.Fact)
       Known.PREFERENCE -> MemoryAction.Remove(R.string.learning_forget, "eraser", RemovalKind.Preference)
+      Known.PLACE -> MemoryAction.Remove(R.string.learning_forget, "eraser", RemovalKind.Place)
       else -> null
     }
     Known.RESTORE -> if (kind in setOf(Known.NOTE, Known.FACT, Known.PREFERENCE)) MemoryAction.Now(R.string.known_restore, "undo-2") else null
@@ -172,6 +179,7 @@ fun originWords(origin: KnownOrigin?): Pair<Int, String?>? =
 fun placeStatus(item: KnownItem): Int =
   when (item.says("status")) {
     "confirmed" -> R.string.place_named_by_you
+    "not_place" -> R.string.place_said_not_a_place
     "named" -> R.string.place_named_by_medra
     "ask" -> R.string.place_asks
     else -> R.string.place_not_looked_up
@@ -185,6 +193,24 @@ fun placeName(item: KnownItem): Int? =
     else -> R.string.place_unnamed
   }
 
+/** One of the options a place offers to tap: the server takes it back by its [ref]. */
+data class PlaceChoice(val ref: String, val name: String)
+
+/** The options a place offers to tap (its best candidates, or "home"), in the server's order; none for any other item. */
+fun placeChoices(item: KnownItem): List<PlaceChoice> {
+  if (item.kind != Known.PLACE) return emptyList()
+  val choices = item.context["choices"] as? kotlinx.serialization.json.JsonArray ?: return emptyList()
+  return choices.mapNotNull { c ->
+    val o = c as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
+    val ref = (o["ref"] as? JsonPrimitive)?.content
+    val name = (o["name"] as? JsonPrimitive)?.content
+    if (ref.isNullOrBlank() || name.isNullOrBlank()) null else PlaceChoice(ref, name)
+  }
+}
+
+/** Whether Medra asks about [item] now: a place waiting for a name, while `learning.places.ask` brings its questions. */
+fun placeAsks(item: KnownItem): Boolean = item.kind == Known.PLACE && item.state == Known.WAITING && item.says("asking") == "true"
+
 /** The items of a section that hold (or are learned or waiting), and those that stopped holding, for its "Historial". */
 fun holdingAndHistory(items: List<KnownItem>): Pair<List<KnownItem>, List<KnownItem>> = items.partition { it.state != Known.INVALIDATED }
 
@@ -195,7 +221,8 @@ fun holdingAndHistory(items: List<KnownItem>): Pair<List<KnownItem>, List<KnownI
 fun readBackShows(action: String, kind: String, sent: String?, back: Acted): Boolean {
   val item = back.item
   return when (action) {
-    Known.CORRECT -> item != null && item.state == Known.HOLDS && (kind != Known.FACT || sent == null || item.text == sent.trim().split(Regex("\\s+")).joinToString(" "))
+    Known.CORRECT -> item != null && item.state == Known.HOLDS && (kind !in setOf(Known.FACT, Known.PLACE) || sent == null || item.text == oneSpaced(sent))
+    Known.NOT_PLACE -> item != null && item.state == Known.HOLDS && item.says("status") == "not_place"
     Known.RESTORE -> item != null && item.state == Known.HOLDS
     else -> item == null || item.state != Known.HOLDS
   }

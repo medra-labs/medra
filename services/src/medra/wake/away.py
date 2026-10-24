@@ -1,9 +1,10 @@
 """What agents did in the background since the person last looked: the home's "Mientras no estabas" block.
 
-Seven kinds of source feed it, each read by its own function in `READERS`: a routine's wake (from the wake log), a turn the
+Eight kinds of source feed it, each read by its own function in `READERS`: a routine's wake (from the wake log), a turn the
 person started that now waits for their yes or failed, work handed to another agent that finished, an app an agent made or
 changed, a note an agent kept, a change the system proposed or made to its own pieces (adapt/), with approve and
-decline, or undo, in place, and how many changes to the person's notes wait for their answer (memory/proposals.py). Each gives entries with a `status`: `approval` (it waits for the person's yes before
+decline, or undo, in place, how many changes to the person's notes wait for their answer (memory/proposals.py), and how
+many of the person's places wait for a name (learning/naming.py). Each gives entries with a `status`: `approval` (it waits for the person's yes before
 anything goes out), `failed`, `done` or `info`.
 
 One function, `assemble`, decides what the block shows and in which order, for every kind alike: what waits for approval
@@ -15,6 +16,7 @@ Every entry says what a tap opens (`opens`): the conversation where it happened,
 waits for a permission carries the question (`ask`), so the phone can answer it in place with POST /approve.
 """
 
+import hashlib
 import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -46,6 +48,7 @@ class Source(StrEnum):
     NOTE = "note"  # an agent kept something in a note
     CHANGE = "change"  # an agent proposed or made a change to an agent or a skill
     PROPOSAL = "proposal"  # changes to the person's notes wait for their answer, as one count
+    PLACE = "place"  # the person's places wait for a name, as one count
 
 
 class Status(StrEnum):
@@ -76,6 +79,8 @@ class World:
     language: str | None = None
     # The changes proposed to the person's notes (memory/proposals.NoteProposals).
     proposals: Any = None
+    # Everything Medra knows about the person (memory/view.MemoryView), whose places may wait for a name.
+    known: Any = None
 
     def since(self) -> datetime:
         return self.waker.now() - timedelta(hours=self.settings.wake_away_hours)
@@ -352,6 +357,22 @@ def proposal_entries(world: World) -> list[dict[str, Any]]:
     return [entry(Source.PROPOSAL, Status.INFO, str(newest["id"]), world.say("proposals_title"), line, at, face, {"kind": "known", "id": "proposals"}, count=count)]
 
 
+def place_entries(world: World) -> list[dict[str, Any]]:
+    """One quiet entry while Medra asks about places: how many wait for a name, opening "Lo que sé de ti", where each is
+    answered. Only the questions Medra brings now count (`learning.places.ask`: as they come, on the weekly review's day,
+    or never), and a new question makes it news again."""
+    if world.known is None:
+        return []
+    asking = [i for i in world.known.items("place", world.language) if i["context"].get("asking")]
+    if not asking:
+        return []
+    count = len(asking)
+    key = hashlib.sha256(",".join(sorted(i["id"] for i in asking)).encode()).hexdigest()[:12]
+    at = max((str(i.get("valid_from") or "") for i in asking), default="") or world.waker.now().isoformat(timespec="seconds")
+    line = world.say("place_one" if count == 1 else "places", count=count)
+    return [entry(Source.PLACE, Status.INFO, key, world.say("places_title"), line, at, world.face(world.settings.core_agent), {"kind": "known", "id": "places"}, count=count)]
+
+
 READERS: dict[Source, Callable[[World], list[dict[str, Any]]]] = {
     Source.ROUTINE: routine_entries,
     Source.RUN: run_entries,
@@ -360,6 +381,7 @@ READERS: dict[Source, Callable[[World], list[dict[str, Any]]]] = {
     Source.NOTE: note_entries,
     Source.CHANGE: change_entries,
     Source.PROPOSAL: proposal_entries,
+    Source.PLACE: place_entries,
 }
 
 

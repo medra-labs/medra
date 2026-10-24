@@ -45,6 +45,10 @@ from medra.settings import (
 log = logging.getLogger("medra")
 
 NAME_MODEL = "places.naming"
+# The person's answers about a group of a place's visits: a name (theirs or one of the options), not a place, forgotten.
+CONFIRMED, NOT_PLACE, FORGOTTEN = "confirmed", "not_place", "forgotten"
+ANSWERS = (CONFIRMED, NOT_PLACE, FORGOTTEN)
+AS_IT_COMES, WEEKLY, NEVER = "as_it_comes", "weekly", "never"
 NAME_VERSION = "1"
 GOOGLE, OSM, OFF = "google", "osm", "off"
 METRES_PER_DEGREE = 111_320.0  # along a meridian, and along the equator
@@ -311,7 +315,7 @@ def nights_at(visits: list[Visit], stretch: str) -> int:
 
 class Lookups:
     """What each provider said about each place, by place id: the centre looked up, when, by whom and the candidates;
-    `accepted` is the name the person accepted (batch 2.5), kept when the rest expires."""
+    `accepted` holds the person's answer for each group of its visits (`answer_place`), kept when the rest expires."""
 
     def __init__(self, root: Path):
         self.path = root / "places" / "lookups.json"
@@ -375,25 +379,52 @@ def places_to_name(inferred: Any, since: Any, until: Any) -> list[PlaceToName]:
     return out
 
 
+def row_base(place: PlaceToName, group: int) -> dict[str, Any]:
+    """What every `place_name` row of [place]'s [group] has: its id, model and the span of its visits."""
+    visits = place.groups.get(group) or []
+    start = min((v[0] for v in visits), default=place.start)
+    end = max((v[1] for v in visits), default=place.end)
+    return {"id": f"place_name.{place.id}.{group}", "kind": "place_name", "model": NAME_MODEL, "version": NAME_VERSION,
+            "start": start.isoformat(), "end": end.isoformat(), "read": {"points": {"start": start.isoformat(), "end": end.isoformat()}}}
+
+
+def answer_of(entry: dict[str, Any] | None, group: int) -> dict[str, Any] | None:
+    """The person's answer about [group] of a place, when they gave one."""
+    accepted = (entry or {}).get("accepted")
+    found = accepted.get(str(group)) if isinstance(accepted, dict) else None
+    return found if isinstance(found, dict) and found.get("status") in ANSWERS else None
+
+
+def answered_row(place: PlaceToName, group: int, answer: dict[str, Any]) -> dict[str, Any]:
+    """The `place_name` row of a group the person answered: what they said, sure, and never asked again."""
+    return {**row_base(place, group), "value": {"place": place.id, "group": group, **answer}, "confidence": 1.0}
+
+
+def kind_of(entry: dict[str, Any]) -> str | None:
+    """A place's kind for the ranking history: the person's answer first, then what Medra named it."""
+    accepted = entry.get("accepted")
+    for answer in (accepted.values() if isinstance(accepted, dict) else []):
+        if isinstance(answer, dict) and answer.get("status") == CONFIRMED and answer.get("category"):
+            return str(answer["category"])
+    return entry.get("named")
+
+
 def name_rows(place: PlaceToName, entry: dict[str, Any] | None, history: Counter[str], p: PlaceSettings, home: bool, now: datetime) -> list[dict[str, Any]]:
-    """One `place_name` row per group of [place]'s visits, from what its lookup said."""
+    """One `place_name` row per group of [place]'s visits, from the person's answer or what its lookup said."""
     rows = []
     for group, visits in sorted(place.groups.items()):
-        start = min((v[0] for v in visits), default=place.start)
-        end = max((v[1] for v in visits), default=place.end)
-        base = {"id": f"place_name.{place.id}.{group}", "kind": "place_name", "model": NAME_MODEL, "version": NAME_VERSION,
-                "start": start.isoformat(), "end": end.isoformat(), "read": {"points": {"start": start.isoformat(), "end": end.isoformat()}}}
+        base = row_base(place, group)
         value: dict[str, Any] = {"place": place.id, "group": group}
-        accepted = (entry or {}).get("accepted")
-        if accepted:
-            rows.append({**base, "value": {**value, "status": "confirmed", **accepted}, "confidence": 1.0})
+        answer = answer_of(entry, group)
+        if answer is not None:
+            rows.append(answered_row(place, group, answer))
             continue
         if home and not (entry or {}).get("candidates"):
             share = round(nights_at(visits, p.home_hours) / max(1, len({v[0].date() for v in visits})), 3)
             rows.append({**base, "value": {**value, "status": "ask", "why": "home", "category": "home"}, "confidence": min(1.0, share),
                          "alternatives": [{"value": {"category": "home"}, "p": min(1.0, share)}]})
             continue
-        if entry is None or entry.get("expired"):
+        if entry is None or entry.get("expired") or "provider" not in entry:
             continue  # not looked up yet, or its content expired and could not be read again: no row until it is
         ranked = rank([Candidate.of(c) for c in entry.get("candidates") or []], (place.lat, place.lon), place.spread_m, visits, history, p)
         if not ranked:
@@ -431,15 +462,16 @@ def name_places(settings: Any, inferred: Any, providers: Callable[[str], "Provid
             entry = None  # the id is the same but the place moved: it is another place
             entries.pop(pl.id)
         home = nights_at([v for g in pl.groups.values() for v in g], p.home_hours) >= p.home_nights
-        if provider is None or calls >= p.max_lookups or (home and not p.lookup_home) or entry and entry.get("accepted"):
-            continue
+        answered = entry is not None and all(answer_of(entry, g) is not None for g in pl.groups)
+        if provider is None or calls >= p.max_lookups or (home and not p.lookup_home) or answered:
+            continue  # a place the person answered about is never sent anywhere
         try:
-            if entry is None:
+            if entry is None or "provider" not in entry:
                 lat, lon = rounded(pl.lat, pl.lon, p.round_m)
                 radius = max(p.search_radius_m, pl.spread_m) + p.round_m * math.sqrt(2) / 2
                 calls += 1
                 got = provider.nearby(lat, lon, radius, language)
-                entries[pl.id] = {"lat": pl.lat, "lon": pl.lon, "provider": provider.name, "at": now.isoformat(timespec="seconds"), "candidates": [asdict(c) for c in got]}
+                entries[pl.id] = {**(entry or {}), "lat": pl.lat, "lon": pl.lon, "provider": provider.name, "at": now.isoformat(timespec="seconds"), "candidates": [asdict(c) for c in got]}
                 log.info("places: looked up %s with %s, %d candidates", pl.id, provider.name, len(got))
             elif entry.get("expired") and entry.get("provider") == provider.name:
                 refs = [str(c["ref"]) for c in entry.get("candidates") or [] if c.get("ref")][: p.options]
@@ -449,8 +481,8 @@ def name_places(settings: Any, inferred: Any, providers: Callable[[str], "Provid
                 log.info("places: read %s again by id with %s", pl.id, provider.name)
         except PlacesError as error:
             log.warning("places: naming %s failed, it waits for the next night (%s)", pl.id, error)
-    # The kinds of the person's places as last named or accepted, read before tonight's naming changes them.
-    kinds = {pid: (e.get("accepted") or {}).get("category") or e.get("named") for pid, e in entries.items()}
+    # The kinds of the person's places as they answered or as last named, read before tonight's naming changes them.
+    kinds = {pid: kind_of(e) for pid, e in entries.items()}
     rows: list[dict[str, Any]] = []
     for pl in found:
         visits = [v for g in pl.groups.values() for v in g]
@@ -463,3 +495,44 @@ def name_places(settings: Any, inferred: Any, providers: Callable[[str], "Provid
             entries[pl.id]["named"] = named
     cache.save(entries)
     return inferred.replace("place_name", NAME_MODEL, oldest, now + timedelta(seconds=1), [r for r in rows if datetime.fromisoformat(r["start"]) >= oldest])
+
+
+# --- the person's answers ---------------------------------------------------------------------------------------------
+
+def asks_now(p: PlaceSettings, now: datetime) -> bool:
+    """The one rule for whether Medra brings its questions about places to the person now (`learning.places.ask`): as
+    they come, on the weekly review's day, or never. It never interrupts: a question waits where the person looks."""
+    if p.ask == NEVER:
+        return False
+    if p.ask == WEEKLY:
+        return now.isoweekday() == p.review_weekday
+    return True
+
+
+def answer_place(settings: Any, inferred: Any, place_id: str, group: int, answer: dict[str, Any], now: datetime) -> dict[str, Any]:
+    """Keeps the person's [answer] about [group] of a place (status `confirmed` with a name, `not_place` or `forgotten`) and
+    writes that group's `place_name` row at once, so what Medra knows shows it now. The answer wins over any naming, is kept
+    when a provider's content expires, is never sent anywhere, and its kind counts in the ranking of the person's other
+    places. A forgotten group leaves the view; once every group is forgotten, what the provider said about the place goes.
+    Returns the row written."""
+    if answer.get("status") not in ANSWERS:
+        raise PlacesError(f"an answer is one of: {', '.join(ANSWERS)}")
+    lr = settings.learning
+    oldest = datetime.combine(now.date() - timedelta(days=lr.inferred.retention_days), clock_time(), now.tzinfo)
+    place = next((pl for pl in places_to_name(inferred, oldest.date(), now.date()) if pl.id == place_id), None)
+    if place is None or group not in place.groups:
+        raise PlacesError("there is no such place")
+    cache = Lookups(lr.dir)
+    entries = cache.load()
+    entry = entries.setdefault(place_id, {"lat": place.lat, "lon": place.lon})
+    accepted = entry.get("accepted") if isinstance(entry.get("accepted"), dict) else {}
+    accepted[str(group)] = {**answer, "source": "person", "at": now.isoformat(timespec="seconds")}
+    entry["accepted"] = accepted
+    if all((accepted.get(str(g)) or {}).get("status") == FORGOTTEN for g in place.groups):
+        entry.pop("candidates", None)
+        entry.pop("named", None)
+    cache.save(entries)
+    row = answered_row(place, group, accepted[str(group)])
+    kept = [r for r in inferred.read("place_name", oldest.date(), now.date(), NAME_MODEL) if r.get("id") != row["id"] and datetime.fromisoformat(r["start"]) >= oldest]
+    inferred.replace("place_name", NAME_MODEL, oldest, now + timedelta(seconds=1), [*kept, row])
+    return row

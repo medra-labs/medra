@@ -14,11 +14,11 @@ same line in its history share one id (and two lines with the same `plain` share
 
 import hashlib
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from medra.learning.facts import FACT_KINDS, FactBook, FactError
-from medra.learning.naming import NAME_MODEL
+from medra.learning.naming import CONFIRMED, FORGOTTEN, NAME_MODEL, NOT_PLACE, PlacesError, answer_place, asks_now
 from medra.learning.visits import PLACE_MODEL
 from medra.memory.book import CONVERSATION, PERSON, PROPOSAL, SIGNAL, MemoryBook, NoteError, keep_mark, plain, plain_heading
 from medra.profile import Profile, ProfileError
@@ -40,7 +40,8 @@ CORRECT = "correct"
 INVALIDATE = "invalidate"
 RESTORE = "restore"
 FORGET = "forget"
-ACTIONS = (CORRECT, INVALIDATE, RESTORE, FORGET)
+NOT_A_PLACE = "not_place"
+ACTIONS = (CORRECT, INVALIDATE, RESTORE, FORGET, NOT_A_PLACE)
 
 # An item's state: it holds now, it is what was learned and the person has not said (a preference), it stopped holding
 # and stays in a history, or it is proposed and not decided.
@@ -53,19 +54,22 @@ WAITING = "proposed"
 # corrected or forgotten (forgotten, it is not learned again); a preference is corrected or forgotten (what was learned or
 # the default counts again). What stopped holding can be brought back. Proposals, of a preference or of a change to a note,
 # are decided in their own place (`/profile/proposals`, `/memory/proposals`). A place (learning/visits.py, named by
-# learning/naming.py) is shown as it is: named by the person (holds), by Medra (learned) or waiting for a name. Naming it
-# is a later batch, so it offers nothing here yet.
+# learning/naming.py) is shown as it is: named by the person (holds), by Medra (learned) or waiting for a name. Whatever
+# its state, the person can name it (one of the options or their own words), say it is not a place, or forget it.
 OFFERS: dict[str, dict[str, tuple[str, ...]]] = {
     NOTE: {HOLDS: (CORRECT, INVALIDATE), INVALIDATED: (RESTORE,)},
     FACT: {HOLDS: (CORRECT, FORGET), INVALIDATED: (RESTORE,)},
     PREFERENCE: {HOLDS: (CORRECT, FORGET), LEARNED: (CORRECT,), INVALIDATED: (RESTORE,)},
     PROPOSED: {WAITING: ()},
     NOTE_PROPOSAL: {WAITING: ()},
-    PLACE: {HOLDS: (), LEARNED: (), WAITING: ()},
+    PLACE: {HOLDS: (CORRECT, NOT_A_PLACE, FORGET), LEARNED: (CORRECT, NOT_A_PLACE, FORGET), WAITING: (CORRECT, NOT_A_PLACE, FORGET)},
 }
 
 # A place's name, by its status in naming.py, as the state of its item. A place not looked up yet has no name row.
-PLACE_STATES = {"confirmed": HOLDS, "named": LEARNED, "ask": WAITING, "unnamed": WAITING}
+# What the person said holds; a forgotten place is not shown at all.
+PLACE_STATES = {CONFIRMED: HOLDS, NOT_PLACE: HOLDS, "named": LEARNED, "ask": WAITING, "unnamed": WAITING}
+# The choice a question about a home offers: the place is the person's home.
+HOME = "home"
 
 
 class ViewError(Exception):
@@ -211,14 +215,15 @@ class MemoryView:
             group = int(named.get("group", 0))
             status = str(named.get("status") or "unnamed")
             visits = next((g.get("visits") for g in where.get("groups") or [] if int(g.get("group", 0)) == group), None)
+            state = PLACE_STATES.get(status, WAITING)
             item = {
                 "id": f"{where['place']}.{group}",
                 # The name as the provider or the person gave it; a place without one is said in words by the phone.
                 "text": str(named.get("name") or ""),
-                "origin": origin(SIGNAL, None, "places"),
+                "origin": origin(PERSON) if named.get("source") == PERSON else origin(SIGNAL, None, "places"),
                 "valid_from": name.get("start") or place.get("start"),
                 "valid_until": None,
-                "state": PLACE_STATES.get(status, WAITING),
+                "state": state,
                 "context": {
                     "place": str(where["place"]),
                     "group": group,
@@ -227,6 +232,9 @@ class MemoryView:
                     "category": named.get("category"),
                     "confidence": name.get("confidence"),
                     "options": [str(a["value"]["name"]) for a in name.get("alternatives") or [] if (a.get("value") or {}).get("name")],
+                    # The question, when Medra brings it now (`learning.places.ask`): the best options to tap, each by its ref.
+                    "asking": state == WAITING and asks_now(self.settings.learning.places, self._now()),
+                    "choices": self._choices(named, name, lang) if state != HOLDS else [],
                     "visits": visits if visits is not None else where.get("visits"),
                     "days": where.get("days"),
                     "habitual": bool(where.get("habitual")),
@@ -236,6 +244,16 @@ class MemoryView:
         else:
             raise ViewError(f"the kind is one of: {', '.join(KINDS)}", 404)
         return {"kind": kind, **item, "actions": actions_of(kind, item["state"])}
+
+    def _now(self) -> datetime:
+        return self.inferred.now() if self.inferred is not None else datetime.now().astimezone()
+
+    def _choices(self, named: dict[str, Any], name: dict[str, Any], lang: str | None) -> list[dict[str, Any]]:
+        """What a question about a place offers to tap: its best options, or, for a home, that it is the person's home."""
+        out = [{"ref": str(v["ref"]), "name": str(v["name"]), "category": v.get("category")} for a in name.get("alternatives") or [] if (v := a.get("value") or {}).get("name") and v.get("ref")]
+        if named.get("why") == HOME or named.get("category") == HOME:
+            out.append({"ref": HOME, "name": in_language(self.settings.learning.places.home_name, self.language(lang)) or HOME, "category": HOME})
+        return out
 
     def _group_title(self, group: str, lang: str | None) -> str:
         found = next((g for g in self.settings.memory_groups if g.id == group), None)
@@ -303,6 +321,7 @@ class MemoryView:
             if row.get("state", "inferred") == "inferred" and str(value.get("place")) in places:
                 names.setdefault(str(value["place"]), {})[int(value.get("group", 0))] = row
         raws = [{"place": row, "name": name} for pid, row in places.items() for name in (list(names.get(pid, {}).values()) or [None])]
+        raws = [r for r in raws if ((r["name"] or {}).get("value") or {}).get("status") != FORGOTTEN]
         order = {HOLDS: 0, LEARNED: 1, WAITING: 2}
 
         def rank(raw: dict[str, Any]) -> tuple[int, int]:
@@ -415,7 +434,35 @@ class MemoryView:
             else:
                 self.profile.restore(item["id"])
             return item["id"]
+        if kind == PLACE:
+            if self.inferred is None:
+                raise ViewError("there is no such place", 404)
+            answer = self._place_answer(item, action, text, value)
+            try:
+                answer_place(self.settings, self.inferred, item["context"]["place"], int(item["context"]["group"]), answer, self._now())
+            except PlacesError as error:
+                raise ViewError(str(error), 404) from None
+            return item["id"]
         raise ViewError(f"a {kind} cannot be {action}ed here", 405)
+
+    def _place_answer(self, item: dict[str, Any], action: str, text: str | None, value: Any) -> dict[str, Any]:
+        """The person's answer about a place: a name (one of its choices by `value`, its ref, or their own `text`), that it
+        is not a place, or that it is forgotten."""
+        if action == NOT_A_PLACE:
+            return {"status": NOT_PLACE}
+        if action == FORGET:
+            return {"status": FORGOTTEN}
+        if value is not None and not isinstance(value, str):
+            raise ViewError("a place's value is the ref of one of its choices")
+        words = " ".join(text.split()) if text else ""
+        if value is not None:
+            choice = next((c for c in item["context"].get("choices") or [] if c["ref"] == value), None)
+            if choice is None:
+                raise ViewError("that is not one of the place's choices")
+            return {"status": CONFIRMED, "name": words or choice["name"], "category": choice.get("category"), "ref": choice["ref"]}
+        if not words:
+            raise ViewError("a place needs a name")
+        return {"status": CONFIRMED, "name": words, "category": None}
 
     def _read_back(self, kind: str, id: str, action: str, text: str | None, value: Any, lang: str | None) -> dict[str, Any] | None:
         """The item as it is on disk after [action], checked to be what the person will see."""
@@ -426,7 +473,13 @@ class MemoryView:
                 ok = now["text"] == " ".join(text.split())
             if ok and action == CORRECT and kind == PREFERENCE:
                 ok = now["context"]["value"] == self.profile.row(id)["value"]
+            if ok and action == CORRECT and kind == PLACE:
+                ok = now["context"]["status"] == CONFIRMED and bool(now["text"]) and (not text or not text.strip() or now["text"] == " ".join(text.split()))
             if not ok:
+                raise ViewError(f"the {kind} was changed but does not show it", 500)
+            return now
+        if action == NOT_A_PLACE:
+            if now is None or now["state"] != HOLDS or now["context"]["status"] != NOT_PLACE:
                 raise ViewError(f"the {kind} was changed but does not show it", 500)
             return now
         # Invalidated or forgotten: it no longer holds as the person's (a preference may fall back to what was learned).

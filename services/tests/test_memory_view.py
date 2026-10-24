@@ -15,7 +15,7 @@ from medra.learning.inferred import InferredStore
 from medra.learning.naming import NAME_MODEL
 from medra.learning.visits import PLACE_MODEL
 from medra.memory.book import SOURCES, MemoryBook
-from medra.memory.view import ACTIONS, CORRECT, FACT, FORGET, HOLDS, INVALIDATE, INVALIDATED, KINDS, LEARNED, NOTE, NOTE_PROPOSAL, OFFERS, PLACE, PLACE_STATES, PREFERENCE, PROPOSED, RESTORE, WAITING, actions_of
+from medra.memory.view import ACTIONS, CORRECT, FACT, FORGET, HOLDS, INVALIDATE, INVALIDATED, KINDS, LEARNED, NOT_A_PLACE, NOTE, NOTE_PROPOSAL, OFFERS, PLACE, PLACE_STATES, PREFERENCE, PROPOSED, RESTORE, WAITING, actions_of
 from medra.profile import Profile
 from medra.server import create_app
 from medra.settings import MemoryViewSettings, Settings
@@ -65,7 +65,7 @@ def add_places(cfg) -> None:
         return {"id": f"place.{pid}", "kind": "place", "model": PLACE_MODEL, "version": "1", "start": start.isoformat(), "end": end.isoformat(), "value": value, "confidence": 0.9}
 
     def name(pid: str, value: dict, confidence: float, options: list[str]) -> dict:
-        alternatives = [{"value": {"name": o, "category": "cafe"}, "p": round(0.5 / len(options), 3)} for o in options]
+        alternatives = [{"value": {"name": o, "category": "cafe", "ref": f"ref-{i}"}, "p": round(0.5 / len(options), 3)} for i, o in enumerate(options)]
         return {"id": f"place_name.{pid}.0", "kind": "place_name", "model": NAME_MODEL, "version": "1", "start": start.isoformat(), "end": end.isoformat(),
                 "value": {"place": pid, "group": 0, **value}, "confidence": confidence, "alternatives": alternatives}
 
@@ -162,7 +162,7 @@ def test_off_the_view_is_not_there(tmp_path):
 def test_places_show_named_and_waiting_for_a_name(world):
     cfg, client = world
     places = about(client)["places"]
-    assert places["title"] == "Tus sitios" and places["kinds"] == [PLACE]
+    assert places["title"] == "Lugares" and places["kinds"] == [PLACE]
     rows = [(p["id"], p["state"], p["text"], p["context"]["status"]) for p in places["items"]]
     # Named first, then waiting, the most visited first; a place not looked up yet shows too.
     assert rows == [("p1.0", LEARNED, "Cafe Example", "named"), ("p2.0", WAITING, "", "ask"), ("p3.0", WAITING, "", "unnamed")]
@@ -173,6 +173,59 @@ def test_places_show_named_and_waiting_for_a_name(world):
     assert unnamed["context"]["visits"] == 1 and unnamed["context"]["confidence"] is None
     # Where the person was is not in the view: no coordinates leave with it.
     assert all("lat" not in p["context"] and "lon" not in p["context"] for p in places["items"])
+
+
+def accepted(cfg, place: str, group: int = 0) -> dict:
+    """The person's answer about a place, as the naming keeps it."""
+    lookups = json.loads((cfg.learning.dir / "places" / "lookups.json").read_text())
+    return lookups[place]["accepted"][str(group)]
+
+
+def place_item(client, pid: str) -> dict:
+    return next(i for i in about(client)["places"]["items"] if i["id"] == f"{pid}.0")
+
+
+def test_a_place_is_named_with_one_of_its_choices_and_never_asked_again(world):
+    cfg, client = world
+    named = place_item(client, "p1")
+    # Learned: Medra does not ask, but its options stay to choose from.
+    assert named["context"]["choices"] == [{"ref": "ref-0", "name": "Cafe Example", "category": "cafe"}] and not named["context"]["asking"]
+    # A question names one of its choices by ref; the read back holds and keeps the choice's kind for the ranking.
+    response = act(client, named, CORRECT, {"value": "ref-0"})
+    assert response.status_code == 200, response.text
+    read = response.json()["item"]
+    assert read["text"] == "Cafe Example" and read["state"] == HOLDS and read["actions"] == [CORRECT, NOT_A_PLACE, FORGET]
+    assert accepted(cfg, "p1") | {"at": None} == {"status": "confirmed", "name": "Cafe Example", "category": "cafe", "ref": "ref-0", "source": "person", "at": None}
+    assert act(client, read, CORRECT, {"value": "ref-9"}).status_code == 400
+    assert act(client, read, CORRECT, {"text": "   "}).status_code == 400
+    assert act(client, read, CORRECT, {"value": 3}).status_code == 400
+
+
+def test_a_home_question_offers_home_in_the_persons_words(world):
+    cfg, client = world
+    home = place_item(client, "p2")
+    assert home["state"] == WAITING and home["context"]["asking"]
+    assert home["context"]["choices"] == [{"ref": "home", "name": "Casa", "category": "home"}]
+    read = act(client, home, CORRECT, {"value": "home"}).json()["item"]
+    assert read["text"] == "Casa" and read["context"]["category"] == "home" and read["context"]["choices"] == []
+    # A place not looked up yet takes a name of the person's too.
+    read = act(client, place_item(client, "p3"), CORRECT, {"text": "Invented gym"}).json()["item"]
+    assert read["text"] == "Invented gym" and read["state"] == HOLDS
+
+
+def test_how_medra_asks_is_a_setting(tmp_path):
+    asking = {}
+    for ask in ("as_it_comes", "weekly", "never"):
+        cfg = settings(tmp_path / ask)
+        cfg.learning.places.ask = ask  # type: ignore[assignment]
+        cfg.learning.places.review_weekday = 1 if datetime.now().isoweekday() != 1 else 2  # never today
+        cfg.notes_dir.mkdir(parents=True)
+        add_places(cfg)
+        client = TestClient(create_app(cfg))
+        asking[ask] = place_item(client, "p2")["context"]["asking"]
+        # Whatever it says, the place can still be named when the person likes.
+        assert place_item(client, "p2")["actions"] == [CORRECT, NOT_A_PLACE, FORGET]
+    assert asking == {"as_it_comes": True, "weekly": False, "never": False}
 
 
 def test_without_places_the_section_is_empty(tmp_path):
@@ -196,7 +249,7 @@ def test_what_each_kind_offers_by_state():
     assert actions_of(PREFERENCE, INVALIDATED) == [RESTORE]
     assert actions_of(PROPOSED, WAITING) == []
     assert actions_of(NOTE_PROPOSAL, WAITING) == []
-    assert {state: actions_of(PLACE, state) for state in set(PLACE_STATES.values()) | {LEARNED}} == {HOLDS: [], LEARNED: [], WAITING: []}
+    assert {state: actions_of(PLACE, state) for state in set(PLACE_STATES.values())} == {state: [CORRECT, NOT_A_PLACE, FORGET] for state in (HOLDS, LEARNED, WAITING)}
     assert set(OFFERS) == set(KINDS)
     assert all(a in ACTIONS for states in OFFERS.values() for actions in states.values() for a in actions)
 
@@ -226,9 +279,15 @@ CASES = [
     (PREFERENCE, FORGET, HOLDS, None, 200, lambda cfg, item: item["state"] == INVALIDATED and item["context"]["value"] == "playful" and Profile(cfg).row("style")["source"] == "default"),
     (PREFERENCE, RESTORE, INVALIDATED, None, 200, lambda cfg, item: item["state"] == HOLDS and Profile(cfg).row("style")["value"] == "warm" and Profile(cfg).history("style")[0]["value"] == "playful"),
     (PREFERENCE, INVALIDATE, HOLDS, None, 405, None),
+    (NOTE, NOT_A_PLACE, HOLDS, None, 405, None),
+    (FACT, NOT_A_PLACE, HOLDS, None, 405, None),
+    (PREFERENCE, NOT_A_PLACE, HOLDS, None, 405, None),
+    (PLACE, CORRECT, LEARNED, {"text": "  The  corner cafe "}, 200, lambda cfg, item: item["state"] == HOLDS and item["text"] == "The corner cafe" and item["origin"]["kind"] == "person" and item["context"]["status"] == "confirmed" and accepted(cfg, "p1")["status"] == "confirmed"),
+    (PLACE, NOT_A_PLACE, LEARNED, None, 200, lambda cfg, item: item["state"] == HOLDS and item["context"]["status"] == "not_place" and not item["context"]["asking"] and accepted(cfg, "p1")["status"] == "not_place"),
+    (PLACE, FORGET, LEARNED, None, 200, lambda cfg, item: item is None and accepted(cfg, "p1")["status"] == "forgotten"),
+    *[(PLACE, action, LEARNED, None, 405, None) for action in (INVALIDATE, RESTORE)],
     *[(PROPOSED, action, WAITING, None, 405, None) for action in ACTIONS],
     *[(NOTE_PROPOSAL, action, WAITING, None, 405, None) for action in ACTIONS],
-    *[(PLACE, action, LEARNED, None, 405, None) for action in ACTIONS],
 ]
 
 
@@ -245,6 +304,9 @@ def test_every_kind_and_action(tmp_path, kind, action, state, body, status, chec
     if check is None:
         return
     read = response.json()["item"]
+    if read is None:  # forgotten without a history: it is gone from the view
+        assert check(cfg, read) and all(i["id"] != item["id"] or i["kind"] != kind for i in every_item(client))
+        return
     assert set(read) == SHAPE and check(cfg, read), read
     # What the answer says is what the view says now.
     assert read in every_item(client)

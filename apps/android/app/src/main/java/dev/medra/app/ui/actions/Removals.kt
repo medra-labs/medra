@@ -66,6 +66,7 @@ fun removalPlan(kind: RemovalKind, settings: RemovalSettings = RemovalSettings()
     // Answered with Undo like a removal: nothing reaches the note until the toast's time is over.
     RemovalKind.ProposalAccepted -> R.string.proposal_accepted to R.string.proposal_accepted_detail
     RemovalKind.ProposalRejected -> R.string.proposal_rejected to R.string.proposal_rejected_detail
+    RemovalKind.Place -> R.string.removed_place to R.string.removed_place_detail
   }
   return RemovalPlan(kind, way, words, detail)
 }

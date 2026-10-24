@@ -69,7 +69,7 @@
  },
  "away.sources": {
   "title": "Tipos de trabajo",
-  "description": "Los tipos de trabajo en segundo plano que reúne el bloque: despertares de rutinas, turnos que esperan o fallaron, trabajo encargado a otro agente, apps creadas o cambiadas, notas guardadas, cambios que el sistema propuso o hizo en sus propias piezas y cuántos cambios a tus notas esperan tu respuesta."
+  "description": "Los tipos de trabajo en segundo plano que reúne el bloque: despertares de rutinas, turnos que esperan o fallaron, trabajo encargado a otro agente, apps creadas o cambiadas, notas guardadas, cambios que el sistema propuso o hizo en sus propias piezas, cuántos cambios a tus notas esperan tu respuesta y cuántos sitios esperan un nombre."
  },
  "away.seen_keep": {
   "title": "Entradas vistas",
@@ -2918,6 +2918,18 @@
  "learning.places.lookup_home": {
   "title": "Enviar la casa",
   "description": "Si un sitio tomado por una casa se envía al proveedor. Apagado, Medra pregunta por él y sus coordenadas se quedan aquí."
+ },
+ "learning.places.ask": {
+  "title": "Preguntar por los sitios",
+  "description": "Cómo pregunta Medra por un sitio del que no está seguro, una vez por sitio y sin interrumpir: as_it_comes deja la pregunta en lo que Medra sabe de ti y la cuenta en el bloque del inicio según llega, weekly junta las preguntas el día review_weekday, never solo lista los sitios para que les pongas nombre cuando quieras."
+ },
+ "learning.places.review_weekday": {
+  "title": "Día del repaso semanal",
+  "description": "El día de la semana, 1 para el lunes y 7 para el domingo, en que el repaso semanal de sitios trae sus preguntas."
+ },
+ "learning.places.home_name": {
+  "title": "Nombre de tu casa",
+  "description": "El nombre que toma un sitio cuando dices que es tu casa, por código de idioma; si falta, el inglés."
  },
  "learning.places.google": {
   "title": "Google Places",

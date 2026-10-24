@@ -185,7 +185,7 @@ note line's id is `<note>:<hash of its plain text>`; the note of facts is shown 
 | Endpoint | What it does |
 | --- | --- |
 | `GET /memory/about?lang=&section=&group=&offset=` | The sections in `memory_view.sections` order, each `{id, kind, title, items, total, more}`, at most `memory_view.max_items` items from `offset`. What holds comes first, then what stopped holding. `group` narrows the notes. |
-| `POST /memory/about/{kind}/{id}/{action}` | `correct` (`{"text"}` or `{"value"}`), `invalidate` (`{"reason"}`), `restore` or `forget`, routed to the memory book, the fact book or the profile. Answers `{"item"}` as read back. 405 for a pair the kind never takes, 409 for an action the item does not offer in its state. |
+| `POST /memory/about/{kind}/{id}/{action}` | `correct` (`{"text"}` or `{"value"}`), `invalidate` (`{"reason"}`), `restore`, `forget` or `not_place`, routed to the memory book, the fact book or the profile. Answers `{"item"}` as read back. 405 for a pair the kind never takes, 409 for an action the item does not offer in its state. |
 | `POST /memory/proposals/{id}/accept\|reject` | The person's answer to a change proposed for a note (kind `note_proposal` in the `proposals` section). `accept` takes `{"text"}`, their own words for the new line. Answers `{"proposal", "item"}`: the proposal as decided and, after an accept, the note's line as the view reads it back. 404 for no such proposal, 409 for one already decided or a line that changed. |
 
 Notes take correct, invalidate and restore; facts take correct, forget and restore (restore is refused while the fact's
@@ -193,7 +193,11 @@ whole kind is forgotten); preferences take correct, forget and restore (the last
 decided where they are made. Places (kind `place`, section `places`) are the person's places from their visits, each group
 of a place one item: `holds` when the person named it, `learned` when Medra did, `proposed` while it waits for a name (asked
 about, or not looked up yet; `text` is empty then). Their context has the status, the kind, the candidates' names and how
-many visits, never coordinates; they offer nothing yet. Settings: `memory_view.on`, `memory_view.sections` (`dimensions` is reserved and empty),
+many visits, never coordinates. Every place offers `correct` (`{"value": <ref of one of its choices>}` or `{"text": <a
+name>}`), `not_place` and `forget`; the answer is kept by `learning/naming.py` (`answer_place`) as the person's, written
+at once and read back. `choices` are the best options with their refs (a home question offers home, named by
+`learning.places.home_name`), and `asking` says whether Medra brings the question now (`learning.places.ask`:
+`as_it_comes`, the default, `weekly` on `review_weekday`, or `never`). A forgotten place leaves the view. Settings: `memory_view.on`, `memory_view.sections` (`dimensions` is reserved and empty),
 `memory_view.titles`, `memory_view.max_items`. Off, both endpoints are a 404.
 
 ## Searching the web
@@ -403,13 +407,14 @@ sends it with its next fetch.
 ## While you were away
 
 The home's "Mientras no estabas" block gathers what agents did in the background since the person last looked
-(`src/medra/wake/away.py`). Seven kinds of source feed it, each read by its own function in `READERS`: a routine's latest
+(`src/medra/wake/away.py`). Eight kinds of source feed it, each read by its own function in `READERS`: a routine's latest
 wake, a turn the person started that waits for their yes or failed, work one agent handed to another that ended
 (`work_end`), an app an agent made or changed, a note an agent kept, and a change to an agent or a skill ("Adapting by
 itself" below): a proposal waits for approval whenever it was made, and a change an agent made by itself is `done` with
 undo; and, while changes proposed for the person's notes wait, one `info` entry with how many (`count`) that opens
-"Lo que sé de ti" (`{kind: known, id: proposals}`), named by the newest so a new one is news again. `away.sources` chooses
-which kinds are gathered.
+"Lo que sé de ti" (`{kind: known, id: proposals}`), named by the newest so a new one is news again; and, while Medra asks
+about places (`learning.places.ask`), one `info` entry with how many wait for a name, opening `{kind: known, id: places}`.
+`away.sources` chooses which kinds are gathered.
 Each entry has a `status`: `approval`, `failed`, `done` or `info`. One function, `assemble`, orders them for every kind:
 approval, then failed, then done, then info, newest first within each, at most `wake_away_max`. A turn that ended well but
 skipped a question nobody answered in time, or that a restart cut, is `failed`, and says why.
@@ -430,7 +435,7 @@ question gets an `answered` with `expired: "restart"`, and the run ends with an 
 
 | Setting | Default |
 | --- | --- |
-| `away.sources` | `routine`, `run`, `delegated`, `app`, `note`, `change`, `proposal` |
+| `away.sources` | `routine`, `run`, `delegated`, `app`, `note`, `change`, `proposal`, `place` |
 | `away.seen_keep` | `500` |
 | `away.earlier_max` | `20` |
 | `away.line_chars` | `140` |
@@ -550,9 +555,11 @@ signal kind and every learner starts off and is offered (`GET /offers`).
   Google's types and OpenStreetMap's tags), and the kinds of the person's other places. Each group of a place's visits is
   a `place_name` row (model `places.naming`): `named` when the best reaches `name_threshold` (0.6), otherwise `ask` with
   the best `options` (3) as alternatives. Google's names, types and coordinates are dropped after `google.keep_days` (30),
-  keeping the place ids and a name the person accepted, and read again by id (Place Details), so the coordinate does not
+  keeping the place ids and the person's answers, and read again by id (Place Details), so the coordinate does not
   go out again. The key travels only in a header and is never logged, kept or returned. Overpass gets an identifying
-  `osm.user_agent` and at most one call per `osm.min_interval_seconds` (1).
+  `osm.user_agent` and at most one call per `osm.min_interval_seconds` (1). The person's answer about a group (a name,
+  not a place, or forgotten) is kept under `accepted` in the lookup, wins over any naming as a `place_name` row with
+  `source: person`, stops the place from being looked up, and its kind counts in the ranking of the other places.
 - **Visits as a signal.** When a batch of points arrives (`POST /signals`), the last `learning.visits.events_look_back_hours`
   (12) of points are read for stays with the same rule (`learning/visit_events.py`). A stay has ended when a point came
   after it within `gap_minutes`, so the person moved away; one cut by a gap has not. Each ended stay, at most
