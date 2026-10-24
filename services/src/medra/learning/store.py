@@ -22,6 +22,8 @@ from medra.tools.registry import language_code
 log = logging.getLogger("medra")
 
 LEARNERS = ("sleep", "routines", "apps", "day")
+SIGNALS = "signals"  # what happened, never rewritten by a learner
+COVERAGE = "coverage"  # when the phone was collecting each kind (coverage.py)
 
 
 class SignalError(Exception):
@@ -61,6 +63,7 @@ class SignalStore:
             "kinds": found.get("kinds") if isinstance(found.get("kinds"), dict) else {},
             "learners": found.get("learners") if isinstance(found.get("learners"), dict) else {},
             **({"language": found["language"]} if isinstance(found.get("language"), str) else {}),
+            **({"history": found["history"]} if isinstance(found.get("history"), dict) else {}),
             **({"consolidated": found["consolidated"]} if isinstance(found.get("consolidated"), str) else {}),
         }
 
@@ -71,11 +74,28 @@ class SignalStore:
         return kind in KINDS and is_on(self.settings, self.switches()["kinds"], kind)
 
     def set_kind(self, kind: str, on: bool) -> None:
+        """Turns [kind] on or off. A change is kept in the kind's history (`switched`), so coverage can tell a span that
+        was off from one with no data."""
         if kind not in KINDS:
             raise SignalError("there is no such kind of signal", 404)
         switches = self.switches()
+        was = is_on(self.settings, switches["kinds"], kind)
         switches["kinds"][kind] = bool(on)
+        if was != bool(on):
+            history = switches.setdefault("history", {})
+            history.setdefault(kind, []).append({"on": bool(on), "at": self.now().isoformat(timespec="seconds")})
         self._save_switches(switches)
+
+    def switched(self, kind: str) -> list[tuple[datetime, bool]]:
+        """When [kind] was turned on or off, oldest first."""
+        rows = (self.switches().get("history") or {}).get(kind) or []
+        out = []
+        for row in rows:
+            try:
+                out.append((datetime.fromisoformat(row["at"]), bool(row["on"])))
+            except (KeyError, TypeError, ValueError):
+                continue
+        return sorted(out, key=lambda r: r[0])
 
     def learner_on(self, name: str) -> bool:
         """Whether the person turned the learner on (the setting's default is off)."""
@@ -102,12 +122,12 @@ class SignalStore:
 
     # --- signals ---------------------------------------------------------------------------------------------
 
-    def _file(self, kind: str, day: str) -> Path:
-        return self.root / "signals" / kind / f"{day}.jsonl"
+    def _file(self, kind: str, day: str, folder: str = SIGNALS) -> Path:
+        return self.root / folder / kind / f"{day}.jsonl"
 
-    def _read_day(self, kind: str, day: str) -> list[dict[str, Any]]:
+    def _read_day(self, kind: str, day: str, folder: str = SIGNALS) -> list[dict[str, Any]]:
         try:
-            text = self._file(kind, day).read_text(encoding="utf-8")
+            text = self._file(kind, day, folder).read_text(encoding="utf-8")
         except OSError:
             return []
         out = []
@@ -153,16 +173,22 @@ class SignalStore:
                 kept = {KINDS[kind].key(i): i for i in self._read_day(kind, day)}
                 for item in fresh:
                     kept[KINDS[kind].key(item)] = item
-                ordered = sorted(kept.values(), key=lambda i: when_of(kind, i))
-                write_atomic(self._file(kind, day), "".join(json.dumps(i, ensure_ascii=False) + "\n" for i in ordered))
+                self.write_day(kind, day, sorted(kept.values(), key=lambda i: when_of(kind, i)))
             stored = sum(len(v) for v in by_day.values())
             out[kind] = {"stored": stored, "refused": len(errors), "reason": "invalid" if errors else None, **({"errors": errors[:5]} if errors else {}), **({"dropped": sorted(dropped)} if dropped else {})}
         self.sweep([k for k in out if k in KINDS])
         return out
 
-    def days(self, kind: str) -> list[str]:
-        folder = self.root / "signals" / kind
-        return sorted(f.stem for f in folder.glob("*.jsonl")) if folder.exists() else []
+    def days(self, kind: str, folder: str = SIGNALS) -> list[str]:
+        where = self.root / folder / kind
+        return sorted(f.stem for f in where.glob("*.jsonl")) if where.exists() else []
+
+    def write_day(self, kind: str, day: str, items: list[dict[str, Any]], folder: str = SIGNALS) -> None:
+        """Writes one day of [kind] whole; an empty day is deleted."""
+        if items:
+            write_atomic(self._file(kind, day, folder), "".join(json.dumps(i, ensure_ascii=False) + "\n" for i in items))
+        else:
+            self._file(kind, day, folder).unlink(missing_ok=True)
 
     def read(self, kind: str, since: date, until: date | None = None) -> list[dict[str, Any]]:
         """The items of [kind] from the day [since] to [until] (today when None), oldest first. A day a little before
@@ -173,24 +199,27 @@ class SignalStore:
         return sorted(items, key=lambda i: when_of(kind, i))
 
     def sweep(self, kinds: list[str] | None = None) -> int:
-        """Deletes the days of each kind older than its retention. Returns how many days went."""
+        """Deletes the days of each kind older than its retention, its coverage with them. Returns how many days of
+        signals went."""
         today = self.now().date()
         gone = 0
         for kind in kinds or list(KINDS):
             oldest = (today - timedelta(days=kind_settings(self.settings, kind).retention_days)).isoformat()
-            for day in self.days(kind):
-                if day < oldest:
-                    self._file(kind, day).unlink(missing_ok=True)
-                    gone += 1
+            for folder in (SIGNALS, COVERAGE):
+                for day in self.days(kind, folder):
+                    if day < oldest:
+                        self._file(kind, day, folder).unlink(missing_ok=True)
+                        gone += folder == SIGNALS
         return gone
 
     def delete(self, kind: str) -> int:
-        """Deletes every day kept of [kind]. Returns how many days went."""
+        """Deletes every day kept of [kind], and the record of when it was collected. Returns how many days went."""
         if kind not in KINDS:
             raise SignalError("there is no such kind of signal", 404)
         days = self.days(kind)
-        for day in days:
-            self._file(kind, day).unlink(missing_ok=True)
+        for folder in (SIGNALS, COVERAGE):
+            for day in self.days(kind, folder):
+                self._file(kind, day, folder).unlink(missing_ok=True)
         return len(days)
 
     def state(self) -> list[dict[str, Any]]:

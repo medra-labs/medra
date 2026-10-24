@@ -1257,6 +1257,7 @@ class SleepLearner(Strict):
     night_from: str = Field(default="18:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="A night starts at this time; sleep that starts after it belongs to the next morning.")
     min_nights: int = Field(default=3, ge=1, description="How many nights it needs before it says when the person usually sleeps.")
     window_days: int = Field(default=14, ge=1, description="How many recent days it looks at.")
+    night_confidence: float = Field(default=0.6, ge=0, le=1, description="How sure the rule is of one night found from the screen alone, which cannot tell sleep from a phone left aside. Each night inferred carries it.")
 
 
 class AlarmProposal(Strict):
@@ -1288,6 +1289,21 @@ class DayLearner(Strict):
     on: bool = Field(default=False, description="Whether Medra learns the usual shape of the person's day: when they start using the phone and when they use it most. Offered, never on by itself.")
     min_days: int = Field(default=5, ge=1, description="How many days with data it needs.")
     window_days: int = Field(default=21, ge=1, description="How many recent days it looks at.")
+
+
+class CoverageSettings(Strict):
+    """When the phone was collecting each kind of signal (learning/coverage.py), so a gap reads as no data and never as
+    nothing happening."""
+
+    min_fraction: float = Field(default=0.9, gt=0, le=1, description="How much of a span the phone must have been collecting a signal for that span to count as having data. Less is no data.")
+
+
+class InferredSettings(Strict):
+    """What learners infer, kept apart from the signals (learning/inferred.py): each row with the model that made it, its
+    version, its confidence and the alternatives, so a better model can infer again from the same signals."""
+
+    on: bool = Field(default=True, description="Whether the learners that run keep what they infer, row by row, beside the facts. It writes only for learners the person turned on.")
+    retention_days: int = Field(default=180, ge=1, le=3650, description="How many days of inferred rows are kept. Older days are deleted.")
 
 
 def _learning_words() -> dict[str, dict[str, str]]:
@@ -1344,6 +1360,8 @@ class Learning(Strict):
     apps: AppLearner = Field(default_factory=AppLearner, description="Learning the person's app habits.")
     day: DayLearner = Field(default_factory=DayLearner, description="Learning the usual shape of the person's day.")
     alarm: AlarmProposal = Field(default_factory=AlarmProposal, description="The alarm the adviser proposes for tomorrow in its night review.")
+    coverage: CoverageSettings = Field(default_factory=CoverageSettings, description="When the phone was collecting each signal, so a gap is no data.")
+    inferred: InferredSettings = Field(default_factory=InferredSettings, description="What the learners infer, with its model and confidence, apart from the signals.")
     max_batch_items: int = Field(default=5000, ge=1, description="The most signals one request may carry.")
     consolidate_at: str = Field(default="03:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="When, every day, the learners run over the signals and the facts are brought up to date, as HH:MM.")
     forget_after_days: int = Field(default=60, ge=1, description="A learned fact not seen again for this many days is dropped. One the person corrected stays.")

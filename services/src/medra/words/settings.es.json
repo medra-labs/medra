@@ -347,6 +347,10 @@
   "title": "Días que mira",
   "description": "Cuántos días recientes mira."
  },
+ "learning.sleep.night_confidence": {
+  "title": "Seguridad de cada noche",
+  "description": "Lo segura que está la regla de una noche hallada solo por la pantalla, que no distingue el sueño de un móvil dejado a un lado. Cada noche inferida la lleva."
+ },
  "learning.routines": {
   "title": "Rutinas",
   "description": "Aprender las rutinas de la persona por sus visitas."
@@ -458,6 +462,26 @@
  "learning.alarm.earliest": {
   "title": "Alarma más temprana",
   "description": "No se propone ninguna alarma antes de esta hora, como HH:MM."
+ },
+ "learning.coverage": {
+  "title": "Cobertura",
+  "description": "Cuándo estaba recogiendo el móvil cada señal, para que un hueco sea falta de datos."
+ },
+ "learning.coverage.min_fraction": {
+  "title": "Cobertura mínima",
+  "description": "Qué parte de un periodo tiene que haber estado recogiendo el móvil una señal para que ese periodo cuente con datos. Menos es falta de datos."
+ },
+ "learning.inferred": {
+  "title": "Lo inferido",
+  "description": "Lo que infieren los aprendizajes, con su modelo y su seguridad, aparte de las señales."
+ },
+ "learning.inferred.on": {
+  "title": "Guardar lo inferido",
+  "description": "Si los aprendizajes activos guardan lo que infieren, fila a fila, junto a los datos. Solo escribe para los aprendizajes que la persona activó."
+ },
+ "learning.inferred.retention_days": {
+  "title": "Días de lo inferido",
+  "description": "Cuántos días de filas inferidas se guardan. Los más antiguos se borran."
  },
  "offers": {
   "title": "Ofertas",

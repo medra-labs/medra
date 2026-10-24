@@ -9,6 +9,7 @@ so 23:50 and 00:10 make 00:00 and not noon.
 
 import re
 import statistics
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -277,3 +278,48 @@ def day_shape(screen: list[dict[str, Any]], now: datetime, s: DayLearner, sleep:
         "busy": busy_hours(weights),
     }
     return candidate("day.shape", "day", value, min(1.0, len(mornings) / (2 * s.min_days)), {"screen": len(mornings)}, len(mornings), mornings[0].start, mornings[-1].end)
+
+
+# --- what the sleep rule infers, night by night (inferred.py) ----------------------------------------------------------
+
+SLEEP_MODEL = "sleep.rules"
+SLEEP_VERSION = "1"  # raised when the rule changes, so rows of an older rule can be told apart
+
+
+def night_window(morning: date, s: SleepLearner, zone: Any) -> tuple[datetime, datetime]:
+    """Where the night that ends on [morning] is looked for: from `night_from` the day before to `night_from`."""
+    m = parse_clock(s.night_from)
+    day = morning - timedelta(days=1)
+    start = datetime(day.year, day.month, day.day, m // 60, m % 60, tzinfo=zone)
+    return start, start + timedelta(days=1)
+
+
+def night_rows(screen: list[dict[str, Any]], mornings: list[date], s: SleepLearner, zone: Any, state: Callable[[tuple[datetime, datetime]], str]) -> list[dict[str, Any]]:
+    """One row per morning in [mornings] for the inferred store: the night the screen says, with the rule's confidence and
+    the alternative that the phone was only set aside; or `no_data` when the block with the screen off was longer than
+    `max_hours` (a hole, not a long sleep) or the phone was not collecting the screen that night ([state] answers that,
+    coverage.py). A night the person had the screen off gives no row, and neither does a night with data and no sleep
+    found: nothing is claimed either way."""
+    shift = timedelta(minutes=parse_clock(s.night_from))
+    found = {n.morning: n for n in nights(screen, s)}
+    holes: dict[date, tuple[datetime, datetime]] = {}
+    for start, end in off_blocks(screen, s.interrupt_minutes):
+        if (end - start).total_seconds() / 3600 > s.max_hours:
+            holes.setdefault((start - shift).date() + timedelta(days=1), (start, end))
+    c = s.night_confidence
+    rows: list[dict[str, Any]] = []
+    for morning in mornings:
+        window = night_window(morning, s, zone)
+        read = {"screen": {"start": window[0].isoformat(), "end": window[1].isoformat()}}
+        base = {"id": f"night.{morning.isoformat()}", "kind": "night", "model": SLEEP_MODEL, "version": SLEEP_VERSION, "read": read}
+        night = found.get(morning)
+        if night is not None:
+            value = {"label": "sleep", "morning": morning.isoformat(), "hours": round(night.hours, 2)}
+            rows.append({**base, "start": night.start.isoformat(), "end": night.end.isoformat(), "value": value, "confidence": c,
+                         "alternatives": [{"value": {"label": "sleep"}, "p": c}, {"value": {"label": "phone_aside"}, "p": round(1 - c, 6)}]})
+        elif morning in holes:
+            start, end = holes[morning]
+            rows.append({**base, "state": "no_data", "start": start.isoformat(), "end": end.isoformat(), "reason": "longer_than_max_hours"})
+        elif state(window) == "no_data":
+            rows.append({**base, "state": "no_data", "start": window[0].isoformat(), "end": window[1].isoformat(), "reason": "not_collected"})
+    return rows

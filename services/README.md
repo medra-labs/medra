@@ -467,6 +467,22 @@ signal kind and every learner starts off and is offered (`GET /offers`).
   hours used most) and the shape of the day (when the day with the phone starts on weekdays and at weekends, and its
   busiest hours). A learner runs only when the person turned it on and allowed every signal it reads
   (`Learner.runs`).
+- **Coverage: data, no data or off.** A batch may carry, per kind, the intervals the phone was collecting it
+  (`coverage`), under the same rule as the signals. They are kept merged in `learning.dir/coverage/<kind>/<day>.jsonl`,
+  with the kind's retention, and deleted with its signals. Each change of a kind's switch is kept in `switches.json`
+  (`history`). One function, `Coverage.state(kind, span)`, answers every reader: `off` when the person had the kind off
+  for the whole span (or the server takes no signals), `data` when the phone collected it for at least
+  `learning.coverage.min_fraction` (0.9) of the part that was on, and `no_data` otherwise. A gap is never read as
+  nothing happening.
+- **What is inferred, apart from what happened.** Learners never rewrite signals. What they infer goes to
+  `learning.dir/inferred/<kind>/<day>.jsonl` (`learning/inferred.py`), one row per thing inferred, with `model`,
+  `version`, `confidence`, the `alternatives` with their probabilities (adding up to at most 1) and the span of each
+  signal it `read`. A gap is a row with `state: "no_data"` and a `reason`, with no value and no confidence.
+  `InferredStore.replace` is the only writer: a model's rows of a kind over a time range are replaced by its new ones,
+  and other models' rows stay, so a better model can infer again from the same signals. The sleep rule keeps one row per
+  night (`night`, model `sleep.rules`, `learning.sleep.night_confidence`, with `phone_aside` as the alternative), and
+  `no_data` for a block longer than `max_hours` or a night the screen was on and not collected. Rows are kept
+  `learning.inferred.retention_days` (180); `learning.inferred.on` turns keeping them off.
 - **Facts.** Each fact has a stable id (`sleep.window`, `routine.<place>`, `app.<package>`, `day.shape`), its value, its
   words in the person's language (`learning.words`), where it came from (`sources`, `evidence`), its confidence, and
   when it was first and last seen. They live in `learning.dir/facts.json`. A correction (words or values) wins over what is
@@ -493,7 +509,7 @@ signal kind and every learner starts off and is offered (`GET /offers`).
 
 | Endpoint | What it does |
 | --- | --- |
-| `POST /signals` | `{"signals": {"<kind>": [item, ...], ...}}`, at most `learning.max_batch_items` items (413 above it). Answers `{"kinds": {"<kind>": {"stored", "refused", "reason", "errors"?, "dropped"?}}}`. `reason` is `null`, `off`, `server_off`, `unknown`, `invalid` or `not_a_list`. |
+| `POST /signals` | `{"signals": {"<kind>": [item, ...], ...}, "coverage"?: {"<kind>": [{"start", "end"}, ...]}}`, at most `learning.max_batch_items` items (413 above it), and as many coverage intervals. Answers `{"kinds": {"<kind>": {"stored", "refused", "reason", "errors"?, "dropped"?}}, "coverage"?: {...the same per kind}}`. `reason` is `null`, `off`, `server_off`, `unknown`, `invalid` or `not_a_list`. Only `coverage` is fine: the phone collected and nothing happened. |
 | `GET /signals` | `{"enabled", "kinds": [{"kind", "on", "retention_days", "permission", "keeps", "days", "last_day"}]}`. `permission` is what the phone must be granted to collect it. |
 | `POST /signals/kinds/{kind}` | `{"on": true/false, "delete"?: true/false, "remember"?: true}`. Off, `delete: true` deletes what was kept now and `false` keeps it until its retention; without `delete` the remembered choice decides, and with none it is kept. `remember: true` (with `delete`) keeps the answer as the setting `learning.<kind>.delete_on_off`, which `POST /settings/{name}` with `null` forgets. Answers the kind's row as read back, with `deleted_days`. Each row of `GET /signals` has `delete_on_off` (`null`: the phone asks). |
 | `DELETE /signals/{kind}` | Deletes every day kept of that kind: `{"kind", "deleted_days", "days"}`. |

@@ -55,11 +55,17 @@ def add_learning_routes(app: FastAPI, learner: Learner, world: World, authorize:
 
     @app.post("/signals", dependencies=[Depends(authorize)])
     async def take_signals(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
-        """A batch of signals by kind. A kind that is off is refused whole and nothing of it is stored."""
+        """A batch of signals by kind, and optionally the intervals the phone was collecting each kind (`coverage`). A
+        kind that is off is refused whole and nothing of it is stored. With only `coverage`, no signals is fine: the
+        phone was collecting and nothing happened."""
+        signals, coverage = body.get("signals"), body.get("coverage")
         try:
-            return {"kinds": store.take(body.get("signals"))}
+            out: dict[str, Any] = {"kinds": store.take(signals)} if signals is not None or coverage is None else {"kinds": {}}
+            if coverage is not None:
+                out["coverage"] = learner.coverage.take(coverage)
         except SignalError as error:
             raise failed(error) from None
+        return out
 
     @app.get("/signals", dependencies=[Depends(authorize)])
     async def signal_state() -> dict[str, Any]:

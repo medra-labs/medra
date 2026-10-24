@@ -16,8 +16,10 @@ from collections.abc import Awaitable, Callable
 from datetime import date, datetime, timedelta
 from typing import Any
 
+from medra.learning.coverage import Coverage
 from medra.learning.facts import FactBook, hours_text
-from medra.learning.learners import app_habits, at, clock, day_shape, last_night, minutes, nights, parse_clock, routines, sleep_window
+from medra.learning.inferred import InferredStore
+from medra.learning.learners import SLEEP_MODEL, app_habits, at, clock, day_shape, last_night, minutes, night_rows, night_window, nights, parse_clock, routines, sleep_window
 from medra.learning.store import LEARNERS, SignalStore
 from medra.memory.book import MemoryBook
 from medra.settings import Settings
@@ -48,6 +50,8 @@ class Learner:
         self.now = now or (lambda: datetime.now().astimezone())
         self.log_wake = log_wake or (lambda row: None)
         self.gate = gate  # wake/gate.py; the server gives the waker's, so the consolidation is decided and logged there
+        self.coverage = Coverage(store)
+        self.inferred = InferredStore(settings, self.now)
         self.lock = asyncio.Lock()
 
     def runs(self, name: str) -> bool:
@@ -77,12 +81,34 @@ class Learner:
             found += [fact] if fact else []
         return found
 
+    def infer(self) -> dict[str, int]:
+        """The rows the learners that run infer, into the inferred store (inferred.py), each learner's own over its window:
+        a run replaces that model's rows there and nothing else. Today only the sleep rule keeps rows, night by night."""
+        lr = self.settings.learning
+        if not lr.inferred.on:
+            return {}
+        written: dict[str, int] = {}
+        if self.runs("sleep"):
+            now = self.now()
+            oldest = now.date() - timedelta(days=lr.sleep.window_days)
+            mornings = [oldest + timedelta(days=i) for i in range(1, lr.sleep.window_days + 1)]
+            mornings = [m for m in mornings if night_window(m, lr.sleep, now.tzinfo)[1] <= now]  # nights still open wait
+            if mornings:
+                screen = self.store.read("screen", oldest - timedelta(days=1), now.date())
+                rows = night_rows(screen, mornings, lr.sleep, now.tzinfo, lambda span: self.coverage.state("screen", span))
+                since, until = night_window(mornings[0], lr.sleep, now.tzinfo)[0], night_window(mornings[-1], lr.sleep, now.tzinfo)[1]
+                written["night"] = self.inferred.replace("night", SLEEP_MODEL, since, until, rows)
+        return written
+
     def consolidate(self) -> dict[str, Any]:
-        """One consolidation: delete old signals, run the learners, bring the facts up to date, write the note."""
+        """One consolidation: delete old signals and inferred rows, run the learners, keep what they infer, bring the facts
+        up to date, write the note."""
         swept = self.store.sweep()
+        self.inferred.sweep()
+        inferred = self.infer()
         changed = self.facts.consolidate(self.candidates())
         note = self.facts.sync_note(self.memory, self.store.language())
-        return {**changed, "swept_days": swept, "note": note, "learners": [n for n in LEARNERS if self.runs(n)]}
+        return {**changed, "swept_days": swept, "inferred": inferred, "note": note, "learners": [n for n in LEARNERS if self.runs(n)]}
 
     # --- the schedule ---------------------------------------------------------------------------------------------
 
