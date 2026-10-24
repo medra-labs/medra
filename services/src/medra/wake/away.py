@@ -12,7 +12,8 @@ first, then what failed, then what was done, then what is only worth knowing; ne
 has seen leaves the block (`Seen`), except one that waits for approval, which stays until it is answered. Entries the
 person has seen are still listed in the wake log, under "already seen" (`earlier`).
 
-Every entry says what a tap opens (`opens`): the conversation where it happened, the app, the note, or the home. One that
+Every entry says what a tap opens (`opens`): the conversation where it happened, the routine (for a routine of fixed
+steps, or one an agent proposed), the app, the note, or the home. One that
 waits for a permission carries the question (`ask`), so the phone can answer it in place with POST /approve.
 """
 
@@ -176,6 +177,9 @@ def routine_entries(world: World) -> list[dict[str, Any]]:
         opens = {"kind": "conversation", "id": conversation}
         retry = {"agent": row.get("agent"), "routine": row.get("routine")}
         common = {"conversation": conversation, "routine": row.get("routine")}
+        if row.get("steps_run"):
+            out += steps_entries(world, row, face, retry, common)
+            continue
         if outcome == "waiting":
             try:
                 asked = pending_ask(world.runs.events(conversation), row.get("run"))
@@ -199,6 +203,37 @@ def routine_entries(world: World) -> list[dict[str, Any]]:
             else:
                 # A run that ended well but skipped what waited for a yes nobody gave did not do its work: it failed, and says why.
                 out.append(entry(Source.ROUTINE, Status.FAILED, str(row["id"]), row.get("name") or "", world.say(why), ended, face, opens, retry=retry, **common))
+    return out + proposed_entries(world)
+
+
+def steps_entries(world: World, row: dict[str, Any], face: dict[str, str], retry: dict[str, Any], common: dict[str, Any]) -> list[dict[str, Any]]:
+    """A run of a routine's fixed steps (medra/steps.py): shown when it fails, with the step that failed, and when it ends
+    well only if the routine (or `steps.away`) says always. A tap opens the routine, where its runs are."""
+    try:
+        routine = world.routines.get(str(row.get("agent")), str(row.get("routine")))
+        choice = routine.away or world.settings.steps.away
+    except Exception:
+        choice = world.settings.steps.away
+    outcome = row.get("outcome")
+    opens = {"kind": "routine", "id": row.get("routine")}
+    title = row.get("name") or ""
+    ended = row.get("ended") or row["at"]
+    if outcome == "running":
+        return [entry(Source.ROUTINE, Status.INFO, str(row["id"]), title, world.say("working"), row["at"], face, opens, **common)] if choice == "always" else []
+    if outcome == "done":
+        return [entry(Source.ROUTINE, Status.DONE, str(row["id"]), title, world.say("steps_done"), ended, face, opens, **common)] if choice == "always" else []
+    failed = row.get("failed") or []
+    line = world.say("steps_failed", step=failed[0].get("line")) if failed else world.say("restart" if outcome == "interrupted" else "failed")
+    return [entry(Source.ROUTINE, Status.FAILED, str(row["id"]), title, line, ended, face, opens, retry=retry, **common)]
+
+
+def proposed_entries(world: World) -> list[dict[str, Any]]:
+    """Routines an agent proposed that wait for the person's Activar or Ahora no. They stay until answered."""
+    out = []
+    for routine in world.routines.every():
+        if routine.proposed:
+            at = routine.created.isoformat(timespec="seconds")
+            out.append(entry(Source.ROUTINE, Status.APPROVAL, f"proposed-{routine.id}", routine.name, world.say("routine_proposed"), at, world.face(routine.agent), {"kind": "routine", "id": routine.id}, routine=routine.id))
     return out
 
 

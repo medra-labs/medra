@@ -1183,6 +1183,9 @@ def _away_words() -> dict[str, dict[str, str]]:
             "note_made": "Started the note {note}",
             "note_kept": "Kept in {note}: {line}",
             "morning_failed": "Your morning summary could not be made",
+            "steps_failed": "Failed: {step}",
+            "steps_done": "Done, every step checked",
+            "routine_proposed": "Proposes this routine. It runs only if you turn it on",
             "proposals_title": "Changes to your notes",
             "proposal_one": "1 change waits for your answer",
             "proposals": "{count} changes wait for your answer",
@@ -1205,6 +1208,9 @@ def _away_words() -> dict[str, dict[str, str]]:
             "note_made": "Empezó la nota {note}",
             "note_kept": "Guardó en {note}: {line}",
             "morning_failed": "No se pudo hacer tu resumen de la mañana",
+            "steps_failed": "Falló: {step}",
+            "steps_done": "Hecho, cada paso comprobado",
+            "routine_proposed": "Te propone esta rutina. Solo se pone en marcha si la activas",
             "proposals_title": "Cambios para tus notas",
             "proposal_one": "1 cambio espera tu respuesta",
             "proposals": "{count} cambios esperan tu respuesta",
@@ -1227,7 +1233,7 @@ class Away(Strict):
     line_chars: int = Field(default=140, ge=20, description="The longest line an entry shows; longer ones are cut at a word.")
     words: dict[str, dict[str, str]] = Field(
         default_factory=_away_words,
-        description="What an entry says, by language code; English is the fallback. {question}, {agent}, {title}, {app}, {note}, {line} and {count} are filled in.",
+        description="What an entry says, by language code; English is the fallback. {question}, {agent}, {title}, {app}, {note}, {line}, {step} and {count} are filled in.",
     )
 
 
@@ -2557,9 +2563,14 @@ class Steps(Strict):
     prepare_offset_minutes: int = Field(default=0, ge=0, description="How many minutes after the steps start the routine's model turn starts, when the routine does not say. 0 is beside them, at the hour.")
     prepare_poll_seconds: float = Field(default=2.0, gt=0, description="How often a step that delivers a prepared text looks whether it is ready, in seconds.")
     prepare_max_chars: int = Field(default=4000, ge=1, description="The longest text the model turn may prepare for the steps.")
-    never_tools: list[str] = Field(default_factory=lambda: ["ask_person", "delegate", "routine_prepare", "notify"], description="Tools a step may never call, besides the phone's actions: nobody is there to answer, and a step must not wake a model.")
+    never_tools: list[str] = Field(default_factory=lambda: ["ask_person", "delegate", "routine_prepare", "routine_propose", "notify"], description="Tools a step may never call, besides the phone's actions: nobody is there to answer, and a step must not wake a model.")
     check_tools: list[str] = Field(default_factory=lambda: ["net_fetch"], description="Tools a check may read with besides the ones that only read. A check never changes anything.")
     keep_runs: int = Field(default=200, ge=1, description="How many runs of steps are kept. The oldest go first.")
+    away: Literal["failures", "always"] = Field(default="failures", description="When a run of a routine's steps shows in \"Mientras no estabas\", for a routine that does not say: only when it fails, or always.")
+    try_wait_seconds: float = Field(default=90.0, gt=0, description="How long \"Probar ahora\" waits for the run to end before it answers with the run as it stands, in seconds.")
+    try_poll_seconds: float = Field(default=0.5, gt=0, description="How often \"Probar ahora\" looks whether the run ended, in seconds.")
+    entity_args: list[str] = Field(default_factory=lambda: ["entity_id"], description="The arguments of a step (at the top, or in its JSON body) that name a device, which the plan card lets the person pick by name or type.")
+    plan_model_chars: int = Field(default=80, ge=10, description="The longest line the plan card shows for the routine's model turn, cut at a word from the first line of its prompt.")
 
 
 class Forget(Strict):
@@ -3033,6 +3044,7 @@ class Settings(Strict):
             "net_fetch": {"en": "open {host}", "es": "abrir {host}"},
             "net_send": {"en": "send something to {host}", "es": "enviar algo a {host}"},
             "routine_prepare": {"en": "keep the text its routine delivers", "es": "guardar el texto que entrega su rutina"},
+            "routine_propose": {"en": "propose the routine {name}, which stays off until you activate it", "es": "proponerte la rutina {name}, que no se activa hasta que tú lo hagas"},
             "web_search": {"en": "search the web for “{query}”", "es": "buscar «{query}» en internet"},
             "image_search": {"en": "look for pictures of “{query}”", "es": "buscar fotos de «{query}»"},
             "app_offer": {"en": "offer you an app: {name}", "es": "ofrecerte una app: {name}"},

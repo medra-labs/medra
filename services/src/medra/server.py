@@ -39,6 +39,9 @@ from medra.harness.steering import clean_line
 from medra.harness.manifest import NETWORK, AgentState, Grant, Permission, decide, decide_call, effect_of, network_tool, tool_meta
 from medra.harness.manifest import Runs as ToolRuns
 from medra.harness.loop import Check, run_turn, step_line
+from medra.net_rule import HostBook
+from medra.wake.plan import plan_of
+from medra.wake.propose import propose_tools
 from medra.harness.resume import snapshot, usable
 from medra.harness.runs import CURRENT, ID, RunError, Runs
 from medra.harness.titles import Source, Titles
@@ -353,6 +356,20 @@ def create_app(
     # A routine's steps are checked against the registry and the agent's permissions when it is saved (medra/steps.py).
     routines.tools = lambda: tools
     routines.permission = step_permission
+    # An agent proposes a routine of steps; only the person turns it on (wake/propose.py).
+    for entry in propose_tools(routines):
+        tools.setdefault(entry.tool.name, entry)
+    hosts = HostBook(settings.connectors_dir)
+
+    def routine_plan(routine: Routine, language: str | None) -> dict[str, Any] | None:
+        """The plan card of a routine with steps (wake/plan.py), each step in its tool's own words in [language]."""
+        lang = language or settings.language
+
+        def connection_of(url: str) -> str | None:
+            found = hosts.find(url)
+            return found.name if found else None
+
+        return plan_of(routine, tools, lambda entry, args: step_line(entry, json.dumps(args), settings, lang), connection_of, settings.steps.entity_args, settings.steps.plan_model_chars)
     step_runner = StepRunner(
         settings,
         lambda: tools,
@@ -850,7 +867,7 @@ def create_app(
     def refuse(error: AgentError, status: int = 409) -> HTTPException:
         return HTTPException(status, str(error))
 
-    add_wake_routes(app, waker, routines, book, authorize)
+    add_wake_routes(app, waker, routines, book, authorize, plan=routine_plan)
     add_router_routes(app, waker, router, router_memory, book, authorize)
     add_away_routes(app, away_world, away_seen, authorize)
     add_change_routes(app, changes, authorize)

@@ -152,6 +152,10 @@ class Routine(Strict):
     quiet: Literal["respect", "ignore"] = "respect"
     # A catch-up window shorter than `steps.catch_up_hours`, for a routine with steps.
     catch_up_minutes: int | None = Field(default=None, ge=0, le=1440)
+    # An agent proposed it (routine_propose): it stays paused until the person activates it. An agent never turns one on.
+    proposed: bool = False
+    # When a run of its steps shows in "Mientras no estabas": only when it fails, or always. None: `steps.away`.
+    away: Literal["failures", "always"] | None = None
     # Its own conversation, where every wake is one turn: the routine sees what it did before.
     conversation: str
     created: datetime
@@ -172,6 +176,9 @@ class RoutineChange(Strict):
     prepare: Prepare | None = None
     quiet: Literal["respect", "ignore"] | None = None
     catch_up_minutes: int | None = None
+    # Only the person activates a proposed routine, with `proposed: false` (and `paused: false`); nothing proposes here.
+    proposed: Literal[False] | None = None
+    away: Literal["failures", "always"] | None = None
 
 
 def change_of(body: Any) -> RoutineChange:
@@ -262,8 +269,10 @@ class RoutineBook:
             raise RoutineError("a routine needs a prompt, steps or both")
         if len(routine.prompt or "") > self.settings.routine_prompt_max_chars or len((routine.prepare.prompt if routine.prepare else None) or "") > self.settings.routine_prompt_max_chars:
             raise RoutineError("the prompt is too long")
-        if not routine.steps and (routine.fallback or routine.prepare or routine.quiet == "ignore" or routine.catch_up_minutes is not None):
-            raise RoutineError("fallback, prepare, quiet and catch_up_minutes are for a routine with steps")
+        if not routine.steps and (routine.fallback or routine.prepare or routine.quiet == "ignore" or routine.catch_up_minutes is not None or routine.away is not None):
+            raise RoutineError("fallback, prepare, quiet, catch_up_minutes and away are for a routine with steps")
+        if routine.proposed and not routine.paused:
+            raise RoutineError("an agent proposed this routine: the person activates it, with proposed false")
         if routine.prepare and not (routine.prepare.prompt or routine.prompt):
             raise RoutineError("prepare needs a prompt, its own or the routine's")
         try:
@@ -279,7 +288,9 @@ class RoutineBook:
             raise RoutineError("the routine listens to too many events")
         return routine
 
-    def create(self, agent: str, change: RoutineChange) -> Routine:
+    def create(self, agent: str, change: RoutineChange, proposed: bool = False) -> Routine:
+        """A new routine. [proposed]: an agent proposes it (routine_propose), so it is kept paused until the person
+        activates it."""
         routines = self.of(agent)
         if self.settings.routines_max_per_agent and len(routines) >= self.settings.routines_max_per_agent:
             raise RoutineError("this agent already has as many routines as are allowed", 409)
@@ -293,7 +304,9 @@ class RoutineBook:
                 prompt=(change.prompt or "").strip() or None,
                 schedule=change.schedule,
                 events=change.events or [],
-                paused=bool(change.paused),
+                paused=bool(change.paused) or proposed,
+                proposed=proposed,
+                away=change.away,
                 steps=change.steps or [],
                 fallback=change.fallback or [],
                 prepare=change.prepare,
