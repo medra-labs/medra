@@ -46,6 +46,9 @@ def note_card(_: dict[str, Any], facts: Facts) -> Card | None:
     card = {"type": "card", "kind": "note", "name": facts["name"], "line": facts.get("line", ""), "made": bool(facts.get("made"))}
     if facts.get("added"):
         card |= {"added": facts["added"], "at": facts.get("at")}
+    if facts.get("invalidated"):
+        # A line that no longer holds: the card says which one, as it was.
+        card |= {"invalidated": facts["invalidated"], "at": facts.get("at")}
     return card
 
 
@@ -116,6 +119,7 @@ CARDS: dict[str, Callable[[dict[str, Any], Facts], Card | None]] = {
     "app_copy": app_card("made"),
     "app_data": app_data_card,
     "notes_add": note_card,
+    "notes_invalidate": note_card,
     "web_search": search_card,
     "notify": notice_card,
     "connector": connector_card,

@@ -271,6 +271,12 @@ def create_app(
     # its data, not memory, unless memory_show_app_notes.
     hidden = (lambda: set()) if settings.memory_show_app_notes else (lambda: {str(r["note"]) for r in apps.listing() if r.get("note")})
     memory = MemoryBook.of(settings, hidden)
+    # Once: every note's lines take their origin and validity, after a copy of the memory folder goes to `before-v2/`.
+    try:
+        if touched := memory.upgrade():
+            log.error("bringing the notes' memory up to version 2 changed the text of: %s", ", ".join(touched))
+    except OSError:
+        log.exception("the notes' memory could not be brought up to version 2; each note is when it is next read")
 
     if tools is None:
         tools = build_tools(settings, apps, signals, provider_of=provider_of, notices=notices, pusher=pusher, conversation_exists=conversation_exists, memory=memory)

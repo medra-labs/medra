@@ -34,9 +34,16 @@ def caller() -> str | None:
     return getattr(getattr(calling, "agent", None), "id", None) if calling else None
 
 
+def conversation() -> str | None:
+    """The conversation the call is made in, or None outside one."""
+    calling = CALLING.get()
+    return calling.conversation if calling else None
+
+
 def notes_tools(folder: Path, max_bytes: int = 200_000, on_write: Callable[[str], None] | None = None, memory: MemoryBook | None = None, kept_out: str = KEPT_OUT) -> list[ToolEntry]:
     """[on_write] is told the name of a note after it was written. [memory] keeps the groups and the log; without one, a
-    `.memory` folder beside the notes. [kept_out] tells the model which lines the person's version kept out."""
+    `.memory` folder beside the notes. [kept_out] tells the model which lines the person's version kept out. With the
+    memory's `invalidate` on (`memory_invalidate`), agents also get notes_invalidate."""
     book = memory or MemoryBook(folder, max_bytes=max_bytes)
 
     async def list_notes(_: dict[str, Any]) -> str:
@@ -70,7 +77,7 @@ def notes_tools(folder: Path, max_bytes: int = 200_000, on_write: Callable[[str]
             return "That is not a valid note name: use letters, digits, spaces, dots, dashes or underscores."
         name = str(args["name"]).strip()
         try:
-            written = book.agent_adds(name, str(args["text"]), caller(), args.get("group"))
+            written = book.agent_adds(name, str(args["text"]), caller(), args.get("group"), conversation())
         except NoteError as error:
             return f"The note {name} was not written: {error}."
         refused = kept_out.format(name=name, lines="; ".join(f'"{line}"' + (f' (the person has "{now}")' if now else " (the person deleted it)") for line, now in written.kept_out)) if written.kept_out else ""
@@ -86,7 +93,41 @@ def notes_tools(folder: Path, max_bytes: int = 200_000, on_write: Callable[[str]
         text = f"Added to the note {name}." + (" " + refused if refused else "")
         return Told(text, facts={"name": name, "line": first_line(kept), "made": written.made, "added": first_line(line) or line, "at": at})
 
+    async def invalidate_line(args: dict[str, Any]) -> str:
+        if book.path(args["name"]) is None:
+            return "That is not a valid note name: use letters, digits, spaces, dots, dashes or underscores."
+        name = str(args["name"]).strip()
+        before = book.read(name).splitlines()
+        try:
+            at, gone = book.agent_invalidates(name, str(args["line"]), caller(), conversation(), args.get("reason"))
+        except NoteError as error:
+            return f"Nothing was taken out of {name}: {error}."
+        # Read back: the line is out of the note the person and the agents read.
+        after = book.read(name).splitlines()
+        if len(after) != len(before) - 1 or after.count(gone) != before.count(gone) - 1:
+            return f"The line could not be taken out of {name}."
+        if on_write is not None:
+            on_write(name)
+        text = f'Taken out of the note {name}: "{gone.strip()}" no longer holds. It stays in the note\'s history, where the person can bring it back.'
+        return Told(text, facts={"name": name, "line": first_line("\n".join(after)), "made": False, "invalidated": first_line(gone) or gone.strip(), "at": at})
+
     group = {"type": "string", "enum": book.groups, "description": "Where a new note goes: what it is about."}
+    invalidating = (
+        [
+            define(
+                "notes_invalidate",
+                {"en": "Updating a note", "es": "Actualizando una nota"},
+                "Say that a line of one of the person's notes no longer holds (they moved, changed their mind, it was wrong). The line leaves the note and stays in its history.",
+                {"name": {"type": "string", "maxLength": 100}, "line": {"type": "string", "maxLength": 2000}, "reason": {"type": "string", "maxLength": 300}},
+                Effect.WRITE,
+                invalidate_line,
+                ["name", "line"],
+                describe=says("notes_invalidate", {"note": "name"}, ["line", "reason"]),
+            )
+        ]
+        if book.invalidate
+        else []
+    )
     return [
         define(
             "notes_add",
@@ -101,4 +142,5 @@ def notes_tools(folder: Path, max_bytes: int = 200_000, on_write: Callable[[str]
         define("notes_list", {"en": "Looking at your notes", "es": "Mirando tus notas"}, "List the names of the person's notes.", {}, Effect.READ, list_notes, describe=says("notes_list")),
         define("notes_read", {"en": "Reading a note", "es": "Leyendo una nota"}, "Read one of the person's notes by its name.", {"name": {"type": "string", "maxLength": 100}}, Effect.READ, read_note, ["name"], describe=says("notes_read", {"note": "name"})),
         define("notes_search", {"en": "Searching your notes", "es": "Buscando en tus notas"}, "Find the lines of the person's notes that mention a word or phrase.", {"query": {"type": "string", "maxLength": 200}}, Effect.READ, search_notes, ["query"], describe=says("notes_search", {"query": "query"})),
+        *invalidating,
     ]

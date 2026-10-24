@@ -12,6 +12,7 @@
     "notes_read",
     "notes_search",
     "notes_add",
+    "notes_invalidate",
     "notify",
     "delegate",
     "offer_nudges",

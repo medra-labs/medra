@@ -8,6 +8,13 @@ when, which line, what it said before). Deleting that folder loses the groups an
 The person's edit wins. A line the person changed or deleted is remembered, and an agent that writes it again later is
 not obeyed: the line is left out and the agent is told the person's version stands. A change made to the file elsewhere
 (by hand on the server, or by a sync) is noticed by its hash and logged as made outside Medra.
+
+Each line also says where it came from and since when it holds (`memory_provenance`): the meta's `lines`, keyed by the
+line's `plain`, keeps `{source: {kind, id, agent}, valid_from, valid_until}`, and `record` is the one place that writes it
+for every writer. A line that no longer holds is invalidated rather than deleted (`memory_invalidate`): it leaves the
+`.md`, so agents read only what holds now, and goes to the meta's `history` with when it stopped holding and why. The
+log keeps its ops (`add`, `edit`, `delete`, `made`): an invalidation is a `delete` marked `invalidated`, and a line
+brought back from the history is an `add` marked `restored`.
 """
 
 import hashlib
@@ -26,6 +33,18 @@ NAME = re.compile(r"^\w[\w .-]{0,99}$")
 PERSON = "person"
 AGENT = "agent"
 OUTSIDE = "outside"
+CONVERSATION = "conversation"
+SIGNAL = "signal"
+PROPOSAL = "proposal"
+
+# Where a line can come from: the person, an agent outside any conversation, an agent in a conversation (its id), a
+# signal a learner read, a proposal the person accepted, or a change made to the file outside Medra.
+SOURCES = (PERSON, AGENT, CONVERSATION, SIGNAL, PROPOSAL, OUTSIDE)
+
+# The meta of a note whose lines carry their origin and validity. An older one is brought up to it once, in `_current`.
+VERSION = 2
+# Where the one-off pass at start (`upgrade`) keeps a copy of the memory folder as it was before version 2.
+BACKUP = "before-v2"
 
 # The groups a note can be in when nothing else is set. The titles and the order are settings (`memory_groups`).
 DEFAULT_GROUPS = ("about", "preferences", "people", "routines", "other")
@@ -47,6 +66,20 @@ class Written:
     added: list[tuple[int, str]]
     kept_out: list[tuple[str, str | None]]  # (the line the agent wrote, what the person has there now, if anything)
     made: bool
+
+
+def source_of(kind: str, id: str | None = None, agent: str | None = None) -> dict[str, Any]:
+    """A line's origin: one of SOURCES, the conversation, signal or proposal it came from, and the agent that wrote it."""
+    if kind not in SOURCES:
+        raise ValueError(f"a line's source is one of: {', '.join(SOURCES)}")
+    return {"kind": kind, "id": id, "agent": agent}
+
+
+def mtime_iso(path: Path | None) -> str:
+    """When the file last changed, or now when there is no file."""
+    if path is None or not path.is_file():
+        return now_iso()
+    return datetime.fromtimestamp(path.stat().st_mtime).astimezone().isoformat(timespec="seconds")
 
 
 def now_iso() -> str:
@@ -81,6 +114,9 @@ class MemoryBook:
         default_group: str = "other",
         log_max: int = 500,
         hidden: Callable[[], set[str]] | None = None,
+        provenance: bool = True,
+        invalidate: bool = True,
+        history_max: int = 500,
     ):
         self.notes_dir = notes_dir
         self.meta_dir = meta_dir or notes_dir / ".memory"
@@ -90,6 +126,11 @@ class MemoryBook:
         self.log_max = log_max
         # Notes that are not memory (an app's data): left out of the listing, still readable by name.
         self.hidden = hidden or (lambda: set())
+        # Each line keeps where it came from and since when it holds (`memory_provenance`).
+        self.provenance = provenance
+        # A line the person deletes is invalidated and kept in the note's history (`memory_invalidate`).
+        self.invalidate = invalidate
+        self.history_max = history_max
 
     @classmethod
     def of(cls, settings: Any, hidden: Callable[[], set[str]] | None = None) -> "MemoryBook":
@@ -101,6 +142,9 @@ class MemoryBook:
             settings.memory_default_group,
             settings.memory_log_max,
             hidden,
+            settings.memory_provenance,
+            settings.memory_invalidate,
+            settings.memory_history_max,
         )
 
     # --- files ----------------------------------------------------------------------------------------------
@@ -155,6 +199,12 @@ class MemoryBook:
     def _save_meta(self, name: str, meta: dict[str, Any]) -> None:
         meta["log"] = meta.get("log", [])[-self.log_max :]
         meta["removed"] = meta.get("removed", [])[-self.log_max :]
+        if "history" in meta:
+            meta["history"] = meta["history"][-self.history_max :]
+        if self.provenance:
+            # Every write goes through `_current` first, which brings an older meta up to version 2.
+            meta.setdefault("lines", {})
+            meta["version"] = VERSION
         self.meta_dir.mkdir(parents=True, exist_ok=True)
         file = self._meta_file(name)
         temp = file.with_suffix(".tmp")
@@ -162,20 +212,117 @@ class MemoryBook:
         temp.replace(file)
 
     def _current(self, name: str) -> dict[str, Any]:
-        """The note's meta, with a change made to the file outside Medra logged once."""
+        """The note's meta, with a change made to the file outside Medra logged once, and an older meta brought up to
+        version 2: each line's origin and validity (`_migrate`)."""
         meta = self.meta(name)
         text = self.read(name)
+        path = self.path(name)
+        changed = False
         known = meta.get("hash")
         if known and known != digest(text):
-            path = self.path(name)
-            at = datetime.fromtimestamp(path.stat().st_mtime).astimezone().isoformat(timespec="seconds") if path and path.is_file() else now_iso()
+            at = mtime_iso(path)
             meta.setdefault("log", []).append({"at": at, "by": OUTSIDE, "op": "edit", "line": None, "text": None, "was": None})
             meta["hash"] = digest(text)
+            if self.provenance and meta.get("version") == VERSION:
+                self._settle_outside(meta, text, at)
+            changed = True
+        if self.provenance and meta.get("version") != VERSION and path is not None and path.is_file():
+            self._migrate(meta, text, mtime_iso(path))
+            meta["hash"] = digest(text)
+            changed = True
+        if changed:
             self._save_meta(name, meta)
         return meta
 
-    def _log(self, meta: dict[str, Any], by: str, op: str, line: int | None, text: str | None, was: str | None = None, agent: str | None = None) -> None:
-        entry: dict[str, Any] = {"at": now_iso(), "by": by, "op": op, "line": line, "text": text, "was": was}
+    # --- where each line came from, and until when it held ---------------------------------------------------
+
+    def record(self, meta: dict[str, Any], kind: str, line: str, id: str | None = None, agent: str | None = None, at: str | None = None) -> None:
+        """The one place a line's origin is written, for every writer (the person, an agent, a routine, a learner, a
+        proposal, an edit outside Medra): [kind] is one of SOURCES, [id] the conversation, signal or proposal it came
+        from, [agent] who wrote it. Two lines with the same `plain` share one record, and the first origin stays."""
+        source = source_of(kind, id, agent)
+        key = plain(line)
+        if not self.provenance or not key:
+            return
+        records = meta.setdefault("lines", {})
+        if key not in records:
+            records[key] = {"source": source, "valid_from": at or now_iso(), "valid_until": None}
+
+    def _retire(self, meta: dict[str, Any], line: str, reason: str | None, by: dict[str, Any], still: bool = False, keep: bool | None = None) -> None:
+        """[line] left the note. Its record goes, unless another line with the same `plain` is [still] there, and with
+        [keep] (by default `memory_invalidate`) it goes to the history with when it stopped holding, why and who said so."""
+        key = plain(line)
+        if not key:
+            return
+        records = meta.get("lines") or {}
+        record = records.get(key) if still else records.pop(key, None)
+        if not (self.invalidate if keep is None else keep):
+            return
+        record = record if isinstance(record, dict) else {}
+        meta.setdefault("history", []).append(
+            {"line": line, "plain": key, "source": record.get("source"), "valid_from": record.get("valid_from"), "valid_until": now_iso(), "reason": reason, "by": by}
+        )
+
+    def _migrate(self, meta: dict[str, Any], text: str, at: str) -> None:
+        """An older note's lines take their origin from the latest change in the log that wrote them, else from outside
+        Medra at the file's time."""
+        latest: dict[str, dict[str, Any]] = {}
+        for entry in meta.get("log") or []:
+            if isinstance(entry, dict) and entry.get("op") in ("add", "edit", "made") and entry.get("text"):
+                latest[plain(str(entry["text"]))] = entry
+        meta["lines"] = {}
+        for line in lines_of(text):
+            entry = latest.get(plain(line))
+            if entry is None:
+                self.record(meta, OUTSIDE, line, at=at)
+            elif entry.get("by") == PERSON:
+                self.record(meta, PERSON, line, at=entry.get("at"))
+            elif entry.get("by") == AGENT:
+                self.record(meta, AGENT, line, agent=entry.get("agent"), at=entry.get("at"))
+            else:
+                self.record(meta, OUTSIDE, line, at=entry.get("at"))
+        meta.setdefault("history", [])
+        meta["version"] = VERSION
+
+    def _settle_outside(self, meta: dict[str, Any], text: str, at: str) -> None:
+        """The file was changed outside Medra: a line that came is from outside, a line that went no longer holds."""
+        lines = lines_of(text)
+        keys = {plain(line) for line in lines}
+        for key in [k for k in (meta.get("lines") or {}) if k not in keys]:
+            self._retire(meta, key, OUTSIDE, source_of(OUTSIDE))
+        for line in lines:
+            self.record(meta, OUTSIDE, line, at=at)
+
+    def origin(self, meta: dict[str, Any], line: str) -> dict[str, Any] | None:
+        """Where [line] came from and since when it holds, or None when that is not kept."""
+        record = (meta.get("lines") or {}).get(plain(line))
+        return dict(record) if isinstance(record, dict) else None
+
+    def history(self, name: str) -> list[dict[str, Any]]:
+        """The lines of [name] that no longer hold, newest first."""
+        if not self.exists(name):
+            return []
+        return list(reversed([h for h in self._current(name).get("history") or [] if isinstance(h, dict)]))
+
+    def upgrade(self) -> list[str]:
+        """The one-off pass at start: when a note's meta is older than version 2, the memory folder is copied to
+        `before-v2/` first, then every note is brought up to it. Returns the notes whose text changed on the way, which
+        must be none: only the meta changes."""
+        if not self.provenance:
+            return []
+        names = [n for n in self.names() if self.meta(n).get("version") != VERSION]
+        if not names:
+            return []
+        backup = self.meta_dir / BACKUP
+        if self.meta_dir.is_dir() and not backup.exists():
+            shutil.copytree(self.meta_dir, backup, ignore=shutil.ignore_patterns(BACKUP))
+        before = {n: digest(self.read(n)) for n in names}
+        for name in names:
+            self._current(name)
+        return [n for n in names if digest(self.read(n)) != before[n]]
+
+    def _log(self, meta: dict[str, Any], by: str, op: str, line: int | None, text: str | None, was: str | None = None, agent: str | None = None, **marks: Any) -> None:
+        entry: dict[str, Any] = {"at": now_iso(), "by": by, "op": op, "line": line, "text": text, "was": was, **marks}
         if agent:
             entry["agent"] = agent
         meta.setdefault("log", []).append(entry)
@@ -190,8 +337,9 @@ class MemoryBook:
         meta.setdefault("readers", {})[agent] = now_iso()
         self._save_meta(name, meta)
 
-    def agent_adds(self, name: str, text: str, agent: str | None, group: str | None = None) -> Written:
-        """An agent adds [text] at the end of the note, creating it. A line the person changed or deleted is left out."""
+    def agent_adds(self, name: str, text: str, agent: str | None, group: str | None = None, conversation: str | None = None) -> Written:
+        """An agent adds [text] at the end of the note, creating it. A line the person changed or deleted is left out.
+        Each line comes from [conversation] when the agent wrote it in one, else from the agent alone."""
         path = self.path(name)
         if path is None:
             raise NoteError("that is not a valid note name: use letters, digits, spaces, dots, dashes or underscores")
@@ -217,16 +365,20 @@ class MemoryBook:
             meta["group"] = group if group in self.groups else meta.get("group")
         for at, line in added:
             self._log(meta, AGENT, "add", at, line, agent=agent)
+            self.record(meta, CONVERSATION if conversation else AGENT, line, conversation, agent)
         if agent:
             meta.setdefault("writers", {})[agent] = now_iso()
         meta["hash"] = digest(self.read(name))
         self._save_meta(name, meta)
         return Written(added, kept_out, made)
 
-    def agent_sets(self, name: str, lines: list[str], agent: str, group: str | None = None) -> None:
+    def agent_sets(self, name: str, lines: list[str], agent: str, group: str | None = None, kind: str = SIGNAL, ids: list[str] | None = None) -> None:
         """A note that something on the server keeps as a whole (the facts learned, learning/facts.py): its lines become
         [lines], and each line that went or came is logged as [agent]'s. The person's own changes to it are read first
-        with `person_removed`, so nothing they did is lost."""
+        with `person_removed`, so nothing they did is lost.
+
+        Each line comes from [kind] (a signal a learner read) with its id in [ids], beside [lines]. A line whose words
+        changed but whose id stays (a fact seen once more) keeps its record; a line whose id went no longer holds."""
         path = self.path(name)
         if path is None:
             raise NoteError("that is not a valid note name: use letters, digits, spaces, dots, dashes or underscores")
@@ -238,17 +390,53 @@ class MemoryBook:
         self._write(name, text_of(lines))
         if made:
             meta["group"] = group if group in self.groups else self.default_group
+        named = list(ids or [])
+        named += [None] * (len(lines) - len(named))
+        records = meta.get("lines") or {}
+        by_id = {r["source"].get("id"): key for key, r in records.items() if isinstance(r, dict) and isinstance(r.get("source"), dict) and r["source"].get("id") and r["source"].get("kind") == kind and r["source"].get("agent") == agent}
+        new_keys = {plain(line) for line in lines}
+        carried: set[str] = set()
+        for line, fact in zip(lines, named):
+            key, was = plain(line), by_id.get(fact)
+            if fact and was and key and key not in records and was not in new_keys:
+                records[key] = records.pop(was)
+                carried.add(was)
         kept = set(lines)
         for at, line in enumerate(old):
             if line.strip() and line not in kept:
                 self._log(meta, AGENT, "delete", at, None, line, agent=agent)
+                if plain(line) not in carried:
+                    self._retire(meta, line, "dropped", source_of(kind, None, agent), still=plain(line) in new_keys)
         before = set(old)
-        for at, line in enumerate(lines):
+        for at, (line, fact) in enumerate(zip(lines, named)):
             if line.strip() and line not in before:
                 self._log(meta, AGENT, "add", at, line, agent=agent)
+                self.record(meta, kind, line, fact, agent)
         meta.setdefault("writers", {})[agent] = now_iso()
         meta["hash"] = digest(self.read(name))
         self._save_meta(name, meta)
+
+    def agent_invalidates(self, name: str, line: str, agent: str | None, conversation: str | None = None, reason: str | None = None) -> tuple[int, str]:
+        """An agent says [line] no longer holds: the first line of the note that is the same thing (`plain`) leaves it and
+        goes to the history, with [reason] and where the agent said so. Returns where the line was and the line as it was."""
+        if not self.exists(name):
+            raise NoteError("there is no note by that name", 404)
+        meta = self._current(name)
+        lines = lines_of(self.read(name))
+        key = plain(line)
+        at = next((i for i, kept in enumerate(lines) if key and plain(kept) == key), None)
+        if at is None:
+            raise NoteError("that line is not in the note", 404)
+        old = lines.pop(at)
+        self._write(name, text_of(lines))
+        self._log(meta, AGENT, "delete", at, None, old, agent=agent, invalidated=True)
+        by = source_of(CONVERSATION if conversation else AGENT, conversation, agent)
+        self._retire(meta, old, reason, by, still=any(plain(kept) == key for kept in lines), keep=True)
+        if agent:
+            meta.setdefault("writers", {})[agent] = now_iso()
+        meta["hash"] = digest(self.read(name))
+        self._save_meta(name, meta)
+        return at, old
 
     def person_removed(self, name: str) -> list[dict[str, Any]]:
         """The lines of [name] the person changed (`now` is their line) or deleted (`now` is None), as `plain`, `was`, `now`."""
@@ -267,15 +455,20 @@ class MemoryBook:
 
     # --- what the person does -----------------------------------------------------------------------------
 
-    def person_changes(self, name: str, op: str, at: int | None = None, text: str | None = None, was: str | None = None) -> None:
-        """The person edits, deletes or adds one line. [was] is the line as the phone showed it: when the line at [at] is
-        no longer that, nothing changes and the conflict says so (409), with the note as it is now."""
+    def person_changes(self, name: str, op: str, at: int | None = None, text: str | None = None, was: str | None = None, reason: str | None = None) -> None:
+        """The person edits, deletes, invalidates, adds or restores one line. [was] is the line as the phone showed it:
+        when the line at [at] is no longer that, nothing changes and the conflict says so (409), with the note as it is
+        now. With `memory_invalidate` on, a delete is an invalidation: the line leaves the note and stays in its history
+        ([reason] says why). `restore` brings the line [text] back from the history, at [at] or at the end."""
         if not self.exists(name):
             raise NoteError("there is no note by that name", 404)
         meta = self._current(name)
         lines = lines_of(self.read(name))
         new = None if text is None else " ".join(str(text).splitlines()).rstrip()
-        if op in ("edit", "delete"):
+        person = source_of(PERSON)
+        if op == "delete" and self.invalidate:
+            op = "invalidate"
+        if op in ("edit", "delete", "invalidate"):
             if at is None or not 0 <= at < len(lines):
                 raise NoteError("that line is not in the note any more", 409)
             if was is not None and lines[at] != was:
@@ -289,10 +482,13 @@ class MemoryBook:
             lines[at] = new
             self._remember_removed(meta, old, new)
             self._log(meta, PERSON, "edit", at, new, old)
-        elif op == "delete":
+            self._retire(meta, old, reason or "edited", person, still=any(plain(line) == plain(old) for line in lines))
+            self.record(meta, PERSON, new)
+        elif op in ("delete", "invalidate"):
             old = lines.pop(at)
             self._remember_removed(meta, old, None)
-            self._log(meta, PERSON, "delete", at, None, old)
+            self._log(meta, PERSON, "delete", at, None, old, **({"invalidated": True} if op == "invalidate" else {}))
+            self._retire(meta, old, reason or ("invalidated" if op == "invalidate" else "deleted"), person, still=any(plain(line) == plain(old) for line in lines), keep=op == "invalidate")
         elif op == "add":
             if new is None or not new.strip():
                 raise NoteError("a line needs some text")
@@ -301,8 +497,24 @@ class MemoryBook:
             # A line the person writes back is theirs again: agents may write it too.
             meta["removed"] = [r for r in meta.get("removed", []) if r.get("plain") != plain(new)]
             self._log(meta, PERSON, "add", where, new)
+            self.record(meta, PERSON, new)
+        elif op == "restore":
+            key = plain(new or "")
+            history = meta.get("history") or []
+            found = next((i for i in range(len(history) - 1, -1, -1) if isinstance(history[i], dict) and history[i].get("plain") == key), None) if key else None
+            if found is None:
+                raise NoteError("that line is not in the note's history", 404)
+            entry = history.pop(found)
+            line = str(entry.get("line") or new)
+            where = len(lines) if at is None else max(0, min(at, len(lines)))
+            lines.insert(where, line)
+            meta["removed"] = [r for r in meta.get("removed", []) if r.get("plain") != key]
+            self._log(meta, PERSON, "add", where, line, restored=True)
+            if self.provenance and isinstance(entry.get("source"), dict):
+                meta.setdefault("lines", {}).setdefault(key, {"source": entry["source"], "valid_from": entry.get("valid_from") or now_iso(), "valid_until": None})
+            self.record(meta, PERSON, line)
         else:
-            raise NoteError("the change is edit, delete or add")
+            raise NoteError("the change is edit, delete, invalidate, add or restore")
         self._write(name, text_of(lines))
         meta["hash"] = digest(self.read(name))
         self._save_meta(name, meta)
@@ -320,8 +532,10 @@ class MemoryBook:
             raise NoteError("there is already a note by that name", 409)
         lines = [" ".join(line.splitlines()).rstrip() for line in str(text).splitlines()]
         self._write(name, text_of(lines))
-        meta = {"group": group if group in self.groups else self.default_group}
+        meta: dict[str, Any] = {"group": group if group in self.groups else self.default_group}
         self._log(meta, PERSON, "made", None, lines[0] if lines else None)
+        for line in lines:
+            self.record(meta, PERSON, line)
         meta["hash"] = digest(self.read(name))
         self._save_meta(name, meta)
 
@@ -427,9 +641,14 @@ class MemoryBook:
             raise NoteError("there is no note by that name", 404)
         meta = self._current(name)
         text = self.read(name)
+        lines = lines_of(text)
         return {
             **self.summary(name),
-            "lines": lines_of(text),
+            "lines": lines,
+            # Beside `lines`: where each one came from and since when it holds (None when that is not kept).
+            "origins": [self.origin(meta, line) for line in lines],
+            # The lines that no longer hold, newest first.
+            "history": list(reversed([h for h in meta.get("history") or [] if isinstance(h, dict)])),
             "log": list(reversed(meta.get("log") or [])),
         }
 

@@ -105,6 +105,9 @@ class Calling:
     approved: bool = False
     # The conversation's language as a code ("es"), for a tool that words what it shows the person (a phone action's line).
     language: str | None = None
+    # The conversation the call is made in, for a tool that keeps where what it wrote came from (notes_add). None
+    # outside a conversation.
+    conversation: str | None = None
 
 
 # Set by the turn around each call (harness/loop.run_tool). None outside a turn: an app's call, a test that runs a tool alone.
