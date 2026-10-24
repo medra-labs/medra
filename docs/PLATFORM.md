@@ -18,7 +18,7 @@ template ("Ideas de rutinas", also offered when Medra sees something repeated). 
 ```
 Despertador                                   [Probar ahora]
 Cada día laborable · hora según tu primera cita (entre 6:30 y 8:00)
- ◦ La noche antes  Escribe unas palabras para el día      (model)
+ ◦ Al despertar    Escribe unas palabras para el día      (model)
  ◦ A la hora       Luz del dormitorio: amanecer 30 min
  ◦ +10 min         Tele: abre la página de la mañana
  ◦ Comprueba       ¿Luz encendida? ¿Tele en esa página?
@@ -47,7 +47,7 @@ manual path (an address and a token) is folded under Advanced, for people like J
 - **The server** runs the steps with no model and the app closed, checks each change by reading real state, retries and
   falls back.
 - **The app maker** makes the face when one is wanted (the Despertador, a panel), never the engine.
-- **A model helps** to write the speech, sum up data for a coach's note, explain a failure and propose an hour. It never
+- **A model helps** to write the speech (at the hour, with last night's sleep), sum up data for a coach's note, explain a failure and propose an hour. It never
   decides whether the routine runs, which device it touches, whether a step worked, or to skip the fallback. A model
   step that fails or is late uses a template text and never blocks the fixed steps.
 
@@ -68,8 +68,11 @@ Not supported, on purpose: loops, conditions beyond `on_fail`, expressions, code
 to `{{wake.time}}` and `{{prepared.<key>}}`. A step never holds a secret: it names a URL, and the host's connection adds
 the headers from the encrypted vault.
 
-**The model off the critical path.** `prepare: {at_offset_min, prompt}` wakes the agent ahead of time with a tool,
-`routine_prepare(key, text)`, that stores the speech; at the hour the step reads `prepared.<key>` or its `default`.
+**The model off the critical path.** A wake is a wake (Jose, 2026-10-24): one routine may wake a model, run steps, or
+both. The speech must say how the person slept, so it is written at the hour, not the night before: when the steps
+start, the routine's model turn runs beside them (`prepare: {at_offset_min: 0, prompt}`, the offset a setting) and
+stores its text with `routine_prepare(key, text)`; the step that delivers it (the TV, or the phone saying it) waits for
+it up to its own timeout, then uses the `default` template. The light and the TV never wait for the model.
 
 **Gate and schedule.** `Kind.ROUTINE_STEPS`: no daily cap; quiet hours apply unless the routine says `quiet: ignore` (an
 alarm). On saving, every step goes through `decide_call` with the routine's agent; anything that would `ask` is refused
@@ -124,7 +127,7 @@ tools, answered Siempre, Solo esta vez or Nunca and kept with the app; it goes t
 | 6 | Server + phone | `routine_run` in the bridge, `medra.send` | 30 |
 
 Then the Despertador (phase 6, with Jose) is a template on top: the nightly time, its steps (sunrise script, light
-check, TV and page, check, the speech), `prepare` for the speech, from shadow to active after `shadow_days`. The coach of
+check, TV and page, check, the speech), the speech's model turn at the hour, from shadow to active after `shadow_days`. The coach of
 the evening is the second case: read data (fixed), write the note (model), notify (fixed).
 
 Waiting: "when I arrive at the gym" (needs a phone geofence; visits arrive late), file transfers to a NAS, conditions
