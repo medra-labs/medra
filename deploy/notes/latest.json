@@ -1,9 +1,10 @@
 {
-  "title": "Medra lee, habla, escucha y traduce en tu móvil",
+  "title": "Medra aprende cómo te gusta que te hable",
   "items": [
-    {"icon": "scan-text", "text": "Los agentes y tus apps pueden leer el texto de una foto, leer en voz alta, escucharte con el dictado del sistema y traducir sin salir del móvil. Cada cosa te pide permiso la primera vez."},
-    {"icon": "route", "text": "Si un agente se despierta por una notificación que no era para él, dile «No era para este agente» o «Mándalo a…» en el registro de despertares, y aprende."},
-    {"icon": "alarm-clock", "text": "Cada noche Medra apunta a qué hora te despertaría, sin hacer nada, para compararlo con tu despertador actual."}
+    {"icon": "sliders-horizontal", "text": "En «Lo que sé de ti» hay deslizadores para el largo de las respuestas, lo visual y cuándo interrumpirte. Si mueves uno, manda lo tuyo; si Medra aprende algo muy distinto, te lo propone."},
+    {"icon": "book-open", "text": "Nueva opción: «Cómo lees en Medra». Con ella aprende de lo que lees entero, de lo que cortas y de cuando pides «más corto». En incógnito no mira nada."},
+    {"icon": "toggle-right", "text": "En Ajustes › Avanzado, «Funciones opcionales»: todo lo que puedes encender o apagar y a dónde manda datos cada cosa."},
+    {"icon": "archive", "text": "Tu servidor guarda cada noche una copia de todo, y puedes exportar tus datos o borrarlo todo."}
   ],
   "images": []
 }
