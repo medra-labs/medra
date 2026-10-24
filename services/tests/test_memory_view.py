@@ -130,6 +130,34 @@ def test_the_view_has_every_section_in_order_and_one_shape(world):
     assert note_proposal["context"]["op"] == "add" and note_proposal["context"]["expires"]
 
 
+# Every reason the memory book and the fact book record by themselves (memory/book.py, learning/facts.py).
+RECORDED_REASONS = ["edited", "updated", "invalidated", "deleted", "dropped", "outside", "not_seen", "forgotten"]
+
+
+def test_every_recorded_reason_is_said_in_the_persons_words():
+    reasons = MemoryViewSettings().reasons
+    assert sorted(reasons) == sorted(RECORDED_REASONS)
+    for code, words in reasons.items():
+        assert words.get("en") and words.get("es") and words["es"] != code
+
+
+@pytest.mark.parametrize("op,body,lang,expected", [
+    ("edit", {"text": "- Likes 50 minute blocks"}, "es", "lo cambiaste"),
+    ("edit", {"text": "- Likes 50 minute blocks"}, "en", "you changed it"),
+    ("invalidate", {}, "es", "ya no es así"),
+    ("invalidate", {"reason": "se aburre"}, "es", "se aburre"),
+])
+def test_a_line_in_the_history_says_why_in_the_persons_words(tmp_path, op, body, lang, expected):
+    cfg = settings(tmp_path)
+    cfg.notes_dir.mkdir(parents=True)
+    (cfg.notes_dir / "study.md").write_text(STUDY)
+    MemoryBook.of(cfg).person_changes("study", op, 1, text=body.get("text"), was="- Studies in the evening", reason=body.get("reason"))
+    client = TestClient(create_app(cfg))
+    notes = client.get("/memory/about", params={"lang": lang, "section": "notes"}).json()["sections"][0]["items"]
+    gone = next(i for i in notes if i["state"] == INVALIDATED)
+    assert gone["text"] == "Studies in the evening" and gone["context"]["reason"] == expected
+
+
 def test_the_note_of_facts_shows_as_facts_not_twice(world):
     cfg, client = world
     client.post("/learning/facts/sleep.window", json={"text": "I sleep late"})
@@ -272,7 +300,7 @@ CASES = [
     (NOTE, RESTORE, INVALIDATED, None, 200, lambda cfg, item: item["state"] == HOLDS and item["origin"]["kind"] == "outside" and "- Likes 45 minute blocks" in note_text(cfg)),
     (NOTE, FORGET, HOLDS, None, 405, None),
     (FACT, CORRECT, HOLDS, {"text": "I sleep from midnight to eight"}, 200, lambda cfg, item: item["text"] == "I sleep from midnight to eight" and item["context"]["corrected"] and FactBook(cfg).get("sleep.window")["person"]["text"] == item["text"]),
-    (FACT, FORGET, HOLDS, None, 200, lambda cfg, item: item["state"] == INVALIDATED and item["context"]["reason"] == "forgotten" and "sleep.window" not in fact_ids(cfg)),
+    (FACT, FORGET, HOLDS, None, 200, lambda cfg, item: item["state"] == INVALIDATED and item["context"]["reason"] == "olvidado" and "sleep.window" not in fact_ids(cfg)),
     (FACT, RESTORE, INVALIDATED, None, 200, lambda cfg, item: item["state"] == HOLDS and "app.reader" in fact_ids(cfg) and "app.reader" not in FactBook(cfg).listing()["forgotten"]),
     (FACT, INVALIDATE, HOLDS, None, 405, None),
     (PREFERENCE, CORRECT, HOLDS, {"value": "direct"}, 200, lambda cfg, item: item["context"]["value"] == "direct" and item["text"].startswith("Sé directo") and Profile(cfg).row("style")["value"] == "direct"),

@@ -2177,6 +2177,19 @@ class MemoryViewSettings(Strict):
         },
         description="Each section's title by language code; English is the fallback.",
     )
+    reasons: dict[str, dict[str, str]] = Field(
+        default_factory=lambda: {
+            "edited": {"en": "you changed it", "es": "lo cambiaste"},
+            "updated": {"en": "an agent changed it", "es": "lo cambió un agente"},
+            "invalidated": {"en": "no longer so", "es": "ya no es así"},
+            "deleted": {"en": "deleted", "es": "borrado"},
+            "dropped": {"en": "left the note", "es": "salió de la nota"},
+            "outside": {"en": "changed outside Medra", "es": "cambiado fuera de Medra"},
+            "not_seen": {"en": "not seen for a while", "es": "hace tiempo que no se ve"},
+            "forgotten": {"en": "forgotten", "es": "olvidado"},
+        },
+        description="How the reasons Medra records by itself, when a line or a fact stops holding, are said, by language code; English is the fallback. A reason the person or an agent wrote is shown as written.",
+    )
     max_items: int = Field(default=200, ge=1, le=5000, description="How many items one section sends at once. The rest come with `offset`, and notes can be asked for one group at a time.")
 
     @field_validator("sections")

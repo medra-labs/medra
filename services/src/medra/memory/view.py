@@ -146,7 +146,7 @@ class MemoryView:
                 "valid_from": record.get("valid_from"),
                 "valid_until": record.get("valid_until"),
                 "state": state,
-                "context": {"note": raw["note"], "group": raw["group"], "group_title": self._group_title(raw["group"], lang), "line": line, "heading": line.lstrip().startswith("#"), **({"reason": entry.get("reason"), "by": entry.get("by")} if entry else {})},
+                "context": {"note": raw["note"], "group": raw["group"], "group_title": self._group_title(raw["group"], lang), "line": line, "heading": line.lstrip().startswith("#"), **({"reason": self._reason(entry.get("reason"), lang), "by": entry.get("by")} if entry else {})},
             }
         elif kind == FACT:
             state = INVALIDATED if "valid_until" in raw else HOLDS
@@ -157,7 +157,7 @@ class MemoryView:
                 "valid_from": raw.get("valid_from") if state == INVALIDATED else raw.get("first_seen"),
                 "valid_until": raw.get("valid_until"),
                 "state": state,
-                "context": {"fact": raw["kind"], "from": raw.get("from"), "value": raw.get("value"), "confidence": raw.get("confidence"), "sources": raw.get("sources"), "last_seen": raw.get("last_seen"), "corrected": raw.get("corrected"), **({"reason": raw.get("reason")} if state == INVALIDATED else {})},
+                "context": {"fact": raw["kind"], "from": raw.get("from"), "value": raw.get("value"), "confidence": raw.get("confidence"), "sources": raw.get("sources"), "last_seen": raw.get("last_seen"), "corrected": raw.get("corrected"), **({"reason": self._reason(raw.get("reason"), lang)} if state == INVALIDATED else {})},
             }
         elif kind == PREFERENCE:
             if "preference" in raw:  # a replaced value, from the history
@@ -254,6 +254,12 @@ class MemoryView:
         if named.get("why") == HOME or named.get("category") == HOME:
             out.append({"ref": HOME, "name": in_language(self.settings.learning.places.home_name, self.language(lang)) or HOME, "category": HOME})
         return out
+
+    def _reason(self, reason: Any, lang: str | None) -> Any:
+        """Why a line or a fact stopped holding, as the person reads it: a reason Medra recorded by itself in their words
+        (`memory_view.reasons`), one the person or an agent wrote as written."""
+        said = self.settings.memory_view.reasons.get(reason) if isinstance(reason, str) else None
+        return (in_language(said, self.language(lang)) or reason) if said else reason
 
     def _group_title(self, group: str, lang: str | None) -> str:
         found = next((g for g in self.settings.memory_groups if g.id == group), None)

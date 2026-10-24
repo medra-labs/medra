@@ -198,7 +198,7 @@ name>}`), `not_place` and `forget`; the answer is kept by `learning/naming.py` (
 at once and read back. `choices` are the best options with their refs (a home question offers home, named by
 `learning.places.home_name`), and `asking` says whether Medra brings the question now (`learning.places.ask`:
 `as_it_comes`, the default, `weekly` on `review_weekday`, or `never`). A forgotten place leaves the view. Settings: `memory_view.on`, `memory_view.sections` (`dimensions` is reserved and empty),
-`memory_view.titles`, `memory_view.max_items`. Off, both endpoints are a 404.
+`memory_view.titles`, `memory_view.max_items`, `memory_view.reasons` (how the reasons Medra records by itself are said in the person's language). Off, both endpoints are a 404.
 
 ## Searching the web
 
