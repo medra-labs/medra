@@ -5,13 +5,15 @@ What Medra keeps about each note besides its text (its group, who read it, the l
 the person changed is not written back by an agent.
 """
 
+import asyncio
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from medra.harness.manifest import Effect
 from medra.memory.book import NAME, MemoryBook, NoteError
-from medra.settings import PromptTexts
+from medra.search.notes import NotesSearch
+from medra.settings import MemorySearch, PromptTexts
 from medra.tools.registry import CALLING, INCOGNITO, Told, ToolEntry, define, says
 
 __all__ = ["NAME", "first_line", "notes_tools"]
@@ -40,11 +42,13 @@ def conversation() -> str | None:
     return calling.conversation if calling else None
 
 
-def notes_tools(folder: Path, max_bytes: int = 200_000, on_write: Callable[[str], None] | None = None, memory: MemoryBook | None = None, kept_out: str = KEPT_OUT) -> list[ToolEntry]:
+def notes_tools(folder: Path, max_bytes: int = 200_000, on_write: Callable[[str], None] | None = None, memory: MemoryBook | None = None, kept_out: str = KEPT_OUT, search: NotesSearch | None = None) -> list[ToolEntry]:
     """[on_write] is told the name of a note after it was written. [memory] keeps the groups and the log; without one, a
     `.memory` folder beside the notes. [kept_out] tells the model which lines the person's version kept out. With the
-    memory's `invalidate` on (`memory_invalidate`), agents also get notes_invalidate."""
+    memory's `invalidate` on (`memory_invalidate`), agents also get notes_invalidate. [search] finds the lines for
+    notes_search (`memory_search`); without one, the lines that contain the words as written, as always."""
     book = memory or MemoryBook(folder, max_bytes=max_bytes)
+    finder = search or NotesSearch(book, MemorySearch())
 
     async def list_notes(_: dict[str, Any]) -> str:
         found = book.names()
@@ -63,14 +67,11 @@ def notes_tools(folder: Path, max_bytes: int = 200_000, on_write: Callable[[str]
         return book.read(name)
 
     async def search_notes(args: dict[str, Any]) -> str:
-        query = str(args["query"]).lower()
-        hits: list[str] = []
-        for name in book.names():
-            found = [f"{name}: {line.strip()}" for line in book.read(name).splitlines() if query in line.lower()]
-            if found:
-                read_by(name)
-            hits += found
-        return "\n".join(hits[:20]) if hits else f"Nothing in the notes mentions {args['query']}."
+        # BM25 and the embeddings are CPU work: off the event loop.
+        hits = [(line.note, line.text) for line in await asyncio.to_thread(finder.search, str(args["query"]))]
+        for name in dict.fromkeys(name for name, _ in hits):
+            read_by(name)
+        return "\n".join(f"{name}: {line}" for name, line in hits) if hits else f"Nothing in the notes mentions {args['query']}."
 
     async def add_to_note(args: dict[str, Any]) -> str:
         if book.path(args["name"]) is None:
@@ -141,6 +142,6 @@ def notes_tools(folder: Path, max_bytes: int = 200_000, on_write: Callable[[str]
         ),
         define("notes_list", {"en": "Looking at your notes", "es": "Mirando tus notas"}, "List the names of the person's notes.", {}, Effect.READ, list_notes, describe=says("notes_list")),
         define("notes_read", {"en": "Reading a note", "es": "Leyendo una nota"}, "Read one of the person's notes by its name.", {"name": {"type": "string", "maxLength": 100}}, Effect.READ, read_note, ["name"], describe=says("notes_read", {"note": "name"})),
-        define("notes_search", {"en": "Searching your notes", "es": "Buscando en tus notas"}, "Find the lines of the person's notes that mention a word or phrase.", {"query": {"type": "string", "maxLength": 200}}, Effect.READ, search_notes, ["query"], describe=says("notes_search", {"query": "query"})),
+        define("notes_search", {"en": "Searching your notes", "es": "Buscando en tus notas"}, "Find the lines of the person's notes about a word, a phrase or a question.", {"query": {"type": "string", "maxLength": 200}}, Effect.READ, search_notes, ["query"], describe=says("notes_search", {"query": "query"})),
         *invalidating,
     ]

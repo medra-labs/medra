@@ -2095,6 +2095,42 @@ class MemoryProposals(Strict):
     file: Path | None = Field(default=None, description="Where the proposals are kept. Unset, `proposals.json` inside memory_dir.")
 
 
+class MemorySearch(Strict):
+    """How `notes_search` finds lines in the person's notes (medra/search). `substring` is the word-for-word scan; `bm25`
+    ranks lines by the words they share with the question; `hybrid` adds an embedding of each line, so a line is found by
+    what it means, and fuses both rankings (reciprocal rank fusion). Embeddings need the `search` extra
+    (`uv sync --extra search`); without it, `hybrid` searches as `substring` does."""
+
+    mode: Literal["substring", "bm25", "hybrid"] = Field(default="substring", description="How the notes are searched: `substring` (the words as written), `bm25` (ranked by shared words) or `hybrid` (words and meaning).")
+    max_results: int = Field(default=20, ge=1, le=200, description="How many lines one search gives back at most.")
+    bm25_k1: float = Field(default=1.5, ge=0, description="BM25's k1: how much a word repeated in a line adds. 0 counts a word once.")
+    bm25_b: float = Field(default=0.75, ge=0, le=1, description="BM25's b: how much a long line is held back. 0 ignores length.")
+    stopwords: list[str] = Field(
+        default_factory=lambda: (
+            "de del la el lo los las un una unos unas al y o u a en por para con sin que cual como donde cuando quien mi mis tu tus su sus "
+            "me te se le les nos es son esta este esto estan hay ha he tengo tiene the an and or of to in on at for with is are was "
+            "what when where who which how my your do does did have has it this that"
+        ).split(),
+        description="Words that do not find a line by themselves (written without accents, in lower case): a question that shares only these with a line does not find it.",
+    )
+    rrf_k: int = Field(default=60, ge=1, description="Reciprocal rank fusion's k: higher flattens the difference between the first places of each ranking.")
+    bm25_weight: float = Field(default=1.0, ge=0, description="How much the word ranking counts in the fusion.")
+    embeddings_weight: float = Field(default=1.0, ge=0, description="How much the meaning ranking counts in the fusion.")
+    min_similarity: float = Field(default=0.4, ge=-1, le=1, description="How close in meaning (cosine, -1 to 1) a line must be to the question to be found by meaning alone. Below it, only shared words find the line.")
+    embeddings: Literal["local", "api"] = Field(default="local", description="Where lines are embedded: `local`, a small model on this server (fastembed, nothing leaves it), or `api`, an OpenAI-compatible `/embeddings` endpoint, which sends every line of the notes to that provider.")
+    model: str = Field(default="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2", description="The local embedding model, by its fastembed name. The default reads 50 languages, is about 220 MB on disk and needs about 300 MB of RAM while loaded.")
+    query_prefix: str = Field(default="", description="Put before a question before it is embedded, for models that ask for one (e5: `query: `).")
+    passage_prefix: str = Field(default="", description="Put before a line before it is embedded, for models that ask for one (e5: `passage: `).")
+    threads: int = Field(default=1, ge=1, description="How many CPU threads the local model uses.")
+    batch_size: int = Field(default=8, ge=1, description="How many lines the model embeds at once. Lower uses less RAM.")
+    unload_after_seconds: float = Field(default=600.0, ge=0, description="How long the local model stays in memory after its last use. 0 keeps it loaded.")
+    max_embed_per_search: int = Field(default=64, ge=0, description="How many new or changed lines one search embeds before answering (a few seconds on a small CPU). The rest are found by their words until a later search, or `python -m medra.search rebuild`, embeds them.")
+    api_provider: str | None = Field(default=None, description="With `embeddings` = `api`, the provider (a key of `providers`) whose `/embeddings` endpoint is used.")
+    api_model: str = Field(default="text-embedding-3-small", description="With `embeddings` = `api`, the embedding model asked for.")
+    models_dir: Path = Field(default=ROOT / "data" / "models", description="Where the local model is downloaded to, once.")
+    dir: Path | None = Field(default=None, description="Where the embeddings of the lines are kept. Unset, a `search` folder inside memory_dir. Deleting it only means the lines are embedded again.")
+
+
 class Settings(Strict):
     @model_validator(mode="before")
     @classmethod
@@ -2159,6 +2195,7 @@ class Settings(Strict):
     memory_view: MemoryViewSettings = Field(default_factory=MemoryViewSettings, description="One view of everything Medra knows about the person, with origins.")
     memory_digest: MemoryDigest = Field(default_factory=MemoryDigest, description="A short summary of each finished conversation, written at night.")
     memory_proposals: MemoryProposals = Field(default_factory=MemoryProposals, description="Changes to the person's notes proposed from each conversation summary, written only when the person accepts them.")
+    memory_search: MemorySearch = Field(default_factory=MemorySearch, description="How notes_search finds lines: as written, by shared words, or also by meaning.")
     memory_history_max: int = Field(default=500, ge=1, description="How many lines that no longer hold the history of one note keeps; the same for learned facts and for preferences.")
     approval_seconds: float = Field(default=120.0, gt=0, description="How long a question to the person waits for an answer before it counts as no.")
     conversations_dir: Path = Field(default=ROOT / "data" / "conversations", description="Where the conversations whose turns run on the server are kept: one folder each, with its log of events.")
