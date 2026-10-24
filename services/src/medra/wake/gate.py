@@ -52,8 +52,14 @@ class Because(StrEnum):
     EVENT = "event"
     SIGNAL = "signal"  # something the phone sent (no kind uses it yet)
     HAND = "hand"
+    APP = "app"  # an app's part ran a routine by hand (medra.routines.run): the person tapped it there
     AGENT = "agent"  # an agent called notify
     QUESTION = "question"  # a question or a phone action waits for the person
+
+
+# The wake triggers that are the person asking (a tap on the routine, or on an app's button that runs it,
+# medra.routines.run): they never count towards an agent's wakes of the day.
+BY_PERSON = ("manual", "app")
 
 
 class Rule(StrEnum):
@@ -386,7 +392,7 @@ class Gate:
             "hour": now.hour,
             "weekday": now.weekday(),
             "minutes_since_wake": minutes_between(last, now),
-            "wakes_today": sum(1 for r in mine if str(r.get("at", "")).startswith(today) and (r.get("trigger") or {}).get("kind") != "manual"),
+            "wakes_today": sum(1 for r in mine if str(r.get("at", "")).startswith(today) and (r.get("trigger") or {}).get("kind") not in BY_PERSON),
             "minutes_since_notice": minutes_between(last_notice, now),
             "notices_today": sum(1 for r in notices if str(r.get("at", "")).startswith(today)),
             "screen": None,

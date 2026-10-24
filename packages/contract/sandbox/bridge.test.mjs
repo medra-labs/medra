@@ -153,3 +153,30 @@ test("every capability goes to the host as one cap call, and a refusal rejects w
   p.answer(p.posted.at(-1).id, { ok: true, value: { text: "Pan 1,20", blocks: [] } });
   assert.deepEqual(await reading, { text: "Pan 1,20", blocks: [] });
 });
+
+test("a routine is run and read through its tools, and medra.send goes to net_send with a method", async () => {
+  const p = page();
+  const table = [
+    [() => p.medra.routines.run("general/a1b2"), { name: "routine_run", args: { routine: "general/a1b2" } }],
+    [() => p.medra.routines.runs("general/a1b2"), { name: "routine_runs", args: { routine: "general/a1b2" } }],
+    [() => p.medra.send("https://ha.example/api/services/light/turn_on", { entity_id: "light.x" }), { name: "net_send", args: { url: "https://ha.example/api/services/light/turn_on", method: "POST", body: { entity_id: "light.x" } } }],
+    [() => p.medra.send("https://ha.example/api/x", undefined, { method: "delete" }), { name: "net_send", args: { url: "https://ha.example/api/x", method: "DELETE" } }],
+  ];
+  for (const [call, sent] of table) {
+    const promise = call();
+    const msg = p.posted.at(-1);
+    assert.equal(msg.op, "tool");
+    assert.deepEqual(msg.args, sent);
+    p.answer(msg.id, { ok: true, value: JSON.stringify({ run: "k1", outcome: "done" }) });
+    const got = await promise;
+    if (sent.name.startsWith("routine")) assert.deepEqual({ ...got }, { run: "k1", outcome: "done" });
+    else assert.equal(got, '{"run":"k1","outcome":"done"}');
+  }
+  // A routine's answer that is not JSON is why it did not go: it rejects as failed. A refusal rejects as before.
+  const missing = p.medra.routines.run("general/nope");
+  p.answer(p.posted.at(-1).id, { ok: true, value: "There is no routine general/nope." });
+  await assert.rejects(missing, (e) => e.code === "failed" && e.message === "There is no routine general/nope.");
+  const refused = p.medra.routines.run("general/a1b2");
+  p.answer(p.posted.at(-1).id, { ok: false, error: "the person did not allow it" });
+  await assert.rejects(refused, (e) => e.message === "the person did not allow it");
+});

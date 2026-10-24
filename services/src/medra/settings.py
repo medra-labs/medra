@@ -844,6 +844,11 @@ class PromptTexts(Strict):
         "fails with the code denied and the part must still make sense without it. Any of them can fail with unavailable or "
         "cancelled too."
     )
+    app_maker_routines: str = (
+        "The person's routines, which a part may run by hand (medra.routines.run) and read (medra.routines.runs) when the "
+        "plan calls for it:\n{routines}\nDeclare each one a part uses as routine:<agent>/<id> in app_tools. The person "
+        "allows each app apart, so until they do the call fails and the part must still make sense without it."
+    )
     app_planner_job: str = (
         "Job: plan {kind} for the person, before anyone builds it.\n{target}\nWhat the person asked, in the words of the agent "
         "they talk to:\n{request}\n\nWhat was said in this conversation before, newest last:\n{history}\n\n"
@@ -1781,6 +1786,7 @@ def _gate_words() -> dict[str, dict[str, str]]:
             "because.schedule": "It was due at {slot}",
             "because.event": "Because {event}",
             "because.hand": "You woke it",
+            "because.app": "You ran it from an app",
             "because.agent": "The agent wanted to tell you something",
             "because.question": "A question was waiting for you",
             "because.signal": "Something your phone told Medra",
@@ -1832,6 +1838,7 @@ def _gate_words() -> dict[str, dict[str, str]]:
             "because.schedule": "Le tocaba a las {slot}",
             "because.event": "Porque {event}",
             "because.hand": "Lo despertaste tú",
+            "because.app": "Lo lanzaste desde una app",
             "because.agent": "El agente quería avisarte de algo",
             "because.question": "Había una pregunta esperándote",
             "because.signal": "Algo que tu móvil le contó a Medra",
@@ -2563,7 +2570,7 @@ class Steps(Strict):
     prepare_offset_minutes: int = Field(default=0, ge=0, description="How many minutes after the steps start the routine's model turn starts, when the routine does not say. 0 is beside them, at the hour.")
     prepare_poll_seconds: float = Field(default=2.0, gt=0, description="How often a step that delivers a prepared text looks whether it is ready, in seconds.")
     prepare_max_chars: int = Field(default=4000, ge=1, description="The longest text the model turn may prepare for the steps.")
-    never_tools: list[str] = Field(default_factory=lambda: ["ask_person", "delegate", "routine_prepare", "routine_propose", "notify"], description="Tools a step may never call, besides the phone's actions: nobody is there to answer, and a step must not wake a model.")
+    never_tools: list[str] = Field(default_factory=lambda: ["ask_person", "delegate", "routine_prepare", "routine_propose", "notify", "routine_run"], description="Tools a step may never call, besides the phone's actions: nobody is there to answer, and a step must not wake a model.")
     check_tools: list[str] = Field(default_factory=lambda: ["net_fetch"], description="Tools a check may read with besides the ones that only read. A check never changes anything.")
     keep_runs: int = Field(default=200, ge=1, description="How many runs of steps are kept. The oldest go first.")
     away: Literal["failures", "always"] = Field(default="failures", description="When a run of a routine's steps shows in \"Mientras no estabas\", for a routine that does not say: only when it fails, or always.")
@@ -2571,6 +2578,9 @@ class Steps(Strict):
     try_poll_seconds: float = Field(default=0.5, gt=0, description="How often \"Probar ahora\" looks whether the run ended, in seconds.")
     entity_args: list[str] = Field(default_factory=lambda: ["entity_id"], description="The arguments of a step (at the top, or in its JSON body) that name a device, which the plan card lets the person pick by name or type.")
     plan_model_chars: int = Field(default=80, ge=10, description="The longest line the plan card shows for the routine's model turn, cut at a word from the first line of its prompt.")
+    app_wait_seconds: float = Field(default=8.0, ge=0, description="How long an app's call that runs a routine (medra.routines.run) waits for the run to end before it answers with the run still going, in seconds.")
+    app_poll_seconds: float = Field(default=0.5, gt=0, description="How often that call looks whether the run ended, in seconds.")
+    app_runs: int = Field(default=5, ge=1, description="How many of a routine's last runs an app reads with medra.routines.runs.")
 
 
 class HomeAssistant(Strict):
@@ -3079,6 +3089,8 @@ class Settings(Strict):
             "net_send": {"en": "send something to {host}", "es": "enviar algo a {host}"},
             "routine_prepare": {"en": "keep the text its routine delivers", "es": "guardar el texto que entrega su rutina"},
             "routine_propose": {"en": "propose the routine {name}, which stays off until you activate it", "es": "proponerte la rutina {name}, que no se activa hasta que tú lo hagas"},
+            "routine_run": {"en": "run your routine {name}", "es": "lanzar tu rutina {name}"},
+            "routine_runs": {"en": "look at how your routine {name} went", "es": "mirar cómo fue tu rutina {name}"},
             "web_search": {"en": "search the web for “{query}”", "es": "buscar «{query}» en internet"},
             "image_search": {"en": "look for pictures of “{query}”", "es": "buscar fotos de «{query}»"},
             "app_offer": {"en": "offer you an app: {name}", "es": "ofrecerte una app: {name}"},
@@ -3259,6 +3271,7 @@ class Settings(Strict):
     app_version_summary_chars: int = Field(default=120, ge=20, description="The longest one-line summary a version keeps of what changed.")
     app_copy_data: bool = Field(default=False, description="Whether a copy of an app takes its records too when the call does not say. Off, the copy starts empty.")
     app_reads_max: int = Field(default=4, ge=0, description="How many of the person's other apps one app's free-form parts may read the data of (`app:<id>` among its tools), each only once the person allows it.")
+    app_routines_max: int = Field(default=4, ge=0, description="How many of the person's routines one app's free-form parts may run and read (`routine:<agent>/<id>` among its tools), each only once the person allows it.")
     core_agent_apps: Literal["none", "read", "change"] = Field(
         default="change",
         description="The core agent's (Medra's) level in every app the person has not set for it: none (it does not see the app), read, or read and change. Jose (2026-10-20): Medra reads and changes every app. A stored \"all\" from before reads as change.",

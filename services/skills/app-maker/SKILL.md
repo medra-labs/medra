@@ -87,6 +87,13 @@ A part gets Medra's stylesheet and `window.medra`, its only way out. The full li
   read it with `medra.tools.call("app_data", { app: "<id>", action: "read" })`. Only when the plan says it adds to that
   app (a meals app that logs a glass in Agua), declare `app:<id>:write` too and call `action: "add"`. Each answers only
   after the person allows it, reading and writing apart, so the part must look right before that too.
+- **Changing something on a host.** Only when the plan says the app changes something there (a light in the person's
+  Home Assistant), declare `network:<host>:write` and call `medra.send(url, body)`. It goes through the server and is
+  asked apart from reading.
+- **The person's routines.** When the plan makes the app the face of a routine the job lists (the Despertador: when it
+  rings next, how the last morning went, a "Probar ahora" button), declare `routine:<agent>/<id>`, read it with
+  `medra.routines.runs(id)` and run it with `medra.routines.run(id)`. The app never holds the routine's steps; the
+  server runs them. references/bridge.md has the whole example.
 - **The walls.** Scripts inline only; no `eval` or `new Function`; no storage, cookies, windows, frames, forms or
   navigation; no outside script or stylesheet.
 - **Sound** only with WebAudio and only when `context.sound` is true; `medra.bell()` checks the ringer itself.

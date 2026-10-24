@@ -32,6 +32,7 @@ from medra.tools.registry import Failed
 
 READ = frozenset({"GET", "HEAD"})
 WRITE = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+WRITE_GRANT = ":write"  # network:<host>:write, the grant to change something on a host
 DEFAULT_PORT = {"https": 443, "http": 80}
 NOT_HTTPS = "The address must be https, with no port and no credentials."
 # The ranges a connection marked private may reach: RFC 1918, the tailnet's shared space (100.64.0.0/10) and loopback.
@@ -122,7 +123,7 @@ def parse(url: str) -> Target | None:
 
 
 def grant_for(method: str, host: str) -> str:
-    return f"{NETWORK}{host}:write" if method.upper() in WRITE else f"{NETWORK}{host}"
+    return f"{NETWORK}{host}{WRITE_GRANT}" if method.upper() in WRITE else f"{NETWORK}{host}"
 
 
 def address_refused(ip: str, private: bool) -> str | None:

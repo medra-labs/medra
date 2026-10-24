@@ -15,15 +15,24 @@ object SandboxDocument {
   /** What a part declares to read another app's data: "app:agua" reads Agua, never changes it. */
   const val APP = "app:"
 
+  /** The end of a host's write grant: "network:ha.example:write" lets medra.send change something there, through the server. */
+  const val WRITE = ":write"
+
+  /** What a part declares to run one of the person's routines and read its runs: "routine:general/a1b2" (medra.routines). */
+  const val ROUTINE = "routine:"
+
   /**
-   * What a question about [tool] is about: a host to connect to, another app's data to read, something the phone does with
-   * a small model of its own (`cap:ocr`, phone/Capabilities.kt), or one of Medra's tools.
+   * What a question about [tool] is about: a host to connect to, a host to send changes to, another app's data to read,
+   * one of the person's routines to run, something the phone does with a small model of its own (`cap:ocr`,
+   * phone/Capabilities.kt), or one of Medra's tools.
    */
-  enum class Asked { Network, AppData, Capability, Tool }
+  enum class Asked { Network, Send, AppData, Routine, Capability, Tool }
 
   /** The one rule for every kind of question a part's tool raises, so each is asked in its own words. */
   fun asked(tool: String): Asked = when {
+    tool.startsWith(NETWORK) && tool.endsWith(WRITE) -> Asked.Send
     tool.startsWith(NETWORK) -> Asked.Network
+    tool.startsWith(ROUTINE) && tool.length > ROUTINE.length -> Asked.Routine
     tool.startsWith(APP) && tool.length > APP.length -> Asked.AppData
     dev.medra.app.phone.Capability.ofKey(tool) != null -> Asked.Capability
     else -> Asked.Tool
@@ -38,8 +47,12 @@ object SandboxDocument {
    */
   const val ORIGIN = "https://sandbox.medra.invalid/"
 
-  /** The https hosts a part declares among its tools: "network:api.open-meteo.com" is api.open-meteo.com. */
-  fun hostsOf(tools: List<String>?): List<String> = tools.orEmpty().filter { it.startsWith(NETWORK) }.map { it.removePrefix(NETWORK).lowercase() }.distinct()
+  /**
+   * The https hosts a part declares among its tools to reach from the page: "network:api.open-meteo.com" is
+   * api.open-meteo.com. A host it only sends changes to ("network:<host>:write") is reached through the server, never
+   * from the page, so it is not one of them.
+   */
+  fun hostsOf(tools: List<String>?): List<String> = tools.orEmpty().filter { asked(it) == Asked.Network }.map { it.removePrefix(NETWORK).lowercase() }.distinct()
 
   /**
    * The page: the shared shell (packages/contract/sandbox/shell.html) with Medra's stylesheet, the bridge and the part.

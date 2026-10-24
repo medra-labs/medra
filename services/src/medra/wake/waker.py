@@ -33,7 +33,7 @@ from medra.settings import Settings
 from medra.steps import DONE as STEPS_DONE
 from medra.steps import FAILED as STEPS_FAILED
 from medra.steps import PREPARING, StepRunner
-from medra.wake.gate import Because, Facts, Gate, Kind, Then, Verdict
+from medra.wake.gate import BY_PERSON, Because, Facts, Gate, Kind, Then, Verdict
 from medra.wake.routines import Event, EventKind, Routine, RoutineBook, RoutineError, cron_of, route
 
 log = logging.getLogger("medra")
@@ -271,7 +271,7 @@ class Waker:
         return sum(
             1
             for r in self.log.rows()
-            if r.get("agent") == agent and r.get("outcome") != SKIPPED and r.get("trigger", {}).get("kind") != "manual" and str(r.get("at", "")).startswith(today)
+            if r.get("agent") == agent and r.get("outcome") != SKIPPED and r.get("trigger", {}).get("kind") not in BY_PERSON and str(r.get("at", "")).startswith(today)
         )
 
     def cap(self, agent: str) -> int:
@@ -295,7 +295,7 @@ class Waker:
     def consider(self, routine: Routine, trigger: dict[str, Any], row: dict[str, Any], cooling: bool = False, missed: bool = False, occasion: str | None = None) -> Verdict:
         """The gate's decision on waking [routine] for [trigger] now, with what the rules look at."""
         kind = {"time": Kind.ROUTINE_TIME, "event": Kind.ROUTINE_EVENT}.get(trigger["kind"], Kind.ROUTINE_MANUAL)
-        because = {"time": Because.SCHEDULE, "event": Because.EVENT}.get(trigger["kind"], Because.HAND)
+        because = {"time": Because.SCHEDULE, "event": Because.EVENT, "app": Because.APP}.get(trigger["kind"], Because.HAND)
         steps = bool(routine.steps)
         if steps and kind is not Kind.ROUTINE_MANUAL:
             kind = Kind.ROUTINE_STEPS

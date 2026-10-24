@@ -84,6 +84,24 @@
   // (services/skills/app-maker/references/bridge.md). Every one is a "cap" call; a refusal rejects with error.code.
   function capability(id, args) { return send("cap", { id: id, args: args || {} }); }
 
+  // The person's routines, each declared as routine:<agent>/<id> and allowed by the person per app (docs/PLATFORM.md,
+  // "Apps"). The server answers with JSON text; anything else is why the call did not go, and rejects as failed.
+  function parsed(value) {
+    if (value && typeof value === "object") return value;
+    var found;
+    try { found = JSON.parse(String(value)); } catch (e) { found = null; }
+    if (found && typeof found === "object") return found;
+    var error = new Error(String(value || "failed"));
+    error.code = "failed";
+    throw error;
+  }
+  var routines = Object.freeze({
+    /** Runs the routine now, as a tap would: { run, outcome, reason?, summary?, did?, failed? }. outcome is running while it goes on. */
+    run: function (id) { return tools.call("routine_run", { routine: String(id) }).then(parsed); },
+    /** How it went lately: { routine: { name, paused }, next: { at, epoch } | null, runs: [{ run, by, outcome, ... }] }. */
+    runs: function (id) { return tools.call("routine_runs", { routine: String(id) }).then(parsed); },
+  });
+
   // ready works as a promise (medra.ready.then(...)) and as a call (medra.ready().then(...), await medra.ready()).
   function readyBoth() { return ready; }
   readyBoth.then = function (a, b) { return ready.then(a, b); };
@@ -104,6 +122,13 @@
     setReminder: function (reminder) { return tools.call("app_data", { action: "reminder", reminder: reminder || {} }); },
     /** A GET through the server's network tool, for a source that needs its key or does not let a page read it. Granted per host. */
     fetch: function (url) { return tools.call("net_fetch", { url: String(url) }); },
+    /** Sends a JSON body to an address through the server's network tool, under the host's write grant (network:<host>:write). opts: { method } (POST, PUT, PATCH or DELETE; POST when left out). */
+    send: function (url, body, opts) {
+      var args = { url: String(url), method: String((opts && opts.method) || "POST").toUpperCase() };
+      if (body !== undefined) args.body = body;
+      return tools.call("net_send", args);
+    },
+    routines: routines,
     /** A $variable of the screen the part sits in. set() changes the native pieces that read it. */
     get: function (name) { return context && context.vars ? context.vars[name] : undefined; },
     set: function (name, value) { return send("set", { name: name, value: value }); },

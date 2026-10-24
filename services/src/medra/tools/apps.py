@@ -167,8 +167,12 @@ def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, k
         if known is not None:
             from medra.apps.sandbox import sandbox_faults
 
+            from medra.tools.routines import every_ref
+            from medra.wake.routines import RoutineBook
+
             others = {a for a in book.ids() if a != app_id}
-            reach = sandbox_faults("", settings.sandbox_max_chars, declared, settings.sandbox_max_domains, known, apps=others, max_reads=settings.app_reads_max)
+            mine = set(every_ref(RoutineBook(settings)))
+            reach = sandbox_faults("", settings.sandbox_max_chars, declared, settings.sandbox_max_domains, known, apps=others, max_reads=settings.app_reads_max, routines=mine, max_routines=settings.app_routines_max)
             faults += [f"tools: {f}" for f in reach if "characters" not in f and "empty" not in f]
         if faults:
             book.set_screen(app_id, None)

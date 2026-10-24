@@ -27,6 +27,10 @@ uses the copy built into the APK until it has one. The builder's renders draw wi
     `medra.setReminder({ on, at } | { on, every, start, end })`, all through the `app_data` tool.
   - `medra.fetch(url)` is a GET through the server's network tool, for a source that needs the server's key or does
     not let a page read it.
+  - `medra.send(url, body, { method })` changes something on a host through the server's `net_send`, under
+    `network:<host>:write`, asked apart from reading. The page itself never reaches that host.
+  - `medra.routines.run(id)` and `medra.routines.runs(id)` run one of the person's routines by hand and read its last
+    runs, under `routine:<agent>/<id>` (services/src/medra/tools/routines.py).
   - `medra.get(name)` and `medra.set(name, value)` read and write the screen's `$variables`, so a native ring follows
     the part and a native chip can change the part.
   - `medra.haptic("tick" | "success" | "heavy")`, `medra.bell()` and `medra.keepAwake(on)`.

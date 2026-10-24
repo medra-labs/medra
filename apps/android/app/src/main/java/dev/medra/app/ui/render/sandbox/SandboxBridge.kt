@@ -79,14 +79,15 @@ object BridgeProtocol {
   /**
    * The messages that answer a tool call [id] that was allowed. A call on the app's own data resolves with the app's
    * context, as it always has. A read of another app ([args] names an app that is not [ownApp]) resolves with that
-   * app's figures, as the builder's guide promises (services/skills/app-maker/references/bridge.md): the bridge resolves
-   * with the context whenever there is one, so the reading app's context goes as a change of its own instead.
+   * app's figures, as the builder's guide promises (services/skills/app-maker/references/bridge.md). Any other tool
+   * (medra.fetch, medra.send, medra.routines) resolves with its answer as text, which the bridge reads. The bridge
+   * resolves with the context whenever there is one, so for those the app's context goes as a change of its own instead.
    */
   fun answered(id: Long, tool: String, args: JsonObject, ownApp: String?, result: String, context: JsonObject?): List<String> {
     val other = (args["app"] as? JsonPrimitive)?.contentOrNull?.takeIf { tool == "app_data" && it.isNotBlank() && it != ownApp }
-    if (other == null) return listOf(ok(id, value = JsonPrimitive(result), context = context))
-    val figures = runCatching { json.parseToJsonElement(result) }.getOrNull() ?: JsonPrimitive(result)
-    return listOfNotNull(ok(id, value = figures), context?.let(::pushContext))
+    if (tool == "app_data" && other == null) return listOf(ok(id, value = JsonPrimitive(result), context = context))
+    val value = if (other != null) runCatching { json.parseToJsonElement(result) }.getOrNull() ?: JsonPrimitive(result) else JsonPrimitive(result)
+    return listOfNotNull(ok(id, value = value), context?.let(::pushContext))
   }
 
   fun ok(id: Long, value: JsonElement? = null, context: JsonObject? = null): String =

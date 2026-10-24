@@ -40,7 +40,14 @@ CSS variables, light and dark (`<html data-theme="light|dark">`):
 - Adding to another app: declare `app:<id>:write` too, only when the plan says so, and call
   `medra.tools.call("app_data", { app: "<id>", action: "add", values: {...} })`. It is a grant of its own, asked
   apart from reading; until the person allows it the call fails and nothing is written.
-- `medra.fetch(url)`: a GET through the server's network tool, under the same per-host grant.
+- `medra.fetch(url)`: a GET through the server's network tool, under the same per-host grant. It resolves with the
+  body as text.
+- `medra.send(url, body, { method })`: changes something on a host through the server's `net_send` (POST when `method`
+  is left out; PUT, PATCH and DELETE too). Declare `network:<host>:write`, only when the plan says the app changes
+  something there (a light, a scene). It is a grant of its own, asked apart from reading; the page itself never reaches
+  that host, so a host the part only writes to needs no `network:<host>`. Resolves with the answer's body as text.
+- `medra.routines.run(id)` and `medra.routines.runs(id)`: one of the person's routines, as `<agent>/<id>` (the job lists
+  them). Declare `routine:<agent>/<id>`; one answer from the person covers both calls. See "Running a routine" below.
 - `medra.get(name)`, `medra.set(name, value)`: the screen's `$variables`.
 - `medra.haptic("tick" | "success" | "heavy")`, `medra.bell()`, `medra.keepAwake(on)`.
 - `medra.image(find, ratio)`: the picture of a thing, found by what it shows ("Kakashi Hatake anime"), as an address an
@@ -95,3 +102,68 @@ go on rejects with an `Error` whose `code` is one of:
 ```
 
 `height: 100%` does not work here: the page has no height of its own, so the part would collapse.
+
+## Running a routine
+
+A routine is fixed steps the server runs (a light, a check, the TV) or a turn of an agent, on its schedule. An app is its
+face, never its engine: it shows when it runs next and how it went, and offers a button to run it now. Use it only when
+the plan asks for it, and only a routine the job lists.
+
+- `medra.routines.run(id)` runs it now, as a tap on the routine would: through the same gate, so quiet hours and the
+  daily limit do not hold it back but a run still going does. It resolves with `{ run, by, outcome, reason?, summary?,
+  did?, failed? }`. `outcome` is `done`, `error` or `interrupted` when it ended within a few seconds, `running` when it
+  goes on, and `skipped` with a `reason` (`still_running`, `agent_paused`, `off`) when it did not start.
+- `medra.routines.runs(id)` resolves with `{ routine: { name, paused }, next: { at, epoch } | null, runs: [...] }`:
+  `next` is when its schedule runs it next (`at` in local time, `epoch` in seconds, like tonight's alarm), and `runs`
+  are its last runs, newest first, each as `run` answers.
+- Both reject until the person allows the app (and after a Nunca), and while the maker tries the app. The part shows
+  what it can without them and says what the button would do.
+
+The Despertador as an app, for the routine `general/a1b2c3d4`. Its tools:
+
+```json
+["routine:general/a1b2c3d4"]
+```
+
+Its part, in full:
+
+```html
+<style>
+  .clock { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
+  .time { font-size: var(--t28); font-weight: 600; color: var(--fg); }
+  .last { min-height: 1.4em; }
+</style>
+<div class="clock">
+  <div class="m-meta">Mañana</div>
+  <div class="time" id="time">--:--</div>
+  <div class="m-meta last" id="last"></div>
+  <button class="m-button" id="try">Probar ahora</button>
+</div>
+<script>
+  (async () => {
+    const ID = "general/a1b2c3d4";
+    const ctx = await medra.ready;
+    const time = document.getElementById("time");
+    const last = document.getElementById("last");
+    const button = document.getElementById("try");
+    const clock = (epoch) => new Date(epoch * 1000).toLocaleTimeString(ctx.locale, { hour: "2-digit", minute: "2-digit" });
+    const said = { done: "Salió bien", error: "Falló", interrupted: "Se cortó", running: "En marcha", skipped: "No empezó" };
+    function show(run) {
+      if (!run) { last.textContent = "Aún no se ha probado"; return; }
+      last.textContent = (said[run.outcome] || run.outcome) + (run.summary ? ": " + run.summary : "");
+    }
+    medra.routines.runs(ID)
+      .then((state) => { time.textContent = state.next ? clock(state.next.epoch) : "Sin hora"; show(state.runs[0]); })
+      // Not allowed yet: the first tap on the button asks the person.
+      .catch(() => { last.textContent = "Toca Probar ahora para verlo"; });
+    button.addEventListener("click", () => {
+      button.disabled = true;
+      last.textContent = "Probando…";
+      medra.routines.run(ID)
+        .then((run) => { show(run); medra.haptic(run.outcome === "done" ? "success" : "tick"); })
+        .catch(() => { last.textContent = "Sin permiso para lanzarla"; })
+        .finally(() => { button.disabled = false; });
+    });
+  })();
+</script>
+```

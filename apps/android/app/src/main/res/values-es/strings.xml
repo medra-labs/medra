@@ -127,6 +127,8 @@
     <string name="step_more">Más %1$s</string>
     <string name="sandbox_wants_network">Esta app quiere conectarse a %1$s</string>
     <string name="sandbox_wants_tool">Esta app quiere usar %1$s</string>
+    <string name="sandbox_wants_send">Esta app quiere enviar cambios a %1$s</string>
+    <string name="sandbox_wants_routine">Esta app quiere lanzar tu rutina %1$s</string>
     <string name="sandbox_reads_own">También lee tus registros de esta app</string>
     <string name="sandbox_wants_ocr">Esta app quiere leer el texto de una foto que elijas</string>
     <string name="sandbox_wants_speak">Esta app quiere leer textos en voz alta</string>

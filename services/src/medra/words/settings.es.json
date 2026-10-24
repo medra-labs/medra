@@ -3950,5 +3950,25 @@
  "home_assistant.discovery_seconds": {
   "title": "Tiempo de búsqueda",
   "description": "Cuánto escucha respuestas una búsqueda en la red local, en segundos."
+ },
+ "app_routines_max": {
+  "title": "Rutinas que puede lanzar una app",
+  "description": "Cuántas de tus rutinas puede lanzar y leer una app con sus partes libres (`routine:<agente>/<id>` entre sus herramientas), y cada una solo cuando la persona lo permite."
+ },
+ "prompts.app_maker_routines": {
+  "title": "Rutinas para el constructor",
+  "description": ""
+ },
+ "steps.app_wait_seconds": {
+  "title": "Espera al lanzar desde una app",
+  "description": "Cuánto espera una app que lanza una rutina (medra.routines.run) a que la ejecución acabe antes de contestar que sigue en marcha, en segundos."
+ },
+ "steps.app_poll_seconds": {
+  "title": "Cada cuánto mira la app",
+  "description": "Cada cuánto mira esa llamada si la ejecución ya acabó, en segundos."
+ },
+ "steps.app_runs": {
+  "title": "Ejecuciones que lee una app",
+  "description": "Cuántas de las últimas ejecuciones de una rutina lee una app con medra.routines.runs."
  }
 }

@@ -30,6 +30,8 @@ from medra.maker.design import fingerprint, fitting, generic_faults, picture_fau
 from medra.maker.pieces import widget_body
 from medra.maker.words import say
 from medra.settings import MakerMeasure, Settings
+from medra.tools.routines import every_ref
+from medra.wake.routines import RoutineBook
 
 PART = re.compile(r"\{\{part\.([A-Za-z0-9_]+)\}\}")
 INLINE = re.compile(r'^(\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*Sandbox\(\s*)("(?:[^"\\]|\\.)*")', re.M)
@@ -263,7 +265,7 @@ class Workspace:
         if self.screen_written and self.screen is not None and not shows(shown["program"], self.program() or ""):
             faults.append(self.said("screen_not_shown"))
         on = {c.id for c in capabilities.on(s)}
-        reach = sandbox_faults("", s.sandbox_max_chars, self.tools, s.sandbox_max_domains, self.known, apps=self.other_apps(), max_reads=s.app_reads_max, capabilities=on)
+        reach = sandbox_faults("", s.sandbox_max_chars, self.tools, s.sandbox_max_domains, self.known, apps=self.other_apps(), max_reads=s.app_reads_max, capabilities=on, routines=self.routines(), max_routines=s.app_routines_max)
         faults += [f"tools: {f}" for f in reach if "characters" not in f and "empty" not in f]
         if self.reader is None:
             faults.append(self.said("no_reader"))
@@ -301,6 +303,10 @@ class Workspace:
         app = self.book.instance(self.need())
         template = self.book.templates.get(app.template)
         return app_icon_faults(app.icon, [app.name, self.subject], template.icon if template else None, s.app_icon_meanings, s.prompts.app_maker_texts, drawable())
+
+    def routines(self) -> set[str]:
+        """The person's routines as <agent>/<id>, which this app's parts may declare to run (routine:<agent>/<id>)."""
+        return set(every_ref(RoutineBook(self.settings)))
 
     def other_apps(self) -> set[str]:
         """The ids of the person's other apps, which this app's parts may declare to read (app:<id>)."""

@@ -14,6 +14,10 @@ class SandboxAskedTest {
   fun eachKindOfToolIsAskedInItsOwnWords() {
     val table = listOf(
       "network:api.open-meteo.com" to SandboxDocument.Asked.Network,
+      "network:ha.example:write" to SandboxDocument.Asked.Send,
+      "routine:general/a1b2" to SandboxDocument.Asked.Routine,
+      "routine:" to SandboxDocument.Asked.Tool,
+      "routine_run" to SandboxDocument.Asked.Tool,
       "app:agua" to SandboxDocument.Asked.AppData,
       "app_data" to SandboxDocument.Asked.Tool,
       "app:" to SandboxDocument.Asked.Tool,
@@ -27,6 +31,32 @@ class SandboxAskedTest {
     for ((tool, asked) in table) assertEquals(tool, asked, SandboxDocument.asked(tool))
     assertEquals("agua", SandboxDocument.appOf("app:agua"))
     assertNull(SandboxDocument.appOf("network:x.com"))
+  }
+
+  @Test
+  fun aHostThePartOnlySendsToIsNeverReachedFromThePage() {
+    // medra.send goes through the server under network:<host>:write; the page itself may reach only the hosts it reads.
+    assertEquals(listOf("api.open-meteo.com"), SandboxDocument.hostsOf(listOf("network:api.open-meteo.com", "network:ha.example:write", "routine:general/a1b2")))
+  }
+
+  @Test
+  fun anyToolButTheAppsOwnDataResolvesWithItsAnswerAndTheContextGoesApart() {
+    // medra.fetch, medra.send and medra.routines read their answer; before, the context came back in its place.
+    val context = JsonObject(mapOf("app" to JsonPrimitive("despertador")))
+    val table = listOf(
+      "net_fetch" to JsonObject(mapOf("url" to JsonPrimitive("https://api.example.org/x"))),
+      "net_send" to JsonObject(mapOf("url" to JsonPrimitive("https://ha.example/api/x"), "method" to JsonPrimitive("POST"))),
+      "routine_run" to JsonObject(mapOf("routine" to JsonPrimitive("general/a1b2"))),
+      "routine_runs" to JsonObject(mapOf("routine" to JsonPrimitive("general/a1b2"))),
+    )
+    for ((tool, args) in table) {
+      val (answer, change) = BridgeProtocol.answered(3, tool, args, "despertador", """{"run": "k1"}""", context).map { Json.parseToJsonElement(it) as JsonObject }
+      assertEquals(tool, JsonPrimitive("""{"run": "k1"}"""), answer["value"])
+      assertNull(tool, answer["context"])
+      assertEquals(tool, context, change["context"])
+    }
+    // Without a context there is only the answer.
+    assertEquals(1, BridgeProtocol.answered(4, "net_fetch", JsonObject(emptyMap()), "despertador", "text", null).size)
   }
 
   @Test
