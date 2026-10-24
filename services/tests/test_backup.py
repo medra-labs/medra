@@ -296,6 +296,8 @@ def test_forget_everything_asks_first_then_leaves_the_server_working_and_empty(t
     assert any(s.conversations_dir.iterdir())
 
     with TestClient(create_app(s, provider_of=lambda st, name: Model())) as client:
+        epoch = client.get("/devices/me").json()["data_epoch"]
+        assert epoch and client.get("/devices/me").json()["data_epoch"] == epoch, "the epoch stays until a deletion"
         asked = client.post("/forget-everything").json()
         assert {"notes", "learning", "conversations", "form", "profile", "digests", "backups"} <= set(asked["forgets"])
         assert {"devices", "settings", "connectors"} <= set(asked["keeps"])
@@ -315,6 +317,8 @@ def test_forget_everything_asks_first_then_leaves_the_server_working_and_empty(t
     # Started again: it works, with nothing of the person in it.
     with TestClient(create_app(s, provider_of=lambda st, name: Model())) as client:
         assert client.get("/conversations").json()["conversations"] == []
+        # The phones learn the data went: the epoch they kept is not the server's any more.
+        assert client.get("/devices/me").json()["data_epoch"] not in ("", epoch)
         assert all(g["notes"] == [] for g in client.get("/memory").json()["groups"])
         assert client.post("/chat", json={"message": "hola"}).status_code == 200
     run_everything(tmp_path, s, Model())

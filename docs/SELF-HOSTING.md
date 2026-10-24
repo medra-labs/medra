@@ -494,5 +494,7 @@ everything Medra knows about the person: notes and their summaries, what was lea
 the profile, conversations, apps, agents and routines, the day cards, the logs and the nightly copies
 (`forget.backups`). It keeps the paired phones, the settings, the model choices and the connectors, so the phone still
 works. It checks on disk that nothing is left before it answers, then the server starts again, so nothing it held in
-memory is written back; with Docker's `restart: unless-stopped` it comes back by itself. The phone screens for export
+memory is written back; with Docker's `restart: unless-stopped` it comes back by itself. It also changes the data epoch
+(`forget.epoch_file`), which `GET /devices/me` gives as `data_epoch`: the phone sees it the next time it reaches the server
+and deletes what it kept of it, its conversations included. The phone screens for export
 and deletion come later; for now they are these two calls.

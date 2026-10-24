@@ -117,6 +117,8 @@ PLACES: tuple[Place, ...] = (
     Place("app_release_notes", lambda s: s.app_release_notes_dir, "server"),
     Place("backups", lambda s: s.backup.dir, "copies", match=ARCHIVE),
     Place("backup_mark", lambda s: s.backup.dir / "state.json", "server"),
+    # Not the person's: an id that tells the phones the data went. The deletion writes a new one.
+    Place("epoch", lambda s: s.forget.epoch_file, "server"),
     Place("before_restore", lambda s: s.backup.aside_dir, "copies"),
 )
 BY_ID = {p.id: p for p in PLACES}
@@ -377,8 +379,26 @@ def forgettable(settings: Settings, place: Place) -> list[Path]:
     return [f for f in place_files(settings, place) if f.name not in place.keep]
 
 
+def data_epoch(settings: Settings) -> str:
+    """The data epoch (`forget.epoch_file`), made the first time it is asked. It changes only when everything is deleted."""
+    path = settings.forget.epoch_file
+    try:
+        epoch = str(json.loads(path.read_text()).get("epoch") or "")
+    except (OSError, ValueError, AttributeError):
+        epoch = ""
+    return epoch or new_epoch(settings)
+
+
+def new_epoch(settings: Settings) -> str:
+    epoch = secrets.token_hex(8)
+    settings.forget.epoch_file.parent.mkdir(parents=True, exist_ok=True)
+    write_atomic(settings.forget.epoch_file, json.dumps({"epoch": epoch}))
+    return epoch
+
+
 def forget(settings: Settings) -> dict[str, Any]:
-    """Deletes everything Medra knows about the person, then looks on disk that none of it is left."""
+    """Deletes everything Medra knows about the person, then looks on disk that none of it is left. The data epoch changes,
+    so each phone forgets what it kept of the server the next time it reaches it."""
     places = [p for p in PLACES if does(settings, p, "forget")]
     removed: dict[str, int] = {}
     for place in places:
@@ -396,6 +416,7 @@ def forget(settings: Settings) -> dict[str, Any]:
     left = {k: v for k, v in left.items() if v}
     if left:
         raise BackupError(f"some of it is still there: {left}")
+    new_epoch(settings)
     return {"forgotten": [p.id for p in places], "files": removed, "kept": [p.id for p in PLACES if p not in places]}
 
 

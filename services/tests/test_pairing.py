@@ -6,7 +6,7 @@ from medra.devices import Devices, normalise_code, shown_code
 from medra.pair import main as pair_main
 from medra.pair import pair_link
 from medra.server import create_app
-from medra.settings import Settings
+from medra.settings import Forget, Settings
 
 from tests.test_loop import Scripted
 
@@ -18,6 +18,7 @@ def settings(tmp_path, **kw) -> Settings:
         agents_dir=tmp_path / "agents",
         devices_file=tmp_path / "devices.json",
         pairing_file=tmp_path / "pairing.json",
+        forget=Forget(epoch_file=tmp_path / "epoch.json"),
         auth_required=True,
         **kw,
     )
@@ -98,7 +99,8 @@ def test_the_admin_token_still_lets_in(tmp_path):
     c = server(settings(tmp_path, auth_token="admin"))
     admin = {"Authorization": "Bearer admin"}
     assert c.get("/agents", headers=admin).status_code == 200
-    assert c.get("/devices/me", headers=admin).json() == {"id": None}
+    me = c.get("/devices/me", headers=admin).json()
+    assert me["id"] is None and me["data_epoch"]
     assert c.get("/agents", headers={"Authorization": "Bearer nope"}).status_code == 401
 
 
