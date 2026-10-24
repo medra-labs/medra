@@ -1306,6 +1306,32 @@ class InferredSettings(Strict):
     retention_days: int = Field(default=180, ge=1, le=3650, description="How many days of inferred rows are kept. Older days are deleted.")
 
 
+class VisitSettings(Strict):
+    """Finding stays in the location points (learning/visits.py): where the person stopped and for how long, one-off
+    stops included. It runs in the nightly consolidation while the person allows points, never on a request."""
+
+    on: bool = Field(default=True, description="Whether the nightly consolidation finds visits in the location points. Only while the person allows points.")
+    window_days: int = Field(default=30, ge=1, le=365, description="How many recent days of points are read again each night. Older visits stay as they were found.")
+    radius_m: float = Field(default=100.0, gt=0, description="How far, in metres, points may be from the centre of a stay and still be part of it.")
+    min_minutes: float = Field(default=10.0, gt=0, description="The shortest stop, in minutes, that counts as a visit.")
+    gap_minutes: float = Field(default=30.0, gt=0, description="A stretch this long, in minutes, with no points or with the phone not collecting them is a gap: no data, never a visit, and no stay runs across it.")
+    max_accuracy_m: float = Field(default=200.0, gt=0, description="Points whose accuracy is worse than this, in metres, are left out.")
+    confidence: float = Field(default=0.8, ge=0, le=1, description="How sure a stay found in the points is a stop and not slow passing by. Each visit inferred carries it.")
+
+
+class PlaceSettings(Strict):
+    """The person's places, from the visits (learning/visits.py): HDBSCAN over the centres of the stays, and one-off places
+    for stops that do not repeat. A place keeps its id from night to night."""
+
+    min_visits: int = Field(default=3, ge=2, description="How many visits close together make a place for the clustering (HDBSCAN's smallest cluster).")
+    habitual_days: int = Field(default=3, ge=1, description="On how many different days a place must be visited to be a usual place. Fewer is a one-off.")
+    radius_m: float = Field(default=150.0, gt=0, description="A visit farther than this, in metres, from its place's centre is not part of it.")
+    merge_m: float = Field(default=50.0, ge=0, description="Clusters closer than this, in metres, are one place.")
+    match_m: float = Field(default=100.0, gt=0, description="A place found again within this distance, in metres, of one found before keeps its id.")
+    split_ratio: float = Field(default=3.0, gt=1, description="When a place's visits fall into short and long ones, with the long ones at least this many times longer, they are kept as two groups, since a place can hold two real places side by side.")
+    split_min_visits: int = Field(default=3, ge=1, description="How many visits each group needs for a place to be split by duration.")
+
+
 def _learning_words() -> dict[str, dict[str, str]]:
     return {
         "en": {
@@ -1363,6 +1389,8 @@ class Learning(Strict):
     alarm: AlarmProposal = Field(default_factory=AlarmProposal, description="The alarm the adviser proposes for tomorrow in its night review.")
     coverage: CoverageSettings = Field(default_factory=CoverageSettings, description="When the phone was collecting each signal, so a gap is no data.")
     inferred: InferredSettings = Field(default_factory=InferredSettings, description="What the learners infer, with its model and confidence, apart from the signals.")
+    visits: VisitSettings = Field(default_factory=VisitSettings, description="Finding visits in the location points, one-off stops included.")
+    places: PlaceSettings = Field(default_factory=PlaceSettings, description="The person's usual and one-off places, from the visits.")
     max_batch_items: int = Field(default=5000, ge=1, description="The most signals one request may carry.")
     consolidate_at: str = Field(default="03:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="When, every day, the learners run over the signals and the facts are brought up to date, as HH:MM.")
     forget_after_days: int = Field(default=60, ge=1, description="A learned fact not seen again for this many days is dropped. One the person corrected stays.")

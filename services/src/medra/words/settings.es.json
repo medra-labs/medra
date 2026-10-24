@@ -2590,5 +2590,69 @@
  "wake_advanced_schedules": {
   "title": "Pautas avanzadas",
   "description": "Los tipos de horario de una rutina que el móvil enseña solo en Avanzado: una expresión cron necesita una palabra de programador. Una rutina que ya usa uno lo muestra tal cual."
+ },
+ "learning.visits": {
+  "title": "Visitas",
+  "description": "Encontrar las visitas en los puntos de ubicación, también las paradas de una sola vez."
+ },
+ "learning.visits.on": {
+  "title": "Encontrar visitas",
+  "description": "Si la consolidación de cada noche encuentra visitas en los puntos de ubicación. Solo mientras la persona permite los puntos."
+ },
+ "learning.visits.window_days": {
+  "title": "Días que se releen",
+  "description": "Cuántos días recientes de puntos se vuelven a leer cada noche. Las visitas más antiguas se quedan como se encontraron."
+ },
+ "learning.visits.radius_m": {
+  "title": "Radio de una parada",
+  "description": "A cuántos metros del centro de una parada pueden estar los puntos y seguir siendo parte de ella."
+ },
+ "learning.visits.min_minutes": {
+  "title": "Parada mínima",
+  "description": "La parada más corta, en minutos, que cuenta como visita."
+ },
+ "learning.visits.gap_minutes": {
+  "title": "Hueco",
+  "description": "Un tramo de estos minutos sin puntos, o con el móvil sin recogerlos, es un hueco: falta de datos, nunca una visita, y ninguna parada lo cruza."
+ },
+ "learning.visits.max_accuracy_m": {
+  "title": "Precisión mínima",
+  "description": "Los puntos con una precisión peor que estos metros se dejan fuera."
+ },
+ "learning.visits.confidence": {
+  "title": "Seguridad de una visita",
+  "description": "Lo seguro que se está de que una parada encontrada en los puntos es una parada y no pasar despacio. Cada visita inferida la lleva."
+ },
+ "learning.places": {
+  "title": "Sitios",
+  "description": "Los sitios habituales y de una sola vez de la persona, a partir de sus visitas."
+ },
+ "learning.places.min_visits": {
+  "title": "Visitas para un sitio",
+  "description": "Cuántas visitas juntas forman un sitio al agruparlas (el grupo más pequeño de HDBSCAN)."
+ },
+ "learning.places.habitual_days": {
+  "title": "Días para ser habitual",
+  "description": "En cuántos días distintos hay que visitar un sitio para que sea habitual. Menos es de una sola vez."
+ },
+ "learning.places.radius_m": {
+  "title": "Radio de un sitio",
+  "description": "Una visita a más de estos metros del centro de su sitio no es parte de él."
+ },
+ "learning.places.merge_m": {
+  "title": "Unir sitios cercanos",
+  "description": "Los grupos a menos de estos metros son un solo sitio."
+ },
+ "learning.places.match_m": {
+  "title": "Mantener el sitio",
+  "description": "Un sitio encontrado otra vez a menos de estos metros de uno anterior conserva su id."
+ },
+ "learning.places.split_ratio": {
+  "title": "Separar por duración",
+  "description": "Cuando las visitas de un sitio se dividen en cortas y largas, y las largas duran al menos estas veces más, se guardan como dos grupos, porque un sitio puede tener dos lugares reales al lado."
+ },
+ "learning.places.split_min_visits": {
+  "title": "Visitas por grupo",
+  "description": "Cuántas visitas necesita cada grupo para separar un sitio por duración."
  }
 }

@@ -507,6 +507,20 @@ signal kind and every learner starts off and is offered (`GET /offers`).
   night (`night`, model `sleep.rules`, `learning.sleep.night_confidence`, with `phone_aside` as the alternative), and
   `no_data` for a block longer than `max_hours` or a night the screen was on and not collected. Rows are kept
   `learning.inferred.retention_days` (180); `learning.inferred.on` turns keeping them off.
+- **Visits and places from the points.** While the person allows `points`, the consolidation reads the last
+  `learning.visits.window_days` (30) of points again (`learning/visits.py`). A stay is a run of points within
+  `radius_m` (100) of its centre for at least `min_minutes` (10), with no silence over `gap_minutes` (30); points less
+  accurate than `max_accuracy_m` (200) are left out. Each stay is a `visit` row (model `visits.stays`, centre, minutes,
+  `learning.visits.confidence` with `passing` as the alternative, `open` while the person may still be there). A silence
+  of `gap_minutes` while points were on is a `no_data` visit row (`not_collected` when the phone says it was not
+  collecting, `no_points` otherwise), never a stay at home. The centres of every visit kept are clustered with
+  scikit-learn's HDBSCAN on the haversine distance (`learning.places`: `min_visits` 3, clusters within `merge_m` 50 are
+  one, members beyond `radius_m` 150 left out); a visit left alone is a one-off place, grouped with lone visits near it.
+  Each place is a `place` row (model `places.hdbscan`) with its centre, visits, days and `habitual` (visited on
+  `habitual_days` 3 or more). A place keeps its id (`p1`, `p2`...) when it is found again within `match_m` (100). A
+  place's visits are split into a short and a long `group` when the long ones are `split_ratio` (3) times longer, since a
+  cluster can hold two real places. Each visit row says its `place`, `group` and `place_p` (how strongly it belongs).
+  The routines learner reads these visits when there are any, and the phone's visits otherwise.
 - **Facts.** Each fact has a stable id (`sleep.window`, `routine.<place>`, `app.<package>`, `day.shape`), its value, its
   words in the person's language (`learning.words`), where it came from (`sources`, `evidence`), its confidence, and
   when it was first and last seen. They live in `learning.dir/facts.json`. A correction (words or values) wins over what is
@@ -517,8 +531,9 @@ signal kind and every learner starts off and is offered (`GET /offers`).
   Spanish, in the `about` group) through the memory book, so every agent reads them with its notes tools. If the person
   deletes a line of that note in Memory, its fact is forgotten; if they rewrite it, the fact is corrected. Both are taken
   in before the note is written again.
-- **Consolidation.** Every day at `learning.consolidate_at` (03:30), while at least one learner runs, and on
-  `POST /learning/consolidate`. It deletes old signals, runs the learners, updates the facts and rewrites the note. Each
+- **Consolidation.** Every day at `learning.consolidate_at` (03:30), while at least one learner runs or visits are found
+  in the points, and on `POST /learning/consolidate`. It deletes old signals, runs the learners, finds visits and
+  places, updates the facts and rewrites the note. Each
   run is a line in the wake log with `routine: "learning"`; it is not shown in "Mientras no estabas".
 - **The adviser.** A template (`agents/adviser.json`) the person can hire like any other, offered and never hired by
   itself. It reads with `learning_read` (the facts and a summary of the allowed signals of the last days) and its notes,
@@ -595,6 +610,8 @@ dismissed is not offered.
 | `learning.summary_days` | `7` |
 | `learning.adviser` | `adviser` |
 | `learning.alarm` | `on` true, `lead_minutes` 75, `earliest` `05:30` |
+| `learning.visits` | `on` true, `window_days` 30, `radius_m` 100, `min_minutes` 10, `gap_minutes` 30, `max_accuracy_m` 200, `confidence` 0.8 |
+| `learning.places` | `min_visits` 3, `habitual_days` 3, `radius_m` 150, `merge_m` 50, `match_m` 100, `split_ratio` 3, `split_min_visits` 3 |
 | `offers.enabled` | `true` |
 | `offers.dir` | `data/offers` |
 

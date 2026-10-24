@@ -22,6 +22,7 @@ from medra.learning.inferred import InferredStore
 from medra.learning.kinds import KINDS
 from medra.learning.learners import SLEEP_MODEL, app_habits, at, clock, day_shape, last_night, minutes, night_rows, night_window, nights, parse_clock, routines, sleep_window
 from medra.learning.store import LEARNERS, SignalStore
+from medra.learning.visits import VISIT_MODEL, find, visits_for_routines
 from medra.memory.book import MemoryBook
 from medra.settings import Settings
 from medra.wake.gate import Because, Facts, Kind
@@ -74,7 +75,7 @@ class Learner:
             fact = sleep_window(self.store.read("screen", self._since(lr.sleep.window_days)), now, lr.sleep)
             found += [fact] if fact else []
         if self.runs("routines"):
-            found += routines(self.store.read("location", self._since(lr.routines.window_days)), now, lr.routines)
+            found += routines(self.routine_visits(lr.routines.window_days), now, lr.routines)
         if self.runs("apps"):
             found += app_habits(self.store.read("app_use", self._since(lr.apps.window_days)), now, lr.apps)
         if self.runs("day"):
@@ -82,9 +83,23 @@ class Learner:
             found += [fact] if fact else []
         return found
 
+    def finds_visits(self) -> bool:
+        """Whether the consolidation finds visits and places in the points (visits.py): the server takes signals, keeps
+        what is inferred, has it on, and the person allows points."""
+        lr = self.settings.learning
+        return lr.enabled and lr.inferred.on and lr.visits.on and self.store.kind_on("points")
+
+    def routine_visits(self, days: int) -> list[dict[str, Any]]:
+        """The visits the routines learner reads: those found in the points when there are any in its window, or else the
+        phone's own visits."""
+        since = self._since(days)
+        found = visits_for_routines(self.inferred.read("visit", since, self.now().date(), VISIT_MODEL)) if self.finds_visits() else []
+        return found or self.store.read("location", since)
+
     def infer(self) -> dict[str, int]:
         """The rows the learners that run infer, into the inferred store (inferred.py), each learner's own over its window:
-        a run replaces that model's rows there and nothing else. Today only the sleep rule keeps rows, night by night."""
+        a run replaces that model's rows there and nothing else. The sleep rule keeps rows night by night, and visits and
+        places come from the points while the person allows them."""
         lr = self.settings.learning
         if not lr.inferred.on:
             return {}
@@ -99,6 +114,8 @@ class Learner:
                 rows = night_rows(screen, mornings, lr.sleep, now.tzinfo, lambda span: self.coverage.state("screen", span))
                 since, until = night_window(mornings[0], lr.sleep, now.tzinfo)[0], night_window(mornings[-1], lr.sleep, now.tzinfo)[1]
                 written["night"] = self.inferred.replace("night", SLEEP_MODEL, since, until, rows)
+        if self.finds_visits():
+            written.update(find(self.settings, self.store, self.coverage, self.inferred, self.now()))
         return written
 
     def consolidate(self) -> dict[str, Any]:
@@ -118,7 +135,7 @@ class Learner:
         return found if isinstance(found, str) else None
 
     def due(self, now: datetime) -> bool:
-        if not self.settings.learning.enabled or not any(self.runs(n) for n in LEARNERS):
+        if not self.settings.learning.enabled or not (any(self.runs(n) for n in LEARNERS) or self.finds_visits()):
             return False
         return minutes(now) >= parse_clock(self.settings.learning.consolidate_at) and self._made() != now.date().isoformat()
 
