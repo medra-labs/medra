@@ -7,6 +7,15 @@ import dev.medra.app.data.AgentsClient
 import dev.medra.app.data.AwayBlock
 import dev.medra.app.data.AwayEntry
 import dev.medra.app.data.CorrectionResult
+import dev.medra.app.data.EntitySource
+import dev.medra.app.data.HomeEntitiesClient
+import dev.medra.app.data.HomeEntity
+import dev.medra.app.data.PlanRow
+import dev.medra.app.data.PlanValue
+import dev.medra.app.data.StepRun
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import dev.medra.app.data.RouterClient
 import dev.medra.app.data.RouterView
 import dev.medra.app.data.Routine
@@ -49,9 +58,21 @@ interface RoutinesApi {
 
   suspend fun forgetKeyword(agent: String, word: String): RouterView? = null
 
+  /** The runs of a routine's steps, newest first; null when they cannot be read. */
+  suspend fun runs(agent: String, id: String): List<StepRun>? = null
+
+  /** "Probar ahora": runs it for real and answers the run as it stands; null when it could not start. */
+  suspend fun tryNow(agent: String, id: String): StepRun? = null
+
+  /** The devices a step can name, to pick by name; null when there is no list (they are typed then). */
+  suspend fun entities(): List<HomeEntity>? = null
+
   companion object {
-    fun of(client: RoutinesClient = RoutinesClient(), agents: AgentsClient = AgentsClient(), routing: RouterClient = RouterClient()): RoutinesApi =
+    fun of(client: RoutinesClient = RoutinesClient(), agents: AgentsClient = AgentsClient(), routing: RouterClient = RouterClient(), home: EntitySource = HomeEntitiesClient()): RoutinesApi =
       object : RoutinesApi {
+        override suspend fun runs(agent: String, id: String) = client.runs(agent, id)
+        override suspend fun tryNow(agent: String, id: String) = client.tryNow(agent, id)
+        override suspend fun entities() = home.entities()
         override suspend fun correct(wake: String, to: String?) = routing.correct(wake, to)
         override suspend fun router(agent: String) = routing.view(agent)
         override suspend fun forgetExample(agent: String, id: String) = routing.forgetExample(agent, id)
@@ -86,7 +107,14 @@ data class RoutinesState(
   val advanced: Set<String> = emptySet(),
   /** What corrections taught the router about this agent (wake/corrections.py); null until read, or when it cannot be. */
   val router: RouterView? = null,
+  /** The runs of each routine with steps whose timeline was read, by routine id, newest first. */
+  val runs: Map<String, List<StepRun>> = emptyMap(),
+  /** The devices a step can name, by name; null when there is no list. */
+  val entities: List<HomeEntity>? = null,
 )
+
+/** The body that turns on a routine an agent proposed: only the person sends it. */
+val ACTIVATE: String = JsonObject(mapOf("proposed" to JsonPrimitive(false), "paused" to JsonPrimitive(false))).toString()
 
 /** One agent's routines: listed, made, changed, paused, woken by hand and deleted, each change read back from the server. */
 class RoutinesViewModel(
@@ -171,6 +199,60 @@ class RoutinesViewModel(
     if (done) _state.update { s -> s.copy(routines = s.routines?.filter { it.id != id }, hidden = s.hidden - id) }
     return done
   }
+
+  /** Reads the runs of a routine's steps, for its timeline. */
+  fun loadRuns(id: String) {
+    viewModelScope.launch { api.runs(agentId, id)?.let { runs -> _state.update { it.copy(runs = it.runs + (id to runs)) } } }
+  }
+
+  /** Reads the devices a step can name, once, for the plan card's picker. */
+  fun loadEntities() {
+    if (_state.value.entities != null) return
+    viewModelScope.launch { api.entities()?.let { found -> _state.update { it.copy(entities = found) } } }
+  }
+
+  /**
+   * Changes one value of the plan card through the routine's own update, then reads the routines again and says done only
+   * when the value the server keeps is the one sent: what the person will see is what was asked.
+   */
+  fun setValue(id: String, row: PlanRow, value: PlanValue, new: JsonElement): Deferred<Boolean> =
+    viewModelScope.async {
+      val routine = _state.value.routines?.firstOrNull { it.id == id } ?: return@async false
+      val body = valueBody(routine, row, value, new) ?: return@async false
+      readBack(id, body) { sameValue(valueAt(it, row.phase, row.index, value.path), new) }
+    }
+
+  /** Moves the hour of a routine that wakes at a time, read back the same way. */
+  fun setHour(id: String, at: String): Deferred<Boolean> =
+    viewModelScope.async {
+      val routine = _state.value.routines?.firstOrNull { it.id == id } ?: return@async false
+      val body = hourBody(routine, at) ?: return@async false
+      readBack(id, body) { it?.schedule?.at == at }
+    }
+
+  /** "Activar" on a routine an agent proposed: it is on once the server keeps it neither proposed nor paused. */
+  fun activate(id: String): Deferred<Boolean> = viewModelScope.async { readBack(id, ACTIVATE) { it != null && !it.proposed && !it.paused } }
+
+  /** "Ahora no": the proposal goes, as a deletion. */
+  fun decline(id: String): Deferred<Boolean> = delete(id)
+
+  private suspend fun readBack(id: String, body: String, kept: (Routine?) -> Boolean): Boolean {
+    val result = api.update(agentId, id, body)
+    if (result is RoutineResult.Refused) _state.update { it.copy(refused = result.why) }
+    if (result !is RoutineResult.Saved) return false
+    val fresh = api.list(agentId)
+    if (fresh != null) _state.update { it.copy(routines = fresh, refused = null) }
+    return kept(fresh?.firstOrNull { it.id == id })
+  }
+
+  /** "Probar ahora": runs it for real, then reads its runs and the routines again so the line and the timeline show it. */
+  fun tryNow(id: String): Deferred<StepRun?> =
+    viewModelScope.async {
+      val run = api.tryNow(agentId, id)
+      api.runs(agentId, id)?.let { runs -> _state.update { it.copy(runs = it.runs + (id to runs)) } }
+      api.list(agentId)?.let { fresh -> _state.update { it.copy(routines = fresh) } }
+      run
+    }
 
   fun wake(id: String): Deferred<Boolean> =
     viewModelScope.async {

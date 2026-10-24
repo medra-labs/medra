@@ -89,7 +89,15 @@ import dev.medra.app.ui.render.toneColor
  * deleted, and a new one written in a card of its own at the end. The log of every wake opens from the header.
  */
 @Composable
-fun RoutinesScreen(agentId: String, onBack: () -> Unit, onLog: () -> Unit, modifier: Modifier = Modifier) {
+fun RoutinesScreen(
+  agentId: String,
+  onBack: () -> Unit,
+  onLog: () -> Unit,
+  modifier: Modifier = Modifier,
+  /** "Ver qué pasó": a new conversation with [agent] that starts by asking about a run, its log in [say]. */
+  onExplain: (agent: String, say: String) -> Unit = { _, _ -> },
+) {
+  val runWords = rememberRunWords()
   val viewModel: RoutinesViewModel = viewModel(key = "routines:$agentId") { RoutinesViewModel(agentId, recovered = dev.medra.app.data.Connection.shared().recovered) }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val colors = MaterialTheme.colorScheme
@@ -123,6 +131,19 @@ fun RoutinesScreen(agentId: String, onBack: () -> Unit, onLog: () -> Unit, modif
         onSave = { viewModel.save(routine.id, it).await() },
         onPause = { viewModel.setPaused(routine.id, !routine.paused).await() },
         onWake = { viewModel.wake(routine.id).await() },
+        plan = PlanActions(
+          onValue = { row, value, new -> viewModel.setValue(routine.id, row, value, new).await() },
+          onHour = { viewModel.setHour(routine.id, it).await() },
+          onTry = { viewModel.tryNow(routine.id).await() != null },
+          onActivate = { viewModel.activate(routine.id).await() },
+          onDecline = { viewModel.decline(routine.id) },
+          onExplain = { run -> onExplain(routine.agent, runQuestion(routine.name, run, runWords)) },
+          onRuns = { viewModel.loadRuns(routine.id) },
+          onEntities = { viewModel.loadEntities() },
+        ),
+        runs = state.runs[routine.id],
+        entities = state.entities,
+        agentName = name,
         // It leaves the list at once with Undo, and is deleted once the Undo is over (ui/actions/Removals.kt).
         onDelete = {
           val plan = removalPlan(RemovalKind.Routine)
@@ -224,9 +245,43 @@ private fun RoutineCard(
   onWake: suspend () -> Boolean,
   onDelete: () -> Unit,
   advanced: Set<String> = emptySet(),
+  plan: PlanActions? = null,
+  runs: List<dev.medra.app.data.StepRun>? = null,
+  entities: List<dev.medra.app.data.HomeEntity>? = null,
+  agentName: String = "",
 ) {
   val t = LocalOpenMotion.current.timeline(LocalMotion.current)
   CardShell(open) {
+    if (routine.plan != null && plan != null) {
+      // A routine of steps is its plan card; the header below opens its editor, pause and delete as any routine's.
+      Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).pressTone(RoundedCornerShape(16.dp), role = Role.Button, onClick = onToggle).padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          FadingText(routine.name, Modifier.weight(1f), MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+          if (routine.paused && !routine.proposed) Meta(stringResource(R.string.routine_paused))
+          lucide(if (open) "chevron-up" else "chevron-down")?.let { Icon(it, stringResource(R.string.routine_edit), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        routine.schedule?.takeIf { it.kind != "day" && it.kind != "weekdays" }?.let { Text(scheduleText(it), Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium) }
+        if (routine.events.isNotEmpty()) Text(stringResource(R.string.routine_on_event, eventsText(routine.events)), Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium)
+      }
+      PlanSection(routine, open, runs, entities, agentName, plan)
+      AnimatedVisibility(open && !routine.proposed, enter = fadeIn(tween(t.contentOpen, t.contentDelay, MedraEase)), exit = fadeOut(tween(t.contentLeave, easing = MedraEase))) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+          RoutineEditor(RoutineDraft.of(routine), refused = refused, onSave = onSave, onClose = onToggle, advanced = advanced, startAdvanced = routine.advanced)
+          FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ActionButton(
+              label = stringResource(if (routine.paused) R.string.resume else R.string.pause),
+              doneLabel = stringResource(if (routine.paused) R.string.resume_done else R.string.routine_paused),
+              errorLabel = stringResource(R.string.routine_save_failed),
+              icon = if (routine.paused) "play" else "pause",
+              variant = ActionVariant.Ghost,
+              action = onPause,
+            )
+            MedraButton(onClick = onDelete, label = stringResource(R.string.delete), icon = "trash-2", variant = ButtonVariant.Ghost)
+          }
+        }
+      }
+      return@CardShell
+    }
     Column(
       Modifier.fillMaxWidth().alpha(if (routine.paused) 0.55f else 1f).clip(RoundedCornerShape(16.dp)).pressTone(RoundedCornerShape(16.dp), role = Role.Button, onClick = onToggle).padding(horizontal = 4.dp, vertical = 2.dp),
       verticalArrangement = Arrangement.spacedBy(3.dp),

@@ -11,6 +11,8 @@ sealed interface AwayTarget {
   data class Note(val name: String, val line: Int?) : AwayTarget
   /** "Lo que sé de ti", where the changes proposed to the person's notes are answered. */
   data object Known : AwayTarget
+  /** The agent's routines, where a routine of steps shows its plan card and its runs, or waits for Activar. */
+  data class Routine(val id: String, val agent: String) : AwayTarget
   data object Home : AwayTarget
 }
 
@@ -22,6 +24,7 @@ fun awayTarget(entry: AwayEntry): AwayTarget {
     "app" -> id?.let { AwayTarget.App(it) } ?: AwayTarget.Home
     "note" -> id?.let { AwayTarget.Note(it, entry.opens.at) } ?: AwayTarget.Home
     "known" -> AwayTarget.Known
+    "routine" -> id?.let { AwayTarget.Routine(it, entry.agent) } ?: AwayTarget.Home
     else -> AwayTarget.Home
   }
 }
