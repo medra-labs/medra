@@ -15,10 +15,11 @@ from medra.learning.inferred import InferredStore
 from medra.learning.naming import NAME_MODEL
 from medra.learning.visits import PLACE_MODEL
 from medra.memory.book import SOURCES, MemoryBook
-from medra.memory.view import ACTIONS, CORRECT, FACT, FORGET, HOLDS, INVALIDATE, INVALIDATED, KINDS, LEARNED, NOT_A_PLACE, NOTE, NOTE_PROPOSAL, OFFERS, PLACE, PLACE_STATES, PREFERENCE, PROPOSED, RESTORE, WAITING, actions_of
+from medra.form import FormStore
+from medra.memory.view import ACCEPT, ACTIONS, CORRECT, DIMENSION, DISMISS, FACT, FORGET, HOLDS, INVALIDATE, INVALIDATED, KINDS, LEARNED, NOT_A_PLACE, NOTE, NOTE_PROPOSAL, OFFERS, PLACE, PLACE_STATES, PREFERENCE, PROPOSED, RESTORE, UNKNOWN, WAITING, actions_of
 from medra.profile import Profile
 from medra.server import create_app
-from medra.settings import MemoryViewSettings, Settings
+from medra.settings import Form, MemoryViewSettings, Settings
 
 STUDY = "# Study\n- Studies in the evening\n- Likes 45 minute blocks\n"
 SLEEP = {"id": "sleep.window", "kind": "sleep", "value": {"start": "23:30", "end": "07:10", "hours": 7.6}, "evidence": 5, "confidence": 0.8, "sources": {"screen": 5}}
@@ -27,6 +28,7 @@ SHAPE = {"kind", "id", "text", "origin", "valid_from", "valid_until", "state", "
 
 
 def settings(tmp_path, **kw) -> Settings:
+    kw.setdefault("form", Form(on=True, dir=tmp_path / "form", half_life_days=None))
     s = Settings(apps_dir=tmp_path / "apps", notes_dir=tmp_path / "notes", agents_dir=tmp_path / "agents", conversations_dir=tmp_path / "conversations", profile_file=tmp_path / "profile.json", check_enabled=False, **kw)
     s.learning = s.learning.model_copy(update={"dir": tmp_path / "learning"})
     return s
@@ -51,7 +53,21 @@ def make_world(tmp_path, **kw):
                 "untrusted": False, "state": "proposed", "made": datetime.now().astimezone().isoformat(timespec="seconds")}
     (memory.meta_dir / "proposals.json").write_text(json.dumps({"proposals": [proposed]}))
     add_places(cfg)
+    add_form(cfg)
     return cfg, TestClient(create_app(cfg))
+
+
+def add_form(cfg) -> None:
+    """The learned form of an invented person: length learned far from where it started (proposed), visual learned near
+    the middle (applied), interrupt set by the person."""
+    store = FormStore(cfg)
+    now = datetime.now().astimezone()
+    for i in range(25):
+        store.observe("asked_shorter", {}, now, seen=f"s{i}")
+    for i in range(12):
+        store.observe("screen_opened", {}, now, seen=f"o{i}")
+        store.observe("screen_skipped", {}, now, seen=f"k{i}")
+    store.set_person("interrupt", 0.8)
 
 
 def add_places(cfg) -> None:
@@ -105,7 +121,7 @@ def act(client, item: dict, action: str, body: dict | None = None):
 def test_the_view_has_every_section_in_order_and_one_shape(world):
     cfg, client = world
     sections = about(client)
-    assert list(sections) == ["facts", "places", "preferences", "notes", "proposals"]
+    assert list(sections) == ["facts", "places", "dimensions", "preferences", "notes", "proposals"]
     assert sections["facts"]["title"] == "Lo que he aprendido" and sections["notes"]["title"] == "Tus notas"
     for item in every_item(client):
         assert set(item) == SHAPE, item
@@ -278,6 +294,8 @@ def test_what_each_kind_offers_by_state():
     assert actions_of(PROPOSED, WAITING) == []
     assert actions_of(NOTE_PROPOSAL, WAITING) == []
     assert {state: actions_of(PLACE, state) for state in set(PLACE_STATES.values())} == {state: [CORRECT, NOT_A_PLACE, FORGET] for state in (HOLDS, LEARNED, WAITING)}
+    assert actions_of(DIMENSION, HOLDS) == [CORRECT, FORGET] and actions_of(DIMENSION, LEARNED) == [CORRECT] and actions_of(DIMENSION, UNKNOWN) == [CORRECT]
+    assert actions_of(DIMENSION, WAITING) == [CORRECT, ACCEPT, DISMISS] and actions_of(DIMENSION, INVALIDATED) == []
     assert set(OFFERS) == set(KINDS)
     assert all(a in ACTIONS for states in OFFERS.values() for actions in states.values() for a in actions)
 
@@ -314,6 +332,14 @@ CASES = [
     (PLACE, NOT_A_PLACE, LEARNED, None, 200, lambda cfg, item: item["state"] == HOLDS and item["context"]["status"] == "not_place" and not item["context"]["asking"] and accepted(cfg, "p1")["status"] == "not_place"),
     (PLACE, FORGET, LEARNED, None, 200, lambda cfg, item: item is None and accepted(cfg, "p1")["status"] == "forgotten"),
     *[(PLACE, action, LEARNED, None, 405, None) for action in (INVALIDATE, RESTORE)],
+    # A dimension's slider: the person's value, forgotten, and a large change proposed, accepted or dismissed.
+    (DIMENSION, CORRECT, LEARNED, {"value": 0.3}, 200, lambda cfg, item: item["id"] == "visual" and item["state"] == HOLDS and item["context"]["value"] == 0.3 and item["context"]["source"] == "person" and FormStore(cfg).person("visual")["value"] == 0.3),
+    (DIMENSION, FORGET, HOLDS, None, 200, lambda cfg, item: item["id"] == "interrupt" and item["state"] == UNKNOWN and item["context"]["value"] is None and FormStore(cfg).person("interrupt") is None),
+    (DIMENSION, ACCEPT, WAITING, None, 200, lambda cfg, item: item["id"] == "length" and item["state"] == LEARNED and item["context"]["value"] == item["context"]["learned"] > 0.9 and item["context"]["proposal"] is None and FormStore(cfg).proposals() == []),
+    (DIMENSION, DISMISS, WAITING, None, 200, lambda cfg, item: item["id"] == "length" and item["state"] == UNKNOWN and item["context"]["value"] is None and FormStore(cfg).proposals() == []),
+    *[(DIMENSION, action, HOLDS, None, 405, None) for action in (INVALIDATE, RESTORE, NOT_A_PLACE)],
+    # Only a dimension decides a proposal in the view; the other kinds never do.
+    *[(kind, action, state, None, 405, None) for kind, state in ((NOTE, HOLDS), (FACT, HOLDS), (PREFERENCE, HOLDS), (PLACE, LEARNED)) for action in (ACCEPT, DISMISS)],
     *[(PROPOSED, action, WAITING, None, 405, None) for action in ACTIONS],
     *[(NOTE_PROPOSAL, action, WAITING, None, 405, None) for action in ACTIONS],
 ]
@@ -347,6 +373,9 @@ REFUSED_NOW = [
     (NOTE, RESTORE, HOLDS, None, 409),
     (NOTE, INVALIDATE, INVALIDATED, None, 409),
     (PREFERENCE, FORGET, LEARNED, None, 409),
+    (DIMENSION, FORGET, LEARNED, None, 409),
+    (DIMENSION, ACCEPT, LEARNED, None, 409),
+    (DIMENSION, DISMISS, HOLDS, None, 409),
 ]
 
 

@@ -29,7 +29,7 @@ TODAY = datetime(2026, 10, 20, 9, 40, tzinfo=ZONE)
 def config(tmp_path, compare: bool = True, **form) -> Settings:
     return server_settings(
         tmp_path,
-        form=Form(on=True, dir=tmp_path / "form", contexts=[], cap_tokens=True, interrupt_holds=True, compare=CompareSettings(on=compare), **form),
+        form=Form(on=True, dir=tmp_path / "form", contexts=[], cap_tokens=True, interrupt_holds=True, compare=CompareSettings(on=compare), **{"propose_from": None, **form}),
     )
 
 

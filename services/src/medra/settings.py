@@ -2165,8 +2165,8 @@ class MemoryViewSettings(Strict):
 
     on: bool = Field(default=True, description="Whether everything Medra knows about the person is shown in one place, each item with its origin and the actions it takes. Off, `/memory/about` is not there.")
     sections: list[Literal["facts", "places", "preferences", "notes", "proposals", "dimensions"]] = Field(
-        default_factory=lambda: ["facts", "places", "preferences", "notes", "proposals"],
-        description="The sections of that view, in this order. `places` are the person's places from their visits, named or waiting for a name. `dimensions` is kept for later and is empty today.",
+        default_factory=lambda: ["facts", "places", "dimensions", "preferences", "notes", "proposals"],
+        description="The sections of that view, in this order. `places` are the person's places from their visits, named or waiting for a name. `dimensions` are the learned form's dimensions, each a slider, while `form.on`.",
     )
     titles: dict[str, dict[str, str]] = Field(
         default_factory=lambda: {
@@ -2175,7 +2175,7 @@ class MemoryViewSettings(Strict):
             "preferences": {"en": "Your preferences", "es": "Tus preferencias"},
             "notes": {"en": "Your notes", "es": "Tus notas"},
             "proposals": {"en": "Proposals", "es": "Propuestas"},
-            "dimensions": {"en": "Dimensions", "es": "Dimensiones"},
+            "dimensions": {"en": "How you like answers", "es": "Cómo te gustan las respuestas"},
         },
         description="Each section's title by language code; English is the fallback.",
     )
@@ -2451,6 +2451,9 @@ class FormDimension(Strict):
     in_prompt: bool = Field(default=True, description="Whether it reaches the agents' prompt as a line of the block. Off, it is used elsewhere only (interrupt goes to the gate).")
     profile: str | None = Field(default=None, description="The profile preference that says the same thing. When the person set it, their word wins and the learned value is not used.")
     bands: list[FormBand] = Field(default_factory=list, description="The words for each band of the value, lowest band first.")
+    titles: dict[str, str] = Field(default_factory=dict, description="Its name as the person reads it in \"Lo que sé de ti\", by language code; English is the fallback, then the id.")
+    low_words: dict[str, str] = Field(default_factory=dict, description="What a value near 0 means, at the low end of its slider, by language code.")
+    high_words: dict[str, str] = Field(default_factory=dict, description="What a value near 1 means, at the high end of its slider, by language code.")
 
 
 class FormEvidence(Strict):
@@ -2485,6 +2488,9 @@ def _form_dimensions() -> list[FormDimension]:
             id="length",
             high="shorter answers",
             profile="length",
+            titles={"en": "Length of answers", "es": "Largo de las respuestas"},
+            low_words={"en": "Full, with detail", "es": "Completas, con detalle"},
+            high_words={"en": "Short", "es": "Cortas"},
             bands=[
                 FormBand(upto=0.2, words="Full answers, with the detail, are welcome."),
                 FormBand(upto=0.4, words="Give the detail that helps; there is no need to be brief."),
@@ -2497,6 +2503,9 @@ def _form_dimensions() -> list[FormDimension]:
             id="visual",
             high="tables, lists and screens rather than paragraphs",
             profile="visual",
+            titles={"en": "Text or visual", "es": "Texto o visual"},
+            low_words={"en": "Plain text", "es": "Texto"},
+            high_words={"en": "Tables and screens", "es": "Tablas y pantallas"},
             bands=[
                 FormBand(upto=0.2, words="Plain text rather than tables or screens."),
                 FormBand(upto=0.4, words="Mostly text; a table only where it really helps."),
@@ -2505,7 +2514,14 @@ def _form_dimensions() -> list[FormDimension]:
                 FormBand(upto=1.0, words="A table or a list rather than a paragraph."),
             ],
         ),
-        FormDimension(id="interrupt", high="fewer interruptions", in_prompt=False),
+        FormDimension(
+            id="interrupt",
+            high="fewer interruptions",
+            in_prompt=False,
+            titles={"en": "Interruptions", "es": "Interrupciones"},
+            low_words={"en": "Tell me as it happens", "es": "Avísame en el momento"},
+            high_words={"en": "Fewer, only what matters", "es": "Menos, solo lo importante"},
+        ),
     ]
 
 
@@ -2551,6 +2567,41 @@ def _form_words() -> dict[str, str]:
         "place.gym": "at the gym",
         "device.phone": "phone",
         "device.computer": "computer",
+    }
+
+
+def _form_shown_words() -> dict[str, dict[str, str]]:
+    return {
+        "es": {
+            "moment.night": "de noche",
+            "moment.weekday_morning": "mañanas entre semana",
+            "moment.weekday_afternoon": "tardes entre semana",
+            "moment.weekend_day": "fin de semana",
+            "moment.evening": "por la noche",
+            "place.home": "en casa",
+            "place.work": "en el trabajo",
+            "place.class": "en clase",
+            "place.gym": "en el gimnasio",
+            "device.phone": "móvil",
+            "device.computer": "ordenador",
+        },
+    }
+
+
+def _form_reasons() -> dict[str, dict[str, str]]:
+    return {
+        "asked_shorter": {"en": "You asked for shorter {n} times", "es": "Pediste más corto {n} veces"},
+        "asked_longer": {"en": "You asked for longer {n} times", "es": "Pediste más largo {n} veces"},
+        "answer_cut": {"en": "You left {n} answers before the end", "es": "Dejaste {n} respuestas antes del final"},
+        "answer_read": {"en": "You read {n} answers to the end", "es": "Leíste {n} respuestas hasta el final"},
+        "asked_visual": {"en": "You asked for a table or a screen {n} times", "es": "Pediste una tabla o una pantalla {n} veces"},
+        "asked_text": {"en": "You asked for it in words {n} times", "es": "Pediste que te lo dijera en texto {n} veces"},
+        "screen_opened": {"en": "You opened and used {n} screens", "es": "Abriste y usaste {n} pantallas"},
+        "screen_skipped": {"en": "You skipped {n} screens to read the text", "es": "Te saltaste {n} pantallas para leer el texto"},
+        "notice_dismissed": {"en": "You dismissed {n} notices", "es": "Descartaste {n} avisos"},
+        "notice_muted": {"en": "You muted {n} notices", "es": "Silenciaste {n} avisos"},
+        "notice_opened": {"en": "You opened {n} notices", "es": "Abriste {n} avisos"},
+        "notice_acted": {"en": "You acted on {n} notices", "es": "Hiciste algo con {n} avisos"},
     }
 
 
@@ -2625,6 +2676,10 @@ class Form(Strict):
     interrupt_holds: bool = Field(default=False, description="Whether the interrupt dimension may hold notices in the gate. It never holds a question waiting for the person.")
     interrupt_hold_from: float = Field(default=0.8, ge=0, le=1, description="From which interrupt value (high is fewer interruptions) a notice is held.")
     keep_seen: int = Field(default=5000, ge=1, description="How many signals already counted are remembered, so one sent again is not counted twice.")
+    propose_from: float | None = Field(default=0.25, gt=0, le=1, description="How far a learned value may move from the one in use before it is proposed to the person instead of applied (\"Lo que sé de ti\"). A value learned for the first time is measured from the dimension's prior. None applies every change.")
+    keep_proposals: int = Field(default=100, ge=1, description="How many decided proposals of the form are kept, so one the person turned down is not made again.")
+    shown_words: dict[str, dict[str, str]] = Field(default_factory=_form_shown_words, description="How each context is said to the person in \"Lo que sé de ti\", by language code (`moment.<id>`, `place.<kind>`, `device.<name>`). English, or a language not here, uses `words`.")
+    reasons: dict[str, dict[str, str]] = Field(default_factory=_form_reasons, description="Why a dimension stands where it does, one line per kind of signal that moved it, with {n} for how many times, by language code. A signal not here is not said.")
     compare: FormCompare = Field(default_factory=FormCompare, description="Whether some days use a fixed style instead, to see whether the learned form helps.")
 
 
