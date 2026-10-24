@@ -1551,7 +1551,7 @@ def create_app(
                 raise HTTPException(409, "only a new conversation can be incognito")
             secret = True
         if secret:
-            agent = with_incognito(agent, settings)
+            agent = with_incognito(agent, settings, tools)
         # The person's language, as the last phone that started a turn speaks it: a routine's turn is worded in it.
         morning_book.heard(request.locale)
         # Opened from inside an app, or a conversation that was: the app is in context for every turn of it.

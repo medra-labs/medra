@@ -1974,8 +1974,12 @@ class Incognito(Strict):
 
     enabled: bool = Field(default=True, description="Whether a conversation can be started in incognito.")
     tools_out: list[str] = Field(
-        default_factory=lambda: ["notes_add", "notes_invalidate", "skill_write", "instructions_edit", "agent_make"],
-        description="The tools an agent does not get in an incognito conversation: those that write what Medra keeps about the person.",
+        default_factory=list,
+        description="Tools an agent does not get in an incognito conversation besides the ones that write what Medra keeps, which are always out (every tool of Medra's own that writes).",
+    )
+    tools_in: list[str] = Field(
+        default_factory=list,
+        description="Tools an agent keeps in an incognito conversation although they write what Medra keeps.",
     )
     instruction: str = Field(
         default="This conversation is incognito: nothing of it is kept. Do not offer to remember anything; if the person asks you to, say that an incognito conversation keeps nothing.",

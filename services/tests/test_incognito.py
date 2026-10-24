@@ -5,20 +5,57 @@ import json
 
 from fastapi.testclient import TestClient
 
-from medra.harness.manifest import AgentManifest
-from medra.incognito import with_incognito
+from medra.harness.manifest import AgentManifest, Effect, effect_of, tool_meta
+from medra.harness.manifest import Runs as ToolRuns
+from medra.incognito import tools_out, with_incognito
 from medra.providers.base import ToolCall
 from medra.server import create_app
 from medra.settings import Settings
+from medra.tools.catalogue import build_tools
+from medra.tools.registry import define
 from tests.test_runs import Gated, read, settings, until
+from tests.test_wake import Model, server_settings
 
 
-def test_an_incognito_agent_has_no_tool_that_writes_what_medra_keeps():
-    s = Settings()
+def registry(s: Settings) -> dict:
+    """Every tool the server has: build_tools, then what the server adds (delegation, changes, routines)."""
+    tools = build_tools(s, provider_of=lambda st, name: Model())
+    with TestClient(create_app(s, provider_of=lambda st, name: Model(), tools=tools)):
+        pass
+    return tools
+
+
+def test_an_incognito_agent_has_no_tool_that_writes_what_medra_keeps(tmp_path):
+    s = server_settings(tmp_path)
     agent = AgentManifest(id="general", name="Medra", icon="sparkles", role="", description="", instructions="Be kind.", model="default", tools=["notes_list", "notes_read", "notes_add", "skill_write", "weather_forecast"])
-    secret = with_incognito(agent, s)
+    secret = with_incognito(agent, s, registry(s))
     assert secret.tools == ["notes_list", "notes_read", "weather_forecast"]
     assert secret.instructions.startswith("Be kind.") and secret.instructions.endswith(s.incognito.instruction)
+
+
+# Tools that keep something, by name: each must be out whatever the registry grows into.
+KEEPING = {"notes_add", "notes_invalidate", "skill_write", "instructions_edit", "agent_make", "routine_propose", "app_data", "make_app", "change_app", "notify"}
+
+
+def test_every_tool_of_the_registry_that_keeps_something_is_out_of_an_incognito_conversation(tmp_path):
+    s = server_settings(tmp_path)
+    tools = registry(s)
+    out = tools_out(s, tools)
+    assert KEEPING <= set(tools), KEEPING - set(tools)
+    for name, entry in tools.items():
+        meta = tool_meta(entry.tool)
+        writes_here = effect_of(entry.tool) is Effect.WRITE and meta is not None and meta.runs is ToolRuns.BACKEND and meta.origin == "builtin"
+        assert (name in out) is writes_here, name
+    assert KEEPING <= out
+    assert {"notes_read", "notes_list", "weather_forecast", "net_fetch", "app_read"} & set(tools) & out == set()
+    # A connector's tool and a phone action change things elsewhere: they stay.
+    tools["mcp_tool"] = define("mcp_tool", "x", "x", {}, Effect.WRITE, lambda a: None, origin="mcp:github")
+    tools["phone_tool"] = define("phone_tool", "x", "x", {}, Effect.WRITE, lambda a: None, runs=ToolRuns.PHONE)
+    assert not {"mcp_tool", "phone_tool"} & tools_out(s, tools)
+    # The settings add to it and make exceptions.
+    s.incognito.tools_out = ["net_send"]
+    s.incognito.tools_in = ["notify"]
+    assert tools_out(s, tools) == (out | {"net_send"}) - {"notify"}
 
 
 def test_an_incognito_conversation_keeps_nothing_and_goes_when_closed(tmp_path):

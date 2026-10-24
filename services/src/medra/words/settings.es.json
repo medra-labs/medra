@@ -2625,7 +2625,11 @@
  },
  "incognito.tools_out": {
   "title": "Herramientas fuera",
-  "description": "Las herramientas que un agente no recibe en una conversación de incógnito: las que escriben lo que Medra guarda de ti."
+  "description": "Herramientas que un agente no recibe en una conversación de incógnito además de las que escriben lo que Medra guarda de ti, que nunca recibe (todas las de Medra que escriben)."
+ },
+ "incognito.tools_in": {
+  "title": "Herramientas dentro",
+  "description": "Herramientas que un agente conserva en una conversación de incógnito aunque escriban lo que Medra guarda de ti."
  },
  "incognito.instruction": {
   "title": "Instrucción de incógnito",
