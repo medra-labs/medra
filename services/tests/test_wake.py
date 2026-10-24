@@ -280,6 +280,8 @@ LISTENERS = [
     routine("two", EventRule(kind=EventKind.NOTE_WRITTEN, match={"note": "Diario"}), EventRule(kind=EventKind.APP_ENTRY, match={"app": "animo"})),
     routine("asleep", EventRule(kind=EventKind.NOTE_WRITTEN), EventRule(kind=EventKind.APP_ENTRY), paused=True),
     routine("time_only"),
+    routine("bank", EventRule(kind=EventKind.NOTIFICATION, match={"app": "com.example.bank"})),
+    routine("routed", EventRule(kind=EventKind.NOTIFICATION, routed=True)),
 ]
 
 ROUTES = [
@@ -294,6 +296,10 @@ ROUTES = [
     (Event(kind=EventKind.LIVE_APP_REFRESHED, detail={"app": "precio"}), {"live"}),
     # A visit wakes only the routines set to listen to visits; with none, nothing (tests/test_segments.py has the gate's table).
     (Event(kind=EventKind.VISIT_ENDED, detail={"place": "p3", "name": "Gimnasio Inventado", "category": "gym"}), set()),
+    # A notification wakes a plain rule by its app, and a routed rule only when the router sent it to the routine's agent.
+    (Event(kind=EventKind.NOTIFICATION, detail={"app": "com.example.bank"}), {"bank"}),
+    (Event(kind=EventKind.NOTIFICATION, detail={"app": "com.example.chat"}, routed=["study"]), set()),
+    (Event(kind=EventKind.NOTIFICATION, detail={"app": "com.example.chat"}, routed=["general"]), {"routed"}),
     # What a routine's own run causes wakes nobody, so no routine can wake itself in a loop.
     (Event(kind=EventKind.NOTE_WRITTEN, detail={"note": "Compra"}, by="shopping"), set()),
     (Event(kind=EventKind.APP_ENTRY, detail={"app": "agua"}, by="any_note"), set()),

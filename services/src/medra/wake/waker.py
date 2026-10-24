@@ -201,10 +201,12 @@ class Waker:
 
     # --- events ----------------------------------------------------------------------------------------------------
 
-    def emit(self, kind: EventKind | str, **detail: Any) -> list[Routine]:
+    def emit(self, kind: EventKind | str, routing: Any = None, **detail: Any) -> list[Routine]:
         """Something happened on the server. The routines that listen to it wake, each in a task of its own, and the ones
-        woken are returned. An event caused by a routine's run wakes nobody (routines.listens)."""
-        event = Event(kind=EventKind(kind), detail={k: str(v) for k, v in detail.items() if v is not None}, by=current_routine.get())
+        woken are returned. An event caused by a routine's run wakes nobody (routines.listens). [routing] is the router's
+        answer for a routed event (wake/router.py, Routing): its agents, and its scores for the gate's log."""
+        routed = list(routing.agents) if routing is not None else None
+        event = Event(kind=EventKind(kind), detail={k: str(v) for k, v in detail.items() if v is not None}, by=current_routine.get(), routed=routed)
         if event.by is not None:
             # What a routine's run causes is what it produced (its decision's outcome), and wakes nobody.
             produced = {EventKind.NOTE_WRITTEN: "note", EventKind.APP_ENTRY: "changed", EventKind.LIVE_APP_REFRESHED: "changed"}.get(event.kind)
@@ -216,7 +218,7 @@ class Waker:
         for routine in route(event, self.routines.every()):
             last = self._last_event.get(routine.id)
             cooling = last is not None and (now - last).total_seconds() < self.settings.wake_event_cooldown_seconds
-            trigger = {"kind": "event", "event": event.kind.value, "detail": event.detail}
+            trigger = {"kind": "event", "event": event.kind.value, "detail": event.detail, **({"routing": routing.context()} if routing is not None else {})}
             try:
                 loop = asyncio.get_running_loop()
             except RuntimeError:  # no loop: nothing can run now
@@ -298,6 +300,9 @@ class Waker:
         if kind is Kind.ROUTINE_TIME and occasion is None:
             occasion = str(trigger.get("slot"))
         context = {"routine": routine.id, "wake": row["id"], "conversation": routine.conversation, "slot": trigger.get("slot"), "event": trigger.get("event"), "detail": trigger.get("detail") or None}
+        if trigger.get("routing"):
+            # The router's scores, so the log says why this agent got the event (wake/router.py).
+            context["routing"] = trigger["routing"]
         return self.gate.decide(kind, facts, agent=routine.agent, subject=routine.id, because=because, occasion=occasion, context=context)
 
     async def _act(self, routine: Routine, trigger: dict[str, Any], row: dict[str, Any], verdict: Verdict) -> dict[str, Any]:

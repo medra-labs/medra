@@ -3002,5 +3002,85 @@
  "learning.segments.refine.prompt": {
   "title": "Instrucciones del modelo",
   "description": "Lo que se le dice al modelo que vuelve a etiquetar un tramo."
+ },
+ "router": {
+  "title": "Reparto de avisos",
+  "description": "Qué agentes reciben una notificación del móvil, para que despierten las rutinas que la escuchan."
+ },
+ "router.enabled": {
+  "title": "Repartir notificaciones",
+  "description": "Si las notificaciones del móvil se convierten en eventos que pueden despertar rutinas. Apagado, ninguna notificación despierta a nadie, como antes."
+ },
+ "router.examples_per_agent": {
+  "title": "Ejemplos por agente",
+  "description": "Con cuántos ejemplos de cada agente se compara un evento."
+ },
+ "router.agents": {
+  "title": "Ejemplos y palabras por agente",
+  "description": "Ejemplos y palabras clave de cada agente, por su id."
+ },
+ "router.wake_above": {
+  "title": "Umbral para recibirlo",
+  "description": "La puntuación (de 0 a 1) a partir de la cual un agente recibe el evento."
+ },
+ "router.none_below": {
+  "title": "Umbral para descartarlo",
+  "description": "La puntuación (de 0 a 1) por debajo de la cual un agente no recibe el evento. Entre este valor y `wake_above` está la zona gris."
+ },
+ "router.words_half": {
+  "title": "Palabras a medias",
+  "description": "La puntuación BM25 de palabras compartidas que cuenta como medio seguro (0,5). Más bajo hace que pocas palabras cuenten más."
+ },
+ "router.keyword_score": {
+  "title": "Puntuación de una palabra clave",
+  "description": "La puntuación mínima de un agente cuando una de sus palabras clave aparece en el evento."
+ },
+ "router.words_weight": {
+  "title": "Peso de las palabras",
+  "description": "Cuánto cuentan las palabras compartidas frente al significado en la puntuación de un agente."
+ },
+ "router.meaning_weight": {
+  "title": "Peso del significado",
+  "description": "Cuánto cuenta el significado frente a las palabras compartidas en la puntuación de un agente."
+ },
+ "router.embeddings": {
+  "title": "Comparar por significado",
+  "description": "Si cuenta el significado, con el modelo local de `memory_search` (necesita el extra `search`; nada sale del servidor). Apagado o sin el extra, solo cuentan las palabras."
+ },
+ "router.llm": {
+  "title": "Modelo para la zona gris",
+  "description": "Si el modelo `router` decide la zona gris. Lee el texto de la notificación, que sale del servidor si ese modelo está en la nube. Apagado, en la zona gris solo envía el evento una palabra clave."
+ },
+ "router.llm_prompt": {
+  "title": "Instrucción del modelo",
+  "description": "Lo que se le pide al modelo `router` en la zona gris. {agents} lista los agentes en duda; {event} es el texto del evento."
+ },
+ "router.llm_timeout_seconds": {
+  "title": "Espera máxima del modelo",
+  "description": "Cuánto puede tardar el modelo `router`. Pasado ese tiempo, la zona gris se decide por palabras clave."
+ },
+ "router.max_chars": {
+  "title": "Longitud máxima del evento",
+  "description": "El texto más largo de un evento que se lee; lo demás se corta."
+ },
+ "router.max_age_minutes": {
+  "title": "Antigüedad máxima",
+  "description": "Una notificación más antigua que esto al llegar al servidor no despierta a nadie (un lote enviado tarde)."
+ },
+ "router.share_text": {
+  "title": "Contar el texto al agente",
+  "description": "Si al agente que despierta se le dice el título y el texto de la notificación. Apagado, solo se le dice la app. Encendido, el texto llega al modelo de ese agente, también si está en la nube."
+ },
+ "router.seen_keep": {
+  "title": "Notificaciones recordadas",
+  "description": "Cuántas notificaciones se recuerdan como ya repartidas, para que una enviada otra vez no despierte a nadie."
+ },
+ "router_model": {
+  "title": "Modelo del reparto",
+  "description": "El modelo que decide la zona gris del reparto (el rol `router`), por su nombre en `models`; solo se usa con router.llm encendido."
+ },
+ "router.meaning_floor": {
+  "title": "Parecido que no cuenta",
+  "description": "La cercanía de significado (coseno) que cuenta como nada; desde ahí hasta 1 se reparte de 0 a 1. Los modelos pequeños ven casi todos los textos cortos un poco parecidos."
  }
 }

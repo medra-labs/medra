@@ -35,6 +35,7 @@ DEFAULTS = [
     ("titler", "default"),
     ("page", "default"),
     ("memory", "default"),
+    ("router", "default"),
 ]
 
 

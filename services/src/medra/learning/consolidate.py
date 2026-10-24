@@ -64,6 +64,7 @@ class Learner:
         self.gate = gate  # wake/gate.py; the server gives the waker's, so the consolidation is decided and logged there
         self.digests: Any = None  # memory/digest.py; the server gives it, and each night sums up the conversations after the learners
         self.proposals: Any = None  # memory/proposals.py; after the summaries, changes to the notes proposed to the person
+        self.notifications: Any = None  # wake/router.py; the server gives it, and notifications that arrive become events
         self.coverage = Coverage(store)
         self.inferred = InferredStore(settings, self.now)
         # Which places provider names new places, by name (naming.py); tests give a fake one so nothing goes out.

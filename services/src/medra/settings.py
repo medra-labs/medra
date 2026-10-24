@@ -615,6 +615,7 @@ class PromptTexts(Strict):
             "conversation_ended": "because a conversation with {agent} ended",
             "live_app_refreshed": "because the live app {app} was refreshed",
             "visit_ended": "because the person left a place ({where}) after {minutes} min",
+            "notification": "because a notification from {label} reached the person's phone",
         },
         description="Why a routine woke, by event kind, as the model is told. Its {fields} are the event's detail.",
     )
@@ -1067,6 +1068,9 @@ def _source_words() -> dict[str, dict[str, Any]]:
                 "live_app_refreshed_named": "{app} refreshes",
                 "visit_ended": "you leave a place",
                 "visit_ended_named": "you leave {value}",
+                "notification": "a notification reaches your phone",
+                "notification_named": "a notification from {value} reaches your phone",
+                "notification_routed": "a notification for this agent reaches your phone",
             },
             "agent": "When it has something to tell you",
             "cap": "at most {cap} a day",
@@ -1097,6 +1101,9 @@ def _source_words() -> dict[str, dict[str, Any]]:
                 "live_app_refreshed_named": "se actualiza {app}",
                 "visit_ended": "te vas de un sitio",
                 "visit_ended_named": "te vas de {value}",
+                "notification": "te llega una notificación al móvil",
+                "notification_named": "te llega una notificación de {value} al móvil",
+                "notification_routed": "te llega una notificación que es para este agente",
             },
             "agent": "Cuando tiene algo que contarte",
             "cap": "como mucho {cap} al día",
@@ -1716,6 +1723,7 @@ def _gate_words() -> dict[str, dict[str, str]]:
             "event.conversation_ended": "a conversation ended",
             "event.live_app_refreshed": "a live app was refreshed",
             "event.visit_ended": "you left a place",
+            "event.notification": "a notification reached your phone",
             "rule.allowed": "Your rules let it through",
             "rule.by_hand": "You asked, so no rule holds it back",
             "rule.off": "It is turned off on the server",
@@ -1765,6 +1773,7 @@ def _gate_words() -> dict[str, dict[str, str]]:
             "event.conversation_ended": "terminó una conversación",
             "event.live_app_refreshed": "se actualizó una app en vivo",
             "event.visit_ended": "te fuiste de un sitio",
+            "event.notification": "te llegó una notificación al móvil",
             "rule.allowed": "Tus reglas lo dejaron pasar",
             "rule.by_hand": "Lo pediste tú, así que ninguna regla lo frena",
             "rule.off": "Está apagado en el servidor",
@@ -2131,6 +2140,52 @@ class MemorySearch(Strict):
     dir: Path | None = Field(default=None, description="Where the embeddings of the lines are kept. Unset, a `search` folder inside memory_dir. Deleting it only means the lines are embedded again.")
 
 
+class RouterAgent(Strict):
+    """What the router knows of one agent besides its description: texts it should get and words that are its."""
+
+    examples: list[str] = Field(default_factory=list, description="Texts this agent should get, such as a notification it cares about. The first `examples_per_agent` count.")
+    keywords: list[str] = Field(default_factory=list, description="Words or phrases that send an event to this agent whenever they appear in it.")
+
+
+class Router(Strict):
+    """Which agents a text event (a phone notification) concerns (wake/router.py). Each agent is scored by the words the
+    event shares with its description, examples and keywords (BM25), and, with the `search` extra, by meaning (the local
+    embedding model of `memory_search`). At or above `wake_above` an agent gets it, several if several pass; below
+    `none_below` nobody; in between, the `router` model decides when `llm` is on, and with it off only a keyword sends it.
+    Only routines with a `routed` rule wake for a routed event, and the gate still decides each wake."""
+
+    enabled: bool = Field(default=False, description="Whether phone notifications become events that can wake routines. Off, notifications wake nobody, as before.")
+    examples_per_agent: int = Field(default=5, ge=0, le=50, description="How many of an agent's examples the router compares an event with.")
+    agents: dict[str, RouterAgent] = Field(default_factory=dict, description="Examples and keywords per agent, by agent id.")
+    wake_above: float = Field(default=0.6, ge=0, le=1, description="The score (0 to 1) at or above which an agent gets the event.")
+    none_below: float = Field(default=0.3, ge=0, le=1, description="The score (0 to 1) below which an agent does not get the event. Between this and `wake_above` is the grey zone.")
+    words_half: float = Field(default=4.0, gt=0, description="The BM25 score of shared words that counts as half sure (0.5). Lower makes a few shared words count more.")
+    keyword_score: float = Field(default=1.0, ge=0, le=1, description="The score an agent gets at least when one of its keywords is in the event.")
+    words_weight: float = Field(default=1.0, ge=0, description="How much shared words count against meaning in an agent's score.")
+    meaning_weight: float = Field(default=1.0, ge=0, description="How much meaning counts against shared words in an agent's score.")
+    meaning_floor: float = Field(default=0.3, ge=0, lt=1, description="The closeness in meaning (cosine) that counts as nothing; from it up to 1 is spread over 0 to 1. Small models find most short texts a little alike.")
+    embeddings: bool = Field(default=True, description="Whether meaning counts, with the local model of `memory_search` (needs the `search` extra; nothing leaves the server). Off or without the extra, only words count.")
+    llm: bool = Field(default=False, description="Whether the `router` model decides the grey zone. It reads the notification's text, which then leaves the server if that model is a cloud one. Off, only a keyword sends an event in the grey zone.")
+    llm_prompt: str = Field(
+        default=(
+            "Decide which of these agents an event on the person's phone concerns. Agents, one per line as id: what it does:\n"
+            "{agents}\n\nThe event:\n{event}\n\nAnswer only with the ids of the agents it concerns, separated by commas, or `none`."
+        ),
+        description="What the `router` model is asked for the grey zone. {agents} lists the agents in doubt; {event} is the event's text.",
+    )
+    llm_timeout_seconds: float = Field(default=10.0, gt=0, description="How long the `router` model may take. Past it, the grey zone goes by keywords.")
+    max_chars: int = Field(default=500, ge=20, description="The longest event text the router reads; the rest is cut.")
+    max_age_minutes: float = Field(default=30.0, gt=0, description="A notification older than this when it reaches the server wakes nobody (a batch sent late).")
+    share_text: bool = Field(default=False, description="Whether a woken agent is told the notification's title and text. Off, it is told only the app. On, the text reaches that agent's model, a cloud one too.")
+    seen_keep: int = Field(default=500, ge=1, description="How many notifications are remembered as already routed, so one sent again wakes nobody.")
+
+    @model_validator(mode="after")
+    def _ordered(self) -> "Router":
+        if self.none_below > self.wake_above:
+            raise ValueError("router.none_below must not be above router.wake_above")
+        return self
+
+
 class Settings(Strict):
     @model_validator(mode="before")
     @classmethod
@@ -2196,6 +2251,7 @@ class Settings(Strict):
     memory_digest: MemoryDigest = Field(default_factory=MemoryDigest, description="A short summary of each finished conversation, written at night.")
     memory_proposals: MemoryProposals = Field(default_factory=MemoryProposals, description="Changes to the person's notes proposed from each conversation summary, written only when the person accepts them.")
     memory_search: MemorySearch = Field(default_factory=MemorySearch, description="How notes_search finds lines: as written, by shared words, or also by meaning.")
+    router: Router = Field(default_factory=Router, description="Which agents a phone notification concerns, so the routines that listen to it wake.")
     memory_history_max: int = Field(default=500, ge=1, description="How many lines that no longer hold the history of one note keeps; the same for learned facts and for preferences.")
     approval_seconds: float = Field(default=120.0, gt=0, description="How long a question to the person waits for an answer before it counts as no.")
     conversations_dir: Path = Field(default=ROOT / "data" / "conversations", description="Where the conversations whose turns run on the server are kept: one folder each, with its log of events.")
@@ -2738,6 +2794,7 @@ class Settings(Strict):
     title_agent: Path = Field(default=ROOT / "services" / "agents" / "sub" / "titler.json", description="The titler's manifest: its instructions. It has no tools.")
     title_model: str = Field(default="default", description="The model the titler uses, by its name in `models`. The shipped `default` is the cheapest model configured; a title needs no stronger one.")
     memory_model: str = Field(default="default", description="The model that sums up each conversation at night and proposes changes to the notes (the `memory` role), by its name in `models`. The shipped value is the titler's, the cheapest model configured.")
+    router_model: str = Field(default="default", description="The model that decides the router's grey zone (the `router` role), by its name in `models`, used only with router.llm on.")
     title_max_words: int = Field(default=5, ge=1, description="The most words a title may have. A longer one from the model is cut.")
     title_max_chars: int = Field(default=60, ge=8, description="The longest title the titler or the first words may give, cut at a word.")
     title_dangling_words: list[str] = Field(

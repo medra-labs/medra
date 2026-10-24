@@ -67,6 +67,7 @@ from medra.providers.openai_compatible import provider_for
 from medra.overrides import OverrideError, Overrides
 from medra.profile import Profile, ProfileError, profile_prompt
 from medra.roles import ModelRoles
+from medra.search.embed import local_embedder
 from medra.settings import Settings, auth_token, load_settings, provider_secrets
 from medra.tools.catalogue import build_tools
 from medra.tools.registry import ToolEntry, decide_entry, scope_of
@@ -78,6 +79,7 @@ from medra.notify.book import clip
 from medra.harness.manifest import Effect
 from medra.tools.registry import available_to, bundle_of, with_bundles
 from medra.wake.routines import Routine, RoutineBook, RoutineError, change_of as routine_change
+from medra.wake.router import Notifications, Router, asker, candidates_of
 from medra.wake.signals import Signals
 from medra.wake.gate import Because, Gate
 from medra.wake.waker import Waker
@@ -593,6 +595,14 @@ def create_app(
     learner.digests = Digests(settings, runs, settings.memory_digest.dir or memory.meta_dir / "episodes", lambda: roles.route(provider_of, "memory"), waker.now, gate)
     # A visit that just ended is said on the events hub, which wakes only the routines set to listen to it (visit_events.py).
     learner.signals = signals
+    # With router.enabled, each notification kept is an event, sent to the agents it concerns (wake/router.py).
+    router = Router(
+        settings,
+        lambda: candidates_of(settings, [a for a in (book.get(i) for i in book.mine()) if a is not None]),
+        local_embedder(settings),
+        asker(lambda: roles.route(provider_of, "router")),
+    )
+    learner.notifications = Notifications(settings, router, routines.every, signals.emit, waker.now)
     # With learning.segments.refine on, the `memory` role labels again the segments the rules are unsure of.
     learner.segment_labeller = model_labeller(settings, lambda: roles.route(provider_of, "memory"))
     # From each summary, changes to the notes proposed to the person (memory/proposals.py), never written until accepted.

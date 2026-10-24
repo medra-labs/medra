@@ -145,6 +145,15 @@ def embedder_of(settings: Settings) -> Embedder | None:
     if not local_available():
         log.warning("search: hybrid search needs the search extra (uv sync --extra search); notes are searched as written")
         return None
+    return local_embedder(settings)
+
+
+def local_embedder(settings: Settings) -> Embedder | None:
+    """The local model of `memory_search`, shared with every other user of it (the notes search, the router), whatever
+    mode the notes are searched in. None when the `search` extra is not installed."""
+    if not local_available():
+        return None
+    config = settings.memory_search
     key = "local " + config.model_dump_json()
     if key not in SHARED:
         SHARED[key] = LocalEmbedder(config)

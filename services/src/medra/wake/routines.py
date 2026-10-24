@@ -39,6 +39,7 @@ class EventKind(StrEnum):
     CONVERSATION_ENDED = "conversation_ended"  # a turn the person started ended: {agent, conversation}
     LIVE_APP_REFRESHED = "live_app_refreshed"  # a live app made its screen again: {app}
     VISIT_ENDED = "visit_ended"  # the person left a place (learning/visit_events.py): {place, name, category, where, minutes, ...}
+    NOTIFICATION = "notification"  # a notification reached the person's phone (wake/router.py): {app, label, category}
 
 
 # What an event of each kind may be narrowed by. A rule names none (any) or some of them.
@@ -48,7 +49,12 @@ MATCH_KEYS: dict[EventKind, tuple[str, ...]] = {
     EventKind.CONVERSATION_ENDED: ("agent",),
     EventKind.LIVE_APP_REFRESHED: ("app",),
     EventKind.VISIT_ENDED: ("place", "name", "category"),
+    EventKind.NOTIFICATION: ("app", "category"),
 }
+
+# The kinds the router scores against the agents (wake/router.py). A `routed` rule of one of them wakes its routine only
+# when the router sent the event to the routine's agent.
+ROUTED: frozenset[EventKind] = frozenset({EventKind.NOTIFICATION})
 
 
 class Strict(BaseModel):
@@ -107,10 +113,12 @@ def cron_of(schedule: Schedule) -> str:
 
 
 class EventRule(Strict):
-    """An event a routine listens to, narrowed by `match` (say `{"app": "agua"}`), or any of its kind when it is empty."""
+    """An event a routine listens to, narrowed by `match` (say `{"app": "agua"}`), or any of its kind when it is empty.
+    `routed` narrows it further to the events the router sent to the routine's agent (only for the kinds in ROUTED)."""
 
     kind: EventKind
     match: dict[str, str] = Field(default_factory=dict)
+    routed: bool = False
 
     @model_validator(mode="after")
     def _check(self) -> "EventRule":
@@ -118,6 +126,8 @@ class EventRule(Strict):
         wrong = [k for k in self.match if k not in allowed]
         if wrong:
             raise ValueError(f"a {self.kind.value} event is narrowed only by {', '.join(allowed)}")
+        if self.routed and self.kind not in ROUTED:
+            raise ValueError(f"a {self.kind.value} event is not routed")
         return self
 
 
@@ -156,18 +166,23 @@ def change_of(body: Any) -> RoutineChange:
 
 class Event(BaseModel):
     """Something that happened on the server. [by] is the routine whose run caused it, if any: such an event wakes no
-    routine, so a routine that writes a note cannot wake itself, or another one that wakes it back, without end."""
+    routine, so a routine that writes a note cannot wake itself, or another one that wakes it back, without end.
+    [routed] lists the agents the router sent it to, or None when it was not routed."""
 
     kind: EventKind
     detail: dict[str, str] = Field(default_factory=dict)
     by: str | None = None
+    routed: list[str] | None = None
 
 
 def listens(routine: Routine, event: Event) -> bool:
-    """Whether [routine] wakes for [event]: one of its rules is of the event's kind and everything the rule names matches."""
+    """Whether [routine] wakes for [event]: one of its rules is of the event's kind, everything the rule names matches and,
+    for a `routed` rule, the router sent the event to the routine's agent."""
     if event.by is not None:
         return False
     for rule in routine.events:
+        if rule.routed and routine.agent not in (event.routed or []):
+            continue
         if rule.kind is event.kind and all(event.detail.get(k, "").casefold() == v.casefold() for k, v in rule.match.items()):
             return True
     return False

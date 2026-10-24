@@ -66,6 +66,11 @@ def add_learning_routes(app: FastAPI, learner: Learner, world: World, authorize:
                 out["coverage"] = learner.coverage.take(coverage)
         except SignalError as error:
             raise failed(error) from None
+        if isinstance(signals, dict) and signals.get("notifications") and learner.notifications is not None and out["kinds"].get("notifications", {}).get("stored"):
+            # A notification kept is an event; with the router on, it goes to the agents it concerns (wake/router.py).
+            routed = await learner.notifications.arrived(signals["notifications"])
+            if routed:
+                out["notification_events"] = len(routed)
         if isinstance(signals, dict) and signals.get("points"):
             # A visit that just ended is an event; only the routines set to listen to it wake (visit_events.py).
             ended = learner.visits_ended()
