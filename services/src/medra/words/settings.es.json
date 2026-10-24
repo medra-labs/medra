@@ -3878,5 +3878,57 @@
  "alarm_clock.fallback_in_shadow": {
   "title": "Respaldo también en prueba",
   "description": "Si la alarma de respaldo del móvil suena mientras el Despertador está en prueba. Apagado: en prueba te sigue despertando tu alarma de siempre, así que el móvil calla y solo suena cuando el modo es activo."
+ },
+ "home_assistant": {
+  "title": "Home Assistant",
+  "description": "Tu Home Assistant como uno de tus propios servidores, con su token guardado una sola vez en la caja cifrada."
+ },
+ "home_assistant.connection_name": {
+  "title": "Nombre de la conexión",
+  "description": "El nombre de su conexión entre tus servidores, y el de su token en la caja cifrada."
+ },
+ "home_assistant.read_paths": {
+  "title": "Rutas de lectura",
+  "description": "Las rutas que su conexión puede leer y, con el permiso de cambios, cambiar, además de los servicios. `/api/states` cubre la lista de entidades y el estado de cada una."
+ },
+ "home_assistant.service_domains": {
+  "title": "Dominios con servicios",
+  "description": "Los dominios cuyos servicios puede llamar su conexión, como `/api/services/<domain>/`. Un dominio de never_domains se queda fuera."
+ },
+ "home_assistant.never_domains": {
+  "title": "Dominios prohibidos",
+  "description": "Dominios cuyos servicios su conexión nunca llama, aunque service_domains los nombre: ejecutan órdenes, complementos o cambian el propio Home Assistant."
+ },
+ "home_assistant.share_token": {
+  "title": "Compartir el token",
+  "description": "Si el conector MCP de Home Assistant en la misma dirección usa este token cuando no tiene uno propio, para darlo una sola vez."
+ },
+ "home_assistant.check_timeout_seconds": {
+  "title": "Tiempo por petición",
+  "description": "Cuánto puede tardar cada petición a Home Assistant, en segundos."
+ },
+ "home_assistant.max_bytes": {
+  "title": "Tamaño máximo de respuesta",
+  "description": "Lo más que puede traer una respuesta de Home Assistant; la lista con el estado de todas las entidades es la más grande."
+ },
+ "home_assistant.entities_cache_seconds": {
+  "title": "Memoria de la lista de dispositivos",
+  "description": "Cuánto se guarda la lista de entidades antes de volver a preguntar a Home Assistant, en segundos. 0 pregunta siempre."
+ },
+ "home_assistant.max_entities": {
+  "title": "Entidades como máximo",
+  "description": "Cuántas entidades da la lista como mucho."
+ },
+ "home_assistant.discovery": {
+  "title": "Buscar en la red de casa",
+  "description": "Si el servidor puede buscar Home Assistant en la red local (mDNS, `_home-assistant._tcp`) cuando el móvil lo pide. Un servidor sin multidifusión (Docker sin red del anfitrión) no encuentra nada."
+ },
+ "home_assistant.discovery_service": {
+  "title": "Servicio mDNS",
+  "description": "El servicio mDNS que anuncia Home Assistant."
+ },
+ "home_assistant.discovery_seconds": {
+  "title": "Tiempo de búsqueda",
+  "description": "Cuánto escucha respuestas una búsqueda en la red local, en segundos."
  }
 }

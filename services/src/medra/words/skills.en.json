@@ -2,5 +2,9 @@
  "app-maker": {
   "title": "App maker",
   "description": "Making apps and widgets for the person (water, a habit, meditation, mood, the gym, reading, a guide, a quiz, a feed, weather, a figure, a list, a date)."
+ },
+ "home-assistant": {
+  "title": "Home Assistant",
+  "description": "Reading states and calling services of the person's Home Assistant with net_fetch and net_send, and how a step checks that a change happened."
  }
 }

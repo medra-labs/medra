@@ -2562,6 +2562,39 @@ class Steps(Strict):
     keep_runs: int = Field(default=200, ge=1, description="How many runs of steps are kept. The oldest go first.")
 
 
+class HomeAssistant(Strict):
+    """The person's Home Assistant as one of their own hosts (medra/home_assistant.py, docs/PLATFORM.md "Home Assistant"):
+    an address and a long-lived token, checked with `GET /api/` and `GET /api/config`, kept as a connection of the network
+    rule so agents and a routine's steps reach its REST API with net_fetch and net_send."""
+
+    connection_name: str = Field(default="home_assistant", pattern=r"^[a-z0-9][a-z0-9_-]{0,63}$", description="The name of its connection among the person's hosts, and of its token in the vault.")
+    read_paths: list[str] = Field(default_factory=lambda: ["/api/states"], description="The paths its connection may read and, with the write grant, change, besides the services. `/api/states` covers the list of entities and each one's state.")
+    service_domains: list[str] = Field(
+        default_factory=lambda: ["light", "switch", "script", "scene", "media_player", "cover", "fan", "climate", "input_boolean", "input_number", "input_select", "button", "number", "select", "vacuum"],
+        description="The domains whose services its connection may call, as `/api/services/<domain>/`. A domain in never_domains is left out.",
+    )
+    never_domains: list[str] = Field(
+        default_factory=lambda: ["shell_command", "hassio", "python_script", "pyscript", "homeassistant", "backup", "recorder", "logger", "system_log"],
+        description="Domains whose services its connection never calls, even when service_domains names them: they run commands, add-ons or change Home Assistant itself.",
+    )
+    share_token: bool = Field(default=True, description="Whether the Home Assistant MCP connector on the same address uses this token when it has none of its own, so the token is given once.")
+    check_timeout_seconds: float = Field(default=10.0, gt=0, description="How long each request to Home Assistant may take, in seconds.")
+    max_bytes: int = Field(default=5_000_000, ge=1000, description="The most one answer from Home Assistant may bring back; the list of every entity's state is the largest.")
+    entities_cache_seconds: float = Field(default=30.0, ge=0, description="How long the list of entities is kept before Home Assistant is asked again, in seconds. 0 asks every time.")
+    max_entities: int = Field(default=5000, ge=1, description="The most entities the list gives.")
+    discovery: bool = Field(default=True, description="Whether the server may look for Home Assistant on the local network (mDNS, `_home-assistant._tcp`) when the phone asks. A server without multicast (Docker without host networking) finds nothing.")
+    discovery_service: str = Field(default="_home-assistant._tcp.local", description="The mDNS service Home Assistant announces.")
+    discovery_seconds: float = Field(default=2.0, gt=0, le=10, description="How long a search on the local network listens for answers, in seconds.")
+
+    @field_validator("read_paths")
+    @classmethod
+    def _paths(cls, value: list[str]) -> list[str]:
+        for path in value:
+            if not path.startswith("/api/") or "/api/config" in path or "hassio" in path:
+                raise ValueError(f"{path} is not a path of Home Assistant's API Medra may reach")
+        return value
+
+
 class Forget(Strict):
     """Deleting everything Medra knows about the person (POST /forget-everything, medra/backup.py, batch V9)."""
 
@@ -2895,6 +2928,7 @@ class Settings(Strict):
     alarm_clock: AlarmClock = Field(default_factory=AlarmClock, description="The Despertador: tomorrow's wake time, worked out each evening from the calendar and the sleep learned.")
     backup: Backup = Field(default_factory=Backup, description="A copy of the data folder each night, kept as dated archives.")
     steps: Steps = Field(default_factory=Steps, description="Routines of fixed steps: what a routine does on the server with no model, checked, retried and with a fallback.")
+    home_assistant: HomeAssistant = Field(default_factory=HomeAssistant, description="The person's Home Assistant as one of their own hosts, with its token kept once in the vault.")
     forget: Forget = Field(default_factory=Forget, description="Deleting everything Medra knows about the person.")
     memory_history_max: int = Field(default=500, ge=1, description="How many lines that no longer hold the history of one note keeps; the same for learned facts and for preferences.")
     approval_seconds: float = Field(default=120.0, gt=0, description="How long a question to the person waits for an answer before it counts as no.")

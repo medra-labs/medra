@@ -79,6 +79,7 @@ from medra.connector_setup import (
     Reason,
     Setup,
     SetupKind,
+    TOKEN_FIELD,
     apply_values,
     check_client,
     check_values,
@@ -89,6 +90,7 @@ from medra.connector_setup import (
     probe,
 )
 from medra.apps.access import AccessBook
+from medra.home_assistant import shared_token
 from medra.harness.manifest import META_KEY, Effect, Permission, Runs, given
 from medra.settings import CatalogEntry, Connector, SetupField, Settings, secret
 from medra.tools.registry import CALLING, Always, Said, ToolEntry, Told, Words, define, in_language, plain_line
@@ -582,11 +584,19 @@ class Connectors:
 
     # Setting up: what each connector needs, the values the person gave, and checking them by connecting.
 
-    def values(self, name: str) -> dict[str, str]:
+    def own_values(self, name: str) -> dict[str, str]:
         """The values the person gave [name] from the phone, from the vault. Nothing without the key."""
         if cipher(self.settings) is None:
             return {}
         return dict(self.vault.record(name).get("values") or {})
+
+    def values(self, name: str) -> dict[str, str]:
+        """The values [name] uses: the person's own, and the Home Assistant token given once when it is that service at
+        the same address and has no token of its own (home_assistant.shared_token)."""
+        values = self.own_values(name)
+        if not values.get(TOKEN_FIELD) and name in self.live and (token := shared_token(self.settings, self.vault, self.live[name].config)):
+            values[TOKEN_FIELD] = token
+        return values
 
     def refused_fields(self, name: str) -> list[str]:
         """The fields whose kept values the service last refused (a 401 or 403 to them). They stay kept, so the card says
@@ -708,7 +718,7 @@ class Connectors:
             raise SetupError(str(error)) from None
         if kind is not None:
             self._write_choices()
-        record = {} if forget else self.values(name)
+        record = {} if forget else self.own_values(name)
         for key, value in kept.items():
             if value is None:
                 record.pop(key, None)
