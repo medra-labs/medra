@@ -94,6 +94,44 @@ of `MEDRA_NOTES=<file>`, `deploy/notes/<version code>.json` and `deploy/notes/la
 `whats_new` object above, and its pictures are in `deploy/notes/images/`. `deploy/notes/example.json` shows the shape.
 Without a file the version has no page, only the line.
 
+### One release in one command
+
+`deploy/brainserver/release.sh` is the whole release for one server, run from a checkout:
+
+```
+deploy/brainserver/release.sh --dry-run --shot ~/shots/home.png   # rehearse: local checks, the page, nothing remote
+deploy/brainserver/release.sh --shot ~/shots/home.png             # release
+deploy/brainserver/release.sh --full --push                       # every server test first, push the branch after
+```
+
+In order, it:
+
+1. Refuses when `git status` shows changes. A release is made from commits only.
+2. Refuses when a commit not yet on the branch's upstream (or `origin/main`) names an AI in its author, committer or
+   message (`MEDRA_ATTRIBUTION_PATTERN`, by default `claude|anthropic|co-authored`, any case). It lists the lines.
+3. Runs the tests: a fast set by default (`MEDRA_TESTS_FAST`, about 30 seconds), every server test with `--full`
+   (`MEDRA_TESTS_FULL`, about 7 minutes). A failure stops it before anything is built.
+4. Runs `deploy.sh`, which now:
+   - builds the app inside `systemd-run --user --scope -q -p MemoryMax=6G` with `--max-workers=2`, then runs
+     `./gradlew --stop` (`MEDRA_GRADLE_MEMORY_MAX`, `MEDRA_GRADLE_WORKERS`, `MEDRA_GRADLE`);
+   - reads `tailscale serve status` before anything changes and stops, untouched, if a port of `MEDRA_KEEP_PORTS`
+     (`443 8443`) is not served;
+   - tags the image running now as `<image>:previous`, then copies and starts the new server;
+   - checks that the blocks for those ports are the same after `tailscale serve` as before, and stops before the app
+     is handed out if they are not;
+   - waits for `GET /health` at the tailnet address (`MEDRA_HEALTH_TIMEOUT`, 120 seconds, asked every
+     `MEDRA_HEALTH_INTERVAL`, 3). With no answer, it puts `<image>:previous` back as the running image, starts it
+     without building, and stops without handing out the app;
+   - copies the APK and its version file, and checks that the file on the server is the one it sent.
+5. Writes a draft page of what the version brings in `docs/local/novedades/<version code>.html` (`MEDRA_REPORT_DIR`),
+   from the release notes, their pictures and every `--shot` given. The folder is ignored by git. Look it over before
+   sending it.
+6. With `--push`, runs `git push`.
+
+`--dry-run` (or `MEDRA_DRY_RUN=1` for `deploy.sh` alone) runs steps 1 and 2, prints the rest, and writes the page for the
+version the next build would be. It runs neither Gradle nor `ssh`, `rsync` nor `curl`. `services/tests/test_deploy_script.py`
+runs both scripts in a throwaway repository with those commands stubbed, through each way a release can stop.
+
 ## 5. Instant notifications (optional)
 
 Agents and routines can send notifications. The phone fetches them on its own: every minute while Medra is open and
