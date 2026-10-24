@@ -34,6 +34,7 @@ DEFAULTS = [
     ("app_builder", "default"),
     ("titler", "default"),
     ("page", "default"),
+    ("memory", "default"),
 ]
 
 

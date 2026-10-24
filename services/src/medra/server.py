@@ -48,6 +48,7 @@ from medra.learning.store import SignalStore
 from medra.memory.api import add_memory_routes, add_memory_view_routes
 from medra.memory.view import MemoryView
 from medra.memory.book import MemoryBook
+from medra.memory.digest import Digests
 from medra.notify.api import add_notify_routes
 from medra.notify.book import NoticeBook
 from medra.notify.push import Pusher
@@ -586,6 +587,8 @@ def create_app(
     # Learning from the person through permissions (medra/learning): signals in, learners, "Lo que sé de ti", offers.
     learner = Learner(settings, SignalStore(settings, waker.now), FactBook(settings, waker.now), memory, waker.now, waker.log.write, gate)
     gate.signals = learner.store
+    # Each finished conversation summed up at night, after the learners (memory/digest.py), on the `memory` role.
+    learner.digests = Digests(settings, runs, settings.memory_digest.dir or memory.meta_dir / "episodes", lambda: roles.route(provider_of, "memory"), waker.now, gate)
     for entry in learning_tools(learner):
         tools.setdefault(entry.tool.name, entry)
 
@@ -607,6 +610,8 @@ def create_app(
         lambda: book.get(settings.learning.adviser) is not None,
         lambda: settings.learning.adviser in book.templates,
         lambda: hire_agent(settings.learning.adviser),
+        lambda: settings.memory_digest.on,
+        lambda: overrides.set("memory_digest.on", True),
     )
 
     async def prepare(day: date, fresh: bool = False) -> dict[str, object]:

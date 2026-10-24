@@ -316,7 +316,8 @@ moment, and what came of it is added later, so a model can learn from it. This s
 the rules that were already there, and decides exactly what was decided before.
 
 - **Kinds.** `routine_time` (a routine's slot), `routine_event` (an event on the server reached a routine that listens),
-  `routine_manual` (woken by hand), `morning` (the morning summary), `learning` (the nightly consolidation) and `notice`
+  `routine_manual` (woken by hand), `morning` (the morning summary), `learning` (the nightly consolidation), `digest`
+  (one conversation summed up at night: off and the night's cap hold it) and `notice`
   (any notification: the `notify` tool, the morning summary's, and the one for a phone action that waits). `RULES` has
   each kind's rules in their old order, each with what happens when it holds: `go`, `skip` (the wake or notice log says
   why), `hold` (a slot in quiet hours stays due) or `drop` (only the decision log says it: an event inside its cooldown or
@@ -517,9 +518,17 @@ signal kind and every learner starts off and is offered (`GET /offers`).
   Spanish, in the `about` group) through the memory book, so every agent reads them with its notes tools. If the person
   deletes a line of that note in Memory, its fact is forgotten; if they rewrite it, the fact is corrected. Both are taken
   in before the note is written again.
-- **Consolidation.** Every day at `learning.consolidate_at` (03:30), while at least one learner runs, and on
-  `POST /learning/consolidate`. It deletes old signals, runs the learners, updates the facts and rewrites the note. Each
-  run is a line in the wake log with `routine: "learning"`; it is not shown in "Mientras no estabas".
+- **Consolidation.** Every day at `learning.consolidate_at` (03:30), while at least one learner runs or the digests are
+  on, and on `POST /learning/consolidate`. It deletes old signals, runs the learners, updates the facts and rewrites the
+  note. Each run is a line in the wake log with `routine: "learning"`; it is not shown in "Mientras no estabas".
+- **Conversation digests.** With `memory_digest.on` (off, offered as `memory.digest`), the same run then sums up each
+  finished conversation (`src/medra/memory/digest.py`): those with a `done` after the last digested `seq` of each, within
+  `memory_digest.look_back_days` (2). Incognito conversations are never read, and neither are those still running or
+  whose new part has fewer than `memory_digest.min_messages` (4) messages. The `memory` role (`memory_model`, the
+  titler's by default) writes two or three sentences (`prompts.digest`) into `episodes/<day>.jsonl` inside memory_dir
+  (`memory_digest.dir`): `{conversation, agent, summary, from_seq, to_seq, at}`. What was digested is kept per
+  conversation in `episodes/state.json`, so a restart writes nothing twice. Each conversation goes through the gate
+  (`digest`); past `memory_digest.max_per_night` (20) the rest waits for the next night, and so does a failed summary.
 - **The adviser.** A template (`agents/adviser.json`) the person can hire like any other, offered and never hired by
   itself. It reads with `learning_read` (the facts and a summary of the allowed signals of the last days) and its notes,
   and keeps what it proposes in the note "Consejos", which the chat reads too. Hiring it gives it two routines from its
@@ -544,7 +553,7 @@ signal kind and every learner starts off and is offered (`GET /offers`).
 | `POST /learning/facts/{id}/allow` | A forgotten fact may be learned again. |
 | `POST /learning/kinds/{kind}/forget` | Forgets every fact of `sleep`, `routine`, `app` or `day`, and keeps the kind from being learned again. |
 | `POST /learning/kinds/{kind}/allow` | The kind may be learned again. |
-| `POST /learning/consolidate` | Runs the consolidation now and answers `{"added", "updated", "kept_out", "dropped", "swept_days", "note", "learners"}`. |
+| `POST /learning/consolidate` | Runs the consolidation now and answers `{"added", "updated", "kept_out", "dropped", "swept_days", "note", "learners"}`, and `"digests": {"digested", "held", "failed"}` while the digests are on. |
 
 The phone side (offers, "Lo que sé de ti" and the collectors) is described in docs/ANDROID.md, "Learning through permissions".
 
@@ -563,7 +572,8 @@ is refused. Unknown fields are refused.
 ## Offers
 
 One list of what Medra offers the person to add, for the phone to show in one place (`src/medra/learning/offers.py`):
-the morning summary, the adviser, each learner, and the location points, notification and calendar signals. Location
+the morning summary, the adviser, the conversation digests, each learner, and the location points, notification and
+calendar signals. Location
 points come right after the offer that turns on visits (`NEXT_TO`), so the two are seen together. `offers` decides what is
 offered for every kind of offer, and `accept` does it. Each offer says what it does and what it needs: the phone
 permissions to ask for before accepting (the server cannot see them) and the signals it turns on. What is taken or
@@ -571,8 +581,8 @@ dismissed is not offered.
 
 | Endpoint | What it does |
 | --- | --- |
-| `GET /offers?lang=es` | `{"offers": [{"id", "kind": "morning" \| "agent" \| "learner" \| "signal", "title", "what", "needs": [{"permission", "label"}], "signals", "permissions", "learner"?, "agent"?}]}`. |
-| `POST /offers/{id}/accept` | Does it (turns the summary on, hires the adviser with its routines, or turns on the signals and the learner) and answers `{"id", "taken": true, "offers"}` once it reads back as taken. |
+| `GET /offers?lang=es` | `{"offers": [{"id", "kind": "morning" \| "agent" \| "digest" \| "learner" \| "signal", "title", "what", "needs": [{"permission", "label"}], "signals", "permissions", "learner"?, "agent"?}]}`. |
+| `POST /offers/{id}/accept` | Does it (turns the summary on, hires the adviser with its routines, turns `memory_digest.on` on as the person's setting, or turns on the signals and the learner) and answers `{"id", "taken": true, "offers"}` once it reads back as taken. |
 | `POST /offers/{id}/dismiss` | Not offered again (`offers.dir/dismissed.json`); accepting later clears it. |
 
 | Setting | Default |
@@ -595,6 +605,8 @@ dismissed is not offered.
 | `learning.summary_days` | `7` |
 | `learning.adviser` | `adviser` |
 | `learning.alarm` | `on` true, `lead_minutes` 75, `earliest` `05:30` |
+| `memory_digest` | `on` false, `min_messages` 4, `max_per_night` 20, `look_back_days` 2, `max_chars` 12000, `timeout_seconds` 60 |
+| `memory_model` | `default` (the titler's) |
 | `offers.enabled` | `true` |
 | `offers.dir` | `data/offers` |
 

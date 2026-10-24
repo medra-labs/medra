@@ -3,7 +3,8 @@
 `Learner.runs` is the one rule for every learner: the person turned it on and allowed every signal it reads. Nothing
 learns by itself. Once a day at `learning.consolidate_at` (and on POST /learning/consolidate) the learners that run read
 their signals, the facts are brought up to date, old days of signals are deleted, and the note of facts is written again.
-Each run is a line in the wake log, like a routine's.
+Each run is a line in the wake log, like a routine's. With `memory_digest.on`, the same run then sums up each finished
+conversation (memory/digest.py), and it is due even when no learner runs.
 
 `morning_lines` gives the morning summary last night's sleep, only when the sleep learner runs; and `summary` sums up
 the facts and the signals for the adviser (the learning_read tool), with tomorrow's proposed alarm for its night review.
@@ -51,6 +52,7 @@ class Learner:
         self.now = now or (lambda: datetime.now().astimezone())
         self.log_wake = log_wake or (lambda row: None)
         self.gate = gate  # wake/gate.py; the server gives the waker's, so the consolidation is decided and logged there
+        self.digests: Any = None  # memory/digest.py; the server gives it, and each night sums up the conversations after the learners
         self.coverage = Coverage(store)
         self.inferred = InferredStore(settings, self.now)
         self.lock = asyncio.Lock()
@@ -117,8 +119,11 @@ class Learner:
         found = self.store.switches().get("consolidated")
         return found if isinstance(found, str) else None
 
+    def digesting(self) -> bool:
+        return self.digests is not None and self.digests.on
+
     def due(self, now: datetime) -> bool:
-        if not self.settings.learning.enabled or not any(self.runs(n) for n in LEARNERS):
+        if not self.settings.learning.enabled or not (any(self.runs(n) for n in LEARNERS) or self.digesting()):
             return False
         return minutes(now) >= parse_clock(self.settings.learning.consolidate_at) and self._made() != now.date().isoformat()
 
@@ -146,11 +151,16 @@ class Learner:
             self.log_wake(row)
             try:
                 result = self.consolidate()
+                if self.digesting():
+                    # After the learners: each finished conversation summed up (memory/digest.py), decided by the gate.
+                    result["digests"] = await self.digests.night(by_hand=trigger != "time")
             except Exception as error:
                 self.log_wake({"id": row["id"], "outcome": "error", "reason": str(error)[:200], "ended": self.now().isoformat(timespec="seconds")})
                 raise
-            self.log_wake({"id": row["id"], "outcome": "done", "summary": f"{len(result['added'])} new, {len(result['updated'])} seen again, {len(result['dropped'])} dropped",
-                           "ended": self.now().isoformat(timespec="seconds")})
+            summary = f"{len(result['added'])} new, {len(result['updated'])} seen again, {len(result['dropped'])} dropped"
+            if "digests" in result:
+                summary += f", {len(result['digests']['digested'])} conversations summed up"
+            self.log_wake({"id": row["id"], "outcome": "done", "summary": summary, "ended": self.now().isoformat(timespec="seconds")})
             return result
 
     async def run(self, sleep: Callable[[float], Awaitable[None]] = asyncio.sleep) -> None:

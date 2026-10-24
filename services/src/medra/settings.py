@@ -768,6 +768,15 @@ class PromptTexts(Strict):
     page_answer: str = "The answer the pages started from:\n{screen}"
     title_follow_language: str = "Write the title in the language of the message."
     title_fixed_language: str = "Write the title in {language}."
+    digest: str = Field(
+        default=(
+            "You sum up a finished conversation between a person and Medra, their assistant, for Medra's memory. In two or three "
+            "plain sentences, say what the person wanted, what was decided or made, and anything said about them that is worth "
+            "remembering. Write in the third person and in the language of the conversation. Leave out greetings and small talk, "
+            "and add nothing that was not said. Answer with the summary alone."
+        ),
+        description="What the model that sums up each conversation at night is told.",
+    )
     app_maker_skill: str = (
         "The guide you work by, loaded for this job:\n\n{skill}\n\nWhat the best apps of each sector do:\n\n{sectors}\n\n"
         "Layouts that work, for inspiration only:\n\n{layouts}"
@@ -1383,6 +1392,8 @@ def _offer_words() -> dict[str, dict[str, str]]:
             "morning.what": "A short card of your day at the time you choose: the weather, what is on and what your agents wait on.",
             "adviser.title": "Adviser",
             "adviser.what": "An agent that looks over your day each night and your week on Sunday, and proposes or reminds. Hired like any other.",
+            "memory.digest.title": "Sum up each conversation",
+            "memory.digest.what": "Each night, a few lines on every conversation that ended, so Medra remembers what you talked about. Incognito ones never.",
             "learn.sleep.title": "Learn when you sleep",
             "learn.sleep.what": "From when the screen goes off and on. The morning summary can then tell you how you slept, and the adviser can propose an alarm.",
             "learn.routines.title": "Learn your routines",
@@ -1407,6 +1418,8 @@ def _offer_words() -> dict[str, dict[str, str]]:
             "morning.what": "Una tarjeta corta de tu día a la hora que elijas: el tiempo, lo que tienes y lo que esperan tus agentes.",
             "adviser.title": "Consejero",
             "adviser.what": "Un agente que repasa tu día cada noche y tu semana el domingo, y propone o recuerda. Se contrata como cualquier otro.",
+            "memory.digest.title": "Resumir cada conversación",
+            "memory.digest.what": "Cada noche, unas líneas de cada conversación que terminó, para que Medra recuerde de qué hablasteis. Las de incógnito, nunca.",
             "learn.sleep.title": "Aprender cuándo duermes",
             "learn.sleep.what": "Por cuándo se apaga y se enciende la pantalla. El resumen de la mañana podrá decirte cómo dormiste, y el consejero, proponerte una alarma.",
             "learn.routines.title": "Aprender tus rutinas",
@@ -1792,6 +1805,23 @@ class MemoryViewSettings(Strict):
         return sections
 
 
+class MemoryDigest(Strict):
+    """A short summary of each finished conversation, written at night (memory/digest.py): the episodic layer of memory.
+    Incognito conversations are never summed up, whatever these settings say."""
+
+    on: bool = Field(default=False, description="Whether each finished conversation is summed up at night, after learning's consolidation. Off by default; it is offered.")
+    min_messages: int = Field(default=4, ge=1, description="How many messages (the person's and the answers) the new part of a conversation needs before it is summed up. A shorter one waits until it has them.")
+    max_per_night: int = Field(default=20, ge=1, description="How many conversations are summed up in one night at most. The rest wait for the next night.")
+    look_back_days: int = Field(default=2, ge=1, le=60, description="How many days back a night looks for finished conversations. Turns older than that are not summed up.")
+    max_chars: int = Field(default=12000, ge=500, description="How many characters of a conversation the model reads at most; a longer one is given its latest part.")
+    timeout_seconds: float = Field(default=60.0, gt=0, description="How long one summary may take before it is left for the next night.")
+    speakers: dict[str, str] = Field(
+        default_factory=lambda: {"person": "Person", "medra": "Medra"},
+        description="How the conversation the model reads names who said each thing: `person` and `medra`.",
+    )
+    dir: Path | None = Field(default=None, description="Where the summaries are kept, one file per day, with what was already summed up. Unset, an `episodes` folder inside memory_dir.")
+
+
 class Settings(Strict):
     @model_validator(mode="before")
     @classmethod
@@ -1854,6 +1884,7 @@ class Settings(Strict):
     memory_provenance: bool = Field(default=True, description="Whether each line of a note keeps where it came from (the person, an agent, a conversation, a signal, a proposal, an edit outside Medra) and since when it holds.")
     memory_invalidate: bool = Field(default=True, description="Whether a line the person deletes, a learned fact that is forgotten or dropped, and a preference that is replaced are kept in a history, out of the agents' sight, instead of being deleted. Agents can then say a line no longer holds (notes_invalidate).")
     memory_view: MemoryViewSettings = Field(default_factory=MemoryViewSettings, description="One view of everything Medra knows about the person, with origins.")
+    memory_digest: MemoryDigest = Field(default_factory=MemoryDigest, description="A short summary of each finished conversation, written at night.")
     memory_history_max: int = Field(default=500, ge=1, description="How many lines that no longer hold the history of one note keeps; the same for learned facts and for preferences.")
     approval_seconds: float = Field(default=120.0, gt=0, description="How long a question to the person waits for an answer before it counts as no.")
     conversations_dir: Path = Field(default=ROOT / "data" / "conversations", description="Where the conversations whose turns run on the server are kept: one folder each, with its log of events.")
@@ -2395,6 +2426,7 @@ class Settings(Strict):
     title_enabled: bool = Field(default=True, description="Whether a conversation gets a title by itself: a small model sums up the first message in the background, and the answer never waits for it.")
     title_agent: Path = Field(default=ROOT / "services" / "agents" / "sub" / "titler.json", description="The titler's manifest: its instructions. It has no tools.")
     title_model: str = Field(default="default", description="The model the titler uses, by its name in `models`. The shipped `default` is the cheapest model configured; a title needs no stronger one.")
+    memory_model: str = Field(default="default", description="The model that sums up each conversation at night (the `memory` role), by its name in `models`. The shipped value is the titler's, the cheapest model configured.")
     title_max_words: int = Field(default=5, ge=1, description="The most words a title may have. A longer one from the model is cut.")
     title_max_chars: int = Field(default=60, ge=8, description="The longest title the titler or the first words may give, cut at a word.")
     title_dangling_words: list[str] = Field(
