@@ -234,7 +234,7 @@ fun PrivacyScreen(
       SignalKind.entries.forEach { kind ->
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
           Text(stringResource(signalName(kind)), style = MaterialTheme.typography.bodyMedium)
-          Meta(stringResource(R.string.privacy_signal_off, stringResource(permissionName(kind.permission.id))))
+          Meta(if (kind.permission == dev.medra.app.learning.PhonePermission.None) stringResource(R.string.privacy_signal_inside) else stringResource(R.string.privacy_signal_off, stringResource(permissionName(kind.permission.id))))
         }
       }
       MedraButton(onLearning, Modifier.padding(start = 6.dp, top = 4.dp, bottom = 4.dp), label = stringResource(R.string.privacy_open_learning), variant = ButtonVariant.Ghost, size = ButtonSize.Sm)

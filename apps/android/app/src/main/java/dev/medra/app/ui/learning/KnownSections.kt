@@ -54,6 +54,7 @@ import dev.medra.app.ui.actions.MedraButton
 import dev.medra.app.ui.actions.Removals
 import dev.medra.app.ui.actions.removalPlan
 import dev.medra.app.ui.agents.whenText
+import dev.medra.app.ui.home.FadeSlider
 import dev.medra.app.ui.motion.ElasticEase
 import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.ui.render.Meta
@@ -91,7 +92,9 @@ fun KnownSections(
     when (action) {
       is MemoryAction.Edit -> editing = item.key
       is MemoryAction.Elsewhere -> onPreferences()
-      is MemoryAction.Now -> scope.launch { model.act(item, name) }
+      // A dimension's proposal is named by its id, so the answer is checked against the one shown.
+      is MemoryAction.Now -> scope.launch { model.act(item, name, value = if (item.kind == Known.DIMENSION && name != Known.FORGET) dimensionShown(item)?.proposal?.id else null) }
+      is MemoryAction.Slide -> Unit
       is MemoryAction.Remove -> {
         val plan = removalPlan(action.removal, removals.settings)
         removals.remove(action.removal, context.getString(plan.words, shown), plan.detail?.let { context.getString(it) }, hide = { model.hideItem(item) }, restore = { model.showItem(item) }) { model.act(item, name) }
@@ -111,6 +114,8 @@ fun KnownSections(
           KnownEditor(item, onSave = { text -> model.act(item, Known.CORRECT, text.trim()).also { if (it) editing = null } }, onClose = { editing = null })
         } else if (item.kind == Known.NOTE_PROPOSAL) {
           proposalShown(item)?.let { shown -> ProposalRow(item, shown, onConversation) { name, action -> perform(item, name, action, shown.new ?: shown.old ?: item.text) } }
+        } else if (item.kind == Known.DIMENSION) {
+          DimensionRow(item, onSlide = { value -> scope.launch { model.act(item, Known.CORRECT, value = sliderValue(value)) } }) { name, action -> perform(item, name, action, item.text) }
         } else if (placeAsks(item)) {
           val shown = shownText(item)
           PlaceQuestion(item, shown, onChoice = { choice -> scope.launch { model.act(item, Known.CORRECT, value = choice.ref) } }) { name, action -> perform(item, name, action, shown) }
@@ -316,6 +321,60 @@ private fun PlaceQuestion(item: KnownItem, shown: String, onChoice: (PlaceChoice
         // With options to tap, the person's own words are "another name".
         val label = if (name == Known.CORRECT && choices.isNotEmpty()) R.string.place_other else action.label
         MedraButton({ onAction(name, action) }, label = stringResource(label), icon = action.icon, variant = ButtonVariant.Ghost, size = ButtonSize.Sm, modifier = Modifier.testTag("known-$name-${item.kind}-${item.id}"))
+      }
+    }
+  }
+}
+
+/**
+ * A dimension of the learned form: its name, whose value it is and how sure, a slider that makes the value the person's
+ * when let go, the words of each end, why it stands there, in which contexts, and a large change learning proposes with
+ * its two answers.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DimensionRow(item: KnownItem, onSlide: (Float) -> Unit, onAction: (String, MemoryAction) -> Unit) {
+  val shown = dimensionShown(item) ?: return
+  val colors = MaterialTheme.colorScheme
+  Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 6.dp).testTag("known-dimension-${item.id}"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Text(item.text, style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
+    val whose = when (shown.source) {
+      "person" -> stringResource(R.string.dimension_by_you)
+      "profile" -> stringResource(R.string.dimension_profile, shown.profile.orEmpty())
+      "learned" -> percent(shown.confidence)?.let { stringResource(R.string.dimension_learned, it) } ?: stringResource(R.string.known_origin_signal)
+      else -> stringResource(if (shown.proposal != null) R.string.dimension_proposed else R.string.dimension_unknown)
+    }
+    Meta(whose)
+    FadeSlider(item.text, (shown.value ?: 0.5).toFloat(), 0f..1f, key = "${item.key}:${shown.value}", onPreview = {}, labelShown = false, onDone = onSlide)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+      Meta(shown.low)
+      Meta(shown.high)
+    }
+    shown.why.forEach { Meta(it) }
+    val everywhere = stringResource(R.string.dimension_everywhere)
+    shown.contexts.forEach { c ->
+      val value = c.value ?: return@forEach
+      val (end, pct) = leaning(value, shown)
+      Meta(stringResource(R.string.dimension_context, c.where.ifBlank { everywhere }, end, pct))
+    }
+    val proposal = shown.proposal?.takeIf { Known.ACCEPT in item.actions }
+    if (proposal != null) {
+      val (end, pct) = leaning(proposal.value, shown)
+      Text(stringResource(R.string.dimension_proposal, end, pct, proposal.where.ifBlank { everywhere }), Modifier.testTag("known-dimension-proposal-${item.id}"), style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
+    }
+    val buttons = actionsOf(item).filterNot { it.second is MemoryAction.Slide }
+    if (buttons.isNotEmpty()) {
+      FlowRow(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        for ((name, action) in buttons) {
+          MedraButton(
+            { onAction(name, action) },
+            label = stringResource(action.label),
+            icon = action.icon,
+            variant = if (name == Known.ACCEPT) ButtonVariant.Tonal else ButtonVariant.Ghost,
+            size = ButtonSize.Sm,
+            modifier = Modifier.testTag("known-$name-${item.kind}-${item.id}"),
+          )
+        }
       }
     }
   }

@@ -28,6 +28,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -146,6 +148,13 @@ fun ChatScreen(
       }
     }
   }
+  // How far down each answer shows, as the list moves and as answers arrive, for the learned form (learning/Reading.kt).
+  LaunchedEffect(list, viewModel) {
+    // A new answer arriving whole is a change too, even where the list has not moved.
+    snapshotFlow { Triple(inViewOf(list.layoutInfo, turns.size), turns.size, turns.lastOrNull()?.complete) }
+      .distinctUntilChanged()
+      .collect { viewModel.inView(it.first) }
+  }
   // What is on screen: a question this conversation waits on needs no notification while the person looks at it.
   val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
   androidx.compose.runtime.DisposableEffect(lifecycle, viewModel) {
@@ -210,14 +219,14 @@ fun ChatScreen(
             files = filesAt(files, i),
             onRemoveFile = viewModel::removeFile,
             // A tap that asks the agent is a new message: the thread follows it, as it does one written in the bar.
-            onSay = { if (viewModel.interact(i, it)) follow.on = true },
-            onTap = { viewModel.tap(i, it) },
+            onSay = { viewModel.screenUsed(i); if (viewModel.interact(i, it)) follow.on = true },
+            onTap = { viewModel.screenUsed(i); viewModel.tap(i, it) },
             onAnswer = { viewModel.answer(i, it) },
             onCard = { id, answer -> viewModel.answerCard(i, id, answer) },
             onOffer = { id, make -> viewModel.decideOffer(i, id, make) },
             onRetry = viewModel::retry,
-            onPress = { group, label, act -> viewModel.press(i, group, label, act) },
-            onReopen = { viewModel.reopen(i, it) },
+            onPress = { group, label, act -> viewModel.screenUsed(i); viewModel.press(i, group, label, act) },
+            onReopen = { viewModel.screenUsed(i); viewModel.reopen(i, it) },
             // Only the turn that works now can be steered; a nudge goes as if it were written in the bar.
             onSteer = if (i == turns.lastIndex) { line -> viewModel.queue(line) } else null,
           )
@@ -378,3 +387,13 @@ private val keyPrefix = Regex("^[A-Za-z_][\\w.-]*: ")
  */
 internal fun plainDetail(detail: String): String =
   detail.lineSequence().map { it.replace(keyPrefix, "") }.filter { it.isNotBlank() }.joinToString("\n")
+
+/**
+ * What of the thread is in view: each turn's index (the list's items are the [count] turns, then an empty end) with how
+ * far down it shows, from 0 (its top at the bottom edge) to 1 (its end in view).
+ */
+internal fun inViewOf(info: androidx.compose.foundation.lazy.LazyListLayoutInfo, count: Int): Map<Int, Double> =
+  info.visibleItemsInfo.filter { it.index < count }.associate { it.index to shownDepth(it.offset, it.size, info.viewportEndOffset) }
+
+/** How far down an item at [offset] of [size] shows when the view ends at [end]: 0 to 1. */
+internal fun shownDepth(offset: Int, size: Int, end: Int): Double = if (size <= 0) 1.0 else ((end - offset).toDouble() / size).coerceIn(0.0, 1.0)

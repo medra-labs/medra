@@ -48,4 +48,16 @@
     <string name="proposal_accepted_detail">It goes into your note when this closes.</string>
     <string name="proposal_rejected">Rejected: %1$s</string>
     <string name="proposal_rejected_detail">It won\'t be proposed again.</string>
+    <!-- A dimension of the learned form, a slider in "Lo que sé de ti". -->
+    <string name="dimension_move">Move</string>
+    <string name="dimension_forget">Back to what Medra learned</string>
+    <string name="dimension_dismiss">Leave it as it is</string>
+    <string name="dimension_by_you">Set by you</string>
+    <string name="dimension_profile">In Personalization: %1$s</string>
+    <string name="dimension_learned">Learned · %1$d%% sure</string>
+    <string name="dimension_unknown">Not enough to go on yet</string>
+    <string name="dimension_proposed">Medra proposes a change</string>
+    <string name="dimension_everywhere">In general</string>
+    <string name="dimension_context">%1$s · %2$s, %3$d%%</string>
+    <string name="dimension_proposal">Move it to %1$s, %2$d%% (%3$s)?</string>
 </resources>

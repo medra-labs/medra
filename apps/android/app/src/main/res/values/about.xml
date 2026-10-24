@@ -79,6 +79,7 @@
     <string name="privacy_signals">Signals</string>
     <string name="privacy_signals_line">Each signal is off until you allow it in What I know about you, and Android asks for its own permission as well. Turned off, it is no longer sent, and what is already on your server is deleted when its time is up.</string>
     <string name="privacy_signal_off">Off until you allow it · needs %1$s</string>
+    <string name="privacy_signal_inside">Off until you allow it · only inside Medra</string>
     <string name="privacy_open_learning">Open What I know about you</string>
     <string name="privacy_elsewhere">Outside your phone and your server</string>
     <string name="privacy_elsewhere_line">Medra has no analytics, no crash reports and no accounts of its own, and keeps nothing anywhere else. Something leaves only in these cases:</string>

@@ -117,6 +117,13 @@ class KnownTest {
     (Known.NOTE_PROPOSAL to Known.ACCEPT_EDITED) to MemoryAction.Edit(R.string.proposal_edit_accept, "pencil"),
     (Known.NOTE_PROPOSAL to Known.REJECT) to MemoryAction.Decide(R.string.proposal_reject, "x", RemovalKind.ProposalRejected, Known.REJECT),
     *Known.KINDS.filter { it != Known.NOTE_PROPOSAL }.flatMap { k -> Known.ANSWERS.map { (k to it) to null } }.toTypedArray(),
+    // A dimension is a slider: moved, given back to what was learned, and a proposal of learning accepted or dismissed.
+    (Known.DIMENSION to Known.CORRECT) to MemoryAction.Slide(R.string.dimension_move, "sliders-horizontal"),
+    (Known.DIMENSION to Known.FORGET) to MemoryAction.Now(R.string.dimension_forget, "rotate-ccw"),
+    (Known.DIMENSION to Known.ACCEPT) to MemoryAction.Now(R.string.proposal_accept, "check"),
+    (Known.DIMENSION to Known.DISMISS) to MemoryAction.Now(R.string.dimension_dismiss, "x"),
+    *listOf(Known.INVALIDATE, Known.RESTORE, Known.NOT_PLACE).map { (Known.DIMENSION to it) to null }.toTypedArray(),
+    *Known.KINDS.filter { it != Known.DIMENSION }.map { (it to Known.DISMISS) to null }.toTypedArray(),
   )
 
   @Test
@@ -125,7 +132,7 @@ class KnownTest {
     table.forEach { (pair, expected) -> assertEquals("$pair", expected, memoryAction(pair.first, pair.second)) }
     // An action or a kind the phone does not know yet is not shown.
     assertNull(memoryAction(Known.NOTE, "delete"))
-    assertNull(memoryAction("dimension", Known.CORRECT))
+    assertNull(memoryAction("something_new", Known.CORRECT))
   }
 
   @Test
@@ -265,6 +272,14 @@ class KnownTest {
     assertTrue(readBackShows(Known.NOT_PLACE, Known.PLACE, null, place("", "not_place")))
     assertFalse(readBackShows(Known.NOT_PLACE, Known.PLACE, null, place("", "ask", Known.WAITING)))
     assertTrue(readBackShows(Known.FORGET, Known.PLACE, null, Acted(null)))
+    // A slider: the person's value, read back as the one that counts; a proposal no longer shown once answered.
+    assertTrue(readBackShows(Known.CORRECT, Known.DIMENSION, null, dimension(Known.HOLDS, "0.3", "0.3", "person"), "0.30"))
+    assertFalse(readBackShows(Known.CORRECT, Known.DIMENSION, null, dimension(Known.HOLDS, "0.3", "0.8", "profile"), "0.30"))
+    assertFalse(readBackShows(Known.CORRECT, Known.DIMENSION, null, dimension(Known.LEARNED, null, "0.8", "learned"), "0.30"))
+    assertTrue(readBackShows(Known.FORGET, Known.DIMENSION, null, dimension(Known.LEARNED, null, "0.8", "learned")))
+    assertFalse(readBackShows(Known.FORGET, Known.DIMENSION, null, dimension(Known.HOLDS, "0.3", "0.3", "person")))
+    assertTrue(readBackShows(Known.ACCEPT, Known.DIMENSION, null, dimension(Known.LEARNED, null, "0.9", "learned"), "p1"))
+    assertFalse(readBackShows(Known.ACCEPT, Known.DIMENSION, null, dimension(Known.WAITING, null, null, null, proposal = "p1"), "p1"))
   }
 
   @Test
@@ -344,5 +359,57 @@ class KnownTest {
     launch { ok = model.act(line, Known.CORRECT, "Studies at night") }
     advanceUntilIdle()
     assertFalse(ok)
+  }
+}
+
+private fun dimension(state: String, person: String?, value: String?, source: String?, proposal: String? = null): Acted {
+  val context = buildMap<String, kotlinx.serialization.json.JsonElement> {
+    put("person", person?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
+    put("value", value?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
+    put("source", source?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
+    proposal?.let { put("proposal", kotlinx.serialization.json.JsonObject(mapOf("id" to kotlinx.serialization.json.JsonPrimitive(it), "value" to kotlinx.serialization.json.JsonPrimitive(0.9)))) }
+  }
+  return Acted(KnownItem(Known.DIMENSION, "length", "Largo", state = state, context = kotlinx.serialization.json.JsonObject(context)))
+}
+
+/** What `GET /memory/about` sends for a dimension (services/src/medra/memory/view.py), read the way the slider shows it. */
+class DimensionShownTest {
+  private val item = LearningClient.json.decodeFromString<KnownItem>(
+    """{"kind": "dimension", "id": "length", "text": "Largo de las respuestas", "origin": {"kind": "signal", "id": null, "agent": "form"},
+       "valid_from": null, "valid_until": null, "state": "proposed", "actions": ["correct", "accept", "dismiss"],
+       "context": {"dimension": "length", "source": "learned", "value": 0.7, "person": null, "learned": 0.7, "confidence": 0.81,
+       "low": "Completas, con detalle", "high": "Cortas", "profile": null, "why": ["Pediste más corto 37 veces"],
+       "contexts": [{"key": "device=phone", "where": "móvil", "value": 0.7, "learned": 0.95, "confidence": 0.8, "signals": 40.0},
+                    {"key": "*", "where": "", "value": null, "learned": 0.9, "confidence": 0.8, "signals": 41.0}],
+       "proposal": {"id": "p1", "value": 0.95, "from": 0.7, "key": "device=phone", "made": "2026-10-20T09:00:00+02:00", "where": "móvil"}}}"""
+  )
+
+  @Test
+  fun `a dimension says where it stands, whose, why, where and what is proposed`() {
+    val shown = dimensionShown(item)!!
+    assertEquals(0.7, shown.value!!, 0.0)
+    assertEquals("learned", shown.source)
+    assertEquals(listOf("Pediste más corto 37 veces"), shown.why)
+    assertEquals(listOf("móvil", ""), shown.contexts.map { it.where })
+    assertNull(shown.contexts[1].value)
+    assertEquals(DimensionProposal("p1", 0.95, 0.7, "móvil"), shown.proposal)
+    assertEquals("Cortas" to 95, leaning(0.95, shown))
+    assertEquals("Completas, con detalle" to 80, leaning(0.2, shown))
+    assertNull(dimensionShown(KnownItem(Known.FACT, "x")))
+    // The slider's buttons are its answers; moving it is the slider itself.
+    assertEquals(listOf(Known.CORRECT, Known.ACCEPT, Known.DISMISS), actionsOf(item).map { it.first })
+    assertTrue(actionsOf(item).first().second is MemoryAction.Slide)
+  }
+
+  @Test
+  fun `a slider's value is sent with a point and two decimals in every language`() {
+    val before = java.util.Locale.getDefault()
+    try {
+      java.util.Locale.setDefault(java.util.Locale.forLanguageTag("es-ES"))
+      assertEquals("0.35", sliderValue(0.349f))
+      assertEquals("1.00", sliderValue(1.4f))
+    } finally {
+      java.util.Locale.setDefault(before)
+    }
   }
 }

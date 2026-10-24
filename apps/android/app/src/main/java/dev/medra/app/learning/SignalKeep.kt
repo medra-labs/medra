@@ -8,7 +8,7 @@ import kotlinx.serialization.json.Json
 /**
  * What the phone keeps between batches, in its own private storage: what the server last said of the signals, how far
  * each kind was sent, and what was heard and not sent yet (the screen's changes, other apps' notifications, the location
- * fixes of a visit still going, the coarse places and the location points), and where each kind's coverage not sent yet starts. [clear] drops everything of a kind, so a kind that goes off
+ * fixes of a visit still going, the coarse places, the location points and how the person read in Medra), and where each kind's coverage not sent yet starts. [clear] drops everything of a kind, so a kind that goes off
  * leaves nothing waiting.
  */
 class SignalKeep(context: Context) {
@@ -48,6 +48,10 @@ class SignalKeep(context: Context) {
   @Synchronized fun heardPoints(points: List<Point>, max: Int) = write(POINTS, (points() + points).distinctBy { it.at }.sortedBy { it.at }.takeLast(max), Point.serializer())
   @Synchronized fun keepPoints(points: List<Point>) = write(POINTS, points, Point.serializer())
 
+  @Synchronized fun reading(): List<ReadingSeen> = read(READING, ReadingSeen.serializer())
+  @Synchronized fun heardReading(item: ReadingSeen, max: Int) = write(READING, (reading() + item).takeLast(max), ReadingSeen.serializer())
+  @Synchronized fun keepReading(items: List<ReadingSeen>) = write(READING, items, ReadingSeen.serializer())
+
   /** Where the coverage of [kind] that was not sent yet starts: when it began to run, or the end of the last batch the server took. */
   fun coveredFrom(kind: SignalKind): Long? = prefs.getLong("covered.${kind.id}", 0L).takeIf { it > 0 }
 
@@ -61,6 +65,7 @@ class SignalKeep(context: Context) {
       SignalKind.Notifications -> File(dir, NOTICES).delete()
       SignalKind.Location -> { File(dir, FIXES).delete(); File(dir, PLACES).delete() }
       SignalKind.Points -> File(dir, POINTS).delete()
+      SignalKind.Reading -> File(dir, READING).delete()
       SignalKind.AppUse, SignalKind.Calendar -> Unit
     }
   }
@@ -71,6 +76,7 @@ class SignalKeep(context: Context) {
     SignalKind.Notifications -> File(dir, NOTICES).exists()
     SignalKind.Location -> File(dir, FIXES).exists() || File(dir, PLACES).exists()
     SignalKind.Points -> File(dir, POINTS).exists()
+    SignalKind.Reading -> File(dir, READING).exists()
     else -> false
   }
 
@@ -90,6 +96,7 @@ class SignalKeep(context: Context) {
     private const val FIXES = "fixes.json"
     private const val PLACES = "places.json"
     private const val POINTS = "points.json"
+    private const val READING = "reading.json"
     private const val MAX_HEARD = 2000
   }
 }

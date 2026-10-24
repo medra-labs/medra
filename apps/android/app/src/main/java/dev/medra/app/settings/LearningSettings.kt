@@ -45,4 +45,32 @@ data class LearningSettings(
   val notificationsKept: Int = 2000,
   /** Whether the home's "Mientras no estabas" block shows one thing Medra can add, gently, at its end. */
   val offerOnHome: Boolean = true,
+  /** How many reading items (learning/Reading.kt) the phone keeps waiting for the next batch, at most. The oldest go first. */
+  val readingKept: Int = 500,
+  /** An answer in view for less than this is not reported: the person never really had it in front of them. */
+  val readingMinSeconds: Double = 1.0,
+  /** The device reading items say they come from (the server's `phone` or `computer`). */
+  val readingDevice: String = "phone",
+  /**
+   * What the person types that asks for an answer in another form, by what it asks (the server's `shorter`, `longer`,
+   * `visual`, `text`). A phrase counts as whole words, without case or accents, anywhere in the message.
+   */
+  val readingAsks: Map<String, List<String>> = mapOf(
+    "shorter" to listOf(
+      "más corto", "más corta", "más breve", "resúmelo", "menos texto", "en pocas palabras", "demasiado largo",
+      "shorter", "short version", "tldr", "too long", "in short", "be brief", "briefly",
+    ),
+    "longer" to listOf(
+      "más largo", "más larga", "más detalle", "más detallado", "con más detalle", "desarróllalo", "amplíalo", "explícalo mejor",
+      "longer", "more detail", "in more detail", "elaborate", "expand on", "go deeper",
+    ),
+    "visual" to listOf(
+      "con tabla", "con una tabla", "en tabla", "en una tabla", "hazme una tabla", "en una lista", "con un gráfico", "con una gráfica",
+      "as a table", "in a table", "make a table", "as a list", "with a chart", "in a chart",
+    ),
+    "text" to listOf(
+      "solo dime", "sólo dime", "dímelo en texto", "solo texto", "sin tabla", "sin pantalla",
+      "just tell me", "just text", "plain text", "no table", "without a table",
+    ),
+  ),
 )

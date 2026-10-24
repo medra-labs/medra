@@ -8,7 +8,9 @@ enum class PhonePermission(val id: String) {
   UsageAccess("usage_access"),
   NotificationAccess("notification_access"),
   ReadCalendar("read_calendar"),
-  BackgroundLocation("background_location");
+  BackgroundLocation("background_location"),
+  /** Nothing from Android: what is collected inside Medra's own screens, behind its switch only. */
+  None("none");
 
   companion object {
     fun of(id: String): PhonePermission? = entries.firstOrNull { it.id == id }
@@ -22,7 +24,9 @@ enum class SignalKind(val id: String, val permission: PhonePermission) {
   Notifications("notifications", PhonePermission.NotificationAccess),
   Calendar("calendar", PhonePermission.ReadCalendar),
   Location("location", PhonePermission.BackgroundLocation),
-  Points("points", PhonePermission.BackgroundLocation);
+  Points("points", PhonePermission.BackgroundLocation),
+  /** How the person reads in Medra (learning/Reading.kt): answers read or left, screens opened or skipped, rephrasings asked. */
+  Reading("reading", PhonePermission.None);
 
   companion object {
     fun of(id: String): SignalKind? = entries.firstOrNull { it.id == id }

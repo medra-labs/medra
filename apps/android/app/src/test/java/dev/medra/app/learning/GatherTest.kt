@@ -161,6 +161,8 @@ class GatherTest {
         Collecting(at(8), at(10), points = listOf(at(8, 10)), last = at(7, 55)) to listOf(Span(at(7, 55), at(8, 40))),
         Collecting(at(8), at(10)) to emptyList(),
       ),
+      // Reading happens only inside Medra: a quiet stretch says nothing, so it claims no coverage.
+      SignalKind.Reading to listOf(Collecting(at(8), at(10)) to emptyList()),
     )
     assertEquals(SignalKind.entries.toSet(), cases.keys)
     for ((kind, rows) in cases) for ((collecting, spans) in rows) assertEquals("$kind $collecting", spans, coverage(kind, collecting, gap))

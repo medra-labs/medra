@@ -80,6 +80,7 @@
     <string name="privacy_signals">Señales</string>
     <string name="privacy_signals_line">Cada señal está apagada hasta que la permites en Lo que sé de ti, y Android pide además su propio permiso. Al apagarla deja de enviarse, y lo que ya está en tu servidor se borra cuando pasa su plazo.</string>
     <string name="privacy_signal_off">Apagada hasta que la permitas · necesita %1$s</string>
+    <string name="privacy_signal_inside">Apagada hasta que la permitas · solo dentro de Medra</string>
     <string name="privacy_open_learning">Abrir Lo que sé de ti</string>
     <string name="privacy_elsewhere">Fuera de tu móvil y tu servidor</string>
     <string name="privacy_elsewhere_line">Medra no tiene analítica, ni informes de fallos, ni cuentas propias, y no guarda nada en otro sitio. Sale algo solo en estos casos:</string>

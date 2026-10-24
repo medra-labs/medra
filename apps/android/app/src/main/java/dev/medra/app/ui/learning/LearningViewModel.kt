@@ -195,7 +195,7 @@ class LearningViewModel(
    */
   suspend fun act(item: KnownItem, action: String, text: String? = null, value: String? = null): Boolean {
     val back = runCatching { api.act(item, action, text, value) }.getOrNull()
-    val ok = back != null && readBackShows(action, item.kind, text, back)
+    val ok = back != null && readBackShows(action, item.kind, text, back, value)
     reload()
     // Read again, the item shows as it is now: nothing of it waits hidden any more.
     _state.update { it.copy(failed = !ok, hiddenItems = it.hiddenItems - item.key) }
