@@ -1,10 +1,9 @@
 {
-  "title": "Todo lo que Medra sabe de ti, en un sitio",
+  "title": "Medra lee, habla, escucha y traduce en tu móvil",
   "items": [
-    {"icon": "user", "text": "«Lo que sé de ti» junta datos, lugares, preferencias y tus notas. Cada cosa dice de dónde sale, y puedes corregirla, decir «Ya no es así» u olvidarla."},
-    {"icon": "map-pin", "text": "Si Medra no sabe qué es un sitio, te lo pregunta una vez en «Lugares»: eliges una opción, escribes el nombre o dices que no es un sitio."},
-    {"icon": "notebook", "text": "Los cambios que Medra propone para tus notas los aceptas, editas o rechazas ahí mismo. En el inicio ves cuántos esperan."},
-    {"icon": "trash-2", "text": "Al borrar una conversación se borra también lo que Medra sacó de ella."}
+    {"icon": "scan-text", "text": "Los agentes y tus apps pueden leer el texto de una foto, leer en voz alta, escucharte con el dictado del sistema y traducir sin salir del móvil. Cada cosa te pide permiso la primera vez."},
+    {"icon": "route", "text": "Si un agente se despierta por una notificación que no era para él, dile «No era para este agente» o «Mándalo a…» en el registro de despertares, y aprende."},
+    {"icon": "alarm-clock", "text": "Cada noche Medra apunta a qué hora te despertaría, sin hacer nada, para compararlo con tu despertador actual."}
   ],
   "images": []
 }

@@ -28,3 +28,16 @@ on = true
 # The Despertador works out tomorrow's wake each evening and only logs it, beside Hermes's chain (phase 6, P1).
 [alarm_clock]
 mode = "shadow"
+
+# On-device capabilities are offered to apps and agents; each still asks Jose the first time.
+[capabilities.ocr]
+on = true
+
+[capabilities.listen]
+on = true
+
+[capabilities.speak]
+on = true
+
+[capabilities.translate]
+on = true
