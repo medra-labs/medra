@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- "Lo que sé de ti" as the one place for what Medra knows (ui/learning/KnownSections.kt). -->
+    <string name="known_origin_person">You said it</string>
+    <string name="known_origin_agent">Written by %1$s</string>
+    <string name="known_origin_agent_unnamed">Written by an agent</string>
+    <string name="known_origin_conversation">From a conversation</string>
+    <string name="known_origin_signal">Learned from what you allowed</string>
+    <string name="known_origin_proposal">From a proposal you accepted</string>
+    <string name="known_origin_outside">Written outside Medra</string>
+    <string name="known_since">since %1$s</string>
+    <string name="known_until">until %1$s</string>
+    <string name="known_waits">waiting for your answer</string>
+    <string name="known_history">History (%1$d)</string>
+    <string name="known_invalidate">No longer true</string>
+    <string name="known_restore">Bring back</string>
+    <string name="known_change_preference">Change in Personalization</string>
+    <string name="known_open_notes">Open your notes</string>
+    <string name="known_open_notes_line">Write, rename or start a note</string>
+    <string name="removed_known_line">No longer true: %1$s</string>
+    <string name="removed_known_line_detail">Your agents stop reading it. It stays in the history.</string>
+    <string name="removed_preference">Forgot %1$s</string>
+    <string name="removed_preference_detail">What Medra learned, or the default, counts again</string>
+    <string name="place_unnamed">A place without a name</string>
+    <string name="place_home">Your home?</string>
+    <string name="place_named_by_you">Named by you</string>
+    <string name="place_named_by_medra">Named by Medra</string>
+    <string name="place_asks">Waiting for a name</string>
+    <string name="place_not_looked_up">Not looked up yet</string>
+    <string name="place_maybe">maybe %1$s</string>
+    <string name="place_visits">visits: %1$d</string>
+</resources>

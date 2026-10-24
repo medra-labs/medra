@@ -81,13 +81,25 @@ import dev.medra.app.ui.render.rich.EmptyState
 import dev.medra.app.ui.render.toneColor
 
 /**
- * "Lo que sé de ti" (`GET /learning`, docs/DECISIONS.md, "Learning through permissions, on the phone"): every fact Medra
- * learned, by kind, each with where it came from, how sure and when it was last seen; Corregir opens it in place with the
- * shared save, Olvidar takes it away with Undo, and a kind can be forgotten whole. Under them, a switch for each signal and
- * each learner, the adviser, and what else Medra can add.
+ * "Lo que sé de ti", the one place for what Medra knows (docs/plans/phase-1-memory.md, batch 3): the sections of
+ * `GET /memory/about` ([KnownSections]): facts by kind, places, preferences, note lines and proposals, each with its origin
+ * and the actions it offers. A server without that view shows the facts of `GET /learning` as before: by kind, each with
+ * where it came from, how sure and when it was last seen; Corregir opens it in place with the shared save, Olvidar takes it
+ * away with Undo, and a kind can be forgotten whole. Under them, a switch for each signal and each learner, the adviser,
+ * and what else Medra can add.
  */
 @Composable
-fun LearningScreen(onBack: () -> Unit, onOffers: () -> Unit, onAdviser: (hired: Boolean) -> Unit, modifier: Modifier = Modifier, api: LearningApi? = null, removals: Removals = Removals.shared) {
+fun LearningScreen(
+  onBack: () -> Unit,
+  onOffers: () -> Unit,
+  onAdviser: (hired: Boolean) -> Unit,
+  modifier: Modifier = Modifier,
+  api: LearningApi? = null,
+  removals: Removals = Removals.shared,
+  onNote: (String) -> Unit = {},
+  onNotes: () -> Unit = {},
+  onPreferences: () -> Unit = {},
+) {
   val context = LocalContext.current
   val model: LearningViewModel = viewModel(key = "learning") { learningModel(context, api) }
   val state by model.state.collectAsStateWithLifecycle()
@@ -105,11 +117,12 @@ fun LearningScreen(onBack: () -> Unit, onOffers: () -> Unit, onAdviser: (hired: 
   val learning = state.learning
   Column(modifier.fillMaxSize().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
     ScreenTop(stringResource(R.string.learning_title), stringResource(R.string.learning_hint), onBack, dev.medra.app.ui.actions.TopBackScreen.Learning)
-    if (learning == null && !state.loading) EmptyState(stringResource(R.string.learning_unreachable), icon = "cloud-off")
-    if (learning != null && state.facts.isEmpty() && learning.forgottenKinds.isEmpty()) {
+    if (learning == null && state.about == null && !state.loading) EmptyState(stringResource(R.string.learning_unreachable), icon = "cloud-off")
+    if ((learning != null || state.about != null) && state.nothingKnown) {
       EmptyState(stringResource(R.string.learning_empty), icon = "sprout")
     }
-    for ((kind, _) in FACT_KINDS) {
+    if (state.about != null) KnownSections(state, model, removals, onNote, onNotes, onPreferences)
+    else for ((kind, _) in FACT_KINDS) {
       val facts = state.facts.filter { it.kind == kind }
       val forgotten = learning?.forgottenKinds.orEmpty().contains(kind)
       if (facts.isEmpty() && !forgotten) continue

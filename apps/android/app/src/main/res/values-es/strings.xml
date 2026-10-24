@@ -362,7 +362,7 @@
     <string name="removed_fact_kind">Olvidado todo sobre %1$s</string>
     <string name="removed_fact_detail">Medra no lo vuelve a aprender hasta que lo permitas</string>
     <string name="learning_title">Lo que sé de ti</string>
-    <string name="learning_hint">Lo que Medra aprendió de lo que permitiste. Cada línea dice de dónde sale, y puedes corregirla o hacer que Medra la olvide.</string>
+    <string name="learning_hint">Todo lo que Medra sabe de ti: lo que aprendió, tus sitios, tus preferencias y tus notas. Cada línea dice de dónde sale, y puedes corregirla, decir que ya no es así o hacer que Medra la olvide.</string>
     <string name="learning_empty">Aún no he aprendido nada. Cuando permitas algo de lo de abajo, lo que aprenda aparecerá aquí tras la noche.</string>
     <string name="learning_unreachable">No se pudo llegar a tu servidor</string>
     <string name="fact_kind_sleep">Sueño</string>
@@ -419,6 +419,6 @@
     <string name="offer_home_open">Ver lo que Medra puede añadir: %1$s</string>
     <string name="settings_offers_summary">El resumen de la mañana, el consejero y lo que Medra podría aprender</string>
     <string name="settings_offers_words">ofertas añadir resumen mañana consejero aprender permisos</string>
-    <string name="settings_learning_summary">Lo que Medra aprendió de lo que permitiste</string>
-    <string name="settings_learning_words">aprender datos sueño rutinas apps señales olvidar privacidad</string>
+    <string name="settings_learning_summary">Lo que Medra aprendió, tus sitios, tus preferencias y tus notas</string>
+    <string name="settings_learning_words">aprender datos sueño rutinas apps señales olvidar privacidad memoria notas recordar sitios lugares</string>
 </resources>

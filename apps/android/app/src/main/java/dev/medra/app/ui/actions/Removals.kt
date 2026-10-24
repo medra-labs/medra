@@ -60,6 +60,9 @@ fun removalPlan(kind: RemovalKind, settings: RemovalSettings = RemovalSettings()
     RemovalKind.FactKind -> R.string.removed_fact_kind to R.string.removed_fact_detail
     // A whole note: no agent or app reads it any more, and the server keeps a copy in its memory folder.
     RemovalKind.Note -> R.string.removed_note to R.string.removed_note_detail
+    // Not deleted: it stays in the note's history, out of the agents' sight, and can be brought back.
+    RemovalKind.KnownLine -> R.string.removed_known_line to R.string.removed_known_line_detail
+    RemovalKind.Preference -> R.string.removed_preference to R.string.removed_preference_detail
   }
   return RemovalPlan(kind, way, words, detail)
 }

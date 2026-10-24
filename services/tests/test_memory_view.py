@@ -4,15 +4,18 @@ changes one through `apply`, answering with the item as read back. Every kind an
 included. Every fixture here is invented."""
 
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from urllib.parse import quote
 
 import pytest
 from fastapi.testclient import TestClient
 
 from medra.learning.facts import FactBook
+from medra.learning.inferred import InferredStore
+from medra.learning.naming import NAME_MODEL
+from medra.learning.visits import PLACE_MODEL
 from medra.memory.book import SOURCES, MemoryBook
-from medra.memory.view import ACTIONS, CORRECT, FACT, FORGET, HOLDS, INVALIDATE, INVALIDATED, KINDS, LEARNED, NOTE, NOTE_PROPOSAL, OFFERS, PREFERENCE, PROPOSED, RESTORE, WAITING, actions_of
+from medra.memory.view import ACTIONS, CORRECT, FACT, FORGET, HOLDS, INVALIDATE, INVALIDATED, KINDS, LEARNED, NOTE, NOTE_PROPOSAL, OFFERS, PLACE, PLACE_STATES, PREFERENCE, PROPOSED, RESTORE, WAITING, actions_of
 from medra.profile import Profile
 from medra.server import create_app
 from medra.settings import MemoryViewSettings, Settings
@@ -47,7 +50,30 @@ def make_world(tmp_path, **kw):
     proposed = {"id": "np1", "op": "add", "note": "study", "line": None, "new": "Studies with music on", "reason": "They said so", "source": {"conversation": "c1", "seq": 4, "agent": "study"},
                 "untrusted": False, "state": "proposed", "made": datetime.now().astimezone().isoformat(timespec="seconds")}
     (memory.meta_dir / "proposals.json").write_text(json.dumps({"proposals": [proposed]}))
+    add_places(cfg)
     return cfg, TestClient(create_app(cfg))
+
+
+def add_places(cfg) -> None:
+    """Three invented places found from the visits: one Medra named, one it asks about as a home, one not looked up yet."""
+    inferred = InferredStore(cfg)
+    now = datetime.now().astimezone().replace(microsecond=0)
+    start, end = now - timedelta(days=3), now - timedelta(days=1)
+
+    def place(pid: str, visits: int) -> dict:
+        value = {"place": pid, "lat": 1.0, "lon": 2.0, "radius_m": 30.0, "visits": visits, "days": visits, "habitual": visits > 2, "groups": [{"group": 0, "visits": visits, "minutes": 60}]}
+        return {"id": f"place.{pid}", "kind": "place", "model": PLACE_MODEL, "version": "1", "start": start.isoformat(), "end": end.isoformat(), "value": value, "confidence": 0.9}
+
+    def name(pid: str, value: dict, confidence: float, options: list[str]) -> dict:
+        alternatives = [{"value": {"name": o, "category": "cafe"}, "p": round(0.5 / len(options), 3)} for o in options]
+        return {"id": f"place_name.{pid}.0", "kind": "place_name", "model": NAME_MODEL, "version": "1", "start": start.isoformat(), "end": end.isoformat(),
+                "value": {"place": pid, "group": 0, **value}, "confidence": confidence, "alternatives": alternatives}
+
+    inferred.replace("place", PLACE_MODEL, start - timedelta(days=1), now, [place("p1", 5), place("p2", 9), place("p3", 1)])
+    inferred.replace("place_name", NAME_MODEL, start - timedelta(days=1), now, [
+        name("p1", {"status": "named", "name": "Cafe Example", "category": "cafe"}, 0.8, ["Cafe Example"]),
+        name("p2", {"status": "ask", "why": "home", "category": "home"}, 0.6, []),
+    ])
 
 
 @pytest.fixture
@@ -79,7 +105,7 @@ def act(client, item: dict, action: str, body: dict | None = None):
 def test_the_view_has_every_section_in_order_and_one_shape(world):
     cfg, client = world
     sections = about(client)
-    assert list(sections) == ["facts", "preferences", "notes", "proposals"]
+    assert list(sections) == ["facts", "places", "preferences", "notes", "proposals"]
     assert sections["facts"]["title"] == "Lo que he aprendido" and sections["notes"]["title"] == "Tus notas"
     for item in every_item(client):
         assert set(item) == SHAPE, item
@@ -133,6 +159,30 @@ def test_off_the_view_is_not_there(tmp_path):
     assert FactBook(cfg).get("sleep.window")
 
 
+def test_places_show_named_and_waiting_for_a_name(world):
+    cfg, client = world
+    places = about(client)["places"]
+    assert places["title"] == "Tus sitios" and places["kinds"] == [PLACE]
+    rows = [(p["id"], p["state"], p["text"], p["context"]["status"]) for p in places["items"]]
+    # Named first, then waiting, the most visited first; a place not looked up yet shows too.
+    assert rows == [("p1.0", LEARNED, "Cafe Example", "named"), ("p2.0", WAITING, "", "ask"), ("p3.0", WAITING, "", "unnamed")]
+    named, home, unnamed = places["items"]
+    assert named["origin"] == {"kind": "signal", "id": None, "agent": "places"} and named["context"]["options"] == ["Cafe Example"]
+    assert named["context"]["visits"] == 5 and named["context"]["habitual"] and named["valid_from"]
+    assert home["context"]["why"] == "home" and home["context"]["category"] == "home" and home["context"]["visits"] == 9
+    assert unnamed["context"]["visits"] == 1 and unnamed["context"]["confidence"] is None
+    # Where the person was is not in the view: no coordinates leave with it.
+    assert all("lat" not in p["context"] and "lon" not in p["context"] for p in places["items"])
+
+
+def test_without_places_the_section_is_empty(tmp_path):
+    cfg, client = make_world(tmp_path)
+    for kind in ("place", "place_name"):
+        for f in (cfg.learning.dir / "inferred" / kind).glob("*.jsonl"):
+            f.unlink()
+    assert about(client)["places"]["items"] == []
+
+
 # --- what each item offers ----------------------------------------------------------------------------------------------
 
 
@@ -146,6 +196,7 @@ def test_what_each_kind_offers_by_state():
     assert actions_of(PREFERENCE, INVALIDATED) == [RESTORE]
     assert actions_of(PROPOSED, WAITING) == []
     assert actions_of(NOTE_PROPOSAL, WAITING) == []
+    assert {state: actions_of(PLACE, state) for state in set(PLACE_STATES.values()) | {LEARNED}} == {HOLDS: [], LEARNED: [], WAITING: []}
     assert set(OFFERS) == set(KINDS)
     assert all(a in ACTIONS for states in OFFERS.values() for actions in states.values() for a in actions)
 
@@ -177,6 +228,7 @@ CASES = [
     (PREFERENCE, INVALIDATE, HOLDS, None, 405, None),
     *[(PROPOSED, action, WAITING, None, 405, None) for action in ACTIONS],
     *[(NOTE_PROPOSAL, action, WAITING, None, 405, None) for action in ACTIONS],
+    *[(PLACE, action, LEARNED, None, 405, None) for action in ACTIONS],
 ]
 
 

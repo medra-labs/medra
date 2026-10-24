@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="memory_title">Lo que Medra sabe de ti</string>
+    <string name="memory_title">Tus notas</string>
     <string name="memory_of">Lo que sabe %1$s</string>
     <string name="memory_hint">Son las notas que leen tus agentes. Cambia una línea y desde el próximo mensaje siguen tu versión.</string>
     <string name="memory_hint_agent">Las notas que %1$s ha leído o escrito. Cambia una línea y desde el próximo mensaje sigue tu versión.</string>

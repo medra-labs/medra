@@ -14,9 +14,12 @@ same line in its history share one id (and two lines with the same `plain` share
 
 import hashlib
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Any
 
 from medra.learning.facts import FACT_KINDS, FactBook, FactError
+from medra.learning.naming import NAME_MODEL
+from medra.learning.visits import PLACE_MODEL
 from medra.memory.book import CONVERSATION, PERSON, PROPOSAL, SIGNAL, MemoryBook, NoteError, keep_mark, plain, plain_heading
 from medra.profile import Profile, ProfileError
 from medra.settings import Settings
@@ -27,10 +30,11 @@ PREFERENCE = "preference"
 NOTE = "note"
 PROPOSED = "proposal"
 NOTE_PROPOSAL = "note_proposal"
-KINDS = (FACT, PREFERENCE, NOTE, PROPOSED, NOTE_PROPOSAL)
+PLACE = "place"
+KINDS = (FACT, PREFERENCE, NOTE, PROPOSED, NOTE_PROPOSAL, PLACE)
 
 # Each section of the view and the kinds of item it holds, in order. `dimensions` is kept for later and holds nothing yet.
-SECTIONS: dict[str, tuple[str, ...]] = {"facts": (FACT,), "preferences": (PREFERENCE,), "notes": (NOTE,), "proposals": (PROPOSED, NOTE_PROPOSAL), "dimensions": ()}
+SECTIONS: dict[str, tuple[str, ...]] = {"facts": (FACT,), "preferences": (PREFERENCE,), "notes": (NOTE,), "proposals": (PROPOSED, NOTE_PROPOSAL), "places": (PLACE,), "dimensions": ()}
 
 CORRECT = "correct"
 INVALIDATE = "invalidate"
@@ -48,14 +52,20 @@ WAITING = "proposed"
 # What each kind of item offers, by its state. A line of a note is corrected or said to no longer hold; a fact is
 # corrected or forgotten (forgotten, it is not learned again); a preference is corrected or forgotten (what was learned or
 # the default counts again). What stopped holding can be brought back. Proposals, of a preference or of a change to a note,
-# are decided in their own place (`/profile/proposals`, `/memory/proposals`).
+# are decided in their own place (`/profile/proposals`, `/memory/proposals`). A place (learning/visits.py, named by
+# learning/naming.py) is shown as it is: named by the person (holds), by Medra (learned) or waiting for a name. Naming it
+# is a later batch, so it offers nothing here yet.
 OFFERS: dict[str, dict[str, tuple[str, ...]]] = {
     NOTE: {HOLDS: (CORRECT, INVALIDATE), INVALIDATED: (RESTORE,)},
     FACT: {HOLDS: (CORRECT, FORGET), INVALIDATED: (RESTORE,)},
     PREFERENCE: {HOLDS: (CORRECT, FORGET), LEARNED: (CORRECT,), INVALIDATED: (RESTORE,)},
     PROPOSED: {WAITING: ()},
     NOTE_PROPOSAL: {WAITING: ()},
+    PLACE: {HOLDS: (), LEARNED: (), WAITING: ()},
 }
+
+# A place's name, by its status in naming.py, as the state of its item. A place not looked up yet has no name row.
+PLACE_STATES = {"confirmed": HOLDS, "named": LEARNED, "ask": WAITING, "unnamed": WAITING}
 
 
 class ViewError(Exception):
@@ -100,6 +110,7 @@ class MemoryView:
         facts_changed: Callable[[str | None], None] = lambda lang: None,
         note_written: Callable[[str], None] = lambda name: None,
         proposals: Any = None,
+        inferred: Any = None,
     ):
         self.settings = settings
         self.memory = memory
@@ -112,6 +123,8 @@ class MemoryView:
         self.note_written = note_written
         # The changes to the notes proposed from each conversation (memory/proposals.py), when there are any.
         self.proposals = proposals
+        # What was inferred from the signals (learning/inferred.py): the person's places and their names, when there are any.
+        self.inferred = inferred
 
     # --- one shape ----------------------------------------------------------------------------------------------
 
@@ -192,6 +205,34 @@ class MemoryView:
                     "expires": self.proposals.expires(raw) if self.proposals is not None else None,
                 },
             }
+        elif kind == PLACE:
+            place, name = raw["place"], raw.get("name") or {}
+            where, named = place.get("value") or {}, name.get("value") or {}
+            group = int(named.get("group", 0))
+            status = str(named.get("status") or "unnamed")
+            visits = next((g.get("visits") for g in where.get("groups") or [] if int(g.get("group", 0)) == group), None)
+            item = {
+                "id": f"{where['place']}.{group}",
+                # The name as the provider or the person gave it; a place without one is said in words by the phone.
+                "text": str(named.get("name") or ""),
+                "origin": origin(SIGNAL, None, "places"),
+                "valid_from": name.get("start") or place.get("start"),
+                "valid_until": None,
+                "state": PLACE_STATES.get(status, WAITING),
+                "context": {
+                    "place": str(where["place"]),
+                    "group": group,
+                    "status": status,
+                    "why": named.get("why"),
+                    "category": named.get("category"),
+                    "confidence": name.get("confidence"),
+                    "options": [str(a["value"]["name"]) for a in name.get("alternatives") or [] if (a.get("value") or {}).get("name")],
+                    "visits": visits if visits is not None else where.get("visits"),
+                    "days": where.get("days"),
+                    "habitual": bool(where.get("habitual")),
+                    "last": name.get("end") or place.get("end"),
+                },
+            }
         else:
             raise ViewError(f"the kind is one of: {', '.join(KINDS)}", 404)
         return {"kind": kind, **item, "actions": actions_of(kind, item["state"])}
@@ -240,7 +281,35 @@ class MemoryView:
             return [self.item_of(PROPOSED, p, lang) for p in self.profile.proposals()]
         if kind == NOTE_PROPOSAL:
             return [self.item_of(NOTE_PROPOSAL, p, lang) for p in self.proposals.listing()] if self.proposals is not None else []
+        if kind == PLACE:
+            return [self.item_of(PLACE, raw, lang) for raw in self._places()]
         raise ViewError(f"the kind is one of: {', '.join(KINDS)}", 404)
+
+    def _places(self) -> list[dict[str, Any]]:
+        """Each group of each place found last, with its name row when it has one: the named first, then those waiting,
+        the most visited first inside each. A place with no name row yet shows once, as waiting."""
+        if self.inferred is None:
+            return []
+        today = self.inferred.now().date()
+        since = today - timedelta(days=self.settings.learning.inferred.retention_days)
+        places: dict[str, dict[str, Any]] = {}
+        for row in self.inferred.read("place", since, today, PLACE_MODEL):
+            value = row.get("value") or {}
+            if row.get("state", "inferred") == "inferred" and value.get("place"):
+                places[str(value["place"])] = row  # oldest first, so the newest row of a place wins
+        names: dict[str, dict[int, dict[str, Any]]] = {}
+        for row in self.inferred.read("place_name", since, today, NAME_MODEL):
+            value = row.get("value") or {}
+            if row.get("state", "inferred") == "inferred" and str(value.get("place")) in places:
+                names.setdefault(str(value["place"]), {})[int(value.get("group", 0))] = row
+        raws = [{"place": row, "name": name} for pid, row in places.items() for name in (list(names.get(pid, {}).values()) or [None])]
+        order = {HOLDS: 0, LEARNED: 1, WAITING: 2}
+
+        def rank(raw: dict[str, Any]) -> tuple[int, int]:
+            status = str(((raw["name"] or {}).get("value") or {}).get("status") or "unnamed")
+            return order[PLACE_STATES.get(status, WAITING)], -int((raw["place"].get("value") or {}).get("visits") or 0)
+
+        return sorted(raws, key=rank)
 
     def sections(self, lang: str | None = None, section: str | None = None, group: str | None = None, offset: int = 0) -> list[dict[str, Any]]:
         """The view's sections in `memory_view.sections` order, each with at most `memory_view.max_items` items from

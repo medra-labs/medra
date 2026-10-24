@@ -44,6 +44,8 @@ class RemovalsTest {
     RemovalKind.Fact to RemovalWay.Undo,
     RemovalKind.FactKind to RemovalWay.Undo,
     RemovalKind.Note to RemovalWay.Undo,
+    RemovalKind.KnownLine to RemovalWay.Undo,
+    RemovalKind.Preference to RemovalWay.Undo,
   )
 
   private fun context(language: String): Context {

@@ -18,8 +18,6 @@
     <string name="settings_appearance_words">fondo, wallpaper, iconos, tema, oscuro, claro, inicio, aspecto, personalizar</string>
     <string name="settings_agents_summary">Tus agentes, sus rutinas y tus apps</string>
     <string name="settings_agents_words">agentes, apps, contratar, rutinas</string>
-    <string name="settings_memory_summary">Tus notas, por grupos</string>
-    <string name="settings_memory_words">memoria, notas, datos, recordar</string>
     <string name="settings_server_summary">El servidor con el que habla tu móvil</string>
     <string name="settings_server_words">servidor, emparejar, conexión, qr, dirección</string>
     <string name="settings_advanced_title">Avanzado</string>

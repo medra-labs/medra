@@ -679,7 +679,6 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                       // The home's look is changed on the home itself, with the panel at its foot.
                       SettingsPlace.Appearance -> { while (backStack.pop()) Unit; homeModel.openCustomize() }
                       SettingsPlace.Agents -> backStack.add(Agents)
-                      SettingsPlace.Memory -> backStack.add(Memory())
                       SettingsPlace.Skills -> backStack.add(Skills)
                       SettingsPlace.Server -> backStack.add(Connect())
                       SettingsPlace.Advanced -> backStack.add(AdvancedSettings())
@@ -702,11 +701,14 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                   onOffers = { backStack.add(Offers) },
                   // The adviser hired is talked to like any agent; one not hired yet is offered with the rest.
                   onAdviser = { hired -> backStack.add(if (hired) Chat(agent = dev.medra.app.ui.learning.ADVISER) else Offers) },
+                  onNote = { backStack.add(MemoryNotePage(it)) },
+                  onNotes = { backStack.add(Memory()) },
+                  onPreferences = { backStack.add(Profile) },
                   modifier = Modifier.safeDrawingPadding(),
                 )
               }
               entry<Models> { ModelsScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
-              entry<Profile> { ProfileScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), onKnown = { backStack.add(Memory()) }) }
+              entry<Profile> { ProfileScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), onKnown = { backStack.add(WhatIKnow) }) }
               entry<AdvancedSettings> { key -> AdvancedScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), focus = key.focus) }
               entry<WhatsNewPage> { key -> WhatsNewScreen(key.installed, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Welcome> {

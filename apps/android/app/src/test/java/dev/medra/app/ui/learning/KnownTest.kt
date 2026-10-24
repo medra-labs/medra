@@ -1,0 +1,207 @@
+package dev.medra.app.ui.learning
+
+import dev.medra.app.R
+import dev.medra.app.data.About
+import dev.medra.app.data.Acted
+import dev.medra.app.data.AddOffer
+import dev.medra.app.data.Fact
+import dev.medra.app.data.KnownItem
+import dev.medra.app.data.KnownOrigin
+import dev.medra.app.data.LearnerRow
+import dev.medra.app.data.Learning
+import dev.medra.app.data.LearningApi
+import dev.medra.app.data.LearningClient
+import dev.medra.app.data.SignalRow
+import dev.medra.app.data.SignalsState
+import dev.medra.app.settings.RemovalKind
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+// What `GET /memory/about` answers for an invented person with no facts yet: two places, one named and one waiting, a note
+// line and the same note's line that no longer holds.
+private const val ABOUT = """{"sections": [
+  {"id": "facts", "kind": "fact", "kinds": ["fact"], "title": "Lo que he aprendido", "items": [], "total": 0, "more": false},
+  {"id": "places", "kind": "place", "kinds": ["place"], "title": "Tus sitios", "total": 2, "more": false, "items": [
+    {"kind": "place", "id": "p1.0", "text": "Cafe Example", "origin": {"kind": "signal", "id": null, "agent": "places"}, "valid_from": "2026-10-20T09:00:00+02:00",
+     "valid_until": null, "state": "learned", "actions": [], "context": {"place": "p1", "group": 0, "status": "named", "visits": 5, "options": ["Cafe Example"]}},
+    {"kind": "place", "id": "p2.0", "text": "", "origin": {"kind": "signal", "id": null, "agent": "places"}, "valid_from": "2026-10-20T22:00:00+02:00",
+     "valid_until": null, "state": "proposed", "actions": [], "context": {"place": "p2", "group": 0, "status": "ask", "why": "home", "category": "home", "visits": 9, "options": []}}
+  ]},
+  {"id": "notes", "kind": "note", "kinds": ["note"], "title": "Tus notas", "total": 2, "more": false, "items": [
+    {"kind": "note", "id": "study:aaaaaaaaaaaa", "text": "Studies in the evening", "origin": {"kind": "outside", "id": null, "agent": null}, "valid_from": "2026-10-19T08:00:00+02:00",
+     "valid_until": null, "state": "holds", "actions": ["correct", "invalidate"], "context": {"note": "study", "group": "other", "group_title": "Otras notas", "line": "- Studies in the evening", "heading": false}},
+    {"kind": "note", "id": "study:bbbbbbbbbbbb", "text": "Likes long blocks", "origin": {"kind": "person", "id": null, "agent": null}, "valid_from": "2026-10-18T08:00:00+02:00",
+     "valid_until": "2026-10-21T08:00:00+02:00", "state": "invalidated", "actions": ["restore"], "context": {"note": "study", "group": "other", "line": "- Likes long blocks", "heading": false, "reason": "changed"}}
+  ]}
+]}"""
+
+private class AboutApi(var about: About? = LearningClient.json.decodeFromString<About>(ABOUT)) : LearningApi {
+  val calls = mutableListOf<String>()
+  /** What the server reads back after an action; by default, what a server that took it would. */
+  var answer: (KnownItem, String) -> Acted? = { item, action ->
+    Acted(item.copy(state = if (action == Known.RESTORE || action == Known.CORRECT) Known.HOLDS else Known.INVALIDATED))
+  }
+
+  override suspend fun about() = about
+  override suspend fun act(item: KnownItem, action: String, text: String?): Acted? { calls += "$action ${item.kind} ${item.id} ${text.orEmpty()}".trim(); return answer(item, action) }
+  override suspend fun offers() = emptyList<AddOffer>()
+  override suspend fun accept(id: String) = emptyList<AddOffer>()
+  override suspend fun dismiss(id: String) = emptyList<AddOffer>()
+  override suspend fun learning() = Learning()
+  override suspend fun signals() = SignalsState()
+  override suspend fun setSignal(kind: String, on: Boolean) = SignalRow(kind, on)
+  override suspend fun setLearner(name: String, on: Boolean) = LearnerRow(name, on)
+  override suspend fun correct(id: String, text: String): Fact? = null
+  override suspend fun forget(id: String) = true
+  override suspend fun allow(id: String) = true
+  override suspend fun forgetKind(kind: String) = true
+  override suspend fun allowKind(kind: String) = true
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class KnownTest {
+  private val dispatcher = StandardTestDispatcher()
+
+  @Before fun setUp() = Dispatchers.setMain(dispatcher)
+  @After fun tearDown() = Dispatchers.resetMain()
+
+  // Every kind the server sends × every action it knows: how the phone does it, or null when it does not.
+  private val table: Map<Pair<String, String>, MemoryAction?> = mapOf(
+    (Known.NOTE to Known.CORRECT) to MemoryAction.Edit(R.string.learning_correct, "pencil"),
+    (Known.NOTE to Known.INVALIDATE) to MemoryAction.Remove(R.string.known_invalidate, "circle-slash", RemovalKind.KnownLine),
+    (Known.NOTE to Known.RESTORE) to MemoryAction.Now(R.string.known_restore, "undo-2"),
+    (Known.NOTE to Known.FORGET) to null,
+    (Known.FACT to Known.CORRECT) to MemoryAction.Edit(R.string.learning_correct, "pencil"),
+    (Known.FACT to Known.INVALIDATE) to null,
+    (Known.FACT to Known.RESTORE) to MemoryAction.Now(R.string.known_restore, "undo-2"),
+    (Known.FACT to Known.FORGET) to MemoryAction.Remove(R.string.learning_forget, "eraser", RemovalKind.Fact),
+    (Known.PREFERENCE to Known.CORRECT) to MemoryAction.Elsewhere(R.string.known_change_preference, "sliders-horizontal"),
+    (Known.PREFERENCE to Known.INVALIDATE) to null,
+    (Known.PREFERENCE to Known.RESTORE) to MemoryAction.Now(R.string.known_restore, "undo-2"),
+    (Known.PREFERENCE to Known.FORGET) to MemoryAction.Remove(R.string.learning_forget, "eraser", RemovalKind.Preference),
+    *Known.ACTIONS.map { (Known.PROPOSED to it) to null }.toTypedArray(),
+    *Known.ACTIONS.map { (Known.NOTE_PROPOSAL to it) to null }.toTypedArray(),
+    *Known.ACTIONS.map { (Known.PLACE to it) to null }.toTypedArray(),
+  )
+
+  @Test
+  fun `what the phone does with each action, over every kind and action`() {
+    assertEquals(Known.KINDS.flatMap { k -> Known.ACTIONS.map { k to it } }.toSet(), table.keys)
+    table.forEach { (pair, expected) -> assertEquals("$pair", expected, memoryAction(pair.first, pair.second)) }
+    // An action or a kind the phone does not know yet is not shown.
+    assertNull(memoryAction(Known.NOTE, "delete"))
+    assertNull(memoryAction("dimension", Known.CORRECT))
+  }
+
+  @Test
+  fun `an item shows only what it offers now, in the server's order`() {
+    val line = KnownItem(Known.NOTE, "n:1", "x", state = Known.HOLDS, actions = listOf(Known.CORRECT, Known.INVALIDATE, "something new"))
+    assertEquals(listOf(Known.CORRECT, Known.INVALIDATE), actionsOf(line).map { it.first })
+    assertEquals(emptyList<String>(), actionsOf(KnownItem(Known.PLACE, "p1.0", state = Known.WAITING)).map { it.first })
+  }
+
+  @Test
+  fun `every origin says itself in words`() {
+    val table = mapOf(
+      KnownOrigin("person") to (R.string.known_origin_person to null),
+      KnownOrigin("agent", agent = "Study") to (R.string.known_origin_agent to "Study"),
+      KnownOrigin("agent") to (R.string.known_origin_agent_unnamed to null),
+      KnownOrigin("conversation", "c1") to (R.string.known_origin_conversation to null),
+      KnownOrigin("signal", agent = "sleep") to (R.string.known_origin_signal to null),
+      KnownOrigin("proposal", "p1") to (R.string.known_origin_proposal to null),
+      KnownOrigin("outside") to (R.string.known_origin_outside to null),
+    )
+    table.forEach { (origin, words) -> assertEquals(origin.kind, words, originWords(origin)) }
+    assertNull(originWords(null))
+  }
+
+  @Test
+  fun `a place says who named it, or why it waits`() {
+    fun place(status: String?, text: String = "", category: String? = null) =
+      KnownItem(Known.PLACE, "p.0", text, context = kotlinx.serialization.json.buildJsonObject {
+        status?.let { put("status", kotlinx.serialization.json.JsonPrimitive(it)) }
+        category?.let { put("category", kotlinx.serialization.json.JsonPrimitive(it)) }
+      })
+    assertEquals(R.string.place_named_by_you, placeStatus(place("confirmed", "Gym")))
+    assertEquals(R.string.place_named_by_medra, placeStatus(place("named", "Cafe")))
+    assertEquals(R.string.place_asks, placeStatus(place("ask")))
+    assertEquals(R.string.place_not_looked_up, placeStatus(place("unnamed")))
+    assertNull(placeName(place("named", "Cafe")))
+    assertEquals(R.string.place_home, placeName(place("ask", category = "home")))
+    assertEquals(R.string.place_unnamed, placeName(place("unnamed")))
+  }
+
+  @Test
+  fun `success is what the server read back, for every action`() {
+    val holds = Acted(KnownItem(Known.FACT, "f", "I sleep late", state = Known.HOLDS))
+    val gone = Acted(KnownItem(Known.FACT, "f", "I sleep late", state = Known.INVALIDATED))
+    assertTrue(readBackShows(Known.CORRECT, Known.FACT, "I  sleep late ", holds))
+    assertFalse(readBackShows(Known.CORRECT, Known.FACT, "I sleep early", holds))
+    assertFalse(readBackShows(Known.CORRECT, Known.NOTE, "x", gone))
+    assertTrue(readBackShows(Known.RESTORE, Known.NOTE, null, holds))
+    assertFalse(readBackShows(Known.RESTORE, Known.NOTE, null, gone))
+    assertTrue(readBackShows(Known.INVALIDATE, Known.NOTE, null, gone))
+    assertFalse(readBackShows(Known.INVALIDATE, Known.NOTE, null, holds))
+    assertTrue(readBackShows(Known.FORGET, Known.FACT, null, Acted(null)))
+  }
+
+  @Test
+  fun `places and notes count as known, so the screen is not empty without facts`() = runTest(dispatcher) {
+    val model = LearningViewModel(AboutApi())
+    advanceUntilIdle()
+    val s = model.state.value
+    assertFalse(s.nothingKnown)
+    assertEquals(listOf("p1.0", "p2.0"), s.known.first { it.id == "places" }.items.map { it.id })
+    val (holding, history) = holdingAndHistory(s.known.first { it.id == "notes" }.items)
+    assertEquals(listOf("study:aaaaaaaaaaaa"), holding.map { it.id })
+    assertEquals(listOf("study:bbbbbbbbbbbb"), history.map { it.id })
+    // With nothing in any section, it is empty; without the view, the facts alone decide.
+    val empty = LearningViewModel(AboutApi(About(listOf())))
+    advanceUntilIdle()
+    assertTrue(empty.state.value.nothingKnown)
+    val old = LearningViewModel(AboutApi(null))
+    advanceUntilIdle()
+    assertTrue(old.state.value.nothingKnown)
+  }
+
+  @Test
+  fun `an action is sent, read back, and an item hidden for its Undo shows again once read`() = runTest(dispatcher) {
+    val api = AboutApi()
+    val model = LearningViewModel(api)
+    advanceUntilIdle()
+    val line = model.state.value.known.first { it.id == "notes" }.items.first()
+    model.hideItem(line)
+    assertTrue(model.state.value.known.first { it.id == "notes" }.items.none { it.key == line.key })
+    var ok = false
+    launch { ok = model.act(line, Known.INVALIDATE) }
+    advanceUntilIdle()
+    assertTrue(ok)
+    assertEquals("invalidate note study:aaaaaaaaaaaa", api.calls.last())
+    assertFalse(model.state.value.failed)
+    assertTrue(line.key !in model.state.value.hiddenItems)
+    // A server that took it but still shows the line as holding is not a success, and the screen says so.
+    api.answer = { item, _ -> Acted(item) }
+    launch { ok = model.act(line, Known.INVALIDATE) }
+    advanceUntilIdle()
+    assertFalse(ok)
+    assertTrue(model.state.value.failed)
+    // Not reached: not a success either.
+    api.answer = { _, _ -> null }
+    launch { ok = model.act(line, Known.CORRECT, "Studies at night") }
+    advanceUntilIdle()
+    assertFalse(ok)
+  }
+}

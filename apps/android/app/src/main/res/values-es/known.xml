@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- "Lo que sé de ti" como el único sitio de lo que Medra sabe (ui/learning/KnownSections.kt). -->
+    <string name="known_origin_person">Lo dijiste tú</string>
+    <string name="known_origin_agent">Lo escribió %1$s</string>
+    <string name="known_origin_agent_unnamed">Lo escribió un agente</string>
+    <string name="known_origin_conversation">De una conversación</string>
+    <string name="known_origin_signal">Aprendido de lo que permitiste</string>
+    <string name="known_origin_proposal">De una propuesta que aceptaste</string>
+    <string name="known_origin_outside">Escrito fuera de Medra</string>
+    <string name="known_since">desde %1$s</string>
+    <string name="known_until">hasta %1$s</string>
+    <string name="known_waits">espera tu respuesta</string>
+    <string name="known_history">Historial (%1$d)</string>
+    <string name="known_invalidate">Ya no es así</string>
+    <string name="known_restore">Recuperar</string>
+    <string name="known_change_preference">Cambiar en Personalización</string>
+    <string name="known_open_notes">Abrir tus notas</string>
+    <string name="known_open_notes_line">Escribir, renombrar o empezar una nota</string>
+    <string name="removed_known_line">Ya no es así: %1$s</string>
+    <string name="removed_known_line_detail">Tus agentes dejan de leerlo. Queda en el historial.</string>
+    <string name="removed_preference">Olvidado: %1$s</string>
+    <string name="removed_preference_detail">Vuelve a contar lo que Medra aprendió, o lo de siempre</string>
+    <string name="place_unnamed">Un sitio sin nombre</string>
+    <string name="place_home">¿Tu casa?</string>
+    <string name="place_named_by_you">Lo nombraste tú</string>
+    <string name="place_named_by_medra">Lo nombró Medra</string>
+    <string name="place_asks">Esperando un nombre</string>
+    <string name="place_not_looked_up">Aún sin buscar</string>
+    <string name="place_maybe">quizá %1$s</string>
+    <string name="place_visits">visitas: %1$d</string>
+</resources>
