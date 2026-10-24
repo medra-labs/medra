@@ -11,6 +11,9 @@ holds the rest once `max_per_night` is reached; those wait for the next night. N
 
 What was digested is kept per conversation, so a restart, a second run the same night or a failed summary never writes the
 same part twice, and a conversation that goes on later gets a summary of its new part.
+
+When the person deletes a conversation, `forget` takes every summary of it out of the day files and keeps its id in the
+state as forgotten, so it is never summed up again.
 """
 
 import asyncio
@@ -90,19 +93,69 @@ class Digests:
     def on(self) -> bool:
         return self.settings.memory_digest.on
 
-    def state(self) -> dict[str, int]:
-        """The last digested seq of each conversation."""
+    def _state_file(self) -> dict[str, Any]:
         try:
             data = json.loads((self.folder / "state.json").read_text())
         except (OSError, ValueError):
             return {}
-        seqs = data.get("seq") if isinstance(data, dict) else None
+        return data if isinstance(data, dict) else {}
+
+    def state(self) -> dict[str, int]:
+        """The last digested seq of each conversation."""
+        seqs = self._state_file().get("seq")
         return {k: v for k, v in seqs.items() if isinstance(k, str) and isinstance(v, int)} if isinstance(seqs, dict) else {}
+
+    def forgotten(self) -> set[str]:
+        """The conversations the person deleted: never summed up again."""
+        gone = self._state_file().get("forgotten")
+        return {c for c in gone if isinstance(c, str)} if isinstance(gone, list) else set()
+
+    def _save_state(self, seqs: dict[str, int], forgotten: set[str]) -> None:
+        self.folder.mkdir(parents=True, exist_ok=True)
+        write_atomic(self.folder / "state.json", json.dumps({"seq": seqs, "forgotten": sorted(forgotten)}, indent=1, sort_keys=True) + "\n")
 
     def _mark(self, conversation: str, seq: int) -> None:
         seqs = self.state()
         seqs[conversation] = max(seq, seqs.get(conversation, 0))
-        write_atomic(self.folder / "state.json", json.dumps({"seq": seqs}, indent=1, sort_keys=True) + "\n")
+        self._save_state(seqs, self.forgotten())
+
+    def forget(self, conversation: str) -> int:
+        """The person deleted [conversation]: every summary of it leaves the day files, and it is never summed up again.
+        Returns how many summaries went."""
+        gone = 0
+        for path in sorted(self.folder.glob("*.jsonl")) if self.folder.is_dir() else []:
+            try:
+                lines = path.read_text(encoding="utf-8").splitlines()
+            except OSError:
+                continue
+            kept = []
+            for line in lines:
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    row = None
+                if isinstance(row, dict) and row.get("conversation") == conversation:
+                    gone += 1
+                else:
+                    kept.append(line)
+            if len(kept) != len(lines):
+                if kept:
+                    write_atomic(path, "\n".join(kept) + "\n")
+                else:
+                    path.unlink(missing_ok=True)
+        seqs = self.state()
+        seqs.pop(conversation, None)
+        if ID.match(conversation):
+            self._save_state(seqs, self.forgotten() | {conversation})
+        return gone
+
+    def recent(self, days: int) -> list[dict[str, Any]]:
+        """The summaries written in the last [days] days, oldest first."""
+        today = self.now().date()
+        out: list[dict[str, Any]] = []
+        for back in range(days - 1, -1, -1):
+            out += self.episodes((today - timedelta(days=back)).isoformat())
+        return out
 
     def day_file(self, day: str) -> Path:
         return self.folder / f"{day}.jsonl"
@@ -134,10 +187,11 @@ class Digests:
         d = self.settings.memory_digest
         since = self.now() - timedelta(days=d.look_back_days)
         seqs = self.state()
+        forgotten = self.forgotten()
         found: list[tuple[int, Part]] = []
         for path in folder.glob("*/events.jsonl"):
             conversation = path.parent.name
-            if not ID.match(conversation) or is_incognito(folder, conversation) or self.runs.running(conversation) is not None:
+            if not ID.match(conversation) or conversation in forgotten or is_incognito(folder, conversation) or self.runs.running(conversation) is not None:
                 continue
             events = Runs._read(path)
             part = part_of(conversation, events, seqs.get(conversation, 0), since)
@@ -169,6 +223,8 @@ class Digests:
                 summary = await self.summarise(part)
                 if summary is None:
                     failed.append(part.conversation)
+                    continue
+                if part.conversation in self.forgotten():  # deleted while it was being summed up
                     continue
                 self.write(part, summary)
                 digested.append(part.conversation)

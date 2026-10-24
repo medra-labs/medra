@@ -8,7 +8,8 @@ from fastapi import Body, Depends, FastAPI, HTTPException
 
 from medra.harness.agents import AgentBook
 from medra.memory.book import MemoryBook, NoteError
-from medra.memory.view import MemoryView, ViewError
+from medra.memory.proposals import ACCEPTED, INVALIDATE, NoteProposals, ProposalError
+from medra.memory.view import NOTE, MemoryView, ViewError, line_id
 from medra.tools.registry import in_language
 from medra.wake.signals import Signals
 
@@ -169,3 +170,25 @@ def add_memory_view_routes(app: FastAPI, view: MemoryView, settings: Any, author
             return {"item": view.apply(kind, item_id, action, body or {}, lang)}
         except ViewError as error:
             raise HTTPException(error.status, str(error)) from None
+
+
+def add_proposal_routes(app: FastAPI, view: MemoryView, proposals: NoteProposals, authorize: Callable[..., Any]) -> None:
+    """The person's answer to a change proposed for their notes (memory/proposals.py). The proposals waiting are listed in
+    `GET /memory/about`, section `proposals`, as items of kind `note_proposal`."""
+
+    @app.post("/memory/proposals/{proposal_id}/{answer}", dependencies=[Depends(authorize)])
+    async def decide(proposal_id: str, answer: str, body: dict[str, Any] | None = Body(None), lang: str | None = None) -> dict[str, Any]:
+        """`accept` (with `{"text"}`, the person's own words for the new line) or `reject` one proposal. Answers with the
+        proposal as decided and, after an accept, the note's line as the view reads it back (the one in the history, for a
+        line that no longer holds)."""
+        body = body or {}
+        try:
+            decided = proposals.decide_proposal(proposal_id, answer, body.get("text"))
+        except ProposalError as error:
+            raise HTTPException(error.status, str(error)) from None
+        item = None
+        if decided["state"] == ACCEPTED:
+            line = decided.get("applied") or decided.get("line") or ""
+            now, was = view.find(NOTE, line_id(decided["note"], line), lang)
+            item = was if decided["op"] == INVALIDATE else now
+        return {"proposal": decided, "item": item}

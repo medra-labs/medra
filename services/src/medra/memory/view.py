@@ -17,7 +17,7 @@ from collections.abc import Callable
 from typing import Any
 
 from medra.learning.facts import FACT_KINDS, FactBook, FactError
-from medra.memory.book import PERSON, PROPOSAL, SIGNAL, MemoryBook, NoteError, plain, plain_heading
+from medra.memory.book import CONVERSATION, PERSON, PROPOSAL, SIGNAL, MemoryBook, NoteError, keep_mark, plain, plain_heading
 from medra.profile import Profile, ProfileError
 from medra.settings import Settings
 from medra.tools.registry import in_language, language_code
@@ -26,10 +26,11 @@ FACT = "fact"
 PREFERENCE = "preference"
 NOTE = "note"
 PROPOSED = "proposal"
-KINDS = (FACT, PREFERENCE, NOTE, PROPOSED)
+NOTE_PROPOSAL = "note_proposal"
+KINDS = (FACT, PREFERENCE, NOTE, PROPOSED, NOTE_PROPOSAL)
 
-# Each section of the view and the kind of item it holds. `dimensions` is kept for later and holds nothing yet.
-SECTIONS: dict[str, str | None] = {"facts": FACT, "preferences": PREFERENCE, "notes": NOTE, "proposals": PROPOSED, "dimensions": None}
+# Each section of the view and the kinds of item it holds, in order. `dimensions` is kept for later and holds nothing yet.
+SECTIONS: dict[str, tuple[str, ...]] = {"facts": (FACT,), "preferences": (PREFERENCE,), "notes": (NOTE,), "proposals": (PROPOSED, NOTE_PROPOSAL), "dimensions": ()}
 
 CORRECT = "correct"
 INVALIDATE = "invalidate"
@@ -46,12 +47,14 @@ WAITING = "proposed"
 
 # What each kind of item offers, by its state. A line of a note is corrected or said to no longer hold; a fact is
 # corrected or forgotten (forgotten, it is not learned again); a preference is corrected or forgotten (what was learned or
-# the default counts again). What stopped holding can be brought back. Proposals are decided in their own place.
+# the default counts again). What stopped holding can be brought back. Proposals, of a preference or of a change to a note,
+# are decided in their own place (`/profile/proposals`, `/memory/proposals`).
 OFFERS: dict[str, dict[str, tuple[str, ...]]] = {
     NOTE: {HOLDS: (CORRECT, INVALIDATE), INVALIDATED: (RESTORE,)},
     FACT: {HOLDS: (CORRECT, FORGET), INVALIDATED: (RESTORE,)},
     PREFERENCE: {HOLDS: (CORRECT, FORGET), LEARNED: (CORRECT,), INVALIDATED: (RESTORE,)},
     PROPOSED: {WAITING: ()},
+    NOTE_PROPOSAL: {WAITING: ()},
 }
 
 
@@ -96,6 +99,7 @@ class MemoryView:
         language: Callable[[str | None], str | None] = lambda lang: lang,
         facts_changed: Callable[[str | None], None] = lambda lang: None,
         note_written: Callable[[str], None] = lambda name: None,
+        proposals: Any = None,
     ):
         self.settings = settings
         self.memory = memory
@@ -106,6 +110,8 @@ class MemoryView:
         # After a fact changes its note is written again, and after a note changes a routine listening to it wakes.
         self.facts_changed = facts_changed
         self.note_written = note_written
+        # The changes to the notes proposed from each conversation (memory/proposals.py), when there are any.
+        self.proposals = proposals
 
     # --- one shape ----------------------------------------------------------------------------------------------
 
@@ -164,6 +170,28 @@ class MemoryView:
                 "state": WAITING,
                 "context": {"preference": raw["preference"], "value": raw.get("value"), "confidence": raw.get("confidence"), "reason": raw.get("reason")},
             }
+        elif kind == NOTE_PROPOSAL:
+            source = raw.get("source") or {}
+            note = raw["note"]
+            item = {
+                "id": raw["id"],
+                "text": plain_heading(raw.get("new") or raw.get("line") or ""),
+                "origin": origin(CONVERSATION, source.get("conversation"), source.get("agent")),
+                "valid_from": raw.get("made"),
+                "valid_until": None,
+                "state": WAITING,
+                "context": {
+                    "op": raw["op"],
+                    "note": note,
+                    "line": raw.get("line"),
+                    "new": raw.get("new"),
+                    "reason": raw.get("reason"),
+                    "untrusted": bool(raw.get("untrusted")),
+                    "seq": source.get("seq"),
+                    "new_note": not self.memory.exists(note),
+                    "expires": self.proposals.expires(raw) if self.proposals is not None else None,
+                },
+            }
         else:
             raise ViewError(f"the kind is one of: {', '.join(KINDS)}", 404)
         return {"kind": kind, **item, "actions": actions_of(kind, item["state"])}
@@ -210,6 +238,8 @@ class MemoryView:
             return holding + gone
         if kind == PROPOSED:
             return [self.item_of(PROPOSED, p, lang) for p in self.profile.proposals()]
+        if kind == NOTE_PROPOSAL:
+            return [self.item_of(NOTE_PROPOSAL, p, lang) for p in self.proposals.listing()] if self.proposals is not None else []
         raise ViewError(f"the kind is one of: {', '.join(KINDS)}", 404)
 
     def sections(self, lang: str | None = None, section: str | None = None, group: str | None = None, offset: int = 0) -> list[dict[str, Any]]:
@@ -224,10 +254,10 @@ class MemoryView:
         for name in config.sections:
             if section is not None and name != section:
                 continue
-            kind = SECTIONS[name]
-            every = self.items(kind, lang, group) if kind else []
+            kinds = SECTIONS[name]
+            every = [item for kind in kinds for item in self.items(kind, lang, group)]
             shown = every[offset : offset + config.max_items]
-            out.append({"id": name, "kind": kind, "title": in_language(config.titles.get(name, {}), lang) or name, "items": shown, "total": len(every), "more": offset + len(shown) < len(every)})
+            out.append({"id": name, "kind": kinds[0] if kinds else None, "kinds": list(kinds), "title": in_language(config.titles.get(name, {}), lang) or name, "items": shown, "total": len(every), "more": offset + len(shown) < len(every)})
         return out
 
     def find(self, kind: str, id: str, lang: str | None = None) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
@@ -334,12 +364,3 @@ class MemoryView:
         if now is not None and now["state"] == HOLDS:
             raise ViewError(f"the {kind} was {action}ed but still holds", 500)
         return was if was is not None else now
-
-
-def keep_mark(line: str, text: str) -> str:
-    """The person's new words for [line], with the list mark it had when they gave none."""
-    new = " ".join(text.split())
-    mark = line[: len(line) - len(line.lstrip())] + (line.lstrip()[:2] if line.lstrip()[:2] in ("- ", "* ", "+ ") else "")
-    if mark.strip() and not new.startswith(mark.strip()):
-        return mark + new
-    return new

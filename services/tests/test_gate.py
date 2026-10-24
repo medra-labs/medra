@@ -108,6 +108,8 @@ BEFORE = {
     Kind.LEARNING: before_learning,
     Kind.NOTICE: before_notice,
     Kind.DIGEST: before_digest,
+    # Note proposals from a summary (memory/proposals.py), new with the gate: the same rules as a digest.
+    Kind.PROPOSAL: before_digest,
 }
 
 
