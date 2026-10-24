@@ -17,6 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -186,7 +187,8 @@ private fun WakeRow(wake: Wake, onOpen: (Wake) -> Unit, onCorrect: suspend (Wake
       Meta(triggerText(wake.trigger))
       Text(outcomeText(wake), style = MaterialTheme.typography.bodyMedium, color = outcome, maxLines = 3)
       if (wake.did.isNotEmpty()) Meta(wake.did.joinToString(" · "))
-      wake.correct?.let { c -> CorrectRow(c) { to -> onCorrect(wake, to) } }
+      val features by dev.medra.app.features.Features.states.collectAsState()
+      wake.correct?.takeIf { dev.medra.app.features.pieceOn(dev.medra.app.features.PhonePiece.RouterCorrections, features) }?.let { c -> CorrectRow(c) { to -> onCorrect(wake, to) } }
     }
   }
 }

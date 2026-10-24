@@ -683,6 +683,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                       SettingsPlace.Agents -> backStack.add(Agents)
                       SettingsPlace.Skills -> backStack.add(Skills)
                       SettingsPlace.Server -> backStack.add(Connect())
+                      SettingsPlace.Features -> backStack.add(FeatureSettings)
                       SettingsPlace.Advanced -> backStack.add(AdvancedSettings())
                       SettingsPlace.WhatsNew -> backStack.add(WhatsNewPage(dev.medra.app.data.Updater.shared()?.installedNotes()))
                       SettingsPlace.Welcome -> backStack.add(Welcome)
@@ -712,6 +713,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
               }
               entry<Models> { ModelsScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Profile> { ProfileScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), onKnown = { backStack.add(WhatIKnow) }) }
+              entry<FeatureSettings> { dev.medra.app.ui.settings.FeaturesScreen(onBack = { backStack.pop() }, onSetting = { backStack.add(AdvancedSettings(it)) }, modifier = Modifier.safeDrawingPadding()) }
               entry<AdvancedSettings> { key -> AdvancedScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), focus = key.focus) }
               entry<WhatsNewPage> { key -> WhatsNewScreen(key.installed, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Welcome> {

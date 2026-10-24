@@ -82,6 +82,9 @@ data class GeneratedPage(
 /** Personalization: the person's profile, how Medra talks to them, read by every agent. */
 @Serializable data object Profile : NavKey
 
+/** Funciones opcionales: every optional feature of the person's server, with its switches and what it sends outside. */
+@Serializable data object FeatureSettings : NavKey
+
 /** Avanzado: every setting of the person's server; [focus] opens one, found from the Ajustes search. */
 @Serializable data class AdvancedSettings(val focus: String? = null) : NavKey
 

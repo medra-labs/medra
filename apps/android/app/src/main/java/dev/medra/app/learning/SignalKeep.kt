@@ -20,6 +20,11 @@ class SignalKeep(context: Context) {
     get() = ServerSignals(prefs.getBoolean("enabled", false), prefs.getStringSet("on", emptySet()).orEmpty().toSet())
     set(value) { prefs.edit().putBoolean("enabled", value.enabled).putStringSet("on", value.on).apply() }
 
+  /** What the server last said of its optional features (features/Features.kt): which are off, or not heard yet. */
+  var features: dev.medra.app.features.FeatureStates
+    get() = dev.medra.app.features.FeatureStates(if (prefs.getBoolean("features.known", false)) prefs.getStringSet("features.off", emptySet()).orEmpty().toSet() else null)
+    set(value) { prefs.edit().putBoolean("features.known", value.off != null).putStringSet("features.off", value.off.orEmpty()).apply() }
+
   /** The kinds that were running at the last sync, so a kind that starts can send at once. */
   var lastRunning: Set<SignalKind>
     get() = prefs.getStringSet("running", emptySet()).orEmpty().mapNotNull { SignalKind.of(it) }.toSet()

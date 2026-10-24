@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_features_title">Funciones opcionales</string>
+    <string name="settings_features_summary">Qué está activo, qué necesita y qué sale de tu servidor</string>
+    <string name="settings_features_words">funciones, opcionales, activar, desactivar, privacidad, envía, hosts, fuera, modelo, aprendizaje, señales</string>
+    <string name="features_hint">Cada pieza de Medra que puede estar apagada. Un interruptor aquí cambia el ajuste en tu servidor; la fila lo muestra cuando el servidor lo confirma.</string>
+    <string name="features_unreachable">Tu Medra no responde, así que no se pueden leer sus funciones.</string>
+    <string name="features_on">Activa</string>
+    <string name="features_off">Apagada</string>
+    <string name="features_needs">Necesita: %1$s</string>
+    <string name="features_needs_off">%1$s (apagada)</string>
+    <string name="features_sends_nothing">No sale nada de tu servidor.</string>
+    <string name="features_sends_title">Mientras está activa, envía a:</string>
+    <string name="features_send_model">un modelo para %1$s</string>
+    <string name="features_send_model_own">el modelo de cada agente</string>
+    <string name="features_send_places">nombres de sitios (%1$s)</string>
+    <string name="features_send_embeddings">texto para los embeddings de búsqueda</string>
+    <string name="features_send_connector">el conector %1$s</string>
+    <string name="features_host_unknown">un host que el servidor no nombra</string>
+    <string name="features_person_kinds">También tu propio interruptor de esta señal, en Lo que sé de ti.</string>
+    <string name="features_person_learners">También tu propio interruptor de este aprendizaje, en Lo que sé de ti.</string>
+    <string name="features_person_morning">También tu propia elección del resumen de la mañana.</string>
+    <string name="features_not_shown">El servidor se quedó con otro valor. La fila muestra el suyo.</string>
+    <string name="features_not_read_back">Guardado, pero no se pudo leer de vuelta del servidor.</string>
+    <string name="features_group_learning">Aprendizaje y señales</string>
+    <string name="features_group_memory">Memoria y forma</string>
+    <string name="features_group_agents">Agentes y rutinas</string>
+    <string name="features_group_outside">Conexiones y teléfono</string>
+    <string name="features_group_other">Otras</string>
+</resources>

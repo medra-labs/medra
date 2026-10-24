@@ -34,7 +34,7 @@ object Collectors {
   val settings = LearningSettings()
 
   /** The kinds that may run now, from what the server last said and what Android grants. */
-  fun running(context: Context, keep: SignalKeep = SignalKeep(context)): Set<SignalKind> = collecting(keep.server, Permissions.granted(context))
+  fun running(context: Context, keep: SignalKeep = SignalKeep(context)): Set<SignalKind> = collecting(keep.server, Permissions.granted(context), keep.features)
 
   /**
    * Takes the server's state ([state], as `GET /signals` gave it) and brings the collectors in line with it. A kind that
@@ -80,6 +80,8 @@ object Collectors {
     val app = context.applicationContext
     val keep = SignalKeep(app)
     client.signals()?.let { heard(app, it, soon = false) } ?: return false
+    // The features too, so a kind turned off in Ajustes stops here even when no screen was opened since.
+    dev.medra.app.data.FeaturesClient().list()?.let { dev.medra.app.features.Features.heard(app, it) }
     val running = running(app, keep)
     if (running.isEmpty()) return true
     val now = clock()

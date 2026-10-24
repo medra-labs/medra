@@ -1,5 +1,9 @@
 package dev.medra.app.learning
 
+import dev.medra.app.features.FeatureStates
+import dev.medra.app.features.PhonePiece
+import dev.medra.app.features.pieceOn
+
 /**
  * What the phone must be granted to collect a kind of signal, by the server's names (services/README.md, "Learning from
  * the person": `GET /signals` gives each kind's `permission`, and `GET /offers` each offer's `permissions`).
@@ -39,14 +43,15 @@ data class ServerSignals(val enabled: Boolean = false, val on: Set<String> = emp
 /**
  * The one rule for every kind (docs/DECISIONS.md, "Learning through permissions, on the phone"): a collector runs only while
  * the server takes signals, the person turned that kind on there, and Android granted its permission. When any of the three
- * goes, it stops and nothing it gathered waits to be sent.
+ * goes, it stops and nothing it gathered waits to be sent. A kind whose feature the server lists as off ([features],
+ * `GET /features`) does not run either, whatever `GET /signals` said last.
  */
-fun mayCollect(kind: SignalKind, server: ServerSignals, granted: Set<PhonePermission>): Boolean =
-  server.enabled && kind.id in server.on && kind.permission in granted
+fun mayCollect(kind: SignalKind, server: ServerSignals, granted: Set<PhonePermission>, features: FeatureStates = FeatureStates.Unknown): Boolean =
+  server.enabled && kind.id in server.on && kind.permission in granted && pieceOn(PhonePiece.of(kind), features)
 
 /** The kinds that may run now, by [mayCollect]. */
-fun collecting(server: ServerSignals, granted: Set<PhonePermission>): Set<SignalKind> =
-  SignalKind.entries.filter { mayCollect(it, server, granted) }.toSet()
+fun collecting(server: ServerSignals, granted: Set<PhonePermission>, features: FeatureStates = FeatureStates.Unknown): Set<SignalKind> =
+  SignalKind.entries.filter { mayCollect(it, server, granted, features) }.toSet()
 
 /** The permissions [ids] (the server's names) that are not granted yet, in order; a name the phone does not know is left out. */
 fun missing(ids: List<String>, granted: Set<PhonePermission>): List<PhonePermission> =

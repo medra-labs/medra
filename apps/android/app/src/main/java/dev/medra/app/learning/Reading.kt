@@ -92,7 +92,7 @@ object Reading {
   fun heard(context: Context, items: List<ReadingSeen>, settings: LearningSettings = Collectors.settings) {
     if (items.isEmpty()) return
     val keep = SignalKeep(context)
-    if (!mayCollect(SignalKind.Reading, keep.server, Permissions.granted(context))) return
+    if (!mayCollect(SignalKind.Reading, keep.server, Permissions.granted(context), keep.features)) return
     items.forEach { keep.heardReading(it, settings.readingKept) }
   }
 }

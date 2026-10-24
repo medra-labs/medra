@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_features_title">Optional features</string>
+    <string name="settings_features_summary">What is on, what it needs and what leaves your server</string>
+    <string name="settings_features_words">features, optional, on, off, privacy, send, hosts, outside, model, learning, signals</string>
+    <string name="features_hint">Each piece of Medra that can be off. A switch here changes the setting on your server; the row shows it once the server reads it back.</string>
+    <string name="features_unreachable">Your Medra is not answering, so its features cannot be read.</string>
+    <string name="features_on">On</string>
+    <string name="features_off">Off</string>
+    <string name="features_needs">Needs: %1$s</string>
+    <string name="features_needs_off">%1$s (off)</string>
+    <string name="features_sends_nothing">Nothing leaves your server.</string>
+    <string name="features_sends_title">While on, it sends to:</string>
+    <string name="features_send_model">a model for %1$s</string>
+    <string name="features_send_model_own">the model of each agent</string>
+    <string name="features_send_places">place names (%1$s)</string>
+    <string name="features_send_embeddings">text for search embeddings</string>
+    <string name="features_send_connector">the connector %1$s</string>
+    <string name="features_host_unknown">a host the server does not name</string>
+    <string name="features_person_kinds">Also your own switch for this signal, in What I know.</string>
+    <string name="features_person_learners">Also your own switch for this learner, in What I know.</string>
+    <string name="features_person_morning">Also your own choice for the morning summary.</string>
+    <string name="features_not_shown">The server kept a different value. The row shows what it has.</string>
+    <string name="features_not_read_back">Saved, but it could not be read back from the server.</string>
+    <string name="features_group_learning">Learning and signals</string>
+    <string name="features_group_memory">Memory and form</string>
+    <string name="features_group_agents">Agents and routines</string>
+    <string name="features_group_outside">Connections and phone</string>
+    <string name="features_group_other">Other</string>
+</resources>
