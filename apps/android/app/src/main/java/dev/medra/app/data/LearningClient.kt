@@ -95,8 +95,55 @@ sealed interface SignalOff {
 @Serializable
 data class SignalsState(val enabled: Boolean = false, val kinds: List<SignalRow> = emptyList())
 
+/** Where something Medra knows came from (`memory/view.py`): a kind of `memory.book.SOURCES`, its id and the agent. */
+@Serializable
+data class KnownOrigin(val kind: String = "", val id: String? = null, val agent: String? = null)
+
+/**
+ * One thing Medra knows about the person, in the one shape of `GET /memory/about` (services/README.md, "Memory"): a fact,
+ * a preference, a line of a note, a proposal or a place, with its origin, while it held, its state and what it offers.
+ * [context] holds what only its kind has (the note of a line, the value of a fact, the visits of a place).
+ */
+@Serializable
+data class KnownItem(
+  val kind: String,
+  val id: String,
+  val text: String = "",
+  val origin: KnownOrigin? = null,
+  @SerialName("valid_from") val validFrom: String? = null,
+  @SerialName("valid_until") val validUntil: String? = null,
+  val state: String = "",
+  val actions: List<String> = emptyList(),
+  val context: JsonObject = JsonObject(emptyMap()),
+) {
+  /** A value of [context] as text, or null when it has none. */
+  fun says(key: String): String? = (context[key] as? JsonPrimitive)?.takeUnless { it is kotlinx.serialization.json.JsonNull }?.content
+
+  /** The same item across the view: a kind's ids are its own. */
+  val key: String get() = "$kind:$id:$state"
+}
+
+/** One section of the view: its id (`facts`, `places`...), its title in the person's language and its items. */
+@Serializable
+data class KnownSection(val id: String, val kind: String? = null, val kinds: List<String> = emptyList(), val title: String = "", val items: List<KnownItem> = emptyList(), val total: Int = 0, val more: Boolean = false)
+
+@Serializable
+data class About(val sections: List<KnownSection> = emptyList())
+
+/** What an action on a [KnownItem] answered: the item as the server read it back (none after some forgets). */
+data class Acted(val item: KnownItem?)
+
+@Serializable
+private data class ActedReply(val item: KnownItem? = null)
+
 /** What "Lo que sé de ti" and the offers read and change, so the screens can be tested without a server. */
 interface LearningApi {
+  /** Everything Medra knows, by section (`GET /memory/about`); null when the server does not have the view or was not reached. */
+  suspend fun about(): About? = null
+
+  /** Does [action] to [item] (`correct` with [text], `invalidate`, `restore`, `forget`); what it read back, or null when not taken. */
+  suspend fun act(item: KnownItem, action: String, text: String? = null): Acted? = null
+
   suspend fun offers(): List<AddOffer>?
   /** Accepts an offer; the offers left after it, or null when the server did not take it. */
   suspend fun accept(id: String): List<AddOffer>?
@@ -132,6 +179,14 @@ class LearningClient(private val connection: Connection = Connection.shared(), p
   override suspend fun accept(id: String): List<AddOffer>? = connection.request("POST", "/offers/$id/accept?${lang()}", "{}")?.ok()?.let { offersOf(it) }
 
   override suspend fun dismiss(id: String): List<AddOffer>? = connection.request("POST", "/offers/$id/dismiss?${lang()}", "{}")?.ok()?.let { offersOf(it) }
+
+  override suspend fun about(): About? = connection.request("GET", "/memory/about?${lang()}")?.ok()?.let { runCatching { json.decodeFromString<About>(it) }.getOrNull() }
+
+  override suspend fun act(item: KnownItem, action: String, text: String?): Acted? {
+    val body = JsonObject(if (text != null) mapOf("text" to JsonPrimitive(text)) else emptyMap()).toString()
+    val path = "/memory/about/${pathPart(item.kind)}/${pathPart(item.id)}/${pathPart(action)}?${lang()}"
+    return connection.request("POST", path, body)?.ok()?.let { runCatching { Acted(json.decodeFromString<ActedReply>(it).item) }.getOrNull() }
+  }
 
   override suspend fun learning(): Learning? = connection.request("GET", "/learning?${lang()}")?.ok()?.let { runCatching { json.decodeFromString<Learning>(it) }.getOrNull() }
 
@@ -170,6 +225,9 @@ class LearningClient(private val connection: Connection = Connection.shared(), p
     val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
 
     fun offersOf(text: String): List<AddOffer>? = runCatching { json.decodeFromString<OffersReply>(text).offers }.getOrNull()
+
+    /** One piece of a path, encoded: a note line's id holds the note's name, which may have spaces and accents. */
+    fun pathPart(text: String): String = java.net.URLEncoder.encode(text, "UTF-8").replace("+", "%20")
 
     fun onBody(on: Boolean): String = JsonObject(mapOf("on" to JsonPrimitive(on))).toString()
 

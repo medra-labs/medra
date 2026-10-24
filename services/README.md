@@ -190,7 +190,10 @@ note line's id is `<note>:<hash of its plain text>`; the note of facts is shown 
 
 Notes take correct, invalidate and restore; facts take correct, forget and restore (restore is refused while the fact's
 whole kind is forgotten); preferences take correct, forget and restore (the last replaced value). Proposals are listed and
-decided where they are made. Settings: `memory_view.on`, `memory_view.sections` (`dimensions` is reserved and empty),
+decided where they are made. Places (kind `place`, section `places`) are the person's places from their visits, each group
+of a place one item: `holds` when the person named it, `learned` when Medra did, `proposed` while it waits for a name (asked
+about, or not looked up yet; `text` is empty then). Their context has the status, the kind, the candidates' names and how
+many visits, never coordinates; they offer nothing yet. Settings: `memory_view.on`, `memory_view.sections` (`dimensions` is reserved and empty),
 `memory_view.titles`, `memory_view.max_items`. Off, both endpoints are a 404.
 
 ## Searching the web

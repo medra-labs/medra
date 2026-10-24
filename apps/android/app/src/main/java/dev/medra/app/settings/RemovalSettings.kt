@@ -25,6 +25,10 @@ enum class RemovalKind {
   Note,
   /** Every fact of one kind (sleep, routines, apps, the day), forgotten. */
   FactKind,
+  /** A line of a note in "Lo que sé de ti" that no longer holds: it leaves the note and stays in its history. */
+  KnownLine,
+  /** A preference the person gave, forgotten in "Lo que sé de ti": what was learned, or the default, counts again. */
+  Preference,
 }
 
 /**

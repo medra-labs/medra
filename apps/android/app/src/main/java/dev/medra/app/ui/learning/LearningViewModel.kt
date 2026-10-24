@@ -2,7 +2,10 @@ package dev.medra.app.ui.learning
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.medra.app.data.About
 import dev.medra.app.data.Fact
+import dev.medra.app.data.KnownItem
+import dev.medra.app.data.KnownSection
 import dev.medra.app.data.Learning
 import dev.medra.app.data.LearningApi
 import dev.medra.app.data.AddOffer
@@ -20,6 +23,8 @@ import kotlinx.coroutines.launch
 data class LearningState(
   val offers: List<AddOffer>? = null,
   val learning: Learning? = null,
+  /** Everything Medra knows, by section (`GET /memory/about`). Null when the server has no such view: the facts alone show. */
+  val about: About? = null,
   val signals: SignalsState? = null,
   val loading: Boolean = true,
   /** The last change did not reach the server or was not taken: nothing changed. */
@@ -29,7 +34,17 @@ data class LearningState(
   /** Facts and kinds forgotten on screen while their Undo waits: hidden, not gone yet. */
   val hiddenFacts: Set<String> = emptySet(),
   val hiddenKinds: Set<String> = emptySet(),
+  /** Items of the view taken away on screen while their Undo waits, by [KnownItem.key]. */
+  val hiddenItems: Set<String> = emptySet(),
 ) {
+  /** The view's sections on screen, without what waits for its Undo (a whole fact kind forgotten included). */
+  val known: List<KnownSection>
+    get() = about?.sections.orEmpty().map { s -> s.copy(items = s.items.filterNot { it.key in hiddenItems || (it.kind == Known.FACT && it.state != Known.INVALIDATED && (it.says("fact") ?: "") in hiddenKinds) }) }
+
+  /** Nothing known to show: no item in any section (or no fact, without the view) and no kind forgotten. */
+  val nothingKnown: Boolean
+    get() = learning?.forgottenKinds.orEmpty().isEmpty() && if (about != null) known.all { it.items.isEmpty() } else facts.isEmpty()
+
   /** The facts on screen: the server's, without the ones whose forgetting waits for its Undo. */
   val facts: List<Fact> get() = learning?.facts.orEmpty().filterNot { it.id in hiddenFacts || it.kind in hiddenKinds }
 }
@@ -64,13 +79,19 @@ class LearningViewModel(
   init { load() }
 
   fun load() {
-    viewModelScope.launch {
+    viewModelScope.launch { reload() }
+  }
+
+  /** Reads everything again; it returns once the state holds what the server said. */
+  private suspend fun reload() {
+    kotlinx.coroutines.coroutineScope {
       val offers = async { api.offers() }
       val learning = async { api.learning() }
       val signals = async { api.signals() }
+      val about = async { api.about() }
       val s = signals.await()
       s?.let(collectors)
-      _state.update { it.copy(offers = offers.await() ?: it.offers, learning = learning.await() ?: it.learning, signals = s ?: it.signals, loading = false) }
+      _state.update { it.copy(offers = offers.await() ?: it.offers, learning = learning.await() ?: it.learning, about = about.await() ?: it.about, signals = s ?: it.signals, loading = false) }
     }
   }
 
@@ -165,6 +186,23 @@ class LearningViewModel(
       load()
     }
   }
+
+  /**
+   * Does [action] to [item] of the view (`correct` with [text], `invalidate`, `restore`, `forget`) and reads it all again.
+   * True only when what the server read back is what the person will see ([readBackShows]); otherwise the screen says it
+   * did not work.
+   */
+  suspend fun act(item: KnownItem, action: String, text: String? = null): Boolean {
+    val back = runCatching { api.act(item, action, text) }.getOrNull()
+    val ok = back != null && readBackShows(action, item.kind, text, back)
+    reload()
+    // Read again, the item shows as it is now: nothing of it waits hidden any more.
+    _state.update { it.copy(failed = !ok, hiddenItems = it.hiddenItems - item.key) }
+    return ok
+  }
+
+  fun hideItem(item: KnownItem) = _state.update { it.copy(hiddenItems = it.hiddenItems + item.key) }
+  fun showItem(item: KnownItem) = _state.update { it.copy(hiddenItems = it.hiddenItems - item.key) }
 
   fun clearMissing() =_state.update { it.copy(missing = emptyList()) }
 }

@@ -76,7 +76,7 @@ class MemoryScreenUiTest {
       ),
     )
     rule.setContent { MaterialTheme { MemoryList(MemoryState(listing, loading = false), onBack = {}, onOpen = { opened += it }) } }
-    rule.onNodeWithText("What Medra knows about you").assertIsDisplayed()
+    rule.onNodeWithText("Your notes").assertIsDisplayed()
     rule.onNodeWithText("Other notes").assertIsDisplayed()
     // An empty group is not shown.
     assertTrue(rule.onAllNodes(androidx.compose.ui.test.hasText("About you")).fetchSemanticsNodes().isEmpty())

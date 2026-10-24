@@ -147,7 +147,7 @@ fun ProfileContent(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         lucide("notebook-text")?.let { Icon(it, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant) }
-        Text(stringResource(R.string.memory_title), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(R.string.learning_title), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         lucide("chevron-right")?.let { Icon(it, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }
       }
     }

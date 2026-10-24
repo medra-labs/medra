@@ -1153,7 +1153,7 @@
  },
  "memory_view.sections": {
   "title": "Secciones",
-  "description": "Las secciones de esa vista, en este orden. `dimensions` queda para más adelante y hoy está vacía."
+  "description": "Las secciones de esa vista, en este orden. `places` son tus sitios, sacados de tus visitas, con nombre o esperando uno. `dimensions` queda para más adelante y hoy está vacía."
  },
  "memory_view.titles": {
   "title": "Títulos de las secciones",

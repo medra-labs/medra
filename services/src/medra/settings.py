@@ -2068,13 +2068,14 @@ class MemoryViewSettings(Strict):
     preferences, the note lines and what is proposed, each with where it came from and while it held."""
 
     on: bool = Field(default=True, description="Whether everything Medra knows about the person is shown in one place, each item with its origin and the actions it takes. Off, `/memory/about` is not there.")
-    sections: list[Literal["facts", "preferences", "notes", "proposals", "dimensions"]] = Field(
-        default_factory=lambda: ["facts", "preferences", "notes", "proposals"],
-        description="The sections of that view, in this order. `dimensions` is kept for later and is empty today.",
+    sections: list[Literal["facts", "places", "preferences", "notes", "proposals", "dimensions"]] = Field(
+        default_factory=lambda: ["facts", "places", "preferences", "notes", "proposals"],
+        description="The sections of that view, in this order. `places` are the person's places from their visits, named or waiting for a name. `dimensions` is kept for later and is empty today.",
     )
     titles: dict[str, dict[str, str]] = Field(
         default_factory=lambda: {
             "facts": {"en": "What I learned", "es": "Lo que he aprendido"},
+            "places": {"en": "Your places", "es": "Tus sitios"},
             "preferences": {"en": "Your preferences", "es": "Tus preferencias"},
             "notes": {"en": "Your notes", "es": "Tus notas"},
             "proposals": {"en": "Proposals", "es": "Propuestas"},

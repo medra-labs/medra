@@ -378,7 +378,7 @@
     <string name="removed_fact_kind">Forgot everything about %1$s</string>
     <string name="removed_fact_detail">Medra won\'t learn it again until you allow it</string>
     <string name="learning_title">What I know about you</string>
-    <string name="learning_hint">What Medra learned from what you allowed. Each line says where it came from, and you can correct it or have Medra forget it.</string>
+    <string name="learning_hint">Everything Medra knows about you: what it learned, your places, your preferences and your notes. Each line says where it came from, and you can correct it, say it no longer holds, or have Medra forget it.</string>
     <string name="learning_empty">Nothing learned yet. Once you allow something below, what Medra learns shows up here after the night.</string>
     <string name="learning_unreachable">Couldn\'t reach your server</string>
     <string name="fact_kind_sleep">Sleep</string>
@@ -435,6 +435,6 @@
     <string name="offer_home_open">See what Medra can add: %1$s</string>
     <string name="settings_offers_summary">The morning summary, the adviser and what Medra could learn</string>
     <string name="settings_offers_words">offers add morning summary adviser learn permissions</string>
-    <string name="settings_learning_summary">What Medra learned from what you allowed</string>
-    <string name="settings_learning_words">learning facts sleep routines apps signals forget privacy</string>
+    <string name="settings_learning_summary">What Medra learned, your places, preferences and notes</string>
+    <string name="settings_learning_words">learning facts sleep routines apps signals forget privacy memory notes remember places</string>
 </resources>

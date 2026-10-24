@@ -912,6 +912,7 @@ def create_app(
         facts_changed=facts_changed,
         note_written=lambda name: signals.emit("note_written", note=name),
         proposals=learner.proposals,
+        inferred=learner.inferred,
     )
     add_memory_view_routes(app, memory_view, settings, authorize)
     add_proposal_routes(app, memory_view, learner.proposals, authorize)

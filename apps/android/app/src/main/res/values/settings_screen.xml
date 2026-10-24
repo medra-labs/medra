@@ -18,8 +18,6 @@
     <string name="settings_appearance_words">wallpaper, background, icons, theme, dark, light, home, look, customize</string>
     <string name="settings_agents_summary">Your agents, their routines and your apps</string>
     <string name="settings_agents_words">agents, apps, hire, routines</string>
-    <string name="settings_memory_summary">Your notes, by group</string>
-    <string name="settings_memory_words">memory, notes, data, remember</string>
     <string name="settings_server_summary">The server your phone talks to</string>
     <string name="settings_server_words">server, pair, pairing, connection, qr, address</string>
     <string name="settings_advanced_title">Advanced</string>
