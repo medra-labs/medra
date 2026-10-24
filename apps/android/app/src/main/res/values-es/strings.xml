@@ -128,6 +128,9 @@
     <string name="sandbox_wants_network">Esta app quiere conectarse a %1$s</string>
     <string name="sandbox_wants_tool">Esta app quiere usar %1$s</string>
     <string name="sandbox_reads_own">También lee tus registros de esta app</string>
+    <string name="sandbox_wants_ocr">Esta app quiere leer el texto de una foto que elijas</string>
+    <string name="sandbox_wants_speak">Esta app quiere leer textos en voz alta</string>
+    <string name="sandbox_ocr_stays">La foto no sale del teléfono. La app solo recibe su texto.</string>
     <string name="sandbox_no">No</string>
     <string-array name="sandbox_back_words">
         <item>cancelar</item>
@@ -356,6 +359,10 @@
     <string name="phone_not_shown">No apareció nada en la pantalla</string>
     <string name="phone_failed">El teléfono no pudo hacerlo</string>
     <string name="phone_not_done">No se hizo</string>
+    <string name="phone_cap_done">Hecho en el teléfono</string>
+    <string name="phone_cap_cancelled">Se cerró antes de terminar</string>
+    <string name="phone_cap_unavailable">Este teléfono no puede hacerlo ahora</string>
+    <string name="phone_cap_denied">No permitido en este teléfono</string>
 
     <!-- Learning through permissions: the offers and "Lo que sé de ti" (ui/learning). -->
     <string name="removed_fact">Olvidado: %1$s</string>

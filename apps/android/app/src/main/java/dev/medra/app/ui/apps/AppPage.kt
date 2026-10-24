@@ -336,6 +336,7 @@ private fun appSandboxHost(detail: MedraAppDetail, viewModel: AppViewModel): San
   override suspend fun grant(tool: String, allow: Boolean) = viewModel.grant(tool, allow)
   // The app's own page lists what it reads, with each app's name (`reads`); otherwise the person's apps are asked.
   override suspend fun appName(id: String): String? = readName(detail.raw, id) ?: viewModel.appName(id)
+  override suspend fun capability(id: String): dev.medra.app.phone.CapGrant? = viewModel.capability(id)
 }
 
 /** The name of app [id] among what an app's page says it reads (`reads`: `[{app, name, tool, permission}]`). */

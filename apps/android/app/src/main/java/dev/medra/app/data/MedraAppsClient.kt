@@ -171,6 +171,9 @@ interface AppPageSource {
 
   /** The name of the person's app [id], or null when it is not one of theirs or could not be read. */
   suspend fun appName(id: String): String? = null
+
+  /** What the server says of capability [cap] for app [id] (phone/Capabilities.kt), or null when it is not declared or not known. */
+  suspend fun capability(id: String, cap: String): dev.medra.app.phone.CapGrant? = null
 }
 
 /**
@@ -304,6 +307,19 @@ class MedraAppsClient(
     ServerSettingsClient(connection).list()?.settings?.firstOrNull { it.name == "app_copy_data" }?.value?.let { (it as? JsonPrimitive)?.booleanOrNull }
 
   override suspend fun appName(id: String): String? = list()?.firstOrNull { it.id == id }?.name
+
+  /**
+   * The app's row for `cap:<cap>` in `GET /apps/{id}/tools` (the permission the server's one rule gives it now) and the
+   * capability's options from `GET /capabilities` (how the person set it). Asked at every call, so a change in Ajustes or
+   * a Nunca holds at once.
+   */
+  override suspend fun capability(id: String, cap: String): dev.medra.app.phone.CapGrant? {
+    val rows = call("GET", "/apps/$id/tools")?.takeIf { it.first == 200 }?.let { runCatching { Json.parseToJsonElement(it.second).jsonArray }.getOrNull() } ?: return null
+    val row = rows.firstOrNull { (it as? JsonObject)?.text("name") == "cap:$cap" } as? JsonObject ?: return null
+    val listed = call("GET", "/capabilities")?.takeIf { it.first == 200 }?.let { runCatching { Json.parseToJsonElement(it.second).jsonObject["capabilities"]?.jsonArray }.getOrNull() }
+    val options = listed?.firstOrNull { (it as? JsonObject)?.text("id") == cap }?.let { (it as JsonObject)["options"] as? JsonObject }
+    return dev.medra.app.phone.CapGrant(row.text("permission") ?: "deny", row.text("error"), row.text("title").orEmpty(), options ?: JsonObject(emptyMap()))
+  }
 
   override suspend fun agentNames(): Map<String, String> = AgentsClient(connection).list()?.associate { it.id to it.name }.orEmpty()
 

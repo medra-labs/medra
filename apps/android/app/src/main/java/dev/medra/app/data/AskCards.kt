@@ -93,6 +93,7 @@ object AskCards {
           o.text("name").ifBlank { null },
           (o["candidates"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull },
           o.text("error").ifBlank { null },
+          o["result"] as? JsonObject,
         ),
       )
     }
@@ -120,6 +121,8 @@ object AskCards {
         r.name?.let { put("name", JsonPrimitive(it)) }
         if (r.candidates.isNotEmpty()) put("candidates", JsonArray(r.candidates.map { JsonPrimitive(it) }))
         r.error?.let { put("error", JsonPrimitive(it)) }
+        // What a capability gave back (the text read from a photo), as services/src/medra/tools/phone.py reads it.
+        r.result?.let { put("result", it) }
       },
     )
   }

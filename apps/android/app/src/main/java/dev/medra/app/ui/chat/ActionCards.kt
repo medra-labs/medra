@@ -328,7 +328,7 @@ internal fun phoneIcon(kind: String, params: kotlinx.serialization.json.JsonObje
   PhoneKind.Sms -> "message-square"
   PhoneKind.Url -> "external-link"
   PhoneKind.Settings -> "settings"
-  null -> "smartphone"
+  null -> dev.medra.app.phone.Capability.of(kind)?.icon ?: "smartphone"
 }
 
 /** Where a phone action stands, as its card says it. */
@@ -370,7 +370,17 @@ internal fun phoneOutcome(exchange: Exchange, now: OffsetDateTime = OffsetDateTi
     PhoneStage.NotDone -> stringResource(R.string.phone_not_done)
     is PhoneStage.Ended -> {
       val result = stage.result
-      val said = if (result.done) {
+      val capability = (exchange.card as? AskCard.Phone)?.action?.kind?.let { dev.medra.app.phone.Capability.of(it) }
+      val said = if (capability != null) {
+        // A reading or a voice opens no app: the card says it was done, or why not in the contract's words.
+        when {
+          result.done -> stringResource(R.string.phone_cap_done)
+          result.why == dev.medra.app.phone.CapError.CANCELLED -> stringResource(R.string.phone_cap_cancelled)
+          result.why == dev.medra.app.phone.CapError.UNAVAILABLE -> stringResource(R.string.phone_cap_unavailable)
+          result.why == dev.medra.app.phone.CapError.DENIED -> stringResource(R.string.phone_cap_denied)
+          else -> stringResource(R.string.phone_failed)
+        }
+      } else if (result.done) {
         result.app?.let { stringResource(R.string.phone_done_in, it) } ?: stringResource(R.string.phone_done)
       } else {
         when (result.why) {

@@ -198,6 +198,10 @@ dependencies {
   // platform's own provider otherwise (learning/Readers.kt)
   implementation(libs.play.services.location)
 
+  // Reading the text in a photo (medra.ocr, phone_ocr): ML Kit's Latin recognizer through Play services, so its model is
+  // not in the APK; Play services gets it the first time a reading is asked for (phone/PhoneOcr.kt)
+  implementation(libs.play.services.mlkit.text.recognition)
+
   // Optional instant notifications through the person's own UnifiedPush distributor (ntfy). No Google service involved.
   implementation(libs.unifiedpush.connector)
 
