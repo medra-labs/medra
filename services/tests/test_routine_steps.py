@@ -366,8 +366,9 @@ def test_the_api_refuses_a_step_the_agent_may_not_make_and_lists_the_runs(tmp_pa
     HostBook(s.connectors_dir).add(TV)
     with TestClient(create_app(s, provider_of=lambda st, name: Model())) as client:
         made = client.post("/agents/general/routines", json={"name": "Tele", "schedule": {"kind": "day", "at": "07:00"}, "steps": [{**TV_PAGE, "args": {**TV_PAGE["args"], "body": {}}}]})
-        # The general agent does not have net_send: every step goes through its permissions when it is saved.
-        assert made.status_code == 400 and "may not use it" in made.json()["detail"], made.text
+        # Every step goes through the agent's permissions when it is saved: net_send to a host nobody allowed would ask, and
+        # nobody is there to answer when it runs.
+        assert made.status_code == 400 and "would ask the person" in made.json()["detail"], made.text
         fine = client.post("/agents/general/routines", json={"name": "Espera", "schedule": {"kind": "day", "at": "07:00"}, "steps": [{"kind": "wait", "seconds": 1}]})
         assert fine.status_code == 200, fine.text
         assert fine.json()["prompt"] is None and fine.json()["steps"][0]["kind"] == "wait"

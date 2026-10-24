@@ -26,6 +26,8 @@
     "app_rollback",
     "app_copy",
     "net_fetch",
+    "routine_propose",
+    "net_send",
     "notify",
     "delegate",
     "offer_nudges",
