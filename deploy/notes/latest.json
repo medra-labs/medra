@@ -1,10 +1,10 @@
 {
-  "title": "Tus respuestas, en el servidor",
+  "title": "Tú decides cada acción",
   "items": [
-    {"icon": "app-window", "text": "«Abre Agua» abre tus apps de Medra, no solo las del móvil."},
-    {"icon": "copy", "text": "Una copia de una app conserva sus permisos, y solo cuentan como versión los cambios de pantalla."},
-    {"icon": "pen-line", "text": "Una app puede escribir en otra si se lo permites, aparte de leer."},
-    {"icon": "notebook", "text": "Se borran las notas viejas de apps (guardando una copia), y la copia de seguridad de Android ya no incluye a Medra."}
+    {"icon": "shield-check", "text": "La primera vez que un agente quiere hacer algo en tu móvil, eliges Siempre, Solo esta vez o Nunca. En cada agente puedes cambiarlo."},
+    {"icon": "clock", "text": "Si una acción llega cuando no estás en Medra, espera a que vuelvas, y se cancela si ya pasó su hora."},
+    {"icon": "notebook", "text": "En Memoria puedes renombrar y borrar notas."},
+    {"icon": "list", "text": "Mientras Medra prepara la respuesta, ves los pasos que va dando."}
   ],
   "images": []
 }
