@@ -99,11 +99,12 @@ def night_id(row: dict[str, Any]) -> str | None:
     return f"{row['for']}T{row['time']}" if row.get("for") and row.get("time") else None
 
 
-def tonight_of(mode: str, newest: dict[str, Any] | None, marks: dict[str, str], grace_minutes: int, zone: Any = None) -> dict[str, Any]:
-    """Tonight's alarm as the phone reads it, from the newest evening kept and the marks given to it."""
+def tonight_of(mode: str, newest: dict[str, Any] | None, marks: dict[str, str], grace_minutes: int, zone: Any = None, in_shadow: bool = False) -> dict[str, Any]:
+    """Tonight's alarm as the phone reads it, from the newest evening kept and the marks given to it. In shadow the phone
+    stays silent unless [in_shadow] (`alarm_clock.fallback_in_shadow`), since the old alarm still wakes the person."""
     grace = grace_minutes * 60
     nid = night_id(newest) if newest else None
-    if mode == "off" or nid is None:
+    if mode == "off" or nid is None or (mode == "shadow" and not in_shadow):
         return {"ring_at_epoch": None, "grace_seconds": grace, "state": "off", "night_id": None}
     state = marks.get(nid, "armed")
     return {"ring_at_epoch": ring_epoch(newest["for"], newest["time"], zone), "grace_seconds": grace, "state": state if state in STATES else "armed", "night_id": nid}
@@ -232,7 +233,7 @@ class AlarmClock:
         """Tonight's alarm for the phone: when to ring (an absolute moment), the grace after it, its state and its id."""
         nights = self.nights()
         a = self.settings.alarm_clock
-        return tonight_of(a.mode, nights[0] if nights else None, self.marks(), a.grace_minutes, self.zone())
+        return tonight_of(a.mode, nights[0] if nights else None, self.marks(), a.grace_minutes, self.zone(), a.fallback_in_shadow)
 
     def mark(self, nid: str, state: str) -> dict[str, Any] | None:
         """Marks tonight's alarm [state] (verified when the house woke the person, disarmed when nobody should ring, armed to

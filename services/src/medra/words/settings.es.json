@@ -3874,5 +3874,9 @@
  "prompts.wake_prepare": {
   "title": "Preparar el texto de una rutina",
   "description": "Lo que se le dice al turno del modelo de una rutina cuando prepara un texto para sus pasos fijos. {prompt} es el de la rutina, {key} el nombre que espera el paso."
+ },
+ "alarm_clock.fallback_in_shadow": {
+  "title": "Respaldo también en prueba",
+  "description": "Si la alarma de respaldo del móvil suena mientras el Despertador está en prueba. Apagado: en prueba te sigue despertando tu alarma de siempre, así que el móvil calla y solo suena cuando el modo es activo."
  }
 }

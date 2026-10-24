@@ -32,9 +32,17 @@ TABLE = [
 ]
 
 
+def test_in_shadow_the_phone_stays_silent_unless_asked():
+    """The old alarm still wakes the person while the Despertador is in shadow, so the phone rings only once it is active,
+    or in shadow when `alarm_clock.fallback_in_shadow` says so."""
+    assert tonight_of("shadow", NIGHT, {}, 15, ZONE)["state"] == "off"
+    assert tonight_of("shadow", NIGHT, {}, 15, ZONE, in_shadow=True)["state"] == "armed"
+    assert tonight_of("active", NIGHT, {}, 15, ZONE)["state"] == "armed"
+
+
 @pytest.mark.parametrize(("mode", "newest", "marks", "state"), TABLE)
 def test_tonights_state_over_every_mode_and_mark(mode, newest, marks, state):
-    found = tonight_of(mode, newest, marks, 15, ZONE)
+    found = tonight_of(mode, newest, marks, 15, ZONE, in_shadow=True)
     assert found["state"] == state and found["grace_seconds"] == 900
     if state == "off":
         assert found["ring_at_epoch"] is None and found["night_id"] is None
@@ -51,6 +59,7 @@ def test_the_ring_is_read_in_the_mornings_own_zone():
 def test_marking_tonight_changes_it_tells_the_phone_and_never_marks_another_night(tmp_path):
     now = datetime(2026, 10, 25, 22, 1, tzinfo=ZONE)
     clock = built(tmp_path, "shadow", now, [event(MONDAY, "06:40", "Despertar")])
+    clock.settings.alarm_clock = clock.settings.alarm_clock.model_copy(update={"fallback_in_shadow": True})
     told: list[int] = []
     clock.on_change = lambda: told.append(1)
     assert clock.tonight()["state"] == "off"
@@ -73,6 +82,7 @@ def test_marking_tonight_changes_it_tells_the_phone_and_never_marks_another_nigh
 
 def test_a_push_that_fails_does_not_lose_the_evening(tmp_path):
     clock = built(tmp_path, "shadow", datetime(2026, 10, 25, 22, 1, tzinfo=ZONE))
+    clock.settings.alarm_clock = clock.settings.alarm_clock.model_copy(update={"fallback_in_shadow": True})
 
     def broken() -> None:
         raise RuntimeError("push server down")
@@ -84,7 +94,7 @@ def test_a_push_that_fails_does_not_lose_the_evening(tmp_path):
 def test_the_server_answers_tonight_marks_it_and_pushes(tmp_path):
     s = server_settings(tmp_path)
     s.learning.dir = tmp_path / "learning"
-    s.alarm_clock = s.alarm_clock.model_copy(update={"mode": "shadow"})
+    s.alarm_clock = s.alarm_clock.model_copy(update={"mode": "shadow", "fallback_in_shadow": True})
     s.notify_push_server = "https://push.example"
     posted: list[str] = []
     tomorrow = datetime.now().astimezone().date().fromordinal(datetime.now().astimezone().date().toordinal() + 1)
