@@ -7,7 +7,9 @@ Each run is a line in the wake log, like a routine's. With `memory_digest.on`, t
 conversation (memory/digest.py), and it is due even when no learner runs.
 
 `morning_lines` gives the morning summary last night's sleep, only when the sleep learner runs; and `summary` sums up
-the facts and the signals for the adviser (the learning_read tool), with tomorrow's proposed alarm for its night review.
+the facts and the signals for the adviser (the learning_read tool), with the day cut into segments (segments.py) and
+tomorrow's proposed alarm for its night review. `visits_ended`, run when points arrive, says each visit that just ended
+as a `visit_ended` event (visit_events.py), which wakes only the routines set to listen to it.
 """
 
 import asyncio
@@ -22,8 +24,11 @@ from medra.learning.facts import FactBook, hours_text
 from medra.learning.inferred import InferredStore
 from medra.learning.kinds import KINDS
 from medra.learning.learners import SLEEP_MODEL, app_habits, at, clock, day_shape, last_night, minutes, night_rows, night_window, nights, parse_clock, routines, sleep_window
-from medra.learning.naming import build_provider, name_places
+from medra.learning.naming import NAME_MODEL, build_provider, name_places
+from medra.learning.segments import REFINED_MODEL, SEGMENT_MODEL, SOURCES, Labeller, cut, day_span, from_calendar, from_nights, from_screen, from_visits, place_labels, refine_rows
+from medra.learning.segments import lines as segment_text
 from medra.learning.store import LEARNERS, SignalStore
+from medra.learning.visit_events import new_visits, stays_as_rows
 from medra.learning.visits import VISIT_MODEL, find, visits_for_routines
 from medra.memory.book import MemoryBook
 from medra.settings import Settings
@@ -59,6 +64,10 @@ class Learner:
         self.inferred = InferredStore(settings, self.now)
         # Which places provider names new places, by name (naming.py); tests give a fake one so nothing goes out.
         self.places_providers: Callable[[str], Any] | None = None
+        self.signals: Any = None  # wake/signals.py; the server gives its hub, where a visit that ended is said
+        # The model that labels again the segments the rules are unsure of (learning.segments.refine); the server gives one
+        # on the `memory` role, tests a fake.
+        self.segment_labeller: Labeller | None = None
         self.lock = asyncio.Lock()
 
     def runs(self, name: str) -> bool:
@@ -101,6 +110,85 @@ class Learner:
         found = visits_for_routines(self.inferred.read("visit", since, self.now().date(), VISIT_MODEL)) if self.finds_visits() else []
         return found or self.store.read("location", since)
 
+    # --- segments and visits as a signal -------------------------------------------------------------------------
+
+    def segment_sources(self) -> dict[str, bool]:
+        """The one rule for which sources a segment is made from, each only while something already learns from what it
+        reads: sleep is the sleep rule's nights, places the visits found in the points, the calendar while the person
+        allows it (it is offered for agents to read), and phone use the screen while a learner that reads it runs (with
+        the apps' names when app use is allowed). Nothing is cut from a signal only allowed, with no learner on."""
+        on = {
+            "sleep": self.runs("sleep"),
+            "calendar": self.store.kind_on("calendar"),
+            "place": self.finds_visits(),
+            "phone": any(self.runs(n) for n, kinds in LEARNER_SIGNALS.items() if "screen" in kinds),
+        }
+        return {k: self.settings.learning.enabled and v for k, v in on.items() if k in SOURCES}
+
+    def cuts_segments(self) -> bool:
+        lr = self.settings.learning
+        return lr.enabled and lr.inferred.on and lr.segments.on and any(self.segment_sources().values())
+
+    def day_segments(self, day: date, live: bool = False) -> list[dict[str, Any]]:
+        """[day] cut into segments from the sources that are on. [live] reads the stays in today's points as they are,
+        since the night has not found its visits yet; nothing is written."""
+        lr = self.settings.learning
+        now = self.now()
+        span = day_span(day, now.tzinfo, now)
+        if span[1] <= span[0]:
+            return []
+        on = self.segment_sources()
+        before, after = day - timedelta(days=1), day + timedelta(days=1)
+        pieces = []
+        if on["sleep"]:
+            pieces += from_nights(self.inferred.read("night", before, after, SLEEP_MODEL))
+        if on["calendar"]:
+            pieces += from_calendar(self.calendar(before, after))
+        if on["place"]:
+            names = place_labels(self.inferred.read("place_name", now.date() - timedelta(days=lr.inferred.retention_days), now.date(), NAME_MODEL))
+            rows = self.inferred.read("visit", before, after, VISIT_MODEL)
+            if live:
+                last = max((datetime.fromisoformat(r["end"]) for r in rows if r.get("state", "inferred") == "inferred"), default=span[0])
+                rows += [r for r in stays_as_rows(self.settings, self.store, self.inferred, max(span[0], last), span[1]) if datetime.fromisoformat(r["start"]) >= last]
+            pieces += from_visits(rows, names)
+        if on["phone"]:
+            uses = self.store.read("app_use", before, after) if self.store.kind_on("app_use") else []
+            pieces += from_screen(self.store.read("screen", before, after), uses, lr.segments.screen_merge_minutes)
+        return cut(pieces, span, lr.segments)
+
+    def infer_segments(self) -> int:
+        """The last `window_days` before today cut again into segments, in place of the rows the rules made before."""
+        s = self.settings.learning.segments
+        now = self.now()
+        days = [now.date() - timedelta(days=n) for n in range(s.window_days, 0, -1)]
+        rows = [r for d in days for r in self.day_segments(d)]
+        since, until = day_span(days[0], now.tzinfo)[0], day_span(days[-1], now.tzinfo)[1]
+        return self.inferred.replace("segment", SEGMENT_MODEL, since, until, rows)
+
+    async def refine_segments(self) -> int:
+        """With `refine.on` and a model, the segments of the window the rules are unsure of labelled again, as the
+        model's own rows beside the rules'. Returns how many rows were written."""
+        s = self.settings.learning.segments
+        if not (s.refine.on and self.segment_labeller is not None and self.cuts_segments()):
+            return 0
+        now = self.now()
+        first = now.date() - timedelta(days=s.window_days)
+        since, until = day_span(first, now.tzinfo)[0], day_span(now.date(), now.tzinfo)[0]
+        rows = [r for r in self.inferred.read("segment", first, now.date(), SEGMENT_MODEL) if since <= datetime.fromisoformat(r["start"]) < until]
+        refined = await refine_rows(rows, self.segment_labeller, s.refine)
+        return self.inferred.replace("segment", REFINED_MODEL, since, until, refined)
+
+    def visits_ended(self) -> list[dict[str, str]]:
+        """Each visit that just ended in the points, said once as a `visit_ended` event to the server's hub. Only while
+        visits are found and their events are on; what wakes for it is the routines that listen (wake/routines.py) and
+        the gate. Returns the events' details."""
+        if self.signals is None or not (self.finds_visits() and self.settings.learning.visits.events):
+            return []
+        details = [x.detail() for x in new_visits(self.settings, self.store, self.inferred, self.now())]
+        for detail in details:
+            self.signals.emit("visit_ended", **detail)
+        return details
+
     def infer(self) -> dict[str, int]:
         """The rows the learners that run infer, into the inferred store (inferred.py), each learner's own over its window:
         a run replaces that model's rows there and nothing else. The sleep rule keeps rows night by night, and visits and
@@ -123,6 +211,8 @@ class Learner:
             written.update(find(self.settings, self.store, self.coverage, self.inferred, self.now()))
             providers = self.places_providers or (lambda name: build_provider(name, self.settings.learning.places))
             written["place_name"] = name_places(self.settings, self.inferred, providers, self.store.language(), self.now())
+        if self.cuts_segments():
+            written["segment"] = self.infer_segments()
         return written
 
     def consolidate(self) -> dict[str, Any]:
@@ -146,7 +236,7 @@ class Learner:
 
     def due(self, now: datetime) -> bool:
         if not self.settings.learning.enabled or not (
-            any(self.runs(n) for n in LEARNERS) or self.finds_visits() or self.digesting()
+            any(self.runs(n) for n in LEARNERS) or self.finds_visits() or self.cuts_segments() or self.digesting()
         ):
             return False
         return minutes(now) >= parse_clock(self.settings.learning.consolidate_at) and self._made() != now.date().isoformat()
@@ -175,6 +265,9 @@ class Learner:
             self.log_wake(row)
             try:
                 result = self.consolidate()
+                refined = await self.refine_segments()
+                if refined:
+                    result["inferred"]["segment_refined"] = refined
                 if self.digesting():
                     # After the learners: each finished conversation summed up (memory/digest.py), decided by the gate.
                     result["digests"] = await self.digests.night(by_hand=trigger != "time")
@@ -216,6 +309,22 @@ class Learner:
             lines.append(f"Last night's sleep, from the screen: {hours_text(night.hours)}, from {clock(minutes(night.start))} to {clock(minutes(night.end))}. "
                          "Say it in one short line (\"you slept 6 h 40\").")
         return lines
+
+    def segment_lines(self, today: date) -> list[str]:
+        """The last `summary_days` days cut into segments, today as it is so far, for an agent reading the day."""
+        s = self.settings.learning.segments
+        if not s.summary_days or not s.on or not any(self.segment_sources().values()):
+            return []
+        out: list[str] = []
+        for n in range(s.summary_days - 1, -1, -1):
+            day = today - timedelta(days=n)
+            kept = [r for r in self.inferred.read("segment", day, day, SEGMENT_MODEL) if datetime.fromisoformat(r["start"]).date() == day]
+            rows = kept if kept and day < today else self.day_segments(day, live=True)
+            refined = {r["id"]: r for r in self.inferred.read("segment", day, day, REFINED_MODEL)}
+            if rows:
+                out.append(f"- The day {day.isoformat()} in segments, each with what the signals say it was and how likely:")
+                out += segment_text(rows, refined)
+        return out
 
     def alarm_line(self, today: date) -> str | None:
         """Tomorrow's proposed alarm, for the adviser's night review: from tomorrow's first event (with the calendar
@@ -278,6 +387,7 @@ class Learner:
             for e in self.calendar(today, today + timedelta(days=2)):
                 when = "all day" if e.get("all_day") else clock(minutes(at(e["start"])))
                 lines.append(f"- Event {at(e['start']).date().isoformat()} {when}: {e.get('title') or '(no title)'}")
+        lines += self.segment_lines(today)
         alarm = self.alarm_line(today)
         if alarm:
             lines.append("For the night review: " + alarm)

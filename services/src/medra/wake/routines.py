@@ -38,6 +38,7 @@ class EventKind(StrEnum):
     APP_ENTRY = "app_entry"  # an entry was added in an app: {app}
     CONVERSATION_ENDED = "conversation_ended"  # a turn the person started ended: {agent, conversation}
     LIVE_APP_REFRESHED = "live_app_refreshed"  # a live app made its screen again: {app}
+    VISIT_ENDED = "visit_ended"  # the person left a place (learning/visit_events.py): {place, name, category, where, minutes, ...}
 
 
 # What an event of each kind may be narrowed by. A rule names none (any) or some of them.
@@ -46,6 +47,7 @@ MATCH_KEYS: dict[EventKind, tuple[str, ...]] = {
     EventKind.APP_ENTRY: ("app",),
     EventKind.CONVERSATION_ENDED: ("agent",),
     EventKind.LIVE_APP_REFRESHED: ("app",),
+    EventKind.VISIT_ENDED: ("place", "name", "category"),
 }
 
 

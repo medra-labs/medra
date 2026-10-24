@@ -292,6 +292,8 @@ ROUTES = [
     (Event(kind=EventKind.CONVERSATION_ENDED, detail={"agent": "study", "conversation": "c2"}), {"ended", "study_ended"}),
     (Event(kind=EventKind.LIVE_APP_REFRESHED, detail={"app": "tiempo"}), {"live", "weather"}),
     (Event(kind=EventKind.LIVE_APP_REFRESHED, detail={"app": "precio"}), {"live"}),
+    # A visit wakes only the routines set to listen to visits; with none, nothing (tests/test_segments.py has the gate's table).
+    (Event(kind=EventKind.VISIT_ENDED, detail={"place": "p3", "name": "Gimnasio Inventado", "category": "gym"}), set()),
     # What a routine's own run causes wakes nobody, so no routine can wake itself in a loop.
     (Event(kind=EventKind.NOTE_WRITTEN, detail={"note": "Compra"}, by="shopping"), set()),
     (Event(kind=EventKind.APP_ENTRY, detail={"app": "agua"}, by="any_note"), set()),

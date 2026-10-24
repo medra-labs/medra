@@ -614,6 +614,7 @@ class PromptTexts(Strict):
             "app_entry": "because an entry was added in the app {app}",
             "conversation_ended": "because a conversation with {agent} ended",
             "live_app_refreshed": "because the live app {app} was refreshed",
+            "visit_ended": "because the person left a place ({where}) after {minutes} min",
         },
         description="Why a routine woke, by event kind, as the model is told. Its {fields} are the event's detail.",
     )
@@ -1044,6 +1045,8 @@ def _source_words() -> dict[str, dict[str, Any]]:
                 "conversation_ended": "a conversation ends",
                 "live_app_refreshed": "a live app refreshes",
                 "live_app_refreshed_named": "{app} refreshes",
+                "visit_ended": "you leave a place",
+                "visit_ended_named": "you leave {value}",
             },
             "agent": "When it has something to tell you",
             "cap": "at most {cap} a day",
@@ -1072,6 +1075,8 @@ def _source_words() -> dict[str, dict[str, Any]]:
                 "conversation_ended": "acaba una conversación",
                 "live_app_refreshed": "se actualiza una app en vivo",
                 "live_app_refreshed_named": "se actualiza {app}",
+                "visit_ended": "te vas de un sitio",
+                "visit_ended_named": "te vas de {value}",
             },
             "agent": "Cuando tiene algo que contarte",
             "cap": "como mucho {cap} al día",
@@ -1326,6 +1331,47 @@ class VisitSettings(Strict):
     gap_minutes: float = Field(default=30.0, gt=0, description="A stretch this long, in minutes, with no points or with the phone not collecting them is a gap: no data, never a visit, and no stay runs across it.")
     max_accuracy_m: float = Field(default=200.0, gt=0, description="Points whose accuracy is worse than this, in metres, are left out.")
     confidence: float = Field(default=0.8, ge=0, le=1, description="How sure a stay found in the points is a stop and not slow passing by. Each visit inferred carries it.")
+    events: bool = Field(default=True, description="Whether a visit that just ended, found as the points arrive, is an event (`visit_ended`) a routine can listen to. It wakes only the routines the person set to listen to it; with none, it wakes nothing.")
+    events_look_back_hours: float = Field(default=12.0, gt=0, le=48, description="How many hours of points are read when a batch arrives to find the visit that just ended, so a long stay is found whole.")
+    events_max_age_minutes: float = Field(default=90.0, gt=0, description="A visit that ended longer ago than this, in minutes, when its points arrive is not an event any more: it is only kept for the night.")
+
+
+class SegmentRefine(Strict):
+    """A model that labels again the segments the rules are unsure of. On, what it reads (times, places, event titles, apps)
+    goes to the `memory` role's model."""
+
+    on: bool = Field(default=False, description="Whether a model labels again, each night, the segments of the day the rules are unsure of. Its labels are kept beside the rules', never in their place.")
+    below: float = Field(default=0.5, ge=0, le=1, description="A segment whose best label is less sure than this is labelled again.")
+    max_per_night: int = Field(default=20, ge=0, le=500, description="How many segments are labelled again in one night at most.")
+    timeout_seconds: float = Field(default=60.0, gt=0, le=600, description="How long the model may take for one segment.")
+    prompt: str = Field(
+        default=(
+            "You label one stretch of a person's day for their assistant's memory. You get its times and what each signal said about "
+            "it, with how sure each one was. Answer with a JSON list of at most three short labels in the person's language, most "
+            "likely first, each as {\"label\": text, \"p\": probability}, with the probabilities adding up to at most 1. Use only what "
+            "the signals say; when they say too little, give a low probability."
+        ),
+        description="What the model that labels a segment again is told.",
+    )
+
+
+def default_segment_weights() -> dict[str, float]:
+    return {"sleep": 1.0, "calendar": 1.0, "place": 1.0, "phone": 0.5}
+
+
+class SegmentSettings(Strict):
+    """The day cut into segments (learning/segments.py): stretches of sleep, calendar events, visits and phone use, each with
+    a distribution of open labels and a confidence. Built from the signals the person allows, and nothing else."""
+
+    on: bool = Field(default=True, description="Whether the nightly consolidation cuts the recent days into segments, from what the person allows.")
+    window_days: int = Field(default=3, ge=1, le=60, description="How many past days are cut again each night.")
+    min_minutes: float = Field(default=5.0, ge=0, description="A stretch shorter than this, in minutes, is not kept as a segment.")
+    screen_merge_minutes: float = Field(default=10.0, ge=0, description="Times the screen was on less than this many minutes apart are one stretch of phone use.")
+    weights: dict[str, float] = Field(default_factory=default_segment_weights, description="How much each source counts in a segment's labels: sleep, calendar, place and phone.")
+    unknown_weight: float = Field(default=0.2, ge=0, description="The weight kept for none of the labels being right, so a segment is never surer than its signals.")
+    max_labels: int = Field(default=5, ge=1, le=20, description="How many labels a segment keeps at most.")
+    summary_days: int = Field(default=2, ge=0, le=14, description="How many days of segments, today included, the learning_read tool shows. 0 shows none.")
+    refine: SegmentRefine = Field(default_factory=SegmentRefine, description="A model that labels again the segments the rules are unsure of. Off by default.")
 
 
 class GooglePlaces(Strict):
@@ -1493,6 +1539,7 @@ class Learning(Strict):
     inferred: InferredSettings = Field(default_factory=InferredSettings, description="What the learners infer, with its model and confidence, apart from the signals.")
     visits: VisitSettings = Field(default_factory=VisitSettings, description="Finding visits in the location points, one-off stops included.")
     places: PlaceSettings = Field(default_factory=PlaceSettings, description="The person's usual and one-off places, from the visits.")
+    segments: SegmentSettings = Field(default_factory=SegmentSettings, description="The day cut into segments of sleep, events, visits and phone use, each with its labels and confidence.")
     max_batch_items: int = Field(default=5000, ge=1, description="The most signals one request may carry.")
     consolidate_at: str = Field(default="03:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="When, every day, the learners run over the signals and the facts are brought up to date, as HH:MM.")
     forget_after_days: int = Field(default=60, ge=1, description="A learned fact not seen again for this many days is dropped. One the person corrected stays.")
@@ -1585,6 +1632,7 @@ def _gate_words() -> dict[str, dict[str, str]]:
             "event.app_entry": "an app got an entry",
             "event.conversation_ended": "a conversation ended",
             "event.live_app_refreshed": "a live app was refreshed",
+            "event.visit_ended": "you left a place",
             "rule.allowed": "Your rules let it through",
             "rule.by_hand": "You asked, so no rule holds it back",
             "rule.off": "It is turned off on the server",
@@ -1633,6 +1681,7 @@ def _gate_words() -> dict[str, dict[str, str]]:
             "event.app_entry": "hubo una entrada en una app",
             "event.conversation_ended": "terminó una conversación",
             "event.live_app_refreshed": "se actualizó una app en vivo",
+            "event.visit_ended": "te fuiste de un sitio",
             "rule.allowed": "Tus reglas lo dejaron pasar",
             "rule.by_hand": "Lo pediste tú, así que ninguna regla lo frena",
             "rule.off": "Está apagado en el servidor",
