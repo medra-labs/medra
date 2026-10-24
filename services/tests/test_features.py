@@ -58,7 +58,8 @@ ON: dict[str, dict[str, Any]] = {
     "router.llm": {"router.llm": True},
     "router.share_text": {"router.share_text": True},
     "gate.log": {"gate.log": True},
-    "gate.model": {"gate.model.mode": "shadow"},
+    # A whole day of catch-up, so the night's fit is made at start whatever the time the test runs (medra/schedule.py).
+    "gate.model": {"gate.model.mode": "shadow", "gate.model.fit_catch_up_hours": 24},
     **{f"capabilities.{c}": {f"capabilities.{c}.on": True} for c in ("ocr", "listen", "speak", "translate")},
     "form": {"form.on": True},
     "form.cap_tokens": {"form.cap_tokens": True},
@@ -161,7 +162,8 @@ def run_everything(tmp_path, settings: Settings, model: Model) -> dict[str, Any]
         assert made.status_code == 200, made.text
         woke = client.post(f"/agents/general/routines/{made.json()['id']}/wake").json()
         assert woke["outcome"] == "running", woke
-        wait_for(client, lambda rows: rows[0]["outcome"] == "done")
+        # The routine's own wake: the nightly jobs may log theirs at start too (a slot missed or caught up, medra/schedule.py).
+        wait_for(client, lambda rows: any(r.get("routine") == made.json()["id"] and r["outcome"] == "done" for r in rows))
         offers = client.get("/offers")
         assert offers.status_code == 200 and isinstance(offers.json()["offers"], list)
         consolidated = client.post("/learning/consolidate")

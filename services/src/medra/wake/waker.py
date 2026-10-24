@@ -21,8 +21,10 @@ from zoneinfo import ZoneInfo
 
 from cronsim import CronSim
 
+from medra.atomic import append_line, write_atomic
 from medra.harness.agents import first_line
 from medra.harness.runs import ENDS, RunError, Runs
+from medra.schedule import missed
 from medra.settings import Settings
 from medra.wake.gate import Because, Facts, Gate, Kind, Then, Verdict
 from medra.wake.routines import Event, EventKind, Routine, RoutineBook, cron_of, route
@@ -83,9 +85,7 @@ class WakeLog:
         return out
 
     def write(self, row: dict[str, Any]) -> None:
-        self.file.parent.mkdir(parents=True, exist_ok=True)
-        with self.file.open("a") as out:
-            out.write(json.dumps(row, ensure_ascii=False) + "\n")
+        append_line(self.file, json.dumps(row, ensure_ascii=False))
         self._written += 1
         if self._written >= self.settings.wake_log_keep:
             self._compact()
@@ -94,9 +94,7 @@ class WakeLog:
         """Keeps the newest wakes, one line each."""
         self._written = 0
         rows = sorted(self._merged().values(), key=lambda r: r.get("at", ""))[-self.settings.wake_log_keep :]
-        temporary = self.file.with_suffix(".tmp")
-        temporary.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
-        temporary.replace(self.file)
+        write_atomic(self.file, "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
 
     def rows(self) -> list[dict[str, Any]]:
         """Every wake, newest first."""
@@ -146,10 +144,7 @@ class Waker:
         return found if isinstance(found, dict) else {}
 
     def _save_state(self, state: dict[str, str]) -> None:
-        self.state_file.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self.state_file.with_suffix(".tmp")
-        temporary.write_text(json.dumps(state, indent=2))
-        temporary.replace(self.state_file)
+        write_atomic(self.state_file, json.dumps(state, indent=2))
 
     async def tick(self) -> list[dict[str, Any]]:
         """One look at every schedule: each routine with a slot due wakes once, for the latest slot. Returns the wakes."""
@@ -172,7 +167,7 @@ class Waker:
                 continue
             trigger = {"kind": "time", "slot": slot.isoformat(timespec="minutes"), "missed": count - 1}
             row = self._row(routine, trigger)
-            verdict = self.consider(routine, trigger, row, missed=now - slot > timedelta(hours=self.settings.wake_catch_up_hours))
+            verdict = self.consider(routine, trigger, row, missed=missed(self.settings, "routines", now, slot))
             if verdict.then is Then.HOLD:
                 # In quiet hours the slot is left due: it runs once when they end.
                 continue

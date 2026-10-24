@@ -25,6 +25,8 @@ from pathlib import Path
 from typing import Any
 
 from medra.notify.book import clip
+from medra.atomic import write_atomic
+from medra.schedule import missed
 from medra.settings import Settings
 from medra.tools.registry import in_language, language_code
 from medra.wake.gate import Because, Facts, Gate, Kind, Verdict, rules
@@ -74,7 +76,7 @@ def candidate(now: datetime, choice: dict[str, Any], made: str | None, settings:
 def morning_facts(now: datetime, slot: datetime, settings: Settings) -> Facts:
     """What the gate's rules for the summary look at: whether its time is older than `catch_up_hours` (a server that was down
     all morning does not send it at night)."""
-    return Facts(missed=now - slot > timedelta(hours=settings.morning.catch_up_hours))
+    return Facts(missed=missed(settings, "morning", now, slot))
 
 
 def due(now: datetime, choice: dict[str, Any], made: str | None, settings: Settings) -> datetime | None:
@@ -113,10 +115,7 @@ class MorningBook:
         return found if isinstance(found, dict) else {}
 
     def _save(self, name: str, value: dict[str, Any]) -> None:
-        self.folder.mkdir(parents=True, exist_ok=True)
-        temporary = self.folder / (name + ".tmp")
-        temporary.write_text(json.dumps(value, indent=2, ensure_ascii=False))
-        temporary.replace(self.folder / name)
+        write_atomic(self.folder / name, json.dumps(value, indent=2, ensure_ascii=False))
 
     def choice(self) -> dict[str, Any]:
         """On, the time and whether it notifies: the person's, over the settings' defaults; and the language of the phone

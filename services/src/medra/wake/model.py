@@ -17,6 +17,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from medra.atomic import write_atomic
+from medra.schedule import latest_slot
 from medra.settings import GateModel, Settings
 
 # The features of a decision the model reads, from the log's features version 1. `kind.<kind>` ones are added per kind in
@@ -242,11 +244,11 @@ class WakeModel:
         except (KeyError, TypeError, ValueError):
             return None
 
-    def due(self, now: datetime, last: str | None) -> bool:
+    def slot(self, now: datetime, last: str | None) -> datetime | None:
+        """The night's fit that is due at [now], given the day of the [last] one marked (medra/schedule.py)."""
         if self.m.mode == "off":
-            return False
-        hour, minute = (int(p) for p in self.m.fit_at.split(":"))
-        return now.hour * 60 + now.minute >= hour * 60 + minute and last != now.date().isoformat()
+            return None
+        return latest_slot(now, self.m.fit_at, last)
 
     def fit(self, now: datetime) -> dict[str, Any]:
         """Fits the model on the log when there is enough data, and writes it with its report. Without enough data, the
@@ -258,11 +260,7 @@ class WakeModel:
             report["data"] = ready
         else:
             fitted, report = None, {"status": "waiting", "checked_at": now.isoformat(timespec="seconds"), "data": ready}
-        folder = self.path.parent
-        folder.mkdir(parents=True, exist_ok=True)
-        temporary = folder / "model.json.tmp"
-        temporary.write_text(json.dumps({"model": fitted, "report": report}, indent=2))
-        temporary.replace(self.path)
+        write_atomic(self.path, json.dumps({"model": fitted, "report": report}, indent=2))
         return report
 
     def report(self) -> dict[str, Any]:

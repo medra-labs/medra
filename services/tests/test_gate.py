@@ -70,8 +70,8 @@ def before_morning(f: Facts) -> tuple:
 
 
 def before_learning(f: Facts) -> tuple:
-    """Learner.run once the consolidation is due: nothing held it."""
-    return ("go",)
+    """Learner.run once the consolidation is due: only a slot past its catch-up window holds it (medra/schedule.py, V3)."""
+    return ("skip", "missed") if f.missed else ("go",)
 
 
 def before_digest(f: Facts) -> tuple:
@@ -84,7 +84,10 @@ def before_digest(f: Facts) -> tuple:
 
 
 def before_sycophancy(f: Facts) -> tuple:
-    """The sycophancy check (medra/sycophancy.py), new with the gate: only off holds it. By hand it runs even off."""
+    """The sycophancy check (medra/sycophancy.py), new with the gate: a slot past its catch-up window (V3) and off hold it.
+    By hand it runs even off."""
+    if f.missed:
+        return ("skip", "missed")
     return ("skip", "off") if not f.enabled else ("go",)
 
 

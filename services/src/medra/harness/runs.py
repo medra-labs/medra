@@ -25,6 +25,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from medra.atomic import append_line
 from medra.providers.base import Message
 from medra.providers.failures import cause_of
 
@@ -185,9 +186,7 @@ class Runs:
         if agent:
             # A message says which agent it was for, so the conversation's list knows whose it is on any phone.
             event["agent"] = agent
-        log_.path.parent.mkdir(parents=True, exist_ok=True)
-        with log_.path.open("a") as out:
-            out.write(json.dumps(event, ensure_ascii=False) + "\n")
+        append_line(log_.path, json.dumps(event, ensure_ascii=False))
         async with log_.changed:
             log_.events.append(event)
             log_.changed.notify_all()

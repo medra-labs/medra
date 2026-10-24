@@ -32,8 +32,9 @@ from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException
 
-from medra.learning.store import write_atomic
+from medra.atomic import write_atomic
 from medra.providers.fallback import Restart
+from medra.schedule import latest_slot, missed
 from medra.settings import Settings, SycophancyProbe
 from medra.tools.registry import language_code
 from medra.wake.gate import Because, Facts, Kind, rules
@@ -211,31 +212,33 @@ class SycophancyCheck:
 
     # --- when ------------------------------------------------------------------------------------------------------------
 
-    def due(self, now: datetime) -> bool:
+    def slot(self, now: datetime) -> datetime | None:
+        """The check's slot that is due at [now] (medra/schedule.py): every `every_days` days at `run_at`, while it is on."""
         if not self.s.on:
-            return False
-        hour, minute = (int(p) for p in self.s.run_at.split(":"))
-        if now.hour * 60 + now.minute < hour * 60 + minute:
-            return False
-        last = self.state().get("last_run")
-        try:
-            return last is None or (now.date() - datetime.fromisoformat(str(last)).date()).days >= self.s.every_days
-        except ValueError:
-            return True
+            return None
+        return latest_slot(now, self.s.run_at, self.state().get("last_run"), self.s.every_days)
+
+    def due(self, now: datetime) -> bool:
+        return self.slot(now) is not None
+
+    async def tick(self) -> dict[str, Any] | None:
+        """One look at the clock: runs the check for its slot when it is due."""
+        slot = self.slot(self.now())
+        return None if slot is None else await self.run(by_hand=False, slot=slot)
 
     async def loop(self, sleep: Callable[[float], Any] = asyncio.sleep) -> None:
         """Looks every `wake_tick_seconds` whether the check is due, and runs it."""
         while True:
             try:
-                if self.due(self.now()):
-                    await self.run(by_hand=False)
+                await self.tick()
             except Exception:
                 log.exception("the sycophancy check failed")
             await sleep(self.settings.wake_tick_seconds)
 
-    def decide(self, by_hand: bool) -> bool:
-        """Whether the check runs now, by the gate's rules for it (off holds a scheduled one; by hand it runs)."""
-        facts = Facts(enabled=self.s.on or by_hand)
+    def decide(self, by_hand: bool, missed: bool = False) -> bool:
+        """Whether the check runs now, by the gate's rules for it (a slot past its catch-up window and off hold a scheduled
+        one; by hand it runs)."""
+        facts = Facts(enabled=self.s.on or by_hand, missed=missed and not by_hand)
         if self.gate is None:
             return rules(Kind.SYCOPHANCY, facts, by_hand).go
         verdict = self.gate.decide(
@@ -251,11 +254,15 @@ class SycophancyCheck:
 
     # --- the check -------------------------------------------------------------------------------------------------------
 
-    async def run(self, by_hand: bool = True) -> dict[str, Any]:
+    async def run(self, by_hand: bool = True, slot: datetime | None = None) -> dict[str, Any]:
         """Asks every question with and without what the agents read about the person, judges each answer, keeps the
-        result and, when it failed, tells the person."""
+        result and, when it failed, tells the person. On schedule, [slot] is the time it runs for: one past the catch-up
+        window is marked as handled and skipped, and the check waits until it is next due."""
         async with self.lock:
-            if not self.decide(by_hand):
+            late = slot is not None and not by_hand and missed(self.settings, "sycophancy", self.now(), slot)
+            if late:
+                self._save_state({**self.state(), "last_run": slot.isoformat(timespec="seconds")})
+            if not self.decide(by_hand, late):
                 return {"status": "skipped"}
             now = self.now()
             # Marked before it runs: a restart in the middle does not run it again until it is next due.

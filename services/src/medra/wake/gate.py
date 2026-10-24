@@ -19,6 +19,8 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
+from medra.atomic import append_line, write_atomic
+from medra.schedule import missed
 from medra.settings import Settings
 from medra.wake.model import WakeModel
 
@@ -135,7 +137,9 @@ RULES: dict[Kind, list[tuple[Rule, Check, Then]]] = {
     Kind.MORNING: [
         (Rule.MISSED, lambda f: f.missed, Then.DROP),
     ],
-    Kind.LEARNING: [],
+    Kind.LEARNING: [
+        (Rule.MISSED, lambda f: f.missed, Then.SKIP),
+    ],
     Kind.DIGEST: [
         (Rule.OFF, lambda f: not f.enabled, Then.SKIP),
         (Rule.CAP, lambda f: bool(f.cap) and f.count_today >= f.cap, Then.SKIP),
@@ -145,6 +149,7 @@ RULES: dict[Kind, list[tuple[Rule, Check, Then]]] = {
         (Rule.CAP, lambda f: bool(f.cap) and f.count_today >= f.cap, Then.SKIP),
     ],
     Kind.SYCOPHANCY: [
+        (Rule.MISSED, lambda f: f.missed, Then.SKIP),
         (Rule.OFF, lambda f: not f.enabled, Then.SKIP),
     ],
     Kind.NOTICE: [
@@ -219,9 +224,7 @@ class DecisionLog:
         return sorted(f.stem.removeprefix("decisions-") for f in self.folder.glob("decisions-*.jsonl"))
 
     def append(self, day: str, row: dict[str, Any]) -> None:
-        self.folder.mkdir(parents=True, exist_ok=True)
-        with self.file(day).open("a") as out:
-            out.write(json.dumps(row, ensure_ascii=False) + "\n")
+        append_line(self.file(day), json.dumps(row, ensure_ascii=False))
 
     def day(self, day: str) -> dict[str, dict[str, Any]]:
         """Every decision of [day] by id, merged, in the order they were made."""
@@ -572,10 +575,14 @@ class Gate:
         report, or None when it was not its time."""
         now = self.now()
         state = self._state()
-        if self.settings.gate.model.mode == "off" or not (force or self.model.due(now, state.get("model_fitted"))):
+        slot = None if force else self.model.slot(now, state.get("model_fitted"))
+        if self.settings.gate.model.mode == "off" or not (force or slot is not None):
             return None
-        # Marked before it runs: a fit that fails is not tried again every tick.
-        self._save_state({**state, "model_fitted": now.date().isoformat()})
+        # Marked before it runs: a fit that fails, or a restart in the middle, does not fit again for the same night.
+        self._save_state({**state, "model_fitted": (slot or now).date().isoformat()})
+        if slot is not None and missed(self.settings, "wake_model", now, slot):
+            # The server was down past the catch-up window (medra/schedule.py): tonight's fit comes as usual.
+            return None
         return self.model.fit(now)
 
     def _state(self) -> dict[str, Any]:
@@ -586,11 +593,7 @@ class Gate:
         return found if isinstance(found, dict) else {}
 
     def _save_state(self, state: dict[str, Any]) -> None:
-        folder = self.settings.gate.dir
-        folder.mkdir(parents=True, exist_ok=True)
-        temporary = folder / "state.json.tmp"
-        temporary.write_text(json.dumps(state, indent=2))
-        temporary.replace(folder / "state.json")
+        write_atomic(self.settings.gate.dir / "state.json", json.dumps(state, indent=2))
 
     # --- reading ---------------------------------------------------------------------------------------------------------
 

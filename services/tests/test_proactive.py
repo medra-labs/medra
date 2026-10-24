@@ -5,10 +5,9 @@ from datetime import date, datetime, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-import medra.proactive as proactive
 from medra.harness.manifest import AgentManifest
 from medra.providers.base import ToolCall
-from medra.proactive import ProactiveError, next_run, prepare_day_card, read_card, run_schedule
+from medra.proactive import ProactiveError, prepare_day_card, read_card, run_schedule
 from medra.server import create_app, load_agents
 from medra.settings import Settings
 from medra.tools.notes import notes_tools
@@ -123,7 +122,7 @@ async def test_a_failed_write_leaves_no_card_and_no_stray_file(tmp_path, monkeyp
     def broken(src, dst):
         raise OSError("disk")
 
-    monkeypatch.setattr(proactive.os, "replace", broken)
+    monkeypatch.setattr("medra.atomic.os.replace", broken)
     with pytest.raises(OSError):
         await prepare_day_card(settings, planner(), Scripted(SCREEN), DAY)
     assert list((tmp_path / "cards").iterdir()) == []
@@ -146,25 +145,17 @@ async def test_the_standing_instruction_is_a_setting(tmp_path):
     assert provider.calls[0][-1] == {"role": "user", "content": "Prepare 2026-10-17."}
 
 
-def test_next_run_is_today_when_the_time_has_not_come_and_tomorrow_when_it_has():
-    tz = timezone.utc
-    assert next_run(datetime(2026, 10, 17, 6, 0, tzinfo=tz), "07:30") == datetime(2026, 10, 17, 7, 30, tzinfo=tz)
-    assert next_run(datetime(2026, 10, 17, 7, 30, tzinfo=tz), "07:30") == datetime(2026, 10, 18, 7, 30, tzinfo=tz)
-    assert next_run(datetime(2026, 12, 31, 23, 0, tzinfo=tz), "00:05") == datetime(2027, 1, 1, 0, 5, tzinfo=tz)
-
-
 def test_the_time_must_be_a_clock_time():
     with pytest.raises(ValueError):
         Settings(proactive_time="25:00")
 
 
 @pytest.mark.anyio
-async def test_the_schedule_prepares_for_that_day_and_survives_a_failure():
+async def test_the_schedule_prepares_for_that_day_once_and_survives_a_failure(tmp_path):
     tz = timezone.utc
     moments = iter(
         [
             datetime(2026, 10, 17, 6, 0, tzinfo=tz),
-            datetime(2026, 10, 17, 7, 0, tzinfo=tz),
             datetime(2026, 10, 17, 7, 0, 1, tzinfo=tz),
             datetime(2026, 10, 17, 7, 1, tzinfo=tz),
         ]
@@ -173,16 +164,18 @@ async def test_the_schedule_prepares_for_that_day_and_survives_a_failure():
 
     async def sleep(seconds):
         slept.append(seconds)
-        if len(slept) == 2:
+        if len(slept) == 3:
             raise asyncio.CancelledError
 
     async def prepare(day):
         prepared.append(day)
         raise RuntimeError("the model was down")
 
+    settings = Settings(proactive_time="07:00", proactive_dir=tmp_path / "cards")
     with pytest.raises(asyncio.CancelledError):
-        await run_schedule(Settings(proactive_time="07:00"), prepare, now=lambda: next(moments), sleep=sleep)
-    assert slept[0] == 3600 and prepared == [date(2026, 10, 17)]
+        await run_schedule(settings, prepare, now=lambda: next(moments), sleep=sleep)
+    # A failed card is not tried again every tick: tomorrow's comes as usual.
+    assert slept == [settings.wake_tick_seconds] * 3 and prepared == [date(2026, 10, 17)]
 
 
 def app_with(tmp_path, provider=None, **more):

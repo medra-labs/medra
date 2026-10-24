@@ -34,8 +34,9 @@ from medra.learning.store import LEARNERS, SignalStore
 from medra.learning.visit_events import new_visits, stays_as_rows
 from medra.learning.visits import VISIT_MODEL, find, visits_for_routines
 from medra.memory.book import MemoryBook
+from medra.schedule import latest_slot, missed
 from medra.settings import Settings
-from medra.wake.gate import Because, Facts, Kind
+from medra.wake.gate import Because, Facts, Kind, rules
 
 log = logging.getLogger("medra")
 
@@ -280,34 +281,38 @@ class Learner:
     def digesting(self) -> bool:
         return self.digests is not None and self.digests.on
 
-    def due(self, now: datetime) -> bool:
+    def slot(self, now: datetime) -> datetime | None:
+        """The night's slot that is due at [now] (medra/schedule.py), when there is something to consolidate."""
         if not self.settings.learning.enabled or not (
             any(self.runs(n) for n in LEARNERS) or self.finds_visits() or self.cuts_segments() or self.digesting()
         ):
-            return False
-        return minutes(now) >= parse_clock(self.settings.learning.consolidate_at) and self._made() != now.date().isoformat()
+            return None
+        return latest_slot(now, self.settings.learning.consolidate_at, self._made())
 
-    async def make(self, trigger: str) -> dict[str, Any]:
+    def due(self, now: datetime) -> bool:
+        return self.slot(now) is not None
+
+    async def make(self, trigger: str, slot: datetime | None = None) -> dict[str, Any]:
+        """Consolidates now. On schedule, [slot] is the night it runs for: one past the catch-up window is marked and skipped."""
         async with self.lock:
             now = self.now()
             switches = self.store.switches()
-            switches["consolidated"] = now.date().isoformat()
+            switches["consolidated"] = (slot or now).date().isoformat()
             self.store._save_switches(switches)  # marked before it runs: a restart in the middle does not run it twice
-            decision = None
+            facts = Facts(missed=slot is not None and missed(self.settings, "consolidation", now, slot))
+            because = Because.SCHEDULE if trigger == "time" else Because.HAND
+            context = {"routine": "learning", "slot": slot.isoformat(timespec="minutes") if slot else None, "learners": [n for n in LEARNERS if self.runs(n)]}
             if self.gate is not None:
-                verdict = self.gate.decide(
-                    Kind.LEARNING,
-                    Facts(),
-                    agent="general",
-                    subject="learning",
-                    because=Because.SCHEDULE if trigger == "time" else Because.HAND,
-                    by_hand=trigger != "time",
-                    context={"routine": "learning", "learners": [n for n in LEARNERS if self.runs(n)]},
-                )
-                decision = verdict.id
-            row = {"id": f"l{now.strftime('%Y%m%d%H%M%S')}", "agent": "general", "routine": "learning", "name": self.facts.note_name(self.store.language()), "trigger": {"kind": trigger},
+                verdict = self.gate.decide(Kind.LEARNING, facts, agent="general", subject="learning", because=because, by_hand=trigger != "time", context=context)
+            else:
+                verdict = rules(Kind.LEARNING, facts, trigger != "time")
+            decision = verdict.id
+            row = {"id": f"l{now.strftime('%Y%m%d%H%M%S')}", "agent": "general", "routine": "learning", "name": self.facts.note_name(self.store.language()), "trigger": {"kind": trigger, **({"slot": context["slot"]} if slot else {})},
                    "at": now.isoformat(timespec="seconds"), "conversation": "", "opens": "learning", "outcome": "running",
                    **({"decision": decision} if decision else {})}
+            if not verdict.go:
+                self.log_wake({**row, "outcome": "skipped", "reason": str(verdict.rule)})
+                return {"skipped": str(verdict.rule)}
             self.log_wake(row)
             try:
                 result = self.consolidate()
@@ -331,11 +336,15 @@ class Learner:
             self.log_wake({"id": row["id"], "outcome": "done", "summary": summary, "ended": self.now().isoformat(timespec="seconds")})
             return result
 
+    async def tick(self) -> dict[str, Any] | None:
+        """One look at the clock: consolidates for the night's slot when it is due."""
+        slot = self.slot(self.now())
+        return None if slot is None else await self.make("time", slot)
+
     async def run(self, sleep: Callable[[float], Awaitable[None]] = asyncio.sleep) -> None:
         while True:
             try:
-                if self.due(self.now()):
-                    await self.make("time")
+                await self.tick()
             except Exception:
                 log.exception("learning's consolidation failed")
             await sleep(self.settings.wake_tick_seconds)

@@ -956,8 +956,7 @@ class AppBook:
         rows.append({"id": offer, "template": template_id, "subject": clean_text(resolved[template.params[0].name], 80), "at": self._today().isoformat()})
         if self.settings.app_offers_remembered:
             rows = rows[-self.settings.app_offers_remembered :]
-        self.settings.apps_dir.mkdir(parents=True, exist_ok=True)
-        self._declined_file().write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n")
+        write_atomic(self._declined_file(), json.dumps(rows, indent=2, ensure_ascii=False) + "\n")
         return offer
 
 

@@ -8,17 +8,17 @@ JSON file per date, so a second request for the same day returns it without call
 import asyncio
 import json
 import logging
-import os
 import re
-import tempfile
 from collections.abc import Awaitable, Callable
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
 from medra.harness.loop import Check, run_turn
 from medra.harness.manifest import AgentManifest, Effect, Permission, decide, effect_of
+from medra.atomic import write_atomic
 from medra.providers.base import ModelProvider
+from medra.schedule import latest_slot, missed
 from medra.settings import Settings
 from medra.tools.registry import ToolEntry
 
@@ -44,19 +44,8 @@ def read_card(settings: Settings, day: date) -> dict[str, Any] | None:
 
 
 def write_json(path: Path, value: dict[str, Any]) -> None:
-    """Written to a temporary file in the same folder and renamed, so a reader never sees half of it."""
-    folder = path.parent
-    folder.mkdir(parents=True, exist_ok=True)
-    fd, name = tempfile.mkstemp(dir=folder, prefix=".card-", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w") as out:
-            json.dump(value, out, ensure_ascii=False, indent=2)
-            out.flush()
-            os.fsync(out.fileno())
-        os.replace(name, path)
-    except BaseException:
-        Path(name).unlink(missing_ok=True)
-        raise
+    """Written whole or not at all (medra/atomic.py)."""
+    write_atomic(path, json.dumps(value, ensure_ascii=False, indent=2))
 
 
 def write_card(settings: Settings, day: date, card: dict[str, Any]) -> None:
@@ -165,11 +154,25 @@ async def prepare_day_card(
     return card
 
 
-def next_run(now: datetime, at: str) -> datetime:
-    """The next moment the local time of day [at] ("HH:MM") comes, today if it has not passed yet."""
-    hour, minute = (int(part) for part in at.split(":"))
-    target = datetime.combine(now.date(), time(hour, minute), tzinfo=now.tzinfo)
-    return target if target > now else target + timedelta(days=1)
+async def card_tick(settings: Settings, prepare: Callable[[date], Awaitable[object]], now: datetime) -> str | None:
+    """One look at the clock (medra/schedule.py): when the day's slot is due it is marked first, so a restart in the middle
+    never makes it twice, then the card is prepared, unless the slot is past `proactive_catch_up_hours`. Returns what
+    happened: "made", "missed", or None when nothing was due."""
+    file = settings.proactive_dir / "state.json"
+    try:
+        state = json.loads(file.read_text())
+    except (OSError, json.JSONDecodeError):
+        state = {}
+    state = state if isinstance(state, dict) else {}
+    slot = latest_slot(now, settings.proactive_time, state.get("made"))
+    if slot is None:
+        return None
+    write_atomic(file, json.dumps({**state, "made": slot.date().isoformat()}, indent=2))
+    if missed(settings, "day_card", now, slot):
+        log.info("the day card of %s was missed while the server was down; tomorrow's comes as usual", slot.date())
+        return "missed"
+    await prepare(now.date())
+    return "made"
 
 
 async def run_schedule(
@@ -178,11 +181,11 @@ async def run_schedule(
     now: Callable[[], datetime] = lambda: datetime.now().astimezone(),
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> None:
-    """Waits for the configured time every day and prepares the card. A failed run is logged and tried again tomorrow."""
+    """Looks every `wake_tick_seconds` whether the day's card is due and prepares it. A failed run is logged and tried
+    again tomorrow."""
     while True:
-        current = now()
-        await sleep((next_run(current, settings.proactive_time) - current).total_seconds())
         try:
-            await prepare(now().date())
+            await card_tick(settings, prepare, now())
         except Exception:
             log.exception("the scheduled day card failed")
+        await sleep(settings.wake_tick_seconds)
