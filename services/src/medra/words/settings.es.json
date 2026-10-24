@@ -69,7 +69,7 @@
  },
  "away.sources": {
   "title": "Tipos de trabajo",
-  "description": "Los tipos de trabajo en segundo plano que reúne el bloque: despertares de rutinas, turnos que esperan o fallaron, trabajo encargado a otro agente, apps creadas o cambiadas, notas guardadas y cambios que el sistema propuso o hizo en sus propias piezas."
+  "description": "Los tipos de trabajo en segundo plano que reúne el bloque: despertares de rutinas, turnos que esperan o fallaron, trabajo encargado a otro agente, apps creadas o cambiadas, notas guardadas, cambios que el sistema propuso o hizo en sus propias piezas y cuántos cambios a tus notas esperan tu respuesta."
  },
  "away.seen_keep": {
   "title": "Entradas vistas",
@@ -85,7 +85,7 @@
  },
  "away.words": {
   "title": "Textos de las entradas",
-  "description": "Lo que dice una entrada, por código de idioma; el inglés es el idioma de reserva. {question}, {agent}, {title}, {app}, {note} y {line} se rellenan."
+  "description": "Lo que dice una entrada, por código de idioma; el inglés es el idioma de reserva. {question}, {agent}, {title}, {app}, {note}, {line} y {count} se rellenan."
  },
  "adapting": {
   "title": "Adaptación",

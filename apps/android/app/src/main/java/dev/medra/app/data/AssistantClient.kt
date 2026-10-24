@@ -268,6 +268,15 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
   /** Deletes an incognito conversation on the server, as it closes. True when the server took it. */
   suspend fun forget(conversation: String): Boolean = connection.request("DELETE", conversationPath(conversation) ?: return false)?.code == 200
 
+  /**
+   * The person deleted the conversation on the phone: the server forgets what memory made of it (its summaries and the
+   * note proposals from them) and keeps its log. True only when the server said it did.
+   */
+  suspend fun forgetMemory(conversation: String): Boolean {
+    val reply = connection.request("DELETE", conversationPath(conversation, "/memory") ?: return false) ?: return false
+    return reply.code == 200 && runCatching { (Json.parseToJsonElement(reply.body).jsonObject["ok"] as? JsonPrimitive)?.content == "true" }.getOrDefault(false)
+  }
+
   /** A few requests an empty conversation with [agent] offers, in the phone's language; null when the server was not reached. */
   suspend fun examples(agent: String): List<Example>? {
     val lang = java.util.Locale.getDefault().toLanguageTag()

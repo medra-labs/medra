@@ -13,6 +13,28 @@ class ConversationStoreTest {
   private fun conversation(id: String, updated: Long) = Conversation(id, "Gloves", updated, "Medra", "sparkles", listOf(StoredTurn("hi", "Hola")))
 
   @Test
+  fun aDeletedConversationOwesItsMemoryUntilTheServerForgetsIt() = kotlinx.coroutines.test.runTest {
+    val store = ConversationStore(folder.root)
+    store.save(conversation("a", 1))
+    store.save(conversation("b", 2))
+    store.delete("a")
+    store.delete("b")
+    assertEquals(setOf("a", "b"), store.memoryOwed())
+    // The server is not reached for "b": it stays owed and is asked again next time; "a" is done.
+    val asked = mutableListOf<String>()
+    assertEquals(listOf("a"), forgetDeletedMemory(store) { id -> asked += id; id == "a" })
+    assertEquals(setOf("b"), store.memoryOwed())
+    assertEquals(listOf("b"), forgetDeletedMemory(store) { id -> asked += id; true })
+    assertEquals(emptySet<String>(), store.memoryOwed())
+    assertEquals(listOf("a", "b", "b"), asked)
+    // A failure that throws is the same as not reached; the conversation stays deleted either way.
+    store.delete("c")
+    assertEquals(emptyList<String>(), forgetDeletedMemory(store) { error("offline") })
+    assertEquals(setOf("c"), store.memoryOwed())
+    assertEquals(setOf("a", "b", "c"), store.deleted())
+  }
+
+  @Test
   fun aConversationComesBackAsItWasSaved() {
     val store = ConversationStore(folder.root)
     store.save(conversation("a", 1))

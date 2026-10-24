@@ -99,6 +99,7 @@ fun LearningScreen(
   onNote: (String) -> Unit = {},
   onNotes: () -> Unit = {},
   onPreferences: () -> Unit = {},
+  onConversation: (id: String, agent: String?) -> Unit = { _, _ -> },
 ) {
   val context = LocalContext.current
   val model: LearningViewModel = viewModel(key = "learning") { learningModel(context, api) }
@@ -121,7 +122,7 @@ fun LearningScreen(
     if ((learning != null || state.about != null) && state.nothingKnown) {
       EmptyState(stringResource(R.string.learning_empty), icon = "sprout")
     }
-    if (state.about != null) KnownSections(state, model, removals, onNote, onNotes, onPreferences)
+    if (state.about != null) KnownSections(state, model, removals, onNote, onNotes, onPreferences, onConversation)
     else for ((kind, _) in FACT_KINDS) {
       val facts = state.facts.filter { it.kind == kind }
       val forgotten = learning?.forgottenKinds.orEmpty().contains(kind)

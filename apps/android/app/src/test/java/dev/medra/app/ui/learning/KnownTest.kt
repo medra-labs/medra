@@ -4,6 +4,8 @@ import dev.medra.app.R
 import dev.medra.app.data.About
 import dev.medra.app.data.Acted
 import dev.medra.app.data.AddOffer
+import dev.medra.app.data.Decided
+import dev.medra.app.data.ProposalBack
 import dev.medra.app.data.Fact
 import dev.medra.app.data.KnownItem
 import dev.medra.app.data.KnownOrigin
@@ -55,6 +57,13 @@ private class AboutApi(var about: About? = LearningClient.json.decodeFromString<
     Acted(item.copy(state = if (action == Known.RESTORE || action == Known.CORRECT) Known.HOLDS else Known.INVALIDATED))
   }
 
+  /** What the server answers to a proposal's answer; by default, what a server that took it would. */
+  var decided: (KnownItem, String, String?) -> Decided? = { item, answer, text ->
+    if (answer == Known.REJECT) Decided(ProposalBack(item.id, "", "rejected"))
+    else Decided(ProposalBack(item.id, "", "accepted", "- ${text ?: item.text}"), KnownItem(Known.NOTE, "Training:a", text ?: item.text, state = Known.HOLDS))
+  }
+
+  override suspend fun decide(item: KnownItem, answer: String, text: String?): Decided? { calls += "$answer ${item.id} ${text.orEmpty()}".trim(); return decided(item, answer, text) }
   override suspend fun about() = about
   override suspend fun act(item: KnownItem, action: String, text: String?): Acted? { calls += "$action ${item.kind} ${item.id} ${text.orEmpty()}".trim(); return answer(item, action) }
   override suspend fun offers() = emptyList<AddOffer>()
@@ -95,11 +104,16 @@ class KnownTest {
     *Known.ACTIONS.map { (Known.PROPOSED to it) to null }.toTypedArray(),
     *Known.ACTIONS.map { (Known.NOTE_PROPOSAL to it) to null }.toTypedArray(),
     *Known.ACTIONS.map { (Known.PLACE to it) to null }.toTypedArray(),
+    // A proposal for the notes is answered; nothing else is.
+    (Known.NOTE_PROPOSAL to Known.ACCEPT) to MemoryAction.Decide(R.string.proposal_accept, "check", RemovalKind.ProposalAccepted, Known.ACCEPT),
+    (Known.NOTE_PROPOSAL to Known.ACCEPT_EDITED) to MemoryAction.Edit(R.string.proposal_edit_accept, "pencil"),
+    (Known.NOTE_PROPOSAL to Known.REJECT) to MemoryAction.Decide(R.string.proposal_reject, "x", RemovalKind.ProposalRejected, Known.REJECT),
+    *Known.KINDS.filter { it != Known.NOTE_PROPOSAL }.flatMap { k -> Known.ANSWERS.map { (k to it) to null } }.toTypedArray(),
   )
 
   @Test
   fun `what the phone does with each action, over every kind and action`() {
-    assertEquals(Known.KINDS.flatMap { k -> Known.ACTIONS.map { k to it } }.toSet(), table.keys)
+    assertEquals(Known.KINDS.flatMap { k -> (Known.ACTIONS + Known.ANSWERS).map { k to it } }.toSet(), table.keys)
     table.forEach { (pair, expected) -> assertEquals("$pair", expected, memoryAction(pair.first, pair.second)) }
     // An action or a kind the phone does not know yet is not shown.
     assertNull(memoryAction(Known.NOTE, "delete"))
@@ -111,6 +125,83 @@ class KnownTest {
     val line = KnownItem(Known.NOTE, "n:1", "x", state = Known.HOLDS, actions = listOf(Known.CORRECT, Known.INVALIDATE, "something new"))
     assertEquals(listOf(Known.CORRECT, Known.INVALIDATE), actionsOf(line).map { it.first })
     assertEquals(emptyList<String>(), actionsOf(KnownItem(Known.PLACE, "p1.0", state = Known.WAITING)).map { it.first })
+  }
+
+  private fun proposal(op: String, line: String?, new: String?, untrusted: Boolean = false, conversation: String? = "c1", state: String = Known.WAITING) =
+    KnownItem(
+      Known.NOTE_PROPOSAL, "p-$op", new ?: line.orEmpty(),
+      origin = KnownOrigin("conversation", conversation, "general"),
+      validFrom = "2026-10-22T03:00:00+02:00",
+      state = state,
+      context = kotlinx.serialization.json.buildJsonObject {
+        put("op", kotlinx.serialization.json.JsonPrimitive(op))
+        put("note", kotlinx.serialization.json.JsonPrimitive("Training"))
+        put("line", line?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
+        put("new", new?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
+        put("reason", kotlinx.serialization.json.JsonPrimitive("said in the conversation"))
+        put("untrusted", kotlinx.serialization.json.JsonPrimitive(untrusted))
+      },
+    )
+
+  @Test
+  fun `each of the three ops of a proposal shows what it does, the old and the new line, and its answers`() {
+    val add = proposalShown(proposal(Known.ADD, null, "Runs on Sundays"))!!
+    assertEquals(ProposalShown(R.string.proposal_op_add, "Training", null, "Runs on Sundays", "said in the conversation", false, "c1", "general"), add)
+    val update = proposalShown(proposal(Known.UPDATE, "Runs on Sundays", "Runs on Saturdays"))!!
+    assertEquals(R.string.proposal_op_update to ("Runs on Sundays" to "Runs on Saturdays"), update.op to (update.old to update.new))
+    val gone = proposalShown(proposal(Known.INVALIDATE, "Runs on Sundays", null, untrusted = true))!!
+    assertEquals(R.string.proposal_op_invalidate to ("Runs on Sundays" to null), gone.op to (gone.old to gone.new))
+    assertTrue(gone.untrusted)
+    // Accept, edit and accept, reject; a line that no longer holds has nothing to edit.
+    assertEquals(Known.ANSWERS, actionsOf(proposal(Known.ADD, null, "x")).map { it.first })
+    assertEquals(Known.ANSWERS, actionsOf(proposal(Known.UPDATE, "x", "y")).map { it.first })
+    assertEquals(listOf(Known.ACCEPT, Known.REJECT), actionsOf(proposal(Known.INVALIDATE, "x", null)).map { it.first })
+    // Decided, or an op the phone does not know: no answers, and nothing shown for the unknown one.
+    assertEquals(emptyList<String>(), answersOf(proposal(Known.ADD, null, "x", state = "accepted")))
+    assertNull(proposalShown(proposal("merge", "x", "y")))
+    assertNull(proposalShown(KnownItem(Known.NOTE, "n:1", "x")))
+    // Without a conversation it does not open one.
+    assertNull(proposalShown(proposal(Known.ADD, null, "x", conversation = null))!!.conversation)
+  }
+
+  @Test
+  fun `an answer to a proposal is a success only when the note shows it`() {
+    fun back(state: String, item: KnownItem?, applied: String? = null) = Decided(ProposalBack("p", "", state, applied), item)
+    val holds = KnownItem(Known.NOTE, "Training:a", "Runs on Saturdays", state = Known.HOLDS)
+    val gone = holds.copy(state = Known.INVALIDATED)
+    assertTrue(decisionShows(Known.REJECT, Known.ADD, null, back("rejected", null)))
+    assertFalse(decisionShows(Known.REJECT, Known.ADD, null, back("proposed", null)))
+    assertTrue(decisionShows(Known.ACCEPT, Known.ADD, null, back("accepted", holds, "- Runs on Saturdays")))
+    assertFalse(decisionShows(Known.ACCEPT, Known.ADD, null, back("accepted", null)))
+    assertFalse(decisionShows(Known.ACCEPT, Known.UPDATE, null, back("proposed", holds)))
+    // Edited: the note has the person's words.
+    assertTrue(decisionShows(Known.ACCEPT, Known.UPDATE, "Runs on  Saturdays", back("accepted", holds, "- Runs on Saturdays")))
+    assertFalse(decisionShows(Known.ACCEPT, Known.UPDATE, "Runs on Fridays", back("accepted", holds, "- Runs on Saturdays")))
+    assertTrue(decisionShows(Known.ACCEPT, Known.INVALIDATE, null, back("accepted", gone)))
+    assertFalse(decisionShows(Known.ACCEPT, Known.INVALIDATE, null, back("accepted", holds)))
+  }
+
+  @Test
+  fun `a proposal answered is sent with the person's words and read back`() = runTest(dispatcher) {
+    val api = AboutApi()
+    val model = LearningViewModel(api)
+    advanceUntilIdle()
+    val item = proposal(Known.UPDATE, "Runs on Sundays", "Runs on Saturdays")
+    var ok = false
+    launch { ok = model.decide(item, Known.ACCEPT, "Runs on Fridays") }
+    advanceUntilIdle()
+    assertTrue(ok)
+    assertEquals("accept p-update Runs on Fridays", api.calls.last())
+    launch { ok = model.decide(item, Known.REJECT) }
+    advanceUntilIdle()
+    assertTrue(ok)
+    assertFalse(model.state.value.failed)
+    // Not reached: not a success, and the screen says so.
+    api.decided = { _, _, _ -> null }
+    launch { ok = model.decide(item, Known.ACCEPT) }
+    advanceUntilIdle()
+    assertFalse(ok)
+    assertTrue(model.state.value.failed)
   }
 
   @Test

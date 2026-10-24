@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.Box
 import dev.medra.app.contract.Thread
 import dev.medra.app.data.Conversation
 import dev.medra.app.data.ConversationStore
+import dev.medra.app.data.forgetDeletedMemory
 import dev.medra.app.data.AssistantClient
 import dev.medra.app.data.shownTitle
 import dev.medra.app.ui.motion.SoftText
@@ -80,6 +81,7 @@ import kotlinx.coroutines.withContext
 fun ConversationsScreen(onOpen: (id: String, agent: String) -> Unit, onNew: () -> Unit, modifier: Modifier = Modifier) {
   val context = LocalContext.current
   val store = remember { ConversationStore(context.applicationContext) }
+  val client = remember { AssistantClient() }
   // Null until the first read ends: that is the only moment with nothing to show, so the only one with a skeleton.
   var conversations by remember { mutableStateOf<List<Conversation>?>(null) }
   var deleting by remember { mutableStateOf<String?>(null) }
@@ -90,8 +92,10 @@ fun ConversationsScreen(onOpen: (id: String, agent: String) -> Unit, onNew: () -
     conversations = withContext(Dispatchers.IO) { store.all() }
     // The server keeps every conversation: those started on another phone, by a routine or before a reinstall join the list,
     // and the server names them in the background, so a title that changed comes in softly where the old one was.
-    val server = AssistantClient().conversations() ?: return@LaunchedEffect
+    val server = client.conversations() ?: return@LaunchedEffect
     conversations = withContext(Dispatchers.IO) { store.listed(server) }
+    // A deletion whose memory the server could not forget then is asked again, now that it answers.
+    withContext(Dispatchers.IO) { forgetDeletedMemory(store, client::forgetMemory) }
   }
   val scroll = rememberScrollState()
   var query by rememberSaveable { mutableStateOf("") }
@@ -147,7 +151,8 @@ fun ConversationsScreen(onOpen: (id: String, agent: String) -> Unit, onNew: () -
                       detail,
                       hide = { hidden = hidden + c.id },
                       restore = { hidden = hidden - c.id },
-                      commit = { withContext(Dispatchers.IO) { store.delete(c.id) }; true },
+                      // Gone from the phone once the Undo is over; then the server forgets what memory made of it.
+                      commit = { withContext(Dispatchers.IO) { store.delete(c.id); forgetDeletedMemory(store, client::forgetMemory) }; true },
                     )
                   },
                   label = stringResource(R.string.delete),

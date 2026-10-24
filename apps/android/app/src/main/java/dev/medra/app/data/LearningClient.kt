@@ -136,6 +136,17 @@ data class Acted(val item: KnownItem?)
 @Serializable
 private data class ActedReply(val item: KnownItem? = null)
 
+/** A proposal for the person's notes as the server decided it: its state now and, once accepted, the line as written. */
+@Serializable
+data class ProposalBack(val id: String = "", val op: String = "", val state: String = "", val applied: String? = null)
+
+/**
+ * What the person's answer to a proposal ([LearningApi.decide]) answered: the proposal as decided and, after an accept, the
+ * note's line as the view reads it back (the one in the history after "Ya no vale").
+ */
+@Serializable
+data class Decided(val proposal: ProposalBack = ProposalBack(), val item: KnownItem? = null)
+
 /** What "Lo que sé de ti" and the offers read and change, so the screens can be tested without a server. */
 interface LearningApi {
   /** Everything Medra knows, by section (`GET /memory/about`); null when the server does not have the view or was not reached. */
@@ -143,6 +154,12 @@ interface LearningApi {
 
   /** Does [action] to [item] (`correct` with [text], `invalidate`, `restore`, `forget`); what it read back, or null when not taken. */
   suspend fun act(item: KnownItem, action: String, text: String? = null): Acted? = null
+
+  /**
+   * The person's [answer] (`accept` or `reject`) to a proposal for their notes (`POST /memory/proposals/{id}/{answer}`),
+   * accepted with their own [text] when they edited it. What the server read back, or null when not taken.
+   */
+  suspend fun decide(item: KnownItem, answer: String, text: String? = null): Decided? = null
 
   suspend fun offers(): List<AddOffer>?
   /** Accepts an offer; the offers left after it, or null when the server did not take it. */
@@ -186,6 +203,11 @@ class LearningClient(private val connection: Connection = Connection.shared(), p
     val body = JsonObject(if (text != null) mapOf("text" to JsonPrimitive(text)) else emptyMap()).toString()
     val path = "/memory/about/${pathPart(item.kind)}/${pathPart(item.id)}/${pathPart(action)}?${lang()}"
     return connection.request("POST", path, body)?.ok()?.let { runCatching { Acted(json.decodeFromString<ActedReply>(it).item) }.getOrNull() }
+  }
+
+  override suspend fun decide(item: KnownItem, answer: String, text: String?): Decided? {
+    val body = JsonObject(if (text != null) mapOf("text" to JsonPrimitive(text)) else emptyMap()).toString()
+    return connection.request("POST", "/memory/proposals/${pathPart(item.id)}/${pathPart(answer)}?${lang()}", body)?.ok()?.let { runCatching { json.decodeFromString<Decided>(it) }.getOrNull() }
   }
 
   override suspend fun learning(): Learning? = connection.request("GET", "/learning?${lang()}")?.ok()?.let { runCatching { json.decodeFromString<Learning>(it) }.getOrNull() }

@@ -29,6 +29,10 @@ enum class RemovalKind {
   KnownLine,
   /** A preference the person gave, forgotten in "Lo que sé de ti": what was learned, or the default, counts again. */
   Preference,
+  /** A change proposed for the person's notes, accepted in "Lo que sé de ti": it is written when the Undo is over. */
+  ProposalAccepted,
+  /** A change proposed for the person's notes, rejected: it is not proposed again. */
+  ProposalRejected,
 }
 
 /**

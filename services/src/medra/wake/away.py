@@ -1,9 +1,9 @@
 """What agents did in the background since the person last looked: the home's "Mientras no estabas" block.
 
-Six kinds of source feed it, each read by its own function in `READERS`: a routine's wake (from the wake log), a turn the
+Seven kinds of source feed it, each read by its own function in `READERS`: a routine's wake (from the wake log), a turn the
 person started that now waits for their yes or failed, work handed to another agent that finished, an app an agent made or
-changed, a note an agent kept, and a change the system proposed or made to its own pieces (adapt/), with approve and
-decline, or undo, in place. Each gives entries with a `status`: `approval` (it waits for the person's yes before
+changed, a note an agent kept, a change the system proposed or made to its own pieces (adapt/), with approve and
+decline, or undo, in place, and how many changes to the person's notes wait for their answer (memory/proposals.py). Each gives entries with a `status`: `approval` (it waits for the person's yes before
 anything goes out), `failed`, `done` or `info`.
 
 One function, `assemble`, decides what the block shows and in which order, for every kind alike: what waits for approval
@@ -45,6 +45,7 @@ class Source(StrEnum):
     APP = "app"  # an agent made or changed an app
     NOTE = "note"  # an agent kept something in a note
     CHANGE = "change"  # an agent proposed or made a change to an agent or a skill
+    PROPOSAL = "proposal"  # changes to the person's notes wait for their answer, as one count
 
 
 class Status(StrEnum):
@@ -73,6 +74,8 @@ class World:
     # The system's changes to its own pieces (adapt/book.ChangeBook), and the language the block is read in.
     changes: Any = None
     language: str | None = None
+    # The changes proposed to the person's notes (memory/proposals.NoteProposals).
+    proposals: Any = None
 
     def since(self) -> datetime:
         return self.waker.now() - timedelta(hours=self.settings.wake_away_hours)
@@ -333,6 +336,22 @@ def change_entries(world: World) -> list[dict[str, Any]]:
     return out
 
 
+def proposal_entries(world: World) -> list[dict[str, Any]]:
+    """One quiet entry while changes proposed to the person's notes wait: how many, opening "Lo que sé de ti", where they
+    are answered one by one. A new proposal makes it news again, even after the person saw the count."""
+    if world.proposals is None:
+        return []
+    waiting = world.proposals.listing()
+    if not waiting:
+        return []
+    newest = waiting[0]
+    count = len(waiting)
+    face = world.face(world.settings.core_agent)
+    line = world.say("proposal_one" if count == 1 else "proposals", count=count)
+    at = str(newest.get("made") or world.waker.now().isoformat(timespec="seconds"))
+    return [entry(Source.PROPOSAL, Status.INFO, str(newest["id"]), world.say("proposals_title"), line, at, face, {"kind": "known", "id": "proposals"}, count=count)]
+
+
 READERS: dict[Source, Callable[[World], list[dict[str, Any]]]] = {
     Source.ROUTINE: routine_entries,
     Source.RUN: run_entries,
@@ -340,6 +359,7 @@ READERS: dict[Source, Callable[[World], list[dict[str, Any]]]] = {
     Source.APP: app_entries,
     Source.NOTE: note_entries,
     Source.CHANGE: change_entries,
+    Source.PROPOSAL: proposal_entries,
 }
 
 

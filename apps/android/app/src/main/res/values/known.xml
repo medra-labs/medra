@@ -29,4 +29,16 @@
     <string name="place_not_looked_up">Not looked up yet</string>
     <string name="place_maybe">maybe %1$s</string>
     <string name="place_visits">visits: %1$d</string>
+    <!-- Changes proposed for the person's notes (docs/plans/phase-1-memory.md, batch 6). -->
+    <string name="proposal_accept">Accept</string>
+    <string name="proposal_edit_accept">Edit and accept</string>
+    <string name="proposal_reject">Reject</string>
+    <string name="proposal_op_add">Add</string>
+    <string name="proposal_op_update">Change</string>
+    <string name="proposal_op_invalidate">No longer true</string>
+    <string name="proposal_untrusted">Part of it came from something Medra read: a web page, an email or a notification</string>
+    <string name="proposal_accepted">Accepted: %1$s</string>
+    <string name="proposal_accepted_detail">It goes into your note when this closes.</string>
+    <string name="proposal_rejected">Rejected: %1$s</string>
+    <string name="proposal_rejected_detail">It won\'t be proposed again.</string>
 </resources>

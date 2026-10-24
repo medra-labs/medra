@@ -106,14 +106,28 @@ class ConversationStore(private val dir: File) {
   @Synchronized
   fun delete(id: String) {
     File(dir, "$id.json").delete()
-    val gone = deleted() + id
     dir.mkdirs()
-    File(dir, DELETED).writeText(json.encodeToString(idSet, gone))
+    File(dir, DELETED).writeText(json.encodeToString(idSet, deleted() + id))
+    // What memory made of it on the server (its summaries, the note proposals from them) is owed until the server forgets it.
+    File(dir, MEMORY_OWED).writeText(json.encodeToString(idSet, memoryOwed() + id))
   }
 
   /** The conversations deleted on this phone. */
-  fun deleted(): Set<String> =
-    File(dir, DELETED).takeIf { it.exists() }?.let { runCatching { json.decodeFromString(idSet, it.readText()) }.getOrNull() }.orEmpty()
+  fun deleted(): Set<String> = ids(DELETED)
+
+  /** The conversations deleted on this phone whose memory the server has not forgotten yet ([forgetDeletedMemory]). */
+  fun memoryOwed(): Set<String> = ids(MEMORY_OWED)
+
+  /** The server forgot what memory made of [id]. */
+  @Synchronized
+  fun memoryForgotten(id: String) {
+    val left = memoryOwed() - id
+    dir.mkdirs()
+    File(dir, MEMORY_OWED).writeText(json.encodeToString(idSet, left))
+  }
+
+  private fun ids(name: String): Set<String> =
+    File(dir, name).takeIf { it.exists() }?.let { runCatching { json.decodeFromString(idSet, it.readText()) }.getOrNull() }.orEmpty()
 
   /**
    * Takes the server's titles into the kept conversations, each read again just before it is written, so a turn kept in
@@ -138,9 +152,18 @@ class ConversationStore(private val dir: File) {
 
   private companion object {
     const val DELETED = "deleted.list"
+    const val MEMORY_OWED = "memory_owed.list"
     val idSet = SetSerializer(String.serializer())
   }
 }
+
+/**
+ * Asks the server to forget what memory made of every conversation deleted on this phone whose Undo is over
+ * (`DELETE /conversations/{id}/memory`): its summaries and the note proposals made from them, never the log. One that the
+ * server did not take stays owed and is asked again the next time. Returns the ids the server forgot.
+ */
+suspend fun forgetDeletedMemory(store: ConversationStore, forget: suspend (String) -> Boolean): List<String> =
+  store.memoryOwed().filter { id -> runCatching { forget(id) }.getOrDefault(false).also { if (it) store.memoryForgotten(id) } }
 
 /** A conversation as the server lists it (GET /conversations): [agent] and [app] are null when the server does not know them. */
 data class ServerConversation(val id: String, val title: String?, val by: String, val updated: Long, val agent: String? = null, val app: String? = null) {

@@ -517,6 +517,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
             is AwayTarget.Conversation -> backStack.add(Chat(target.id, agent = target.agent))
             is AwayTarget.App -> openAppFrom(target.id)
             is AwayTarget.Note -> backStack.add(MemoryNotePage(target.name, target.line))
+            AwayTarget.Known -> backStack.add(WhatIKnow)
             AwayTarget.Home -> Unit
           }
         },
@@ -660,6 +661,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                       is AwayTarget.Conversation -> backStack.add(Chat(target.id, agent = target.agent))
                       is AwayTarget.App -> openAppFrom(target.id)
                       is AwayTarget.Note -> backStack.add(MemoryNotePage(target.name, target.line))
+                      AwayTarget.Known -> backStack.add(WhatIKnow)
                       AwayTarget.Home -> while (backStack.pop()) Unit
                     }
                   },
@@ -704,6 +706,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                   onNote = { backStack.add(MemoryNotePage(it)) },
                   onNotes = { backStack.add(Memory()) },
                   onPreferences = { backStack.add(Profile) },
+                  onConversation = { id, agent -> backStack.add(Chat(id, agent = agent)) },
                   modifier = Modifier.safeDrawingPadding(),
                 )
               }

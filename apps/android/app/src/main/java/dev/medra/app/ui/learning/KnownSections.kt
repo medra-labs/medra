@@ -7,6 +7,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -72,11 +74,18 @@ fun KnownSections(
   onNote: (String) -> Unit,
   onNotes: () -> Unit,
   onPreferences: () -> Unit,
+  onConversation: (id: String, agent: String?) -> Unit = { _, _ -> },
 ) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   var editing by rememberSaveable { mutableStateOf<String?>(null) }
   val forgottenKinds = state.learning?.forgottenKinds.orEmpty()
+
+  /** A proposal answered: it leaves the screen with Undo, and the answer is sent once the Undo is over. */
+  fun answer(item: KnownItem, removal: RemovalKind, answer: String, shown: String, text: String? = null) {
+    val plan = removalPlan(removal, removals.settings)
+    removals.remove(removal, context.getString(plan.words, shown), plan.detail?.let { context.getString(it) }, hide = { model.hideItem(item) }, restore = { model.showItem(item) }) { model.decide(item, answer, text) }
+  }
 
   fun perform(item: KnownItem, name: String, action: MemoryAction, shown: String) {
     when (action) {
@@ -87,6 +96,7 @@ fun KnownSections(
         val plan = removalPlan(action.removal, removals.settings)
         removals.remove(action.removal, context.getString(plan.words, shown), plan.detail?.let { context.getString(it) }, hide = { model.hideItem(item) }, restore = { model.showItem(item) }) { model.act(item, name) }
       }
+      is MemoryAction.Decide -> answer(item, action.removal, action.answer, shown)
     }
   }
 
@@ -94,8 +104,13 @@ fun KnownSections(
   fun Items(items: List<KnownItem>) {
     items.forEach { item ->
       key(item.key) {
-        if (editing == item.key) {
+        if (editing == item.key && item.kind == Known.NOTE_PROPOSAL) {
+          // Edited and accepted: the person's words go with the accept, under the same Undo as any answer.
+          KnownEditor(item, onSave = { text -> editing = null; answer(item, RemovalKind.ProposalAccepted, Known.ACCEPT, oneSpaced(text), oneSpaced(text)); true }, onClose = { editing = null })
+        } else if (editing == item.key) {
           KnownEditor(item, onSave = { text -> model.act(item, Known.CORRECT, text.trim()).also { if (it) editing = null } }, onClose = { editing = null })
+        } else if (item.kind == Known.NOTE_PROPOSAL) {
+          proposalShown(item)?.let { shown -> ProposalRow(item, shown, onConversation) { name, action -> perform(item, name, action, shown.new ?: shown.old ?: item.text) } }
         } else {
           val shown = shownText(item)
           KnownRow(item, shown) { name, action -> perform(item, name, action, shown) }
@@ -228,6 +243,50 @@ private fun KnownRow(item: KnownItem, shown: String, onAction: (String, MemoryAc
     }
     for ((name, action) in actionsOf(item)) {
       MedraButton({ onAction(name, action) }, icon = action.icon, description = stringResource(action.label), variant = ButtonVariant.Ghost, size = ButtonSize.Icon, modifier = Modifier.testTag("known-$name-${item.kind}-${item.id}"))
+    }
+  }
+}
+
+/**
+ * A change proposed for the person's notes: what it does and to which note, the line it changes struck through and the one
+ * it would write, why, a quiet line when part of it came from something read outside, the conversation it came from (which
+ * opens), and the person's answers, each the way [memoryAction] says.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ProposalRow(item: KnownItem, shown: ProposalShown, onConversation: (String, String?) -> Unit, onAction: (String, MemoryAction) -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 6.dp).testTag("known-${item.kind}-${item.id}"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Text(listOf(stringResource(shown.op), shown.note).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium), color = colors.onSurfaceVariant)
+    shown.old?.let { Text(it, style = MaterialTheme.typography.bodyLarge.copy(textDecoration = TextDecoration.LineThrough), color = colors.onSurfaceVariant) }
+    shown.new?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = colors.onSurface) }
+    shown.reason?.let { Meta(it) }
+    if (shown.untrusted) Meta(stringResource(R.string.proposal_untrusted), Modifier.testTag("known-untrusted-${item.id}"))
+    val from = stringResource(R.string.known_origin_conversation)
+    val conversation = shown.conversation
+    if (conversation != null) {
+      Row(
+        Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp)).pressTone(RoundedCornerShape(10.dp), role = Role.Button) { onConversation(conversation, shown.agent) }.testTag("known-proposal-origin-${item.id}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        Meta(item.validFrom?.let { "$from · ${whenText(it)}" } ?: from)
+        lucide("chevron-right")?.let { Icon(it, null, Modifier.size(12.dp), tint = colors.onSurfaceVariant) }
+      }
+    } else {
+      Meta(listOfNotNull(originWords(item.origin)?.let { (w, n) -> if (n != null) stringResource(w, n) else stringResource(w) }, item.validFrom?.let { whenText(it) }).joinToString(" · "))
+    }
+    FlowRow(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      for ((name, action) in actionsOf(item)) {
+        MedraButton(
+          { onAction(name, action) },
+          label = stringResource(action.label),
+          icon = action.icon,
+          variant = if (name == Known.ACCEPT) ButtonVariant.Tonal else ButtonVariant.Ghost,
+          size = ButtonSize.Sm,
+          modifier = Modifier.testTag("known-$name-${item.kind}-${item.id}"),
+        )
+      }
     }
   }
 }

@@ -1153,6 +1153,9 @@ def _away_words() -> dict[str, dict[str, str]]:
             "note_made": "Started the note {note}",
             "note_kept": "Kept in {note}: {line}",
             "morning_failed": "Your morning summary could not be made",
+            "proposals_title": "Changes to your notes",
+            "proposal_one": "1 change waits for your answer",
+            "proposals": "{count} changes wait for your answer",
         },
         "es": {
             "working": "Trabajando en ello",
@@ -1169,6 +1172,9 @@ def _away_words() -> dict[str, dict[str, str]]:
             "note_made": "Empezó la nota {note}",
             "note_kept": "Guardó en {note}: {line}",
             "morning_failed": "No se pudo hacer tu resumen de la mañana",
+            "proposals_title": "Cambios para tus notas",
+            "proposal_one": "1 cambio espera tu respuesta",
+            "proposals": "{count} cambios esperan tu respuesta",
         },
     }
 
@@ -1176,16 +1182,16 @@ def _away_words() -> dict[str, dict[str, str]]:
 class Away(Strict):
     """The home's "Mientras no estabas" block: what agents did in the background since the person last looked (away.py)."""
 
-    sources: list[Literal["routine", "run", "delegated", "app", "note", "change"]] = Field(
-        default_factory=lambda: ["routine", "run", "delegated", "app", "note", "change"],
-        description="The kinds of background work the block gathers: routines' wakes, turns that wait or failed, work handed to another agent, apps made or changed, notes kept, and changes the system proposed or made to its own pieces.",
+    sources: list[Literal["routine", "run", "delegated", "app", "note", "change", "proposal"]] = Field(
+        default_factory=lambda: ["routine", "run", "delegated", "app", "note", "change", "proposal"],
+        description="The kinds of background work the block gathers: routines' wakes, turns that wait or failed, work handed to another agent, apps made or changed, notes kept, changes the system proposed or made to its own pieces, and how many changes to the person's notes wait for their answer.",
     )
     seen_keep: int = Field(default=500, ge=10, description="How many entries the person has seen are remembered, so they do not come back. The oldest go first.")
     earlier_max: int = Field(default=20, ge=0, description="How many entries already seen the wake log still lists under 'already seen'.")
     line_chars: int = Field(default=140, ge=20, description="The longest line an entry shows; longer ones are cut at a word.")
     words: dict[str, dict[str, str]] = Field(
         default_factory=_away_words,
-        description="What an entry says, by language code; English is the fallback. {question}, {agent}, {title}, {app}, {note} and {line} are filled in.",
+        description="What an entry says, by language code; English is the fallback. {question}, {agent}, {title}, {app}, {note}, {line} and {count} are filled in.",
     )
 
 

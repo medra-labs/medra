@@ -3,6 +3,7 @@ package dev.medra.app.ui.learning
 import androidx.annotation.StringRes
 import dev.medra.app.R
 import dev.medra.app.data.Acted
+import dev.medra.app.data.Decided
 import dev.medra.app.data.KnownItem
 import dev.medra.app.data.KnownOrigin
 import dev.medra.app.settings.RemovalKind
@@ -22,6 +23,20 @@ object Known {
   const val RESTORE = "restore"
   const val FORGET = "forget"
   val ACTIONS = listOf(CORRECT, INVALIDATE, RESTORE, FORGET)
+
+  /**
+   * The person's answers to a proposal for their notes. They are not actions of the view (the server lists none for a
+   * proposal): they go to `POST /memory/proposals/{id}/accept|reject`, and [ACCEPT_EDITED] is an accept with their words.
+   */
+  const val ACCEPT = "accept"
+  const val ACCEPT_EDITED = "accept_edited"
+  const val REJECT = "reject"
+  val ANSWERS = listOf(ACCEPT, ACCEPT_EDITED, REJECT)
+
+  /** What a proposal does to its note (services/src/medra/memory/proposals.py, OPS). */
+  const val ADD = "add"
+  const val UPDATE = "update"
+  val OPS = listOf(ADD, UPDATE, INVALIDATE)
 
   const val HOLDS = "holds"
   const val LEARNED = "learned"
@@ -45,6 +60,12 @@ sealed interface MemoryAction {
 
   /** Changed in another screen, where its whole choice is (a preference in Personalización). */
   data class Elsewhere(override val label: Int, override val icon: String) : MemoryAction
+
+  /**
+   * The person's answer to a proposal: it leaves the screen at once with Undo ([Removals], [removal]) and [answer] is sent
+   * when the Undo is over. An edited accept is an [Edit] first, then an accept with the person's words.
+   */
+  data class Decide(override val label: Int, override val icon: String, val removal: RemovalKind, val answer: String) : MemoryAction
 }
 
 /**
@@ -66,11 +87,73 @@ fun memoryAction(kind: String, action: String): MemoryAction? =
       else -> null
     }
     Known.RESTORE -> if (kind in setOf(Known.NOTE, Known.FACT, Known.PREFERENCE)) MemoryAction.Now(R.string.known_restore, "undo-2") else null
+    Known.ACCEPT -> if (kind == Known.NOTE_PROPOSAL) MemoryAction.Decide(R.string.proposal_accept, "check", RemovalKind.ProposalAccepted, Known.ACCEPT) else null
+    Known.ACCEPT_EDITED -> if (kind == Known.NOTE_PROPOSAL) MemoryAction.Edit(R.string.proposal_edit_accept, "pencil") else null
+    Known.REJECT -> if (kind == Known.NOTE_PROPOSAL) MemoryAction.Decide(R.string.proposal_reject, "x", RemovalKind.ProposalRejected, Known.REJECT) else null
     else -> null
   }
 
-/** What [item] offers on the phone: the server's actions now, each the way [memoryAction] says, in the server's order. */
-fun actionsOf(item: KnownItem): List<Pair<String, MemoryAction>> = item.actions.mapNotNull { a -> memoryAction(item.kind, a)?.let { a to it } }
+/**
+ * The answers a proposal waiting for the person takes: accept, accept with their words, reject. A line that no longer
+ * holds has no new words to edit, so it is only accepted or rejected. Nothing for any other item, or a decided proposal.
+ */
+fun answersOf(item: KnownItem): List<String> =
+  if (item.kind != Known.NOTE_PROPOSAL || item.state != Known.WAITING) emptyList()
+  else if (item.says("op") == Known.INVALIDATE) listOf(Known.ACCEPT, Known.REJECT)
+  else Known.ANSWERS
+
+/**
+ * What [item] offers on the phone: the server's actions now and, for a proposal, the person's answers ([answersOf]), each
+ * the way [memoryAction] says, in that order.
+ */
+fun actionsOf(item: KnownItem): List<Pair<String, MemoryAction>> = (item.actions + answersOf(item)).mapNotNull { a -> memoryAction(item.kind, a)?.let { a to it } }
+
+/**
+ * A proposal for the person's notes as the phone shows it: what it does in words ([op]), the note, the line it changes
+ * ([old], struck through) and the line it would write ([new]), why, whether it came from something read outside (web,
+ * mail, notifications: [untrusted]) and the conversation it came from, which opens.
+ */
+data class ProposalShown(
+  @StringRes val op: Int,
+  val note: String,
+  val old: String?,
+  val new: String?,
+  val reason: String?,
+  val untrusted: Boolean,
+  val conversation: String?,
+  val agent: String?,
+)
+
+/** How [item], a proposal, is shown: the one rule for its three ops, add, update and invalidate. Null for any other item. */
+fun proposalShown(item: KnownItem): ProposalShown? {
+  if (item.kind != Known.NOTE_PROPOSAL) return null
+  val line = item.says("line")?.takeIf { it.isNotBlank() }
+  val new = item.says("new")?.takeIf { it.isNotBlank() }
+  val (words, old, written) = when (item.says("op")) {
+    Known.ADD -> Triple(R.string.proposal_op_add, null, new ?: item.text)
+    Known.UPDATE -> Triple(R.string.proposal_op_update, line, new ?: item.text)
+    Known.INVALIDATE -> Triple(R.string.proposal_op_invalidate, line ?: item.text, null)
+    else -> return null
+  }
+  val conversation = item.origin?.takeIf { it.kind == "conversation" }?.id?.takeIf { it.isNotBlank() }
+  return ProposalShown(words, item.says("note").orEmpty(), old, written, item.says("reason")?.takeIf { it.isNotBlank() }, item.says("untrusted") == "true", conversation, item.origin?.agent)
+}
+
+/** Words as the server keeps a line: runs of spaces and line breaks made one space. */
+fun oneSpaced(text: String): String = text.trim().split(Regex("\\s+")).joinToString(" ")
+
+/**
+ * Whether what the server answered to [answer] is what the person will see: a rejected proposal is rejected; an accepted
+ * one is accepted and its note shows it (the line holds, with the person's [sent] words when they edited it; a line that
+ * no longer holds is out of the note).
+ */
+fun decisionShows(answer: String, op: String?, sent: String?, back: Decided): Boolean {
+  if (answer == Known.REJECT) return back.proposal.state == "rejected"
+  if (back.proposal.state != "accepted") return false
+  val item = back.item
+  if (op == Known.INVALIDATE) return item == null || item.state != Known.HOLDS
+  return item != null && item.state == Known.HOLDS && (sent == null || oneSpaced(sent) in (back.proposal.applied ?: item.text))
+}
 
 /** Where an item came from, in words: the resource and the name it takes (an agent's), when it takes one. */
 fun originWords(origin: KnownOrigin?): Pair<Int, String?>? =

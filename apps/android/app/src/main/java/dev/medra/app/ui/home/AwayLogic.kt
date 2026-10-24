@@ -9,6 +9,8 @@ sealed interface AwayTarget {
   data class Conversation(val id: String, val agent: String) : AwayTarget
   data class App(val id: String) : AwayTarget
   data class Note(val name: String, val line: Int?) : AwayTarget
+  /** "Lo que sé de ti", where the changes proposed to the person's notes are answered. */
+  data object Known : AwayTarget
   data object Home : AwayTarget
 }
 
@@ -19,6 +21,7 @@ fun awayTarget(entry: AwayEntry): AwayTarget {
     "conversation" -> id?.let { AwayTarget.Conversation(it, entry.agent) } ?: AwayTarget.Home
     "app" -> id?.let { AwayTarget.App(it) } ?: AwayTarget.Home
     "note" -> id?.let { AwayTarget.Note(it, entry.opens.at) } ?: AwayTarget.Home
+    "known" -> AwayTarget.Known
     else -> AwayTarget.Home
   }
 }

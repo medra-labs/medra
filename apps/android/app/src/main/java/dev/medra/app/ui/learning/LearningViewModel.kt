@@ -201,6 +201,19 @@ class LearningViewModel(
     return ok
   }
 
+  /**
+   * The person's [answer] to [item], a proposal for their notes (`accept`, with their own [text] when they edited it, or
+   * `reject`), and reads it all again. True only when what the server read back is what the person will see
+   * ([decisionShows]); otherwise the screen says it did not work.
+   */
+  suspend fun decide(item: KnownItem, answer: String, text: String? = null): Boolean {
+    val back = runCatching { api.decide(item, answer, text) }.getOrNull()
+    val ok = back != null && decisionShows(answer, item.says("op"), text, back)
+    reload()
+    _state.update { it.copy(failed = !ok, hiddenItems = it.hiddenItems - item.key) }
+    return ok
+  }
+
   fun hideItem(item: KnownItem) = _state.update { it.copy(hiddenItems = it.hiddenItems + item.key) }
   fun showItem(item: KnownItem) = _state.update { it.copy(hiddenItems = it.hiddenItems - item.key) }
 

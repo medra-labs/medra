@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from medra.providers.arguments import tool_call
 from medra.server import create_app
-from medra.wake.away import ORDER, READERS, Source, Status, assemble, entry
+from medra.wake.away import ORDER, READERS, Source, Status, World, assemble, entry, proposal_entries, words_in
 
 from tests.test_wake import Model, server_settings
 
@@ -254,3 +254,42 @@ def test_the_kinds_of_source_are_a_setting(tmp_path):
     settings.away.sources = ["routine", "run"]
     with TestClient(create_app(settings, provider_of=lambda s, name: Model())) as client:
         assert client.get("/away").json()["entries"] == []
+
+
+class Waiting:
+    """The proposals for the person's notes, as memory/proposals.NoteProposals lists the ones waiting: newest first."""
+
+    def __init__(self, rows: list[dict]):
+        self.rows = rows
+
+    def listing(self) -> list[dict]:
+        return self.rows
+
+
+class NoAgents:
+    def get(self, agent: str):
+        return None
+
+
+class Clock:
+    def now(self) -> datetime:
+        return NOW
+
+
+def proposals_world(tmp_path, rows: list[dict], language: str = "es") -> World:
+    settings = server_settings(tmp_path)
+    return World(settings, Clock(), None, None, NoAgents(), lambda c: None, words_in(settings, language), proposals=Waiting(rows))  # type: ignore[arg-type]
+
+
+def test_waiting_note_proposals_are_one_quiet_count_that_opens_what_medra_knows(tmp_path):
+    assert proposal_entries(proposals_world(tmp_path, [])) == []
+    rows = [{"id": "p2", "made": at(5)}, {"id": "p1", "made": at(50)}]
+    [one] = proposal_entries(proposals_world(tmp_path, rows))
+    assert one["status"] == Status.INFO and one["source"] == Source.PROPOSAL
+    assert one["opens"] == {"kind": "known", "id": "proposals"} and one["count"] == 2
+    assert one["line"] == "2 cambios esperan tu respuesta" and one["at"] == at(5)
+    # A new proposal is news again after the count was seen: the newest one names the entry.
+    [newer] = proposal_entries(proposals_world(tmp_path, [{"id": "p3", "made": at(1)}, *rows]))
+    assert newer["id"] != one["id"] and newer["count"] == 3
+    [single] = proposal_entries(proposals_world(tmp_path, rows[:1], "en"))
+    assert single["line"] == "1 change waits for your answer"

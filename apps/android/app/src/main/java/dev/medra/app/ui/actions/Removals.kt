@@ -63,6 +63,9 @@ fun removalPlan(kind: RemovalKind, settings: RemovalSettings = RemovalSettings()
     // Not deleted: it stays in the note's history, out of the agents' sight, and can be brought back.
     RemovalKind.KnownLine -> R.string.removed_known_line to R.string.removed_known_line_detail
     RemovalKind.Preference -> R.string.removed_preference to R.string.removed_preference_detail
+    // Answered with Undo like a removal: nothing reaches the note until the toast's time is over.
+    RemovalKind.ProposalAccepted -> R.string.proposal_accepted to R.string.proposal_accepted_detail
+    RemovalKind.ProposalRejected -> R.string.proposal_rejected to R.string.proposal_rejected_detail
   }
   return RemovalPlan(kind, way, words, detail)
 }

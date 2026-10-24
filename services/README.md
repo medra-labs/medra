@@ -403,11 +403,13 @@ sends it with its next fetch.
 ## While you were away
 
 The home's "Mientras no estabas" block gathers what agents did in the background since the person last looked
-(`src/medra/wake/away.py`). Six kinds of source feed it, each read by its own function in `READERS`: a routine's latest
+(`src/medra/wake/away.py`). Seven kinds of source feed it, each read by its own function in `READERS`: a routine's latest
 wake, a turn the person started that waits for their yes or failed, work one agent handed to another that ended
 (`work_end`), an app an agent made or changed, a note an agent kept, and a change to an agent or a skill ("Adapting by
 itself" below): a proposal waits for approval whenever it was made, and a change an agent made by itself is `done` with
-undo. `away.sources` chooses which kinds are gathered.
+undo; and, while changes proposed for the person's notes wait, one `info` entry with how many (`count`) that opens
+"Lo que sé de ti" (`{kind: known, id: proposals}`), named by the newest so a new one is news again. `away.sources` chooses
+which kinds are gathered.
 Each entry has a `status`: `approval`, `failed`, `done` or `info`. One function, `assemble`, orders them for every kind:
 approval, then failed, then done, then info, newest first within each, at most `wake_away_max`. A turn that ended well but
 skipped a question nobody answered in time, or that a restart cut, is `failed`, and says why.
@@ -418,7 +420,7 @@ once it ends. Every event in a conversation's log now carries `at`, which the bl
 
 | Endpoint | What it does |
 | --- | --- |
-| `GET /away?lang=es` | `{entries, earlier}`. Each entry: `id`, `source`, `status`, `title`, `line` (in the language, from `away.words`), `at`, the agent's `agent`, `agent_name` and `agent_icon`, `opens` (`{kind: conversation, id, seq?}`, `{kind: app, id}`, `{kind: note, id, at}` or `{kind: home}`), and when it applies `ask` (`{id, title, detail, kind, in_place}`: a permission is answered in place with `POST /approve`), `retry` (`{agent, routine}`) and `change` (`{id, kind, actions}`: approve and decline, or undo, through `POST /changes/{id}/{action}`). |
+| `GET /away?lang=es` | `{entries, earlier}`. Each entry: `id`, `source`, `status`, `title`, `line` (in the language, from `away.words`), `at`, the agent's `agent`, `agent_name` and `agent_icon`, `opens` (`{kind: conversation, id, seq?}`, `{kind: app, id}`, `{kind: note, id, at}`, `{kind: known, id: proposals}` or `{kind: home}`), and when it applies `ask` (`{id, title, detail, kind, in_place}`: a permission is answered in place with `POST /approve`), `retry` (`{agent, routine}`) and `change` (`{id, kind, actions}`: approve and decline, or undo, through `POST /changes/{id}/{action}`). |
 | `POST /away/seen` | `{"ids": [...]}` marks entries seen; `{"conversation": id}` marks what happened in it until now. |
 
 A question nobody answers within `run_approval_seconds` is not a no: the `answered` event keeps `expired`, and the model
@@ -428,7 +430,7 @@ question gets an `answered` with `expired: "restart"`, and the run ends with an 
 
 | Setting | Default |
 | --- | --- |
-| `away.sources` | `routine`, `run`, `delegated`, `app`, `note`, `change` |
+| `away.sources` | `routine`, `run`, `delegated`, `app`, `note`, `change`, `proposal` |
 | `away.seen_keep` | `500` |
 | `away.earlier_max` | `20` |
 | `away.line_chars` | `140` |
