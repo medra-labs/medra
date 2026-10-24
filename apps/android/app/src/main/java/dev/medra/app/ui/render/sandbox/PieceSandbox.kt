@@ -412,7 +412,7 @@ private suspend fun runTool(id: Long, name: String, args: JsonObject, view: WebV
 private suspend fun runCapability(id: Long, cap: String, args: JsonObject, view: WebView, host: SandboxHost, questions: MutableList<Question>) {
   val grant = if (host.app != null) withContext(Dispatchers.IO) { host.capability(cap) } else null
   val caller = if (host.app != null) CapCaller.App else CapCaller.Chat
-  when (val verdict = capabilityAllowed(caller, cap, grant)) {
+  when (val verdict = capabilityAllowed(caller, cap, grant, dev.medra.app.features.Features.now)) {
     is CapVerdict.Refused -> send(view, BridgeProtocol.refused(id, verdict.code, verdict.code))
     is CapVerdict.Ask -> {
       val key = Capability.of(cap)?.key ?: return send(view, BridgeProtocol.refused(id, CapError.DENIED, CapError.DENIED))

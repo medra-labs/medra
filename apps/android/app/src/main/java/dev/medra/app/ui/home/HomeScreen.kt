@@ -48,6 +48,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -188,6 +189,8 @@ fun HomeScreen(
   val slopPx = with(density) { settings.drawer.pullSlopDp.dp.toPx() }
   val iconSize = (if (look.largeIcons) settings.largeIconSizeDp else settings.iconSizeDp).dp
   val labels = look.labels && !look.largeIcons
+  // What belongs to an optional feature the server lists as off is left out (features/Features.kt).
+  val features by dev.medra.app.features.Features.states.collectAsState()
 
   var drag by remember { mutableStateOf<Drag?>(null) }
   var adding by remember { mutableStateOf(false) }
@@ -397,7 +400,7 @@ fun HomeScreen(
           page = shown.pages.getOrNull(page) ?: HomePage(),
           columns = cols,
           rows = rows,
-          env = PageEnv(settings, actions, model.entries, feed, minis = minis, look = look, iconSize = iconSize, labels = labels, hour = hour, dayCard = dayCard),
+          env = PageEnv(settings, actions, model.entries, dev.medra.app.features.feedShown(feed, features), minis = minis, look = look, iconSize = iconSize, labels = labels, hour = hour, dayCard = dayCard.takeIf { dev.medra.app.features.pieceOn(dev.medra.app.features.PhonePiece.DayCard, features) }),
           host = host,
           wipe = wipe,
           editing = editing,

@@ -67,8 +67,10 @@ sealed interface CapVerdict {
  * declared or refused reads as denied, so a part cannot tell them apart. Only then does the phone say whether it can do
  * it at all, so a part that is refused learns nothing about the phone.
  */
-fun capabilityAllowed(caller: CapCaller, id: String, grant: CapGrant?): CapVerdict {
+fun capabilityAllowed(caller: CapCaller, id: String, grant: CapGrant?, features: dev.medra.app.features.FeatureStates = dev.medra.app.features.FeatureStates.Unknown): CapVerdict {
   val capability = Capability.of(id) ?: return CapVerdict.Refused(CapError.DENIED)
+  // A capability the server lists as off (`GET /features`) is denied like any other refusal.
+  if (!dev.medra.app.features.pieceOn(dev.medra.app.features.PhonePiece.of(capability), features)) return CapVerdict.Refused(CapError.DENIED)
   val verdict = when (caller) {
     CapCaller.Chat -> CapVerdict.Refused(CapError.DENIED)
     CapCaller.Agent -> CapVerdict.Go
@@ -225,7 +227,7 @@ object PhoneCapabilities {
 
   /** An agent's capability action ([action]), allowed by the server already, done here. */
   suspend fun perform(context: Context, capability: Capability, action: PhoneAction): PhoneResult =
-    when (val verdict = capabilityAllowed(CapCaller.Agent, capability.id, null)) {
+    when (val verdict = capabilityAllowed(CapCaller.Agent, capability.id, null, dev.medra.app.features.Features.now)) {
       is CapVerdict.Refused -> PhoneResult(false, verdict.code, error = verdict.code)
       else -> result(run(context, capability, action.params, action.options, owner = action))
     }

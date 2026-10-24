@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -145,7 +146,8 @@ fun RoutinesScreen(agentId: String, onBack: () -> Unit, onLog: () -> Unit, modif
         MedraButton(onClick = { viewModel.toggle(NEW_ROUTINE) }, label = stringResource(R.string.routine_add), icon = "plus", variant = ButtonVariant.Tonal, modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 24.dp))
       }
     }
-    state.router?.takeIf { !it.isEmpty }?.let { known ->
+    val features by dev.medra.app.features.Features.states.collectAsState()
+    state.router?.takeIf { !it.isEmpty && dev.medra.app.features.pieceOn(dev.medra.app.features.PhonePiece.RouterView, features) }?.let { known ->
       RouterSection(name, known, onForgetExample = { viewModel.forget(example = it).await() }, onForgetKeyword = { viewModel.forget(word = it).await() })
     }
   }

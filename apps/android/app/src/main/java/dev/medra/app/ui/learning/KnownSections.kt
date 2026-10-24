@@ -20,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -127,7 +128,8 @@ fun KnownSections(
     }
   }
 
-  for (section in state.known) {
+  val features by dev.medra.app.features.Features.states.collectAsState()
+  for (section in dev.medra.app.features.knownShown(state.known, features)) {
     val (holding, history) = holdingAndHistory(section.items)
     val forgottenHere = if (section.id == "facts") forgottenKinds else emptyList()
     if (holding.isEmpty() && history.isEmpty() && forgottenHere.isEmpty()) continue

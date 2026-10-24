@@ -47,12 +47,13 @@ class MedraApplication : Application() {
     }
     // The signals the person allowed: the batch and the screen's receiver run only while the server's switch and Android's
     // permission are both on, as last known (learning/Collectors.kt). A permission taken away meanwhile stops its collector here.
+    dev.medra.app.features.Features.start(this)
     dev.medra.app.learning.Collectors.sync(this)
     // The parts' stylesheet: the copy the server last gave, or the one built in, and asked again whenever the server is reached.
     val stylesheet = dev.medra.app.data.Stylesheet(File(filesDir, "sandbox")) { assets.open("sandbox/medra.css").bufferedReader().use { it.readText() } }
     dev.medra.app.data.Stylesheet.install(stylesheet)
     // Whenever the server can be reached, the update check runs if it is due, and widgets that went stale read again.
-    scope.launch { connection.state.filter { it == Reach.Reachable }.collect { updater.checkIfDue(); stylesheet.refresh(connection) } }
+    scope.launch { connection.state.filter { it == Reach.Reachable }.collect { updater.checkIfDue(); stylesheet.refresh(connection); dev.medra.app.features.Features.refresh(this@MedraApplication) } }
     scope.launch { connection.recovered.collect { WidgetRefresh.once(this@MedraApplication); updater.checkIfDue() } }
   }
 }
