@@ -60,8 +60,9 @@ ON: dict[str, dict[str, Any]] = {
     "router.llm": {"router.llm": True},
     "router.share_text": {"router.share_text": True},
     "gate.log": {"gate.log": True},
-    # A whole day of catch-up, so the night's fit is made at start whatever the time the test runs (medra/schedule.py).
-    "gate.model": {"gate.model.mode": "shadow", "gate.model.fit_catch_up_hours": 24},
+    # Fitted at 00:00 with a whole day of catch-up, so the night's fit is made at start whatever the time the test runs: a
+    # new server never catches up a night from before it existed (medra/schedule.py).
+    "gate.model": {"gate.model.mode": "shadow", "gate.model.fit_at": "00:00", "gate.model.fit_catch_up_hours": 24},
     **{f"capabilities.{c}": {f"capabilities.{c}.on": True} for c in ("ocr", "listen", "speak", "translate")},
     "form": {"form.on": True},
     "form.cap_tokens": {"form.cap_tokens": True},
