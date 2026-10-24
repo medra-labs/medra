@@ -1,0 +1,310 @@
+"""The one rule for every request the server makes to an address someone named: `net_fetch`, `net_send`, an app's
+`medra.fetch` (which runs `net_fetch`) and, later, a routine's steps (docs/PLATFORM.md, "Network, one rule").
+
+- `decide(method, url, connection, resolved_ips) -> Verdict` is pure: the address, the method, the person's connection
+  for that host (or None) and what its name resolved to now. tests/test_net_rule.py walks it as a table.
+- A connection (`HostBook`, kept in `connectors_dir/hosts.json`) is one of the person's own hosts: an exact scheme, host
+  and port, whether it is on the private network, the paths it may reach and a reference to its headers in the encrypted
+  vault (connector_auth.Vault). Without one, only https on port 443 to addresses on the internet.
+- Grants: `network:<host>` reads (GET, HEAD) and `network:<host>:write` changes (POST, PUT, PATCH, DELETE).
+- `Net.call` resolves the name on every call, checks every address, connects to the checked one with the original name
+  for SNI and Host (so a second answer from DNS cannot point it elsewhere), follows no redirect, keeps to the size and
+  time limits and masks a secret the host echoes back.
+"""
+
+import asyncio
+import ipaddress
+import json
+import re
+import socket
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+import httpx
+from pydantic import BaseModel, Field, field_validator
+
+from medra.atomic import write_atomic
+from medra.harness.manifest import NETWORK
+
+READ = frozenset({"GET", "HEAD"})
+WRITE = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+DEFAULT_PORT = {"https": 443, "http": 80}
+NOT_HTTPS = "The address must be https, with no port and no credentials."
+# The ranges a connection marked private may reach: RFC 1918, the tailnet's shared space (100.64.0.0/10) and loopback.
+PRIVATE = tuple(ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "127.0.0.0/8", "::1/128"))
+HOST = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$")
+NUMERIC_LABEL = re.compile(r"^(0x[0-9a-f]*|[0-9]+)$")
+# Ways to step outside a path prefix once the server at the other end decodes the path.
+ESCAPES = re.compile(r"(^|/)\.\.?(/|$)|%2e|%2f|%5c|\\", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class Verdict:
+    """Whether a request may go out, why not when it may not, the grant it needs and the address it connects to."""
+
+    allowed: bool
+    reason: str = ""
+    grant: str | None = None
+    ip: str | None = None
+
+
+@dataclass(frozen=True)
+class Target:
+    scheme: str
+    host: str
+    port: int
+    path: str
+    literal: bool
+
+
+class Connection(BaseModel):
+    """One of the person's own hosts. [headers] names the entry in the vault whose headers are added to each request."""
+
+    name: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,63}$")
+    scheme: str = Field(pattern=r"^https?$")
+    host: str
+    port: int = Field(ge=1, le=65535)
+    private: bool = False
+    path_prefixes: list[str] = Field(default_factory=list)
+    headers: str | None = None
+
+    @field_validator("host")
+    @classmethod
+    def _host(cls, value: str) -> str:
+        value = value.lower()
+        if parse_host(value) is None:
+            raise ValueError("not a host name or a plain IP address")
+        return value
+
+    @field_validator("path_prefixes")
+    @classmethod
+    def _prefixes(cls, value: list[str]) -> list[str]:
+        for prefix in value:
+            if not prefix.startswith("/") or ESCAPES.search(prefix):
+                raise ValueError(f"{prefix} is not a plain path")
+        return value
+
+    def matches(self, target: Target) -> bool:
+        return (self.scheme, self.host, self.port) == (target.scheme, target.host, target.port)
+
+
+def parse_host(host: str) -> tuple[str, bool] | None:
+    """[host] as it is compared and whether it is an IP address. None for anything ambiguous: a number that is not a
+    plain dotted IPv4 (2130706433, 0177.0.0.1, 0x7f.1), or characters a name does not have."""
+    try:
+        return str(ipaddress.ip_address(host)), True
+    except ValueError:
+        pass
+    labels = host.split(".")
+    if all(NUMERIC_LABEL.match(label) for label in labels if label):
+        return None
+    return (host, False) if HOST.match(host) else None
+
+
+def parse(url: str) -> Target | None:
+    """The parts of [url] the rule reads, or None when it is not a plain http(s) address: credentials, a bad port, an
+    ambiguous host."""
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:
+        return None
+    if parts.scheme not in DEFAULT_PORT or "@" in parts.netloc or not parts.hostname:
+        return None
+    host = parse_host(parts.hostname.lower())
+    if host is None:
+        return None
+    return Target(parts.scheme, host[0], port or DEFAULT_PORT[parts.scheme], parts.path or "/", host[1])
+
+
+def grant_for(method: str, host: str) -> str:
+    return f"{NETWORK}{host}:write" if method.upper() in WRITE else f"{NETWORK}{host}"
+
+
+def address_refused(ip: str, private: bool) -> str | None:
+    """Why the server will not connect to [ip], or None. Link-local, unspecified, multicast and IPv4 inside IPv6 never;
+    the private ranges only for a connection marked private; otherwise only addresses on the internet."""
+    try:
+        address = ipaddress.ip_address(ip)
+    except ValueError:
+        return f"{ip} is not an address"
+    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
+        return f"{ip} is an IPv4 address written as IPv6"
+    if address.is_link_local or address.is_unspecified or address.is_multicast:
+        return f"{ip} is never reached"
+    if address.is_global:
+        return None
+    if private and any(address in network for network in PRIVATE if network.version == address.version):
+        return None
+    return f"{ip} is on a private network" if not private else f"{ip} is outside the home network"
+
+
+def decide(method: str, url: str, connection: Connection | None, resolved_ips: list[str]) -> Verdict:
+    """The one rule: whether [method] on [url] may go out, given the person's [connection] for its host (None when there
+    is none) and the addresses its name resolved to now."""
+    method = method.upper()
+    if method not in READ | WRITE:
+        return Verdict(False, f"{method} is not a method the server sends")
+    target = parse(url)
+    if target is None:
+        return Verdict(False, NOT_HTTPS if connection is None else "The address has credentials, a bad port or an unclear host.")
+    if connection is None:
+        if target.scheme != "https" or target.port != 443:
+            return Verdict(False, NOT_HTTPS)
+    else:
+        if not connection.matches(target):
+            return Verdict(False, f"The address is not {connection.scheme}://{connection.host}:{connection.port}.")
+        if target.scheme == "http" and not connection.private:
+            return Verdict(False, "Plain http only goes to a host on the home network.")
+        if ESCAPES.search(target.path):
+            return Verdict(False, "The path steps outside where it starts.")
+        if connection.path_prefixes and not any(target.path.startswith(p) for p in connection.path_prefixes):
+            return Verdict(False, f"{target.path} is not among the paths of {connection.name}.")
+    ips = [target.host] if target.literal else list(resolved_ips)
+    if not ips:
+        return Verdict(False, f"{target.host} does not resolve.")
+    private = bool(connection and connection.private)
+    for ip in ips:
+        if (why := address_refused(ip, private)) is not None:
+            return Verdict(False, why)
+    return Verdict(True, grant=grant_for(method, target.host), ip=str(ipaddress.ip_address(ips[0].split("%")[0])))
+
+
+class HostBook:
+    """The person's own hosts, in `connectors_dir/hosts.json`. Read on every call: small, and changed from the phone."""
+
+    def __init__(self, directory: Path):
+        self.file = directory / "hosts.json"
+
+    def all(self) -> list[Connection]:
+        try:
+            raw = json.loads(self.file.read_text())
+        except (OSError, ValueError):
+            return []
+        out = []
+        for row in raw if isinstance(raw, list) else []:
+            try:
+                out.append(Connection.model_validate(row))
+            except ValueError:
+                continue
+        return out
+
+    def _save(self, rows: list[Connection]) -> None:
+        self.file.parent.mkdir(parents=True, exist_ok=True)
+        write_atomic(self.file, json.dumps([r.model_dump() for r in rows], indent=1))
+
+    def add(self, connection: Connection) -> Connection:
+        """Adds [connection], or replaces the one with its name. Two connections never share scheme, host and port."""
+        rows = [r for r in self.all() if r.name != connection.name]
+        if any((r.scheme, r.host, r.port) == (connection.scheme, connection.host, connection.port) for r in rows):
+            raise ValueError(f"{connection.scheme}://{connection.host}:{connection.port} is already a connection")
+        self._save([*rows, connection])
+        return connection
+
+    def remove(self, name: str) -> Connection | None:
+        rows = self.all()
+        gone = next((r for r in rows if r.name == name), None)
+        if gone is not None:
+            self._save([r for r in rows if r.name != name])
+        return gone
+
+    def find(self, url: str) -> Connection | None:
+        target = parse(url)
+        return next((c for c in self.all() if c.matches(target)), None) if target else None
+
+
+Resolver = Callable[[str, int], Awaitable[list[str]]]
+
+
+async def resolve(host: str, port: int) -> list[str]:
+    """Every address [host] resolves to now, in the order the system gives them. Empty when it does not resolve."""
+    try:
+        found = await asyncio.get_running_loop().getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError:
+        return []
+    return list(dict.fromkeys(str(item[4][0]) for item in found))
+
+
+def mask(text: str, secrets: list[str], min_chars: int) -> str:
+    """[text] with every secret in it hidden: a header's whole value and, for "Bearer <token>", the token alone."""
+    parts = set()
+    for value in secrets:
+        parts.add(value)
+        if " " in value:
+            parts.add(value.split(" ", 1)[1])
+    for part in sorted((p for p in parts if len(p) >= min_chars), key=len, reverse=True):
+        text = text.replace(part, "[hidden]")
+    return text
+
+
+@dataclass
+class Net:
+    """Sends what the rule allows. [secrets] are the headers by host from the settings (`network_secrets`); [vault]
+    gives a connection's headers by its reference. The model and an app never see either."""
+
+    timeout: float
+    max_bytes: int
+    max_body_bytes: int
+    mask_min_chars: int
+    hosts: HostBook | None = None
+    secrets: dict[str, dict[str, str]] | None = None
+    vault: Callable[[str], dict[str, str]] | None = None
+    resolver: Resolver | None = None
+    transport: httpx.AsyncBaseTransport | None = None
+
+    def connection(self, url: str) -> Connection | None:
+        return self.hosts.find(url) if self.hosts is not None else None
+
+    def grant(self, method: str, url: str) -> str | None:
+        """The grant a call needs, without resolving anything: None for an address the rule refuses on its face."""
+        connection = self.connection(url)
+        target = parse(url)
+        if target is None or (connection is None and (target.scheme != "https" or target.port != 443)):
+            return None
+        return grant_for(method, target.host)
+
+    async def call(self, method: str, url: str, body: Any = None) -> str:
+        connection = self.connection(url)
+        target = parse(url)
+        ips: list[str] = []
+        if target is not None and not target.literal:
+            ips = await (self.resolver or resolve)(target.host, target.port)
+        verdict = decide(method, url, connection, ips)
+        if not verdict.allowed or target is None or verdict.ip is None:
+            return verdict.reason
+        payload = None
+        if body is not None:
+            payload = json.dumps(body).encode()
+            if len(payload) > self.max_body_bytes:
+                return f"The body is larger than {self.max_body_bytes} bytes."
+        keys = {**{h.lower(): v for h, v in (self.secrets or {}).items()}.get(target.host, {})}
+        if connection is not None and connection.headers and self.vault is not None:
+            keys.update(self.vault(connection.headers))
+        named = target.host if target.port == DEFAULT_PORT[target.scheme] else f"{target.host}:{target.port}"
+        headers = {"Accept": "application/json, text/plain, */*", **keys, "Host": named}
+        if payload is not None:
+            headers["Content-Type"] = "application/json"
+        address = httpx.URL(url).copy_with(host=verdict.ip)
+        extensions = {"sni_hostname": target.host} if target.scheme == "https" else {}
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout, transport=self.transport, follow_redirects=False) as http:
+                request = http.build_request(method.upper(), address, headers=headers, content=payload, extensions=extensions)
+                response = await http.send(request, stream=True)
+                try:
+                    data = b""
+                    async for chunk in response.aiter_bytes():
+                        data += chunk
+                        if len(data) > self.max_bytes:
+                            return f"The answer is larger than {self.max_bytes} bytes."
+                finally:
+                    await response.aclose()
+        except httpx.HTTPError as error:
+            return f"The source could not be reached ({type(error).__name__})."
+        if response.is_redirect:
+            return "The address redirects; give the final https address."
+        if response.status_code >= 400:
+            return f"The source answered {response.status_code}."
+        return mask(data.decode(response.encoding or "utf-8", errors="replace"), list(keys.values()), self.mask_min_chars)

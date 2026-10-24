@@ -1379,6 +1379,14 @@
   "title": "Bytes máximos de descarga",
   "description": "Lo máximo que puede traer la petición de una parte a través del servidor."
  },
+ "net_send_max_body_bytes": {
+  "title": "Bytes máximos de un envío",
+  "description": "El cuerpo JSON más grande que net_send puede mandar a un host."
+ },
+ "net_mask_min_chars": {
+  "title": "Caracteres mínimos para ocultar",
+  "description": "Un valor de cabecera que añaden las herramientas de red se oculta de una respuesta que lo repite cuando tiene al menos estos caracteres."
+ },
  "repair_attempts": {
   "title": "Intentos de reparación",
   "description": "Cuántas veces se le pide al modelo que corrija una pantalla en la que el lector encontró fallos."

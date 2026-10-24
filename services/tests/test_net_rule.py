@@ -1,0 +1,199 @@
+"""The one network rule (medra/net_rule.py): a table of (URL, method, connection, DNS answer -> verdict), then the
+sender that follows it, the hosts the phone keeps and the network tools on top. No network: fake resolvers and
+httpx's mock transport."""
+
+import json
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from medra.features import Send, destinations
+from medra.net_rule import Connection, HostBook, Net, decide
+from medra.server import create_app
+from medra.settings import Settings
+from medra.tools.net import net_tools
+
+PUBLIC = ["93.184.215.14"]
+HOME = Connection(name="home", scheme="http", host="ha.example", port=8123, private=True, path_prefixes=["/api/services/script/", "/api/states/"])
+LAN_IP = Connection(name="lan", scheme="http", host="192.168.1.20", port=8123, private=True)
+TAILNET = Connection(name="tv", scheme="https", host="tv.example.ts.net", port=443, private=True)
+PUBLIC_API = Connection(name="api", scheme="https", host="api.example.com", port=443)
+
+# (url, method, connection, DNS answer, allowed, grant or part of the reason)
+TABLE = [
+    # Public https, no connection: global addresses only.
+    ("https://api.example.com/v1/x", "GET", None, PUBLIC, True, "network:api.example.com"),
+    ("https://api.example.com/v1/x", "head", None, PUBLIC, True, "network:api.example.com"),
+    ("https://api.example.com/v1/x", "POST", None, PUBLIC, True, "network:api.example.com:write"),
+    ("https://api.example.com/v1/x", "DELETE", None, PUBLIC, True, "network:api.example.com:write"),
+    ("https://api.example.com/v1/x", "TRACE", None, PUBLIC, False, "method"),
+    ("https://api.example.com/", "GET", None, ["2606:2800:21f:cb07:6820:80da:af6b:8b2c"], True, "network:api.example.com"),
+    ("http://api.example.com/", "GET", None, PUBLIC, False, "https"),
+    ("https://api.example.com:8443/", "GET", None, PUBLIC, False, "https"),
+    ("https://user:pw@api.example.com/", "GET", None, PUBLIC, False, "https"),
+    ("https://api.example.com@evil.example/", "GET", None, PUBLIC, False, "https"),
+    ("ftp://api.example.com/", "GET", None, PUBLIC, False, "https"),
+    ("https://api.example.com/", "GET", None, [], False, "does not resolve"),
+    # Rebinding: a name that answers with a private address, even beside a public one, is refused.
+    ("https://rebind.example/", "GET", None, ["10.0.0.5"], False, "private"),
+    ("https://rebind.example/", "GET", None, [*PUBLIC, "127.0.0.1"], False, "private"),
+    ("https://rebind.example/", "GET", None, ["169.254.169.254"], False, "never"),
+    ("https://rebind.example/", "GET", None, ["100.100.1.1"], False, "private"),
+    ("https://rebind.example/", "GET", None, ["0.0.0.0"], False, "never"),
+    ("https://rebind.example/", "GET", None, ["::ffff:93.184.215.14"], False, "IPv4"),
+    ("https://rebind.example/", "GET", None, ["fe80::1"], False, "never"),
+    ("https://rebind.example/", "GET", None, ["ff02::1"], False, "never"),
+    ("https://rebind.example/", "GET", None, ["fc00::1"], False, "private"),
+    # Addresses written in other ways: decimal, octal, hex, short, mapped, IPv6 loopback.
+    ("https://2130706433/", "GET", None, PUBLIC, False, "https"),
+    ("https://0177.0.0.1/", "GET", None, PUBLIC, False, "https"),
+    ("https://0x7f.0.0.1/", "GET", None, PUBLIC, False, "https"),
+    ("https://127.1/", "GET", None, PUBLIC, False, "https"),
+    ("https://127.0.0.1/", "GET", None, PUBLIC, False, "private"),
+    ("https://[::1]/", "GET", None, PUBLIC, False, "private"),
+    ("https://[::ffff:127.0.0.1]/", "GET", None, PUBLIC, False, "IPv4"),
+    ("https://[::]/", "GET", None, PUBLIC, False, "never"),
+    ("https://93.184.215.14/", "GET", None, ["10.0.0.1"], True, "network:93.184.215.14"),
+    # A private connection: its exact scheme, host and port, its paths, the home ranges.
+    ("http://ha.example:8123/api/states/light.bedroom", "GET", HOME, ["192.168.1.20"], True, "network:ha.example"),
+    ("http://ha.example:8123/api/services/script/turn_on", "POST", HOME, ["192.168.1.20"], True, "network:ha.example:write"),
+    ("http://ha.example:8123/api/config", "GET", HOME, ["192.168.1.20"], False, "paths"),
+    ("http://ha.example:8123/api/states/../config", "GET", HOME, ["192.168.1.20"], False, "outside"),
+    ("http://ha.example:8123/api/states/%2e%2e/config", "GET", HOME, ["192.168.1.20"], False, "outside"),
+    ("http://ha.example:8123/api/states/x", "GET", HOME, ["127.0.0.1"], True, "network:ha.example"),
+    ("http://ha.example:8123/api/states/x", "GET", HOME, ["169.254.1.1"], False, "never"),
+    ("http://ha.example:8123/api/states/x", "GET", HOME, ["::ffff:192.168.1.20"], False, "IPv4"),
+    ("http://ha.example:8123/api/states/x", "GET", HOME, ["224.0.0.1"], False, "never"),
+    ("http://ha.example:8124/api/states/x", "GET", HOME, ["192.168.1.20"], False, "is not"),
+    ("https://ha.example:8123/api/states/x", "GET", HOME, ["192.168.1.20"], False, "is not"),
+    ("http://ha.example/api/states/x", "GET", HOME, ["192.168.1.20"], False, "is not"),
+    ("http://u:p@ha.example:8123/api/states/x", "GET", HOME, ["192.168.1.20"], False, "credentials"),
+    ("http://192.168.1.20:8123/api/x", "PUT", LAN_IP, ["8.8.8.8"], True, "network:192.168.1.20:write"),
+    ("https://tv.example.ts.net/launch", "POST", TAILNET, ["100.101.102.103"], True, "network:tv.example.ts.net:write"),
+    # A public connection does not reach the home network, and plain http needs a private one.
+    ("https://api.example.com/x", "GET", PUBLIC_API, ["192.168.1.1"], False, "private"),
+    ("http://api.example.com:443/x", "GET", PUBLIC_API.model_copy(update={"scheme": "http"}), PUBLIC, False, "home network"),
+]
+
+
+@pytest.mark.parametrize(("url", "method", "connection", "answer", "allowed", "said"), TABLE)
+def test_the_rule(url, method, connection, answer, allowed, said):
+    verdict = decide(method, url, connection, answer)
+    assert verdict.allowed is allowed, (url, verdict)
+    if allowed:
+        assert verdict.grant == said and verdict.ip
+    else:
+        assert said in verdict.reason and verdict.grant is None
+
+
+def test_a_connection_is_strict_about_what_it_names():
+    for bad in ({"host": "2130706433"}, {"host": "a b"}, {"scheme": "ftp"}, {"port": 0}, {"path_prefixes": ["api/"]}, {"path_prefixes": ["/api/../"]}, {"name": "Has Space"}):
+        with pytest.raises(ValueError):
+            Connection.model_validate({**HOME.model_dump(), **bad})
+
+
+class Seen:
+    def __init__(self, status=200, text="ok", headers=None):
+        self.requests: list[httpx.Request] = []
+        self.answer = (status, text, headers or {})
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        status, text, headers = self.answer
+        return httpx.Response(status, text=text, headers=headers)
+
+
+def resolver(*answers):
+    calls = iter(answers)
+
+    async def resolve(host, port):
+        return next(calls)
+
+    return resolve
+
+
+@pytest.mark.anyio
+async def test_the_call_goes_to_the_checked_address_with_the_name_kept():
+    seen = Seen()
+    net = Net(5, 1000, 1000, 8, resolver=resolver(PUBLIC), transport=httpx.MockTransport(seen))
+    assert await net.call("GET", "https://api.example.com/v1/x?q=1") == "ok"
+    request = seen.requests[0]
+    assert request.url.host == "93.184.215.14" and request.url.path == "/v1/x" and request.url.query == b"q=1"
+    assert request.headers["host"] == "api.example.com"
+    assert request.extensions["sni_hostname"] == "api.example.com"
+
+
+@pytest.mark.anyio
+async def test_dns_is_asked_on_every_call_so_a_second_answer_cannot_rebind():
+    seen = Seen()
+    net = Net(5, 1000, 1000, 8, resolver=resolver(PUBLIC, ["127.0.0.1"]), transport=httpx.MockTransport(seen))
+    assert await net.call("GET", "https://rebind.example/") == "ok"
+    assert "private" in await net.call("GET", "https://rebind.example/")
+    assert len(seen.requests) == 1
+
+
+@pytest.mark.anyio
+async def test_no_redirect_size_and_status():
+    net = Net(5, 1000, 1000, 8, resolver=resolver(PUBLIC), transport=httpx.MockTransport(Seen(302, "", {"location": "http://127.0.0.1/"})))
+    assert "redirects" in await net.call("GET", "https://api.example.com/")
+    net = Net(5, 10, 1000, 8, resolver=resolver(PUBLIC), transport=httpx.MockTransport(Seen(text="x" * 100)))
+    assert "larger" in await net.call("GET", "https://api.example.com/")
+    net = Net(5, 1000, 1000, 8, resolver=resolver(PUBLIC), transport=httpx.MockTransport(Seen(500)))
+    assert "500" in await net.call("GET", "https://api.example.com/")
+    net = Net(5, 1000, 10, 8, resolver=resolver(PUBLIC), transport=httpx.MockTransport(Seen()))
+    assert "body is larger" in await net.call("POST", "https://api.example.com/", {"long": "x" * 50})
+
+
+@pytest.mark.anyio
+async def test_a_connection_adds_its_vault_headers_and_an_echo_is_masked(tmp_path):
+    hosts = HostBook(tmp_path)
+    hosts.add(HOME.model_copy(update={"headers": "home"}))
+    seen = Seen(text='{"echo": "Bearer abcdef123456", "token": "abcdef123456"}')
+    net = Net(5, 1000, 1000, 8, hosts=hosts, vault=lambda ref: {"Authorization": "Bearer abcdef123456"} if ref == "home" else {}, resolver=resolver(["192.168.1.20"]), transport=httpx.MockTransport(seen))
+    said = await net.call("POST", "http://ha.example:8123/api/services/script/turn_on", {"entity_id": "script.wake"})
+    assert "abcdef123456" not in said and "[hidden]" in said
+    request = seen.requests[0]
+    assert request.headers["authorization"] == "Bearer abcdef123456" and request.headers["host"] == "ha.example:8123"
+    assert json.loads(request.content) == {"entity_id": "script.wake"} and request.url.host == "192.168.1.20"
+    assert "sni_hostname" not in request.extensions
+
+
+@pytest.mark.anyio
+async def test_net_send_needs_the_write_grant_and_keeps_net_fetch_as_it_was(tmp_path):
+    from medra.harness.manifest import AgentManifest, Grant, Permission, decide_call
+
+    hosts = HostBook(tmp_path)
+    hosts.add(HOME)
+    seen = Seen()
+    tools = {t.tool.name: t for t in net_tools(5, 1000, httpx.MockTransport(seen), hosts=hosts, resolver=resolver(["192.168.1.20"], ["192.168.1.20"]))}
+    fetch, send = tools["net_fetch"], tools["net_send"]
+    assert fetch.scope({"url": "http://ha.example:8123/api/states/x"}) == "network:ha.example"
+    assert fetch.scope({"url": "http://other.example/"}) is None
+    url = "http://ha.example:8123/api/services/script/turn_on"
+    assert send.scope({"url": url, "method": "post"}) == "network:ha.example:write"
+    assert send.scope({"url": url, "method": "GET"}) is None
+    assert "POST, PUT" in await send.run({"url": url, "method": "GET"})
+    agent = AgentManifest(id="a", name="A", icon="bot", description="x", tools=["net_fetch", "net_send"], grants=[Grant(tool="network:ha.example", permission=Permission.ALLOW)])
+    assert decide_call(agent, fetch.tool, "network:ha.example") is Permission.ALLOW
+    assert decide_call(agent, send.tool, "network:ha.example:write") is Permission.ASK
+    assert await send.run({"url": url, "method": "POST", "body": {"x": 1}}) == "ok"
+    assert await fetch.run({"url": "http://ha.example:8123/api/states/x"}) == "ok"
+    assert [r.method for r in seen.requests] == ["POST", "GET"]
+
+
+def test_the_hosts_endpoints_keep_headers_in_the_vault_and_never_show_them(tmp_path, monkeypatch):
+    monkeypatch.setenv("MEDRA_TEST_KEY", "a long random test key")
+    cfg = Settings(apps_dir=tmp_path / "apps", notes_dir=tmp_path / "notes", agents_dir=tmp_path / "agents", connectors_dir=tmp_path / "connectors", connector_key_env="MEDRA_TEST_KEY")
+    with TestClient(create_app(cfg)) as c:
+        assert c.get("/network/hosts").json() == []
+        added = c.post("/network/hosts", json={"name": "home", "url": "http://ha.example:8123", "private": True, "path_prefixes": ["/api/states/"], "headers": {"Authorization": "Bearer abcdef123456"}})
+        assert added.status_code == 200, added.text
+        assert added.json() == [{"name": "home", "scheme": "http", "host": "ha.example", "port": 8123, "private": True, "path_prefixes": ["/api/states/"], "headers": ["Authorization"]}]
+        assert "abcdef123456" not in (tmp_path / "connectors" / "hosts.json").read_text() + (tmp_path / "connectors" / "sign-ins.enc").read_text()
+        assert c.post("/network/hosts", json={"name": "again", "url": "http://ha.example:8123"}).status_code == 409
+        assert c.post("/network/hosts", json={"name": "bad", "url": "http://0177.0.0.1/"}).status_code == 400
+        assert destinations(cfg, Send("home")) == [{"to": "home", "name": "home", "host": "ha.example"}]
+        assert c.delete("/network/hosts/home").json() == []
+        assert c.delete("/network/hosts/home").status_code == 404
+        assert destinations(cfg, Send("home")) == []

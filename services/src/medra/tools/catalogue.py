@@ -5,9 +5,11 @@ from medra.apps.access import AccessBook
 from medra.apps.book import AppBook
 from medra.attachments.store import attachment_tools
 from medra.check import library_check, library_reader
+from medra.connector_auth import Vault
 from medra.harness.skills import skills_of
 from medra.harness.steering import nudge_tools
 from medra.memory.book import MemoryBook
+from medra.net_rule import HostBook
 from medra.notify.book import NoticeBook
 from medra.notify.push import Pusher
 from medra.search.notes import NotesSearch
@@ -47,7 +49,16 @@ def build_tools(
     memory = memory or MemoryBook.of(settings)
     entries = [*notes_tools(settings.notes_dir, settings.max_note_bytes, wrote, memory, settings.prompts.note_kept_out, NotesSearch.of(settings, memory)), *weather_tools(settings.tool_timeout_seconds)]
     entries += skill_tools(lambda: skills_of(settings))
-    entries += net_tools(settings.sandbox_fetch_timeout_seconds, settings.sandbox_fetch_max_bytes, secrets=settings.network_secrets)
+    vault = Vault(settings)
+    entries += net_tools(
+        settings.sandbox_fetch_timeout_seconds,
+        settings.sandbox_fetch_max_bytes,
+        secrets=settings.network_secrets,
+        hosts=HostBook(settings.connectors_dir),
+        vault=vault.host_headers,
+        max_body_bytes=settings.net_send_max_body_bytes,
+        mask_min_chars=settings.net_mask_min_chars,
+    )
     if settings.web_enabled:
         entries += web_tools(settings)
     book: AppBook | None = None

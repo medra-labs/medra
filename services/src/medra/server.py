@@ -30,6 +30,7 @@ from medra.apps.versions import authored
 from medra.check import library_check, library_reader
 from medra.connectors import SUGGEST, Connectors
 from medra.connectors_api import add_connector_routes
+from medra.net_api import add_network_routes
 from medra.harness.agents import AgentBook, AgentError, load_templates
 from medra.harness.approvals import ALWAYS, NEVER, Approvals
 from medra.tools.phone_queue import ASKS, PhoneQueue, tell_away
@@ -857,6 +858,7 @@ def create_app(
             except MorningError as error:
                 raise HTTPException(error.status, str(error)) from error
     add_connector_routes(app, connectors, book, authorize)
+    add_network_routes(app, settings, authorize)
     add_memory_routes(app, memory, book, settings, signals, authorize)
 
     @app.get("/health")

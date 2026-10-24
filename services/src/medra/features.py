@@ -20,6 +20,7 @@ from medra.learning.consolidate import LEARNER_SIGNALS
 from medra.learning.kinds import KINDS, is_on as kind_is_on
 from medra.learning.naming import provider_name
 from medra.learning.store import LEARNERS
+from medra.net_rule import HostBook
 from medra.settings import Settings, secret
 
 
@@ -43,7 +44,7 @@ class Now:
         return bool(self.settings.morning.on if self.morning_on is None else self.morning_on)
 
 
-To = Literal["model", "places", "embeddings", "connector"]
+To = Literal["model", "places", "embeddings", "connector", "home"]
 
 
 @dataclass(frozen=True)
@@ -192,6 +193,9 @@ def destinations(s: Settings, send: Send) -> list[dict[str, Any]]:
     if send.to == "embeddings":
         provider = s.providers.get(s.memory_search.api_provider or "")
         return [{"to": "embeddings", "host": host(provider.base_url) if provider else None}]
+    if send.to == "home":
+        # The person's own hosts (net_rule.HostBook): what a routine's steps reach on the home network or the internet.
+        return [{"to": "home", "name": c.name, "host": c.host} for c in HostBook(s.connectors_dir).all()]
     return [{"to": "connector", "name": c.name, "host": host(c.url)} for c in s.connectors if c.enabled]
 
 

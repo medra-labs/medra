@@ -231,6 +231,20 @@ class Vault:
         if data.get("connectors", {}).pop(name, None) is not None:
             self._write(data)
 
+    def host_headers(self, ref: str) -> dict[str, str]:
+        """The headers a network connection adds to its requests (net_rule.py), by its reference. Empty when there are none."""
+        return dict(self._read().get("hosts", {}).get(ref) or {})
+
+    def keep_host_headers(self, ref: str, headers: dict[str, str]) -> None:
+        data = self._read()
+        data.setdefault("hosts", {})[ref] = dict(headers)
+        self._write(data)
+
+    def forget_host_headers(self, ref: str) -> None:
+        data = self._read()
+        if data.get("hosts", {}).pop(ref, None) is not None:
+            self._write(data)
+
 
 class Storage:
     """One connector's sign-in, as the SDK's TokenStorage reads and writes it. The person's own client, when configured,

@@ -2252,7 +2252,7 @@ class MemoryProposals(Strict):
     max_line_chars: int = Field(default=300, ge=20, description="How long a proposed line may be; a longer one is left out.")
     timeout_seconds: float = Field(default=60.0, gt=0, description="How long the model may take with one summary before it is left for the next night.")
     untrusted_tools: list[str] = Field(
-        default_factory=lambda: ["web_search", "net_fetch", "image_search", "attachment_read", "*__*"],
+        default_factory=lambda: ["web_search", "net_fetch", "net_send", "image_search", "attachment_read", "*__*"],
         description="Tools whose results come from outside Medra (the web, a file, mail or notifications through a connection: `*__*` is any connection's tool). A proposal from a conversation that used one is marked as untrusted.",
     )
     keep_decided: int = Field(default=500, ge=0, description="How many decided proposals are kept, to measure how many are accepted.")
@@ -2889,6 +2889,8 @@ class Settings(Strict):
     sandbox_fetch_timeout_seconds: float = Field(default=10.0, gt=0, description="How long medra.fetch, a part's request through the server, may take.")
     network_secrets: dict[str, dict[str, str]] = Field(default_factory=dict, description="Headers the network tool adds for a host, such as an API key: {\"api.example.com\": {\"X-Api-Key\": \"...\"}}. Never shown to the model or to an app.")
     sandbox_fetch_max_bytes: int = Field(default=1_000_000, ge=1000, description="The most a part's request through the server may bring back.")
+    net_send_max_body_bytes: int = Field(default=100_000, ge=100, description="The largest JSON body net_send may send to a host.")
+    net_mask_min_chars: int = Field(default=8, ge=1, description="A header value the network tools add is hidden from an answer that echoes it back when it has at least this many characters.")
     repair_attempts: int = Field(default=2, ge=0, description="How many times the model is asked to correct a screen the reader found faults in.")
     keep_screens: int = Field(default=1, ge=0, description="How many of the latest screens in the history are sent in full. Older ones become a marker, so the model does not copy them.")
     history_turns: int = Field(default=20, ge=1, description="How many earlier turns are sent with a new message.")
@@ -2992,6 +2994,7 @@ class Settings(Strict):
             "weather_forecast": {"en": "check the weather in {place}", "es": "mirar el tiempo en {place}"},
             "skill_read": {"en": "read its guide {name}", "es": "leer su guía {name}"},
             "net_fetch": {"en": "open {host}", "es": "abrir {host}"},
+            "net_send": {"en": "send something to {host}", "es": "enviar algo a {host}"},
             "web_search": {"en": "search the web for “{query}”", "es": "buscar «{query}» en internet"},
             "image_search": {"en": "look for pictures of “{query}”", "es": "buscar fotos de «{query}»"},
             "app_offer": {"en": "offer you an app: {name}", "es": "ofrecerte una app: {name}"},
