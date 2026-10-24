@@ -77,6 +77,13 @@ class LocationItem(Interval):
     accuracy_m: float | None = Field(default=None, ge=0, description="Kept only with learning.location.raw on.")
 
 
+class PointItem(Item):
+    at: AwareDatetime
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    accuracy_m: float | None = Field(default=None, ge=0, description="How far the true position may be, in metres, as the phone's fix says.")
+
+
 @dataclass(frozen=True)
 class Kind:
     name: str
@@ -94,6 +101,7 @@ KINDS: dict[str, Kind] = {
     "notifications": Kind("notifications", NotificationItem, "at", lambda i: f"{i['app']}|{i['at']}", ("title", "text"), lambda s: bool(getattr(s, "text", False)), "notification_access"),
     "calendar": Kind("calendar", CalendarItem, "start", lambda i: str(i["id"]), (), lambda s: True, "read_calendar"),
     "location": Kind("location", LocationItem, "start", lambda i: f"{i['place']}|{i['start']}", ("lat", "lon", "accuracy_m"), lambda s: bool(getattr(s, "raw", False)), "background_location"),
+    "points": Kind("points", PointItem, "at", lambda i: str(i["at"]), (), lambda s: True, "background_location"),
 }
 
 Refusal = Literal["unknown", "server_off", "off"]

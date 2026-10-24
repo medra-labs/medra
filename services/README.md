@@ -540,11 +540,13 @@ is refused. Unknown fields are refused.
 | `notifications` | `{"at", "app": "<package>", "label"?, "category"?: Notification.category}`; `title` and `text` only with `learning.notifications.text` | `notification_access` |
 | `calendar` | `{"id", "start", "end", "all_day"?, "title"?, "calendar"?}`; the same `id` sent again replaces the event | `read_calendar` |
 | `location` | `{"place": "<cluster id>", "label"?, "start", "end"}`, one per visit; `lat`, `lon`, `accuracy_m` only with `learning.location.raw` | `background_location` |
+| `points` | `{"at", "lat", "lon", "accuracy_m"?}`, one per fix, every `pointsIntervalMinutes` on the phone; its own switch, apart from visits, kept `learning.points.retention_days` (30) | `background_location` |
 
 ## Offers
 
 One list of what Medra offers the person to add, for the phone to show in one place (`src/medra/learning/offers.py`):
-the morning summary, the adviser, each learner, and the notification and calendar signals. `offers` decides what is
+the morning summary, the adviser, each learner, and the location points, notification and calendar signals. Location
+points come right after the offer that turns on visits (`NEXT_TO`), so the two are seen together. `offers` decides what is
 offered for every kind of offer, and `accept` does it. Each offer says what it does and what it needs: the phone
 permissions to ask for before accepting (the server cannot see them) and the signals it turns on. What is taken or
 dismissed is not offered.
@@ -560,7 +562,7 @@ dismissed is not offered.
 | `learning.enabled` | `true` |
 | `learning.dir` | `data/learning` |
 | `learning.<kind>.on` | `false` for every kind |
-| `learning.<kind>.retention_days` | `60`; `30` for `notifications` and `calendar` |
+| `learning.<kind>.retention_days` | `60`; `30` for `notifications`, `calendar` and `points` |
 | `learning.notifications.text` | `false` |
 | `learning.location.raw` | `false` |
 | `learning.sleep` | `on` false, `min_hours` 3, `max_hours` 14, `interrupt_minutes` 15, `night_from` 18:00, `min_nights` 3, `window_days` 14 |

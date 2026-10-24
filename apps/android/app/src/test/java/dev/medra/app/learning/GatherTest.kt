@@ -142,4 +142,67 @@ class GatherTest {
     assertEquals(AfterSend.Keep, afterSend(by["notifications"]))
     assertNull(by["notifications"])
   }
+
+  // Every kind, and the spans its coverage gives for one batch from 08:00 to 10:00. A kind missing here fails.
+  @Test
+  fun `coverage follows one rule for every kind`() {
+    val gap = 30 * minute
+    val window = listOf(Span(at(8), at(10)))
+    val cases: Map<SignalKind, List<Pair<Collecting, List<Span>>>> = mapOf(
+      SignalKind.Screen to listOf(Collecting(at(8), at(10)) to window),
+      SignalKind.AppUse to listOf(Collecting(at(8), at(10)) to window, Collecting(at(10), at(10)) to emptyList()),
+      SignalKind.Notifications to listOf(Collecting(at(8), at(10)) to window),
+      SignalKind.Calendar to listOf(Collecting(at(8), at(10)) to window),
+      // Visits: a batch with no fix is a gap.
+      SignalKind.Location to listOf(Collecting(at(8), at(10), fixed = true) to window, Collecting(at(8), at(10), fixed = false) to emptyList()),
+      // Points: each covers until the next or for the gap; a silence longer than that is a gap, and the last one sent joins on.
+      SignalKind.Points to listOf(
+        Collecting(at(8), at(10), points = listOf(at(8, 5), at(8, 20), at(9, 30))) to listOf(Span(at(8, 5), at(8, 50)), Span(at(9, 30), at(10))),
+        Collecting(at(8), at(10), points = listOf(at(8, 10)), last = at(7, 55)) to listOf(Span(at(7, 55), at(8, 40))),
+        Collecting(at(8), at(10)) to emptyList(),
+      ),
+    )
+    assertEquals(SignalKind.entries.toSet(), cases.keys)
+    for ((kind, rows) in cases) for ((collecting, spans) in rows) assertEquals("$kind $collecting", spans, coverage(kind, collecting, gap))
+  }
+
+  @Test
+  fun `a point carries its time, place and accuracy, and a vague one is not kept`() {
+    val item = Point(at(9), 40.0001, -3.0001, 25f).item(madrid)
+    assertEquals(setOf("at", "lat", "lon", "accuracy_m"), item.keys)
+    assertEquals("2026-10-22T09:00:00+02:00", item["at"]!!.jsonPrimitive.content)
+    assertEquals(setOf("at", "lat", "lon"), Point(at(9), 40.0, -3.0).item(madrid).keys)
+    val kept = keptPoints(listOf(Point(at(9), 40.0, -3.0, 20f), Point(at(9, 5), 40.0, -3.0, 900f), Point(at(9, 10), 40.0, -3.0)), 500f)
+    assertEquals(listOf(at(9), at(9, 10)), kept.map { it.at })
+  }
+
+  @Test
+  fun `a batch carries coverage beside its items, and only coverage when nothing happened`() {
+    val both = batch(mapOf(SignalKind.Points to listOf(Point(at(9), 40.0, -3.0).item(madrid))), mapOf(SignalKind.Points to listOf(Span(at(9), at(9, 30))), SignalKind.Calendar to emptyList()), madrid)
+    assertEquals(setOf("signals", "coverage"), both.keys)
+    assertEquals(setOf("points"), both["coverage"]!!.jsonObject.keys)
+    val span = (both["coverage"]!!.jsonObject["points"] as JsonArray).single().jsonObject
+    assertEquals("2026-10-22T09:30:00+02:00", span["end"]!!.jsonPrimitive.content)
+    val quiet = batch(mapOf(SignalKind.Notifications to emptyList()), mapOf(SignalKind.Notifications to listOf(Span(at(8), at(10)))), madrid)
+    assertEquals(setOf("coverage"), quiet.keys)
+    assertEquals(setOf("signals"), batch(mapOf(SignalKind.Screen to listOf(ScreenChange(at(8), true).item(madrid)))).keys)
+  }
+
+  @Test
+  fun `a kind that sent only coverage moves on, is dropped or waits by the coverage's answer`() {
+    val answer = JsonObject(mapOf(
+      "kinds" to JsonObject(emptyMap()),
+      "coverage" to JsonObject(mapOf(
+        "notifications" to JsonObject(mapOf("stored" to JsonPrimitive(1), "refused" to JsonPrimitive(0), "reason" to kotlinx.serialization.json.JsonNull)),
+        "points" to JsonObject(mapOf("stored" to JsonPrimitive(0), "refused" to JsonPrimitive(1), "reason" to JsonPrimitive("off"))),
+      )),
+    ))
+    val items = answers(answer)
+    val covered = answers(answer, "coverage")
+    assertEquals(AfterSend.MoveOn, afterBatch(items["notifications"], covered["notifications"], sentItems = false, sentCoverage = true))
+    assertEquals(AfterSend.Drop, afterBatch(items["points"], covered["points"], sentItems = false, sentCoverage = true))
+    assertEquals(AfterSend.Keep, afterBatch(items["calendar"], covered["calendar"], sentItems = false, sentCoverage = true))
+    assertEquals(AfterSend.Keep, afterBatch(items["points"], covered["points"], sentItems = true, sentCoverage = true))
+    assertEquals(AfterSend.MoveOn, afterBatch(null, null, sentItems = false, sentCoverage = false))
+  }
 }

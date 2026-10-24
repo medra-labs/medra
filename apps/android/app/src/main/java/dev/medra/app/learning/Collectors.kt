@@ -58,7 +58,11 @@ object Collectors {
     keep.lastRunning = running
     val now = soon && fresh.isNotEmpty()
     SignalKind.entries.filterNot { it in running }.forEach { keep.clear(it) }
+    // A kind that runs is collecting from now: its coverage starts here.
+    val clock = System.currentTimeMillis()
+    running.filter { keep.coveredFrom(it) == null }.forEach { keep.moveCovered(it, clock) }
     ScreenReceiver.follow(app, SignalKind.Screen in running)
+    PointsRequest.follow(app, SignalKind.Points in running)
     val work = runCatching { WorkManager.getInstance(app) }.getOrNull() ?: return
     if (running.isEmpty()) {
       work.cancelUniqueWork(PERIODIC)
@@ -81,15 +85,16 @@ object Collectors {
     val now = clock()
     val gathered = running.associateWith { gather(app, keep, it, now) }
     val items: Map<SignalKind, List<JsonElement>> = gathered.mapValues { it.value.items.take(settings.maxBatchItems) }
-    if (items.values.all { it.isEmpty() }) {
+    val covered: Map<SignalKind, List<Span>> = gathered.mapValues { it.value.covered }
+    if (items.values.all { it.isEmpty() } && covered.values.all { it.isEmpty() }) {
       gathered.values.forEach { it.done() }
       return true
     }
-    val answer = client.send(batch(items)) ?: return false
+    val answer = client.send(batch(items, covered)) ?: return false
     val by = answers(answer)
+    val byCoverage = answers(answer, "coverage")
     for ((kind, g) in gathered) {
-      if (g.items.isEmpty()) { g.done(); continue }
-      when (afterSend(by[kind.id])) {
+      when (afterBatch(by[kind.id], byCoverage[kind.id], g.items.isNotEmpty(), g.covered.isNotEmpty())) {
         AfterSend.MoveOn -> g.done()
         AfterSend.Drop -> keep.clear(kind)
         AfterSend.Keep -> Unit
@@ -98,17 +103,24 @@ object Collectors {
     return true
   }
 
-  /** What one kind gathered, and what to do once the server took it ([done] moves its cursor and empties what it heard). */
-  class Gathered(val items: List<JsonElement>, val done: () -> Unit)
+  /**
+   * What one kind gathered, the spans it was collecting ([covered], by [coverage]), and what to do once the server took it
+   * ([done] moves its cursor and its coverage on, and empties what it heard).
+   */
+  class Gathered(val items: List<JsonElement>, val covered: List<Span>, val done: () -> Unit)
 
   private suspend fun gather(context: Context, keep: SignalKeep, kind: SignalKind, now: Long): Gathered {
     val look = settings.firstLookBackHours * 3_600_000L
     val since = keep.cursor(kind) ?: (now - look)
+    val from = keep.coveredFrom(kind) ?: now
+    val gap = settings.pointsGapMinutes * 60_000L
+    fun gathered(items: List<JsonElement>, collecting: Collecting, done: () -> Unit) =
+      Gathered(items, coverage(kind, collecting, gap)) { done(); keep.moveCovered(kind, collecting.to) }
     return when (kind) {
       SignalKind.Screen -> {
         val heard = keep.screen()
         val changes = screenChanges(heard.filter { it.at > since }, Readers.screenHistory(context, since + 1, now), settings.screenSameSeconds * 1000L)
-        Gathered(changes.map { it.item() }) { keep.keepScreen(keep.screen().filter { it.at > now }); keep.moveCursor(kind, now) }
+        gathered(changes.map { it.item() }, Collecting(since, now)) { keep.keepScreen(keep.screen().filter { it.at > now }); keep.moveCursor(kind, now) }
       }
       SignalKind.AppUse -> {
         val bucket = settings.appUseBucketMinutes * 60_000L
@@ -116,19 +128,29 @@ object Collectors {
         val moves = Readers.appMoves(context, since - bucket, now)
         val used = appUse(moves, since, now, bucket, skip = setOf(context.packageName) + Readers.homes(context)).map { it.copy(label = Readers.label(context, it.app)) }
         val to = lastWhole(now, bucket)
-        Gathered(used.map { it.item() }) { if (to > since) keep.moveCursor(kind, to) }
+        gathered(used.map { it.item() }, Collecting(since, to)) { if (to > since) keep.moveCursor(kind, to) }
       }
       SignalKind.Notifications -> {
         val heard = keep.notices().take(settings.maxBatchItems)
-        Gathered(heard.map { it.item() }) { keep.keepNotices(keep.notices().drop(heard.size)) }
+        gathered(heard.map { it.item() }, Collecting(from, now)) { keep.keepNotices(keep.notices().drop(heard.size)) }
       }
       SignalKind.Calendar -> {
         val day = 86_400_000L
         val events = Readers.calendar(context, now - settings.calendarPastDays * day, now + settings.calendarAheadDays * day)
-        Gathered(events.map { it.item(settings.calendarTitles) }) { keep.moveCursor(kind, now) }
+        gathered(events.map { it.item(settings.calendarTitles) }, Collecting(from, now)) { keep.moveCursor(kind, now) }
+      }
+      SignalKind.Points -> {
+        val last = keep.cursor(kind)
+        val heard = keep.points().filter { last == null || it.at > last }.take(settings.maxBatchItems)
+        val sentTo = heard.lastOrNull()?.at ?: last
+        gathered(heard.map { it.item() }, Collecting(from, now, points = heard.map { it.at }, last = last)) {
+          keep.keepPoints(keep.points().filter { p -> sentTo == null || p.at > sentTo })
+          sentTo?.let { keep.moveCursor(kind, it) }
+        }
       }
       SignalKind.Location -> {
-        Readers.fix(context)?.takeIf { it.accuracy <= settings.maxFixAccuracyMeters }?.let { keep.keepFixes(keep.fixes() + it) }
+        val fix = Readers.fix(context)?.takeIf { it.accuracy <= settings.maxFixAccuracyMeters }
+        fix?.let { keep.keepFixes(keep.fixes() + it) }
         var places = keep.places()
         val placed = keep.fixes().map { fix ->
           val (place, next) = placeOf(fix, places, settings.placeRadiusMeters) { UUID.randomUUID().toString().take(8) }
@@ -137,7 +159,7 @@ object Collectors {
         }
         keep.keepPlaces(places)
         val found = visits(placed, settings.minVisitMinutes * 60_000L, settings.visitGapMinutes * 60_000L)
-        Gathered(found.closed.map { it.item() }) { keep.keepFixes(keep.fixes().filter { f -> found.open == null || f.at >= found.open }); keep.moveCursor(kind, now) }
+        gathered(found.closed.map { it.item() }, Collecting(from, now, fixed = fix != null)) { keep.keepFixes(keep.fixes().filter { f -> found.open == null || f.at >= found.open }); keep.moveCursor(kind, now) }
       }
     }
   }

@@ -208,16 +208,81 @@ fun visits(fixes: List<Pair<Fix, String>>, minStay: Long, gap: Long): Visits {
   return Visits(out, openStart)
 }
 
-/** A batch as the server takes it: `{"signals": {"<kind>": [...]}}`, only the kinds that have items. */
-fun batch(items: Map<SignalKind, List<JsonElement>>): JsonObject =
-  JsonObject(mapOf("signals" to JsonObject(items.filterValues { it.isNotEmpty() }.mapKeys { it.key.id }.mapValues { JsonArray(it.value) })))
+/** One raw location point. Kept on the phone only until the batch takes it, and sent only while points are on. */
+@Serializable
+data class Point(val at: Long, val lat: Double, val lon: Double, val accuracy: Float? = null)
+
+fun Point.item(zone: ZoneId = ZoneId.systemDefault()): JsonObject = buildJsonObject {
+  put("at", iso(at, zone))
+  put("lat", lat)
+  put("lon", lon)
+  accuracy?.takeIf { it > 0f }?.let { put("accuracy_m", it.toDouble()) }
+}
+
+/** A span of time the phone was collecting a kind, in milliseconds. */
+data class Span(val start: Long, val end: Long)
+
+fun Span.item(zone: ZoneId = ZoneId.systemDefault()): JsonObject = buildJsonObject {
+  put("start", iso(start, zone))
+  put("end", iso(end, zone))
+}
+
+/**
+ * What a batch knows of when it was collecting one kind: the window it read ([from] to [to]), whether location gave a fix
+ * this time ([fixed]), and for points the times of the points it heard ([points]) after the last one sent ([last]).
+ */
+data class Collecting(val from: Long, val to: Long, val fixed: Boolean = false, val points: List<Long> = emptyList(), val last: Long? = null)
+
+/**
+ * The one rule for every kind (services/README.md, "Coverage"): the spans the phone was collecting it, which the server
+ * keeps so a gap reads as no data, never as nothing happening.
+ *
+ * - Screen and app use read the phone's usage history, which keeps going while Medra is closed: the whole window.
+ * - Notifications and the calendar are heard or read while their kind runs: the whole window since the last batch.
+ * - Location (visits) counts only when this batch got a fix; without one, the window is a gap.
+ * - Points vouch for themselves: each covers up to [gap] after it, or until the next one comes sooner.
+ */
+fun coverage(kind: SignalKind, c: Collecting, gap: Long): List<Span> {
+  val window = if (c.to > c.from) listOf(Span(c.from, c.to)) else emptyList()
+  return when (kind) {
+    SignalKind.Screen, SignalKind.AppUse, SignalKind.Notifications, SignalKind.Calendar -> window
+    SignalKind.Location -> if (c.fixed) window else emptyList()
+    SignalKind.Points -> pointSpans(listOfNotNull(c.last) + c.points, gap, c.to)
+  }
+}
+
+/** The spans the points at [times] cover: each up to [gap] after it or to the next point, whichever is sooner, never past [to]. */
+fun pointSpans(times: List<Long>, gap: Long, to: Long): List<Span> {
+  val sorted = times.distinct().sorted()
+  val out = mutableListOf<Span>()
+  sorted.forEachIndexed { i, t ->
+    val end = minOf(t + gap, sorted.getOrNull(i + 1) ?: Long.MAX_VALUE, to)
+    if (end <= t) return@forEachIndexed
+    val prev = out.lastOrNull()
+    if (prev != null && t <= prev.end) out[out.size - 1] = prev.copy(end = maxOf(prev.end, end)) else out += Span(t, end)
+  }
+  return out
+}
+
+/**
+ * A batch as the server takes it: `{"signals": {"<kind>": [...]}, "coverage": {"<kind>": [{"start", "end"}]}}`, each only
+ * with the kinds that have something. With no items at all it carries only coverage: the phone collected and nothing happened.
+ */
+fun batch(items: Map<SignalKind, List<JsonElement>>, covered: Map<SignalKind, List<Span>> = emptyMap(), zone: ZoneId = ZoneId.systemDefault()): JsonObject {
+  val signals = items.filterValues { it.isNotEmpty() }.mapKeys { it.key.id }.mapValues { JsonArray(it.value) }
+  val coverage = covered.filterValues { it.isNotEmpty() }.mapKeys { it.key.id }.mapValues { (_, spans) -> JsonArray(spans.map { it.item(zone) }) }
+  return JsonObject(buildMap {
+    if (signals.isNotEmpty() || coverage.isEmpty()) put("signals", JsonObject(signals))
+    if (coverage.isNotEmpty()) put("coverage", JsonObject(coverage))
+  })
+}
 
 /** What the server did with one kind of a batch: how many it kept and why it refused the rest, if it did. */
 data class KindAnswer(val stored: Int, val refused: Int, val reason: String?)
 
-/** The server's answer to a batch, by kind; a kind it did not mention is null. */
-fun answers(body: JsonObject?): Map<String, KindAnswer> {
-  val kinds = body?.get("kinds") as? JsonObject ?: return emptyMap()
+/** The server's answer to a batch, by kind: of its signals ([part] `kinds`) or of its coverage (`coverage`). A kind it did not mention is null. */
+fun answers(body: JsonObject?, part: String = "kinds"): Map<String, KindAnswer> {
+  val kinds = body?.get(part) as? JsonObject ?: return emptyMap()
   return kinds.mapValues { (_, v) ->
     val o = v as? JsonObject
     KindAnswer(
@@ -240,4 +305,14 @@ fun afterSend(answer: KindAnswer?): AfterSend = when {
   answer == null -> AfterSend.Keep
   answer.reason == null || answer.reason == "invalid" -> AfterSend.MoveOn
   else -> AfterSend.Drop
+}
+
+/**
+ * What the phone does with a kind after the server answered a batch: by its items' answer when it sent items, or else by
+ * its coverage's answer when it sent only coverage; a kind that sent neither moves on.
+ */
+fun afterBatch(items: KindAnswer?, coverage: KindAnswer?, sentItems: Boolean, sentCoverage: Boolean): AfterSend = when {
+  sentItems -> afterSend(items)
+  sentCoverage -> afterSend(coverage)
+  else -> AfterSend.MoveOn
 }

@@ -65,6 +65,7 @@ fun offerIcon(offer: AddOffer): String = when {
   offer.learner == "day" -> "sun"
   "notifications" in offer.signals -> "bell"
   "calendar" in offer.signals -> "calendar"
+  "points" in offer.signals -> "route"
   else -> "plus"
 }
 

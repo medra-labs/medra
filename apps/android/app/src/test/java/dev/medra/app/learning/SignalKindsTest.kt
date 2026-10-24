@@ -12,6 +12,7 @@ class SignalKindsTest {
     SignalKind.Notifications to ("notifications" to "notification_access"),
     SignalKind.Calendar to ("calendar" to "read_calendar"),
     SignalKind.Location to ("location" to "background_location"),
+    SignalKind.Points to ("points" to "background_location"),
   )
 
   @Test

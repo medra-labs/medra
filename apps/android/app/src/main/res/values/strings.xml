@@ -403,6 +403,7 @@
     <string name="signal_notifications">Notifications from other apps</string>
     <string name="signal_calendar">Calendar</string>
     <string name="signal_location">Places you visit</string>
+    <string name="signal_points">Location points</string>
     <string name="signal_needs">Needs %1$s</string>
     <string name="signal_not_granted">Android isn\'t giving it now, so nothing is collected</string>
     <string name="signal_allow">Allow</string>
