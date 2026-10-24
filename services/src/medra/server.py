@@ -40,7 +40,7 @@ from medra.harness.steering import clean_line
 from medra.harness.manifest import NETWORK, AgentState, Grant, Permission, decide, decide_call, effect_of, network_tool, tool_meta
 from medra.harness.manifest import Runs as ToolRuns
 from medra.harness.loop import Check, run_turn, step_line
-from medra.net_rule import HostBook
+from medra.net_rule import HostBook, grant_moves
 from medra.wake.plan import plan_of
 from medra.wake.propose import propose_tools
 from medra.harness.resume import snapshot, usable
@@ -308,6 +308,10 @@ def create_app(
         # Reach and the apps' answers for changes from before levels become each agent's level in each app, once.
         if book.access.migrate(book.mine(), apps):
             log.info("moved access to apps into levels per agent")
+    # A grant for one of the person's hosts names its port now (net_rule.place_of): an agent's grant from before moves to
+    # the one connection on that host, once. An app's grants stay: it only ever declared https hosts on 443.
+    for moved in book.move_grants(lambda names: grant_moves(names, HostBook(settings.connectors_dir).all())):
+        log.info("a grant now names its port: %s", moved)
     # Outside services that bring tools over MCP: they join the same registry once they connect (medra/connectors.py).
     connectors = Connectors(settings, tools)
     connectors.mine = book.mine

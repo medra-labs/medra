@@ -13,6 +13,7 @@ as for a hire, and set on every agent this book hands out (`AgentManifest.access
 
 import json
 import re
+from collections.abc import Callable
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -176,6 +177,31 @@ class AgentBook:
         read = self.get(agent_id)
         assert read is not None
         return read
+
+    def move_grants(self, moves_of: Callable[[list[str]], dict[str, str]]) -> list[str]:
+        """Renames grants the way [moves_of] says for each agent's list (net_rule.grant_moves), in the person's choices for
+        single tools and in a hire's own grants, keeping each answer. A grant already there under the new name stays as it
+        is. Gives back what moved, as `<agent>: <old> -> <new>`, read back."""
+        moved = []
+        for agent_id in self.mine():
+            choices = self.access.tool_choices(agent_id)
+            for old, new in moves_of(list(choices)).items():
+                if new not in choices:
+                    self.access.set_tool(agent_id, new, choices[old])
+                self.access.set_tool(agent_id, old, None)
+                moved.append(f"{agent_id}: {old} -> {new}")
+        for agent_id, hired in self._hired().items():
+            moves = moves_of([g.tool for g in hired.grants])
+            if not moves:
+                continue
+            names = {g.tool for g in hired.grants}
+            grants = [g.model_copy(update={"tool": moves[g.tool]}) if g.tool in moves else g for g in hired.grants if not (g.tool in moves and moves[g.tool] in names)]
+            changed = hired.model_copy(update={"grants": grants})
+            write_atomic(self._file(agent_id), json.dumps(json.loads(changed.model_dump_json(exclude={"access"})), indent=2, ensure_ascii=False) + "\n")
+            if any(g.tool in moves for g in self._hired()[agent_id].grants):
+                raise AgentError("the grants were saved but the agent does not show them")
+            moved += [f"{agent_id}: {old} -> {new}" for old, new in moves.items()]
+        return moved
 
     def is_core(self, agent_id: str) -> bool:
         return agent_id == self.settings.core_agent

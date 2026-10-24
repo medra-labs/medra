@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from medra.connector_auth import Vault
 from medra.features import Send, destinations
-from medra.net_rule import Connection, HostBook, Net, decide
+from medra.net_rule import Connection, HostBook, Net, decide, grant_moves
 from medra.server import create_app
 from medra.settings import Settings
 from medra.tools.net import net_tools
@@ -66,12 +66,12 @@ TABLE = [
     ("https://[::]/", "GET", None, PUBLIC, False, "never"),
     ("https://93.184.215.14/", "GET", None, ["10.0.0.1"], True, "network:93.184.215.14"),
     # A private connection: its exact scheme, host and port, its paths, the home ranges.
-    ("http://ha.example:8123/api/states/light.bedroom", "GET", HOME, ["192.168.1.20"], True, "network:ha.example"),
-    ("http://ha.example:8123/api/services/script/turn_on", "POST", HOME, ["192.168.1.20"], True, "network:ha.example:write"),
+    ("http://ha.example:8123/api/states/light.bedroom", "GET", HOME, ["192.168.1.20"], True, "network:ha.example:8123"),
+    ("http://ha.example:8123/api/services/script/turn_on", "POST", HOME, ["192.168.1.20"], True, "network:ha.example:8123:write"),
     ("http://ha.example:8123/api/config", "GET", HOME, ["192.168.1.20"], False, "paths"),
     ("http://ha.example:8123/api/states/../config", "GET", HOME, ["192.168.1.20"], False, "outside"),
     ("http://ha.example:8123/api/states/%2e%2e/config", "GET", HOME, ["192.168.1.20"], False, "outside"),
-    ("http://ha.example:8123/api/states/x", "GET", HOME, ["127.0.0.1"], True, "network:ha.example"),
+    ("http://ha.example:8123/api/states/x", "GET", HOME, ["127.0.0.1"], True, "network:ha.example:8123"),
     ("http://ha.example:8123/api/states/x", "GET", HOME, ["169.254.1.1"], False, "never"),
     ("http://ha.example:8123/api/states/x", "GET", HOME, ["::ffff:192.168.1.20"], False, "IPv4"),
     ("http://ha.example:8123/api/states/x", "GET", HOME, ["224.0.0.1"], False, "never"),
@@ -79,7 +79,7 @@ TABLE = [
     ("https://ha.example:8123/api/states/x", "GET", HOME, ["192.168.1.20"], False, "is not"),
     ("http://ha.example/api/states/x", "GET", HOME, ["192.168.1.20"], False, "is not"),
     ("http://u:p@ha.example:8123/api/states/x", "GET", HOME, ["192.168.1.20"], False, "credentials"),
-    ("http://192.168.1.20:8123/api/x", "PUT", LAN_IP, ["8.8.8.8"], True, "network:192.168.1.20:write"),
+    ("http://192.168.1.20:8123/api/x", "PUT", LAN_IP, ["8.8.8.8"], True, "network:192.168.1.20:8123:write"),
     ("https://tv.example.ts.net/launch", "POST", TAILNET, ["100.101.102.103"], True, "network:tv.example.ts.net:write"),
     # A public connection does not reach the home network, and plain http needs a private one.
     ("https://api.example.com/x", "GET", PUBLIC_API, ["192.168.1.1"], False, "private"),
@@ -178,18 +178,70 @@ async def test_net_send_needs_the_write_grant_and_keeps_net_fetch_as_it_was(tmp_
     seen = Seen()
     tools = {t.tool.name: t for t in net_tools(5, 1000, httpx.MockTransport(seen), hosts=hosts, resolver=resolver(["192.168.1.20"], ["192.168.1.20"]))}
     fetch, send = tools["net_fetch"], tools["net_send"]
-    assert fetch.scope({"url": "http://ha.example:8123/api/states/x"}) == "network:ha.example"
+    assert fetch.scope({"url": "http://ha.example:8123/api/states/x"}) == "network:ha.example:8123"
     assert fetch.scope({"url": "http://other.example/"}) is None
     url = "http://ha.example:8123/api/services/script/turn_on"
-    assert send.scope({"url": url, "method": "post"}) == "network:ha.example:write"
+    assert send.scope({"url": url, "method": "post"}) == "network:ha.example:8123:write"
     assert send.scope({"url": url, "method": "GET"}) is None
     assert "POST, PUT" in await send.run({"url": url, "method": "GET"})
-    agent = AgentManifest(id="a", name="A", icon="bot", description="x", tools=["net_fetch", "net_send"], grants=[Grant(tool="network:ha.example", permission=Permission.ALLOW)])
-    assert decide_call(agent, fetch.tool, "network:ha.example") is Permission.ALLOW
-    assert decide_call(agent, send.tool, "network:ha.example:write") is Permission.ASK
+    agent = AgentManifest(id="a", name="A", icon="bot", description="x", tools=["net_fetch", "net_send"], grants=[Grant(tool="network:ha.example:8123", permission=Permission.ALLOW)])
+    assert decide_call(agent, fetch.tool, "network:ha.example:8123") is Permission.ALLOW
+    assert decide_call(agent, send.tool, "network:ha.example:8123:write") is Permission.ASK
     assert await send.run({"url": url, "method": "POST", "body": {"x": 1}}) == "ok"
     assert await fetch.run({"url": "http://ha.example:8123/api/states/x"}) == "ok"
     assert [r.method for r in seen.requests] == ["POST", "GET"]
+
+
+def test_a_grant_for_one_port_never_covers_another_service_on_the_same_host(tmp_path):
+    from medra.harness.manifest import AgentManifest, Grant, Permission, decide_call
+
+    hosts = HostBook(tmp_path)
+    hosts.add(HOME)
+    hosts.add(HOME.model_copy(update={"name": "nas", "port": 9000, "path_prefixes": []}))
+    fetch = {t.tool.name: t for t in net_tools(5, 1000, hosts=hosts)}["net_fetch"]
+    assert fetch.scope({"url": "http://ha.example:9000/x"}) == "network:ha.example:9000"
+    agent = AgentManifest(id="a", name="A", icon="bot", description="x", tools=["net_fetch"], grants=[Grant(tool="network:ha.example:8123", permission=Permission.ALLOW)])
+    assert decide_call(agent, fetch.tool, fetch.scope({"url": "http://ha.example:8123/api/states/x"})) is Permission.ALLOW
+    assert decide_call(agent, fetch.tool, fetch.scope({"url": "http://ha.example:9000/x"})) is Permission.ASK
+
+
+SECOND = HOME.model_copy(update={"name": "nas", "port": 9000})
+PUBLIC_TOO = Connection(name="site", scheme="https", host="ha.example", port=443)
+
+
+@pytest.mark.parametrize(
+    ("name", "connections", "now"),
+    [
+        ("network:ha.example", [HOME], "network:ha.example:8123"),
+        ("network:ha.example:write", [HOME], "network:ha.example:8123:write"),
+        ("network:192.168.1.20:write", [LAN_IP], "network:192.168.1.20:8123:write"),
+        # The internet's grant on a host with a connection on 443 too: still one connection away from it.
+        ("network:ha.example", [HOME, PUBLIC_TOO], "network:ha.example:8123"),
+        # Two services on one host: nobody can tell which one was meant, so it asks again.
+        ("network:ha.example", [HOME, SECOND], None),
+        # A host with no connection away from 443, a grant that names its port, another kind of grant: as they are.
+        ("network:api.example.com", [HOME, PUBLIC_API], None),
+        ("network:tv.example.ts.net:write", [TAILNET], None),
+        ("network:ha.example:8123", [HOME], None),
+        ("network:ha.example:8123:write", [HOME], None),
+        ("weather_forecast", [HOME], None),
+    ],
+)
+def test_a_grant_from_before_moves_to_the_one_connection_on_its_host(name, connections, now):
+    assert grant_moves([name], connections) == ({name: now} if now else {})
+
+
+def test_an_agents_grant_from_before_names_its_port_after_a_start(tmp_path):
+    from medra.apps.access import AccessBook
+    from medra.harness.manifest import Permission
+
+    cfg = Settings(apps_dir=tmp_path / "apps", notes_dir=tmp_path / "notes", agents_dir=tmp_path / "agents", connectors_dir=tmp_path / "connectors")
+    HostBook(cfg.connectors_dir).add(HOME)
+    AccessBook(cfg).set_tool("general", "network:ha.example", Permission.ALLOW)
+    AccessBook(cfg).set_tool("general", "network:api.example.com", Permission.DENY)
+    with TestClient(create_app(cfg)):
+        pass
+    assert AccessBook(cfg).tool_choices("general") == {"network:ha.example:8123": Permission.ALLOW, "network:api.example.com": Permission.DENY}
 
 
 def test_the_hosts_endpoints_keep_headers_in_the_vault_and_never_show_them(tmp_path, monkeypatch):

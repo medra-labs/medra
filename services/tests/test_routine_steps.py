@@ -119,7 +119,7 @@ class World:
 
         self.tools = {e.tool.name: e for e in net_tools(5, 100_000, transport=httpx.MockTransport(self.home.handle), hosts=hosts, resolver=resolver)}
         self.tools.update({e.tool.name: e for e in prepare_tools(self.settings)})
-        granted = ["network:ha.example", "network:ha.example:write", "network:tv.example.ts.net:write"] if grants is None else grants
+        granted = ["network:ha.example:8123", "network:ha.example:8123:write", "network:tv.example.ts.net:write"] if grants is None else grants
         self.agent = AgentManifest(id="general", name="Medra", icon="bot", description="d", tools=["net_fetch", "net_send"], grants=[Grant(tool=g, permission=Permission.ALLOW) for g in granted])
         self.speech: str | None = None
         self.began: list[str] = []
@@ -272,7 +272,7 @@ async def test_an_idempotent_step_cut_past_the_window_closes_as_interrupted(tmp_
 
 
 def test_a_step_that_would_ask_is_refused_when_the_routine_is_saved(tmp_path):
-    w = World(tmp_path, grants=["network:ha.example", "network:ha.example:write"])
+    w = World(tmp_path, grants=["network:ha.example:8123", "network:ha.example:8123:write"])
     with pytest.raises(RoutineError, match="would ask the person"):
         w.routine([SUNRISE, LIGHT_ON, TV_PAGE], prompt="x", prepare={"key": "speech"})
     with pytest.raises(RoutineError, match="never a question or a phone action"):

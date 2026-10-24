@@ -6,7 +6,8 @@
 - A connection (`HostBook`, kept in `connectors_dir/hosts.json`) is one of the person's own hosts: an exact scheme, host
   and port, whether it is on the private network, the paths it may reach and a reference to its headers in the encrypted
   vault (connector_auth.Vault). Without one, only https on port 443 to addresses on the internet.
-- Grants: `network:<host>` reads (GET, HEAD) and `network:<host>:write` changes (POST, PUT, PATCH, DELETE).
+- Grants: `network:<place>` reads (GET, HEAD) and `network:<place>:write` changes (POST, PUT, PATCH, DELETE). The
+  place is the host for https on 443 and the host with its port anywhere else (`place_of`).
 - `Net.call` resolves the name on every call, checks every address, connects to the checked one with the original name
   for SNI and Host (so a second answer from DNS cannot point it elsewhere), follows no redirect, keeps to the size and
   time limits and masks a secret the host echoes back.
@@ -134,8 +135,39 @@ def parse(url: str) -> Target | None:
     return Target(parts.scheme, host[0], port or DEFAULT_PORT[parts.scheme], parts.path or "/", host[1])
 
 
-def grant_for(method: str, host: str) -> str:
-    return f"{NETWORK}{host}{WRITE_GRANT}" if method.upper() in WRITE else f"{NETWORK}{host}"
+def place_of(scheme: str, host: str, port: int) -> str:
+    """What a grant names of an address: the host alone for https on 443 (the internet, as an app declares it), the host
+    and its port anywhere else, so a Siempre for one of the person's hosts covers that port only, never another service
+    on the same machine with its own headers (`ha.example:8123`, `[fd00::1]:8123`)."""
+    if (scheme, port) == ("https", DEFAULT_PORT["https"]):
+        return host
+    return f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
+
+
+def grant_for(method: str, target: Target) -> str:
+    place = place_of(target.scheme, target.host, target.port)
+    return f"{NETWORK}{place}{WRITE_GRANT}" if method.upper() in WRITE else f"{NETWORK}{place}"
+
+
+def grant_moves(names: list[str], connections: list[Connection]) -> dict[str, str]:
+    """The grants among [names] made before a grant named the port, each with the one it is now. A grant for a host
+    (`network:<host>`, `network:<host>:write`) moves to the one connection the person has on that host away from https
+    on 443; on a host with none it stays as it is (it is the internet's), and on a host with two or more nobody can tell
+    which one the person meant, so it stays and the next call there asks again."""
+    out = {}
+    for name in names:
+        if not name.startswith(NETWORK):
+            continue
+        rest = name[len(NETWORK) :]
+        write = rest.endswith(WRITE_GRANT)
+        host = rest.removesuffix(WRITE_GRANT)
+        if ":" in host or "[" in host:
+            continue  # it names a port already, or it is an IPv6 address, which only ever came with one
+        places = [c for c in connections if c.host == host and place_of(c.scheme, c.host, c.port) != host]
+        if len(places) == 1:
+            c = places[0]
+            out[name] = grant_for("POST" if write else "GET", Target(c.scheme, c.host, c.port, "/", False))
+    return out
 
 
 def address_refused(ip: str, private: bool) -> str | None:
@@ -191,7 +223,7 @@ def decide(method: str, url: str, connection: Connection | None, resolved_ips: l
     for ip in ips:
         if (why := address_refused(ip, private)) is not None:
             return Verdict(False, why)
-    return Verdict(True, grant=grant_for(method, target.host), ip=str(ipaddress.ip_address(ips[0].split("%")[0])))
+    return Verdict(True, grant=grant_for(method, target), ip=str(ipaddress.ip_address(ips[0].split("%")[0])))
 
 
 class HostBook:
@@ -292,7 +324,7 @@ class Net:
         target = parse(url)
         if target is None or (connection is None and (target.scheme != "https" or target.port != 443)):
             return None
-        return grant_for(method, target.host)
+        return grant_for(method, target)
 
     async def call(self, method: str, url: str, body: Any = None) -> str:
         reply = await self.exchange(method, url, body)

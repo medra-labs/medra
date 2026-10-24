@@ -8,8 +8,8 @@ description: Reading and changing the person's Home Assistant (lights, switches,
 The person connected their Home Assistant to Medra with an address and a long-lived token. You never see the token:
 the server adds it to every request to that address. You use two tools and nothing else:
 
-- `net_fetch` reads (`GET`). Granted per host: `network:<host>`.
-- `net_send` changes (`POST` with a JSON body). Granted apart: `network:<host>:write`.
+- `net_fetch` reads (`GET`). Granted per host and port: `network:<host>:<port>` (just `network:<host>` for https on 443).
+- `net_send` changes (`POST` with a JSON body). Granted apart: `network:<host>:<port>:write`.
 
 Talking about the home in a conversation can also go through the Home Assistant connector, if the person added it. A
 routine's steps always use the REST API below: it answers the same way every time, and every change can be checked.
@@ -66,7 +66,7 @@ which a long sunrise would turn into a timeout. Prefer `script.turn_on`.
 
 A step never holds a token or an address it made up: it names `<base>` from the list above, and the connection adds
 the token. Every `call` that matters has a `check` after it. Before saving, the routine's agent needs both grants for
-the host set to Always (`network:<host>` and `network:<host>:write`); at 7:00 nobody is there to say yes.
+the host set to Always (`network:<host>:<port>` and `network:<host>:<port>:write`); at 7:00 nobody is there to say yes.
 
 - `call` with `net_send`: `{"url": ..., "method": "POST", "body": {...}}`. Mark it `idempotent` when sending it twice
   does no harm (turning on is; toggling is not).
