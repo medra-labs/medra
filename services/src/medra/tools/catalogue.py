@@ -9,7 +9,7 @@ from medra.connector_auth import Vault
 from medra.harness.skills import skills_of
 from medra.harness.steering import nudge_tools
 from medra.memory.book import MemoryBook
-from medra.net_rule import HostBook
+from medra.net_rule import HostBook, hosts_line
 from medra.notify.book import NoticeBook
 from medra.notify.push import Pusher
 from medra.search.notes import NotesSearch
@@ -49,7 +49,7 @@ def build_tools(
     wrote = (lambda name: signals.emit("note_written", note=name)) if signals is not None else None
     memory = memory or MemoryBook.of(settings)
     entries = [*notes_tools(settings.notes_dir, settings.max_note_bytes, wrote, memory, settings.prompts.note_kept_out, NotesSearch.of(settings, memory)), *weather_tools(settings.tool_timeout_seconds)]
-    entries += skill_tools(lambda: skills_of(settings))
+    entries += skill_tools(lambda: skills_of(settings), lambda: hosts_line(HostBook(settings.connectors_dir).all()))
     vault = Vault(settings)
     entries += net_tools(
         settings.sandbox_fetch_timeout_seconds,

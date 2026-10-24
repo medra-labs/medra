@@ -2,5 +2,9 @@
  "app-maker": {
   "title": "Creador de apps",
   "description": "Cómo hacer apps y widgets para ti: agua, un hábito, meditar, el ánimo, el gimnasio, la lectura, una guía, un test, noticias, el tiempo, una cifra, una lista o una fecha."
+ },
+ "home-assistant": {
+  "title": "Home Assistant",
+  "description": "Cómo leer estados y llamar servicios de tu Home Assistant con net_fetch y net_send, y cómo un paso comprueba que un cambio se hizo."
  }
 }

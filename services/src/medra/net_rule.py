@@ -217,6 +217,13 @@ class HostBook:
         return next((c for c in self.all() if c.matches(target)), None) if target else None
 
 
+def hosts_line(connections: list[Connection]) -> str:
+    """The person's own hosts as an agent reads them: name, address and paths, never their headers."""
+    return "\n".join(
+        f"- {c.name}: {c.scheme}://{f'[{c.host}]' if ':' in c.host else c.host}:{c.port}" + (f" (paths: {', '.join(c.path_prefixes)})" if c.path_prefixes else "") for c in connections
+    )
+
+
 Resolver = Callable[[str, int], Awaitable[list[str]]]
 
 
@@ -268,6 +275,14 @@ class Net:
         return grant_for(method, target.host)
 
     async def call(self, method: str, url: str, body: Any = None) -> str:
+        reply = await self.exchange(method, url, body)
+        if reply.status is not None and reply.status >= 400:
+            return Failed(f"The source answered {reply.status}.")
+        return reply.text
+
+    async def exchange(self, method: str, url: str, body: Any = None) -> "Reply":
+        """What [method] on [url] brought back under the rule: the status and the body with any secret masked, or no status
+        and a Failed saying why nothing came back (the rule refused it, the host did not answer, a limit)."""
         connection = self.connection(url)
         target = parse(url)
         ips: list[str] = []
@@ -275,12 +290,12 @@ class Net:
             ips = await (self.resolver or resolve)(target.host, target.port)
         verdict = decide(method, url, connection, ips)
         if not verdict.allowed or target is None or verdict.ip is None:
-            return Failed(verdict.reason)
+            return Reply(None, Failed(verdict.reason))
         payload = None
         if body is not None:
             payload = json.dumps(body).encode()
             if len(payload) > self.max_body_bytes:
-                return Failed(f"The body is larger than {self.max_body_bytes} bytes.")
+                return Reply(None, Failed(f"The body is larger than {self.max_body_bytes} bytes."))
         keys = {**{h.lower(): v for h, v in (self.secrets or {}).items()}.get(target.host, {})}
         if connection is not None and connection.headers and self.vault is not None:
             keys.update(self.vault(connection.headers))
@@ -299,13 +314,17 @@ class Net:
                     async for chunk in response.aiter_bytes():
                         data += chunk
                         if len(data) > self.max_bytes:
-                            return Failed(f"The answer is larger than {self.max_bytes} bytes.")
+                            return Reply(None, Failed(f"The answer is larger than {self.max_bytes} bytes."))
                 finally:
                     await response.aclose()
         except httpx.HTTPError as error:
-            return Failed(f"The source could not be reached ({type(error).__name__}).")
+            return Reply(None, Failed(f"The source could not be reached ({type(error).__name__})."))
         if response.is_redirect:
-            return Failed("The address redirects; give the final https address.")
-        if response.status_code >= 400:
-            return Failed(f"The source answered {response.status_code}.")
-        return mask(data.decode(response.encoding or "utf-8", errors="replace"), list(keys.values()), self.mask_min_chars)
+            return Reply(None, Failed("The address redirects; give the final https address."))
+        return Reply(response.status_code, mask(data.decode(response.encoding or "utf-8", errors="replace"), list(keys.values()), self.mask_min_chars))
+
+
+@dataclass(frozen=True)
+class Reply:
+    status: int | None
+    text: str
