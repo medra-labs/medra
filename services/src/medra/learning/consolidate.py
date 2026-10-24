@@ -22,6 +22,7 @@ from medra.learning.facts import FactBook, hours_text
 from medra.learning.inferred import InferredStore
 from medra.learning.kinds import KINDS
 from medra.learning.learners import SLEEP_MODEL, app_habits, at, clock, day_shape, last_night, minutes, night_rows, night_window, nights, parse_clock, routines, sleep_window
+from medra.learning.naming import build_provider, name_places
 from medra.learning.store import LEARNERS, SignalStore
 from medra.learning.visits import VISIT_MODEL, find, visits_for_routines
 from medra.memory.book import MemoryBook
@@ -56,6 +57,8 @@ class Learner:
         self.digests: Any = None  # memory/digest.py; the server gives it, and each night sums up the conversations after the learners
         self.coverage = Coverage(store)
         self.inferred = InferredStore(settings, self.now)
+        # Which places provider names new places, by name (naming.py); tests give a fake one so nothing goes out.
+        self.places_providers: Callable[[str], Any] | None = None
         self.lock = asyncio.Lock()
 
     def runs(self, name: str) -> bool:
@@ -118,6 +121,8 @@ class Learner:
                 written["night"] = self.inferred.replace("night", SLEEP_MODEL, since, until, rows)
         if self.finds_visits():
             written.update(find(self.settings, self.store, self.coverage, self.inferred, self.now()))
+            providers = self.places_providers or (lambda name: build_provider(name, self.settings.learning.places))
+            written["place_name"] = name_places(self.settings, self.inferred, providers, self.store.language(), self.now())
         return written
 
     def consolidate(self) -> dict[str, Any]:

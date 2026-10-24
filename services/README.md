@@ -522,6 +522,20 @@ signal kind and every learner starts off and is offered (`GET /offers`).
   place's visits are split into a short and a long `group` when the long ones are `split_ratio` (3) times longer, since a
   cluster can hold two real places. Each visit row says its `place`, `group` and `place_p` (how strongly it belongs).
   The routines learner reads these visits when there are any, and the phone's visits otherwise.
+- **Naming places.** After finding places, the consolidation names them (`learning/naming.py`). `learning.places.provider`
+  is `auto` (Google Places when `GOOGLE_PLACES_API_KEY` is in the environment or `.env`, OpenStreetMap through Overpass
+  otherwise), `google`, `osm` or `off`; `google` with no key is off. Only a new place goes out, once, its centre rounded to
+  `round_m` (30) metres, searched within `search_radius_m` (75) plus the rounding, at most `max_lookups` (10) calls a night.
+  What comes back is kept per place in `learning.dir/places/lookups.json`, so a known place makes no call. A place where
+  the person spends `home_hours` (01:00-05:00) on `home_nights` (2) nights is a home: it is not sent (`lookup_home`
+  off) and becomes a question. Candidates are ranked into a distribution (`learning.places.ranking`): distance over the
+  place's spread, how the visits' hours and lengths fit each kind of place (`learning.places.categories`, one table for
+  Google's types and OpenStreetMap's tags), and the kinds of the person's other places. Each group of a place's visits is
+  a `place_name` row (model `places.naming`): `named` when the best reaches `name_threshold` (0.6), otherwise `ask` with
+  the best `options` (3) as alternatives. Google's names, types and coordinates are dropped after `google.keep_days` (30),
+  keeping the place ids and a name the person accepted, and read again by id (Place Details), so the coordinate does not
+  go out again. The key travels only in a header and is never logged, kept or returned. Overpass gets an identifying
+  `osm.user_agent` and at most one call per `osm.min_interval_seconds` (1).
 - **Facts.** Each fact has a stable id (`sleep.window`, `routine.<place>`, `app.<package>`, `day.shape`), its value, its
   words in the person's language (`learning.words`), where it came from (`sources`, `evidence`), its confidence, and
   when it was first and last seen. They live in `learning.dir/facts.json`. A correction (words or values) wins over what is

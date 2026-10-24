@@ -1328,6 +1328,80 @@ class VisitSettings(Strict):
     confidence: float = Field(default=0.8, ge=0, le=1, description="How sure a stay found in the points is a stop and not slow passing by. Each visit inferred carries it.")
 
 
+class GooglePlaces(Strict):
+    """Google Places API (New): Nearby Search for a new place, Place Details by id to read a kept place again. The key is
+    read from the environment or `.env` and never logged, kept or returned."""
+
+    key_env: str = Field(default="GOOGLE_PLACES_API_KEY", description="The variable, in the environment or `.env`, that holds the Google Places key.")
+    search_url: str = Field(default="https://places.googleapis.com/v1/places:searchNearby", description="Nearby Search's address.")
+    details_url: str = Field(default="https://places.googleapis.com/v1/places/{id}", description="Place Details' address; {id} is the place's id.")
+    max_results: int = Field(default=20, ge=1, le=20, description="How many businesses Nearby Search returns at most.")
+    keep_days: int = Field(default=30, ge=1, le=30, description="How many days Google's names, types and coordinates are kept. After that only the place ids and the name the person accepted stay, as Google's terms ask.")
+    timeout_seconds: float = Field(default=10.0, gt=0, le=120, description="How long a call may take.")
+
+
+class OsmPlaces(Strict):
+    """OpenStreetMap's map data through an Overpass server, following its usage policy: a user agent that says who asks,
+    at most one call per `min_interval_seconds`, and every answer kept so a place is looked up once."""
+
+    overpass_url: str = Field(default="https://overpass-api.de/api/interpreter", description="The Overpass server. A server of your own sends nothing outside.")
+    user_agent: str = Field(default="Medra/0.1 (self-hosted personal assistant)", min_length=1, description="How Medra introduces itself to the Overpass server. Add a way to reach you.")
+    min_interval_seconds: float = Field(default=1.0, ge=0, le=60, description="The shortest wait, in seconds, between two calls.")
+    timeout_seconds: float = Field(default=30.0, gt=0, le=180, description="How long a call may take.")
+    keys: list[str] = Field(
+        default_factory=lambda: ["amenity", "shop", "leisure", "tourism", "office", "healthcare", "craft", "public_transport", "railway", "sport"],
+        description="The map tags whose named features are candidates.",
+    )
+
+
+class PlaceRanking(Strict):
+    """Each candidate's score multiplies how near it is (over the place's spread), how well the visits' hours and lengths
+    fit its kind, and how often the person goes to places of its kind; each part raised to its weight. The scores, with
+    `unknown_weight` for somewhere not listed, become the probabilities."""
+
+    sigma_m: float = Field(default=25.0, gt=0, description="The distance, in metres, at which a candidate counts as fairly near. The place's own spread is used when it is wider.")
+    distance_weight: float = Field(default=1.0, ge=0, description="How much the distance counts.")
+    prior_weight: float = Field(default=1.0, ge=0, description="How much the hours and lengths of the visits count.")
+    history_weight: float = Field(default=1.0, ge=0, description="How much the kinds of the person's other named places count.")
+    outside: float = Field(default=0.3, gt=0, le=1, description="The weight of a visit at an hour, or of a length, unusual for a candidate's kind.")
+    unknown_category: float = Field(default=0.5, gt=0, le=1, description="The weight of hours and lengths for a candidate of a kind Medra does not know.")
+    unknown_weight: float = Field(default=0.05, ge=0, description="The score kept for a place none of the candidates is.")
+
+
+class PlaceCategory(Strict):
+    """A kind of place: the provider types and map tags that are it (`key=value`, or `key` for any value), and the hours
+    and durations a visit usually has."""
+
+    google: list[str] = Field(default_factory=list)
+    osm: list[str] = Field(default_factory=list)
+    hours: list[str] = Field(default_factory=list, description="HH:MM-HH:MM stretches; one may cross midnight. Empty is any hour.")
+    min_minutes: float = Field(default=0.0, ge=0)
+    max_minutes: float = Field(default=1440.0, gt=0)
+
+
+def default_place_categories() -> dict[str, PlaceCategory]:
+    c = PlaceCategory
+    return {
+        "cafe": c(google=["cafe", "coffee_shop", "bakery", "tea_house"], osm=["amenity=cafe", "shop=bakery"], hours=["07:00-20:00"], min_minutes=10, max_minutes=120),
+        "bar": c(google=["bar", "pub", "night_club", "wine_bar"], osm=["amenity=bar", "amenity=pub", "amenity=nightclub"], hours=["18:00-04:00"], min_minutes=30, max_minutes=300),
+        "restaurant": c(google=["restaurant", "fast_food_restaurant", "meal_takeaway", "pizza_restaurant"], osm=["amenity=restaurant", "amenity=fast_food"],
+                        hours=["12:00-16:30", "19:30-23:59"], min_minutes=20, max_minutes=150),
+        "gym": c(google=["gym", "fitness_center", "sports_club", "sports_complex"], osm=["leisure=fitness_centre", "leisure=sports_centre", "sport=fitness"],
+                 hours=["06:00-23:00"], min_minutes=30, max_minutes=150),
+        "education": c(google=["university", "school", "secondary_school", "primary_school", "library"], osm=["amenity=university", "amenity=college", "amenity=school", "amenity=library"],
+                       hours=["08:00-21:00"], min_minutes=45, max_minutes=480),
+        "work": c(google=["corporate_office"], osm=["office"], hours=["08:00-19:00"], min_minutes=120, max_minutes=600),
+        "supermarket": c(google=["supermarket", "grocery_store", "convenience_store"], osm=["shop=supermarket", "shop=convenience"], hours=["09:00-22:00"], min_minutes=5, max_minutes=60),
+        "shop": c(google=["store", "clothing_store", "shopping_mall", "book_store", "electronics_store"], osm=["shop"], hours=["10:00-21:00"], min_minutes=5, max_minutes=120),
+        "health": c(google=["hospital", "doctor", "dentist", "pharmacy", "physiotherapist"], osm=["amenity=hospital", "amenity=clinic", "amenity=doctors", "amenity=dentist", "amenity=pharmacy", "healthcare"],
+                    hours=["08:00-21:00"], min_minutes=10, max_minutes=180),
+        "park": c(google=["park"], osm=["leisure=park"], hours=["07:00-22:00"], min_minutes=15, max_minutes=180),
+        "transit": c(google=["bus_station", "train_station", "transit_station", "subway_station"], osm=["public_transport=station", "amenity=bus_station", "railway=station"],
+                     hours=[], min_minutes=5, max_minutes=40),
+        "lodging": c(google=["lodging", "hotel"], osm=["tourism=hotel", "tourism=hostel"], hours=["20:00-10:00"], min_minutes=360, max_minutes=900),
+    }
+
+
 class PlaceSettings(Strict):
     """The person's places, from the visits (learning/visits.py): HDBSCAN over the centres of the stays, and one-off places
     for stops that do not repeat. A place keeps its id from night to night."""
@@ -1339,6 +1413,25 @@ class PlaceSettings(Strict):
     match_m: float = Field(default=100.0, gt=0, description="A place found again within this distance, in metres, of one found before keeps its id.")
     split_ratio: float = Field(default=3.0, gt=1, description="When a place's visits fall into short and long ones, with the long ones at least this many times longer, they are kept as two groups, since a place can hold two real places side by side.")
     split_min_visits: int = Field(default=3, ge=1, description="How many visits each group needs for a place to be split by duration.")
+    provider: Literal["auto", "google", "osm", "off"] = Field(
+        default="auto",
+        description="Who names a new place: auto is Google Places when its key is on the server and OpenStreetMap otherwise; off sends nothing and names nothing.",
+    )
+    round_m: float = Field(default=30.0, ge=0, le=500, description="A new place's centre is rounded to a grid of this many metres before it is sent, so the provider never sees the exact spot.")
+    search_radius_m: float = Field(default=75.0, gt=0, le=1000, description="How far, in metres, from a new place's centre the provider looks for businesses. The rounding is added to it.")
+    name_threshold: float = Field(default=0.6, ge=0, le=1, description="How sure the best candidate must be for Medra to name the place. Below it, it asks with the best options.")
+    options: int = Field(default=3, ge=1, le=10, description="How many candidates are kept for a place and offered when Medra asks.")
+    max_lookups: int = Field(default=10, ge=0, le=200, description="The most calls to the provider in one night. The other new places wait for the next night.")
+    home_hours: str = Field(default="01:00-05:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$", description="A place where the person spends this whole stretch of the night, as HH:MM-HH:MM, is taken as a home.")
+    home_nights: int = Field(default=2, ge=1, description="On how many nights the person must spend that stretch at a place for it to be taken as a home.")
+    lookup_home: bool = Field(default=False, description="Whether a place taken as a home is sent to the provider. Off, Medra asks about it instead and its coordinates stay here.")
+    google: GooglePlaces = Field(default_factory=GooglePlaces, description="Google Places, used when its key is on the server.")
+    osm: OsmPlaces = Field(default_factory=OsmPlaces, description="OpenStreetMap through Overpass, used when there is no Google key.")
+    ranking: PlaceRanking = Field(default_factory=PlaceRanking, description="How the candidates around a place are ranked.")
+    categories: dict[str, PlaceCategory] = Field(
+        default_factory=default_place_categories,
+        description="The kinds of place Medra knows, in order: which provider types and map tags belong to each, and the hours and durations a visit to one usually has.",
+    )
 
 
 def _learning_words() -> dict[str, dict[str, str]]:
