@@ -94,4 +94,20 @@
     <string name="block_away">While you were away</string>
     <string name="block_away_none">What your agents do on their own shows here.</string>
     <string name="block_away_open">Open what %1$s did</string>
+    <string name="routine_event_notification">A notification reaches your phone</string>
+    <string name="routine_event_notification_routed">A notification for this agent reaches your phone</string>
+    <string name="routine_event_visit_ended">You leave a place</string>
+    <string name="wake_by_notification">A notification from %1$s</string>
+    <string name="wake_correct_not_for">Not for this agent</string>
+    <string name="wake_correct_send">Send to…</string>
+    <string name="wake_correct_fixed">Noted: next time it goes where you said</string>
+    <string name="wake_correct_not_fixed">Noted, but a similar one could still reach it</string>
+    <string name="wake_correct_failed">The correction could not be saved</string>
+    <string name="router_section">What reaches %1$s</string>
+    <string name="router_section_hint">Learned from your corrections. Delete whatever is wrong.</string>
+    <string name="router_for">For it: %1$s</string>
+    <string name="router_not_for">Not for it: %1$s</string>
+    <string name="router_keyword">%1$s · %2$d%%</string>
+    <string name="router_set">Set in settings: %1$s</string>
+    <string name="router_forget">Delete %1$s</string>
 </resources>

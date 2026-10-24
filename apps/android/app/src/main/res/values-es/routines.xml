@@ -90,4 +90,20 @@
     <string name="block_away">Mientras no estabas</string>
     <string name="block_away_none">Lo que tus agentes hagan por su cuenta aparece aquí.</string>
     <string name="block_away_open">Abrir lo que hizo %1$s</string>
+    <string name="routine_event_notification">Te llega una notificación al móvil</string>
+    <string name="routine_event_notification_routed">Te llega una notificación que es para este agente</string>
+    <string name="routine_event_visit_ended">Te vas de un sitio</string>
+    <string name="wake_by_notification">Una notificación de %1$s</string>
+    <string name="wake_correct_not_for">No era para este agente</string>
+    <string name="wake_correct_send">Mándalo a…</string>
+    <string name="wake_correct_fixed">Apuntado: la próxima vez irá donde dijiste</string>
+    <string name="wake_correct_not_fixed">Apuntado, pero uno parecido aún podría llegarle</string>
+    <string name="wake_correct_failed">No se pudo guardar la corrección</string>
+    <string name="router_section">Lo que le llega a %1$s</string>
+    <string name="router_section_hint">Aprendido de tus correcciones. Borra lo que no esté bien.</string>
+    <string name="router_for">Para él: %1$s</string>
+    <string name="router_not_for">No es para él: %1$s</string>
+    <string name="router_keyword">%1$s · %2$d %%</string>
+    <string name="router_set">Puesto en ajustes: %1$s</string>
+    <string name="router_forget">Borrar %1$s</string>
 </resources>

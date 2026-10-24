@@ -77,7 +77,8 @@ from medra.settings import Settings, auth_token, load_settings, provider_secrets
 from medra.tools.catalogue import build_tools
 from medra.tools.registry import ToolEntry, decide_entry, scope_of
 from medra.tools.weather import Forecast, forecaster
-from medra.wake.api import add_away_routes, add_wake_routes
+from medra.wake.api import add_away_routes, add_router_routes, add_wake_routes
+from medra.wake.corrections import RouterMemory
 from medra.wake.away import Seen, World as AwayWorld, assemble as assemble_away, gather as gather_away, words_in as away_words
 from medra.morning import MorningBook, MorningError, MorningSummary, agent_facts, app_facts, weather_facts
 from medra.notify.book import clip
@@ -610,11 +611,14 @@ def create_app(
     # A visit that just ended is said on the events hub, which wakes only the routines set to listen to it (visit_events.py).
     learner.signals = signals
     # With router.enabled, each notification kept is an event, sent to the agents it concerns (wake/router.py).
+    # What the person's corrections taught it (wake/corrections.py) counts on the next event.
+    router_memory = RouterMemory(settings, waker.now)
     router = Router(
         settings,
-        lambda: candidates_of(settings, [a for a in (book.get(i) for i in book.mine()) if a is not None]),
+        lambda: candidates_of(settings, [a for a in (book.get(i) for i in book.mine()) if a is not None], router_memory),
         local_embedder(settings),
         asker(lambda: roles.route(provider_of, "router")),
+        router_memory.used,
     )
     learner.notifications = Notifications(settings, router, routines.every, signals.emit, waker.now)
     # With learning.segments.refine on, the `memory` role labels again the segments the rules are unsure of.
@@ -805,6 +809,7 @@ def create_app(
         return HTTPException(status, str(error))
 
     add_wake_routes(app, waker, routines, book, authorize)
+    add_router_routes(app, waker, router, router_memory, book, authorize)
     add_away_routes(app, away_world, away_seen, authorize)
     add_change_routes(app, changes, authorize)
     add_learning_routes(app, learner, offer_world, authorize, overrides)

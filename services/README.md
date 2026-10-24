@@ -314,6 +314,9 @@ a `schedule`, `events` or both. The code is in `src/medra/wake`.
 | `POST /agents/{id}/routines/{rid}/wake` | Wakes it now, by hand, past quiet hours and the cap. |
 | `GET /wakes?agent=&routine=&ran=&hours=&limit=&lang=` | The log, newest first. `ran=true` leaves out the skipped ones. Each row has `why` in `lang` ("The gate"). |
 | `GET /wakes/away` | The runs of the last `wake_away_hours` (at most `wake_away_max`), with the agent's name and icon. Kept for older phones; the home reads `GET /away`. |
+| `POST /router/corrections` | `{"wake", "to"?}` on a wake a routed notification caused: "not for this agent", or "it was for `to`". Keeps the text as an example of each and learns `to` keywords from its proper names (`wake/corrections.py`), routes it again without the model and answers `fixed`. A routed row of `GET /wakes` carries `correct`: the other agents and the correction made. |
+| `GET /router/agents/{id}` | The examples and keywords corrections left for an agent (keywords with their weight now) and the ones in `router.agents` (`set`). |
+| `DELETE /router/agents/{id}/examples/{eid}`, `.../keywords/{word}` | Deletes one; answers the agent's list as it is after. |
 
 The day card stays a mechanism of its own (see docs/DECISIONS.md for why); the morning summary, below, makes it on a schedule.
 

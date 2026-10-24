@@ -2313,6 +2313,15 @@ class Router(Strict):
     max_age_minutes: float = Field(default=30.0, gt=0, description="A notification older than this when it reaches the server wakes nobody (a batch sent late).")
     share_text: bool = Field(default=False, description="Whether a woken agent is told the notification's title and text. Off, it is told only the app. On, the text reaches that agent's model, a cloud one too.")
     seen_keep: int = Field(default=500, ge=1, description="How many notifications are remembered as already routed, so one sent again wakes nobody.")
+    file: Path | None = Field(default=None, description="Where what the person's corrections taught the router is kept: examples per agent and learned keywords. Unset, `router.json` inside wake_dir.")
+    learned_keep: int = Field(default=50, ge=1, le=1000, description="How many examples a correction left are kept per agent, of each sign; the oldest go first. The router compares an event with the newest `examples_per_agent` of them, before the ones set in `agents`.")
+    negative_weight: float = Field(default=1.0, ge=0, description="How much an event's likeness to what the person said was not for an agent takes off that agent's score, when the event is nearer to those texts than to the agent's own. 0 ignores those examples.")
+    learn_keywords: bool = Field(default=True, description="Whether a correction that sends an event to another agent learns that agent keywords from the proper names in it (a teacher, a gym).")
+    keywords_per_correction: int = Field(default=2, ge=0, le=10, description="The most keywords one correction learns.")
+    keyword_min_chars: int = Field(default=3, ge=1, description="The shortest word that can be learned as a keyword.")
+    learned_keyword_weight: float = Field(default=0.5, gt=0, le=1, description="How sure a keyword learned from one correction is, from 0 to 1; its score is this times `keyword_score`. At the default it lands in the grey zone, so one correction cannot wake an agent past the model.")
+    keyword_step: float = Field(default=0.25, ge=0, le=1, description="How much surer a learned keyword gets each time another correction teaches it again, up to 1.")
+    keyword_half_life_days: float = Field(default=60.0, gt=0, description="A learned keyword that sends nothing loses half its weight in this many days; below `none_below` it no longer counts, and it stays listed until deleted.")
 
     @model_validator(mode="after")
     def _ordered(self) -> "Router":
