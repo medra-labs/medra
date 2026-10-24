@@ -50,7 +50,7 @@ import dev.medra.app.ui.render.rich.EmptyState
 @Composable
 fun FeaturesScreen(onBack: () -> Unit, onSetting: (String) -> Unit, modifier: Modifier = Modifier) {
   val app = LocalContext.current.applicationContext
-  val viewModel: FeaturesViewModel = viewModel { FeaturesViewModel(heard = { dev.medra.app.features.Features.heard(app, it) }) }
+  val viewModel: FeaturesViewModel = viewModel { FeaturesViewModel(heard = { dev.medra.app.features.Features.heard(app, it) }, afterChange = { dev.medra.app.data.LearningClient().signals()?.let { dev.medra.app.learning.Collectors.heard(app, it) } }) }
   val state by viewModel.state.collectAsStateWithLifecycle()
   FeaturesContent(state, onBack, viewModel::pick, onSetting, modifier)
 }

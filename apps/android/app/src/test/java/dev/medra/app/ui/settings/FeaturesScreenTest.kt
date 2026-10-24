@@ -104,6 +104,22 @@ class FeaturesScreenTest {
     assertEquals(R.string.features_not_read_back, model.state.value.failed?.words)
   }
 
+  // Found on the emulator: "Recibir señales" turned off and on again here left the phone holding the signals it read while
+  // it was off (nothing on), so "Cómo lees en Medra" did not collect until «Lo que sé de ti» was opened.
+  @Test
+  fun a_change_kept_reads_the_signals_again_after_the_features() = runBlocking {
+    val api = FakeApi(rows())
+    val order = ArrayList<String>()
+    val model = FeaturesViewModel(api, heard = { order += "features" }, afterChange = { order += "signals" })
+    order.clear()
+    assertTrue(model.turn("learning.enabled", false))
+    assertEquals(listOf("features", "signals"), order)
+    order.clear()
+    api.refuse = true
+    assertFalse(model.turn("learning.enabled", true))
+    assertEquals(emptyList<String>(), order)
+  }
+
   @Test
   fun the_screen_shows_state_needs_hosts_and_switches() {
     val api = FakeApi(rows())

@@ -80,7 +80,15 @@ data class FeaturesState(
  * change counts as done only when the listing shows the setting as the person turned it. [heard] passes every listing on,
  * so the rest of the phone (features/Features.kt) follows at once.
  */
-class FeaturesViewModel(private val api: FeaturesApi = FeaturesApi.of(), private val heard: (List<FeatureRow>) -> Unit = {}) : ViewModel() {
+class FeaturesViewModel(
+  private val api: FeaturesApi = FeaturesApi.of(),
+  private val heard: (List<FeatureRow>) -> Unit = {},
+  /**
+   * Runs after a change the server kept: the screens pass a new read of the signals (`GET /signals`) to the collectors,
+   * because `learning.enabled` and each kind's setting change what the server collects, and the collectors gate on both.
+   */
+  private val afterChange: suspend () -> Unit = {},
+) : ViewModel() {
   private val _state = MutableStateFlow(FeaturesState())
   val state: StateFlow<FeaturesState> = _state
 
@@ -106,6 +114,7 @@ class FeaturesViewModel(private val api: FeaturesApi = FeaturesApi.of(), private
       is SettingChange.Kept -> {
         val rows = api.list()
         rows?.let(heard)
+        runCatching { afterChange() }
         _state.update { it.copy(rows = rows ?: it.rows) }
         when {
           rows == null -> FeatureFailure(name, words = R.string.features_not_read_back)
