@@ -44,7 +44,8 @@ CLASS = {"moment": "weekday_morning", "place": "class", "device": "phone"}
 
 
 def config(tmp_path, **form) -> Settings:
-    return server_settings(tmp_path, form=Form(on=True, dir=tmp_path / "form", **form))
+    # Every change learned applies here; proposing large ones is tested in test_form_view.py.
+    return server_settings(tmp_path, form=Form(on=True, dir=tmp_path / "form", **{"propose_from": None, **form}))
 
 
 def feed(store: FormStore, signal: str, times: int, context: dict, at: datetime = TUESDAY, tag: str = "") -> None:

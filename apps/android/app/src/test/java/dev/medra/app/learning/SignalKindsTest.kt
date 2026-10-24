@@ -13,6 +13,7 @@ class SignalKindsTest {
     SignalKind.Calendar to ("calendar" to "read_calendar"),
     SignalKind.Location to ("location" to "background_location"),
     SignalKind.Points to ("points" to "background_location"),
+    SignalKind.Reading to ("reading" to "none"),
   )
 
   @Test

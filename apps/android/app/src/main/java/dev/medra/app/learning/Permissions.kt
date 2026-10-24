@@ -27,6 +27,7 @@ object Permissions {
     PhonePermission.ReadCalendar -> has(context, Manifest.permission.READ_CALENDAR)
     PhonePermission.BackgroundLocation ->
       has(context, Manifest.permission.ACCESS_FINE_LOCATION) && (Build.VERSION.SDK_INT < 29 || has(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+    PhonePermission.None -> true
   }
 
   /** The next thing to ask for [permission], or null when it is granted. */
@@ -48,6 +49,7 @@ object Permissions {
       PhonePermission.BackgroundLocation ->
         if (!has(context, Manifest.permission.ACCESS_FINE_LOCATION)) Ask.Runtime(listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         else Ask.Runtime(listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+      PhonePermission.None -> null
     }
   }
 

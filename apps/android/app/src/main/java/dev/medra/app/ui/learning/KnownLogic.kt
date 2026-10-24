@@ -7,6 +7,10 @@ import dev.medra.app.data.Decided
 import dev.medra.app.data.KnownItem
 import dev.medra.app.data.KnownOrigin
 import dev.medra.app.settings.RemovalKind
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** The kinds of item `GET /memory/about` sends (services/src/medra/memory/view.py, KINDS). */
@@ -17,7 +21,9 @@ object Known {
   const val PROPOSED = "proposal"
   const val NOTE_PROPOSAL = "note_proposal"
   const val PLACE = "place"
-  val KINDS = listOf(FACT, PREFERENCE, NOTE, PROPOSED, NOTE_PROPOSAL, PLACE)
+  /** A dimension of the learned form (services/src/medra/form.py), shown as a slider. */
+  const val DIMENSION = "dimension"
+  val KINDS = listOf(FACT, PREFERENCE, NOTE, PROPOSED, NOTE_PROPOSAL, PLACE, DIMENSION)
 
   const val CORRECT = "correct"
   const val INVALIDATE = "invalidate"
@@ -25,7 +31,9 @@ object Known {
   const val FORGET = "forget"
   /** A place the person says is not a place: Medra stops asking about it. */
   const val NOT_PLACE = "not_place"
-  val ACTIONS = listOf(CORRECT, INVALIDATE, RESTORE, FORGET, NOT_PLACE)
+  /** A dimension's proposal is dismissed through the view itself; it is accepted with [ACCEPT], the same word as a note's. */
+  const val DISMISS = "dismiss"
+  val ACTIONS = listOf(CORRECT, INVALIDATE, RESTORE, FORGET, NOT_PLACE, DISMISS)
 
   /**
    * The person's answers to a proposal for their notes. They are not actions of the view (the server lists none for a
@@ -45,6 +53,8 @@ object Known {
   const val LEARNED = "learned"
   const val INVALIDATED = "invalidated"
   const val WAITING = "proposed"
+  /** Nothing is known of it yet (a dimension). */
+  const val UNKNOWN = "unknown"
 }
 
 /** How the phone does one action on an item: its words and icon, and the way it is done. */
@@ -63,6 +73,9 @@ sealed interface MemoryAction {
 
   /** Changed in another screen, where its whole choice is (a preference in Personalización). */
   data class Elsewhere(override val label: Int, override val icon: String) : MemoryAction
+
+  /** Moved with its slider (a dimension) and sent when the person lets it go. It is not a button. */
+  data class Slide(override val label: Int, override val icon: String) : MemoryAction
 
   /**
    * The person's answer to a proposal: it leaves the screen at once with Undo ([Removals], [removal]) and [answer] is sent
@@ -83,6 +96,7 @@ fun memoryAction(kind: String, action: String): MemoryAction? =
       Known.PREFERENCE -> MemoryAction.Elsewhere(R.string.known_change_preference, "sliders-horizontal")
       // The person's own name for a place; one of its options is a tap of its own ([placeChoices]).
       Known.PLACE -> MemoryAction.Edit(R.string.place_rename, "pencil")
+      Known.DIMENSION -> MemoryAction.Slide(R.string.dimension_move, "sliders-horizontal")
       else -> null
     }
     Known.NOT_PLACE -> if (kind == Known.PLACE) MemoryAction.Now(R.string.place_not_a_place, "map-pin-off") else null
@@ -91,10 +105,17 @@ fun memoryAction(kind: String, action: String): MemoryAction? =
       Known.FACT -> MemoryAction.Remove(R.string.learning_forget, "eraser", RemovalKind.Fact)
       Known.PREFERENCE -> MemoryAction.Remove(R.string.learning_forget, "eraser", RemovalKind.Preference)
       Known.PLACE -> MemoryAction.Remove(R.string.learning_forget, "eraser", RemovalKind.Place)
+      // The person's value goes and what was learned counts again: nothing is lost, so it needs no Undo.
+      Known.DIMENSION -> MemoryAction.Now(R.string.dimension_forget, "rotate-ccw")
       else -> null
     }
     Known.RESTORE -> if (kind in setOf(Known.NOTE, Known.FACT, Known.PREFERENCE)) MemoryAction.Now(R.string.known_restore, "undo-2") else null
-    Known.ACCEPT -> if (kind == Known.NOTE_PROPOSAL) MemoryAction.Decide(R.string.proposal_accept, "check", RemovalKind.ProposalAccepted, Known.ACCEPT) else null
+    Known.ACCEPT -> when (kind) {
+      Known.NOTE_PROPOSAL -> MemoryAction.Decide(R.string.proposal_accept, "check", RemovalKind.ProposalAccepted, Known.ACCEPT)
+      Known.DIMENSION -> MemoryAction.Now(R.string.proposal_accept, "check")
+      else -> null
+    }
+    Known.DISMISS -> if (kind == Known.DIMENSION) MemoryAction.Now(R.string.dimension_dismiss, "x") else null
     Known.ACCEPT_EDITED -> if (kind == Known.NOTE_PROPOSAL) MemoryAction.Edit(R.string.proposal_edit_accept, "pencil") else null
     Known.REJECT -> if (kind == Known.NOTE_PROPOSAL) MemoryAction.Decide(R.string.proposal_reject, "x", RemovalKind.ProposalRejected, Known.REJECT) else null
     else -> null
@@ -218,8 +239,16 @@ fun holdingAndHistory(items: List<KnownItem>): Pair<List<KnownItem>, List<KnownI
  * Whether what the server read back after [action] is what the person will see: a correction or a restore holds (a
  * correction of a fact with their words), an invalidation or a forget no longer holds.
  */
-fun readBackShows(action: String, kind: String, sent: String?, back: Acted): Boolean {
+fun readBackShows(action: String, kind: String, sent: String?, back: Acted, value: String? = null): Boolean {
   val item = back.item
+  if (kind == Known.DIMENSION) {
+    return when (action) {
+      // The slider shows the person's value, and it is the one that counts.
+      Known.CORRECT -> item != null && item.state == Known.HOLDS && sameValue(item.says("person"), value) && sameValue(item.says("value"), value)
+      Known.ACCEPT, Known.DISMISS -> item != null && value != null && dimensionShown(item)?.proposal?.id != value
+      else -> item != null && item.state != Known.HOLDS
+    }
+  }
   return when (action) {
     Known.CORRECT -> item != null && item.state == Known.HOLDS && (kind !in setOf(Known.FACT, Known.PLACE) || sent == null || item.text == oneSpaced(sent))
     Known.NOT_PLACE -> item != null && item.state == Known.HOLDS && item.says("status") == "not_place"
@@ -227,3 +256,69 @@ fun readBackShows(action: String, kind: String, sent: String?, back: Acted): Boo
     else -> item == null || item.state != Known.HOLDS
   }
 }
+
+private fun sameValue(a: String?, b: String?): Boolean {
+  val x = a?.toDoubleOrNull() ?: return false
+  val y = b?.toDoubleOrNull() ?: return false
+  return kotlin.math.abs(x - y) < 0.0001
+}
+
+/** A slider's value as sent: two decimals, with a point whatever the phone's language. */
+fun sliderValue(value: Float): String = String.format(java.util.Locale.ROOT, "%.2f", value.coerceIn(0f, 1f))
+
+/** One context a dimension was learned in: where, in the person's words ("" is everywhere), its value in use, what learning says. */
+data class DimensionContext(val where: String, val value: Double?, val learned: Double?)
+
+/** A large change learning proposes for a dimension: its id, the value, where it was, and in which context. */
+data class DimensionProposal(val id: String, val value: Double, val from: Double?, val where: String)
+
+/**
+ * A dimension as the phone shows it: where it stands ([value], null while nothing is known), whose it is ([source]:
+ * `person`, `profile`, `learned` or null), how sure, the words of each end, why, in which contexts, what the profile says
+ * and the proposal waiting.
+ */
+data class DimensionShown(
+  val value: Double?,
+  val source: String?,
+  val confidence: Double?,
+  val low: String,
+  val high: String,
+  val why: List<String>,
+  val contexts: List<DimensionContext>,
+  val proposal: DimensionProposal?,
+  val profile: String?,
+)
+
+private fun JsonElement?.number(): Double? = (this as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content?.toDoubleOrNull()
+
+private fun JsonElement?.text(): String? = (this as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content
+
+/** How [item], a dimension, is shown. Null for any other item. */
+fun dimensionShown(item: KnownItem): DimensionShown? {
+  if (item.kind != Known.DIMENSION) return null
+  val c = item.context
+  val contexts = (c["contexts"] as? JsonArray).orEmpty().mapNotNull { e ->
+    val o = e as? JsonObject ?: return@mapNotNull null
+    DimensionContext(o["where"].text().orEmpty(), o["value"].number(), o["learned"].number())
+  }
+  val proposal = (c["proposal"] as? JsonObject)?.let { o ->
+    val id = o["id"].text() ?: return@let null
+    val value = o["value"].number() ?: return@let null
+    DimensionProposal(id, value, o["from"].number(), o["where"].text().orEmpty())
+  }
+  return DimensionShown(
+    value = c["value"].number(),
+    source = c["source"].text(),
+    confidence = c["confidence"].number(),
+    low = c["low"].text().orEmpty(),
+    high = c["high"].text().orEmpty(),
+    why = (c["why"] as? JsonArray).orEmpty().mapNotNull { it.text()?.takeIf { t -> t.isNotBlank() } },
+    contexts = contexts,
+    proposal = proposal,
+    profile = c["profile"].text()?.takeIf { it.isNotBlank() },
+  )
+}
+
+/** The end a value leans to, and how far, as a whole percentage: the high end at 0.5 and above, else the low end. */
+fun leaning(value: Double, shown: DimensionShown): Pair<String, Int> =
+  if (value >= 0.5) shown.high to Math.round(value * 100).toInt() else shown.low to Math.round((1 - value) * 100).toInt()

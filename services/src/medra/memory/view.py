@@ -1,6 +1,7 @@
 """One view of everything Medra knows about the person ("Lo que sé de ti", docs/plans/phase-1-memory.md, batch 2): the
-facts the learners found, the preferences the person gave, the lines of their notes and what is proposed to them, each with
-where it came from and while it held.
+facts the learners found, the preferences the person gave, the lines of their notes, what is proposed to them and the
+dimensions of the learned form (each a slider: where it stands, how sure, why and in which contexts), each with where it
+came from and while it held.
 
 Every item has one shape, made by one function (`item_of`): `{kind, id, text, origin, valid_from, valid_until, state,
 actions, context}`. `origin` is `{kind, id, agent}` with a kind of `memory.book.SOURCES`; `context` holds what only that
@@ -21,8 +22,9 @@ from medra.learning.facts import FACT_KINDS, FactBook, FactError
 from medra.learning.naming import CONFIRMED, FORGOTTEN, NAME_MODEL, NOT_PLACE, PlacesError, answer_place, asks_now
 from medra.learning.visits import PLACE_MODEL
 from medra.memory.book import CONVERSATION, PERSON, PROPOSAL, SIGNAL, MemoryBook, NoteError, keep_mark, plain, plain_heading
+from medra.form import ACCEPTED, DISMISSED, FormError, FormStore, context_at, form_source, keys_of
 from medra.profile import Profile, ProfileError
-from medra.settings import Settings
+from medra.settings import FormDimension, Settings
 from medra.tools.registry import in_language, language_code
 
 FACT = "fact"
@@ -31,31 +33,37 @@ NOTE = "note"
 PROPOSED = "proposal"
 NOTE_PROPOSAL = "note_proposal"
 PLACE = "place"
-KINDS = (FACT, PREFERENCE, NOTE, PROPOSED, NOTE_PROPOSAL, PLACE)
+DIMENSION = "dimension"
+KINDS = (FACT, PREFERENCE, NOTE, PROPOSED, NOTE_PROPOSAL, PLACE, DIMENSION)
 
-# Each section of the view and the kinds of item it holds, in order. `dimensions` is kept for later and holds nothing yet.
-SECTIONS: dict[str, tuple[str, ...]] = {"facts": (FACT,), "preferences": (PREFERENCE,), "notes": (NOTE,), "proposals": (PROPOSED, NOTE_PROPOSAL), "places": (PLACE,), "dimensions": ()}
+# Each section of the view and the kinds of item it holds, in order. `dimensions` are the learned form's (medra/form.py).
+SECTIONS: dict[str, tuple[str, ...]] = {"facts": (FACT,), "preferences": (PREFERENCE,), "notes": (NOTE,), "proposals": (PROPOSED, NOTE_PROPOSAL), "places": (PLACE,), "dimensions": (DIMENSION,)}
 
 CORRECT = "correct"
 INVALIDATE = "invalidate"
 RESTORE = "restore"
 FORGET = "forget"
 NOT_A_PLACE = "not_place"
-ACTIONS = (CORRECT, INVALIDATE, RESTORE, FORGET, NOT_A_PLACE)
+ACCEPT = "accept"
+DISMISS = "dismiss"
+ACTIONS = (CORRECT, INVALIDATE, RESTORE, FORGET, NOT_A_PLACE, ACCEPT, DISMISS)
 
 # An item's state: it holds now, it is what was learned and the person has not said (a preference), it stopped holding
-# and stays in a history, or it is proposed and not decided.
+# and stays in a history, it is proposed and not decided, or nothing is known of it yet (a dimension).
 HOLDS = "holds"
 LEARNED = "learned"
 INVALIDATED = "invalidated"
 WAITING = "proposed"
+UNKNOWN = "unknown"
 
 # What each kind of item offers, by its state. A line of a note is corrected or said to no longer hold; a fact is
 # corrected or forgotten (forgotten, it is not learned again); a preference is corrected or forgotten (what was learned or
 # the default counts again). What stopped holding can be brought back. Proposals, of a preference or of a change to a note,
 # are decided in their own place (`/profile/proposals`, `/memory/proposals`). A place (learning/visits.py, named by
 # learning/naming.py) is shown as it is: named by the person (holds), by Medra (learned) or waiting for a name. Whatever
-# its state, the person can name it (one of the options or their own words), say it is not a place, or forget it.
+# its state, the person can name it (one of the options or their own words), say it is not a place, or forget it. A
+# dimension of the learned form is a slider: moving it (correct, with a value from 0 to 1) makes the value the person's,
+# forgetting it lets what was learned count again, and a large change learning proposes is accepted or dismissed here.
 OFFERS: dict[str, dict[str, tuple[str, ...]]] = {
     NOTE: {HOLDS: (CORRECT, INVALIDATE), INVALIDATED: (RESTORE,)},
     FACT: {HOLDS: (CORRECT, FORGET), INVALIDATED: (RESTORE,)},
@@ -63,6 +71,7 @@ OFFERS: dict[str, dict[str, tuple[str, ...]]] = {
     PROPOSED: {WAITING: ()},
     NOTE_PROPOSAL: {WAITING: ()},
     PLACE: {HOLDS: (CORRECT, NOT_A_PLACE, FORGET), LEARNED: (CORRECT, NOT_A_PLACE, FORGET), WAITING: (CORRECT, NOT_A_PLACE, FORGET)},
+    DIMENSION: {HOLDS: (CORRECT, FORGET), LEARNED: (CORRECT,), WAITING: (CORRECT, ACCEPT, DISMISS), UNKNOWN: (CORRECT,)},
 }
 
 # A place's name, by its status in naming.py, as the state of its item. A place not looked up yet has no name row.
@@ -115,8 +124,11 @@ class MemoryView:
         note_written: Callable[[str], None] = lambda name: None,
         proposals: Any = None,
         inferred: Any = None,
+        form: FormStore | None = None,
     ):
         self.settings = settings
+        # The learned form (medra/form.py): its dimensions, each a slider, while `form.on`.
+        self.form = form
         self.memory = memory
         self.facts = facts
         self.profile = profile
@@ -241,9 +253,75 @@ class MemoryView:
                     "last": name.get("end") or place.get("end"),
                 },
             }
+        elif kind == DIMENSION:
+            dim: FormDimension = raw["dim"]
+            person, learned, proposal = raw.get("person"), raw.get("learned"), raw.get("proposal")
+            state = HOLDS if person else WAITING if proposal else LEARNED if learned else UNKNOWN
+            profile = raw.get("profile")
+            item = {
+                "id": dim.id,
+                "text": in_language(dim.titles, lang) or dim.id,
+                "origin": origin(PERSON) if person else origin(SIGNAL, None, "form"),
+                "valid_from": person.get("changed") if person else None,
+                "valid_until": None,
+                "state": state,
+                "context": {
+                    "dimension": dim.id,
+                    # Where it stands now and where that comes from (form.form_source): the person, the profile or learning.
+                    "source": raw.get("source"),
+                    "value": raw.get("value"),
+                    "person": person.get("value") if person else None,
+                    "learned": learned[0] if learned else None,
+                    "confidence": 1.0 if person else round(learned[2].confidence, 4) if learned else None,
+                    "low": in_language(dim.low_words, lang) or "",
+                    "high": in_language(dim.high_words, lang) or dim.high,
+                    "profile": self._said(dim.profile, profile.get("value"), lang) if profile and dim.profile else None,
+                    "why": self._why(raw.get("counts") or [], lang),
+                    "contexts": [{**c, "where": self._where(c["key"], lang)} for c in raw.get("contexts") or []],
+                    "proposal": {**{k: proposal.get(k) for k in ("id", "value", "from", "key", "made")}, "where": self._where(str(proposal.get("key")), lang)} if proposal else None,
+                },
+            }
         else:
             raise ViewError(f"the kind is one of: {', '.join(KINDS)}", 404)
         return {"kind": kind, **item, "actions": actions_of(kind, item["state"])}
+
+    def _dimension(self, dim: FormDimension) -> dict[str, Any]:
+        """What the form keeps of [dim], as `item_of` takes it: where it stands now in the person's context and why."""
+        assert self.form is not None
+        now = self.form.now()
+        context = context_at(self.settings, now, None, self.form.signals)
+        said = {r["id"]: r for r in self.profile.rows() if r["source"] == "person"}
+        source, value = form_source(self.form, said, dim, context, now)
+        waiting = self.form.proposals(dim.id)
+        order = keys_of(self.settings, context)
+        # The proposal for the context the person is in, the most specific first; else the oldest.
+        proposal = min(waiting, key=lambda p: order.index(p["key"]) if p.get("key") in order else len(order)) if waiting else None
+        return {
+            "dim": dim,
+            "source": source,
+            "value": value,
+            "person": self.form.person(dim.id),
+            "learned": self.form.in_use(dim.id, context, now),
+            "proposal": proposal,
+            "profile": said.get(dim.profile) if dim.profile else None,
+            "counts": self.form.counts(dim.id),
+            "contexts": self.form.contexts(dim.id, now),
+        }
+
+    def _why(self, counts: list[tuple[str, int]], lang: str | None) -> list[str]:
+        """Why a dimension stands where it does, in the person's words: one line per kind of signal (`form.reasons`)."""
+        out = []
+        for signal, n in counts:
+            words = in_language(self.settings.form.reasons.get(signal, {}), lang)
+            if words:
+                out.append(words.replace("{n}", str(n)))
+        return out
+
+    def _where(self, key: str, lang: str | None) -> str:
+        """A context key in the person's words ("mañanas entre semana, móvil"); "" for no context at all."""
+        shown = self.settings.form.shown_words.get(language_code(lang), {})
+        parts = [p for p in key.split("|") if "=" in p]
+        return ", ".join(shown.get(w) or self.settings.form.words.get(w) or w.split(".", 1)[1] for w in (p.replace("=", ".", 1) for p in parts))
 
     def _now(self) -> datetime:
         return self.inferred.now() if self.inferred is not None else datetime.now().astimezone()
@@ -307,6 +385,10 @@ class MemoryView:
             return [self.item_of(NOTE_PROPOSAL, p, lang) for p in self.proposals.listing()] if self.proposals is not None else []
         if kind == PLACE:
             return [self.item_of(PLACE, raw, lang) for raw in self._places()]
+        if kind == DIMENSION:
+            if self.form is None or not self.settings.form.on:
+                return []
+            return [self.item_of(DIMENSION, self._dimension(dim), lang) for dim in self.settings.form.dimensions]
         raise ViewError(f"the kind is one of: {', '.join(KINDS)}", 404)
 
     def _places(self) -> list[dict[str, Any]]:
@@ -395,7 +477,7 @@ class MemoryView:
             raise ViewError("text and reason are text")
         try:
             new_id = self._route(kind, target, action, text, value, reason, lang)
-        except (NoteError, FactError, ProfileError) as error:
+        except (NoteError, FactError, ProfileError, FormError) as error:
             raise ViewError(str(error), error.status) from None
         return self._read_back(kind, new_id, action, text, value, lang)
 
@@ -449,6 +531,24 @@ class MemoryView:
             except PlacesError as error:
                 raise ViewError(str(error), 404) from None
             return item["id"]
+        if kind == DIMENSION and self.form is not None:
+            if action == CORRECT:
+                given = value if value is not None else text
+                if given is None or given == "":
+                    raise ViewError("a dimension needs a value from 0 to 1; forget it instead")
+                self.form.set_person(item["id"], given)
+            elif action == FORGET:
+                self.form.set_person(item["id"], None)
+            else:
+                # The proposal the item shows, or the one named by [value].
+                pid = value if isinstance(value, str) and value else (item["context"].get("proposal") or {}).get("id")
+                if pid not in {p["id"] for p in self.form.proposals(item["id"])}:
+                    raise ViewError("there is no such proposal", 404)
+                decided = self.form.decide(pid, action == ACCEPT)
+                applied = next((c["value"] for c in self.form.contexts(item["id"]) if c["key"] == decided["key"]), None)
+                if decided["state"] != (ACCEPTED if action == ACCEPT else DISMISSED) or (action == ACCEPT and applied != decided["value"]):
+                    raise ViewError(f"the {kind} was changed but does not show it", 500)
+            return item["id"]
         raise ViewError(f"a {kind} cannot be {action}ed here", 405)
 
     def _place_answer(self, item: dict[str, Any], action: str, text: str | None, value: Any) -> dict[str, Any]:
@@ -481,11 +581,20 @@ class MemoryView:
                 ok = now["context"]["value"] == self.profile.row(id)["value"]
             if ok and action == CORRECT and kind == PLACE:
                 ok = now["context"]["status"] == CONFIRMED and bool(now["text"]) and (not text or not text.strip() or now["text"] == " ".join(text.split()))
+            if ok and action == CORRECT and kind == DIMENSION:
+                # The slider shows the person's value, and it is the one that counts now.
+                given = round(float(value if value is not None else str(text)), 4)
+                ok = now["context"]["person"] == given and now["context"]["source"] == "person" and now["context"]["value"] == given
             if not ok:
                 raise ViewError(f"the {kind} was changed but does not show it", 500)
             return now
         if action == NOT_A_PLACE:
             if now is None or now["state"] != HOLDS or now["context"]["status"] != NOT_PLACE:
+                raise ViewError(f"the {kind} was changed but does not show it", 500)
+            return now
+        if action in (ACCEPT, DISMISS):
+            # Checked where it was decided (`_route`): the proposal is decided, and an accepted value is the one in use.
+            if now is None:
                 raise ViewError(f"the {kind} was changed but does not show it", 500)
             return now
         # Invalidated or forgotten: it no longer holds as the person's (a preference may fall back to what was learned).

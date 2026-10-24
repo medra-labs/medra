@@ -254,7 +254,14 @@ fun signalName(kind: SignalKind): Int = when (kind) {
   SignalKind.Calendar -> R.string.signal_calendar
   SignalKind.Location -> R.string.signal_location
   SignalKind.Points -> R.string.signal_points
+  SignalKind.Reading -> R.string.signal_reading
 }
+
+/** What a kind needs from Android, in words: its permission, or that it stays inside Medra. */
+@Composable
+fun signalNeeds(kind: SignalKind): String =
+  if (kind.permission == PhonePermission.None) stringResource(R.string.signal_inside_medra)
+  else stringResource(R.string.signal_needs, stringResource(permissionName(kind.permission.id)))
 
 fun learnerName(name: String): Int = when (name) {
   "sleep" -> R.string.learner_sleep
@@ -336,7 +343,7 @@ private fun SignalRow(
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
       Column(Modifier.weight(1f).alpha(if (on) 1f else 0.7f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         FadingText(name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
-        Meta(stringResource(R.string.signal_needs, stringResource(permissionName(kind.permission.id))))
+        Meta(signalNeeds(kind))
       }
       MedraSwitch(on, onSwitch, Modifier.testTag("signal-switch-${kind.id}").semantics { contentDescription = name })
     }

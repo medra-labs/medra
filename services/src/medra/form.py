@@ -18,15 +18,20 @@ opened or skipped, shorter or longer asked) and from what the person did about a
 What reaches the agents goes through `form_prompt`: code turns the numbers into a short block by fixed rules (each band
 of a value has its words in the settings), so the same numbers always give the same words. `person_prompt` puts it beside
 the profile, and every prompt that says who the person is goes through it. Length may also cap the final answer's tokens
-(`form_max_tokens`), and interrupt may hold a notice in the gate (`holds_notice`). The person's word always wins: a
-dimension whose profile preference the person set is not used. A failed sycophancy check can pause it all
+(`form_max_tokens`), and interrupt may hold a notice in the gate (`holds_notice`). The person's word always wins: their own
+value of a dimension, or the profile preference that says the same thing when they set it later. A failed sycophancy check can pause it all
 (`learned_form_paused`), and on the days the comparison against a fixed style keeps fixed (form_compare.py) none of it
 is used.
+
+The person sees each dimension in "Lo que sé de ti" (memory/view.py) and may set it with a slider: that value is theirs and
+wins over anything learned (`form_source`). What learning moves a little is applied; a move larger than
+`form.propose_from` from the value in use is kept as a proposal and applied only when the person accepts it.
 """
 
 import json
 import logging
 import math
+import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -185,6 +190,23 @@ def fade(settings: Settings, cell: dict[str, Any], at: datetime) -> dict[str, fl
     return {k: float(cell.get(k) or 0.0) * factor for k in ("high", "low", "n")}
 
 
+class FormError(Exception):
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
+
+
+# A proposal's states: waiting for the person, accepted, dismissed, or moot (learning came back near the value in use).
+PROPOSED, ACCEPTED, DISMISSED, MOOT = "proposed", "accepted", "dismissed", "moot"
+EMPTY: dict[str, Any] = {"dimensions": {}, "seen": [], "person": {}, "applied": {}, "proposals": [], "counts": {}}
+
+
+def newer(a: Any, b: Any) -> bool:
+    """Whether time [a] is not older than time [b]; an unreadable [b] is older."""
+    first, second = parse(a), parse(b)
+    return second is None or (first is not None and first >= second)
+
+
 class FormStore:
     """The posteriors on disk (`form.dir/form.json`): per dimension, per context key, the faded evidence toward each side,
     how many signals, and when it last moved; and the signals already counted, so one sent again counts once."""
@@ -205,15 +227,22 @@ class FormStore:
         try:
             found = json.loads(self.path.read_text())
         except (OSError, ValueError):
-            return {"dimensions": {}, "seen": []}
+            found = {}
         if not isinstance(found, dict):
-            return {"dimensions": {}, "seen": []}
-        dims = found.get("dimensions") if isinstance(found.get("dimensions"), dict) else {}
-        seen = [s for s in found.get("seen", []) if isinstance(s, str)] if isinstance(found.get("seen"), list) else []
-        return {"dimensions": dims, "seen": seen}
+            found = {}
+        out: dict[str, Any] = {}
+        for name, empty in EMPTY.items():
+            value = found.get(name)
+            out[name] = value if isinstance(value, type(empty)) else type(empty)()
+        out["seen"] = [s for s in out["seen"] if isinstance(s, str)]
+        out["proposals"] = [p for p in out["proposals"] if isinstance(p, dict) and p.get("dimension") in self.dimensions and isinstance(p.get("value"), (int, float))]
+        return out
 
     def _write(self, data: dict[str, Any]) -> None:
         data["seen"] = data["seen"][-self.settings.form.keep_seen :]
+        # Every proposal waiting stays; of the decided ones, the newest `keep_proposals`.
+        decided = [id(p) for p in data["proposals"] if p.get("state") != PROPOSED][-self.settings.form.keep_proposals :]
+        data["proposals"] = [p for p in data["proposals"] if p.get("state") == PROPOSED or id(p) in decided]
         write_atomic(self.path, json.dumps(data, indent=1, sort_keys=True) + "\n")
 
     # --- learning ------------------------------------------------------------------------------------------------------
@@ -243,6 +272,11 @@ class FormStore:
                 # A signal older than the cell's last one does not move its time back.
                 last = parse(kept.get("at"))
                 cells[key] = {**faded, "at": stamp if last is None or at >= last else kept["at"]}
+            counts = data["counts"].setdefault(row.dimension, {})
+            counts[signal] = int(counts.get(signal) or 0) + 1
+        for dimension in dict.fromkeys(r.dimension for r in rows):
+            for key in keys:
+                self._settle(data, dimension, key, at)
         self._write(data)
         self.compare.record(signal, at)
         return [r.dimension for r in rows]
@@ -277,10 +311,121 @@ class FormStore:
     # --- reading -------------------------------------------------------------------------------------------------------
 
     def posterior(self, dimension: str, key: str, at: datetime | None = None) -> Posterior:
+        return self._posterior_in(self._read(), dimension, key, at or self.now())
+
+    def _posterior_in(self, data: dict[str, Any], dimension: str, key: str, at: datetime) -> Posterior:
         dim = self.dimensions[dimension]
-        cell = (self._read()["dimensions"].get(dimension) or {}).get(key)
-        faded = fade(self.settings, cell if isinstance(cell, dict) else {}, at or self.now())
+        cell = (data["dimensions"].get(dimension) or {}).get(key)
+        faded = fade(self.settings, cell if isinstance(cell, dict) else {}, at)
         return Posterior(dim.prior_high + faded["high"], dim.prior_low + faded["low"], faded["n"])
+
+    def prior(self, dimension: str) -> float:
+        dim = self.dimensions[dimension]
+        return dim.prior_high / (dim.prior_high + dim.prior_low)
+
+    def _settle(self, data: dict[str, Any], dimension: str, key: str, at: datetime) -> None:
+        """After a signal: the learned value of [dimension] in [key], once it has enough evidence, is applied when it is
+        within `form.propose_from` of the value in use (of the prior, the first time), and otherwise proposed. An open
+        proposal follows the learning; one the person turned down is not made again while learning stays near it."""
+        found = self._posterior_in(data, dimension, key, at)
+        if not self.enough(found):
+            return
+        mean, limit = round(found.mean, 4), self.settings.form.propose_from
+        applied = data["applied"].setdefault(dimension, {})
+        kept = applied.get(key)
+        base = float(kept) if isinstance(kept, (int, float)) else self.prior(dimension)
+        same = [p for p in data["proposals"] if p.get("dimension") == dimension and p.get("key") == key]
+        waiting = next((p for p in same if p.get("state") == PROPOSED), None)
+        stamp = at.isoformat(timespec="seconds")
+        if limit is None or abs(mean - base) <= limit:
+            applied[key] = mean
+            if waiting is not None:
+                waiting.update(state=MOOT, decided=stamp)
+            return
+        if waiting is not None:
+            waiting["value"] = mean
+            return
+        if any(p.get("state") == DISMISSED and abs(float(p["value"]) - mean) < limit for p in same):
+            return
+        data["proposals"].append({"id": secrets.token_hex(4), "dimension": dimension, "key": key, "value": mean, "from": round(base, 4), "made": stamp, "state": PROPOSED})
+
+    # --- the person ----------------------------------------------------------------------------------------------------
+
+    def person(self, dimension: str) -> dict[str, Any] | None:
+        """The person's own value of [dimension] (`{value, changed}`), or None."""
+        kept = self._read()["person"].get(dimension)
+        return kept if isinstance(kept, dict) and isinstance(kept.get("value"), (int, float)) else None
+
+    def set_person(self, dimension: str, value: Any) -> dict[str, Any] | None:
+        """Keeps the person's [value] (0 to 1) of [dimension]; None forgets it, and what is learned counts again. Returns
+        it as read back."""
+        if dimension not in self.dimensions:
+            raise FormError("no such dimension", 404)
+        data = self._read()
+        if value is None:
+            data["person"].pop(dimension, None)
+        else:
+            try:
+                number = float(value)
+            except (TypeError, ValueError):
+                raise FormError("a dimension's value is a number from 0 to 1") from None
+            if isinstance(value, bool) or math.isnan(number) or not 0 <= number <= 1:
+                raise FormError("a dimension's value is a number from 0 to 1")
+            data["person"][dimension] = {"value": round(number, 4), "changed": self.now().isoformat(timespec="seconds")}
+        self._write(data)
+        return self.person(dimension)
+
+    def proposals(self, dimension: str | None = None) -> list[dict[str, Any]]:
+        """What learning proposes and the person has not decided, oldest first."""
+        return [p for p in self._read()["proposals"] if p.get("state") == PROPOSED and (dimension is None or p.get("dimension") == dimension)]
+
+    def decide(self, proposal_id: str, accept: bool) -> dict[str, Any]:
+        """The person's answer to a proposal. Accepted, its value is the one in use in its context; dismissed, nothing
+        changes and it is not made again while learning stays near it. Returns the proposal as read back."""
+        data = self._read()
+        found = next((p for p in data["proposals"] if p.get("id") == proposal_id), None)
+        if found is None:
+            raise FormError("no such proposal", 404)
+        if found.get("state") != PROPOSED:
+            raise FormError("that proposal was already decided", 409)
+        found.update(state=ACCEPTED if accept else DISMISSED, decided=self.now().isoformat(timespec="seconds"))
+        if accept:
+            data["applied"].setdefault(found["dimension"], {})[found["key"]] = float(found["value"])
+        self._write(data)
+        return next(p for p in self._read()["proposals"] if p.get("id") == proposal_id)
+
+    # --- what the person reads -----------------------------------------------------------------------------------------
+
+    def counts(self, dimension: str) -> list[tuple[str, int]]:
+        """How many times each kind of signal moved [dimension], the most first."""
+        kept = self._read()["counts"].get(dimension) or {}
+        return sorted(((str(k), int(v)) for k, v in kept.items() if isinstance(v, (int, float)) and v > 0), key=lambda kv: (-kv[1], kv[0]))
+
+    def contexts(self, dimension: str, at: datetime | None = None) -> list[dict[str, Any]]:
+        """Every context key of [dimension] with enough evidence, the most signals first: its value in use (None while a
+        proposal waits), what learning says now, how sure, and from how many signals."""
+        at = at or self.now()
+        data = self._read()
+        out = []
+        for key in data["dimensions"].get(dimension) or {}:
+            found = self._posterior_in(data, dimension, key, at)
+            if not self.enough(found):
+                continue
+            used = (data["applied"].get(dimension) or {}).get(key)
+            out.append({"key": key, "value": float(used) if isinstance(used, (int, float)) else None, "learned": round(found.mean, 4), "confidence": round(found.confidence, 4), "signals": round(found.n, 1)})
+        return sorted(out, key=lambda c: (-c["signals"], c["key"]))
+
+    def in_use(self, dimension: str, context: dict[str, str], at: datetime | None = None) -> tuple[float, str, Posterior] | None:
+        """The learned value of [dimension] that counts in [context]: the applied value of the most specific key with
+        enough evidence and a value applied; None when none has one (what was learned may be waiting for the person)."""
+        at = at or self.now()
+        data = self._read()
+        for key in keys_of(self.settings, context):
+            found = self._posterior_in(data, dimension, key, at)
+            used = (data["applied"].get(dimension) or {}).get(key)
+            if self.enough(found) and isinstance(used, (int, float)):
+                return float(used), key, found
+        return None
 
     def enough(self, posterior: Posterior) -> bool:
         return posterior.n >= self.settings.form.min_signals and posterior.sd < self.settings.form.max_sd
@@ -307,23 +452,35 @@ def takes_form(settings: Settings, role: str) -> bool:
 
 
 def learned_values(settings: Settings, context: dict[str, str], now: datetime | None = None) -> dict[str, float]:
-    """The one rule for what of the form counts now, for the prompt, the cap and the gate alike: nothing while it is off
-    or paused by a failed sycophancy check; a dimension only with enough evidence in this context; none whose profile
-    preference the person set, since their word wins; nothing on a day the comparison keeps fixed (form_compare.py)."""
-    if not settings.form.on or learned_form_paused(settings):
+    """What of the form counts now, for the prompt, the cap and the gate alike: nothing while it is off; else each
+    dimension's value by `form_source`. What was learned does not count while a failed sycophancy check paused it, or on a
+    day the comparison keeps fixed (form_compare.py); the person's own value does."""
+    if not settings.form.on:
         return {}
-    if fixed_now(settings, now or datetime.now().astimezone()):
-        return {}
-    said = {r["id"] for r in Profile(settings).rows() if r["source"] == "person"}
+    learned = not learned_form_paused(settings) and not fixed_now(settings, now or datetime.now().astimezone())
+    said = {r["id"]: r for r in Profile(settings).rows() if r["source"] == "person"}
     store = FormStore(settings)
     out: dict[str, float] = {}
     for dim in settings.form.dimensions:
-        if dim.profile and dim.profile in said:
-            continue
-        found = store.value(dim.id, context, now)
-        if found is not None:
-            out[dim.id] = found[0].mean
+        _, value = form_source(store, said, dim, context, now, learned)
+        if value is not None:
+            out[dim.id] = value
     return out
+
+
+def form_source(store: FormStore, said: dict[str, dict[str, Any]], dim: FormDimension, context: dict[str, str], now: datetime | None = None, learned: bool = True) -> tuple[str | None, float | None]:
+    """The one rule for where [dim]'s value comes from now, and the value: the person's slider (`person`), unless the
+    profile preference that says the same thing ([said], the person's profile rows by id) was set by them later
+    (`profile`, with no value: the profile says it); else what was learned and applied (`learned`, when [learned]);
+    else nothing. The prompt, the cap, the gate and "Lo que sé de ti" all go through here."""
+    mine = store.person(dim.id)
+    profile = said.get(dim.profile) if dim.profile else None
+    if mine is not None and (profile is None or newer(mine.get("changed"), profile.get("changed"))):
+        return "person", float(mine["value"])
+    if profile is not None:
+        return "profile", None
+    found = store.in_use(dim.id, context, now) if learned else None
+    return ("learned", found[0]) if found is not None else (None, None)
 
 
 def band_words(dim: FormDimension, value: float) -> str:

@@ -13,8 +13,8 @@ Decisions are in `DECISIONS.md` ("A first, basic personalization", "Learning fro
    (`services/src/medra/profile.py`).
 2. **What Medra learns from what they do.** Dimensions of form with a value learned from behaviour and a confidence,
    per context (see "Learned form" below). The store and the block are built on the server, off by default
-   (`services/src/medra/form.py`, `form.on`). The server takes the `reading` signal, but the phone does not send it yet,
-   and the sliders come later.
+   (`services/src/medra/form.py`, `form.on`). The phone sends the `reading` signal (its own switch) and shows each
+   dimension as a slider in "Lo que sé de ti".
 3. **A wider model.** What to show and when, how the interface looks, how much each agent may do alone. It is the
    learning described in `DECISIONS.md` under "Learning from the person", and it uses the same store and the same way
    into the prompt where a preference is about words, and settings of the phone where it is about the interface.
@@ -192,8 +192,8 @@ default:
 - **Notes:** changes to the notes are proposed from the nightly conversation summaries, and the person accepts them, in
   their own words, or rejects them in "Lo que sé de ti". The LLM does not propose new dimensions.
 
-Not built yet: the sliders in "Lo que sé de ti" (its `dimensions` section is kept for them and is empty) and the phone
-sending `reading`.
+On the phone, `reading` has its own switch and each dimension is a slider in "Lo que sé de ti" (the `dimensions`
+section of `GET /memory/about`); a learned value far from the one in use waits there as a proposal.
 
 ## Readable and editable
 

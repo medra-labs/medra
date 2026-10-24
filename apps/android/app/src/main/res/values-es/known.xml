@@ -48,4 +48,16 @@
     <string name="proposal_accepted_detail">Se escribe en tu nota cuando se cierre este aviso.</string>
     <string name="proposal_rejected">Rechazado: %1$s</string>
     <string name="proposal_rejected_detail">No se volverá a proponer.</string>
+    <!-- Una dimensión de la forma aprendida, un control deslizante en "Lo que sé de ti". -->
+    <string name="dimension_move">Mover</string>
+    <string name="dimension_forget">Volver a lo aprendido</string>
+    <string name="dimension_dismiss">Dejarlo como está</string>
+    <string name="dimension_by_you">Lo has elegido tú</string>
+    <string name="dimension_profile">En Personalización: %1$s</string>
+    <string name="dimension_learned">Aprendido · seguro al %1$d %%</string>
+    <string name="dimension_unknown">Aún no sé lo suficiente</string>
+    <string name="dimension_proposed">Medra te propone un cambio</string>
+    <string name="dimension_everywhere">En general</string>
+    <string name="dimension_context">%1$s · %2$s, %3$d %%</string>
+    <string name="dimension_proposal">¿Moverlo a %1$s, %2$d %% (%3$s)?</string>
 </resources>

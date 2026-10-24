@@ -303,12 +303,16 @@ private fun WallpaperChoices(look: HomeLook, settings: HomeSettings, onLook: (Ho
   }
 }
 
-/** A tray with a fill and one plain thumb. The home follows the thumb while it moves; the look is kept when it is let go. */
+/**
+ * A tray with a fill and one plain thumb. The home follows the thumb while it moves; the look is kept when it is let go.
+ * Elsewhere ("Lo que sé de ti") the same slider stands under its own title: [labelShown] false keeps [label] for the
+ * screen reader only.
+ */
 @Composable
-private fun FadeSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, key: Any?, onPreview: (Float) -> Unit, onDone: (Float) -> Unit) {
+internal fun FadeSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, key: Any?, onPreview: (Float) -> Unit, labelShown: Boolean = true, onDone: (Float) -> Unit) {
   val colors = MaterialTheme.colorScheme
   Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-    Text(label, style = MaterialTheme.typography.bodyMedium)
+    if (labelShown) Text(label, style = MaterialTheme.typography.bodyMedium)
     var v by remember(key) { mutableFloatStateOf(value) }
     val thumbPx = with(LocalDensity.current) { 28.dp.toPx() }
     val fill = colors.onSurface.copy(alpha = 0.35f)

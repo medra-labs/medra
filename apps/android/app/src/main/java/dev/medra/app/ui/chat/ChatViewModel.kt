@@ -40,6 +40,12 @@ import dev.medra.app.data.Turn
 import dev.medra.app.settings.AssistantSettings
 import dev.openui.lang.Library
 import dev.openui.lang.Session
+import dev.medra.app.learning.AnswerWatch
+import dev.medra.app.learning.Collectors
+import dev.medra.app.learning.Reading
+import dev.medra.app.learning.ReadingEvent
+import dev.medra.app.learning.ReadingSeen
+import dev.medra.app.learning.askedIn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -197,6 +203,69 @@ class ChatViewModel(
 
   private var id: String? = conversationId
 
+  // --- how the person reads, for the learned form (learning/Reading.kt) ---------------------------------------------
+
+  private val answers = AnswerWatch()
+  private val readingSettings = Collectors.settings
+  /** The answers and screens already told, by ref and by turn, so none is told twice. */
+  private val answersTold = mutableSetOf<String>()
+  private val screensTold = mutableSetOf<Int>()
+  private var lastView: Map<Int, Double> = emptyMap()
+
+  /** An incognito conversation keeps nothing, and that includes how it was read. */
+  private val reads: Boolean get() = !_incognito.value
+
+  private fun readingRef(index: Int): String? = id?.let { "$it:${index + logOffset}" }
+
+  /**
+   * What of the conversation is in view: each turn's index with how far down it shows (0 to 1). Only answers that arrived
+   * whole in this session are watched, and each only until it is told.
+   */
+  fun inView(shown: Map<Int, Double>, now: Long = System.currentTimeMillis()) {
+    lastView = shown
+    if (!reads || !onScreen) return
+    val turns = _turns.value
+    val watched = shown.mapNotNull { (i, depth) ->
+      val turn = turns.getOrNull(i)?.takeIf { it.complete && !it.working && (it.text.isNotEmpty() || it.screen.piece != null) }
+      val ref = turn?.let { readingRef(i) }?.takeUnless { it in answersTold }
+      ref?.let { it to depth }
+    }.toMap()
+    answers.view(now, watched)
+  }
+
+  /** The person used the screen of turn [index] (a tap, a choice, a page opened from it). */
+  fun screenUsed(index: Int) = tellScreen(index, opened = true)
+
+  private fun tellScreen(index: Int, opened: Boolean) {
+    val turn = _turns.value.getOrNull(index) ?: return
+    if (!reads || index in screensTold || turn.screen.piece == null || !turn.complete) return
+    val ref = readingRef(index) ?: return
+    screensTold += index
+    hear(listOf(ReadingSeen(System.currentTimeMillis(), ReadingEvent.SCREEN, ref, opened = opened, device = readingSettings.readingDevice)))
+  }
+
+  /** Every answer watched, told with how far down and for how long it was read. */
+  private fun endReading(now: Long = System.currentTimeMillis()) {
+    if (!reads) return
+    val ended = answers.endAll(now, readingSettings.readingMinSeconds)
+    answersTold += ended.keys
+    hear(ended.map { (ref, read) -> ReadingSeen(now, ReadingEvent.ANSWER, ref, depth = read.first, seconds = read.second, device = readingSettings.readingDevice) })
+  }
+
+  /** What the person typed that asks for the answer in another form ("más corto", "con tabla"...), about the last answer. */
+  private fun heardAsked(text: String) {
+    if (!reads) return
+    val asked = askedIn(text, readingSettings.readingAsks)
+    if (asked.isEmpty()) return
+    val ref = _turns.value.indices.lastOrNull()?.let { readingRef(it) }
+    val now = System.currentTimeMillis()
+    hear(asked.map { ReadingSeen(now, ReadingEvent.ASKED, ref, asked = it, device = readingSettings.readingDevice) })
+  }
+
+  private fun hear(items: List<ReadingSeen>) {
+    if (items.isNotEmpty()) writes.launch { runCatching { Reading.heard(context, items) } }
+  }
+
   /** The conversation's id on the server, once it has one. */
   val conversation: String? get() = id
   private var agentId: String = agent ?: AssistantSettings().agent
@@ -294,6 +363,8 @@ class ChatViewModel(
 
   fun onScreen(visible: Boolean) {
     onScreen = visible
+    // Reading time counts only while the conversation is on screen.
+    if (visible) inView(lastView) else answers.pause(System.currentTimeMillis())
     id?.let { questions.showing(it, visible) }
     if (visible && actLater.isNotEmpty()) {
       val waiting = actLater.toList()
@@ -396,6 +467,7 @@ class ChatViewModel(
    * kept. One the server cannot be told of now is deleted at the server's next start.
    */
   override fun onCleared() {
+    endReading()
     val key = id
     if (_incognito.value && key != null) writes.launch { client.forget(key) }
     super.onCleared()
@@ -457,6 +529,9 @@ class ChatViewModel(
    */
   fun send(message: String): Boolean {
     if (!canSend(message)) return false
+    // The person moves on: how they read what was there is told now, and the last screen, unused, was skipped.
+    endReading()
+    _turns.value.indexOfLast { it.screen.piece != null && it.complete }.takeIf { it >= 0 }?.let { tellScreen(it, opened = false) }
     // A conversation the server does not have yet brings what was said before, once.
     val seed = if (seq == 0L) background + historyOf(_turns.value) else emptyList()
     if (seq == 0L) logOffset = background.size / 2
@@ -716,6 +791,7 @@ class ChatViewModel(
   /** What the bar sends: a message, or, while a turn works, a line that waits for it. Decided here, on the turns as they are now. */
   fun say(text: String): Boolean {
     if (text.isBlank()) return false
+    heardAsked(text)
     // A file still on its way goes first: the message waits for it, so the agent has it when it reads the message.
     val waiting = sending.filter { it.isActive }
     if (waiting.isNotEmpty()) {

@@ -248,6 +248,8 @@ fun coverage(kind: SignalKind, c: Collecting, gap: Long): List<Span> {
     SignalKind.Screen, SignalKind.AppUse, SignalKind.Notifications, SignalKind.Calendar -> window
     SignalKind.Location -> if (c.fixed) window else emptyList()
     SignalKind.Points -> pointSpans(listOfNotNull(c.last) + c.points, gap, c.to)
+    // Reading happens only while the person is in Medra: a quiet stretch says nothing, so no coverage is claimed.
+    SignalKind.Reading -> emptyList()
   }
 }
 

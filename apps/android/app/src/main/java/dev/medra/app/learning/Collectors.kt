@@ -148,6 +148,10 @@ object Collectors {
           sentTo?.let { keep.moveCursor(kind, it) }
         }
       }
+      SignalKind.Reading -> {
+        val heard = keep.reading().take(settings.maxBatchItems)
+        gathered(heard.map { it.item() }, Collecting(from, now)) { keep.keepReading(keep.reading().drop(heard.size)) }
+      }
       SignalKind.Location -> {
         val fix = Readers.fix(context)?.takeIf { it.accuracy <= settings.maxFixAccuracyMeters }
         fix?.let { keep.keepFixes(keep.fixes() + it) }

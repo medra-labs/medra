@@ -185,7 +185,7 @@ note line's id is `<note>:<hash of its plain text>`; the note of facts is shown 
 | Endpoint | What it does |
 | --- | --- |
 | `GET /memory/about?lang=&section=&group=&offset=` | The sections in `memory_view.sections` order, each `{id, kind, title, items, total, more}`, at most `memory_view.max_items` items from `offset`. What holds comes first, then what stopped holding. `group` narrows the notes. |
-| `POST /memory/about/{kind}/{id}/{action}` | `correct` (`{"text"}` or `{"value"}`), `invalidate` (`{"reason"}`), `restore`, `forget` or `not_place`, routed to the memory book, the fact book or the profile. Answers `{"item"}` as read back. 405 for a pair the kind never takes, 409 for an action the item does not offer in its state. |
+| `POST /memory/about/{kind}/{id}/{action}` | `correct` (`{"text"}` or `{"value"}`), `invalidate` (`{"reason"}`), `restore`, `forget`, `not_place`, `accept` or `dismiss`, routed to the memory book, the fact book, the profile or the learned form. Answers `{"item"}` as read back. 405 for a pair the kind never takes, 409 for an action the item does not offer in its state. |
 | `POST /memory/proposals/{id}/accept\|reject` | The person's answer to a change proposed for a note (kind `note_proposal` in the `proposals` section). `accept` takes `{"text"}`, their own words for the new line. Answers `{"proposal", "item"}`: the proposal as decided and, after an accept, the note's line as the view reads it back. 404 for no such proposal, 409 for one already decided or a line that changed. |
 
 Notes take correct, invalidate and restore; facts take correct, forget and restore (restore is refused while the fact's
@@ -197,7 +197,19 @@ many visits, never coordinates. Every place offers `correct` (`{"value": <ref of
 name>}`), `not_place` and `forget`; the answer is kept by `learning/naming.py` (`answer_place`) as the person's, written
 at once and read back. `choices` are the best options with their refs (a home question offers home, named by
 `learning.places.home_name`), and `asking` says whether Medra brings the question now (`learning.places.ask`:
-`as_it_comes`, the default, `weekly` on `review_weekday`, or `never`). A forgotten place leaves the view. Settings: `memory_view.on`, `memory_view.sections` (`dimensions` is reserved and empty),
+`as_it_comes`, the default, `weekly` on `review_weekday`, or `never`). A forgotten place leaves the view.
+
+Dimensions (kind `dimension`, section `dimensions`, only while `form.on`) are the learned form's, one item each, a slider
+on the phone. Their context says where the value stands now (`value`, 0 to 1, and `source`: `person`, `profile` when the
+profile preference that says the same thing was set later, `learned`, or none), `person`, `learned`, `confidence`, the
+words of each end (`low`, `high`), `why` (one line per kind of signal that moved it, `form.reasons`: "Pediste más corto 37
+veces"), `contexts` (each key with enough evidence: `where` in words, `value` in use, `learned`, `confidence`, `signals`),
+`profile` and `proposal`. The state is `holds` with the person's value, `proposed` while learning proposes a large change
+(`form.propose_from`, 0.25: a move from the value in use, or from the prior the first time, larger than that waits for the
+person), `learned` with a value applied, and `unknown` with none. `correct` takes `{"value": 0 to 1}` (a number or its
+text) and makes it the person's, which wins over anything learned (`form.form_source`); `forget` lets learning count
+again; `accept` and `dismiss` decide the proposal shown (or `{"value": <proposal id>}`). A dismissed proposal is not made
+again while learning stays near it. Settings: `memory_view.on`, `memory_view.sections`,
 `memory_view.titles`, `memory_view.max_items`, `memory_view.reasons` (how the reasons Medra records by itself are said in the person's language). Off, both endpoints are a 404.
 
 ## Searching the web

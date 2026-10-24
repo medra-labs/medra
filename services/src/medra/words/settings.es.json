@@ -1177,7 +1177,7 @@
  },
  "memory_view.sections": {
   "title": "Secciones",
-  "description": "Las secciones de esa vista, en este orden. `places` son tus sitios, sacados de tus visitas, con nombre o esperando uno. `dimensions` queda para más adelante y hoy está vacía."
+  "description": "Las secciones de esa vista, en este orden. `places` son tus sitios, sacados de tus visitas, con nombre o esperando uno. `dimensions` son las dimensiones de la forma aprendida, cada una con su control deslizante, mientras `form.on`."
  },
  "memory_view.titles": {
   "title": "Títulos de las secciones",
@@ -3494,6 +3494,22 @@
  "form.keep_seen": {
   "title": "Señales recordadas",
   "description": "Cuántas señales ya contadas se recuerdan, para que una enviada otra vez no cuente dos veces."
+ },
+ "form.propose_from": {
+  "title": "Proponer desde",
+  "description": "Cuánto puede alejarse un valor aprendido del que se usa antes de proponértelo en lugar de aplicarlo (\"Lo que sé de ti\"). Un valor aprendido por primera vez se mide desde el inicial de la dimensión. Vacío aplica todo cambio."
+ },
+ "form.keep_proposals": {
+  "title": "Propuestas guardadas",
+  "description": "Cuántas propuestas de la forma ya decididas se guardan, para no volver a hacer una que rechazaste."
+ },
+ "form.shown_words": {
+  "title": "Contextos en tus palabras",
+  "description": "Cómo se te dice cada contexto en \"Lo que sé de ti\", por código de idioma (`moment.<id>`, `place.<kind>`, `device.<name>`). En inglés, o en un idioma que no esté aquí, se usan las palabras del bloque."
+ },
+ "form.reasons": {
+  "title": "Por qué está así",
+  "description": "Por qué una dimensión está donde está: una línea por tipo de señal que la movió, con {n} para cuántas veces, por código de idioma. Una señal que no esté aquí no se dice."
  },
  "form.compare": {
   "title": "Comparación con un estilo fijo",
