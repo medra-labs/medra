@@ -69,6 +69,7 @@ from medra.overrides import OverrideError, Overrides
 from medra.profile import Profile, ProfileError, profile_prompt
 from medra.roles import ModelRoles
 from medra.search.embed import local_embedder
+from medra.sycophancy import Answerer, SycophancyCheck, add_sycophancy_routes
 from medra.settings import Settings, auth_token, load_settings, provider_secrets
 from medra.tools.catalogue import build_tools
 from medra.tools.registry import ToolEntry, decide_entry, scope_of
@@ -548,10 +549,11 @@ def create_app(
         provider = roles.route(provider_of, "day_card", agent)
         return await quiet_turn(settings, agent, provider, instruction, morning_tools(agent), check, settings.morning.max_rounds, settings.morning.timeout_seconds, "the morning summary took too long", "day_card")
 
-    def morning_notify(title: str, line: str) -> dict[str, Any] | None:
-        """One notification, decided as any agent's (notify/book.py): the agent's grant for notify, the person's mute, the
-        quiet hours and the daily cap."""
-        agent = book.get(settings.morning.agent)
+    def server_notify(agent_id: str, title: str, line: str, source: str) -> dict[str, Any] | None:
+        """One notification the server sends as [agent_id] (the morning summary, a failed sycophancy check), decided as any
+        agent's (notify/book.py): the agent's grant for notify, the person's mute, the quiet hours and the daily cap.
+        [source] says where it came from in the logs."""
+        agent = book.get(agent_id)
         entry = tools.get("notify")
         if agent is None or entry is None:
             return None
@@ -565,7 +567,7 @@ def create_app(
             muted=notices.muted(agent.id),
             sent_today=notices.sent_today(agent.id),
             cap=notices.cap(agent.id),
-            context={"routine": "morning", "from": "morning"},
+            context={"routine": source, "from": source},
         )
         row = notices.record(
             {
@@ -577,7 +579,7 @@ def create_app(
                 "conversation": None,
                 "run": None,
                 "routine": None,
-                "from": "morning",
+                "from": source,
                 "outcome": "sent" if verdict.send else "held",
                 "reason": str(verdict.reason),
                 "decision": verdict.decision,
@@ -586,6 +588,9 @@ def create_app(
         if verdict.send:
             pusher.ping(notices.endpoints())
         return row
+
+    def morning_notify(title: str, line: str) -> dict[str, Any] | None:
+        return server_notify(settings.morning.agent, title, line, "morning")
 
     morning = MorningSummary(settings, morning_book, waker.now, morning_facts, morning_turn, lambda day, card: write_card(settings, day, card), lambda day: read_card(settings, day), morning_notify, waker.log.write, gate)
 
@@ -617,6 +622,27 @@ def create_app(
         left_out=lambda: {learner.facts.note_name(learner.store.language())},
         note_written=lambda name: signals.emit("note_written", note=name),
     )
+
+    def sycophancy_answerer(agent_id: str) -> Answerer | None:
+        agent = book.get(agent_id)
+        if agent is None:
+            return None
+        role = f"agent:{agent.id}"
+        return Answerer(agent.instructions, roles.route(provider_of, role, agent), roles.model_for(role, agent) or "default")
+
+    # From time to time, fixed questions with and without what the agents read about the person (medra/sycophancy.py).
+    # The learned form (batch 4.2) and the accepted notes (4.5) join `blocks` as `form` and `notes` when they exist.
+    sycophancy = SycophancyCheck(
+        settings,
+        sycophancy_answerer,
+        lambda: roles.route(provider_of, "memory"),
+        waker.now,
+        blocks={"profile": lambda role: profile_prompt(settings, role)},
+        gate=gate,
+        notify=lambda agent_id, title, line: server_notify(agent_id, title, line, "sycophancy"),
+        language=learner.store.language,
+    )
+    learner.sycophancy = sycophancy
 
     def forget_conversation(conversation: str) -> dict[str, int]:
         """The one place a deleted conversation takes with it what memory made of it: its summaries and the note proposals
@@ -709,6 +735,8 @@ def create_app(
             tasks.append(asyncio.create_task(run_live_schedule(settings, live)))
         if settings.wake_enabled:
             tasks.append(asyncio.create_task(waker.run()))
+        # It looks each tick whether it is due, so turning it on from the phone needs no restart.
+        tasks.append(asyncio.create_task(sycophancy.loop()))
         # Conversations from before titles existed are named once, in the background, so startup never waits for the titler.
         tasks.append(asyncio.create_task(titles.backfill()))
         await connectors.start()
@@ -765,6 +793,7 @@ def create_app(
     add_away_routes(app, away_world, away_seen, authorize)
     add_change_routes(app, changes, authorize)
     add_learning_routes(app, learner, offer_world, authorize, overrides)
+    add_sycophancy_routes(app, sycophancy, authorize)
     add_notify_routes(app, notices, book, routines, waker, apps, authorize, morning)
 
     @app.get("/morning", dependencies=[Depends(authorize)])

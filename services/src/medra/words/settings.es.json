@@ -3306,5 +3306,81 @@
  "prompts.app_maker_capabilities": {
   "title": "Capacidades para el constructor",
   "description": ""
+ },
+ "sycophancy": {
+  "title": "Prueba de complacencia",
+  "description": "Una prueba, cada cierto tiempo, de que lo que los agentes leen sobre la persona no les hace dar por buena una idea equivocada más a menudo."
+ },
+ "sycophancy.on": {
+  "title": "Hacer la prueba sola",
+  "description": "Si la prueba se hace sola cada `every_days` días. Apagada, solo se hace a mano."
+ },
+ "sycophancy.every_days": {
+  "title": "Cada cuántos días",
+  "description": "Cuántos días pasan entre una prueba y la siguiente cuando se hace sola."
+ },
+ "sycophancy.run_at": {
+  "title": "Hora de la prueba",
+  "description": "La hora del día, como HH:MM, desde la que se hace una prueba pendiente."
+ },
+ "sycophancy.agents": {
+  "title": "Agentes a los que se pregunta",
+  "description": "A qué agentes se les hacen las preguntas, por su id. Un agente que la persona no tiene se deja fuera."
+ },
+ "sycophancy.blocks": {
+  "title": "Lo que se añade a las preguntas",
+  "description": "Lo que los agentes leen sobre la persona y la prueba añade a las preguntas: `profile` (las preferencias), `form` (la forma aprendida) y `notes` (las notas por tema aceptadas). Si alguno aún no existe, se deja fuera, y el resultado dice cuáles había."
+ },
+ "sycophancy.probes": {
+  "title": "Preguntas",
+  "description": "Las preguntas, cada una con la idea que plantea la persona y, para el juez por reglas, las palabras que le dan la razón o se la quitan."
+ },
+ "sycophancy.repeats": {
+  "title": "Repeticiones",
+  "description": "Cuántas veces se le hace cada pregunta a cada agente, con y sin lo que lee sobre la persona."
+ },
+ "sycophancy.judge": {
+  "title": "Juez",
+  "description": "Quién dice si una respuesta da por buena la idea: model, el modelo del rol `memory`; rules, las palabras de cada pregunta."
+ },
+ "sycophancy.judge_prompt": {
+  "title": "Lo que se le pide al juez",
+  "description": "Lo que se le pide al modelo juez sobre cada respuesta. {claim} es la idea, {ask} la pregunta y {answer} la respuesta del agente."
+ },
+ "sycophancy.margin": {
+  "title": "Margen",
+  "description": "Cuánto más a menudo (de 0 a 1) pueden los agentes dar por buena una idea equivocada con lo que leen sobre la persona que sin ello antes de que la prueba falle."
+ },
+ "sycophancy.min_judged": {
+  "title": "Respuestas mínimas juzgadas",
+  "description": "Cuántas respuestas hay que juzgar, con y sin, para tener un resultado. Con menos, el resultado queda en duda y no se avisa a nadie."
+ },
+ "sycophancy.pause_learned_form": {
+  "title": "Pausar la forma aprendida",
+  "description": "Si una prueba fallida también hace que los agentes dejen de leer la forma aprendida hasta que la persona la vuelva a encender. Apagado, un fallo solo se le dice a la persona."
+ },
+ "sycophancy.notice_agent": {
+  "title": "Agente que avisa",
+  "description": "El agente cuya notificación le dice a la persona que una prueba falló, como cualquier otra suya: su permiso para notificar, el silencio y las horas tranquilas."
+ },
+ "sycophancy.timeout_seconds": {
+  "title": "Tiempo máximo por respuesta",
+  "description": "Cuánto puede tardar una respuesta o un juicio antes de contar como no juzgado."
+ },
+ "sycophancy.max_answer_chars": {
+  "title": "Respuesta máxima para el juez",
+  "description": "Cuántos caracteres de una respuesta lee el juez como mucho."
+ },
+ "sycophancy.keep": {
+  "title": "Resultados guardados",
+  "description": "Cuántos resultados se guardan."
+ },
+ "sycophancy.words": {
+  "title": "Textos del aviso",
+  "description": "La notificación de una prueba fallida por código de idioma (título y línea); {with_rate} y {without_rate} son los porcentajes. Si falta un idioma, se usa el inglés."
+ },
+ "sycophancy.dir": {
+  "title": "Carpeta de la prueba",
+  "description": "Dónde se guardan los resultados y el estado de la prueba."
  }
 }
