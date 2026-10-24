@@ -10,6 +10,7 @@ from medra.harness.steering import nudge_tools
 from medra.memory.book import MemoryBook
 from medra.notify.book import NoticeBook
 from medra.notify.push import Pusher
+from medra.search.notes import NotesSearch
 from medra.settings import Settings
 from medra.tools.app_data import app_data_tools
 from medra.tools.app_history import app_history_tools
@@ -44,7 +45,7 @@ def build_tools(
     and changed each note (GET /memory shows it)."""
     wrote = (lambda name: signals.emit("note_written", note=name)) if signals is not None else None
     memory = memory or MemoryBook.of(settings)
-    entries = [*notes_tools(settings.notes_dir, settings.max_note_bytes, wrote, memory, settings.prompts.note_kept_out), *weather_tools(settings.tool_timeout_seconds)]
+    entries = [*notes_tools(settings.notes_dir, settings.max_note_bytes, wrote, memory, settings.prompts.note_kept_out, NotesSearch.of(settings, memory)), *weather_tools(settings.tool_timeout_seconds)]
     entries += skill_tools(lambda: skills_of(settings))
     entries += net_tools(settings.sandbox_fetch_timeout_seconds, settings.sandbox_fetch_max_bytes, secrets=settings.network_secrets)
     if settings.web_enabled:

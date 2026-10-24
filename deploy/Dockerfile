@@ -18,7 +18,10 @@ RUN apt-get update \
 WORKDIR /app
 COPY services/pyproject.toml services/uv.lock services/README.md services/
 COPY services/src services/src
-RUN cd services && uv sync --frozen --no-dev
+# Optional extras, as a space-separated list: `search` adds search by meaning (fastembed and onnxruntime, about 100 MB
+# more in the image; the model itself is downloaded on first use into data/models). Empty, notes are searched as written.
+ARG EXTRAS=""
+RUN cd services && uv sync --frozen --no-dev $(for extra in $EXTRAS; do printf -- '--extra %s ' "$extra"; done)
 COPY services/agents services/agents
 COPY services/apps services/apps
 COPY services/skills services/skills

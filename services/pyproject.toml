@@ -24,6 +24,12 @@ dependencies = [
   "numpy>=2",
 ]
 
+[project.optional-dependencies]
+# Search by meaning (medra/search): a small embedding model run on the CPU. Without it, hybrid search runs as substring.
+search = [
+  "fastembed>=0.9",
+]
+
 [dependency-groups]
 dev = [
     "httpx>=0.28.1",

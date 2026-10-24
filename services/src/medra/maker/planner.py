@@ -29,6 +29,7 @@ from medra.providers.base import ModelProvider
 from medra.settings import Settings
 from medra.tools.ask import ask_tools
 from medra.memory.book import MemoryBook
+from medra.search.notes import NotesSearch
 from medra.tools.notes import notes_tools
 from medra.tools.registry import ToolEntry, define
 from medra.maker.words import say
@@ -148,7 +149,8 @@ def planner_tools(settings: Settings, book: AppBook) -> dict[str, ToolEntry]:
         await record("plan_approved", {"subject": planning.subject, "name": name})
         return words.plan_approved.format(edited=words.plan_approved_edited if edited != text else "")
 
-    entries = [*notes_tools(settings.notes_dir, settings.max_note_bytes, memory=MemoryBook.of(settings)), *ask_tools(settings)]
+    book = MemoryBook.of(settings)
+    entries = [*notes_tools(settings.notes_dir, settings.max_note_bytes, memory=book, search=NotesSearch.of(settings, book)), *ask_tools(settings)]
     # The files of the conversation the app is asked in, for an app made from a document (medra/attachments).
     entries += attachment_tools(settings) if settings.attachments.enabled else []
     entries += [
