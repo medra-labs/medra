@@ -1,10 +1,11 @@
 {
-  "title": "Medra aprende cómo te gusta que te hable",
+  "title": "Rutinas que hacen cosas en tu casa",
   "items": [
-    {"icon": "sliders-horizontal", "text": "En «Lo que sé de ti» hay deslizadores para el largo de las respuestas, lo visual y cuándo interrumpirte. Si mueves uno, manda lo tuyo; si Medra aprende algo muy distinto, te lo propone."},
-    {"icon": "book-open", "text": "Nueva opción: «Cómo lees en Medra». Con ella aprende de lo que lees entero, de lo que cortas y de cuando pides «más corto». En incógnito no mira nada."},
-    {"icon": "toggle-right", "text": "En Ajustes › Avanzado, «Funciones opcionales»: todo lo que puedes encender o apagar y a dónde manda datos cada cosa."},
-    {"icon": "archive", "text": "Tu servidor guarda cada noche una copia de todo, y puedes exportar tus datos o borrarlo todo."}
+    {"icon": "list-checks", "text": "Una rutina puede llevar pasos fijos: encender una luz, comprobar que se encendió, esperar, llamar a otro servicio. Los hace tu servidor aunque el móvil esté cerrado, y si algo falla, prueba el plan B."},
+    {"icon": "play", "text": "Cada rutina con pasos se ve como una tarjeta en palabras. Puedes cambiar la hora ahí mismo, probarla con «Probar ahora» y ver cómo fue cada vez."},
+    {"icon": "house", "text": "Medra puede conectarse a Home Assistant con un token tuyo, y lista tus aparatos por su nombre."},
+    {"icon": "alarm-clock", "text": "Alarma de respaldo: si una rutina que te despierta falla, el móvil suena como un despertador. En modo prueba no suena."},
+    {"icon": "wifi-off", "text": "Sin conexión, cada pantalla enseña lo último que tenía y te dice qué no se pudo hacer."}
   ],
   "images": []
 }
