@@ -11,14 +11,13 @@ import kotlinx.serialization.json.doubleOrNull
 /**
  * What the phone can do with a small model of its own, for an app's part (`medra.ocr`) and for an agent (`phone_ocr`), as
  * the server's contract names them (services/src/medra/capabilities.py, services/skills/app-maker/references/bridge.md).
- * [here] says whether this build of the phone does it yet: listening and translating come in a later batch, and until then
- * a call to them fails as unavailable.
+ * [here] says whether this build of the phone does it at all; one it does not fails as unavailable.
  */
 enum class Capability(val id: String, val icon: String, val here: Boolean) {
   Ocr("ocr", "scan-text", true),
-  Listen("listen", "mic", false),
+  Listen("listen", "mic", true),
   Speak("speak", "volume-2", true),
-  Translate("translate", "languages", false);
+  Translate("translate", "languages", true);
 
   /** The grant an app or an agent keeps for it, and how an app's parts declare it. */
   val key: String get() = "$KEY$id"
@@ -97,6 +96,15 @@ data class OcrRequest(val image: ByteArray?, val prompt: String?, val maxChars: 
 data class SpeakRequest(val text: String, val language: String, val rate: Float, val pitch: Float)
 
 /**
+ * What listening needs: the language to listen for, what to show meanwhile, how many readings to give back, and the
+ * [mode] the person set. Only the system's dialog is built; `live` listens through it too (docs/DECISIONS.md).
+ */
+data class ListenRequest(val language: String, val prompt: String?, val alternatives: Int, val mode: String)
+
+/** What translating needs: the text, its language ([from], null for the phone to find it), the language to translate into, and whether a missing language waits for Wi-Fi. */
+data class TranslateRequest(val text: String, val from: String?, val to: String, val wifiOnly: Boolean)
+
+/**
  * Reads a call's arguments the same way for an app and an agent: what the caller passed wins, then the person's settings
  * ([options], `capabilities.<id>` without `on`), then the phone's language. Arguments that cannot be used fail as invalid,
  * with what is wrong.
@@ -146,11 +154,47 @@ object CapArgs {
     if (badPitch != null) return null to badPitch
     return SpeakRequest(text, language, rate!!, pitch!!) to null
   }
+
+  fun listen(args: JsonObject, options: JsonObject, settings: CapabilitySettings = CapabilitySettings(), locale: Locale = Locale.getDefault()): Pair<ListenRequest?, CapResult.Failed?> {
+    val language = when {
+      present(args, "language") -> args.text("language")?.trim()?.takeIf { LANGUAGE.matches(it) } ?: return null to invalid("language must be a code such as es-ES")
+      else -> options.text("language")?.trim()?.takeIf { LANGUAGE.matches(it) } ?: locale.toLanguageTag()
+    }
+    val prompt = when {
+      present(args, "prompt") -> args.text("prompt")?.trim() ?: return null to invalid("prompt must be a few words")
+      else -> null
+    }
+    if (prompt != null && prompt.length > settings.listenPromptChars) return null to invalid("the prompt is longer than ${settings.listenPromptChars} characters")
+    val mode = options.text("mode")?.trim()?.ifBlank { null } ?: settings.listenMode
+    return ListenRequest(language, prompt?.ifBlank { null }, settings.listenAlternatives, mode) to null
+  }
+
+  /**
+   * A language code as the translator takes it: the language alone, lower case (`en-GB` is `en`). Null when it is not a
+   * code at all.
+   */
+  fun translateCode(raw: String?): String? = raw?.trim()?.takeIf { LANGUAGE.matches(it) }?.substringBefore('-')?.lowercase(Locale.ROOT)
+
+  fun translate(args: JsonObject, options: JsonObject, locale: Locale = Locale.getDefault()): Pair<TranslateRequest?, CapResult.Failed?> {
+    val text = args.text("text")?.trim()?.ifBlank { null } ?: return null to invalid("say what to translate")
+    val max = options.number("max_chars")?.toInt()?.takeIf { it > 0 } ?: 5_000
+    if (text.length > max) return null to invalid("the text is longer than $max characters")
+    val to = when {
+      present(args, "to") -> translateCode(args.text("to")) ?: return null to invalid("to must be a code such as en")
+      else -> translateCode(locale.toLanguageTag()) ?: return null to invalid("say which language to translate into")
+    }
+    val from = when {
+      present(args, "from") -> translateCode(args.text("from")) ?: return null to invalid("from must be a code such as es")
+      else -> null
+    }
+    val wifiOnly = (options["wifi_only"] as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toBooleanStrictOrNull() ?: true
+    return TranslateRequest(text, from, to, wifiOnly) to null
+  }
 }
 
 /**
  * Does a capability call on this phone, for an app's part and for an agent alike: reads the arguments ([CapArgs]), then
- * reads the photo or speaks. [owner] is who asked, so a part that goes away stops only its own voice.
+ * reads the photo, listens, speaks or translates. [owner] is who asked, so a part that goes away stops only its own voice.
  */
 object PhoneCapabilities {
   suspend fun run(context: Context, capability: Capability, args: JsonObject, options: JsonObject, owner: Any? = null, settings: CapabilitySettings = CapabilitySettings()): CapResult =
@@ -163,7 +207,14 @@ object PhoneCapabilities {
         val (request, bad) = CapArgs.speak(args, options)
         bad ?: PhoneSpeech.speak(context, request!!, owner, settings)
       }
-      Capability.Listen, Capability.Translate -> CapResult.Failed(CapError.UNAVAILABLE, "this phone cannot ${capability.id} yet")
+      Capability.Listen -> {
+        val (request, bad) = CapArgs.listen(args, options, settings)
+        bad ?: PhoneListen.listen(context, request!!, settings)
+      }
+      Capability.Translate -> {
+        val (request, bad) = CapArgs.translate(args, options)
+        bad ?: PhoneTranslate.translate(context, request!!, settings)
+      }
     }
 
   /** What an agent's call came to, as the server reads a phone action's answer (`{done, result}` or `{done: false, why, error}`). */

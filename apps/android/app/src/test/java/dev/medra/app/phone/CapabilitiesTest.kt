@@ -49,8 +49,10 @@ class CapabilitiesTest {
     }
     // An id no capability has is denied for everyone.
     for (caller in CapCaller.entries) assertEquals(CapVerdict.Refused(CapError.DENIED), capabilityAllowed(caller, "fly", CapGrant("allow")))
-    // This build reads photos and speaks; listening and translating come later.
-    assertEquals(setOf(Capability.Ocr, Capability.Speak), Capability.entries.filter { it.here }.toSet())
+    // This build does every capability the server names.
+    assertEquals(Capability.entries.toSet(), Capability.entries.filter { it.here }.toSet())
+    assertEquals(Capability.Listen, Capability.ofKey("cap:listen"))
+    assertEquals(Capability.Translate, Capability.ofKey("cap:translate"))
     assertEquals(Capability.Ocr, Capability.ofKey("cap:ocr"))
     assertNull(Capability.ofKey("ocr"))
   }
@@ -76,6 +78,81 @@ class CapabilitiesTest {
       assertEquals(args, expected, request)
       if (expected == null) assertEquals(args, CapError.INVALID, bad?.code) else assertNull(args, bad)
     }
+  }
+
+  @Test
+  fun listenReadsTheCallThenThePersonsSettingsThenThePhonesLanguage() {
+    val spanish = Locale.forLanguageTag("es-ES")
+    val settings = dev.medra.app.settings.CapabilitySettings(listenAlternatives = 3, listenPromptChars = 10)
+    val table = listOf(
+      Triple("""{}""", json("""{"mode":"dialog","language":"","max_seconds":60}"""), ListenRequest("es-ES", null, 3, "dialog")),
+      Triple("""{"language":"en-US","prompt":" Di algo "}""", json("""{"mode":"dialog"}"""), ListenRequest("en-US", "Di algo", 3, "dialog")),
+      Triple("""{}""", json("""{"language":"pt-BR","mode":"live"}"""), ListenRequest("pt-BR", null, 3, "live")),
+      Triple("""{"prompt":""}""", json("""{}"""), ListenRequest("es-ES", null, 3, "dialog")),
+      Triple("""{"language":"español!"}""", json("""{}"""), null),
+      Triple("""{"prompt":"una frase demasiado larga"}""", json("""{}"""), null),
+      Triple("""{"prompt":5}""", json("""{}"""), null),
+    )
+    for ((args, opts, expected) in table) {
+      val (request, bad) = CapArgs.listen(json(args), opts, settings, spanish)
+      assertEquals(args, expected, request)
+      if (expected == null) assertEquals(args, CapError.INVALID, bad?.code) else assertNull(args, bad)
+    }
+  }
+
+  @Test
+  fun whatTheSpeechDialogAnswersBecomesTheContractsShape() {
+    val table = listOf(
+      // result code, results, what the call answers
+      Triple(android.app.Activity.RESULT_OK, listOf("hola", " ola ", ""), json("""{"done":true,"result":{"text":"hola","alternatives":["ola"],"language":"es-ES"}}""")),
+      Triple(android.app.Activity.RESULT_OK, null, json("""{"done":true,"result":{"text":"","alternatives":[],"language":"es-ES"}}""")),
+      Triple(android.speech.RecognizerIntent.RESULT_NO_MATCH, null, json("""{"done":true,"result":{"text":"","alternatives":[],"language":"es-ES"}}""")),
+      Triple(android.app.Activity.RESULT_CANCELED, null, json("""{"done":false,"why":"cancelled","error":"the speech dialog was closed"}""")),
+      Triple(android.speech.RecognizerIntent.RESULT_NETWORK_ERROR, null, json("""{"done":false,"why":"failed","error":"the speech recognizer needs a network it could not reach"}""")),
+      Triple(android.speech.RecognizerIntent.RESULT_AUDIO_ERROR, null, json("""{"done":false,"why":"failed","error":"the microphone could not be used"}""")),
+      Triple(42, null, json("""{"done":false,"why":"failed","error":"the speech recognizer stopped with error 42"}""")),
+    )
+    for ((code, results, expected) in table) {
+      assertEquals("$code", expected, AskCards.json(CardAnswer.Phone(PhoneCapabilities.result(PhoneListen.heard(code, results, "es-ES")))))
+    }
+  }
+
+  @Test
+  fun translateReadsTheCallThenThePersonsSettingsThenThePhonesLanguage() {
+    val spanish = Locale.forLanguageTag("es-ES")
+    val options = json("""{"wifi_only":true,"max_chars":20}""")
+    val table = listOf(
+      Triple("""{"text":"Hello","to":"es"}""", options, TranslateRequest("Hello", null, "es", true)),
+      Triple("""{"text":" Hello ","to":"en-GB","from":"ES"}""", options, TranslateRequest("Hello", "es", "en", true)),
+      Triple("""{"text":"Hello"}""", json("""{"wifi_only":false}"""), TranslateRequest("Hello", null, "es", false)),
+      Triple("""{"text":"Hello","to":"es"}""", json("""{}"""), TranslateRequest("Hello", null, "es", true)),
+      Triple("""{"text":"","to":"es"}""", options, null),
+      Triple("""{"to":"es"}""", options, null),
+      Triple("""{"text":"una frase de más de veinte letras","to":"en"}""", options, null),
+      Triple("""{"text":"Hello","to":"inglés!"}""", options, null),
+      Triple("""{"text":"Hello","to":"es","from":3}""", options, null),
+    )
+    for ((args, opts, expected) in table) {
+      val (request, bad) = CapArgs.translate(json(args), opts, spanish)
+      assertEquals(args, expected, request)
+      if (expected == null) assertEquals(args, CapError.INVALID, bad?.code) else assertNull(args, bad)
+    }
+  }
+
+  @Test
+  fun aMissingLanguageDownloadsOnlyWhereThePersonAllowed() {
+    // missing, wifi_only, on Wi-Fi: whether the call goes on
+    val table = mapOf(
+      Triple(false, true, false) to true,
+      Triple(false, true, true) to true,
+      Triple(false, false, false) to true,
+      Triple(true, true, true) to true,
+      Triple(true, false, false) to true,
+      Triple(true, false, true) to true,
+      Triple(true, true, false) to false,
+    )
+    for ((case, expected) in table) assertEquals("$case", expected, PhoneTranslate.mayGo(case.first, case.second, case.third))
+    assertEquals(json("""{"text":"Hola","from":"en","to":"es"}"""), PhoneTranslate.shape("Hola", "en", "es"))
   }
 
   @Test

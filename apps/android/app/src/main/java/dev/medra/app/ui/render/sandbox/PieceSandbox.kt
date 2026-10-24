@@ -291,15 +291,23 @@ private fun PermissionCard(q: Question, inApp: Boolean, answer: (Boolean) -> Uni
         SandboxDocument.Asked.Capability -> when (capability) {
           dev.medra.app.phone.Capability.Ocr -> R.string.sandbox_wants_ocr
           dev.medra.app.phone.Capability.Speak -> R.string.sandbox_wants_speak
-          else -> R.string.sandbox_wants_tool
+          dev.medra.app.phone.Capability.Listen -> R.string.sandbox_wants_listen
+          dev.medra.app.phone.Capability.Translate -> R.string.sandbox_wants_translate
+          null -> R.string.sandbox_wants_tool
         }
         SandboxDocument.Asked.Tool -> R.string.sandbox_wants_tool
       }
       Text(stringResource(words, q.title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-      // Reading another app is only reading: it never changes it. A photo read on the phone stays there. Anything else may
-      // also read this app's own entries.
+      // Reading another app is only reading: it never changes it. A photo read, a voice heard or a text translated on the
+      // phone stays there. Anything else may also read this app's own entries.
+      val stays = when (capability) {
+        dev.medra.app.phone.Capability.Ocr -> R.string.sandbox_ocr_stays
+        dev.medra.app.phone.Capability.Listen -> R.string.sandbox_listen_stays
+        dev.medra.app.phone.Capability.Translate -> R.string.sandbox_translate_stays
+        else -> null
+      }
       if (q.asked == SandboxDocument.Asked.AppData) Text(stringResource(R.string.sandbox_reads_other_only), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-      else if (capability == dev.medra.app.phone.Capability.Ocr) Text(stringResource(R.string.sandbox_ocr_stays), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+      else if (stays != null) Text(stringResource(stays), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
       else if (inApp && q.asked != SandboxDocument.Asked.Capability) Text(stringResource(R.string.sandbox_reads_own), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.sandbox_allow), color = colors.onPrimary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.background(colors.primary, CircleShape).pressTone(CircleShape) { answer(true) }.padding(horizontal = 18.dp, vertical = 11.dp))

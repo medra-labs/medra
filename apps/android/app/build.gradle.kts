@@ -75,6 +75,11 @@ android {
       resources {
         excludes += "/META-INF/{AL2.0,LGPL2.1}"
       }
+      // Native libraries go compressed: ML Kit's translator brings about 16 MB per ABI that compresses to about 7, and the
+      // APK is downloaded whole on every update (docs/DECISIONS.md, "Translating with ML Kit, packs on demand").
+      jniLibs {
+        useLegacyPackaging = true
+      }
     }
 }
 
@@ -201,6 +206,12 @@ dependencies {
   // Reading the text in a photo (medra.ocr, phone_ocr): ML Kit's Latin recognizer through Play services, so its model is
   // not in the APK; Play services gets it the first time a reading is asked for (phone/PhoneOcr.kt)
   implementation(libs.play.services.mlkit.text.recognition)
+
+  // Translating on the phone (medra.translate, phone_translate): ML Kit's translator has no Play services variant, but its
+  // language packs are not in the APK; each is downloaded the first time it is needed (phone/PhoneTranslate.kt). Finding a
+  // text's language goes through Play services, so that model is not in the APK either.
+  implementation(libs.mlkit.translate)
+  implementation(libs.play.services.mlkit.language.id)
 
   // Optional instant notifications through the person's own UnifiedPush distributor (ntfy). No Google service involved.
   implementation(libs.unifiedpush.connector)

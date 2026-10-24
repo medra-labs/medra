@@ -165,6 +165,10 @@
     <string name="sandbox_wants_ocr">This app wants to read the text in a photo you pick</string>
     <string name="sandbox_wants_speak">This app wants to read text aloud</string>
     <string name="sandbox_ocr_stays">The photo stays on this phone. The app only gets its text.</string>
+    <string name="sandbox_wants_listen">This app wants to hear what you say</string>
+    <string name="sandbox_wants_translate">This app wants to translate text on this phone</string>
+    <string name="sandbox_listen_stays">The phone\'s own dialog listens. The app only gets your words.</string>
+    <string name="sandbox_translate_stays">The text is translated on this phone and does not leave it.</string>
     <string name="sandbox_no">No</string>
     <!-- The words of a button in an app's free-form part that goes back or cancels: the system's back taps it first. -->
     <!-- The same in English, read in every language too, since a part may be written in English. -->

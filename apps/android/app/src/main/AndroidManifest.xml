@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Whether the phone is on Wi-Fi, so a missing translation language downloads only there (phone/PhoneTranslate.kt). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -93,6 +95,13 @@
         <!-- Opens the system's photo picker for a reading (medra.ocr, phone_ocr) and closes with the photo picked. -->
         <activity
             android:name=".phone.PhotoPickActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.Medra.Pick" />
+
+        <!-- Opens the system's speech dialog for a listening (medra.listen, phone_listen) and closes with what was heard. -->
+        <activity
+            android:name=".phone.ListenActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:theme="@style/Theme.Medra.Pick" />
