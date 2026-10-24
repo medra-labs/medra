@@ -28,6 +28,11 @@ android {
         versionCode = medraVersionCode
         versionName = medraVersionName
         buildConfigField("String", "MEDRA_BACKEND", "\"\"")
+        // Phones (arm64) and the emulator (x86_64) only: each other ABI adds about 7 MB of ML Kit's translator.
+        // -PmedraAbis=armeabi-v7a,arm64-v8a,x86,x86_64 builds for every one.
+        ndk {
+            abiFilters += providers.gradleProperty("medraAbis").getOrElse("arm64-v8a,x86_64").split(",")
+        }
     }
 
     buildTypes {
