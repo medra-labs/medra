@@ -85,7 +85,7 @@
  },
  "away.words": {
   "title": "Textos de las entradas",
-  "description": "Lo que dice una entrada, por código de idioma; el inglés es el idioma de reserva. {question}, {agent}, {title}, {app}, {note}, {line} y {count} se rellenan."
+  "description": "Lo que dice una entrada, por código de idioma; el inglés es el idioma de reserva. {question}, {agent}, {title}, {app}, {note}, {line}, {step} y {count} se rellenan."
  },
  "adapting": {
   "title": "Adaptación",
@@ -3870,6 +3870,26 @@
  "steps.keep_runs": {
   "title": "Ejecuciones guardadas",
   "description": "Cuántas ejecuciones de pasos se guardan. Las más antiguas se borran primero."
+ },
+ "steps.away": {
+  "title": "Rutinas en «Mientras no estabas»",
+  "description": "Cuándo aparece en «Mientras no estabas» una ejecución de los pasos de una rutina que no lo dice: solo cuando falla, o siempre."
+ },
+ "steps.try_wait_seconds": {
+  "title": "Espera de «Probar ahora»",
+  "description": "Cuánto espera «Probar ahora» a que la ejecución termine antes de responder con cómo va, en segundos."
+ },
+ "steps.try_poll_seconds": {
+  "title": "Cada cuánto mira «Probar ahora»",
+  "description": "Cada cuánto mira «Probar ahora» si la ejecución terminó, en segundos."
+ },
+ "steps.entity_args": {
+  "title": "Argumentos que nombran un aparato",
+  "description": "Los argumentos de un paso (arriba o en su cuerpo JSON) que nombran un aparato, que la tarjeta del plan deja elegir por su nombre o escribir."
+ },
+ "steps.plan_model_chars": {
+  "title": "Línea del paso del modelo",
+  "description": "La línea más larga que la tarjeta del plan muestra para el turno del modelo de la rutina, cortada por una palabra desde la primera línea de su prompt."
  },
  "prompts.wake_prepare": {
   "title": "Preparar el texto de una rutina",

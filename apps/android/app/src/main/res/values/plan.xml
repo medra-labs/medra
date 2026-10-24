@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A routine of fixed steps as its plan card (docs/PLATFORM.md, "What the person sees"). -->
+    <string name="plan_kind_model">At the start</string>
+    <string name="plan_kind_call">Does</string>
+    <string name="plan_kind_check">Checks</string>
+    <string name="plan_kind_wait">Waits</string>
+    <string name="plan_kind_fallback">If something fails</string>
+    <string name="plan_by_model">An agent writes it</string>
+    <string name="plan_check">%1$s %2$s %3$s</string>
+    <string name="plan_minutes">%1$s min</string>
+    <string name="plan_seconds">%1$s s</string>
+    <string name="plan_offset">%1$s min after</string>
+    <string name="plan_at">At %1$s</string>
+    <string name="plan_changes">Will change: %1$s</string>
+    <string name="plan_reads">Will read: %1$s</string>
+    <string name="plan_less">Less</string>
+    <string name="plan_more">More</string>
+    <string name="plan_change">Change %1$s</string>
+    <string name="plan_save">Save</string>
+    <string name="plan_saving">Saving</string>
+    <string name="plan_saved">Saved</string>
+    <string name="plan_save_failed">Not saved</string>
+    <string name="plan_entity">Device</string>
+    <string name="plan_entity_type">Or type it, as light.bedroom</string>
+    <string name="plan_try">Try now</string>
+    <string name="plan_trying">Running</string>
+    <string name="plan_tried">Done</string>
+    <string name="plan_try_failed">It did not start</string>
+    <string name="plan_activate">Turn on</string>
+    <string name="plan_activating">Turning on</string>
+    <string name="plan_activated">On</string>
+    <string name="plan_activate_failed">Not turned on</string>
+    <string name="plan_not_now">Not now</string>
+    <string name="plan_proposed">%1$s proposes it. It does not run until you turn it on.</string>
+    <string name="plan_run_ok">%1$s · fine</string>
+    <string name="plan_run_failed">%1$s · failed: %2$s</string>
+    <string name="plan_run_failed_plain">%1$s · failed</string>
+    <string name="plan_run_running">%1$s · running</string>
+    <string name="plan_runs">Runs</string>
+    <string name="plan_runs_empty">It has not run yet</string>
+    <string name="plan_step_ok">fine</string>
+    <string name="plan_step_failed">failed</string>
+    <string name="plan_step_skipped">not done</string>
+    <string name="plan_step_running">running</string>
+    <string name="plan_step_line">%1$s · %2$s</string>
+    <string name="plan_tries">tries: %1$d</string>
+    <string name="plan_polls">reads: %1$d</string>
+    <string name="plan_explain">See what happened</string>
+    <string name="plan_explain_ask">What happened in the routine \"%1$s\"? This is its log:\n%2$s</string>
+    <string name="plan_explain_step">%1$s: %2$s, tries: %3$d%4$s</string>
+</resources>

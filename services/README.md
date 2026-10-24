@@ -319,11 +319,13 @@ a `schedule`, `events` or both. The code is in `src/medra/wake`.
 
 | Endpoint | What it does |
 | --- | --- |
-| `GET /agents/{id}/routines` | The agent's routines, each with `cron`, `next` (its next slot after quiet hours) and `last` (its last wake). |
+| `GET /agents/{id}/routines?lang=` | The agent's routines, each with `cron`, `next` (its next slot after quiet hours) and `last` (its last wake); one with steps also with `plan` (its plan card, `wake/plan.py`) and `last_run`. |
 | `POST /agents/{id}/routines` | Makes one. A mistake is a 400 that names the field. |
-| `POST /agents/{id}/routines/{rid}` | Changes the fields given; `{"paused": true}` pauses it. A new schedule counts from now. |
+| `POST /agents/{id}/routines/{rid}` | Changes the fields given; `{"paused": true}` pauses it, `{"proposed": false, "paused": false}` activates one an agent proposed (`routine_propose`). A new schedule counts from now. Answers the routine as it is kept. |
 | `DELETE /agents/{id}/routines/{rid}` | Deletes it. Its conversation and its log lines stay. Letting an agent go deletes its routines. |
 | `POST /agents/{id}/routines/{rid}/wake` | Wakes it now, by hand, past quiet hours and the cap. |
+| `POST /routines/{id}/{rid}/try` | "Probar ahora": wakes it by hand through the gate (a paused or proposed one too) and waits up to `steps.try_wait_seconds` for its steps; answers `{wake, run}`. |
+| `GET /routines/{id}/{rid}/runs` | The runs of its fixed steps, newest first, one record per step. |
 | `GET /wakes?agent=&routine=&ran=&hours=&limit=&lang=` | The log, newest first. `ran=true` leaves out the skipped ones. Each row has `why` in `lang` ("The gate"). |
 | `GET /wakes/away` | The runs of the last `wake_away_hours` (at most `wake_away_max`), with the agent's name and icon. Kept for older phones; the home reads `GET /away`. |
 | `POST /router/corrections` | `{"wake", "to"?}` on a wake a routed notification caused: "not for this agent", or "it was for `to`". Keeps the text as an example of each and learns `to` keywords from its proper names (`wake/corrections.py`), routes it again without the model and answers `fixed`. A routed row of `GET /wakes` carries `correct`: the other agents and the correction made. |

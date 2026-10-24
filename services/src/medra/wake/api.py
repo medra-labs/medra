@@ -1,5 +1,6 @@
 """The routines and the wake log over HTTP (services/README.md, "Routines")."""
 
+import asyncio
 from collections.abc import Callable
 from datetime import datetime
 from typing import Any
@@ -10,6 +11,7 @@ from fastapi import Body, Depends, FastAPI, HTTPException
 from medra.harness.agents import AgentBook
 from medra.wake.away import Seen, World, block
 from medra.wake.corrections import CorrectionError, RouterMemory, common_words
+from medra.wake.plan import last_run_of
 from medra.wake.router import Router
 from medra.wake.routines import SCHEDULE_KINDS, Routine, RoutineBook, RoutineError, change_of, cron_of
 from medra.wake.waker import Waker, quiet
@@ -49,21 +51,33 @@ def next_slot(routine: Routine, now: datetime, quiet_hours: str | None) -> str |
     return None
 
 
-def add_wake_routes(app: FastAPI, waker: Waker, routines: RoutineBook, book: AgentBook, authorize: Callable[..., Any]) -> None:
-    """Registered before the agent routes that take any action name, so /agents/{id}/routines is not read as one."""
+def add_wake_routes(
+    app: FastAPI,
+    waker: Waker,
+    routines: RoutineBook,
+    book: AgentBook,
+    authorize: Callable[..., Any],
+    plan: Callable[[Routine, str | None], dict[str, Any] | None] | None = None,
+) -> None:
+    """Registered before the agent routes that take any action name, so /agents/{id}/routines is not read as one. [plan]
+    words a routine with steps as its plan card (wake/plan.py), in a language."""
 
     def agent_of(agent_id: str) -> None:
         if book.get(agent_id) is None:
             raise HTTPException(404, f"no agent named {agent_id}")
 
-    def shown(routine: Routine) -> dict[str, Any]:
+    def shown(routine: Routine, lang: str | None = None) -> dict[str, Any]:
         last = next(iter(waker.rows(routine=routine.id, limit=1)), None)
+        run = next(iter(waker.steps.of(routine.agent, routine.id, 1)), None) if routine.steps else None
         return {
             **routine.model_dump(mode="json", exclude={"since"}),
             "cron": cron_of(routine.schedule) if routine.schedule else None,
             "advanced": advanced(routine.schedule.kind if routine.schedule else None),
             "next": next_slot(routine, waker.now(), waker.settings.wake_quiet_hours),
             "last": last,
+            # The plan card and its one line after it runs (wake/plan.py), for a routine with steps.
+            "plan": plan(routine, lang) if plan is not None else None,
+            "last_run": last_run_of(run),
         }
 
     def faces(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -92,26 +106,30 @@ def add_wake_routes(app: FastAPI, waker: Waker, routines: RoutineBook, book: Age
         return {"schedules": [{"kind": k, "fields": f, "advanced": advanced(k)} for k, f in SCHEDULE_KINDS.items()]}
 
     @app.get("/agents/{agent_id}/routines", dependencies=[Depends(authorize)])
-    async def list_routines(agent_id: str) -> list[dict[str, Any]]:
-        """The agent's routines, each with the cron it stands for, when it wakes next and its last wake."""
+    async def list_routines(agent_id: str, lang: str | None = None) -> list[dict[str, Any]]:
+        """The agent's routines, each with the cron it stands for, when it wakes next and its last wake; one with steps
+        also with its plan card in [lang] and how its last run went."""
         agent_of(agent_id)
-        return [shown(r) for r in routines.of(agent_id)]
+        return [shown(r, lang) for r in routines.of(agent_id)]
 
     @app.post("/agents/{agent_id}/routines", dependencies=[Depends(authorize)])
-    async def make_routine(agent_id: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    async def make_routine(agent_id: str, body: dict[str, Any] = Body(...), lang: str | None = None) -> dict[str, Any]:
         """A new routine: `name`, `prompt`, and a `schedule`, `events` or both (services/README.md, "Routines")."""
         agent_of(agent_id)
         try:
-            return shown(routines.create(agent_id, change_of(body)))
+            return shown(routines.create(agent_id, change_of(body)), lang)
         except RoutineError as error:
             raise failed(error) from error
 
     @app.post("/agents/{agent_id}/routines/{routine_id}", dependencies=[Depends(authorize)])
-    async def change_routine(agent_id: str, routine_id: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
-        """Changes the fields given and leaves the others. `paused` pauses or resumes it. (A POST: the phone's client has no PATCH.)"""
+    async def change_routine(agent_id: str, routine_id: str, body: dict[str, Any] = Body(...), lang: str | None = None) -> dict[str, Any]:
+        """Changes the fields given and leaves the others. `paused` pauses or resumes it; `proposed: false` with `paused:
+        false` activates one an agent proposed. The answer is the routine as it is kept now, read back from the book.
+        (A POST: the phone's client has no PATCH.)"""
         agent_of(agent_id)
         try:
-            return shown(routines.update(agent_id, routine_id, change_of(body)))
+            routines.update(agent_id, routine_id, change_of(body))
+            return shown(routines.get(agent_id, routine_id), lang)
         except RoutineError as error:
             raise failed(error) from error
 
@@ -136,6 +154,29 @@ def add_wake_routes(app: FastAPI, waker: Waker, routines: RoutineBook, book: Age
         except RoutineError as error:
             raise failed(error) from error
         return await waker.wake(routine, {"kind": "manual"})
+
+    @app.post("/routines/{agent_id}/{routine_id}/try", dependencies=[Depends(authorize)])
+    async def try_routine(agent_id: str, routine_id: str) -> dict[str, Any]:
+        """"Probar ahora": runs the routine for real, by hand, through the gate as any wake by hand (a proposed or paused
+        one too: the person asked), and waits up to `steps.try_wait_seconds` for its steps to end. Answers the wake and
+        the run as it stands then (`run.state` is still `running` when it took longer; GET .../runs follows it)."""
+        agent_of(agent_id)
+        try:
+            routine = routines.get(agent_id, routine_id)
+        except RoutineError as error:
+            raise failed(error) from error
+        row = await waker.wake(routine, {"kind": "manual"})
+        run_id = row.get("steps_run")
+        if not run_id:
+            return {"wake": row, "run": None}
+        s = waker.settings.steps
+        waited = 0.0
+        run = waker.steps.store.get(run_id)
+        while run is not None and run.get("state") == "running" and waited < s.try_wait_seconds:
+            await asyncio.sleep(s.try_poll_seconds)
+            waited += s.try_poll_seconds
+            run = waker.steps.store.get(run_id)
+        return {"wake": row, "run": run}
 
     @app.get("/routines/{agent_id}/{routine_id}/runs", dependencies=[Depends(authorize)])
     async def routine_runs(agent_id: str, routine_id: str, limit: int = 20) -> dict[str, Any]:

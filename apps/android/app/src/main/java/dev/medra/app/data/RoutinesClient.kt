@@ -3,6 +3,10 @@ package dev.medra.app.data
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -73,7 +77,8 @@ data class Routine(
   val id: String,
   val agent: String,
   val name: String,
-  val prompt: String,
+  /** What its model turn is told; null for a routine of fixed steps only. */
+  val prompt: String? = null,
   val schedule: Schedule? = null,
   val events: List<EventRule> = emptyList(),
   val paused: Boolean = false,
@@ -86,7 +91,79 @@ data class Routine(
   val last: Wake? = null,
   /** Its schedule's kind is an advanced one (the server's `wake_advanced_schedules`): the editor keeps it under Avanzado. */
   val advanced: Boolean = false,
+  /** Its fixed steps and fallback as the server keeps them: a value changed in place is sent back inside them. */
+  val steps: JsonArray = JsonArray(emptyList()),
+  val fallback: JsonArray = JsonArray(emptyList()),
+  val prepare: JsonObject? = null,
+  /** An agent proposed it: it stays off until the person taps Activar. */
+  val proposed: Boolean = false,
+  /** The plan card of a routine with steps (services/src/medra/wake/plan.py); null for one with only a prompt. */
+  val plan: Plan? = null,
+  /** How its last run of steps went, for its one line ("Hoy 7:12 · bien"). */
+  @SerialName("last_run") val lastRun: LastRun? = null,
 )
+
+/** The plan card: one row per step, and what the steps change and read, by the person's connection or the tool. */
+@Serializable
+data class Plan(val rows: List<PlanRow> = emptyList(), val changes: List<String> = emptyList(), val reads: List<String> = emptyList())
+
+/**
+ * One row of the plan card: where it is ([phase] `steps`, `fallback` or `model`, and [index]), its [kind] (`call`, `check`,
+ * `wait`, `model`), who does it ([by] `fixed` or `model`), its line from the tool's own description, and the values the
+ * person can change in place. A check says what it expects.
+ */
+@Serializable
+data class PlanRow(
+  val phase: String,
+  val index: Int = 0,
+  val kind: String,
+  val by: String = "fixed",
+  val describe: String = "",
+  val values: List<PlanValue> = emptyList(),
+  val expect: PlanExpect? = null,
+) {
+  val byModel: Boolean get() = by == "model"
+}
+
+/** A value of a row: where it lives in the routine's JSON ([path], under the row's step), its [unit] (`seconds`, `minutes`, `number`, `entity`), and what it is now. */
+@Serializable
+data class PlanValue(val path: List<String>, val unit: String, val value: JsonElement = JsonNull, val label: String? = null)
+
+@Serializable
+data class PlanExpect(val pointer: String? = null, val op: String? = null, val value: JsonElement = JsonNull)
+
+/** The last run of a routine's steps: when it started, how it ended (`done`, `failed`, `interrupted`, `running`), and the first step that failed. */
+@Serializable
+data class LastRun(val id: String? = null, val at: String? = null, val state: String? = null, val failed: String? = null)
+
+/** One step of a run, as `GET /routines/{agent}/{id}/runs` gives it. */
+@Serializable
+data class StepRecord(
+  val phase: String = "steps",
+  val index: Int = 0,
+  val kind: String = "call",
+  val line: String = "",
+  val status: String = "pending",
+  val tries: Int = 0,
+  val polls: Int = 0,
+  val error: String? = null,
+)
+
+/** One run of a routine's steps: when, how it ended, and each step. */
+@Serializable
+data class StepRun(
+  val id: String,
+  val started: String = "",
+  val ended: String? = null,
+  val state: String = "running",
+  val steps: List<StepRecord> = emptyList(),
+)
+
+@Serializable
+private data class StepRuns(val runs: List<StepRun> = emptyList())
+
+@Serializable
+private data class Tried(val run: StepRun? = null)
 
 /** One kind of schedule as the server lists it (`GET /routines/schedules`): its name, its fields and whether it is advanced. */
 @Serializable
@@ -108,13 +185,20 @@ class RoutinesClient(private val connection: Connection = Connection.shared()) {
   suspend fun schedules(): List<ScheduleKind>? = get("/routines/schedules")?.let { runCatching { json.decodeFromString<ScheduleKinds>(it).schedules }.getOrNull() }
 
   /** The agent's routines; null when the server cannot be reached. */
-  suspend fun list(agent: String): List<Routine>? = get("/agents/$agent/routines")?.let { runCatching { json.decodeFromString<List<Routine>>(it) }.getOrNull() }
+  suspend fun list(agent: String): List<Routine>? = get("/agents/$agent/routines?lang=${java.util.Locale.getDefault().language}")?.let { runCatching { json.decodeFromString<List<Routine>>(it) }.getOrNull() }
 
   suspend fun create(agent: String, body: String): RoutineResult = saved(connection.request("POST", "/agents/$agent/routines", body))
 
   suspend fun update(agent: String, id: String, body: String): RoutineResult = saved(connection.request("POST", "/agents/$agent/routines/$id", body))
 
   suspend fun delete(agent: String, id: String): Boolean = connection.request("DELETE", "/agents/$agent/routines/$id")?.code in 200..299
+
+  /** The runs of its steps, newest first; null when the server cannot be reached. */
+  suspend fun runs(agent: String, id: String): List<StepRun>? = get("/routines/$agent/$id/runs")?.let { runCatching { json.decodeFromString<StepRuns>(it).runs }.getOrNull() }
+
+  /** "Probar ahora": runs it for real through the gate and answers the run as it stands when the server stops waiting. */
+  suspend fun tryNow(agent: String, id: String): StepRun? =
+    connection.request("POST", "/routines/$agent/$id/try", "{}")?.takeIf { it.code in 200..299 }?.let { runCatching { json.decodeFromString<Tried>(it.body).run }.getOrNull() }
 
   /** Wakes it now, by hand. True when it started. */
   suspend fun wake(agent: String, id: String): Boolean =

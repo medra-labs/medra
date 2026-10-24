@@ -52,6 +52,8 @@ class AwayLogicTest {
       AwayOpens("app", "agua") to AwayTarget.App("agua"),
       AwayOpens("note", "Semana", at = 3) to AwayTarget.Note("Semana", 3),
       AwayOpens("known", "proposals") to AwayTarget.Known,
+      AwayOpens("routine", "r1") to AwayTarget.Routine("r1", "general"),
+      AwayOpens("routine", "") to AwayTarget.Home,
       AwayOpens("home") to AwayTarget.Home,
       AwayOpens("conversation", "") to AwayTarget.Home,
       AwayOpens("something new", "x") to AwayTarget.Home,

@@ -68,6 +68,8 @@ data class RoutineDraft(
   val events: Map<WakeEvent, String> = emptyMap(),
   /** The routine's rules the editor cannot show ([editable]), sent back as they came. */
   val kept: List<EventRule> = emptyList(),
+  /** The routine has fixed steps: they do its work, so a prompt is not needed. */
+  val hasSteps: Boolean = false,
 ) {
   /**
    * The draft with [text] as its cron expression, written in Avanzado. A written expression is the schedule. Emptied, the
@@ -91,7 +93,7 @@ data class RoutineDraft(
   /** What keeps it from being saved, in the order the fields come. Empty when it can be. */
   fun problems(): List<DraftProblem> = buildList {
     if (name.isBlank()) add(DraftProblem.NoName)
-    if (prompt.isBlank()) add(DraftProblem.NoPrompt)
+    if (prompt.isBlank() && !hasSteps) add(DraftProblem.NoPrompt)
     if (whenKind == WhenKind.None && events.isEmpty() && kept.isEmpty()) add(DraftProblem.NothingWakes)
     when (whenKind) {
       WhenKind.Day, WhenKind.Weekdays -> if (!CLOCK.matches(at.trim())) add(DraftProblem.BadTime)
@@ -119,7 +121,7 @@ data class RoutineDraft(
     /** The draft of a routine that exists, with the defaults for the forms it does not use. */
     fun of(routine: Routine): RoutineDraft {
       val s = routine.schedule
-      val base = RoutineDraft(name = routine.name, prompt = routine.prompt)
+      val base = RoutineDraft(name = routine.name, prompt = routine.prompt.orEmpty(), hasSteps = routine.steps.isNotEmpty())
       val withWhen =
         when (s?.kind) {
           null -> base.copy(whenKind = WhenKind.None)

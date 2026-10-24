@@ -1,0 +1,131 @@
+"""A routine as the person reads it: the plan card (docs/PLATFORM.md, "What the person sees").
+
+Every row of the card goes through one function, `row_of`, whatever its kind: a fixed `call`, `check` or `wait`, and the
+routine's model turn (`model`). Each row has its line from the tool's own description (`describe`), who does it (`fixed`
+or `model`, which the phone draws grey or violet), and the values the person can change in place, each with the path in
+the routine's JSON where it lives, so the phone sends the routine's own update and reads it back.
+
+"Cambiará" and "Leerá" come from what each step reaches: a step that changes something (a call whose tool writes or
+reaches out) is under "Cambiará", one that reads (a check, a call that only reads) under "Leerá". A step that reaches a
+host names the person's connection for it, or the host; any other names its tool.
+"""
+
+from collections.abc import Callable
+from typing import Any
+
+from medra.harness.manifest import NETWORK, Effect, effect_of
+from medra.steps import Step
+from medra.tools.registry import ToolEntry, scope_of
+from medra.wake.routines import Routine
+
+FIXED, MODEL = "fixed", "model"
+CHANGES, READS = "changes", "reads"
+
+
+def values_of(step: Step, entry: ToolEntry | None, entity_args: list[str]) -> list[dict[str, Any]]:
+    """The values of [step] the person can change in place: a wait's seconds, a number among the call's own arguments
+    (as the tool's schema types it), and an entity a step names (`steps.entity_args`), picked by name or typed."""
+    if step.kind == "wait":
+        return [{"path": ["seconds"], "unit": "seconds", "value": step.seconds, "label": None}]
+    if entry is None:
+        return []
+    out: list[dict[str, Any]] = []
+    props = (entry.tool.input_schema or {}).get("properties") or {}
+    for name, value in step.args.items():
+        kind = (props.get(name) or {}).get("type")
+        if kind in ("integer", "number") and not isinstance(value, bool) and isinstance(value, int | float):
+            out.append({"path": ["args", name], "unit": "number", "value": value, "label": name})
+        elif name in entity_args and isinstance(value, str):
+            out.append({"path": ["args", name], "unit": "entity", "value": value, "label": name})
+    # An entity inside a JSON body (a Home Assistant service call) is as simple to change as one at the top.
+    body = step.args.get("body")
+    if isinstance(body, dict):
+        for name, value in body.items():
+            if name in entity_args and isinstance(value, str):
+                out.append({"path": ["args", "body", name], "unit": "entity", "value": value, "label": name})
+    return out
+
+
+def row_of(phase: str, index: int, step: Step | None, entry: ToolEntry | None, line: str, routine: Routine, entity_args: list[str]) -> dict[str, Any]:
+    """One row of the plan card, for every kind of row: a fixed call, check or wait, or the model turn ([step] None)."""
+    if step is None:
+        offset = routine.prepare.at_offset_min if routine.prepare else None
+        values = [{"path": ["prepare", "at_offset_min"], "unit": "minutes", "value": offset or 0, "label": None}] if routine.prepare else []
+        return {"phase": phase, "index": index, "kind": "model", "by": MODEL, "describe": line, "values": values, "expect": None}
+    expect = {"pointer": step.pointer, "op": step.op, "value": step.value} if step.kind == "check" else None
+    return {
+        "phase": phase,
+        "index": index,
+        "kind": step.kind,
+        "by": FIXED,
+        "describe": line,
+        "values": values_of(step, entry, entity_args),
+        "expect": expect,
+        "on_fail": step.on_fail,
+    }
+
+
+def touch_of(step: Step, entry: ToolEntry | None, connection_of: Callable[[str], str | None]) -> tuple[str, str] | None:
+    """What [step] reaches and whether it changes it or reads it, or None for a wait."""
+    if step.kind == "wait" or entry is None:
+        return None
+    side = READS if step.kind == "check" or effect_of(entry.tool) is Effect.READ else CHANGES
+    scope = scope_of(entry, step.args) or ""
+    if scope.startswith(NETWORK):
+        host = scope[len(NETWORK) :].removesuffix(":write")
+        url = str(step.args.get("url", ""))
+        return side, connection_of(url) or host
+    return side, entry.tool.title or entry.tool.name
+
+
+def first_line(text: str | None, limit: int) -> str:
+    line = (text or "").strip().splitlines()[0] if (text or "").strip() else ""
+    return line if len(line) <= limit else line[: limit - 1].rsplit(" ", 1)[0] + "…"
+
+
+def plan_of(
+    routine: Routine,
+    tools: dict[str, ToolEntry],
+    line: Callable[[ToolEntry, dict[str, Any]], str],
+    connection_of: Callable[[str], str | None],
+    entity_args: list[str],
+    model_chars: int,
+) -> dict[str, Any] | None:
+    """The plan card of a routine with steps, or None for one with only a prompt (it shows as before)."""
+    if not routine.steps:
+        return None
+    rows: list[dict[str, Any]] = []
+    prompt = (routine.prepare.prompt if routine.prepare else None) or routine.prompt
+    if prompt:
+        rows.append(row_of("model", 0, None, None, first_line(prompt, model_chars), routine, entity_args))
+    changes: list[str] = []
+    reads: list[str] = []
+    for phase, steps in (("steps", routine.steps), ("fallback", routine.fallback)):
+        for i, step in enumerate(steps):
+            entry = tools.get(step.tool or "") if step.tool else None
+            if step.kind == "wait":
+                said = f"{step.seconds:g} s"
+            elif entry is None:
+                said = step.tool or step.kind
+            else:
+                try:
+                    said = line(entry, step.args)
+                except Exception:
+                    said = entry.title_in(None)
+            rows.append(row_of(phase, i, step, entry, said, routine, entity_args))
+            touched = touch_of(step, entry, connection_of)
+            if touched is not None:
+                side, name = touched
+                bucket = changes if side == CHANGES else reads
+                if name not in bucket:
+                    bucket.append(name)
+    return {"rows": rows, "changes": changes, "reads": [r for r in reads if r not in changes]}
+
+
+def last_run_of(run: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The routine's one line after it runs, as data the phone words ("Hoy 7:12 · bien", "Ayer · falló la tele"): when its
+    last run started, how it ended, and the first step that failed."""
+    if run is None:
+        return None
+    failed = next((r for r in run.get("steps", []) if r.get("status") in ("failed", "interrupted")), None)
+    return {"id": run.get("id"), "at": run.get("started"), "state": run.get("state"), "failed": failed.get("line") if failed else None}

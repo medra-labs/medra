@@ -520,6 +520,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
             is AwayTarget.App -> openAppFrom(target.id)
             is AwayTarget.Note -> backStack.add(MemoryNotePage(target.name, target.line))
             AwayTarget.Known -> backStack.add(WhatIKnow)
+            is AwayTarget.Routine -> backStack.add(Routines(target.agent))
             AwayTarget.Home -> Unit
           }
         },
@@ -651,7 +652,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
               entry<SkillPage> { key -> SkillPageScreen(key.name, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<MemoryNotePage> { key -> MemoryNoteScreen(key.name, key.line, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Connections> { key -> dev.medra.app.ui.agents.ConnectionsScreen(key.agent, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), addEntry = key.add, openEntry = key.open) }
-              entry<Routines> { key -> RoutinesScreen(key.agent, onBack = { backStack.pop() }, onLog = { backStack.add(WakeLog(key.agent)) }, modifier = Modifier.safeDrawingPadding()) }
+              entry<Routines> { key -> RoutinesScreen(key.agent, onBack = { backStack.pop() }, onLog = { backStack.add(WakeLog(key.agent)) }, modifier = Modifier.safeDrawingPadding(), onExplain = { agent, say -> backStack.add(Chat(agent = agent, say = say)) }) }
               entry<WakeLog> { key ->
                 WakeLogScreen(
                   key.agent, onBack = { backStack.pop() },
@@ -664,6 +665,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                       is AwayTarget.App -> openAppFrom(target.id)
                       is AwayTarget.Note -> backStack.add(MemoryNotePage(target.name, target.line))
                       AwayTarget.Known -> backStack.add(WhatIKnow)
+                      is AwayTarget.Routine -> backStack.add(Routines(target.agent))
                       AwayTarget.Home -> while (backStack.pop()) Unit
                     }
                   },
