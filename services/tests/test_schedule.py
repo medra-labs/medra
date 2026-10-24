@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from medra.alarm_clock import AlarmClock
+from medra.backup import Backups
 from medra.atomic import append_line, write_atomic
 from medra.learning.consolidate import Learner
 from medra.learning.facts import FactBook
@@ -263,7 +264,30 @@ class Despertador(Harness):
         return await self.clock_.tick()
 
 
+class Backup(Harness):
+    at = "04:30"
+
+    def make_settings(self):
+        s = server_settings(self.tmp)
+        s.backup = s.backup.model_copy(update={"on": True, "at": self.at, "data_dir": self.tmp / "data", "dir": self.tmp / "backups"})
+        return s
+
+    def start(self):
+        self.job = Backups(self.settings, self.clock)
+        make = self.job.make
+
+        def making():
+            self.work.hit(self.now)
+            return make()
+
+        self.job.make = making
+
+    async def step(self):
+        return await self.job.tick()
+
+
 HARNESSES: dict[str, Callable[[Any], Harness]] = {
+    "backup": Backup,
     "alarm_clock": Despertador,
     "routines": Routines,
     "morning": Morning,

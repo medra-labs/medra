@@ -67,6 +67,7 @@ ON: dict[str, dict[str, Any]] = {
     "form.interrupt_holds": {"form.interrupt_holds": True},
     "form.compare": {"form.compare.on": True},
     "sycophancy": {"sycophancy.on": True},
+    "backup": {"backup.on": True},
 }
 
 # The older tests that prove each feature's own off in detail, as "module::test". A feature with none is proven by the
@@ -109,6 +110,7 @@ OLDER: dict[str, list[str]] = {
     "form.interrupt_holds": ["test_form::test_interrupt_holds_a_notice_only_when_on_and_never_a_question"],
     "form.compare": ["test_form_compare::test_off_by_default", "test_form_compare::test_nothing_is_counted_while_off_and_old_days_are_dropped"],
     "sycophancy": ["test_sycophancy::test_it_goes_through_the_gate_and_off_holds_only_a_scheduled_run"],
+    "backup": ["test_backup::test_off_makes_no_copy"],
 }
 
 
@@ -229,6 +231,7 @@ FOOTPRINT: dict[str, list[tuple[str, str | None]]] = {
     "form": [("form/form.json", None)],
     "form.compare": [("form/compare.json", None)],
     "sycophancy": [("sycophancy/*", None)],
+    "backup": [("backups/medra-*", None)],
 }
 
 PROMPTS: dict[str, Any] = {

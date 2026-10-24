@@ -3722,5 +3722,61 @@
  "alarm_clock.dir": {
   "title": "Carpeta",
   "description": "Dónde se guardan las noches calculadas y su estado."
+ },
+ "backup": {
+  "title": "Copias de seguridad",
+  "description": "Una copia de la carpeta de datos cada noche, guardada como archivos con fecha."
+ },
+ "backup.on": {
+  "title": "Copias activadas",
+  "description": "Si cada noche se hace una copia de la carpeta de datos. Nada sale del servidor."
+ },
+ "backup.at": {
+  "title": "Hora de la copia",
+  "description": "A qué hora se hace la copia, como HH:MM."
+ },
+ "backup.every_days": {
+  "title": "Cada cuántos días",
+  "description": "Cuántos días pasan entre una copia y la siguiente."
+ },
+ "backup.catch_up_hours": {
+  "title": "Margen para recuperar",
+  "description": "Una copia perdida con el servidor apagado se hace una vez al volver, si su hora tiene como mucho estas horas. Si es más antigua, se salta."
+ },
+ "backup.keep": {
+  "title": "Copias guardadas",
+  "description": "Cuántas copias se guardan; las más antiguas se borran primero."
+ },
+ "backup.data_dir": {
+  "title": "Carpeta de datos",
+  "description": "La carpeta que se copia: todo lo que guarda el servidor."
+ },
+ "backup.dir": {
+  "title": "Carpeta de copias",
+  "description": "Dónde se guardan las copias. Ponla en otro disco para que una copia sobreviva a este."
+ },
+ "backup.aside_dir": {
+  "title": "Carpeta de lo anterior",
+  "description": "Dónde deja una restauración lo que había antes en la carpeta de datos, para no perder nada si se restaura la copia equivocada."
+ },
+ "backup.exclude": {
+  "title": "Fuera de las copias",
+  "description": "Más rutas dentro de la carpeta de datos que no entran en las copias, como patrones del tipo `maker` o `apps/*.bak`."
+ },
+ "forget": {
+  "title": "Borrarlo todo",
+  "description": "Borrar todo lo que Medra sabe de la persona."
+ },
+ "forget.confirm_seconds": {
+  "title": "Tiempo para confirmar",
+  "description": "Cuántos segundos vale la confirmación que pide el borrado."
+ },
+ "forget.backups": {
+  "title": "Borrar también las copias",
+  "description": "Si borrarlo todo borra también las copias de la carpeta de datos, que guardan lo mismo."
+ },
+ "forget.restart": {
+  "title": "Reiniciar después",
+  "description": "Si el servidor arranca de nuevo tras borrarlo todo, para que no vuelva a escribir nada de lo que tenía en memoria. En Docker vuelve solo."
  }
 }

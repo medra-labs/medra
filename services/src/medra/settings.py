@@ -2511,6 +2511,30 @@ class AlarmClock(Strict):
         return sorted(set(value))
 
 
+class Backup(Strict):
+    """A copy of the server's data folder each night, kept as dated archives (medra/backup.py, batch V9). What rebuilds by
+    itself (the notes' search, the downloaded model, found images, the app maker's scratch, the app's build) is left out.
+    Nothing leaves the server; `dir` on another disk keeps the copies if this one fails."""
+
+    on: bool = Field(default=True, description="Whether a copy of the data folder is made each night. Nothing leaves the server.")
+    at: str = Field(default="04:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="When the copy is made, as HH:MM.")
+    every_days: int = Field(default=1, ge=1, description="How many days apart the copies are made.")
+    catch_up_hours: float = Field(default=12.0, ge=0, description="A copy missed while the server was down is made once when it is back, if its time is at most this old. An older one is skipped.")
+    keep: int = Field(default=7, ge=1, description="How many copies are kept; the oldest go first.")
+    data_dir: Path = Field(default=ROOT / "data", description="The folder that is copied: everything the server keeps.")
+    dir: Path = Field(default=ROOT / "data" / "backups", description="Where the copies are kept. Point it at another disk so a copy outlives this one.")
+    aside_dir: Path = Field(default=ROOT / "data" / ".before-restore", description="Where a restore moves what was in the data folder before, so nothing is lost by restoring the wrong copy.")
+    exclude: list[str] = Field(default_factory=list, description="More paths inside the data folder to leave out of the copies, as patterns such as `maker` or `apps/*.bak`.")
+
+
+class Forget(Strict):
+    """Deleting everything Medra knows about the person (POST /forget-everything, medra/backup.py, batch V9)."""
+
+    confirm_seconds: int = Field(default=300, ge=10, description="How long the confirmation that a deletion asks for stays valid, in seconds.")
+    backups: bool = Field(default=True, description="Whether deleting everything also deletes the copies of the data folder, which hold the same.")
+    restart: bool = Field(default=True, description="Whether the server starts again after deleting everything, so nothing it held in memory is written back. In Docker it comes back by itself.")
+
+
 class FormBand(Strict):
     """Words for one band of a dimension's value: said when the value is below `upto` and at or above the band before."""
 
@@ -2833,6 +2857,8 @@ class Settings(Strict):
     form: Form = Field(default_factory=Form, description="The learned form: how the person likes things said and shown, learned from what they do, per context.")
     sycophancy: Sycophancy = Field(default_factory=Sycophancy, description="A check, from time to time, that what the agents read about the person does not make them agree with a wrong view more often.")
     alarm_clock: AlarmClock = Field(default_factory=AlarmClock, description="The Despertador: tomorrow's wake time, worked out each evening from the calendar and the sleep learned.")
+    backup: Backup = Field(default_factory=Backup, description="A copy of the data folder each night, kept as dated archives.")
+    forget: Forget = Field(default_factory=Forget, description="Deleting everything Medra knows about the person.")
     memory_history_max: int = Field(default=500, ge=1, description="How many lines that no longer hold the history of one note keeps; the same for learned facts and for preferences.")
     approval_seconds: float = Field(default=120.0, gt=0, description="How long a question to the person waits for an answer before it counts as no.")
     conversations_dir: Path = Field(default=ROOT / "data" / "conversations", description="Where the conversations whose turns run on the server are kept: one folder each, with its log of events.")

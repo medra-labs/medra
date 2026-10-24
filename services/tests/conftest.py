@@ -1,6 +1,6 @@
 import pytest
 
-from medra.settings import Adapting, AlarmClock, Form, Gate, Learning, Morning, Offers, PhoneActions, PlaceSettings, Settings, Sycophancy
+from medra.settings import Adapting, AlarmClock, Backup, Form, Gate, Learning, Morning, Offers, PhoneActions, PlaceSettings, Settings, Sycophancy
 
 
 @pytest.fixture(autouse=True)
@@ -43,6 +43,12 @@ def agents_in_a_temporary_folder(tmp_path, monkeypatch):
     # The Despertador's evenings never land in the real data folder.
     monkeypatch.setattr(AlarmClock.model_fields["dir"], "default", tmp_path / "alarm_clock")
     AlarmClock.model_rebuild(force=True)
+    # The nightly copy is off in tests, and never copies or lands in the real data folder; its tests turn it on.
+    monkeypatch.setattr(Backup.model_fields["on"], "default", False)
+    monkeypatch.setattr(Backup.model_fields["data_dir"], "default", tmp_path)
+    monkeypatch.setattr(Backup.model_fields["dir"], "default", tmp_path / "backups")
+    monkeypatch.setattr(Backup.model_fields["aside_dir"], "default", tmp_path / ".before-restore")
+    Backup.model_rebuild(force=True)
     # The learned form never lands in the real data folder.
     monkeypatch.setattr(Form.model_fields["dir"], "default", tmp_path / "form")
     Form.model_rebuild(force=True)
