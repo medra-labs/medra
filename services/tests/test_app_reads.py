@@ -21,7 +21,7 @@ def settings(tmp_path, **kw) -> Settings:
 def two_apps(tmp_path, reads: list[str] | None = None) -> tuple[Settings, AppBook]:
     """Agua with 750 ml today, and a meals app whose screen declares [reads]."""
     cfg = settings(tmp_path)
-    book = AppBook(cfg, today=date(2026, 10, 23))
+    book = AppBook(cfg, today=date.today())  # the server reads with the real date, so the data must be of today
     book.create("hydration", {"what": "Agua"}, lang="es")
     book.append("agua", {"value": 750})
     meals = book.create("tracker", {"what": "Comidas"}, lang="es")

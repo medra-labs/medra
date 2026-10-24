@@ -108,7 +108,7 @@ async def fake_forecast(place: str, units: str):
 
 def test_made_by_hand_it_is_todays_card_with_the_facts_and_one_notification(tmp_path):
     model = Model(SCREEN)
-    settings = settings_with(tmp_path, debug_trigger=True).model_copy(update={"wake_quiet_hours": None})
+    settings = settings_with(tmp_path, debug_trigger=True, catch_up_hours=0).model_copy(update={"wake_quiet_hours": None})
     with TestClient(create_app(settings, provider_of=lambda s, name: model, forecast=fake_forecast)) as client:
         client.post("/apps", json={"template": "tracker", "params": {"what": "Agua", "goal": 2, "unit": "L"}, "language": "es"})
         client.post("/apps", json={"template": "weather", "params": {"place": "Vigo"}, "language": "es"})
@@ -134,7 +134,7 @@ def test_made_by_hand_it_is_todays_card_with_the_facts_and_one_notification(tmp_
 
 def test_its_notification_is_held_like_any_agents(tmp_path):
     model = Model(SCREEN, SCREEN)
-    settings = settings_with(tmp_path, debug_trigger=True).model_copy(update={"wake_quiet_hours": None})
+    settings = settings_with(tmp_path, debug_trigger=True, catch_up_hours=0).model_copy(update={"wake_quiet_hours": None})
     with TestClient(create_app(settings, provider_of=lambda s, name: model, forecast=fake_forecast)) as client:
         client.post("/agents/general/notifications", json={"muted": True})
         client.post("/debug/morning")
@@ -178,7 +178,7 @@ def test_the_connectors_given_to_its_agent_are_named_and_only_those_it_may_read_
     writer = define("cal_add", "Adding an event", "Add an event.", {}, Effect.WRITE, write)
     writer = replace(writer, scope=lambda a: "mcp:cal", given_to=lambda agent: agent == "general", service="Calendario")
     model = Model(SCREEN)
-    settings = settings_with(tmp_path, debug_trigger=True).model_copy(update={"wake_quiet_hours": None})
+    settings = settings_with(tmp_path, debug_trigger=True, catch_up_hours=0).model_copy(update={"wake_quiet_hours": None})
     with TestClient(create_app(settings, provider_of=lambda s, name: model, tools={"cal_events": calendar, "cal_add": writer})) as client:
         client.post("/debug/morning")
         told = model.seen[0]
