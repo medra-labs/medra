@@ -38,6 +38,7 @@ TOOL = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 NETWORK = "network:"
 APP = "app:"  # app:<id>: its parts read the data of another of the person's apps (apps/reach.py)
 WRITE = ":write"  # app:<id>:write: its parts add to or change it, under a grant of its own
+CAP = "cap:"  # cap:<id>: its parts use a capability of the phone (medra/capabilities.py), under a grant of its own
 APP_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 
 
@@ -63,13 +64,15 @@ def sandbox_faults(
     quotes: int = 3,
     apps: set[str] | None = None,
     max_reads: int = 4,
+    capabilities: set[str] | None = None,
 ) -> list[str]:
     """What is wrong with a part, as short reasons. Empty when it may go out. An https address is fine when its host is
     declared among [tools] as network:<host>; a tool name must be one the registry has ([known], when given). A rule
     the part breaks says where, quoting up to [quotes] places with [quote] characters around each
     (settings.sandbox_fault_quote_chars and sandbox_fault_quotes): without them a model searched a long part by guessing.
     Another app's data is declared as app:<id> to read it and app:<id>:write to add to it or change it, at most
-    [max_reads] of each, each one of the person's apps ([apps], when given)."""
+    [max_reads] of each, each one of the person's apps ([apps], when given). A capability of the phone is declared as
+    cap:<id>, and only one the person turned on ([capabilities], their ids, when given) may be."""
     faults = []
     declared = list(tools or [])
     hosts = hosts_of(declared)
@@ -86,7 +89,10 @@ def sandbox_faults(
     faults += [f"{a!r} is not an app's id such as agua" for a in every if not APP_ID.match(a)]
     if apps is not None:
         faults += [f"there is no app with the id {a}; the person's apps are: {', '.join(sorted(apps)) or 'none'}" for a in every if APP_ID.match(a) and a not in apps]
-    names = [t for t in declared if not t.startswith(NETWORK) and not t.startswith(APP)]
+    if capabilities is not None:
+        on = ", ".join(f"{CAP}{c}" for c in sorted(capabilities)) or "none"
+        faults += [f"{t!r} is not a capability the person turned on; the ones on are: {on}" for t in declared if t.startswith(CAP) and t[len(CAP) :] not in capabilities]
+    names = [t for t in declared if not t.startswith(NETWORK) and not t.startswith(APP) and not t.startswith(CAP)]
     faults += [f"{t!r} is not a tool name" for t in names if not TOOL.match(t)]
     if known is not None:
         faults += [f"there is no tool called {t}" for t in names if TOOL.match(t) and t not in known]

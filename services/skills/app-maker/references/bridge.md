@@ -49,6 +49,33 @@ CSS variables, light and dark (`<html data-theme="light|dark">`):
   background, including elements the part adds later. One that finds nothing gets `data-find-missing`, and the
   builder's look refuses delivery while it shows.
 
+## What the phone can do (capabilities)
+
+Small models on the phone, each off until the person turns it on (`capabilities.<id>` in the settings). The job says
+which are on; use only those, and only when the plan calls for one. Declare each a part uses as `cap:<id>` in
+`app_tools`, as hosts and other apps are declared. The person answers each app apart (Siempre, Solo esta vez, Nunca).
+Every call returns a promise.
+
+- `cap:ocr`: `medra.ocr(image?)` resolves `{ text, blocks: [{ text, box: { x, y, width, height } }] }`. `image` is a
+  `data:` URL of a picture; without it the phone opens its photo picker. An empty `text` means no text was found.
+- `cap:listen`: `medra.listen({ language?, prompt? })` resolves `{ text, alternatives: [string], language }`. The phone
+  shows that it is listening; `prompt` is a few words it shows meanwhile.
+- `cap:speak`: `medra.speak(text, { language?, rate?, pitch? })` resolves `{ spoken: true }` once it finished. A new call
+  stops the one before, which fails as `cancelled`.
+- `cap:translate`: `medra.translate(text, { to, from? })` resolves `{ text, from, to }`, with codes such as `es` and `en`.
+  Without `from` the phone finds the language. A language it does not have yet is downloaded first, only on Wi-Fi
+  unless the person changed that.
+
+Options left out follow the person's settings; language codes left out are the person's language. A call that cannot
+go on rejects with an `Error` whose `code` is one of:
+
+- `denied`: the capability is off, the app does not declare it, or the person has not allowed it (yet, or said Nunca).
+  A part cannot tell which, and must still make sense without it.
+- `unavailable`: this host cannot do it now: the web demo, a phone without the model, or a language it cannot get yet.
+- `cancelled`: the person closed the picker or the dialog, or a newer call interrupted this one.
+- `invalid`: the arguments are wrong (no text, a text past the length the person set, a picture that is not an image).
+- `failed`: anything else; `error.message` says what.
+
 ## A full-screen part, the skeleton
 
 ```html

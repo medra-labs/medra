@@ -17,6 +17,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from medra import capabilities
 from medra.apps import icons
 from medra.apps.book import AppBook, Instance, shows
 from medra.apps.sandbox import sandbox_faults
@@ -261,7 +262,8 @@ class Workspace:
         widget_notes: list[str] = []
         if self.screen_written and self.screen is not None and not shows(shown["program"], self.program() or ""):
             faults.append(self.said("screen_not_shown"))
-        reach = sandbox_faults("", s.sandbox_max_chars, self.tools, s.sandbox_max_domains, self.known, apps=self.other_apps(), max_reads=s.app_reads_max)
+        on = {c.id for c in capabilities.on(s)}
+        reach = sandbox_faults("", s.sandbox_max_chars, self.tools, s.sandbox_max_domains, self.known, apps=self.other_apps(), max_reads=s.app_reads_max, capabilities=on)
         faults += [f"tools: {f}" for f in reach if "characters" not in f and "empty" not in f]
         if self.reader is None:
             faults.append(self.said("no_reader"))

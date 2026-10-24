@@ -807,6 +807,12 @@ class PromptTexts(Strict):
         "Icons by meaning, for a piece whose words say one of these: {icons}. Pick an icon by what its own words say, "
         "never by what is near it, and leave it out when the set has none for it."
     )
+    app_maker_capabilities: str = (
+        "Things the phone can do that the person turned on, which a part may use when the plan calls for one:\n{capabilities}\n"
+        "Declare each one a part uses as cap:<id> in app_tools. The person allows each app apart, so until they do the call "
+        "fails with the code denied and the part must still make sense without it. Any of them can fail with unavailable or "
+        "cancelled too."
+    )
     app_planner_job: str = (
         "Job: plan {kind} for the person, before anyone builds it.\n{target}\nWhat the person asked, in the words of the agent "
         "they talk to:\n{request}\n\nWhat was said in this conversation before, newest last:\n{history}\n\n"
@@ -1981,6 +1987,68 @@ class Attachments(Strict):
     )
 
 
+class CapabilityOcr(Strict):
+    """Reading the text in a photo on the phone (medra/capabilities.py): `medra.ocr` for an app, `phone_ocr` for an agent."""
+
+    on: bool = Field(default=False, description="Whether apps and agents can read the text in a photo on the phone. When on, the phone gets its small model once.")
+    script: Literal["latin", "chinese", "devanagari", "japanese", "korean"] = Field(default="latin", description="The writing the phone reads: latin covers Spanish, English and most European languages.")
+    max_chars: int = Field(default=20_000, ge=100, description="The most text one reading gives back. A photo with more is cut.")
+
+
+class CapabilityListen(Strict):
+    """Turning what the person says into text on the phone: `medra.listen` for an app, `phone_listen` for an agent."""
+
+    on: bool = Field(default=False, description="Whether apps and agents can listen to the person on the phone and get what they said as text.")
+    mode: Literal["dialog", "live"] = Field(default="dialog", description="dialog: the phone's own speech dialog, which needs no permission. live: listening inside Medra, which asks for the microphone.")
+    language: str = Field(default="", max_length=16, description="The language it listens for, as a code such as es-ES. Empty, the person's language.")
+    max_seconds: int = Field(default=60, ge=5, le=600, description="The longest one listening lasts.")
+
+
+class CapabilitySpeak(Strict):
+    """Reading a text aloud with the phone's voice: `medra.speak` for an app, `phone_speak` for an agent."""
+
+    on: bool = Field(default=False, description="Whether apps and agents can read a text aloud with the phone's voice.")
+    language: str = Field(default="", max_length=16, description="The voice's language, as a code such as es-ES. Empty, the person's language.")
+    rate: float = Field(default=1.0, ge=0.25, le=4.0, description="How fast the voice speaks: 1 is normal.")
+    pitch: float = Field(default=1.0, ge=0.25, le=4.0, description="How high the voice is: 1 is normal.")
+    max_chars: int = Field(default=4_000, ge=10, description="The longest text one call reads aloud.")
+
+
+class CapabilityTranslate(Strict):
+    """Translating a text on the phone: `medra.translate` for an app, `phone_translate` for an agent."""
+
+    on: bool = Field(default=False, description="Whether apps and agents can translate a text on the phone, without sending it anywhere.")
+    wifi_only: bool = Field(default=True, description="Whether the phone downloads a language it does not have yet only on Wi-Fi.")
+    max_chars: int = Field(default=5_000, ge=10, description="The longest text one call translates.")
+
+
+class Capabilities(Strict):
+    """Small models on the phone as resources an app or an agent can be given (docs/DECISIONS.md, "Small on-device models
+    are a resource"; medra/capabilities.py). Each is off until the person turns it on; then each app and each agent still
+    needs the person's Siempre, Solo esta vez or Nunca for it (`cap:<id>`)."""
+
+    ocr: CapabilityOcr = Field(default_factory=CapabilityOcr, description="Reading the text in a photo.")
+    listen: CapabilityListen = Field(default_factory=CapabilityListen, description="Listening to the person and writing what they say.")
+    speak: CapabilitySpeak = Field(default_factory=CapabilitySpeak, description="Reading a text aloud.")
+    translate: CapabilityTranslate = Field(default_factory=CapabilityTranslate, description="Translating a text on the phone.")
+    told: dict[str, str] = Field(
+        default_factory=lambda: {
+            "ocr": "The text read from the photo:\n{text}",
+            "ocr_empty": "The photo has no text the phone could read.",
+            "listen": "The person said: {text}",
+            "listen_empty": "The phone heard nothing it could write down.",
+            "speak": "The phone read it aloud.",
+            "translate": "Translated from {source} to {target}:\n{text}",
+            "denied": "The person has not allowed this on the phone, so nothing happened. Do not call it again unless they ask.",
+            "unavailable": "This phone cannot do it now ({error}), so nothing happened. Say so plainly.",
+            "cancelled": "The person closed it without finishing, so nothing came back.",
+            "invalid": "The phone refused the call: {error}. Correct it or say so.",
+            "failed": "The phone could not do it: {error}. Say so; do not say it is done.",
+        },
+        description="What an agent is told of a capability's answer, by what came back. {text}, {source}, {target} and {error} are filled in.",
+    )
+
+
 class PhoneActions(Strict):
     """What an agent can do on the phone through Android intents (medra/tools/phone.py, docs/DECISIONS.md "An agent acts
     on the phone through intents first"): each action is a tool, the phone performs it and says what really showed."""
@@ -2237,6 +2305,7 @@ class Settings(Strict):
     incognito: Incognito = Field(default_factory=Incognito)
     attachments: Attachments = Field(default_factory=Attachments)
     phone_actions: PhoneActions = Field(default_factory=PhoneActions)
+    capabilities: Capabilities = Field(default_factory=Capabilities, description="Small models on the phone that apps and agents can be given: reading text in photos, listening, speaking and translating.")
     providers: dict[str, Provider] = Field(
         default_factory=lambda: {"deepseek": Provider(base_url="https://api.deepseek.com", api_key_env="DEEPSEEK_API_KEY")}
     )
@@ -2453,6 +2522,10 @@ class Settings(Strict):
             "phone_open_url": {"en": "open {host}", "es": "abrir {host}"},
             "phone_settings": {"en": "open the {page} settings", "es": "abrir los ajustes de {page}"},
             "phone_settings.all": {"en": "open the phone's settings", "es": "abrir los ajustes del tel\u00e9fono"},
+            "phone_ocr": {"en": "read the text in a photo you pick", "es": "leer el texto de una foto que elijas"},
+            "phone_listen": {"en": "listen to you and write down what you say", "es": "escucharte y escribir lo que digas"},
+            "phone_speak": {"en": "read a text aloud", "es": "leer un texto en voz alta"},
+            "phone_translate": {"en": "translate a text into {target}", "es": "traducir un texto a {target}"},
             "tool": {"en": "use {tool}", "es": "usar {tool}"},
         },
         description="What a call would do, by tool (or tool.action) and language, as the question card says it after ask_title: the action and a few words for its details. "
