@@ -19,6 +19,7 @@ from typing import Any
 from medra.learning.coverage import Coverage
 from medra.learning.facts import FactBook, hours_text
 from medra.learning.inferred import InferredStore
+from medra.learning.kinds import KINDS
 from medra.learning.learners import SLEEP_MODEL, app_habits, at, clock, day_shape, last_night, minutes, night_rows, night_window, nights, parse_clock, routines, sleep_window
 from medra.learning.store import LEARNERS, SignalStore
 from medra.memory.book import MemoryBook
@@ -207,7 +208,7 @@ class Learner:
         listing = self.facts.listing(language or self.store.language())
         lines = ["What Medra learned (Lo que sé de ti):"]
         lines += [f"- {f['text']} ({f['from']}, confidence {f['confidence']}, last seen {str(f['last_seen'])[:10]}{', corrected by the person' if f['corrected'] else ''})" for f in listing["facts"]] or ["- Nothing yet."]
-        on = [k for k in ("screen", "app_use", "notifications", "calendar", "location") if self.store.kind_on(k)]
+        on = [k for k in KINDS if self.store.kind_on(k)]
         lines.append(f"Signals the person allows: {', '.join(on) if on else 'none'}. Last {days} days:")
         if "screen" in on:
             for n in nights(self.store.read("screen", since, today), self.settings.learning.sleep):
@@ -236,6 +237,9 @@ class Learner:
                 if at(i["start"]).date() > since:
                     visits[i.get("label") or i["place"]] += 1
             lines += [f"- Visits to {k}: {n}" for k, n in visits.most_common(8)]
+        if "points" in on:
+            points: Counter[str] = Counter(at(i["at"]).date().isoformat() for i in self.store.read("points", since, today) if at(i["at"]).date() > since)
+            lines += [f"- Location points on {d}: {n}" for d, n in sorted(points.items())]
         if "calendar" in on:
             for e in self.calendar(today, today + timedelta(days=2)):
                 when = "all day" if e.get("all_day") else clock(minutes(at(e["start"])))

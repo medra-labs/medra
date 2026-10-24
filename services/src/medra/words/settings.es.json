@@ -315,6 +315,22 @@
   "title": "Al apagar los sitios, borrar lo guardado",
   "description": "Qué hace apagar esta señal con lo guardado: sí lo borra, no lo guarda hasta que caduque. Sin elegir, el móvil pregunta cada vez y puede recordar aquí tu respuesta."
  },
+ "learning.points": {
+  "title": "Puntos de ubicación",
+  "description": "Puntos de ubicación sueltos (dónde y cuándo, con su precisión) cada pocos minutos, para que el servidor encuentre las paradas, también las cortas. Tiene su propio interruptor, aparte de las visitas."
+ },
+ "learning.points.on": {
+  "title": "Puntos de ubicación activados",
+  "description": "Si el servidor recibe esta señal antes de que la persona diga nada. Apagada: se ofrece, y solo se guarda cuando la persona la permite."
+ },
+ "learning.points.retention_days": {
+  "title": "Días de puntos guardados",
+  "description": "Cuántos días de esta señal se guardan. Los más antiguos se borran."
+ },
+ "learning.points.delete_on_off": {
+  "title": "Al apagar los puntos, borrar lo guardado",
+  "description": "Qué hace apagar esta señal con lo guardado: sí lo borra, no lo guarda hasta que caduque. Sin elegir, el móvil pregunta cada vez y puede recordar aquí tu respuesta."
+ },
  "learning.sleep": {
   "title": "Sueño",
   "description": "Aprender cuándo duerme la persona."

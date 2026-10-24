@@ -19,7 +19,8 @@ from medra.learning.store import LEARNERS, write_atomic
 from medra.settings import Settings
 from medra.tools.registry import language_code
 
-SIGNAL_OFFERS = ("notifications", "calendar")  # signals offered on their own: what reads them is an agent, not a learner
+SIGNAL_OFFERS = ("points", "notifications", "calendar")  # signals offered on their own: nothing reads them yet, or an agent does
+NEXT_TO = {"points": "location"}  # a signal offered right after the offer that turns this one on, so the two are seen together
 
 
 class OfferError(Exception):
@@ -72,7 +73,9 @@ def every_offer(world: World) -> list[dict[str, Any]]:
             signals = LEARNER_SIGNALS[name]
             out.append({"id": f"learn.{name}", "kind": "learner", "learner": name, "signals": list(signals), "permissions": needs_of(signals), "taken": world.learner.runs(name)})
         for kind in SIGNAL_OFFERS:
-            out.append({"id": f"signal.{kind}", "kind": "signal", "signals": [kind], "permissions": needs_of((kind,)), "taken": store.kind_on(kind)})
+            offer = {"id": f"signal.{kind}", "kind": "signal", "signals": [kind], "permissions": needs_of((kind,)), "taken": store.kind_on(kind)}
+            beside = next((i for i, o in enumerate(out) if NEXT_TO.get(kind) in o["signals"]), None)
+            out.insert(beside + 1, offer) if beside is not None else out.append(offer)
     return out
 
 

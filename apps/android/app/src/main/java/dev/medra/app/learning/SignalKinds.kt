@@ -21,7 +21,8 @@ enum class SignalKind(val id: String, val permission: PhonePermission) {
   AppUse("app_use", PhonePermission.UsageAccess),
   Notifications("notifications", PhonePermission.NotificationAccess),
   Calendar("calendar", PhonePermission.ReadCalendar),
-  Location("location", PhonePermission.BackgroundLocation);
+  Location("location", PhonePermission.BackgroundLocation),
+  Points("points", PhonePermission.BackgroundLocation);
 
   companion object {
     fun of(id: String): SignalKind? = entries.firstOrNull { it.id == id }

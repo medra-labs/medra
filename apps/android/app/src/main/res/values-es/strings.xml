@@ -387,6 +387,7 @@
     <string name="signal_notifications">Notificaciones de otras apps</string>
     <string name="signal_calendar">Calendario</string>
     <string name="signal_location">Sitios que visitas</string>
+    <string name="signal_points">Puntos de ubicación</string>
     <string name="signal_needs">Necesita %1$s</string>
     <string name="signal_not_granted">Android no lo da ahora, así que no se recoge nada</string>
     <string name="signal_allow">Permitir</string>

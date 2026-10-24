@@ -51,6 +51,7 @@ def sample(kind: str, moment: datetime) -> dict:
         "notifications": {"at": iso(moment), "app": "com.whatsapp", "label": "WhatsApp", "category": "msg"},
         "calendar": {"id": "ev1", "start": iso(moment), "end": later, "title": "Clase"},
         "location": {"place": "c3", "label": "Gimnasio", "start": iso(moment), "end": later},
+        "points": {"at": iso(moment), "lat": 40.0001, "lon": -3.0001, "accuracy_m": 25.0},
     }[kind]
 
 
@@ -60,7 +61,21 @@ def test_every_kind_has_a_sample_a_setting_and_a_permission():
         assert sample(kind, NOW)
         assert getattr(s.learning, kind).on is False, f"{kind} must start off"
         assert spec.permission
-    assert set(KINDS) == {"screen", "app_use", "notifications", "calendar", "location"}
+    assert set(KINDS) == {"screen", "app_use", "notifications", "calendar", "location", "points"}
+
+
+def test_points_keep_their_coordinates_under_their_own_switch(tmp_path):
+    s = settings_for(tmp_path)
+    assert s.learning.points.retention_days == 30 and s.learning.location.raw is False
+    store = SignalStore(s, lambda: NOW)
+    store.set_kind("location", True)
+    # Visits on do not let points in: points have their own switch.
+    assert store.take({"points": [sample("points", NOW)]})["points"]["reason"] == "off"
+    store.set_kind("points", True)
+    bad = {"at": iso(NOW), "lat": 91, "lon": 0}
+    out = store.take({"points": [sample("points", NOW), bad, {"at": iso(NOW), "lon": 0}]})
+    assert out["points"]["stored"] == 1 and out["points"]["refused"] == 2 and "dropped" not in out["points"]
+    assert store.read("points", NOW.date()) == [sample("points", NOW)]
 
 
 @pytest.mark.parametrize("kind", list(KINDS))
@@ -369,6 +384,11 @@ def test_the_endpoints_offers_and_the_adviser(tmp_path):
         assert {"morning", "adviser", "learn.sleep", "learn.routines", "learn.apps", "learn.day", "signal.notifications", "signal.calendar"} <= set(offered)
         assert offered["learn.sleep"]["needs"] == [{"permission": "usage_access", "label": "Acceso de uso"}] and offered["learn.sleep"]["signals"] == ["screen"]
         assert offered["adviser"]["title"] == "Consejero"
+        # Points are offered on their own, right after the offer that turns on visits.
+        order = list(offered)
+        assert order.index("signal.points") == order.index("learn.routines") + 1
+        assert offered["signal.points"]["signals"] == ["points"] and offered["signal.points"]["needs"][0]["permission"] == "background_location"
+        assert offered["signal.points"]["title"] == "Tu ubicación cada pocos minutos"
         # Nothing is on by itself.
         assert all(not k["on"] for k in client.get("/signals").json()["kinds"])
         assert client.post("/signals", json={"signals": {"screen": week_of_screen(6)}}).json()["kinds"]["screen"]["reason"] == "off"

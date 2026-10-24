@@ -211,6 +211,17 @@ then tells the server. The collectors are in `learning/`: `mayCollect` decides f
 WorkManager batch to `POST /signals`, the screen's receiver and `MedraNotificationListener` only note what they hear between
 batches, and `SignalKeep` holds what waits in the app's private files. What the phone sends is in services/README.md.
 
+- **Location points.** `points` has its own switch, apart from visits. While `mayCollect` lets it run, `PointsRequest`
+  keeps one location request (Google's fused provider at balanced power, or the platform's own) every
+  `LearningSettings.pointsIntervalMinutes` (5), delivered to `PointsReceiver` even with Medra closed and held by Android up
+  to `pointsMaxDelayMinutes` (15). Every sync asks again, so a restart or an update keeps it; off, it is removed and the
+  points waiting are dropped. Points less accurate than `pointsMaxAccuracyMeters` are not kept.
+- **Coverage.** Each batch also says, per kind, when the phone was collecting it (`coverage` in `Gather.kt`, one rule
+  for every kind, tested over the whole table in `GatherTest`): screen and app use the window their history covers,
+  notifications and the calendar the time since the last batch, visits only when the batch got a fix, and each point up
+  to `pointsGapMinutes` (30) after it or until the next. A batch with nothing new sends only coverage, so the server
+  can tell "nothing happened" from "no data".
+
 - **Checking it on the emulator.** Start a backend and the stand-in model as the smoke test does, build with
   `-PmedraBackend`, accept each offer from Añadir a Medra and grant what Android asks. A periodic job does not run again
   before its time even when forced, so turn a signal off and on in "Lo que sé de ti" to send a batch at once. The emulator

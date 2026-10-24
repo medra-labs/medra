@@ -1355,6 +1355,7 @@ class Learning(Strict):
     notifications: NotificationSignal = Field(default_factory=lambda: NotificationSignal(retention_days=30), description="Notifications other apps posted: the app and its category.")
     calendar: SignalKind = Field(default_factory=lambda: SignalKind(retention_days=30), description="The calendar's events.")
     location: LocationSignal = Field(default_factory=LocationSignal, description="Visits to places: the place and the times, not tracks.")
+    points: SignalKind = Field(default_factory=lambda: SignalKind(retention_days=30), description="Raw location points (where and when, with their accuracy) every few minutes, so the server can find stays, short ones included. Its own switch, apart from visits.")
     sleep: SleepLearner = Field(default_factory=SleepLearner, description="Learning when the person sleeps.")
     routines: RoutineLearner = Field(default_factory=RoutineLearner, description="Learning the person's routines from their visits.")
     apps: AppLearner = Field(default_factory=AppLearner, description="Learning the person's app habits.")
@@ -1394,6 +1395,8 @@ def _offer_words() -> dict[str, dict[str, str]]:
             "signal.notifications.what": "Which app notified you and of what kind, never what it says. Your agents can tell you what waits for you.",
             "signal.calendar.title": "Your calendar",
             "signal.calendar.what": "Your events, so the summary and your agents know what is on.",
+            "signal.points.title": "Your location every few minutes",
+            "signal.points.what": "Where you are and when, every few minutes, so Medra can find the places you stop at, the one-off ones too. Apart from your visits, and you can turn it off at any time.",
             "needs.usage_access": "Usage access",
             "needs.notification_access": "Notification access",
             "needs.read_calendar": "Calendar",
@@ -1416,6 +1419,8 @@ def _offer_words() -> dict[str, dict[str, str]]:
             "signal.notifications.what": "Qué app te avisó y de qué tipo, nunca lo que dice. Tus agentes podrán decirte qué te espera.",
             "signal.calendar.title": "Tu calendario",
             "signal.calendar.what": "Tus eventos, para que el resumen y tus agentes sepan lo que tienes.",
+            "signal.points.title": "Tu ubicación cada pocos minutos",
+            "signal.points.what": "Dónde estás y cuándo, cada pocos minutos, para que Medra encuentre los sitios donde paras, también los de una sola vez. Va aparte de tus visitas y puedes apagarlo cuando quieras.",
             "needs.usage_access": "Acceso de uso",
             "needs.notification_access": "Acceso a notificaciones",
             "needs.read_calendar": "Calendario",

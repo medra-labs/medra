@@ -239,6 +239,7 @@ fun signalName(kind: SignalKind): Int = when (kind) {
   SignalKind.Notifications -> R.string.signal_notifications
   SignalKind.Calendar -> R.string.signal_calendar
   SignalKind.Location -> R.string.signal_location
+  SignalKind.Points -> R.string.signal_points
 }
 
 fun learnerName(name: String): Int = when (name) {

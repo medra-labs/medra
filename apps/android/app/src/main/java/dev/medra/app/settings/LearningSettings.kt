@@ -31,6 +31,16 @@ data class LearningSettings(
   val visitGapMinutes: Int = 120,
   /** A fix less accurate than this is not used. */
   val maxFixAccuracyMeters: Float = 500f,
+  /** How often the phone asks for a location point while points are on, at balanced power. Android may give fewer in the background. */
+  val pointsIntervalMinutes: Int = 5,
+  /** How long Android may hold points before handing them over together, which saves battery. They still carry their own times. */
+  val pointsMaxDelayMinutes: Int = 15,
+  /** A point less accurate than this is not kept. */
+  val pointsMaxAccuracyMeters: Float = 500f,
+  /** A point says the phone was collecting for this long after it, unless the next one comes sooner. Longer silences are gaps. */
+  val pointsGapMinutes: Int = 30,
+  /** How many points the phone keeps waiting for the next batch, at most. The oldest go first. */
+  val pointsKept: Int = 2000,
   /** How many notifications the phone keeps waiting for the next batch, at most. The oldest go first. */
   val notificationsKept: Int = 2000,
   /** Whether the home's "Mientras no estabas" block shows one thing Medra can add, gently, at its end. */
