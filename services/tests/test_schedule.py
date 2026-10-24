@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from medra.alarm_clock import AlarmClock
 from medra.atomic import append_line, write_atomic
 from medra.learning.consolidate import Learner
 from medra.learning.facts import FactBook
@@ -234,7 +235,36 @@ class DayCard(Harness):
         return await card_tick(self.settings, prepare, self.now)
 
 
+class Despertador(Harness):
+    at = "22:00"
+
+    def make_settings(self):
+        s = server_settings(self.tmp)
+        s.learning = s.learning.model_copy(update={"dir": self.tmp / "learning"})
+        s.alarm_clock = s.alarm_clock.model_copy(update={"mode": "shadow", "at": self.at, "dir": self.tmp / "alarm_clock"})
+        return s
+
+    def setup(self):
+        SignalStore(self.settings, self.clock).set_kind("calendar", True)
+
+    def start(self):
+        s = self.settings
+        learner = Learner(s, SignalStore(s, self.clock), FactBook(s, self.clock), MemoryBook.of(s), self.clock)
+        self.clock_ = AlarmClock(s, learner, self.clock)
+        make = self.clock_.make
+
+        def making(morning):
+            self.work.hit(self.now)
+            return make(morning)
+
+        self.clock_.make = making
+
+    async def step(self):
+        return await self.clock_.tick()
+
+
 HARNESSES: dict[str, Callable[[Any], Harness]] = {
+    "alarm_clock": Despertador,
     "routines": Routines,
     "morning": Morning,
     "consolidation": Consolidation,

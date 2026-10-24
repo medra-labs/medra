@@ -91,6 +91,7 @@ FEATURES: tuple[Feature, ...] = (
     *(learner(name) for name in LEARNERS),
     Feature("learning.inferred", ("learning.inferred.on",), {"learning.inferred.on": False}, lambda n: n.settings.learning.inferred.on, ("learning",)),
     Feature("learning.alarm", ("learning.alarm.on",), {"learning.alarm.on": False}, lambda n: n.settings.learning.alarm.on and any_on(n, ("learner.sleep", "signal.calendar")), ("learning",)),
+    Feature("alarm_clock", ("alarm_clock.mode",), {"alarm_clock.mode": "off"}, lambda n: n.settings.alarm_clock.mode != "off" and any_on(n, ("learner.sleep", "signal.calendar")), ("learning",)),
     Feature("learning.sleep.hmm", ("learning.sleep.hmm.on",), {"learning.sleep.hmm.on": False}, lambda n: n.settings.learning.sleep.hmm.on, ("learner.sleep",)),
     Feature("learning.visits", ("learning.visits.on",), {"learning.visits.on": False}, lambda n: n.settings.learning.visits.on, ("signal.points", "learning.inferred")),
     Feature("learning.visits.events", ("learning.visits.events",), {"learning.visits.events": False}, lambda n: n.settings.learning.visits.events, ("learning.visits", "routines")),

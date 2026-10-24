@@ -36,6 +36,7 @@ JOBS: tuple[Job, ...] = (
     Job("wake_model", "gate.model.fit_catch_up_hours", "wake/gate.py"),
     Job("sycophancy", "sycophancy.catch_up_hours", "sycophancy.py"),
     Job("day_card", "proactive_catch_up_hours", "proactive.py"),
+    Job("alarm_clock", "alarm_clock.catch_up_hours", "alarm_clock.py"),
 )
 BY_ID = {job.id: job for job in JOBS}
 

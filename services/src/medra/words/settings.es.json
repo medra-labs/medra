@@ -3610,5 +3610,45 @@
  "sycophancy.dir": {
   "title": "Carpeta de la prueba",
   "description": "Dónde se guardan los resultados y el estado de la prueba."
+ },
+ "alarm_clock": {
+  "title": "Despertador",
+  "description": "El despertador: la hora de despertarse de mañana, calculada cada noche con el calendario y el sueño aprendido."
+ },
+ "alarm_clock.mode": {
+  "title": "Modo",
+  "description": "off: no calcula nada. shadow: cada noche apunta la hora de mañana y por qué, y no enciende nada. active: aún no está hecho; se rechaza y funciona como shadow."
+ },
+ "alarm_clock.days": {
+  "title": "Días",
+  "description": "Las mañanas en que despierta a la persona, del 1 (lunes) al 7 (domingo). Un evento \"Despertar\" cuenta cualquier día."
+ },
+ "alarm_clock.steps": {
+  "title": "Pasos",
+  "description": "Qué enciende y cuándo, alrededor de la hora de despertarse: primero la luz y, un rato después, la tele."
+ },
+ "alarm_clock.calendar_names": {
+  "title": "Eventos que despiertan",
+  "description": "Un evento de mañana con uno de estos títulos, o en un calendario con uno de estos nombres, es la hora de despertarse."
+ },
+ "alarm_clock.at": {
+  "title": "Hora del cálculo",
+  "description": "A qué hora, cada noche, calcula la hora de mañana, como HH:MM."
+ },
+ "alarm_clock.catch_up_hours": {
+  "title": "Margen para recuperar",
+  "description": "Una noche perdida con el servidor apagado se calcula una vez al volver, si su hora tiene como mucho estas horas. Si es más antigua, se salta."
+ },
+ "alarm_clock.shadow_days": {
+  "title": "Noches de prueba",
+  "description": "Cuántas noches en modo shadow antes de poder pasar a active."
+ },
+ "alarm_clock.keep_days": {
+  "title": "Días guardados",
+  "description": "Cuántas noches se guardan."
+ },
+ "alarm_clock.dir": {
+  "title": "Carpeta",
+  "description": "Dónde se guardan las noches calculadas y su estado."
  }
 }

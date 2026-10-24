@@ -69,6 +69,7 @@ class Learner:
         self.notifications: Any = None  # wake/router.py; the server gives it, and notifications that arrive become events
         self.form: Any = None  # medra/form.py's FormStore; the server gives it, and `reading` signals move the learned form
         self.form_compare: Any = None  # medra/form_compare.py; the server gives it, and the comparison is in the summary
+        self.alarm_clock: Any = None  # medra/alarm_clock.py; the server gives it, and the last night it worked out is in the summary
         self.coverage = Coverage(store)
         self.inferred = InferredStore(settings, self.now)
         # Which places provider names new places, by name (naming.py); tests give a fake one so nothing goes out.
@@ -456,28 +457,42 @@ class Learner:
             lines += self.sycophancy.lines()
         if self.form_compare is not None:
             lines += self.form_compare.lines()
+        if self.alarm_clock is not None:
+            lines += self.alarm_clock.lines()
         alarm = self.alarm_line(today)
         if alarm:
             lines.append("For the night review: " + alarm)
         return "\n".join(lines)
 
 
-def propose_alarm(events: list[dict[str, Any]], sleep: dict[str, Any] | None, tomorrow: date, lead_minutes: int, earliest: str) -> str | None:
-    """A proposed alarm for [tomorrow], as a fact for the summary: [lead_minutes] before the first event with a time, or else
-    the usual waking time; never earlier than [earliest]. With the usual hours of sleep it says when to go to bed. None
-    when there is nothing to go on."""
+def alarm_choice(events: list[dict[str, Any]], sleep: dict[str, Any] | None, tomorrow: date, lead_minutes: int, earliest: str) -> tuple[int, str, str] | None:
+    """The one rule for tomorrow's alarm, in minutes from midnight, why, and where it came from (`first_event` or `usual`): [lead_minutes] before the first event with a
+    time, or else the usual waking time; never earlier than [earliest]. None when there is nothing to go on. The adviser's
+    proposal (propose_alarm) and the Despertador (medra/alarm_clock.py) both go through it."""
     timed = [e for e in events if not e.get("all_day") and at(e["start"]).date() == tomorrow]
     first = min(timed, key=lambda e: e["start"]) if timed else None
     if first is not None:
         alarm = minutes(at(first["start"])) - lead_minutes
         why = f"{lead_minutes} min before the first event ({first.get('title') or 'an event'} at {clock(minutes(at(first['start'])))})"
+        source = "first_event"
     elif sleep and sleep.get("end"):
         alarm = parse_clock(sleep["end"])
         why = "the usual waking time; there is no event with a time tomorrow"
+        source = "usual"
     else:
         return None
     if alarm < parse_clock(earliest):
         return None
+    return alarm, why, source
+
+
+def propose_alarm(events: list[dict[str, Any]], sleep: dict[str, Any] | None, tomorrow: date, lead_minutes: int, earliest: str) -> str | None:
+    """A proposed alarm for [tomorrow], as a fact for the summary (alarm_choice). With the usual hours of sleep it says when
+    to go to bed. None when there is nothing to go on."""
+    found = alarm_choice(events, sleep, tomorrow, lead_minutes, earliest)
+    if found is None:
+        return None
+    alarm, why, _ = found
     text = f"A proposed alarm for tomorrow, {WEEKDAYS[tomorrow.weekday()]}: {clock(alarm)}, {why}."
     if sleep and sleep.get("hours"):
         text += f" With their usual {hours_text(float(sleep['hours']))} of sleep, that means going to bed around {clock(alarm - float(sleep['hours']) * 60)}."

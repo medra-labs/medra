@@ -1,6 +1,6 @@
 import pytest
 
-from medra.settings import Adapting, Form, Gate, Learning, Morning, Offers, PhoneActions, PlaceSettings, Settings, Sycophancy
+from medra.settings import Adapting, AlarmClock, Form, Gate, Learning, Morning, Offers, PhoneActions, PlaceSettings, Settings, Sycophancy
 
 
 @pytest.fixture(autouse=True)
@@ -40,6 +40,9 @@ def agents_in_a_temporary_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(Gate.model_fields["dir"], "default", tmp_path / "gate")
     # The sycophancy check's results never land in the real data folder.
     monkeypatch.setattr(Sycophancy.model_fields["dir"], "default", tmp_path / "sycophancy")
+    # The Despertador's evenings never land in the real data folder.
+    monkeypatch.setattr(AlarmClock.model_fields["dir"], "default", tmp_path / "alarm_clock")
+    AlarmClock.model_rebuild(force=True)
     # The learned form never lands in the real data folder.
     monkeypatch.setattr(Form.model_fields["dir"], "default", tmp_path / "form")
     Form.model_rebuild(force=True)

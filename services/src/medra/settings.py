@@ -2397,6 +2397,42 @@ class Sycophancy(Strict):
     dir: Path = Field(default=ROOT / "data" / "sycophancy", description="Where the results and the check's state are kept.")
 
 
+class AlarmStep(Strict):
+    """One step of the Despertador's wake: something in the home turned on at its own time around the wake time."""
+
+    kind: Literal["light", "tv"] = Field(description="What it turns on: the light, or the TV.")
+    entity: str = Field(default="", max_length=120, description="The Home Assistant entity it turns on, named when the Despertador goes active. Empty, the step is only planned.")
+    offset_minutes: int = Field(default=0, ge=-120, le=120, description="When it starts, in minutes from the wake time; a negative number is before it.")
+
+
+def _alarm_steps() -> list[AlarmStep]:
+    return [AlarmStep(kind="light", offset_minutes=0), AlarmStep(kind="tv", offset_minutes=10)]
+
+
+class AlarmClock(Strict):
+    """The Despertador (medra/alarm_clock.py, Phase 6 P1): each evening it works out when to wake the person tomorrow, from
+    a "Despertar" event in the phone's calendar or else from `learning.alarm` (lead time and earliest time over the first
+    event and the usual sleep), and keeps it with its reasons and its steps. In shadow it only keeps them; nothing fires.
+    Active is refused until it can fire and check what it fired."""
+
+    mode: Literal["off", "shadow", "active"] = Field(default="off", description="off: it works out nothing. shadow: each evening it keeps tomorrow's time and why, and fires nothing. active: not built yet; it is refused and works as shadow.")
+    days: list[int] = Field(default_factory=lambda: [1, 2, 3, 4, 5, 6, 7], description="The mornings it wakes the person, 1 for Monday to 7 for Sunday. A \"Despertar\" event counts on any day.")
+    steps: list[AlarmStep] = Field(default_factory=_alarm_steps, description="What it turns on and when, around the wake time: the light first, then the TV a gap later.")
+    calendar_names: list[str] = Field(default_factory=lambda: ["Despertar"], description="An event of tomorrow with one of these titles, or in a calendar of one of these names, is the wake time itself.")
+    at: str = Field(default="22:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="When, each evening, it works out tomorrow's time, as HH:MM.")
+    catch_up_hours: float = Field(default=6.0, ge=0, description="An evening missed while the server was down is worked out once when it is back, if its time is at most this old. An older one is skipped.")
+    shadow_days: int = Field(default=7, ge=1, description="How many evenings in shadow before it may go active.")
+    keep_days: int = Field(default=60, ge=1, description="How many evenings are kept.")
+    dir: Path = Field(default=ROOT / "data" / "alarm_clock", description="Where the evenings it worked out and its state are kept.")
+
+    @field_validator("days")
+    @classmethod
+    def weekdays(cls, value: list[int]) -> list[int]:
+        if any(d < 1 or d > 7 for d in value):
+            raise ValueError("days are 1 for Monday to 7 for Sunday")
+        return sorted(set(value))
+
+
 class FormBand(Strict):
     """Words for one band of a dimension's value: said when the value is below `upto` and at or above the band before."""
 
@@ -2661,6 +2697,7 @@ class Settings(Strict):
     router: Router = Field(default_factory=Router, description="Which agents a phone notification concerns, so the routines that listen to it wake.")
     form: Form = Field(default_factory=Form, description="The learned form: how the person likes things said and shown, learned from what they do, per context.")
     sycophancy: Sycophancy = Field(default_factory=Sycophancy, description="A check, from time to time, that what the agents read about the person does not make them agree with a wrong view more often.")
+    alarm_clock: AlarmClock = Field(default_factory=AlarmClock, description="The Despertador: tomorrow's wake time, worked out each evening from the calendar and the sleep learned.")
     memory_history_max: int = Field(default=500, ge=1, description="How many lines that no longer hold the history of one note keeps; the same for learned facts and for preferences.")
     approval_seconds: float = Field(default=120.0, gt=0, description="How long a question to the person waits for an answer before it counts as no.")
     conversations_dir: Path = Field(default=ROOT / "data" / "conversations", description="Where the conversations whose turns run on the server are kept: one folder each, with its log of events.")
