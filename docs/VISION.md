@@ -16,6 +16,20 @@ Chris Dixon wrote that what the smartest people do on the weekends is what every
 - Find out what it is like to live with agents day to day.
 - It is a project I enjoy and want to build. Being useful for a portfolio is a side effect.
 
+## What Medra bets on
+
+A draft list, in Jose's words from 2026-10-24, kept for when the web tells what Medra bets on and why. They are many
+things, and they come from the same exploration.
+
+- **Agents on the phone, within everyone's reach.** Agents with memory and tools, without a computer and without
+  knowing how to set them up.
+- **Making apps from the phone.** Vibecoding on a phone: ask for an app and Medra builds it.
+- **Software made for each person.** The apps, the way answers come and what Medra knows about you fit you, not the
+  other way round.
+- **Each thing for what it does best.** Small classic models where they are enough, an LLM where it adds something.
+- **Optional, on your own server.** Every piece can be turned off, and the data lives on the person's server.
+- **Useful, not flattering.** Medra learns how you like things said and shown, never what you want to hear.
+
 ## Principles
 
 1. Apps stay. For simple, repeated tasks an app is the better interface.
