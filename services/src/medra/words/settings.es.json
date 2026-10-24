@@ -867,6 +867,10 @@
   "title": "Título en idioma fijo",
   "description": ""
  },
+ "prompts.digest": {
+  "title": "Instrucciones del resumen",
+  "description": "Lo que se le dice al modelo que resume cada conversación por la noche."
+ },
  "prompts.app_maker_skill": {
   "title": "Skill del creador de apps",
   "description": ""
@@ -1054,6 +1058,42 @@
  "memory_history_max": {
   "title": "Historial por nota",
   "description": "Cuántas líneas que ya no valen guarda el historial de una nota; lo mismo para los datos aprendidos y las preferencias."
+ },
+ "memory_digest": {
+  "title": "Resúmenes de conversaciones",
+  "description": "Un resumen corto de cada conversación que terminó, escrito por la noche."
+ },
+ "memory_digest.on": {
+  "title": "Resumir cada conversación",
+  "description": "Si cada conversación que terminó se resume por la noche, después de la consolidación del aprendizaje. Viene desactivado; se ofrece."
+ },
+ "memory_digest.min_messages": {
+  "title": "Mensajes mínimos",
+  "description": "Cuántos mensajes (los tuyos y las respuestas) necesita la parte nueva de una conversación para resumirse. Una más corta espera hasta tenerlos."
+ },
+ "memory_digest.max_per_night": {
+  "title": "Resúmenes por noche",
+  "description": "Cuántas conversaciones se resumen como mucho en una noche. Las demás esperan a la siguiente."
+ },
+ "memory_digest.look_back_days": {
+  "title": "Días hacia atrás",
+  "description": "Cuántos días mira hacia atrás cada noche para buscar conversaciones terminadas. Los turnos más antiguos no se resumen."
+ },
+ "memory_digest.max_chars": {
+  "title": "Caracteres que lee",
+  "description": "Cuántos caracteres de una conversación lee el modelo como mucho; de una más larga, lee la parte final."
+ },
+ "memory_digest.timeout_seconds": {
+  "title": "Segundos por resumen",
+  "description": "Cuánto puede tardar un resumen antes de dejarlo para la noche siguiente."
+ },
+ "memory_digest.speakers": {
+  "title": "Nombres de quien habla",
+  "description": "Cómo nombra la conversación que lee el modelo a quien dijo cada cosa: `person` y `medra`."
+ },
+ "memory_digest.dir": {
+  "title": "Carpeta de resúmenes",
+  "description": "Dónde se guardan los resúmenes, un archivo por día, con lo que ya se resumió. Sin valor, una carpeta `episodes` dentro de memory_dir."
  },
  "approval_seconds": {
   "title": "Segundos de aprobación",
@@ -2242,6 +2282,10 @@
  "title_model": {
   "title": "Modelo de títulos",
   "description": "El modelo que usa el titulador, por su nombre en `models`. El `default` incluido es el modelo más barato configurado; un título no necesita uno más potente."
+ },
+ "memory_model": {
+  "title": "Modelo de los resúmenes",
+  "description": "El modelo que resume cada conversación por la noche (el rol `memory`), por su nombre en `models`. El valor incluido es el mismo que el del titulador, el modelo más barato configurado."
  },
  "title_max_words": {
   "title": "Palabras máximas del título",

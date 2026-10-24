@@ -74,6 +74,15 @@ def before_learning(f: Facts) -> tuple:
     return ("go",)
 
 
+def before_digest(f: Facts) -> tuple:
+    """A conversation digest (memory/digest.py), new with the gate: off holds it, and so does the night's cap."""
+    if not f.enabled:
+        return ("skip", "off")
+    if f.cap and f.count_today >= f.cap:
+        return ("skip", "cap")
+    return ("go",)
+
+
 def before_notice(f: Facts) -> tuple:
     """notify/book.decide_notice before the gate."""
     if not f.enabled:
@@ -98,6 +107,7 @@ BEFORE = {
     Kind.MORNING: before_morning,
     Kind.LEARNING: before_learning,
     Kind.NOTICE: before_notice,
+    Kind.DIGEST: before_digest,
 }
 
 

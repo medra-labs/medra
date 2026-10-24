@@ -1,6 +1,7 @@
 """What Medra offers the person to add, as one list the phone shows (docs/DECISIONS.md, "The morning summary is something
 the person adds"). Nothing on it is on by itself: the morning summary, the adviser agent, each learner and the signals
-that feed the summary and the agents without a learner (notifications, the calendar).
+that feed the summary and the agents without a learner (notifications, the calendar), and a short summary of each
+finished conversation (memory/digest.py).
 
 `offers` is the one function that decides what is offered, for every kind of offer, and `accept` the one that does it.
 Each offer says what it does and what it needs: the phone permissions to ask for before accepting (Android's, by name) and
@@ -40,6 +41,9 @@ class World:
     adviser_hired: Callable[[], bool]
     adviser_exists: Callable[[], bool]
     hire_adviser: Callable[[], None]
+    # The conversation digests (memory/digest.py): whether they are on, and turning them on as the person's own setting.
+    digest_on: Callable[[], bool] | None = None
+    turn_digest_on: Callable[[], None] | None = None
 
 
 def words_of(settings: Settings, language: str | None) -> dict[str, str]:
@@ -68,6 +72,8 @@ def every_offer(world: World) -> list[dict[str, Any]]:
         out.append({"id": "morning", "kind": "morning", "signals": [], "permissions": [], "taken": world.morning_on()})
     if world.adviser_exists():
         out.append({"id": "adviser", "kind": "agent", "agent": s.learning.adviser, "signals": [], "permissions": [], "taken": world.adviser_hired()})
+    if world.digest_on is not None and world.turn_digest_on is not None:
+        out.append({"id": "memory.digest", "kind": "digest", "signals": [], "permissions": [], "taken": world.digest_on()})
     if s.learning.enabled:
         for name in LEARNERS:
             signals = LEARNER_SIGNALS[name]
@@ -114,6 +120,9 @@ def accept(world: World, offer_id: str) -> dict[str, Any]:
     elif offer["kind"] == "agent":
         if not world.adviser_hired():
             world.hire_adviser()
+    elif offer["kind"] == "digest":
+        if world.turn_digest_on is not None:
+            world.turn_digest_on()
     else:
         for kind in offer["signals"]:
             world.learner.store.set_kind(kind, True)

@@ -1,7 +1,7 @@
 """The gate: the one place that decides whether an agent wakes or a notice goes out (docs/DECISIONS.md, "The gate").
 
 Every kind of decision goes through `Gate.decide`: a routine's slot, an event on the server, a routine woken by hand, the
-morning summary, learning's consolidation and every notice. Today the gate has one layer, the rules that were spread over
+morning summary, learning's consolidation, each conversation digest and every notice. Today the gate has one layer, the rules that were spread over
 the waker and the notice book (`RULES`, in the order they always ran), so what it decides is what was decided before.
 
 Each decision is written to a log, one JSON line per decision in one file per day, with the features known at that moment
@@ -36,6 +36,7 @@ class Kind(StrEnum):
     MORNING = "morning"  # the morning summary, an offer the person took
     LEARNING = "learning"  # learning's nightly consolidation, an offer the person took
     NOTICE = "notice"  # a notification to the person's phone
+    DIGEST = "digest"  # a conversation summed up at night (memory/digest.py), an offer the person took
 
 
 class Because(StrEnum):
@@ -129,6 +130,10 @@ RULES: dict[Kind, list[tuple[Rule, Check, Then]]] = {
         (Rule.MISSED, lambda f: f.missed, Then.DROP),
     ],
     Kind.LEARNING: [],
+    Kind.DIGEST: [
+        (Rule.OFF, lambda f: not f.enabled, Then.SKIP),
+        (Rule.CAP, lambda f: bool(f.cap) and f.count_today >= f.cap, Then.SKIP),
+    ],
     Kind.NOTICE: [
         (Rule.OFF, lambda f: not f.enabled, Then.SKIP),
         (Rule.NO_AGENT, lambda f: not f.has_agent, Then.SKIP),
