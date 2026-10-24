@@ -34,7 +34,7 @@ from medra.steps import DONE as STEPS_DONE
 from medra.steps import FAILED as STEPS_FAILED
 from medra.steps import PREPARING, StepRunner
 from medra.wake.gate import BY_PERSON, Because, Facts, Gate, Kind, Then, Verdict
-from medra.wake.routines import Event, EventKind, Routine, RoutineBook, RoutineError, cron_of, route
+from medra.wake.routines import Event, EventKind, Routine, RoutineBook, RoutineError, cron_of, held, route
 
 log = logging.getLogger("medra")
 
@@ -287,8 +287,13 @@ class Waker:
 
     async def wake(self, routine: Routine, trigger: dict[str, Any]) -> dict[str, Any]:
         """Wakes [routine] for [trigger] unless something says not now, which is logged as the reason. By hand skips the
-        quiet hours and the daily cap: the person asked. The gate decides (wake/gate.py)."""
+        quiet hours and the daily cap: the person asked. The gate decides (wake/gate.py). A proposed or paused routine is
+        skipped before it unless the person asked (routines.held), and the log says which."""
         row = self._row(routine, trigger)
+        if (why := held(routine, trigger["kind"])) is not None:
+            out = {**row, "outcome": SKIPPED, "reason": why}
+            self.log.write(out)
+            return out
         verdict = self.consider(routine, trigger, row)
         return await self._act(routine, trigger, row, verdict)
 

@@ -213,6 +213,29 @@ def listens(routine: Routine, event: Event) -> bool:
     return False
 
 
+# The wake trigger that is the person asking from the phone (a tap on the routine, "Probar ahora"). An app's button is not:
+# its part is code the person did not write, so it runs only what the person turned on.
+BY_THE_PERSON = "manual"
+
+
+def held(routine: Routine, trigger: str) -> str | None:
+    """Why [routine] does not run for a wake whose trigger kind is [trigger], or None when it runs. A routine an agent
+    proposed, or one the person paused, runs only when the person asks; an app, a slot or an event never runs it. Every way
+    of waking a routine goes through here (Waker.wake), and so does what an app may name of the person's routines (offered)."""
+    if trigger == BY_THE_PERSON:
+        return None
+    if routine.proposed:
+        return "proposed"
+    if routine.paused:
+        return "paused"
+    return None
+
+
+def offered(routines: list[Routine]) -> list[Routine]:
+    """The routines an app may name: the ones that run when something other than the person wakes them."""
+    return [r for r in routines if held(r, "app") is None]
+
+
 def route(event: Event, routines: list[Routine]) -> list[Routine]:
     """The routines an event wakes. Every event kind goes through here, and a paused routine wakes for none."""
     return [r for r in routines if not r.paused and listens(r, event)]

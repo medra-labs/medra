@@ -4,7 +4,7 @@ medra.routines.run and .runs are routine_run and routine_runs under `routine:<ag
 
 import json
 import re
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import pytest
@@ -14,8 +14,9 @@ from medra.apps.book import AppBook
 from medra.apps.sandbox import hosts_of, sandbox_faults
 from medra.server import create_app
 from medra.settings import Settings
-from medra.tools.routines import declared_routine, ref_of, scope_of
+from medra.tools.routines import declared_routine, every_ref, for_builder, ref_of, scope_of
 from medra.wake.gate import BY_PERSON, Because
+from medra.wake.routines import Routine, RoutineBook, change_of, held, offered
 
 from tests.test_wake import Model, server_settings
 
@@ -161,3 +162,48 @@ def test_the_guides_despertador_example_passes_the_walls():
     assert tools == ["routine:general/a1b2c3d4"]
     assert sandbox_faults(html, 20_000, tools, known={"app_data"}) == []
     assert "medra.routines.run(" in html and "medra.routines.runs(" in html and ".catch(" in html
+
+
+@pytest.mark.parametrize(
+    ("proposed", "paused", "trigger", "why"),
+    [
+        (False, False, "manual", None),
+        (False, False, "app", None),
+        (False, False, "time", None),
+        (False, False, "event", None),
+        (False, True, "manual", None),
+        (False, True, "app", "paused"),
+        (False, True, "time", "paused"),
+        (False, True, "event", "paused"),
+        (True, True, "manual", None),
+        (True, True, "app", "proposed"),
+        (True, True, "time", "proposed"),
+        (True, True, "event", "proposed"),
+    ],
+)
+def test_only_the_person_runs_a_proposed_or_paused_routine(proposed, paused, trigger, why):
+    routine = Routine(id="r1", agent="general", name="R", prompt="p", paused=paused, proposed=proposed, conversation="c1", created=datetime(2026, 10, 24), since=datetime(2026, 10, 24))
+    assert held(routine, trigger) == why
+    assert (offered([routine]) == [routine]) is (not proposed and not paused)
+
+
+def test_an_app_neither_sees_nor_runs_a_proposed_or_paused_routine(tmp_path):
+    s, app = with_app(tmp_path, [])
+    with TestClient(create_app(s, provider_of=lambda st, name: Model())) as c:
+        book = RoutineBook(s)
+        steps = {"name": "Propuesta", "schedule": {"kind": "day", "at": "07:00"}, "steps": [{"kind": "wait", "seconds": 0.05}]}
+        proposed = book.create("general", change_of(steps), proposed=True)
+        paused = c.post("/agents/general/routines", json={**steps, "name": "Pausada", "paused": True}).json()
+        on = c.post("/agents/general/routines", json={**steps, "name": "Activa"}).json()
+        assert set(every_ref(book)) == {f"general/{on['id']}"}
+        told = for_builder(s, book)
+        assert "Activa" in told and "Propuesta" not in told and "Pausada" not in told
+        for ref, why in ((f"general/{proposed.id}", "proposed"), (f"general/{paused['id']}", "paused")):
+            AppBook(s, today=date(2026, 10, 24)).set_screen(app, c.get(f"/apps/{app}").json()["program"], [f"routine:{ref}"])
+            c.post(f"/apps/{app}/grants", json={"tool": f"routine:{ref}", "permission": "allow"})
+            ran = json.loads(c.post(f"/apps/{app}/tools/routine_run", json={"args": {"routine": ref}}).json()["result"])
+            assert ran["outcome"] == "skipped" and ran["reason"] == why, ran
+        assert c.get("/decisions", params={"kind": "routine_manual"}).json() == []
+        # The person's own tap still runs it.
+        tried = c.post(f"/routines/general/{proposed.id}/try").json()
+        assert tried["wake"]["outcome"] != "skipped", tried

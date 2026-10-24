@@ -20,7 +20,7 @@ from medra.harness.manifest import Effect
 from medra.settings import Settings
 from medra.tools.registry import Failed, Said, ToolEntry, define
 from medra.wake.api import next_slot
-from medra.wake.routines import Routine, RoutineBook, RoutineError
+from medra.wake.routines import Routine, RoutineBook, RoutineError, offered
 from medra.wake.waker import RUNNING, Waker
 
 SCOPE = "routine:"
@@ -48,8 +48,9 @@ def declared_routine(tool: str) -> str | None:
 
 
 def every_ref(routines: RoutineBook) -> dict[str, Routine]:
-    """Every routine of the person, by its reference."""
-    return {f"{r.agent}/{r.id}": r for r in routines.every()}
+    """The routines an app may name, by reference: every one of the person's but the ones only the person runs (a proposed
+    or paused one, wake/routines.offered)."""
+    return {f"{r.agent}/{r.id}": r for r in offered(routines.every())}
 
 
 def for_builder(settings: Settings, routines: RoutineBook) -> str:
