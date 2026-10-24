@@ -68,6 +68,7 @@ class Rule(StrEnum):
     AGENT_PAUSED = "agent_paused"
     CAP = "cap"
     STILL_RUNNING = "still_running"
+    INTERRUPT = "interrupt"  # the learned form says the person prefers fewer interruptions now (medra/form.py)
 
 
 class Then(StrEnum):
@@ -95,6 +96,8 @@ class Facts:
     has_agent: bool = True
     granted: bool = True
     muted: bool = False
+    # The learned form's interrupt dimension says to hold a notice now (form.holds_notice). Only notices read it.
+    interrupt: bool = False
 
 
 @dataclass(frozen=True)
@@ -151,6 +154,8 @@ RULES: dict[Kind, list[tuple[Rule, Check, Then]]] = {
         (Rule.MUTED, lambda f: f.muted, Then.SKIP),
         (Rule.QUIET, lambda f: f.quiet, Then.SKIP),
         (Rule.CAP, lambda f: bool(f.cap) and f.count_today >= f.cap, Then.SKIP),
+        # Last: the learned form can only hold a notice every other rule let through, never send one.
+        (Rule.INTERRUPT, lambda f: f.interrupt, Then.SKIP),
     ],
 }
 
@@ -288,6 +293,8 @@ class Gate:
     runs: Any = None  # the runs, for what a woken run did and what the person answered
     seen: Any = None  # the home's away block's Seen, for what the person opened
     writes: Callable[[str], bool] = lambda tool: False  # whether a tool changes something
+    # Told what the person did about a decision (its row and what), for the learned form (form.FormStore.heard_notice).
+    heard: Callable[[dict[str, Any], str], Any] | None = None
     _quiet_for: dict[tuple[str, str], tuple[str, str]] = field(default_factory=dict)
     _settled_at: datetime | None = None
 
@@ -436,9 +443,17 @@ class Gate:
         if not decision_id or what not in PERSON or not self.settings.gate.log:
             return False
         try:
-            return self.log.add(decision_id, person=[what], **({"person_at": {what: at}} if at else {}), **({"via": via} if via else {}))
+            added = self.log.add(decision_id, person=[what], **({"person_at": {what: at}} if at else {}), **({"via": via} if via else {}))
         except OSError:
             return False
+        if added and self.heard is not None:
+            try:
+                row = self.log.get(decision_id)
+                if row is not None:
+                    self.heard(row, what)
+            except Exception:
+                pass  # what learns from it must never lose what the person did
+        return added
 
     def outcome(self, decision: dict[str, Any], wake: dict[str, Any] | None = None, notice: dict[str, Any] | None = None, now: datetime | None = None) -> dict[str, Any]:
         """What came of [decision] as far as the server can tell now: what it produced, what the person did and a label.

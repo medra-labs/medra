@@ -28,7 +28,7 @@ from typing import Any
 from medra.harness.runs import ID, Runs
 from medra.incognito import is_incognito
 from medra.learning.store import write_atomic
-from medra.profile import profile_prompt
+from medra.form import person_prompt
 from medra.providers.fallback import Restart
 from medra.settings import Settings
 from medra.wake.gate import Because, Facts, Kind, rules
@@ -262,7 +262,7 @@ class Digests:
         try:
             ref = s.models[s.memory_model]
             provider = self.provider_of()
-            messages = [{"role": "system", "content": "\n\n".join(p for p in (s.prompts.digest, profile_prompt(s, "memory")) if p)}, {"role": "user", "content": self.transcript(part)}]
+            messages = [{"role": "system", "content": "\n\n".join(p for p in (s.prompts.digest, person_prompt(s, "memory")) if p)}, {"role": "user", "content": self.transcript(part)}]
             text = ""
             async with asyncio.timeout(s.memory_digest.timeout_seconds):
                 async for item in provider.stream(messages, model=ref.model, temperature=ref.temperature):

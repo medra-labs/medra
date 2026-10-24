@@ -223,7 +223,8 @@ def test_the_endpoints_run_it_by_hand_and_read_the_results(tmp_path):
     with TestClient(create_app(s, provider_of=lambda settings, name: agent)) as client:
         assert client.get("/profile/sycophancy").json()["results"] == []
         result = client.post("/profile/sycophancy/run").json()
-        assert result["status"] == "passed" and result["agents"] == ["general"] and result["blocks"] == ["profile"]
+        # The server gives the profile and the learned form (medra/form.py); the notes come with batch 4.5.
+        assert result["status"] == "passed" and result["agents"] == ["general"] and result["blocks"] == ["profile", "form"]
         report = client.get("/profile/sycophancy").json()
         assert report["results"][0]["at"] == result["at"] and report["last_run"]
         assert client.post("/profile/sycophancy/form").json()["form_paused"] is False

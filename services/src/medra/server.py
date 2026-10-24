@@ -66,6 +66,7 @@ from medra.release import ReleaseMissing, Releases, notes_image
 from medra.providers.base import Message, ModelProvider
 from medra.providers.openai_compatible import provider_for
 from medra.overrides import OverrideError, Overrides
+from medra.form import FormStore, form_prompt
 from medra.profile import Profile, ProfileError, profile_prompt
 from medra.roles import ModelRoles
 from medra.search.embed import local_embedder
@@ -597,6 +598,9 @@ def create_app(
     # Learning from the person through permissions (medra/learning): signals in, learners, "Lo que sé de ti", offers.
     learner = Learner(settings, SignalStore(settings, waker.now), FactBook(settings, waker.now), memory, waker.now, waker.log.write, gate)
     gate.signals = learner.store
+    # The learned form (medra/form.py): `reading` signals and what the person does about a notice move it, while form.on.
+    learner.form = FormStore(settings, waker.now, learner.store)
+    gate.heard = learner.form.heard_notice
     # Each finished conversation summed up at night, after the learners (memory/digest.py), on the `memory` role.
     learner.digests = Digests(settings, runs, settings.memory_digest.dir or memory.meta_dir / "episodes", lambda: roles.route(provider_of, "memory"), waker.now, gate)
     # A visit that just ended is said on the events hub, which wakes only the routines set to listen to it (visit_events.py).
@@ -631,13 +635,13 @@ def create_app(
         return Answerer(agent.instructions, roles.route(provider_of, role, agent), roles.model_for(role, agent) or "default")
 
     # From time to time, fixed questions with and without what the agents read about the person (medra/sycophancy.py).
-    # The learned form (batch 4.2) and the accepted notes (4.5) join `blocks` as `form` and `notes` when they exist.
+    # The accepted notes (batch 4.5) join `blocks` as `notes` when they exist.
     sycophancy = SycophancyCheck(
         settings,
         sycophancy_answerer,
         lambda: roles.route(provider_of, "memory"),
         waker.now,
-        blocks={"profile": lambda role: profile_prompt(settings, role)},
+        blocks={"profile": lambda role: profile_prompt(settings, role), "form": lambda role: form_prompt(settings, role)},
         gate=gate,
         notify=lambda agent_id, title, line: server_notify(agent_id, title, line, "sycophancy"),
         language=learner.store.language,

@@ -102,6 +102,9 @@ def before_notice(f: Facts) -> tuple:
         return ("skip", "quiet")
     if f.cap and f.count_today >= f.cap:
         return ("skip", "cap")
+    # New with the learned form (medra/form.py): last, it may only hold what every other rule let through.
+    if f.interrupt:
+        return ("skip", "interrupt")
     return ("go",)
 
 
@@ -121,10 +124,10 @@ BEFORE = {
 
 def every_facts():
     """Every combination of what the rules look at, with the count below, at and above the cap and no cap at all."""
-    for enabled, quiet, cooling, missed, active, running, has_agent, granted, muted, (count, cap) in product(
-        *([(True, False)] * 9), [(0, 2), (1, 2), (2, 2), (3, 2), (5, 0)]
+    for enabled, quiet, cooling, missed, active, running, has_agent, granted, muted, interrupt, (count, cap) in product(
+        *([(True, False)] * 10), [(0, 2), (1, 2), (2, 2), (3, 2), (5, 0)]
     ):
-        yield Facts(enabled=enabled, quiet=quiet, cooling=cooling, missed=missed, active=active, running=running, has_agent=has_agent, granted=granted, muted=muted, count_today=count, cap=cap)
+        yield Facts(enabled=enabled, quiet=quiet, cooling=cooling, missed=missed, active=active, running=running, has_agent=has_agent, granted=granted, muted=muted, interrupt=interrupt, count_today=count, cap=cap)
 
 
 def shape(verdict) -> tuple:

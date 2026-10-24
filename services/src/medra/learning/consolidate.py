@@ -66,6 +66,7 @@ class Learner:
         self.proposals: Any = None  # memory/proposals.py; after the summaries, changes to the notes proposed to the person
         self.sycophancy: Any = None  # medra/sycophancy.py; the server gives it, and its last result is in the summary
         self.notifications: Any = None  # wake/router.py; the server gives it, and notifications that arrive become events
+        self.form: Any = None  # medra/form.py's FormStore; the server gives it, and `reading` signals move the learned form
         self.coverage = Coverage(store)
         self.inferred = InferredStore(settings, self.now)
         # Which places provider names new places, by name (naming.py); tests give a fake one so nothing goes out.

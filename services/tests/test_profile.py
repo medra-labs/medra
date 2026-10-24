@@ -327,6 +327,20 @@ def memory(s: Settings, model: Recorder) -> None:
     asyncio.run(Digests(s, Runs(s.conversations_dir), s.conversations_dir.parent / "episodes", lambda: model, lambda: now).night())
 
 
+def router(s: Settings, model: Recorder) -> None:
+    """The router's grey zone (wake/router.py): a classifier asked about a notification, told nothing about the person."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from medra.providers.fallback import single
+    from medra.settings import Router as RouterSettings
+    from medra.wake.router import Router, asker, candidates_of
+
+    s = s.model_copy(update={"router": RouterSettings(enabled=True, llm=True, words_half=1.0)})
+    agents = [SimpleNamespace(id="study", description="exams and homework"), SimpleNamespace(id="money", description="bank payments and bills")]
+    asyncio.run(Router(s, lambda: candidates_of(s, agents), None, asker(lambda: single(s, "default", model))).route("exams"))
+
+
 # Every kind of role in roles.py, with the real path its prompt is made on. A new kind fails the first test until it is here.
 PATHS = {
     "agent": [("agent:general", chat_as("general")), ("agent:planner", chat_as("planner")), ("agent:general", in_app)],
@@ -338,7 +352,10 @@ PATHS = {
     "titler": [("titler", titler)],
     "page": [("page", page)],
     "memory": [("memory", memory)],
+    "router": [("router", router)],
 }
+# Roles whose model is asked a question about an event, not to answer the person: told nothing about them.
+TOLD_NOTHING = {"router"}
 
 
 def test_the_table_has_every_kind_of_role():
@@ -350,6 +367,9 @@ def test_every_role_is_told_the_profile_through_the_one_function(tmp_path, role,
     s = seeded(tmp_path)
     model = Recorder()
     drive(s, model)
+    if role in TOLD_NOTHING:
+        assert model.systems and all("José" not in m and "From the profile" not in m for m in model.systems), role
+        return
     expected = profile_prompt(s, role)
     assert expected and model.systems, role
     assert all(expected in system for system in model.systems), (role, model.systems[0][-1500:])
@@ -377,3 +397,39 @@ def test_a_change_on_the_phone_reaches_the_next_turn(tmp_path):
             list(response.iter_lines())
     assert "They like to be addressed as Jose." in model.systems[0]
     assert json.loads(s.profile_file.read_text())["preferences"]["address"]["person"]["value"] == "Jose"
+
+
+# --- the learned form reaches every role that answers the person, through the same path ---------------------------
+
+
+def formed(tmp_path) -> Settings:
+    """Only the name in the profile, and a learned form that says "very short" in no particular context."""
+    from datetime import datetime
+
+    from medra.form import FormStore
+    from medra.settings import Form, Sycophancy
+
+    s = config(tmp_path, form=Form(on=True, dir=tmp_path / "form"), sycophancy=Sycophancy(dir=tmp_path / "sycophancy"))
+    Profile(s).set("name", "José")
+    now = datetime.now().astimezone()
+    store = FormStore(s)
+    for i in range(30):
+        store.observe("asked_shorter", {}, now, seen=f"s{i}")
+    return s
+
+
+@pytest.mark.parametrize(("role", "drive"), [row for rows in PATHS.values() for row in rows], ids=lambda v: v if isinstance(v, str) else "")
+def test_every_role_takes_the_learned_form_through_the_one_function(tmp_path, role, drive):
+    from medra.form import form_prompt, takes_form
+
+    s = formed(tmp_path)
+    model = Recorder()
+    drive(s, model)
+    assert model.systems, role
+    block = form_prompt(s, role)
+    if takes_form(s, role) and role not in TOLD_NOTHING:
+        assert "Very short: three lines at most." in block
+        assert all(block in system for system in model.systems), (role, model.systems[0][-1500:])
+    else:
+        assert block == ""
+        assert all("three lines at most" not in system for system in model.systems), role

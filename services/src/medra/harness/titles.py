@@ -27,7 +27,7 @@ from medra.harness.manifest import AgentManifest
 from medra.harness.runs import ID, Runs
 from medra.providers.base import ModelProvider
 from medra.providers.fallback import Restart
-from medra.profile import profile_prompt
+from medra.form import person_prompt
 from medra.settings import Settings
 
 log = logging.getLogger("medra")
@@ -264,7 +264,7 @@ class Titles:
         language = s.prompts.title_fixed_language.replace("{language}", s.language) if s.language else s.prompts.title_follow_language
         # The profile comes in through the same function as every agent's; the titler takes only the language from it
         # (profile_roles), for a message whose own language is unclear.
-        profile = profile_prompt(s, "titler")
+        profile = person_prompt(s, "titler")
         return "\n\n".join(p for p in (self.manifest().instructions.replace("{max_words}", str(s.title_max_words)), language, profile) if p)
 
     async def generate(self, message: str) -> str | None:

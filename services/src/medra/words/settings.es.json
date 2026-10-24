@@ -331,6 +331,22 @@
   "title": "Al apagar los puntos, borrar lo guardado",
   "description": "Qué hace apagar esta señal con lo guardado: sí lo borra, no lo guarda hasta que caduque. Sin elegir, el móvil pregunta cada vez y puede recordar aquí tu respuesta."
  },
+ "learning.reading": {
+  "title": "Cómo lees",
+  "description": "Cómo lee la persona en Medra: hasta dónde baja en una respuesta y cuánto tiempo, si abre una pantalla o la salta, y cuándo pide algo más corto o más largo. La forma aprendida aprende de ello (medra/form.py)."
+ },
+ "learning.reading.on": {
+  "title": "Lectura activada",
+  "description": "Si el servidor recibe esta señal antes de que la persona diga nada. Apagada: se ofrece, y solo se guarda cuando la persona la permite."
+ },
+ "learning.reading.retention_days": {
+  "title": "Días de lectura guardados",
+  "description": "Cuántos días de esta señal se guardan. Los más antiguos se borran."
+ },
+ "learning.reading.delete_on_off": {
+  "title": "Al apagar la lectura, borrar lo guardado",
+  "description": "Qué hace apagar esta señal con lo guardado: sí lo borra, no lo guarda hasta que caduque. Sin elegir, el móvil pregunta cada vez y puede recordar aquí tu respuesta."
+ },
  "learning.sleep": {
   "title": "Sueño",
   "description": "Aprender cuándo duerme la persona."
@@ -3306,6 +3322,114 @@
  "prompts.app_maker_capabilities": {
   "title": "Capacidades para el constructor",
   "description": ""
+ },
+ "form": {
+  "title": "Forma aprendida",
+  "description": "La forma aprendida: cómo le gusta a la persona que se le digan y se le muestren las cosas, aprendido de lo que hace, según el contexto."
+ },
+ "form.on": {
+  "title": "Forma aprendida activada",
+  "description": "Si la forma aprendida se guarda y llega a los agentes. Apagada, ninguna señal la mueve y ningún prompt la dice."
+ },
+ "form.dir": {
+  "title": "Carpeta de la forma aprendida",
+  "description": "Dónde se guardan las distribuciones de la forma aprendida."
+ },
+ "form.dimensions": {
+  "title": "Dimensiones",
+  "description": "Las dimensiones, en el orden en que las dice el bloque."
+ },
+ "form.evidence": {
+  "title": "Qué mueve cada señal",
+  "description": "Qué mueve cada tipo de señal, hacia qué lado y cuánto."
+ },
+ "form.contexts": {
+  "title": "Contextos",
+  "description": "Qué contextos cuentan, del que más dice al que menos. Un valor se busca primero para todos juntos, luego para cada uno solo en este orden y luego sin contexto."
+ },
+ "form.moments": {
+  "title": "Momentos del día",
+  "description": "Los momentos del día; el primero que encaja es el momento."
+ },
+ "form.place_kinds": {
+  "title": "Tipos de sitio",
+  "description": "El tipo de un sitio, según el nombre que le dio la persona (en minúsculas). Un sitio sin tipo aquí no es un contexto."
+ },
+ "form.place_fresh_minutes": {
+  "title": "Minutos que un sitio sigue contando",
+  "description": "Cuánto tiempo después de irse de un sitio sigue contando como el sitio donde está la persona."
+ },
+ "form.default_device": {
+  "title": "Dispositivo por defecto",
+  "description": "El dispositivo del que se supone que viene un turno o una señal cuando no lo dice."
+ },
+ "form.min_signals": {
+  "title": "Señales mínimas",
+  "description": "Cuántas señales necesita una dimensión en un contexto para usarse en él."
+ },
+ "form.max_sd": {
+  "title": "Desviación máxima",
+  "description": "La mayor desviación típica de la distribución con la que una dimensión se usa en un contexto."
+ },
+ "form.half_life_days": {
+  "title": "Vida media de una señal",
+  "description": "A los cuántos días una señal cuenta la mitad. Sin valor: las señales no pierden peso."
+ },
+ "form.read_depth": {
+  "title": "Hasta dónde es leer",
+  "description": "Hasta dónde (de 0 a 1) hay que bajar en una respuesta para que cuente como leída hasta el final."
+ },
+ "form.cut_depth": {
+  "title": "Por debajo es cortar",
+  "description": "Por debajo de hasta dónde una respuesta que se deja cuenta como cortada. Entre medias no dice nada."
+ },
+ "form.min_read_seconds": {
+  "title": "Segundos mínimos de lectura",
+  "description": "Una respuesta que se baja hasta el final en menos de esto se ha ojeado, no leído: no dice nada."
+ },
+ "form.notice_signals": {
+  "title": "Señales de los avisos",
+  "description": "Lo que hizo la persona con un aviso (los resultados de la puerta) y la señal de la forma que es."
+ },
+ "form.roles": {
+  "title": "Papeles que la leen",
+  "description": "Qué papeles reciben el bloque en su prompt, por tipo o por id: los que responden a la persona. El planificador y el constructor de apps, el que pone títulos, los resúmenes y el enrutador no."
+ },
+ "form.header": {
+  "title": "Primera línea del bloque",
+  "description": "La primera línea del bloque. {where} es el contexto en palabras, como ` (phone, weekday morning)`, o nada."
+ },
+ "form.words": {
+  "title": "Palabras de los contextos",
+  "description": "Cómo se dice cada contexto en la primera línea del bloque (`moment.<id>`, `place.<kind>`, `device.<name>`). Uno que no esté aquí se deja fuera."
+ },
+ "form.cap_tokens": {
+  "title": "Limitar la respuesta por la longitud",
+  "description": "Si la longitud también limita los tokens de la respuesta final. Apagado, la longitud solo orienta."
+ },
+ "form.cap_dimension": {
+  "title": "Dimensión del límite",
+  "description": "La dimensión que lee el límite (alta es más corta)."
+ },
+ "form.interrupt_dimension": {
+  "title": "Dimensión de las interrupciones",
+  "description": "La dimensión que lee la puerta para retener un aviso (alta es menos interrupciones)."
+ },
+ "form.length_caps": {
+  "title": "Límites por longitud",
+  "description": "Los límites de la respuesta final según el valor de la longitud; se aplica el primero cuyo `from_value` alcanza el valor."
+ },
+ "form.interrupt_holds": {
+  "title": "Retener avisos por las interrupciones",
+  "description": "Si la dimensión de interrupciones puede retener avisos en la puerta. Nunca retiene una pregunta que espera a la persona."
+ },
+ "form.interrupt_hold_from": {
+  "title": "Retener desde",
+  "description": "Desde qué valor de interrupciones (alto es menos interrupciones) se retiene un aviso."
+ },
+ "form.keep_seen": {
+  "title": "Señales recordadas",
+  "description": "Cuántas señales ya contadas se recuerdan, para que una enviada otra vez no cuente dos veces."
  },
  "sycophancy": {
   "title": "Prueba de complacencia",

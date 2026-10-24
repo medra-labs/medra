@@ -84,6 +84,28 @@ class PointItem(Item):
     accuracy_m: float | None = Field(default=None, ge=0, description="How far the true position may be, in metres, as the phone's fix says.")
 
 
+class ReadingItem(Item):
+    """How the person read something in Medra (the learned form, medra/form.py). One of three events:
+    `answer` (how far down an answer was read, `depth`, and for how long), `screen` (a screen opened and used, or skipped
+    to read the text: `opened`) and `asked` (the person asked for shorter, longer, more visual or plain text: `asked`)."""
+
+    at: AwareDatetime
+    event: Literal["answer", "screen", "asked"]
+    ref: str | None = Field(default=None, max_length=200, description="The answer's or screen's id on the phone (conversation and turn), so an item sent again is the same item.")
+    depth: float | None = Field(default=None, ge=0, le=1, description="answer: how far down it was read, 0 to 1.")
+    seconds: float | None = Field(default=None, ge=0, le=86_400, description="How long it was in view.")
+    opened: bool | None = Field(default=None, description="screen: true when opened and used, false when skipped to the text.")
+    asked: Literal["shorter", "longer", "visual", "text"] | None = Field(default=None, description="asked: what the person asked for.")
+    device: Literal["phone", "computer"] | None = Field(default=None, description="Where it was read. Unset, form.default_device.")
+
+    @model_validator(mode="after")
+    def _complete(self) -> "ReadingItem":
+        needed = {"answer": self.depth, "screen": self.opened, "asked": self.asked}[self.event]
+        if needed is None:
+            raise ValueError({"answer": "an answer needs depth", "screen": "a screen needs opened", "asked": "asked needs what was asked"}[self.event])
+        return self
+
+
 @dataclass(frozen=True)
 class Kind:
     name: str
@@ -102,6 +124,8 @@ KINDS: dict[str, Kind] = {
     "calendar": Kind("calendar", CalendarItem, "start", lambda i: str(i["id"]), (), lambda s: True, "read_calendar"),
     "location": Kind("location", LocationItem, "start", lambda i: f"{i['place']}|{i['start']}", ("lat", "lon", "accuracy_m"), lambda s: bool(getattr(s, "raw", False)), "background_location"),
     "points": Kind("points", PointItem, "at", lambda i: str(i["at"]), (), lambda s: True, "background_location"),
+    # Collected inside Medra's own screens: no phone permission, only its switch.
+    "reading": Kind("reading", ReadingItem, "at", lambda i: f"{i['event']}|{i.get('ref') or ''}|{i.get('asked') or ''}|{i['at']}", (), lambda s: True, "none"),
 }
 
 Refusal = Literal["unknown", "server_off", "off"]

@@ -38,7 +38,8 @@ StreamItem = str | ToolCall | Reasoning | Preparing
 
 
 class ModelProvider(Protocol):
-    """The one interface the agent loop talks to. A provider turns messages into a stream of text and tool calls."""
+    """The one interface the agent loop talks to. A provider turns messages into a stream of text and tool calls. It may
+    also take `max_tokens`, a cap on the answer, which is passed only when one is set (the learned form's length)."""
 
     def stream(
         self,
