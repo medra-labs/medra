@@ -13,3 +13,10 @@ mode = "hybrid"
 # The wake model learns in shadow: it writes shadow_p next to each decision and the rules keep deciding.
 [gate.model]
 mode = "shadow"
+
+# Each finished conversation is summed up at night, and changes to the notes are proposed from it (never written until Jose accepts).
+[memory_digest]
+on = true
+
+[memory_proposals]
+on = true
