@@ -46,6 +46,15 @@ TABLE = [
     ("https://rebind.example/", "GET", None, ["fe80::1"], False, "never"),
     ("https://rebind.example/", "GET", None, ["ff02::1"], False, "never"),
     ("https://rebind.example/", "GET", None, ["fc00::1"], False, "private"),
+    # NAT64: the well-known prefix is judged by the IPv4 address it carries; the local-use one is never reached.
+    ("https://rebind.example/", "GET", None, ["64:ff9b::a00:5"], False, "NAT64"),
+    ("https://rebind.example/", "GET", None, ["64:ff9b::7f00:1"], False, "NAT64"),
+    ("https://rebind.example/", "GET", None, ["64:ff9b::a9fe:a9fe"], False, "NAT64"),
+    ("https://rebind.example/", "GET", None, [*PUBLIC, "64:ff9b::c0a8:101"], False, "NAT64"),
+    ("https://rebind.example/", "GET", None, ["64:ff9b:1::a00:5"], False, "local NAT64"),
+    ("https://rebind.example/", "GET", None, ["64:ff9b:1:ffff::5db8:d70e"], False, "local NAT64"),
+    ("https://[64:ff9b::7f00:1]/", "GET", None, PUBLIC, False, "NAT64"),
+    ("https://rebind.example/", "GET", None, ["64:ff9b::5db8:d70e"], True, "network:rebind.example"),
     # Addresses written in other ways: decimal, octal, hex, short, mapped, IPv6 loopback.
     ("https://2130706433/", "GET", None, PUBLIC, False, "https"),
     ("https://0177.0.0.1/", "GET", None, PUBLIC, False, "https"),

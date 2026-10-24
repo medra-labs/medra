@@ -37,6 +37,10 @@ DEFAULT_PORT = {"https": 443, "http": 80}
 NOT_HTTPS = "The address must be https, with no port and no credentials."
 # The ranges a connection marked private may reach: RFC 1918, the tailnet's shared space (100.64.0.0/10) and loopback.
 PRIVATE = tuple(ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "127.0.0.0/8", "::1/128"))
+# NAT64 (RFC 6052, RFC 8215): IPv6 addresses that a gateway turns into IPv4 ones. The well-known prefix holds the IPv4
+# address in its last 32 bits; the local-use prefix places it as each network decides, so it is never reached.
+NAT64 = ipaddress.ip_network("64:ff9b::/96")
+NAT64_LOCAL = ipaddress.ip_network("64:ff9b:1::/48")
 HOST = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$")
 NUMERIC_LABEL = re.compile(r"^(0x[0-9a-f]*|[0-9]+)$")
 # Ways to step outside a path prefix once the server at the other end decodes the path.
@@ -143,6 +147,13 @@ def address_refused(ip: str, private: bool) -> str | None:
         return f"{ip} is not an address"
     if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
         return f"{ip} is an IPv4 address written as IPv6"
+    if isinstance(address, ipaddress.IPv6Address) and address in NAT64_LOCAL:
+        return f"{ip} is an IPv4 address behind a local NAT64"
+    if isinstance(address, ipaddress.IPv6Address) and address in NAT64:
+        # The well-known prefix carries the IPv4 address it reaches in its last 32 bits: that one is what is judged.
+        inner = ipaddress.IPv4Address(int(address) & 0xFFFFFFFF)
+        why = address_refused(str(inner), private)
+        return f"{ip} reaches {inner} through NAT64, and {why}" if why else None
     if address.is_link_local or address.is_unspecified or address.is_multicast:
         return f"{ip} is never reached"
     if address.is_global:
