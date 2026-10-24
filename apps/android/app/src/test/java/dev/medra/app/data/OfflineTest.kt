@@ -103,7 +103,9 @@ class OfflineTest {
 
   @Test
   fun reads_nobody_needs_from_before_are_not_kept() {
-    for (path in listOf("/devices/me", "/app/latest", "/phone/actions", "/approve/x", "/notifications/pending", "/pictures?q=a")) {
+    for (path in listOf("/devices/me", "/app/latest", "/phone/actions", "/approve/x", "/notifications/pending", "/pictures?q=a",
+      // A kept "verified" would silence the alarm with the server out of reach (alarm/AlarmFallback.kt).
+      "/alarm-clock/tonight")) {
       assertEquals(path, Offline.Live, offlineRule("GET", path))
     }
   }

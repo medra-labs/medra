@@ -337,6 +337,8 @@ class QuestionWorker(context: Context, params: WorkerParameters) : CoroutineWork
   override suspend fun doWork(): Result {
     val notices = AgentNotices.start(applicationContext)
     runCatching { notices.check() }
+    // Without a push, tonight's alarm is read with the background passes.
+    runCatching { dev.medra.app.alarm.AlarmFallback.refresh(applicationContext) }
     val watch = QuestionWatch.start(applicationContext)
     val settings = watch.settings
     val left = watch.pass(settings.followMinutes * 60_000L)

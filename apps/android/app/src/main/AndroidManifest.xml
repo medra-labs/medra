@@ -10,6 +10,13 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- An agent sets an alarm or a timer in the clock app (phone/PhoneActions.kt). A normal permission: nothing to grant. -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- The phone's own alarm when the house did not wake the person (alarm/AlarmFallback.kt): exact, through Doze, ringing
+         over the lock screen from a foreground service. Android 14 on starts exact alarms and full screen denied; the
+         Notifications screen offers the system's screens to allow them. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
     <!-- Lets Medra ask the system to uninstall an app (the system still asks the person). Without it, from Android 9 on,
          the uninstaller closes at once and nothing happens. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
@@ -106,6 +113,14 @@
             android:excludeFromRecents="true"
             android:theme="@style/Theme.Medra.Pick" />
 
+        <!-- The ring over the lock screen, opened by the alarm's full screen notification. -->
+        <activity
+            android:name=".alarm.AlarmRingActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity="" />
+
         <activity
             android:name=".widgets.WidgetConfigActivity"
             android:exported="true"
@@ -183,6 +198,27 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <!-- Tonight's alarm and its snooze: only Medra's own alarms reach it. -->
+        <receiver
+            android:name=".alarm.AlarmFallbackReceiver"
+            android:exported="false" />
+        <!-- The alarm is set again after a restart, a clock or zone change, an update, or exact alarms being allowed. -->
+        <receiver
+            android:name=".alarm.AlarmFallbackRearmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <!-- Rings until stopped. systemExempted is the type Android gives apps holding exact alarms. -->
+        <service
+            android:name=".alarm.AlarmRingService"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted" />
         <!-- Hears how the system installer did with an update. Only the session's own pending intent reaches it. -->
         <receiver
             android:name=".data.InstallResultReceiver"

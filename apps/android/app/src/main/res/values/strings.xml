@@ -450,4 +450,17 @@
     <string name="settings_offers_words">offers add morning summary adviser learn permissions</string>
     <string name="settings_learning_summary">What Medra learned, your places, preferences and notes</string>
     <string name="settings_learning_words">learning facts sleep routines apps signals forget privacy memory notes remember places</string>
+    <string name="alarm_channel">Wake-up alarm</string>
+    <string name="alarm_channel_about">Rings when the house did not wake you.</string>
+    <string name="alarm_ring_title">Time to get up</string>
+    <string name="alarm_ring_text">The light and the TV did not wake you, so the phone does.</string>
+    <string name="alarm_stop">Stop</string>
+    <string name="alarm_snooze">Snooze %1$d min</string>
+    <string name="alarm_fallback_title">Phone alarm as a backup</string>
+    <string name="alarm_fallback_hint">If the house does not wake you, the phone rings a few minutes after your wake time. It stays silent when Medra sees the light and the TV came on.</string>
+    <string name="alarm_fallback_next">Next: %1$s, unless the house wakes you first</string>
+    <string name="alarm_fallback_exact">Android does not let Medra set exact alarms, so the phone could ring late.</string>
+    <string name="alarm_fallback_exact_allow">Allow exact alarms</string>
+    <string name="alarm_fallback_full">The alarm cannot cover the lock screen. It will show as a notification.</string>
+    <string name="alarm_fallback_full_allow">Allow full screen</string>
 </resources>

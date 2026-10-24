@@ -434,4 +434,17 @@
     <string name="settings_offers_words">ofertas añadir resumen mañana consejero aprender permisos</string>
     <string name="settings_learning_summary">Lo que Medra aprendió, tus sitios, tus preferencias y tus notas</string>
     <string name="settings_learning_words">aprender datos sueño rutinas apps señales olvidar privacidad memoria notas recordar sitios lugares</string>
+    <string name="alarm_channel">Alarma para despertarte</string>
+    <string name="alarm_channel_about">Suena si la casa no te ha despertado.</string>
+    <string name="alarm_ring_title">Hora de levantarse</string>
+    <string name="alarm_ring_text">La luz y la tele no te han despertado, así que suena el móvil.</string>
+    <string name="alarm_stop">Parar</string>
+    <string name="alarm_snooze">Posponer %1$d min</string>
+    <string name="alarm_fallback_title">Alarma de respaldo en el móvil</string>
+    <string name="alarm_fallback_hint">Si la casa no te despierta, el móvil suena unos minutos después de tu hora. No suena si Medra ve que se encendieron la luz y la tele.</string>
+    <string name="alarm_fallback_next">Próxima: %1$s, si la casa no te despierta antes</string>
+    <string name="alarm_fallback_exact">Android no deja a Medra poner alarmas exactas, así que podría sonar tarde.</string>
+    <string name="alarm_fallback_exact_allow">Permitir alarmas exactas</string>
+    <string name="alarm_fallback_full">La alarma no puede ocupar la pantalla de bloqueo. Saldrá como notificación.</string>
+    <string name="alarm_fallback_full_allow">Permitir pantalla completa</string>
 </resources>
