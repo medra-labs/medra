@@ -20,7 +20,8 @@ Phone batches run one at a time (one Gradle build on this machine).
    depend on phase 2 and can run beside it.
 3. Phase 3: 3.1 → 3.2 → 3.3, then 3.4 (shadow) and, once there is enough data, 3.5.
 4. Phase 4: 4.1 → 4.2 → 4.3 → 4.4, then 4.5 and 4.6.
-5. v1: V1 → V3 → V8 → V2 → V4 → V5 → V6 → V7.
+5. v1: V1 → V3 → V8 → V2 → V4 → V9 → V5 → V6 → V7. V9 (added 2026-10-24, Jose): a periodic backup of the
+   server's data and a way to export or delete all of it.
 6. Phase 6: P1 → P2 → P4 → P5 → P7 → P3 → P6 → P8.
 
 The learned wake model (3.5) and learned form (4.x) need weeks of data before they act, so they are built early and
