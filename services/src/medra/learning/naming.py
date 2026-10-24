@@ -450,7 +450,9 @@ def name_places(settings: Any, inferred: Any, providers: Callable[[str], "Provid
     oldest = datetime.combine(now.date() - timedelta(days=lr.inferred.retention_days), clock_time(), now.tzinfo)
     found = places_to_name(inferred, oldest.date(), now.date())
     cache = Lookups(lr.dir)
-    entries = {pid: e for pid, e in cache.load().items() if any(pl.id == pid for pl in found)}  # a place gone takes its lookup with it
+    kept = cache.load()
+    before = json.dumps(kept, sort_keys=True)
+    entries = {pid: e for pid, e in kept.items() if any(pl.id == pid for pl in found)}  # a place gone takes its lookup with it
     chosen = provider_name(p.provider, bool(secret(p.google.key_env)))
     provider = providers(chosen) if chosen != OFF else None
     for entry in entries.values():
@@ -493,7 +495,8 @@ def name_places(settings: Any, inferred: Any, providers: Callable[[str], "Provid
         named = next((r["value"].get("category") for r in made if r["value"].get("status") == "named"), None)
         if pl.id in entries:
             entries[pl.id]["named"] = named
-    cache.save(entries)
+    if json.dumps(entries, sort_keys=True) != before:
+        cache.save(entries)  # only a change is written: with nothing to name or look up, nothing is
     return inferred.replace("place_name", NAME_MODEL, oldest, now + timedelta(seconds=1), [r for r in rows if datetime.fromisoformat(r["start"]) >= oldest])
 
 

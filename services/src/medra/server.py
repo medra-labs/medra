@@ -15,7 +15,7 @@ from pydantic import BaseModel
 
 from medra.adapt.api import add_change_routes
 from medra.adapt.book import ChangeBook, ChangeError
-from medra import capabilities
+from medra import capabilities, features
 from medra.apps.access import AccessError
 from medra.adapt.tools import change_tools
 from medra.apps.context import mark, marked, with_app
@@ -1140,6 +1140,13 @@ def create_app(
             return {"id": apps.decline(request.template, request.params)}
         except AppsError as error:
             raise app_failed(error) from error
+
+    @app.get("/features", dependencies=[Depends(authorize)])
+    async def get_features(lang: str | None = None) -> dict[str, Any]:
+        """Every optional piece of Medra (medra/features.py): whether it is on now, the settings that turn it on with their
+        words in the phone's language, the person's own switch, what it needs and what it sends outside while on."""
+        now = features.Now(settings, learner.store.switches(), morning_book.choice()["on"])
+        return {"features": features.listing(now, lambda name: overrides.row(name, lang))}
 
     @app.get("/capabilities", dependencies=[Depends(authorize)])
     async def get_capabilities(lang: str | None = None) -> dict[str, Any]:

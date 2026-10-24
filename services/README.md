@@ -689,6 +689,18 @@ from 0.8, 800 from 0.6) only on a round offered no tools; a screen the cap cut i
 `form.interrupt_holds` on, an `interrupt` from `interrupt_hold_from` (0.8) holds a notice in the gate (rule `interrupt`,
 last), never a question waiting for the person. The posteriors are kept in `form.dir/form.json`.
 
+## Optional features
+
+Every optional piece of Medra is a row of one table (`src/medra/features.py`): an id, the settings that turn it on, the
+values that turn it off, the features it needs and what it sends outside the server while on. `is_on` is the one rule
+for every row: its own switches (and the person's own switch, for signals, learners and the morning summary) and every
+feature it needs. `tests/test_features.py` turns each one off alone, with every other one on, and checks that a chat
+turn, a routine, `GET /offers` and the consolidation still work and that nothing of it is written, sent or prompted.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /features?lang=es` | `{"features": [{"id", "on", "settings": [setting rows as in GET /settings], "person": {"kind", "name"} \| null, "depends": [ids], "sends": [{"to": "model" \| "places" \| "embeddings" \| "connector", "role"?, "provider"?, "name"?, "host"}]}]}`. |
+
 ## Offers
 
 One list of what Medra offers the person to add, for the phone to show in one place (`src/medra/learning/offers.py`):

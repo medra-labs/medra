@@ -202,6 +202,9 @@ def add_learning_routes(app: FastAPI, learner: Learner, world: World, authorize:
 
     @app.post("/learning/consolidate", dependencies=[Depends(authorize)])
     async def consolidate_now() -> dict[str, Any]:
+        # A server that takes no signals learns nothing: by hand it neither marks the night nor writes facts or the note.
+        if not learner.settings.learning.enabled:
+            raise HTTPException(404, "learning is turned off on this server")
         return await learner.make("manual")
 
     @app.get("/offers", dependencies=[Depends(authorize)])
