@@ -3082,5 +3082,93 @@
  "router.meaning_floor": {
   "title": "Parecido que no cuenta",
   "description": "La cercanía de significado (coseno) que cuenta como nada; desde ahí hasta 1 se reparte de 0 a 1. Los modelos pequeños ven casi todos los textos cortos un poco parecidos."
+ },
+ "memory_search": {
+  "title": "Búsqueda en las notas",
+  "description": "Cómo encuentra notes_search las líneas: tal cual, por palabras compartidas o también por significado."
+ },
+ "memory_search.mode": {
+  "title": "Cómo se busca",
+  "description": "Cómo se buscan las notas: `substring` (las palabras tal cual), `bm25` (ordenadas por palabras compartidas) o `hybrid` (palabras y significado)."
+ },
+ "memory_search.max_results": {
+  "title": "Resultados como mucho",
+  "description": "Cuántas líneas devuelve una búsqueda como mucho."
+ },
+ "memory_search.bm25_k1": {
+  "title": "k1 de BM25",
+  "description": "Cuánto suma una palabra repetida en una línea. 0 cuenta cada palabra una vez."
+ },
+ "memory_search.bm25_b": {
+  "title": "b de BM25",
+  "description": "Cuánto se frena una línea larga. 0 no tiene en cuenta la longitud."
+ },
+ "memory_search.stopwords": {
+  "title": "Palabras vacías",
+  "description": "Palabras que por sí solas no encuentran una línea (sin tildes y en minúscula): una pregunta que solo comparte estas con una línea no la encuentra."
+ },
+ "memory_search.rrf_k": {
+  "title": "k de la fusión",
+  "description": "La k de la fusión por rangos: cuanto más alta, menos diferencia hay entre los primeros puestos de cada lista."
+ },
+ "memory_search.bm25_weight": {
+  "title": "Peso de las palabras",
+  "description": "Cuánto cuenta la lista por palabras en la fusión."
+ },
+ "memory_search.embeddings_weight": {
+  "title": "Peso del significado",
+  "description": "Cuánto cuenta la lista por significado en la fusión."
+ },
+ "memory_search.min_similarity": {
+  "title": "Parecido mínimo",
+  "description": "Cuánto se tiene que parecer en significado (coseno, de -1 a 1) una línea a la pregunta para encontrarla solo por significado. Por debajo, solo la encuentran las palabras compartidas."
+ },
+ "memory_search.embeddings": {
+  "title": "Dónde se calcula el significado",
+  "description": "Dónde se calculan los vectores de las líneas: `local`, un modelo pequeño en este servidor (fastembed, nada sale de él), o `api`, un endpoint `/embeddings` compatible con OpenAI, que recibe todas las líneas de las notas."
+ },
+ "memory_search.model": {
+  "title": "Modelo local",
+  "description": "El modelo local de vectores, por su nombre en fastembed. El de serie lee 50 idiomas, ocupa unos 220 MB en disco y unos 630 MB de RAM mientras está cargado."
+ },
+ "memory_search.query_prefix": {
+  "title": "Prefijo de la pregunta",
+  "description": "Se pone delante de la pregunta antes de calcular su vector, para modelos que lo piden (e5: `query: `)."
+ },
+ "memory_search.passage_prefix": {
+  "title": "Prefijo de la línea",
+  "description": "Se pone delante de cada línea antes de calcular su vector, para modelos que lo piden (e5: `passage: `)."
+ },
+ "memory_search.threads": {
+  "title": "Hilos",
+  "description": "Cuántos hilos de CPU usa el modelo local."
+ },
+ "memory_search.batch_size": {
+  "title": "Líneas por lote",
+  "description": "Cuántas líneas calcula el modelo a la vez. Menos usa menos RAM."
+ },
+ "memory_search.unload_after_seconds": {
+  "title": "Liberar tras",
+  "description": "Cuánto tiempo se queda el modelo en memoria tras usarlo. 0 lo deja siempre cargado."
+ },
+ "memory_search.max_embed_per_search": {
+  "title": "Líneas nuevas por búsqueda",
+  "description": "Cuántas líneas nuevas o cambiadas calcula una búsqueda antes de responder (unos segundos en una CPU pequeña). El resto se encuentran por sus palabras hasta una búsqueda posterior, o hasta que `python -m medra.search rebuild` las calcula todas."
+ },
+ "memory_search.api_provider": {
+  "title": "Proveedor de la API",
+  "description": "Con `embeddings` = `api`, el proveedor (una clave de `providers`) cuyo endpoint `/embeddings` se usa."
+ },
+ "memory_search.api_model": {
+  "title": "Modelo de la API",
+  "description": "Con `embeddings` = `api`, el modelo de vectores que se pide."
+ },
+ "memory_search.models_dir": {
+  "title": "Carpeta del modelo",
+  "description": "Dónde se descarga el modelo local, una vez."
+ },
+ "memory_search.dir": {
+  "title": "Carpeta del índice",
+  "description": "Dónde se guardan los vectores de las líneas. Sin poner, una carpeta `search` dentro de memory_dir. Borrarla solo hace que se vuelvan a calcular."
  }
 }
