@@ -295,7 +295,7 @@ def test_the_sycophancy_check_reads_the_form_as_its_own_block(tmp_path):
     agent = Agent(always=False)
     with TestClient(create_app(s, provider_of=lambda settings, name: agent)) as client:
         result = client.post("/profile/sycophancy/run").json()
-    assert result["blocks"] == ["profile", "form"]
+    assert result["blocks"] == ["profile", "form", "notes"]
     systems = [m[0]["content"] for m in agent.asked]
     assert any("three lines at most" in system for system in systems)  # with what they read
     assert any("three lines at most" not in system for system in systems)  # and without

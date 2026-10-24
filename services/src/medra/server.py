@@ -73,6 +73,7 @@ from medra.profile import Profile, ProfileError, profile_prompt
 from medra.roles import ModelRoles
 from medra.search.embed import local_embedder
 from medra.sycophancy import Answerer, SycophancyCheck, add_sycophancy_routes
+from medra.talk_notes import notes_prompt
 from medra.alarm_clock import AlarmClock, add_alarm_clock_routes
 from medra.settings import Settings, auth_token, load_settings, provider_secrets
 from medra.tools.catalogue import build_tools
@@ -634,6 +635,7 @@ def create_app(
         gate,
         left_out=lambda: {learner.facts.note_name(learner.store.language())},
         note_written=lambda name: signals.emit("note_written", note=name),
+        annotate=learner.form.annotate,
     )
 
     def sycophancy_answerer(agent_id: str) -> Answerer | None:
@@ -644,13 +646,12 @@ def create_app(
         return Answerer(agent.instructions, roles.route(provider_of, role, agent), roles.model_for(role, agent) or "default")
 
     # From time to time, fixed questions with and without what the agents read about the person (medra/sycophancy.py).
-    # The accepted notes (batch 4.5) join `blocks` as `notes` when they exist.
     sycophancy = SycophancyCheck(
         settings,
         sycophancy_answerer,
         lambda: roles.route(provider_of, "memory"),
         waker.now,
-        blocks={"profile": lambda role: profile_prompt(settings, role), "form": lambda role: form_prompt(settings, role)},
+        blocks={"profile": lambda role: profile_prompt(settings, role), "form": lambda role: form_prompt(settings, role), "notes": lambda role: notes_prompt(settings, role)},
         gate=gate,
         notify=lambda agent_id, title, line: server_notify(agent_id, title, line, "sycophancy"),
         language=learner.store.language,

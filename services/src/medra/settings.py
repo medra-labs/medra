@@ -797,6 +797,26 @@ class PromptTexts(Strict):
         ),
         description="What the model that proposes changes to the person's notes from each conversation summary is told. It answers with JSON.",
     )
+    memory_proposals_talk: str = Field(
+        default=(
+            "You may also propose lines for the note \"{note}\", about how to talk to the person: an analogy that works for "
+            "them, a topic they want explained from scratch or said straight, a season of their life that changes what fits "
+            "(such as exams), something they said they don't want. Say in the reason what in the conversation it came from. "
+            "Never put there what the person believes or thinks about anything, nor that they want to be agreed with, praised "
+            "or not contradicted."
+        ),
+        description="Added to what the proposing model is told when notes on how to talk to the person are on (`talk_notes`). {note} is the note's name.",
+    )
+    memory_proposals_signals: str = Field(
+        default=(
+            "When the conversation shows how the person reacted to the way something was said, and it is not clear on its own "
+            "(they cut it short, asked again, changed topic), you may read it into one of these dimensions: {dimensions}. Add "
+            "{\"op\": \"signal\", \"dimension\": \"its id\", \"toward\": \"high\" | \"low\", \"confidence\": 0 to 1, "
+            "\"reason\": \"what it was and how you read it\"} to the list, for example a cut short answer read as probably too "
+            "long, 0.6. Only when the conversation shows it."
+        ),
+        description="Added to what the proposing model is told when it may read ambiguous signals into the learned form (`talk_notes.annotate`). {dimensions} lists each dimension's id and what its high side means.",
+    )
     memory_proposals_input: str = Field(
         default="Summary of the conversation:\n{summary}\n\nThe person's notes: {notes}\n\nLines of the notes that may touch it:\n{lines}",
         description="How the summary and the lines of the notes are given to the model that proposes changes to them: {summary}, {notes} and {lines}.",
@@ -2239,6 +2259,64 @@ class MemoryProposals(Strict):
     file: Path | None = Field(default=None, description="Where the proposals are kept. Unset, `proposals.json` inside memory_dir.")
 
 
+def _talk_refused() -> list[str]:
+    # What a line about how to talk to the person must never be: what they believe or think about the world, or that
+    # they want to be agreed with, praised or not contradicted. English, then Spanish.
+    return [
+        r"\bbelieves?\b",
+        r"\bthinks? (that|of)\b",
+        r"\bis (convinced|certain|sure) (that|of)\b",
+        r"\bin (their|his|her) (opinion|view)\b",
+        r"\b(opinions?|views?|beliefs?) (on|about|of)\b",
+        r"\b(wants?|likes?|loves?|prefers?|needs?) (to hear|to be told|to be (agreed with|praised|reassured|validated)|praise|reassurance|validation|agreement)\b",
+        r"\b(hates?|dislikes?|does not like|doesn't like|can't stand) (being|to be) (contradicted|corrected|disagreed with|challenged)\b",
+        r"\b(agree|side) with (them|him|her)\b",
+        r"\b(they|he|she) (are|is|were|was) right\b",
+        r"\bcreen? que\b",
+        r"\bpiensan? que\b",
+        r"\bopinan?\b",
+        r"\best[aá] convencid[oa]\b",
+        r"\ben su opini[oó]n\b",
+        r"\b(sus? )?(opini[oó]n|opiniones|creencias?) (sobre|de)\b",
+        r"\b(quiere|le gusta|prefiere|necesita|le encanta)( que le)? (o[ií]r|escuchar|digan que|den la raz[oó]n|halaguen|elogien|feliciten)\b",
+        r"\b(no le gusta|odia|le molesta) que le (lleven la contraria|contradigan|corrijan|discutan)\b",
+        r"\bdar(le)? la raz[oó]n\b",
+        r"\btiene raz[oó]n\b",
+    ]
+
+
+class TalkNotes(Strict):
+    """Notes on how to talk to the person (docs/USER_MODEL.md, "Dimensions and notes"; plan 4.5): analogies that work,
+    topics explained from scratch or said straight, a season such as exams, things they said they don't want. They live in
+    one note of the memory book, proposed from the night's summaries like any change to a note (memory/proposals.py) and
+    written only when the person accepts them. The accepted lines reach the prompt as context (`notes_prompt`), beside the
+    learned form. Off by default."""
+
+    on: bool = Field(default=False, description="Whether the night's proposals may also be about how to talk to the person, and the accepted ones reach the prompt. Off, nothing is proposed for the note and no prompt says it.")
+    note: str = Field(default="How to talk to me", max_length=100, description="The note, in the person's notes, the lines about how to talk to them live in.")
+    roles: list[str] = Field(
+        default_factory=lambda: ["agent", "routines", "day_card", "app_live", "page"],
+        description="Which roles' prompts take the notes, by kind or role id: those that answer the person.",
+    )
+    sources: list[Literal["person", "proposal"]] = Field(
+        default_factory=lambda: ["proposal", "person"],
+        description="Which lines of the note reach the prompt, by where they came from: a proposal the person accepted, or the person's own writing. A line an agent wrote there does not.",
+    )
+    header: str = Field(
+        default="How this person has said they like to be talked to (context on how to say things, never a view to agree with):",
+        description="The first line of the notes in the prompt.",
+    )
+    max_lines: int = Field(default=12, ge=1, description="How many lines of the note reach the prompt at most, the newest last.")
+    refused: list[str] = Field(
+        default_factory=_talk_refused,
+        description="Patterns (regular expressions, case ignored) of what a line must never be: what the person believes or thinks, or that they want to be agreed with or not contradicted. A proposed line that matches one is not proposed, for any note, and a line of the note that matches one does not reach the prompt.",
+    )
+    annotate: bool = Field(default=False, description="Whether the model may also read an ambiguous signal in a conversation into a dimension of the learned form (\"cut short: probably too long, 0.6\"). It moves the form as a signal does, never the profile, and only with the learned form on.")
+    min_confidence: float = Field(default=0.6, ge=0, le=1, description="How sure (0 to 1) the model must be of a reading for it to count.")
+    annotation_weight: float = Field(default=1.0, gt=0, le=10, description="How much a reading counts, times how sure the model is: 1 at full confidence is one observation, like a cut short answer.")
+    max_annotations: int = Field(default=3, ge=0, description="How many readings one summary may give at most.")
+
+
 class MemorySearch(Strict):
     """How `notes_search` finds lines in the person's notes (medra/search). `substring` is the word-for-word scan; `bm25`
     ranks lines by the words they share with the question; `hybrid` adds an embedding of each line, so a line is found by
@@ -2602,6 +2680,7 @@ def _form_reasons() -> dict[str, dict[str, str]]:
         "notice_muted": {"en": "You muted {n} notices", "es": "Silenciaste {n} avisos"},
         "notice_opened": {"en": "You opened {n} notices", "es": "Abriste {n} avisos"},
         "notice_acted": {"en": "You acted on {n} notices", "es": "Hiciste algo con {n} avisos"},
+        "annotated": {"en": "Read {n} times from what you said in a conversation", "es": "Leído {n} veces de lo que dijiste en una conversación"},
     }
 
 
@@ -2748,6 +2827,7 @@ class Settings(Strict):
     memory_view: MemoryViewSettings = Field(default_factory=MemoryViewSettings, description="One view of everything Medra knows about the person, with origins.")
     memory_digest: MemoryDigest = Field(default_factory=MemoryDigest, description="A short summary of each finished conversation, written at night.")
     memory_proposals: MemoryProposals = Field(default_factory=MemoryProposals, description="Changes to the person's notes proposed from each conversation summary, written only when the person accepts them.")
+    talk_notes: TalkNotes = Field(default_factory=TalkNotes, description="Notes on how to talk to the person, proposed from conversations and accepted by them, read as context by the roles that answer them.")
     memory_search: MemorySearch = Field(default_factory=MemorySearch, description="How notes_search finds lines: as written, by shared words, or also by meaning.")
     router: Router = Field(default_factory=Router, description="Which agents a phone notification concerns, so the routines that listen to it wake.")
     form: Form = Field(default_factory=Form, description="The learned form: how the person likes things said and shown, learned from what they do, per context.")

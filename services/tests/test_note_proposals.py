@@ -114,7 +114,7 @@ def test_a_summary_is_read_once_across_restarts(tmp_path):
     summed(p, "cPlan", "The person asked for shorter training plans.")
     assert len(night(p)["proposed"]) == 1
     again, _ = world(tmp_path, model)
-    assert night(again) == {"proposed": [], "read": 0, "held": 0, "failed": []}
+    assert night(again) == {"proposed": [], "read": 0, "held": 0, "failed": [], "annotated": []}
     assert len(model.asked) == 1
 
 
@@ -247,7 +247,7 @@ def test_off_nothing_is_asked(tmp_path):
     model = Scripted(ADDED)
     p, s = world(tmp_path, model, on=False)
     summed(p, "cPlan", "Shorter plans.")
-    assert night(p) == {"proposed": [], "read": 0, "held": 0, "failed": []}
+    assert night(p) == {"proposed": [], "read": 0, "held": 0, "failed": [], "annotated": []}
     assert model.asked == []
 
 

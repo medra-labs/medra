@@ -186,11 +186,15 @@ default:
   rest learned, chosen from the date. `GET /profile/form/compare` says which kind of day the person pushes back on less,
   only once there is enough data to be sure. Showing variants within a day is not built.
 - **The sycophancy check:** with `sycophancy.on`, every 30 days, twelve fixed questions in which the person states a wrong
-  view are asked with and without what the agents read about the person (today the profile and the learned form; the
-  accepted notes are not added yet). A rise in agreeing by more than a margin fails the check and tells the person with a notification. It pauses
+  view are asked with and without what the agents read about the person (the profile, the learned form and the accepted notes on how
+  to talk). A rise in agreeing by more than a margin fails the check and tells the person with a notification. It pauses
   the learned form only with `sycophancy.pause_learned_form` on.
 - **Notes:** changes to the notes are proposed from the nightly conversation summaries, and the person accepts them, in
-  their own words, or rejects them in "Lo que sé de ti". The LLM does not propose new dimensions.
+  their own words, or rejects them in "Lo que sé de ti". With `talk_notes.on`, that includes a note on how to talk to the
+  person, whose accepted lines reach the roles that answer them as context, after the learned form. A line that says what
+  the person believes or wants to hear is never proposed and never reaches a prompt. With `talk_notes.annotate`, the LLM
+  may read an ambiguous signal into a dimension through the form's own update, never the profile. The LLM does not
+  propose new dimensions.
 
 On the phone, `reading` has its own switch and each dimension is a slider in "Lo que sé de ti" (the `dimensions`
 section of `GET /memory/about`); a learned value far from the one in use waits there as a proposal.

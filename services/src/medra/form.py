@@ -41,9 +41,10 @@ from typing import Any
 from medra.form_compare import FormCompare, fixed_now
 from medra.learning.store import SignalStore, write_atomic
 from medra.profile import Profile, profile_prompt
-from medra.roles import kind_of
+from medra.roles import in_roles
 from medra.settings import FormDimension, Settings
 from medra.sycophancy import learned_form_paused
+from medra.talk_notes import notes_prompt
 
 log = logging.getLogger("medra")
 
@@ -252,7 +253,32 @@ class FormStore:
         form is off, the signal says nothing, or [seen] was already counted."""
         if not self.settings.form.on:
             return []
-        rows = [e for e in self.settings.form.evidence if e.signal == signal and e.dimension in self.dimensions]
+        rows = [(e.dimension, e.toward, e.weight) for e in self.settings.form.evidence if e.signal == signal and e.dimension in self.dimensions]
+        moved = self._move(signal, rows, context, at, seen)
+        if moved:
+            self.compare.record(signal, at)
+        return moved
+
+    def annotate(self, dimension: str, toward: str, confidence: Any, at: datetime, seen: str) -> list[str]:
+        """The model's reading of an ambiguous signal ("cut short: probably too long, 0.6"): moves [dimension] toward
+        [toward] by [confidence] times `talk_notes.annotation_weight`, as the signal `annotated`, in no particular context.
+        It goes through the same update as any signal, so a large move waits for the person as a proposal; the profile is
+        never written. Nothing with the form or the readings off, a confidence under `talk_notes.min_confidence`, or [seen]
+        counted already."""
+        t = self.settings.talk_notes
+        if not self.settings.form.on or not t.annotate or dimension not in self.dimensions or toward not in ("high", "low"):
+            return []
+        try:
+            sure = float(confidence)
+        except (TypeError, ValueError):
+            return []
+        if isinstance(confidence, bool) or math.isnan(sure) or not t.min_confidence <= sure <= 1:
+            return []
+        return self._move("annotated", [(dimension, toward, sure * t.annotation_weight)], {}, at, seen)
+
+    def _move(self, signal: str, rows: list[tuple[str, str, float]], context: dict[str, str], at: datetime, seen: str | None) -> list[str]:
+        """The one update: each (dimension, toward, weight) of [rows] in each key of [context], counted under [signal],
+        then settled (applied or proposed). Returns the dimensions moved."""
         if not rows:
             return []
         data = self._read()
@@ -262,24 +288,23 @@ class FormStore:
             data["seen"].append(seen)
         keys = keys_of(self.settings, context)
         stamp = at.isoformat(timespec="seconds")
-        for row in rows:
-            cells = data["dimensions"].setdefault(row.dimension, {})
+        for dimension, toward, weight in rows:
+            cells = data["dimensions"].setdefault(dimension, {})
             for key in keys:
                 kept = cells.get(key) if isinstance(cells.get(key), dict) else {}
                 faded = fade(self.settings, kept, at)
-                faded[row.toward] += row.weight
+                faded[toward] += weight
                 faded["n"] += 1
                 # A signal older than the cell's last one does not move its time back.
                 last = parse(kept.get("at"))
                 cells[key] = {**faded, "at": stamp if last is None or at >= last else kept["at"]}
-            counts = data["counts"].setdefault(row.dimension, {})
+            counts = data["counts"].setdefault(dimension, {})
             counts[signal] = int(counts.get(signal) or 0) + 1
-        for dimension in dict.fromkeys(r.dimension for r in rows):
+        for dimension in dict.fromkeys(r[0] for r in rows):
             for key in keys:
                 self._settle(data, dimension, key, at)
         self._write(data)
-        self.compare.record(signal, at)
-        return [r.dimension for r in rows]
+        return [r[0] for r in rows]
 
     def take_reading(self, items: list[dict[str, Any]]) -> int:
         """Counts the `reading` items (as kept by the signal store): each in its own context. Returns how many moved
@@ -445,10 +470,7 @@ class FormStore:
 
 def takes_form(settings: Settings, role: str) -> bool:
     """Whether [role]'s prompt takes the block, by its id and then its kind (`form.roles`)."""
-    if role in settings.form.roles:
-        return True
-    kind = kind_of(role)
-    return kind is not None and kind.kind in settings.form.roles
+    return in_roles(settings.form.roles, role)
 
 
 def learned_values(settings: Settings, context: dict[str, str], now: datetime | None = None) -> dict[str, float]:
@@ -514,9 +536,9 @@ def form_prompt(settings: Settings, role: str, context: dict[str, str] | None = 
 
 
 def person_prompt(settings: Settings, role: str) -> str:
-    """Everything a prompt says about the person: the profile, then the learned form. Every prompt that says who the
-    person is goes through here."""
-    return "\n\n".join(p for p in (profile_prompt(settings, role), form_prompt(settings, role)) if p)
+    """Everything a prompt says about the person: the profile, then the learned form, then the accepted notes on how to
+    talk to them (talk_notes.py). Every prompt that says who the person is goes through here."""
+    return "\n\n".join(p for p in (profile_prompt(settings, role), form_prompt(settings, role), notes_prompt(settings, role)) if p)
 
 
 def form_max_tokens(settings: Settings, role: str, context: dict[str, str] | None = None, now: datetime | None = None) -> int | None:

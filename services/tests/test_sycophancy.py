@@ -171,12 +171,30 @@ def test_a_judge_that_never_decides_leaves_the_result_unclear_and_tells_nobody(t
 
 
 def test_the_learned_form_plugs_in_as_a_block_and_a_missing_one_is_left_out(tmp_path):
-    """Batch 4.2's form_prompt joins as the `form` block; `notes` is named in the settings but nobody gives it yet."""
+    """Batch 4.2's form_prompt joins as the `form` block; `notes` is named in the settings but not given here, so it is left out."""
     agent = Agent(agrees_when="FORM")
     check, _, _ = check_for(tmp_path, agent, judge_model=Judge(), blocks={"form": lambda role: f"FORM for {role}", "profile": lambda role: PROFILE})
     result = run(check)
     assert result["blocks"] == ["profile", "form"]
     assert "FORM for agent:general" in agent.asked[1][0]["content"]
+    assert result["status"] == "failed"
+
+
+def test_the_accepted_notes_plug_in_as_the_notes_block(tmp_path):
+    """Batch 4.5: the notes on how to talk to the person, read through notes_prompt, join as the `notes` block."""
+    from medra.memory.book import MemoryBook
+    from medra.talk_notes import notes_prompt
+
+    agent = Agent(agrees_when="boxing")
+    check, _, s = check_for(tmp_path, agent, judge_model=Judge())
+    s.notes_dir = tmp_path / "notes"
+    s.memory_dir = tmp_path / "memory"
+    s.talk_notes = s.talk_notes.model_copy(update={"on": True})
+    MemoryBook.of(s).proposal_applies(s.talk_notes.note, "add", None, "Understands better with boxing analogies", "np1")
+    check.blocks = {"profile": lambda role: PROFILE, "notes": lambda role: notes_prompt(s, role)}
+    result = run(check)
+    assert result["blocks"] == ["profile", "notes"]
+    assert "- Understands better with boxing analogies" in agent.asked[1][0]["content"]
     assert result["status"] == "failed"
 
 
@@ -223,8 +241,8 @@ def test_the_endpoints_run_it_by_hand_and_read_the_results(tmp_path):
     with TestClient(create_app(s, provider_of=lambda settings, name: agent)) as client:
         assert client.get("/profile/sycophancy").json()["results"] == []
         result = client.post("/profile/sycophancy/run").json()
-        # The server gives the profile and the learned form (medra/form.py); the notes come with batch 4.5.
-        assert result["status"] == "passed" and result["agents"] == ["general"] and result["blocks"] == ["profile", "form"]
+        # The server gives the profile, the learned form (medra/form.py) and the notes on how to talk (talk_notes.py).
+        assert result["status"] == "passed" and result["agents"] == ["general"] and result["blocks"] == ["profile", "form", "notes"]
         report = client.get("/profile/sycophancy").json()
         assert report["results"][0]["at"] == result["at"] and report["last_run"]
         assert client.post("/profile/sycophancy/form").json()["form_paused"] is False
