@@ -153,6 +153,12 @@ class AlarmRingService : Service() {
       return
     }
     AlarmRing.ringing(night)
+    // Without permission to notify, the ring's notification and its Parar are hidden: the ring screen opens instead.
+    if (ringFace(Reminders.canNotify(this)) == RingFace.Screen) {
+      runCatching {
+        startActivity(Intent(this, AlarmRingActivity::class.java).putExtra(AlarmFallback.EXTRA_NIGHT, night).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION))
+      }
+    }
     if (player == null) {
       player = runCatching {
         MediaPlayer().apply {

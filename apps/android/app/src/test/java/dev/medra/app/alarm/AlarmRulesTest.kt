@@ -83,4 +83,10 @@ class AlarmRulesTest {
       REARM_ACTIONS,
     )
   }
+
+  @Test
+  fun `a ring always has a way to stop it, through its notification or its own screen`() {
+    assertEquals(RingFace.Notification, ringFace(canNotify = true))
+    assertEquals(RingFace.Screen, ringFace(canNotify = false))
+  }
 }

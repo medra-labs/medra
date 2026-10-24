@@ -35,6 +35,12 @@ sealed interface ServerAnswer {
 
 enum class Fire { Ring, Silent }
 
+/** Where a sounding ring shows its Parar: its notification, or, when Medra may not post one, the ring screen itself. */
+enum class RingFace { Notification, Screen }
+
+/** The one rule for how the person can stop a ring: without a notification the ring screen opens, so Parar is always there. */
+fun ringFace(canNotify: Boolean): RingFace = if (canNotify) RingFace.Notification else RingFace.Screen
+
 /**
  * The one rule when the alarm fires for [night]: silent only when the server says so for this night (verified: the house
  * woke the person; disarmed: nobody rings tonight) or says there is no wake at all (off). Anything else rings, a server
