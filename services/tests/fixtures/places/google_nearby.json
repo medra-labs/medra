@@ -1,0 +1,24 @@
+{
+ "places": [
+  {
+   "id": "ChIJinvented-gym-0001",
+   "displayName": {"text": "Gimnasio Inventado", "languageCode": "es"},
+   "primaryType": "gym",
+   "types": ["sports_club", "gym", "point_of_interest", "establishment"],
+   "location": {"latitude": 40.10005, "longitude": -3.48795}
+  },
+  {
+   "id": "ChIJinvented-cafe-0002",
+   "displayName": {"text": "Café de Mentira", "languageCode": "es"},
+   "primaryType": "cafe",
+   "types": ["cafe", "food", "point_of_interest", "establishment"],
+   "location": {"latitude": 40.10040, "longitude": -3.48760}
+  },
+  {
+   "id": "ChIJinvented-route-0003",
+   "displayName": {"text": "Calle Imaginaria", "languageCode": "es"},
+   "types": ["route"],
+   "location": {"latitude": 40.09990, "longitude": -3.48810}
+  }
+ ]
+}

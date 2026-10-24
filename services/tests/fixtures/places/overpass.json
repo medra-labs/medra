@@ -1,0 +1,11 @@
+{
+ "version": 0.6,
+ "generator": "Overpass API (invented answer for the tests)",
+ "osm3s": {"copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."},
+ "elements": [
+  {"type": "node", "id": 1001, "lat": 40.11002, "lon": -3.50004, "tags": {"amenity": "cafe", "name": "Cafetería Ficticia", "name:en": "Fictional Café"}},
+  {"type": "way", "id": 2002, "center": {"lat": 40.11010, "lon": -3.49990}, "tags": {"amenity": "university", "name": "Facultad Inventada", "building": "university"}},
+  {"type": "node", "id": 3003, "lat": 40.11020, "lon": -3.50020, "tags": {"shop": "florist", "name": "Flores Supuestas"}},
+  {"type": "node", "id": 4004, "lat": 40.11000, "lon": -3.50000, "tags": {"amenity": "bench"}}
+ ]
+}

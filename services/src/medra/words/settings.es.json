@@ -2654,5 +2654,129 @@
  "learning.places.split_min_visits": {
   "title": "Visitas por grupo",
   "description": "Cuántas visitas necesita cada grupo para separar un sitio por duración."
+ },
+ "learning.places.provider": {
+  "title": "Quién nombra los sitios",
+  "description": "Quién pone nombre a un sitio nuevo: auto es Google Places cuando su clave está en el servidor y OpenStreetMap si no; off no envía nada y no nombra nada."
+ },
+ "learning.places.round_m": {
+  "title": "Redondeo del centro",
+  "description": "El centro de un sitio nuevo se redondea a una cuadrícula de estos metros antes de enviarlo, para que el proveedor nunca vea el punto exacto."
+ },
+ "learning.places.search_radius_m": {
+  "title": "Radio de búsqueda",
+  "description": "A cuántos metros del centro de un sitio nuevo busca negocios el proveedor. Se le suma el redondeo."
+ },
+ "learning.places.name_threshold": {
+  "title": "Seguridad para nombrar",
+  "description": "Lo seguro que debe estar el mejor candidato para que Medra nombre el sitio. Por debajo, pregunta con las mejores opciones."
+ },
+ "learning.places.options": {
+  "title": "Opciones",
+  "description": "Cuántos candidatos se guardan de un sitio y se ofrecen cuando Medra pregunta."
+ },
+ "learning.places.max_lookups": {
+  "title": "Consultas por noche",
+  "description": "Las llamadas al proveedor como mucho en una noche. Los demás sitios nuevos esperan a la noche siguiente."
+ },
+ "learning.places.home_hours": {
+  "title": "Horas de casa",
+  "description": "Un sitio donde la persona pasa entero este tramo de la noche, como HH:MM-HH:MM, se toma por una casa."
+ },
+ "learning.places.home_nights": {
+  "title": "Noches para ser casa",
+  "description": "Cuántas noches tiene que pasar la persona ese tramo en un sitio para tomarlo por una casa."
+ },
+ "learning.places.lookup_home": {
+  "title": "Enviar la casa",
+  "description": "Si un sitio tomado por una casa se envía al proveedor. Apagado, Medra pregunta por él y sus coordenadas se quedan aquí."
+ },
+ "learning.places.google": {
+  "title": "Google Places",
+  "description": "Google Places, que se usa cuando su clave está en el servidor."
+ },
+ "learning.places.google.key_env": {
+  "title": "Variable de la clave",
+  "description": "La variable, en el entorno o en `.env`, que guarda la clave de Google Places."
+ },
+ "learning.places.google.search_url": {
+  "title": "Dirección de búsqueda",
+  "description": "La dirección de Nearby Search."
+ },
+ "learning.places.google.details_url": {
+  "title": "Dirección de detalles",
+  "description": "La dirección de Place Details; {id} es el id del sitio."
+ },
+ "learning.places.google.max_results": {
+  "title": "Resultados",
+  "description": "Cuántos negocios devuelve Nearby Search como mucho."
+ },
+ "learning.places.google.keep_days": {
+  "title": "Días que se guarda",
+  "description": "Cuántos días se guardan los nombres, tipos y coordenadas de Google. Después solo quedan los ids de los sitios y el nombre que aceptó la persona, como piden las condiciones de Google."
+ },
+ "learning.places.google.timeout_seconds": {
+  "title": "Tiempo máximo",
+  "description": "Cuánto puede tardar una llamada."
+ },
+ "learning.places.osm": {
+  "title": "OpenStreetMap",
+  "description": "OpenStreetMap a través de Overpass, que se usa cuando no hay clave de Google."
+ },
+ "learning.places.osm.overpass_url": {
+  "title": "Servidor Overpass",
+  "description": "El servidor de Overpass. Uno propio no envía nada fuera."
+ },
+ "learning.places.osm.user_agent": {
+  "title": "Presentación",
+  "description": "Cómo se presenta Medra al servidor de Overpass. Añade una forma de contactarte."
+ },
+ "learning.places.osm.min_interval_seconds": {
+  "title": "Espera entre llamadas",
+  "description": "La espera más corta, en segundos, entre dos llamadas."
+ },
+ "learning.places.osm.timeout_seconds": {
+  "title": "Tiempo máximo",
+  "description": "Cuánto puede tardar una llamada."
+ },
+ "learning.places.osm.keys": {
+  "title": "Etiquetas del mapa",
+  "description": "Las etiquetas del mapa cuyos elementos con nombre son candidatos."
+ },
+ "learning.places.ranking": {
+  "title": "Orden de candidatos",
+  "description": "Cómo se ordenan los candidatos de alrededor de un sitio."
+ },
+ "learning.places.ranking.sigma_m": {
+  "title": "Distancia cercana",
+  "description": "La distancia, en metros, a la que un candidato cuenta como bastante cerca. Si el sitio es más amplio, se usa su propia amplitud."
+ },
+ "learning.places.ranking.distance_weight": {
+  "title": "Peso de la distancia",
+  "description": "Cuánto cuenta la distancia."
+ },
+ "learning.places.ranking.prior_weight": {
+  "title": "Peso de horas y duración",
+  "description": "Cuánto cuentan las horas y la duración de las visitas."
+ },
+ "learning.places.ranking.history_weight": {
+  "title": "Peso del historial",
+  "description": "Cuánto cuentan los tipos de los otros sitios ya nombrados de la persona."
+ },
+ "learning.places.ranking.outside": {
+  "title": "Fuera de lo normal",
+  "description": "El peso de una visita a una hora, o de una duración, poco normal para el tipo de un candidato."
+ },
+ "learning.places.ranking.unknown_category": {
+  "title": "Tipo desconocido",
+  "description": "El peso de horas y duración para un candidato de un tipo que Medra no conoce."
+ },
+ "learning.places.ranking.unknown_weight": {
+  "title": "Ninguno de ellos",
+  "description": "La puntuación que se reserva para un sitio que no es ninguno de los candidatos."
+ },
+ "learning.places.categories": {
+  "title": "Tipos de sitio",
+  "description": "Los tipos de sitio que Medra conoce, en orden: qué tipos del proveedor y etiquetas del mapa son de cada uno, y las horas y duraciones que suele tener una visita."
  }
 }
