@@ -75,13 +75,33 @@ object Collectors {
     if (now) work.enqueueUniqueWork(ONCE, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<SignalsWorker>().setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build())
   }
 
+  /**
+   * Reads the server's switches the collectors follow, the optional features and the signals (`GET /features`,
+   * `GET /signals`), and brings the collectors in line with them. The app's start, every return of the server, a screen's
+   * change and each batch go through this one path, so a switch turned on elsewhere starts its collector without
+   * "Lo que sé de ti" being opened. False when the signals could not be read; what was heard before stays.
+   */
+  suspend fun refresh(
+    context: Context,
+    client: LearningClient = LearningClient(),
+    features: dev.medra.app.data.FeaturesClient = dev.medra.app.data.FeaturesClient(),
+    soon: Boolean = true,
+    sync: (Context, SignalsState, Boolean) -> Unit = Collectors::heard,
+    featuresHeard: (Context, List<dev.medra.app.data.FeatureRow>) -> Unit = dev.medra.app.features.Features::heard,
+  ): Boolean {
+    val app = context.applicationContext
+    features.list()?.let { featuresHeard(app, it) }
+    val signals = client.signals() ?: return false
+    sync(app, signals, soon)
+    return true
+  }
+
   /** Reads the server's switches, then gathers and sends one batch. False when the server could not be reached. */
   suspend fun batch(context: Context, client: LearningClient = LearningClient(), clock: () -> Long = System::currentTimeMillis): Boolean {
     val app = context.applicationContext
     val keep = SignalKeep(app)
-    client.signals()?.let { heard(app, it, soon = false) } ?: return false
     // The features too, so a kind turned off in Ajustes stops here even when no screen was opened since.
-    dev.medra.app.data.FeaturesClient().list()?.let { dev.medra.app.features.Features.heard(app, it) }
+    if (!refresh(app, client, soon = false)) return false
     val running = running(app, keep)
     if (running.isEmpty()) return true
     val now = clock()
@@ -202,6 +222,6 @@ object ScreenReceiver : BroadcastReceiver() {
     }
     val keep = SignalKeep(context)
     // The rule is asked again for every change heard, so one heard after a switch went off is not kept.
-    if (mayCollect(SignalKind.Screen, keep.server, Permissions.granted(context))) keep.heardScreen(ScreenChange(System.currentTimeMillis(), on))
+    if (mayCollect(SignalKind.Screen, keep.server, Permissions.granted(context))) keep.heardScreen(ScreenChange(System.currentTimeMillis(), on), Collectors.settings.screenChangesKept)
   }
 }
