@@ -36,11 +36,13 @@ import org.junit.Test
 // line and the same note's line that no longer holds.
 private const val ABOUT = """{"sections": [
   {"id": "facts", "kind": "fact", "kinds": ["fact"], "title": "Lo que he aprendido", "items": [], "total": 0, "more": false},
-  {"id": "places", "kind": "place", "kinds": ["place"], "title": "Tus sitios", "total": 2, "more": false, "items": [
+  {"id": "places", "kind": "place", "kinds": ["place"], "title": "Lugares", "total": 2, "more": false, "items": [
     {"kind": "place", "id": "p1.0", "text": "Cafe Example", "origin": {"kind": "signal", "id": null, "agent": "places"}, "valid_from": "2026-10-20T09:00:00+02:00",
-     "valid_until": null, "state": "learned", "actions": [], "context": {"place": "p1", "group": 0, "status": "named", "visits": 5, "options": ["Cafe Example"]}},
+     "valid_until": null, "state": "learned", "actions": ["correct", "not_place", "forget"], "context": {"place": "p1", "group": 0, "status": "named", "visits": 5, "options": ["Cafe Example"],
+     "asking": false, "choices": [{"ref": "ref-0", "name": "Cafe Example", "category": "cafe"}]}},
     {"kind": "place", "id": "p2.0", "text": "", "origin": {"kind": "signal", "id": null, "agent": "places"}, "valid_from": "2026-10-20T22:00:00+02:00",
-     "valid_until": null, "state": "proposed", "actions": [], "context": {"place": "p2", "group": 0, "status": "ask", "why": "home", "category": "home", "visits": 9, "options": []}}
+     "valid_until": null, "state": "proposed", "actions": ["correct", "not_place", "forget"], "context": {"place": "p2", "group": 0, "status": "ask", "why": "home", "category": "home", "visits": 9, "options": [],
+     "asking": true, "choices": [{"ref": "home", "name": "Casa", "category": "home"}]}}
   ]},
   {"id": "notes", "kind": "note", "kinds": ["note"], "title": "Tus notas", "total": 2, "more": false, "items": [
     {"kind": "note", "id": "study:aaaaaaaaaaaa", "text": "Studies in the evening", "origin": {"kind": "outside", "id": null, "agent": null}, "valid_from": "2026-10-19T08:00:00+02:00",
@@ -65,7 +67,7 @@ private class AboutApi(var about: About? = LearningClient.json.decodeFromString<
 
   override suspend fun decide(item: KnownItem, answer: String, text: String?): Decided? { calls += "$answer ${item.id} ${text.orEmpty()}".trim(); return decided(item, answer, text) }
   override suspend fun about() = about
-  override suspend fun act(item: KnownItem, action: String, text: String?): Acted? { calls += "$action ${item.kind} ${item.id} ${text.orEmpty()}".trim(); return answer(item, action) }
+  override suspend fun act(item: KnownItem, action: String, text: String?, value: String?): Acted? { calls += listOfNotNull(action, item.kind, item.id, text, value).joinToString(" "); return answer(item, action) }
   override suspend fun offers() = emptyList<AddOffer>()
   override suspend fun accept(id: String) = emptyList<AddOffer>()
   override suspend fun dismiss(id: String) = emptyList<AddOffer>()
@@ -103,7 +105,13 @@ class KnownTest {
     (Known.PREFERENCE to Known.FORGET) to MemoryAction.Remove(R.string.learning_forget, "eraser", RemovalKind.Preference),
     *Known.ACTIONS.map { (Known.PROPOSED to it) to null }.toTypedArray(),
     *Known.ACTIONS.map { (Known.NOTE_PROPOSAL to it) to null }.toTypedArray(),
-    *Known.ACTIONS.map { (Known.PLACE to it) to null }.toTypedArray(),
+    // A place is named (one of its options is a tap of its own), said not to be a place, or forgotten with Undo.
+    (Known.PLACE to Known.CORRECT) to MemoryAction.Edit(R.string.place_rename, "pencil"),
+    (Known.PLACE to Known.NOT_PLACE) to MemoryAction.Now(R.string.place_not_a_place, "map-pin-off"),
+    (Known.PLACE to Known.FORGET) to MemoryAction.Remove(R.string.learning_forget, "eraser", RemovalKind.Place),
+    (Known.PLACE to Known.INVALIDATE) to null,
+    (Known.PLACE to Known.RESTORE) to null,
+    *listOf(Known.NOTE, Known.FACT, Known.PREFERENCE).map { (it to Known.NOT_PLACE) to null }.toTypedArray(),
     // A proposal for the notes is answered; nothing else is.
     (Known.NOTE_PROPOSAL to Known.ACCEPT) to MemoryAction.Decide(R.string.proposal_accept, "check", RemovalKind.ProposalAccepted, Known.ACCEPT),
     (Known.NOTE_PROPOSAL to Known.ACCEPT_EDITED) to MemoryAction.Edit(R.string.proposal_edit_accept, "pencil"),
@@ -125,6 +133,7 @@ class KnownTest {
     val line = KnownItem(Known.NOTE, "n:1", "x", state = Known.HOLDS, actions = listOf(Known.CORRECT, Known.INVALIDATE, "something new"))
     assertEquals(listOf(Known.CORRECT, Known.INVALIDATE), actionsOf(line).map { it.first })
     assertEquals(emptyList<String>(), actionsOf(KnownItem(Known.PLACE, "p1.0", state = Known.WAITING)).map { it.first })
+    assertEquals(listOf(Known.CORRECT, Known.NOT_PLACE, Known.FORGET), actionsOf(KnownItem(Known.PLACE, "p1.0", state = Known.WAITING, actions = listOf(Known.CORRECT, Known.NOT_PLACE, Known.FORGET))).map { it.first })
   }
 
   private fun proposal(op: String, line: String?, new: String?, untrusted: Boolean = false, conversation: String? = "c1", state: String = Known.WAITING) =
@@ -227,6 +236,7 @@ class KnownTest {
         category?.let { put("category", kotlinx.serialization.json.JsonPrimitive(it)) }
       })
     assertEquals(R.string.place_named_by_you, placeStatus(place("confirmed", "Gym")))
+    assertEquals(R.string.place_said_not_a_place, placeStatus(place("not_place")))
     assertEquals(R.string.place_named_by_medra, placeStatus(place("named", "Cafe")))
     assertEquals(R.string.place_asks, placeStatus(place("ask")))
     assertEquals(R.string.place_not_looked_up, placeStatus(place("unnamed")))
@@ -247,6 +257,46 @@ class KnownTest {
     assertTrue(readBackShows(Known.INVALIDATE, Known.NOTE, null, gone))
     assertFalse(readBackShows(Known.INVALIDATE, Known.NOTE, null, holds))
     assertTrue(readBackShows(Known.FORGET, Known.FACT, null, Acted(null)))
+    // A place named in the person's words shows those words; said not to be a place, it holds as that.
+    fun place(text: String, status: String, state: String = Known.HOLDS) = Acted(KnownItem(Known.PLACE, "p.0", text, state = state, context = kotlinx.serialization.json.buildJsonObject { put("status", kotlinx.serialization.json.JsonPrimitive(status)) }))
+    assertTrue(readBackShows(Known.CORRECT, Known.PLACE, "My  gym", place("My gym", "confirmed")))
+    assertFalse(readBackShows(Known.CORRECT, Known.PLACE, "My gym", place("Gym", "confirmed")))
+    assertTrue(readBackShows(Known.CORRECT, Known.PLACE, null, place("Casa", "confirmed")))
+    assertTrue(readBackShows(Known.NOT_PLACE, Known.PLACE, null, place("", "not_place")))
+    assertFalse(readBackShows(Known.NOT_PLACE, Known.PLACE, null, place("", "ask", Known.WAITING)))
+    assertTrue(readBackShows(Known.FORGET, Known.PLACE, null, Acted(null)))
+  }
+
+  @Test
+  fun `a place Medra asks about offers its choices, and one it named does not ask`() = runTest(dispatcher) {
+    val api = AboutApi()
+    val model = LearningViewModel(api)
+    advanceUntilIdle()
+    val (named, home) = model.state.value.known.first { it.id == "places" }.items
+    assertFalse(placeAsks(named))
+    assertEquals(listOf(PlaceChoice("ref-0", "Cafe Example")), placeChoices(named))
+    assertTrue(placeAsks(home))
+    assertEquals(listOf(PlaceChoice("home", "Casa")), placeChoices(home))
+    assertEquals(emptyList<PlaceChoice>(), placeChoices(KnownItem(Known.NOTE, "n:1")))
+    // Every answer goes as the server takes it: a choice by its ref, the person's own name, not a place, forgotten.
+    api.answer = { item, action ->
+      val status = when (action) { Known.NOT_PLACE -> "not_place"; else -> "confirmed" }
+      if (action == Known.FORGET) Acted(null)
+      else Acted(item.copy(text = if (action == Known.CORRECT) "Casa" else "", state = Known.HOLDS, context = kotlinx.serialization.json.buildJsonObject { put("status", kotlinx.serialization.json.JsonPrimitive(status)) }))
+    }
+    val answers = listOf(
+      Triple(Known.CORRECT, null, "home") to "correct place p2.0 home",
+      Triple(Known.CORRECT, "Casa", null) to "correct place p2.0 Casa",
+      Triple(Known.NOT_PLACE, null, null) to "not_place place p2.0",
+      Triple(Known.FORGET, null, null) to "forget place p2.0",
+    )
+    for ((sent, call) in answers) {
+      var ok = false
+      launch { ok = model.act(home, sent.first, sent.second, sent.third) }
+      advanceUntilIdle()
+      assertTrue(call, ok)
+      assertEquals(call, api.calls.last())
+    }
   }
 
   @Test

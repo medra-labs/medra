@@ -48,6 +48,7 @@ class RemovalsTest {
     RemovalKind.Preference to RemovalWay.Undo,
     RemovalKind.ProposalAccepted to RemovalWay.Undo,
     RemovalKind.ProposalRejected to RemovalWay.Undo,
+    RemovalKind.Place to RemovalWay.Undo,
   )
 
   private fun context(language: String): Context {

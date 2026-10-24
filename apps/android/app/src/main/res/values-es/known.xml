@@ -28,6 +28,13 @@
     <string name="place_asks">Esperando un nombre</string>
     <string name="place_not_looked_up">Aún sin buscar</string>
     <string name="place_maybe">quizá %1$s</string>
+    <string name="place_rename">Ponerle nombre</string>
+    <string name="place_not_a_place">No es un sitio</string>
+    <string name="place_said_not_a_place">Dijiste que no es un sitio</string>
+    <string name="place_question">¿Qué sitio es?</string>
+    <string name="place_other">Otro nombre</string>
+    <string name="removed_place">Olvidado: %1$s</string>
+    <string name="removed_place_detail">Medra no volverá a preguntar por él</string>
     <string name="place_visits">visitas: %1$d</string>
     <!-- Cambios propuestos para las notas de la persona (docs/plans/phase-1-memory.md, tanda 6). -->
     <string name="proposal_accept">Aceptar</string>

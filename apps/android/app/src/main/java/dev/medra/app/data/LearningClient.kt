@@ -152,8 +152,11 @@ interface LearningApi {
   /** Everything Medra knows, by section (`GET /memory/about`); null when the server does not have the view or was not reached. */
   suspend fun about(): About? = null
 
-  /** Does [action] to [item] (`correct` with [text], `invalidate`, `restore`, `forget`); what it read back, or null when not taken. */
-  suspend fun act(item: KnownItem, action: String, text: String? = null): Acted? = null
+  /**
+   * Does [action] to [item] (`correct` with [text] or, for a place, the [value] of one of its choices, `invalidate`,
+   * `restore`, `forget`, `not_place`); what it read back, or null when not taken.
+   */
+  suspend fun act(item: KnownItem, action: String, text: String? = null, value: String? = null): Acted? = null
 
   /**
    * The person's [answer] (`accept` or `reject`) to a proposal for their notes (`POST /memory/proposals/{id}/{answer}`),
@@ -199,8 +202,8 @@ class LearningClient(private val connection: Connection = Connection.shared(), p
 
   override suspend fun about(): About? = connection.request("GET", "/memory/about?${lang()}")?.ok()?.let { runCatching { json.decodeFromString<About>(it) }.getOrNull() }
 
-  override suspend fun act(item: KnownItem, action: String, text: String?): Acted? {
-    val body = JsonObject(if (text != null) mapOf("text" to JsonPrimitive(text)) else emptyMap()).toString()
+  override suspend fun act(item: KnownItem, action: String, text: String?, value: String?): Acted? {
+    val body = JsonObject(listOfNotNull(text?.let { "text" to JsonPrimitive(it) }, value?.let { "value" to JsonPrimitive(it) }).toMap()).toString()
     val path = "/memory/about/${pathPart(item.kind)}/${pathPart(item.id)}/${pathPart(action)}?${lang()}"
     return connection.request("POST", path, body)?.ok()?.let { runCatching { Acted(json.decodeFromString<ActedReply>(it).item) }.getOrNull() }
   }

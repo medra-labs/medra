@@ -111,6 +111,9 @@ fun KnownSections(
           KnownEditor(item, onSave = { text -> model.act(item, Known.CORRECT, text.trim()).also { if (it) editing = null } }, onClose = { editing = null })
         } else if (item.kind == Known.NOTE_PROPOSAL) {
           proposalShown(item)?.let { shown -> ProposalRow(item, shown, onConversation) { name, action -> perform(item, name, action, shown.new ?: shown.old ?: item.text) } }
+        } else if (placeAsks(item)) {
+          val shown = shownText(item)
+          PlaceQuestion(item, shown, onChoice = { choice -> scope.launch { model.act(item, Known.CORRECT, value = choice.ref) } }) { name, action -> perform(item, name, action, shown) }
         } else {
           val shown = shownText(item)
           KnownRow(item, shown) { name, action -> perform(item, name, action, shown) }
@@ -286,6 +289,33 @@ private fun ProposalRow(item: KnownItem, shown: ProposalShown, onConversation: (
           size = ButtonSize.Sm,
           modifier = Modifier.testTag("known-$name-${item.kind}-${item.id}"),
         )
+      }
+    }
+  }
+}
+
+/**
+ * A place Medra asks about, without interrupting: what it guesses, how often the person goes, its best options to tap, and
+ * the person's own name, "not a place" or forget, each the way [memoryAction] says.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PlaceQuestion(item: KnownItem, shown: String, onChoice: (PlaceChoice) -> Unit, onAction: (String, MemoryAction) -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  val choices = placeChoices(item)
+  Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 6.dp).testTag("known-place-question-${item.id}"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Text(stringResource(R.string.place_question), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium), color = colors.onSurfaceVariant)
+    Text(shown, style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
+    val parts = metaOf(item)
+    if (parts.isNotEmpty()) Meta(parts.joinToString(" · "))
+    FlowRow(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      for (choice in choices) {
+        MedraButton({ onChoice(choice) }, label = choice.name, variant = ButtonVariant.Tonal, size = ButtonSize.Sm, modifier = Modifier.testTag("known-place-choice-${item.id}-${choice.ref}"))
+      }
+      for ((name, action) in actionsOf(item)) {
+        // With options to tap, the person's own words are "another name".
+        val label = if (name == Known.CORRECT && choices.isNotEmpty()) R.string.place_other else action.label
+        MedraButton({ onAction(name, action) }, label = stringResource(label), icon = action.icon, variant = ButtonVariant.Ghost, size = ButtonSize.Sm, modifier = Modifier.testTag("known-$name-${item.kind}-${item.id}"))
       }
     }
   }

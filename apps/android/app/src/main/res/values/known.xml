@@ -28,6 +28,13 @@
     <string name="place_asks">Waiting for a name</string>
     <string name="place_not_looked_up">Not looked up yet</string>
     <string name="place_maybe">maybe %1$s</string>
+    <string name="place_rename">Name it</string>
+    <string name="place_not_a_place">Not a place</string>
+    <string name="place_said_not_a_place">You said it is not a place</string>
+    <string name="place_question">Where is this?</string>
+    <string name="place_other">Another name</string>
+    <string name="removed_place">Forgot %1$s</string>
+    <string name="removed_place_detail">Medra will not ask about it again</string>
     <string name="place_visits">visits: %1$d</string>
     <!-- Changes proposed for the person's notes (docs/plans/phase-1-memory.md, batch 6). -->
     <string name="proposal_accept">Accept</string>

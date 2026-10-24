@@ -497,7 +497,7 @@ def create_app(
     def away_world(language: str | None) -> AwayWorld:
         # The home asks in the phone's language: what runs with nobody there (routines, the summary) is written in it.
         morning_book.heard(language)
-        return AwayWorld(settings, waker, runs, routines, book, lambda c: titles.row(c).get("title"), away_words(settings, language), changes, language, learner.proposals)
+        return AwayWorld(settings, waker, runs, routines, book, lambda c: titles.row(c).get("title"), away_words(settings, language), changes, language, learner.proposals, memory_view)
 
     # The morning summary (morning.py): today's card, made at the person's time, and one notification.
     morning_book = MorningBook(settings)

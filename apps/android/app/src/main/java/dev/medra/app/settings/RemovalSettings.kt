@@ -33,6 +33,8 @@ enum class RemovalKind {
   ProposalAccepted,
   /** A change proposed for the person's notes, rejected: it is not proposed again. */
   ProposalRejected,
+  /** A place of "Lo que sé de ti", forgotten: it leaves the list, and Medra does not ask about it or look it up again. */
+  Place,
 }
 
 /**

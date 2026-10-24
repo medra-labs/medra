@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from medra.providers.arguments import tool_call
 from medra.server import create_app
-from medra.wake.away import ORDER, READERS, Source, Status, World, assemble, entry, proposal_entries, words_in
+from medra.wake.away import ORDER, READERS, Source, Status, World, assemble, entry, place_entries, proposal_entries, words_in
 
 from tests.test_wake import Model, server_settings
 
@@ -293,3 +293,36 @@ def test_waiting_note_proposals_are_one_quiet_count_that_opens_what_medra_knows(
     assert newer["id"] != one["id"] and newer["count"] == 3
     [single] = proposal_entries(proposals_world(tmp_path, rows[:1], "en"))
     assert single["line"] == "1 change waits for your answer"
+
+
+class Known:
+    """The person's places as memory/view.MemoryView lists them, each saying whether Medra asks about it now."""
+
+    def __init__(self, items: list[dict]):
+        self.rows = items
+
+    def items(self, kind: str, lang: str | None = None) -> list[dict]:
+        assert kind == "place"
+        return self.rows
+
+
+def place(pid: str, asking: bool, minutes_ago: int) -> dict:
+    return {"id": f"{pid}.0", "valid_from": at(minutes_ago), "context": {"asking": asking}}
+
+
+def test_places_waiting_for_a_name_are_one_quiet_count_that_opens_what_medra_knows(tmp_path):
+    def world(items: list[dict], language: str = "es") -> World:
+        settings = server_settings(tmp_path)
+        return World(settings, Clock(), None, None, NoAgents(), lambda c: None, words_in(settings, language), known=Known(items))  # type: ignore[arg-type]
+
+    # Only what Medra asks about now counts: a named place, or a question held for the weekly review, does not.
+    assert place_entries(world([place("p1", False, 5)])) == []
+    [one] = place_entries(world([place("p1", True, 50), place("p2", True, 5), place("p3", False, 1)]))
+    assert one["status"] == Status.INFO and one["source"] == Source.PLACE and one["count"] == 2
+    assert one["opens"] == {"kind": "known", "id": "places"} and one["title"] == "Lugares"
+    assert one["line"] == "2 sitios esperan un nombre" and one["at"] == at(5)
+    # A new question is news again after the count was seen.
+    [newer] = place_entries(world([place("p1", True, 50), place("p4", True, 2)]))
+    assert newer["id"] != one["id"]
+    [single] = place_entries(world([place("p1", True, 50)], "en"))
+    assert single["line"] == "1 place waits for a name"

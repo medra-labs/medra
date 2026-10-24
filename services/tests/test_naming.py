@@ -17,8 +17,11 @@ from medra.learning.naming import (
     Lookups,
     Overpass,
     PlacesError,
+    answer_place,
+    asks_now,
     category_of,
     expire,
+    kind_of,
     provider_name,
     rank,
     rounded,
@@ -343,10 +346,61 @@ def test_expired_content_keeps_only_ids_and_the_accepted_name():
     now = datetime(2026, 11, 30, 3, 30, tzinfo=ZONE)
     entry = {"lat": 40.1, "lon": -3.5, "provider": "google", "at": (now - timedelta(days=31)).isoformat(),
              "candidates": [{"provider": "google", "ref": "ChIJinvented-gym-0001", "name": "Gimnasio Inventado", "lat": 40.1, "lon": -3.488, "types": ["gym"]}],
-             "accepted": {"name": "Mi gimnasio", "category": "gym", "ref": "ChIJinvented-gym-0001"}}
+             "accepted": {"0": {"status": "confirmed", "name": "Mi gimnasio", "category": "gym", "ref": "ChIJinvented-gym-0001", "source": "person"}}}
     assert expire(entry, now, 30)
-    assert entry["candidates"] == [{"provider": "google", "ref": "ChIJinvented-gym-0001"}] and entry["accepted"]["name"] == "Mi gimnasio"
+    assert entry["candidates"] == [{"provider": "google", "ref": "ChIJinvented-gym-0001"}] and entry["accepted"]["0"]["name"] == "Mi gimnasio"
     fresh = {"provider": "google", "at": (now - timedelta(days=29)).isoformat(), "candidates": [{"ref": "x", "name": "y"}]}
     assert not expire(fresh, now, 30) and fresh["candidates"][0]["name"] == "y"
     osm = {"provider": "osm", "at": (now - timedelta(days=400)).isoformat(), "candidates": [{"ref": "node/1", "name": "y"}]}
     assert not expire(osm, now, None)
+
+
+def test_the_persons_answer_wins_is_never_sent_and_feeds_the_ranking(tmp_path):
+    clock = Clock(datetime(2026, 10, 18, 23, 0, tzinfo=ZONE))
+    fake = FakeProvider("osm")
+    learner = naming_learner(tmp_path, clock, fake)
+    week(learner, clock)
+    learner.consolidate()
+    rows = names(learner, clock.at.date())
+    by_spot = {spot_of(learner, r["value"]["place"]): r for r in rows.values()}
+    cls, home = by_spot["class"]["value"], by_spot["home"]["value"]
+    # The person says the class is the café next door, and names their home in their own words.
+    answer_place(learner.settings, learner.inferred, cls["place"], cls["group"], {"status": "confirmed", "name": "Cafetería Ficticia", "category": "cafe", "ref": "ref-cafe"}, clock.at)
+    answer_place(learner.settings, learner.inferred, home["place"], home["group"], {"status": "confirmed", "name": "Mi casa", "category": "home"}, clock.at)
+    now = names(learner, clock.at.date())
+    assert now[by_spot["class"]["id"]]["value"] | {"at": None} == {"place": cls["place"], "group": cls["group"], "status": "confirmed", "name": "Cafetería Ficticia", "category": "cafe", "ref": "ref-cafe", "source": "person", "at": None}
+    assert now[by_spot["class"]["id"]]["confidence"] == 1.0 and now[by_spot["gym"]["id"]]["value"] == rows[by_spot["gym"]["id"]]["value"]
+    entries = Lookups(learner.settings.learning.dir).load()
+    assert kind_of(entries[cls["place"]]) == "cafe"  # the person's answer is the kind the ranking counts
+    # Another night: the answers stay, home is still never sent, and an answered place makes no call.
+    asked = len(fake.asked)
+    learner.settings.learning.places.lookup_home = True
+    learner.consolidate()
+    again = names(learner, clock.at.date())
+    assert again[by_spot["home"]["id"]]["value"]["name"] == "Mi casa" and again[by_spot["class"]["id"]]["value"]["name"] == "Cafetería Ficticia"
+    assert len(fake.asked) == asked
+    # Forgotten, a place loses what the provider said and is not looked up again.
+    answer_place(learner.settings, learner.inferred, cls["place"], cls["group"], {"status": "forgotten"}, clock.at)
+    entry = Lookups(learner.settings.learning.dir).load()[cls["place"]]
+    assert "candidates" not in entry and kind_of(entry) is None
+    learner.consolidate()
+    assert names(learner, clock.at.date())[by_spot["class"]["id"]]["value"]["status"] == "forgotten" and len(fake.asked) == asked
+    with pytest.raises(PlacesError):
+        answer_place(learner.settings, learner.inferred, "no-such-place", 0, {"status": "not_place"}, clock.at)
+    with pytest.raises(PlacesError):
+        answer_place(learner.settings, learner.inferred, cls["place"], cls["group"], {"status": "maybe"}, clock.at)
+
+
+ASKING = [
+    ("as_it_comes", 3, True),
+    ("as_it_comes", 7, True),
+    ("weekly", 7, False),
+    ("weekly", 4, True),  # 2026-10-22 is a Thursday
+    ("never", 4, False),
+]
+
+
+@pytest.mark.parametrize("ask,weekday,expected", ASKING)
+def test_one_rule_says_when_medra_brings_its_questions(ask, weekday, expected):
+    p = Settings().learning.places.model_copy(update={"ask": ask, "review_weekday": weekday})
+    assert asks_now(p, datetime(2026, 10, 22, 12, 0, tzinfo=ZONE)) is expected

@@ -188,12 +188,13 @@ class LearningViewModel(
   }
 
   /**
-   * Does [action] to [item] of the view (`correct` with [text], `invalidate`, `restore`, `forget`) and reads it all again.
+   * Does [action] to [item] of the view (`correct` with [text], or a place's choice by its [value], `invalidate`,
+   * `restore`, `forget`, `not_place`) and reads it all again.
    * True only when what the server read back is what the person will see ([readBackShows]); otherwise the screen says it
    * did not work.
    */
-  suspend fun act(item: KnownItem, action: String, text: String? = null): Boolean {
-    val back = runCatching { api.act(item, action, text) }.getOrNull()
+  suspend fun act(item: KnownItem, action: String, text: String? = null, value: String? = null): Boolean {
+    val back = runCatching { api.act(item, action, text, value) }.getOrNull()
     val ok = back != null && readBackShows(action, item.kind, text, back)
     reload()
     // Read again, the item shows as it is now: nothing of it waits hidden any more.
