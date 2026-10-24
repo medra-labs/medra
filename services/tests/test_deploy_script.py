@@ -141,7 +141,7 @@ def test_a_dry_run_touches_neither_gradle_nor_the_server_and_writes_the_page(set
     done = release("--dry-run", "--shot", str(tmp_path / "shot.png"))
     assert done.returncode == 0, done.stderr
     assert log() == ""
-    assert "systemd-run --user --scope -q -p MemoryMax=6G" in done.stderr
+    assert "systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0" in done.stderr
     assert "--max-workers=2" in done.stderr and "--stop" in done.stderr
     assert "docker compose up -d --build" in done.stderr and "/health" in done.stderr
     pages = list((root / "docs/local/novedades").glob("*.html"))
@@ -157,8 +157,8 @@ def test_a_release_builds_inside_a_memory_scope_waits_for_health_and_hands_out_t
     done = release()
     assert done.returncode == 0, done.stderr
     calls = log()
-    assert "systemd-run --user --scope -q -p MemoryMax=6G" in calls
-    assert "--max-workers=2 :app:assembleDebug" in calls
+    assert "systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0" in calls
+    assert "--max-workers=2 -Dorg.gradle.jvmargs=-Xmx2g -Pkotlin.compiler.execution.strategy=in-process :app:assembleDebug" in calls
     assert "gradle --stop" in calls
     assert "docker tag sha256:old brainserver-medra:previous" in calls
     assert calls.index("docker compose up -d --build") < calls.index("curl") < calls.index("medra.apk")

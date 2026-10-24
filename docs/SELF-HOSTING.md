@@ -112,7 +112,7 @@ In order, it:
 3. Runs the tests: a fast set by default (`MEDRA_TESTS_FAST`, about 30 seconds), every server test with `--full`
    (`MEDRA_TESTS_FULL`, about 7 minutes). A failure stops it before anything is built.
 4. Runs `deploy.sh`, which now:
-   - builds the app inside `systemd-run --user --scope -q -p MemoryMax=6G` with `--max-workers=2`, then runs
+   - builds the app inside `systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0` with `--max-workers=2`, a 2 GB heap and Kotlin compiling in process, then runs
      `./gradlew --stop` (`MEDRA_GRADLE_MEMORY_MAX`, `MEDRA_GRADLE_WORKERS`, `MEDRA_GRADLE`);
    - reads `tailscale serve status` before anything changes and stops, untouched, if a port of `MEDRA_KEEP_PORTS`
      (`443 8443`) is not served;

@@ -20,7 +20,9 @@ HERE="$ROOT/deploy/brainserver"
 DRY="${MEDRA_DRY_RUN:-0}"
 # The build machine has little memory: Gradle runs in a scope with a ceiling and few workers, and its daemons stop after.
 GRADLE="${MEDRA_GRADLE:-./gradlew}"
-GRADLE_MEMORY_MAX="${MEDRA_GRADLE_MEMORY_MAX:-6G}"
+GRADLE_MEMORY_MAX="${MEDRA_GRADLE_MEMORY_MAX:-4G}"
+# The JVM heap inside that cap; Kotlin compiles in the same process so the cap holds the whole build.
+GRADLE_HEAP="${MEDRA_GRADLE_HEAP:-2g}"
 GRADLE_WORKERS="${MEDRA_GRADLE_WORKERS:-2}"
 # How long the new server has to answer /health before the previous image comes back, and how often it is asked.
 HEALTH_TIMEOUT="${MEDRA_HEALTH_TIMEOUT:-120}"
@@ -57,8 +59,9 @@ esac
 APK_BUILD="${MEDRA_APK_BUILD:-1}"
 if [ "$APK_BUILD" = "1" ]; then
   built=0
-  (cd "$ROOT/apps/android" && run systemd-run --user --scope -q -p "MemoryMax=$GRADLE_MEMORY_MAX" \
-    "$GRADLE" --no-daemon -q --max-workers="$GRADLE_WORKERS" :app:assembleDebug -PmedraBackend=) || built=$?
+  (cd "$ROOT/apps/android" && run systemd-run --user --scope -q -p "MemoryMax=$GRADLE_MEMORY_MAX" -p MemorySwapMax=0 \
+    "$GRADLE" --no-daemon -q --max-workers="$GRADLE_WORKERS" "-Dorg.gradle.jvmargs=-Xmx$GRADLE_HEAP" \
+    -Pkotlin.compiler.execution.strategy=in-process :app:assembleDebug -PmedraBackend=) || built=$?
   (cd "$ROOT/apps/android" && run "$GRADLE" --stop -q) || true
   [ "$built" = "0" ] || { echo "The app did not build (exit $built)." >&2; exit "$built"; }
 fi
