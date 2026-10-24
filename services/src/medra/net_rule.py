@@ -93,6 +93,14 @@ class Connection(BaseModel):
         return (self.scheme, self.host, self.port) == (target.scheme, target.host, target.port)
 
 
+def same_place(connection: Connection | None, url: str | None) -> bool:
+    """Whether [connection] is at [url]'s scheme, host and port. The one rule for where a connection's headers (a token)
+    go: they were given for one place, so they reach a connector only at that place, and a connection moved to a new
+    scheme, host or port drops them and asks for them again."""
+    target = parse(url or "")
+    return connection is not None and target is not None and connection.matches(target)
+
+
 def parse_host(host: str) -> tuple[str, bool] | None:
     """[host] as it is compared and whether it is an IP address. None for anything ambiguous: a number that is not a
     plain dotted IPv4 (2130706433, 0177.0.0.1, 0x7f.1), or characters a name does not have."""

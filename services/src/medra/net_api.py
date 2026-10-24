@@ -10,7 +10,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field, ValidationError
 
 from medra.connector_auth import SignInNeeded, Vault
-from medra.net_rule import Connection, HostBook, parse
+from medra.net_rule import Connection, HostBook, parse, same_place
 from medra.settings import Settings
 
 
@@ -49,25 +49,35 @@ def add_network_routes(app: FastAPI, settings: Settings, authorize: Callable[...
         if target is None:
             raise HTTPException(400, "the address must be http or https, with a plain host and no credentials")
         before = next((c for c in book().all() if c.name == request.name), None)
-        ref = request.name if request.headers or (request.headers is None and before and before.headers) else None
+        # Headers left out are kept only where they were given: a new scheme, host or port drops them (net_rule.same_place).
+        kept = request.headers is None and before is not None and bool(before.headers) and same_place(before, request.url)
+        ref = request.name if request.headers or kept else None
         try:
             connection = Connection(name=request.name, scheme=target.scheme, host=target.host, port=target.port, private=request.private, path_prefixes=request.path_prefixes, headers=ref)
         except ValidationError as error:
             raise HTTPException(400, error.errors(include_url=False, include_context=False)) from error
-        vault = Vault(settings)
-        try:
-            if request.headers:
-                vault.keep_host_headers(request.name, request.headers)
-            elif request.headers is not None:
-                vault.forget_host_headers(request.name)
-        except SignInNeeded as error:
-            raise HTTPException(400, str(error)) from error
+        # The connection first: one the book refuses (another has its address) changes nothing, its headers neither.
         try:
             book().add(connection)
         except ValueError as error:
             raise HTTPException(409, str(error)) from error
+        vault = Vault(settings)
+        try:
+            if request.headers:
+                vault.keep_host_headers(request.name, request.headers)
+            elif not kept and before is not None and before.headers:
+                vault.forget_host_headers(before.headers)
+        except SignInNeeded as error:
+            # The headers could not be kept or dropped: the connection goes back to what it was.
+            if before is not None:
+                book().add(before)
+            else:
+                book().remove(request.name)
+            raise HTTPException(400, str(error)) from error
         rows = listing()
-        if not any(r["name"] == connection.name and r["host"] == connection.host and r["port"] == connection.port for r in rows):
+        # Read back: the place, and the headers given (none when they were dropped); kept ones are not read here.
+        wanted = None if kept else sorted(request.headers or {})
+        if not any(r["name"] == connection.name and r["host"] == connection.host and r["port"] == connection.port and wanted in (None, r["headers"]) for r in rows):
             raise HTTPException(500, "the host was not kept")
         return rows
 

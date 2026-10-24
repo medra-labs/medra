@@ -32,7 +32,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from medra.connector_auth import SignInNeeded, Vault
-from medra.net_rule import PRIVATE, Connection, HostBook, Net, Resolver, address_refused, parse, resolve
+from medra.net_rule import PRIVATE, Connection, HostBook, Net, Resolver, address_refused, parse, resolve, same_place
 from medra.settings import Connector, Settings
 
 if TYPE_CHECKING:
@@ -116,10 +116,6 @@ def token_of(headers: dict[str, str]) -> str | None:
     value = next((v for k, v in headers.items() if k.lower() == "authorization"), "")
     return value.split(" ", 1)[1] if value.lower().startswith("bearer ") and " " in value else None
 
-
-def same_place(connection: Connection, url: str | None) -> bool:
-    target = parse(url or "")
-    return target is not None and connection.matches(target)
 
 
 def the_connection(settings: Settings) -> Connection | None:
@@ -408,9 +404,16 @@ def add_home_assistant_routes(app: FastAPI, home: Home, authorize: Callable[...,
         if not token:
             before = the_connection(settings)
             try:
-                token = (token_of(vault.host_headers(before.headers)) or "") if before and before.headers else ""
+                # The token kept is used again only at the address it was given for (net_rule.same_place).
+                moved = not same_place(before, origin(request.url))
+            except HomeError as error:
+                raise failed(error) from None
+            try:
+                token = (token_of(vault.host_headers(before.headers)) or "") if before and before.headers and not moved else ""
             except SignInNeeded:
                 token = ""
+            if not token and before is not None and moved:
+                raise failed(HomeError("missing", "A new address needs the token again: give the long-lived token from your Home Assistant profile."))
         if not token:
             raise failed(HomeError("missing", "Give the long-lived token from your Home Assistant profile."))
         if any(c in token for c in "\r\n\t ") or not token.isprintable():
@@ -442,10 +445,12 @@ def add_home_assistant_routes(app: FastAPI, home: Home, authorize: Callable[...,
     @app.delete("/home-assistant", dependencies=[Depends(authorize)])
     async def disconnect() -> dict[str, Any]:
         name = settings.home_assistant.connection_name
+        # The connectors that use its token, found while it is still there: once it is gone none of them shares it, and
+        # each must start again without it.
+        sharers = sharing()
         gone = HostBook(settings.connectors_dir).remove(name)
         if gone is None:
             raise HTTPException(404, {"reason": "not_connected", "message": "Home Assistant is not connected."})
-        sharers = sharing()
         if gone.headers:
             try:
                 Vault(settings).forget_host_headers(gone.headers)

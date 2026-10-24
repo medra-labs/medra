@@ -292,6 +292,53 @@ def test_the_skill_says_where_the_hosts_are_and_never_their_headers(tmp_path):
     assert "- home_assistant: http://ha.example:8123" in text and "{own_hosts}" not in text
 
 
+def test_a_new_address_needs_the_token_again(tmp_path):
+    settings = settings_for(tmp_path)
+    fake = FakeHome()
+    with app_for(settings, fake) as client:
+        assert client.post("/home-assistant", json={"url": "http://ha.example:8123", "token": TOKEN}).status_code == 200
+        asked = len(fake.requests)
+        for url in ("http://ha.example:8124", "https://ha.example:8123", "http://192.168.1.20:8123"):
+            moved = client.post("/home-assistant", json={"url": url})
+            assert moved.status_code == 400 and moved.json()["detail"]["reason"] == "missing", url
+        # Nothing was sent to the new address, and the connection is where it was, with its token.
+        assert len(fake.requests) == asked
+        assert client.get("/home-assistant").json()["url"] == "http://ha.example:8123"
+        assert Vault(settings).host_headers("home_assistant") == {"Authorization": f"Bearer {TOKEN}"}
+        # With the token, it moves.
+        assert client.post("/home-assistant", json={"url": "http://192.168.1.20:8123", "token": TOKEN}).status_code == 200
+
+
+class Sharing:
+    """The connectors as the routes see them: one MCP connector at Home Assistant's address that has no token of its own."""
+
+    def __init__(self, settings: Settings):
+        self.settings = settings
+        self.config = Connector(name="ha_mcp", kind="home_assistant", transport="http", url="http://ha.example:8123/api/mcp", setup="token")
+        self.live = {"ha_mcp": type("Live", (), {"config": self.config})()}
+        self.restarted: list[tuple[str, str | None]] = []
+
+    def own_values(self, name: str) -> dict:
+        return {}
+
+    def enabled(self, name: str) -> bool:
+        return True
+
+    async def reconnect(self, name: str) -> None:
+        # What it would start with now: the shared token, or none.
+        self.restarted.append((name, shared_token(self.settings, Vault(self.settings), self.config)))
+
+
+def test_disconnecting_restarts_the_connector_that_shared_the_token_without_it(tmp_path):
+    settings = settings_for(tmp_path)
+    hub = Sharing(settings)
+    with app_for(settings, FakeHome(), hub) as client:
+        assert client.post("/home-assistant", json={"url": "http://ha.example:8123", "token": TOKEN}).status_code == 200
+        assert hub.restarted == [("ha_mcp", TOKEN)]
+        assert client.delete("/home-assistant").json() == {"connected": False}
+        assert hub.restarted == [("ha_mcp", TOKEN), ("ha_mcp", None)]
+
+
 def test_the_mcp_connector_at_the_same_address_uses_the_same_token(tmp_path):
     settings = settings_for(tmp_path)
     with app_for(settings, FakeHome()) as client:

@@ -8,6 +8,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from medra.connector_auth import Vault
 from medra.features import Send, destinations
 from medra.net_rule import Connection, HostBook, Net, decide
 from medra.server import create_app
@@ -197,3 +198,28 @@ def test_the_hosts_endpoints_keep_headers_in_the_vault_and_never_show_them(tmp_p
         assert c.delete("/network/hosts/home").json() == []
         assert c.delete("/network/hosts/home").status_code == 404
         assert destinations(cfg, Send("home")) == []
+
+
+def test_a_hosts_headers_stay_with_its_address_and_a_refused_change_changes_nothing(tmp_path, monkeypatch):
+    monkeypatch.setenv("MEDRA_TEST_KEY", "a long random test key")
+    cfg = Settings(apps_dir=tmp_path / "apps", notes_dir=tmp_path / "notes", agents_dir=tmp_path / "agents", connectors_dir=tmp_path / "connectors", connector_key_env="MEDRA_TEST_KEY")
+    with TestClient(create_app(cfg)) as c:
+        home = {"name": "home", "url": "http://ha.example:8123", "private": True, "headers": {"Authorization": "Bearer home-token-123"}}
+        lan = {"name": "lan", "url": "http://192.168.1.20:8123", "private": True, "headers": {"Authorization": "Bearer lan-token-456"}}
+        assert c.post("/network/hosts", json=home).status_code == 200
+        assert c.post("/network/hosts", json=lan).status_code == 200
+        # Moving lan onto home's address is refused, and lan keeps its own headers.
+        clash = c.post("/network/hosts", json={**lan, "url": "http://ha.example:8123", "headers": {"Authorization": "Bearer stolen-789"}})
+        assert clash.status_code == 409
+        assert Vault(cfg).host_headers("lan") == {"Authorization": "Bearer lan-token-456"}
+        assert Vault(cfg).host_headers("home") == {"Authorization": "Bearer home-token-123"}
+        # The same address with the headers left out keeps them.
+        same = c.post("/network/hosts", json={"name": "home", "url": "http://ha.example:8123", "private": True})
+        assert next(r for r in same.json() if r["name"] == "home")["headers"] == ["Authorization"]
+        # A new port, host or scheme drops them: they were given for the old place.
+        for url in ("http://ha.example:9000", "http://ha2.example:9000", "https://ha2.example:9000"):
+            moved = c.post("/network/hosts", json={"name": "lan", "url": url, "private": True})
+            assert moved.status_code == 200, moved.text
+            assert next(r for r in moved.json() if r["name"] == "lan")["headers"] == []
+            assert Vault(cfg).host_headers("lan") == {}
+            c.post("/network/hosts", json={**lan, "url": url})
