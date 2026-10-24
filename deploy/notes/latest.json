@@ -1,10 +1,10 @@
 {
-  "title": "Tú decides cada acción",
+  "title": "Medra recuerda de dónde sabe cada cosa",
   "items": [
-    {"icon": "shield-check", "text": "La primera vez que un agente quiere hacer algo en tu móvil, eliges Siempre, Solo esta vez o Nunca. En cada agente puedes cambiarlo."},
-    {"icon": "clock", "text": "Si una acción llega cuando no estás en Medra, espera a que vuelvas, y se cancela si ya pasó su hora."},
-    {"icon": "notebook", "text": "En Memoria puedes renombrar y borrar notas."},
-    {"icon": "list", "text": "Mientras Medra prepara la respuesta, ves los pasos que va dando."}
+    {"icon": "notebook", "text": "Cada dato de tus notas guarda quién lo escribió. Lo que quitas deja de valer, pero se puede recuperar."},
+    {"icon": "map-pin", "text": "Nueva opción: tu ubicación cada pocos minutos. Con ella Medra encuentra tus visitas y les pone nombre."},
+    {"icon": "message-square", "text": "Nueva opción: resumir cada conversación por la noche y proponerte cambios en tus notas. Nada se escribe sin que lo aceptes."},
+    {"icon": "search", "text": "Medra busca en tus notas también por significado, no solo por las palabras exactas."}
   ],
   "images": []
 }
