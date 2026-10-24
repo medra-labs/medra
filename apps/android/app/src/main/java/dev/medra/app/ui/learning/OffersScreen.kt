@@ -52,7 +52,7 @@ import dev.medra.app.ui.render.toneColor
 /** The view model of the offers and "Lo que sé de ti", with the phone's collectors and permissions behind it. */
 fun learningModel(context: Context, api: LearningApi? = null): LearningViewModel {
   val app = context.applicationContext
-  return LearningViewModel(api ?: LearningClient(), collectors = { Collectors.heard(app, it) }, granted = { Permissions.granted(app) })
+  return LearningViewModel(api ?: LearningClient(), collectors = { Collectors.heard(app, it) }, features = { dev.medra.app.features.Features.refresh(app) }, granted = { Permissions.granted(app) })
 }
 
 /** The icon of each kind of offer, and of a learner's or a signal's. */

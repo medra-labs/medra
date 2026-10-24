@@ -166,6 +166,30 @@ class LearningViewModelTest {
     }
   }
 
+  // Found on the emulator: "Cómo lees en Medra" switched on stayed off on the phone, because the phone still held the
+  // features it read before the switch (signal.reading off) and gated the collector on them until the next reconnect.
+  @Test
+  fun `after every kind of turning on, the features are read again before the collectors hear the signals`() = runTest(dispatcher) {
+    val api = FakeApi()
+    val order = mutableListOf<String>()
+    val model = LearningViewModel(api, collectors = { order += "collectors" }, features = { order += "features after ${api.calls.size} calls" }, granted = { PhonePermission.entries.toSet() })
+    advanceUntilIdle()
+    val offers = model.state.value.offers!!
+    val turns = listOf(
+      model.accepting(offers.first { it.id == "morning" }),
+      model.accepting(offers.first { it.id == "learn.sleep" }),
+      model.accepting(offers.first { it.id == "signal.calendar" }),
+      model.signalOn(SignalKind.Reading),
+      model.learnerOn("sleep"),
+    )
+    for (turn in turns) {
+      api.calls.clear()
+      order.clear()
+      assertTrue(model.finish(turn).also { advanceUntilIdle() }.await())
+      assertEquals(listOf("features after ${api.calls.size} calls", "collectors"), order)
+    }
+  }
+
   @Test
   fun `a server that does not take it says so and changes nothing`() = runTest(dispatcher) {
     val api = FakeApi()

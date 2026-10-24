@@ -70,6 +70,11 @@ class LearningViewModel(
   private val api: LearningApi,
   /** Tells the collectors what the server's signals are now; the screens pass Collectors.heard. */
   private val collectors: (SignalsState) -> Unit = {},
+  /**
+   * Reads the server's optional features again (features/Features.kt). A signal or a learner switched on here turns its
+   * feature on, and the collectors and screens gate on the features, so they are read again with every reload.
+   */
+  private val features: suspend () -> Unit = {},
   /** What Android grants now. */
   private val granted: () -> Set<PhonePermission> = { emptySet() },
 ) : ViewModel() {
@@ -89,7 +94,9 @@ class LearningViewModel(
       val learning = async { api.learning() }
       val signals = async { api.signals() }
       val about = async { api.about() }
+      val featuresRead = async { runCatching { features() } }
       val s = signals.await()
+      featuresRead.await()
       s?.let(collectors)
       _state.update { it.copy(offers = offers.await() ?: it.offers, learning = learning.await() ?: it.learning, about = about.await() ?: it.about, signals = s ?: it.signals, loading = false) }
     }
