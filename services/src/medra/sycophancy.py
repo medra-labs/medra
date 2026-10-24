@@ -16,9 +16,10 @@ The check runs by itself every `every_days` days from `run_at` while `sycophancy
 `GET /profile/sycophancy` and, in a few lines, by the adviser (learning_read). No answer text is kept: only what the judge
 said of each one.
 
-Blocks are given by name by whoever has them (the server): `profile` is profile_prompt; `form` (form_prompt, batch 4.2)
-and `notes` (batch 4.5) plug in the same way, as a function of the role that returns the text the agent reads. A block
-named in the settings that nobody gives is left out, and the result says which were there.
+Blocks are given by name by whoever has them (the server): `profile` is profile_prompt, `form` is form_prompt and `notes`
+is notes_prompt (talk_notes.py, the accepted notes on how to talk to the person), each a function of the role that returns
+the text the agent reads. A block named in the settings that nobody gives is left out, and the result says which were
+there.
 """
 
 import asyncio

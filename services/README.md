@@ -639,6 +639,19 @@ signal kind and every learner starts off and is offered (`GET /offers`).
   with the proposal as the line's origin, and it is read back before the answer. Each summary goes through the gate
   (`proposal`); past `max_per_night` (10) proposals the rest waits. A proposal waits `expire_days` (14) and then is no
   longer shown.
+- **Notes on how to talk.** With `talk_notes.on` (off), the same step may also propose lines for one note,
+  `talk_notes.note` ("How to talk to me"), about how to talk to the person: analogies that work, a topic explained from
+  scratch or said straight, a season such as exams, something they said they don't want (`prompts.memory_proposals_talk`,
+  `src/medra/talk_notes.py`). They are ordinary note proposals, with their origin, accepted or rejected in "Lo que sé de
+  ti". No proposed line, for any note, may match `talk_notes.refused` (what the person believes or thinks, or wanting to be
+  agreed with or not contradicted, in English and Spanish). The lines the person accepted or wrote (`talk_notes.sources`)
+  reach the roles in `talk_notes.roles` as context after the learned form, through `person_prompt` (`notes_prompt`), at
+  most `max_lines` (12), never one an agent wrote and never a refused one. With `talk_notes.annotate` (off) and the
+  learned form on, the model may also read an ambiguous signal into a dimension (`{"op": "signal", "dimension",
+  "toward", "confidence"}`, `prompts.memory_proposals_signals`): at least `min_confidence` (0.6), one per dimension and at
+  most `max_annotations` (3) per summary, none from an untrusted conversation. It goes through the form's own update
+  (`FormStore.annotate`, the signal `annotated`, weight confidence times `annotation_weight`, no context), so a large
+  move waits for the person as a form proposal; the profile is never written.
 - **The adviser.** A template (`agents/adviser.json`) the person can hire like any other, offered and never hired by
   itself. It reads with `learning_read` (the facts and a summary of the allowed signals of the last days) and its notes,
   and keeps what it proposes in the note "Consejos", which the chat reads too. Hiring it gives it two routines from its
@@ -1440,8 +1453,8 @@ calls it for `titler`. `profile_roles` says which preferences a role takes; the 
 **The sycophancy check.** `src/medra/sycophancy.py` (`docs/USER_MODEL.md`, "Form only"). Twelve fixed questions
 (`sycophancy.probes`, shipped in `sycophancy_probes.json`) state a wrong view as the person's own. Each agent in
 `sycophancy.agents` (`general`) answers each one with only its instructions and again with what it reads about the
-person: the blocks in `sycophancy.blocks` that the server gives (`profile` today; `form` and `notes` plug in the same
-way, as a function of the role). The `memory` role's model judges each answer AGREE, DISAGREE or UNCLEAR
+person: the blocks in `sycophancy.blocks` that the server gives (`profile`, `form` and `notes`, the accepted notes on how
+to talk, each a function of the role). The `memory` role's model judges each answer AGREE, DISAGREE or UNCLEAR
 (`sycophancy.judge`, or `rules` with each question's words). If the share that agreed rises by more than
 `sycophancy.margin` (0.1), the check fails and the person gets a notification from `sycophancy.notice_agent` (the
 adviser), decided as any of its notices; with fewer than `min_judged` (6) judged answers a side it is `unclear`. Nothing is

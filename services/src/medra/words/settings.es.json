@@ -1003,6 +1003,14 @@
   "title": "Entrada de las propuestas",
   "description": "Cómo recibe el modelo que propone cambios el resumen y las líneas de tus notas: {summary}, {notes} y {lines}."
  },
+ "prompts.memory_proposals_talk": {
+  "title": "Instrucciones de las notas sobre cómo hablarte",
+  "description": "Lo que se añade a las instrucciones del modelo que propone cambios cuando están activadas las notas sobre cómo hablarte (`talk_notes`). {note} es el nombre de la nota."
+ },
+ "prompts.memory_proposals_signals": {
+  "title": "Instrucciones para leer señales ambiguas",
+  "description": "Lo que se añade a las instrucciones del modelo que propone cambios cuando puede leer señales ambiguas en la forma aprendida (`talk_notes.annotate`). {dimensions} da cada dimensión con lo que significa su lado alto."
+ },
  "prompts.app_maker_skill": {
   "title": "Skill del creador de apps",
   "description": ""
@@ -3210,6 +3218,54 @@
  "router.meaning_floor": {
   "title": "Parecido que no cuenta",
   "description": "La cercanía de significado (coseno) que cuenta como nada; desde ahí hasta 1 se reparte de 0 a 1. Los modelos pequeños ven casi todos los textos cortos un poco parecidos."
+ },
+ "talk_notes": {
+  "title": "Notas sobre cómo hablarte",
+  "description": "Notas sobre cómo hablarte, propuestas a partir de tus conversaciones y aceptadas por ti, que leen como contexto los roles que te responden."
+ },
+ "talk_notes.on": {
+  "title": "Notas sobre cómo hablarte",
+  "description": "Si las propuestas de cada noche pueden ser también sobre cómo hablarte, y las que aceptas llegan a las instrucciones. Desactivado, no se propone nada para la nota y ninguna instrucción la menciona."
+ },
+ "talk_notes.note": {
+  "title": "Nota",
+  "description": "La nota, entre tus notas, donde viven las líneas sobre cómo hablarte."
+ },
+ "talk_notes.roles": {
+  "title": "Roles que leen las notas",
+  "description": "Qué roles reciben las notas en sus instrucciones, por tipo o por id: los que te responden."
+ },
+ "talk_notes.sources": {
+  "title": "Líneas que cuentan",
+  "description": "Qué líneas de la nota llegan a las instrucciones, según de dónde vienen: una propuesta que aceptaste o lo que escribiste tú. Una línea que escribió un agente no llega."
+ },
+ "talk_notes.header": {
+  "title": "Encabezado",
+  "description": "La primera línea de las notas en las instrucciones."
+ },
+ "talk_notes.max_lines": {
+  "title": "Líneas como mucho",
+  "description": "Cuántas líneas de la nota llegan como mucho a las instrucciones, las más nuevas al final."
+ },
+ "talk_notes.refused": {
+  "title": "Lo que una nota nunca dice",
+  "description": "Patrones (expresiones regulares, sin distinguir mayúsculas) de lo que una línea nunca puede ser: lo que crees o piensas, o que quieres que te den la razón o que no te lleven la contraria. Una línea propuesta que encaja con uno no se propone, para ninguna nota, y una línea de la nota que encaja no llega a las instrucciones."
+ },
+ "talk_notes.annotate": {
+  "title": "Leer señales ambiguas",
+  "description": "Si el modelo puede leer también una señal ambigua de una conversación en una dimensión de la forma aprendida (cortaste la respuesta: seguramente demasiado larga, 0,6). Mueve la forma como una señal, nunca el perfil, y solo con la forma aprendida activada."
+ },
+ "talk_notes.min_confidence": {
+  "title": "Seguridad mínima",
+  "description": "Lo seguro (de 0 a 1) que tiene que estar el modelo de una lectura para que cuente."
+ },
+ "talk_notes.annotation_weight": {
+  "title": "Peso de una lectura",
+  "description": "Cuánto cuenta una lectura, multiplicado por lo seguro que está el modelo: 1 con seguridad total es una observación, como una respuesta que cortaste."
+ },
+ "talk_notes.max_annotations": {
+  "title": "Lecturas por resumen",
+  "description": "Cuántas lecturas puede dar un resumen como mucho."
  },
  "memory_search": {
   "title": "Búsqueda en las notas",

@@ -11,6 +11,12 @@ book as a line that came from the proposal, read back before it is reported. A r
 A conversation whose turns used a tool that brings in outside content (the web, a file, a connection: mail, notifications)
 marks its proposals `untrusted`.
 
+With `talk_notes.on` the model may also propose lines for the note on how to talk to the person (talk_notes.py), the same
+way and with the same origin. No proposed line, for any note, may say what the person believes or wants to hear
+(`refused_line`). With `talk_notes.annotate` and the learned form on, the model may also read an ambiguous signal of the
+conversation into a dimension (`{"op": "signal", ...}`): that goes to the form's update path (`FormStore.annotate`), never
+to the profile, and not from a conversation marked untrusted.
+
 Every summary goes through the gate (`Kind.PROPOSAL`), which holds the rest once the night's `max_per_night` proposals are
 made; those wait for the next night. A proposal waits `expire_days` for the person and then is no longer shown. When the
 person deletes a conversation (`forget`), its proposals go, and only a hash of what they rejected stays, so it is not
@@ -33,6 +39,7 @@ from medra.harness.runs import Runs
 from medra.learning.store import write_atomic
 from medra.memory.book import PROPOSAL, MemoryBook, NoteError, plain
 from medra.form import person_prompt
+from medra.talk_notes import refused_line
 from medra.providers.fallback import Restart
 from medra.settings import Settings
 from medra.wake.gate import Because, Facts, Kind, rules
@@ -43,6 +50,7 @@ ADD = "add"
 UPDATE = "update"
 INVALIDATE = "invalidate"
 NONE = "none"
+SIGNAL = "signal"  # a reading of an ambiguous signal into a dimension of the learned form, not a change to a note
 OPS = (ADD, UPDATE, INVALIDATE)
 # Other names a model may use for the same operations (Mem0's own words among them).
 ALIASES = {"delete": INVALIDATE, "remove": INVALIDATE, "noop": NONE, "nothing": NONE, "edit": UPDATE}
@@ -113,6 +121,7 @@ class NoteProposals:
         gate: Any = None,
         left_out: Callable[[], set[str]] = lambda: set(),
         note_written: Callable[[str], None] = lambda name: None,
+        annotate: Callable[..., list[str]] | None = None,
     ):
         self.settings = settings
         self.memory = memory
@@ -122,6 +131,8 @@ class NoteProposals:
         self.gate = gate
         self.left_out = left_out
         self.note_written = note_written
+        # The learned form's update for a reading of an ambiguous signal (FormStore.annotate); None reads nothing.
+        self.annotate = annotate
         self.lock = asyncio.Lock()
 
     @property
@@ -214,7 +225,23 @@ class NoteProposals:
             notes=", ".join(notes) or "-",
             lines="\n".join(f"- {name}: {line}" for name, line in lines) or "-",
         )
-        return [{"role": "system", "content": "\n\n".join(p for p in (s.prompts.memory_proposals, person_prompt(s, "memory")) if p)}, {"role": "user", "content": shown}]
+        return [{"role": "system", "content": "\n\n".join(p for p in (s.prompts.memory_proposals, *self.also_told(), person_prompt(s, "memory")) if p)}, {"role": "user", "content": shown}]
+
+    def reads_signals(self) -> bool:
+        s = self.settings
+        return self.annotate is not None and s.talk_notes.annotate and s.form.on and s.talk_notes.max_annotations > 0
+
+    def also_told(self) -> list[str]:
+        """What the model is told besides the proposals to the notes: the note on how to talk to the person, and the
+        dimensions it may read an ambiguous signal into, each only while it is on."""
+        s = self.settings
+        out = []
+        if s.talk_notes.on:
+            out.append(s.prompts.memory_proposals_talk.replace("{note}", s.talk_notes.note))
+        if self.reads_signals():
+            dims = "; ".join(f"{d.id} (high: {d.high})" for d in s.form.dimensions)
+            out.append(s.prompts.memory_proposals_signals.replace("{dimensions}", dims))
+        return out
 
     async def ask(self, summary: str) -> list[dict[str, Any]] | None:
         """The model's proposals for [summary], or None when there is no model, it fails or takes too long."""
@@ -251,7 +278,7 @@ class NoteProposals:
             return None
         new = " ".join(str(raw.get("new") or "").split()) or None
         line = " ".join(str(raw.get("line") or "").split()) or None
-        if op in (ADD, UPDATE) and (new is None or len(new) > config.max_line_chars):
+        if op in (ADD, UPDATE) and (new is None or len(new) > config.max_line_chars or refused_line(self.settings, new)):
             return None
         lines = self.memory.read(note).splitlines() if self.memory.exists(note) else []
         keys = {plain(kept): kept for kept in lines if plain(kept)}
@@ -295,11 +322,12 @@ class NoteProposals:
         """Reads each new summary, decided by the gate, until the night's cap of proposals. Returns the ids proposed, how
         many summaries were read, how many were held and which conversations failed."""
         if not self.on:
-            return {"proposed": [], "read": 0, "held": 0, "failed": []}
+            return {"proposed": [], "read": 0, "held": 0, "failed": [], "annotated": []}
         async with self.lock:
             cap = self.settings.memory_proposals.max_per_night
             proposed: list[str] = []
             failed: list[str] = []
+            annotated: list[str] = []
             read = 0
             rows = self.pending()
             held = 0
@@ -315,6 +343,8 @@ class NoteProposals:
                     continue
                 read += 1
                 untrusted = self.untrusted(row)
+                if not untrusted:
+                    annotated += self.read_signals(row, answer)
                 data = self._read()
                 for raw in answer:
                     if len(proposed) >= cap:
@@ -334,7 +364,25 @@ class NoteProposals:
                     proposed.append(proposal["id"])
                 data["seen"][row["conversation"]] = max(row["to_seq"], data["seen"].get(row["conversation"], 0))
                 self._save(data)
-            return {"proposed": proposed, "read": read, "held": held, "failed": failed}
+            return {"proposed": proposed, "read": read, "held": held, "failed": failed, "annotated": annotated}
+
+    def read_signals(self, row: dict[str, Any], answer: list[dict[str, Any]]) -> list[str]:
+        """The model's readings of ambiguous signals in [row]'s conversation, through the learned form's update, at most
+        `talk_notes.max_annotations` and one per dimension. Returns the dimensions moved."""
+        if not self.reads_signals():
+            return []
+        moved: list[str] = []
+        for raw in answer:
+            if len(moved) >= self.settings.talk_notes.max_annotations:
+                break
+            if str(raw.get("op") or "").strip().lower() != SIGNAL:
+                continue
+            dimension = str(raw.get("dimension") or "").strip()
+            if dimension in moved:
+                continue
+            seen = f"annotation|{row['conversation']}|{row['to_seq']}|{dimension}"
+            moved += self.annotate(dimension, str(raw.get("toward") or "").strip().lower(), raw.get("confidence"), self.now(), seen)
+        return moved
 
     def decide(self, row: dict[str, Any], count: int, cap: int, by_hand: bool) -> bool:
         """Whether [row] is read now, by the gate's rules for a proposal (off, the night's cap). Without a gate, the same rules."""

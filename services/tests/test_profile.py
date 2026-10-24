@@ -409,7 +409,8 @@ def formed(tmp_path) -> Settings:
     from medra.form import FormStore
     from medra.settings import Form, Sycophancy
 
-    s = config(tmp_path, form=Form(on=True, dir=tmp_path / "form"), sycophancy=Sycophancy(dir=tmp_path / "sycophancy"))
+    # propose_from off: a first value this far from the prior would otherwise wait for the person as a proposal.
+    s = config(tmp_path, form=Form(on=True, dir=tmp_path / "form", propose_from=None), sycophancy=Sycophancy(dir=tmp_path / "sycophancy"))
     Profile(s).set("name", "José")
     now = datetime.now().astimezone()
     store = FormStore(s)
@@ -433,3 +434,34 @@ def test_every_role_takes_the_learned_form_through_the_one_function(tmp_path, ro
     else:
         assert block == ""
         assert all("three lines at most" not in system for system in model.systems), role
+
+
+# --- the accepted notes on how to talk reach every role that answers the person, through the same path ------------------
+
+
+def talked(tmp_path) -> Settings:
+    """Only the name in the profile, and one accepted line in the note on how to talk to the person."""
+    from medra.memory.book import MemoryBook
+    from medra.settings import TalkNotes
+
+    s = config(tmp_path, talk_notes=TalkNotes(on=True))
+    Profile(s).set("name", "José")
+    MemoryBook.of(s).proposal_applies(s.talk_notes.note, "add", None, "Understands better with boxing analogies", "np1")
+    return s
+
+
+@pytest.mark.parametrize(("role", "drive"), [row for rows in PATHS.values() for row in rows], ids=lambda v: v if isinstance(v, str) else "")
+def test_every_role_takes_the_notes_on_how_to_talk_through_the_one_function(tmp_path, role, drive):
+    from medra.talk_notes import notes_prompt, takes_notes
+
+    s = talked(tmp_path)
+    model = Recorder()
+    drive(s, model)
+    assert model.systems, role
+    block = notes_prompt(s, role)
+    if takes_notes(s, role) and role not in TOLD_NOTHING:
+        assert "- Understands better with boxing analogies" in block
+        assert all(block in system for system in model.systems), (role, model.systems[0][-1500:])
+    else:
+        assert block == ""
+        assert all("boxing analogies" not in system for system in model.systems), role

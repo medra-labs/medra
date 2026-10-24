@@ -56,6 +56,15 @@ def kind_of(role: str) -> RoleKind | None:
     return KINDS.get(role)
 
 
+def in_roles(names: list[str], role: str) -> bool:
+    """Whether [role] is among [names], by its id and then its kind: the one rule for every setting that lists which roles
+    take something (the learned form, the notes on how to talk)."""
+    if role in names:
+        return True
+    kind = kind_of(role)
+    return kind is not None and kind.kind in names
+
+
 class ModelRoles:
     """The roles, their defaults and the person's choices. [agent] finds an agent by id (the person's own version when
     they hired it); [agents] lists the ids of the agents the person has now."""
