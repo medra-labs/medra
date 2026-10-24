@@ -61,6 +61,7 @@ class SignalStore:
             "kinds": found.get("kinds") if isinstance(found.get("kinds"), dict) else {},
             "learners": found.get("learners") if isinstance(found.get("learners"), dict) else {},
             **({"language": found["language"]} if isinstance(found.get("language"), str) else {}),
+            **({"consolidated": found["consolidated"]} if isinstance(found.get("consolidated"), str) else {}),
         }
 
     def _save_switches(self, switches: dict[str, Any]) -> None:
