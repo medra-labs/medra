@@ -437,6 +437,62 @@ Every name, default and range is in `services/src/medra/settings.py`, and `servi
   out is the place's centre rounded to 30 metres, at most 10 lookups a night. A place where the person sleeps is not
   sent: Medra asks the person about it instead.
 - **After a restart.** Every job that runs at a time of day (routines, the morning summary, the nightly consolidation,
-  the wake model's fit, the sycophancy check, the day card, the alarm clock) marks its slot before it starts, so a
+  the wake model's fit, the sycophancy check, the day card, the alarm clock, the nightly copy) marks its slot before it starts, so a
   restart never runs one twice. A slot missed while the server was down runs once when it is back, if it is recent
   enough (each job has its own window, such as `learning.consolidate_catch_up_hours`), and is skipped otherwise.
+
+## 8. Copies, export and deleting everything
+
+**The nightly copy.** At 04:30 the server copies its data folder (`deploy/data`) into `deploy/data/backups`, as
+`medra-<date>T<time>.tar.gz`, and keeps the newest seven. It is on by default and nothing leaves your server. What
+rebuilds by itself stays out: the notes' search, the downloaded model, found images, the app maker's scratch and the
+app's build. The server keeps running while it copies; each file goes in whole, as it was when it was read. Change it
+under `[backup]` in `medra.toml`:
+
+```toml
+[backup]
+on = true
+at = "04:30"
+keep = 7                   # how many copies stay; the oldest go first
+dir = "/app/backups"       # where they go; see below
+exclude = []               # more paths inside the data folder to leave out
+```
+
+A copy on the same disk does not survive that disk. To keep them on another one, mount it in the compose file and point
+`backup.dir` at it:
+
+```yaml
+    volumes:
+      - ./data:/app/data
+      - /mnt/other-disk/medra-backups:/app/backups
+```
+
+`GET /backups` lists the copies and `POST /backups` makes one now. From the shell:
+`docker exec medra python -m medra.backup make` (or `list`).
+
+**Restoring a copy.** Stop the server, restore, start it again:
+
+```bash
+cd deploy
+docker compose stop medra
+docker compose run --rm --no-deps medra python -m medra.backup restore /app/data/backups/medra-2026-10-24T043000.tar.gz
+docker compose start medra
+```
+
+Whatever was in the data folder goes first to `data/.before-restore/<date>/`, so restoring the wrong copy loses
+nothing. The copies stay where they are. The command checks that every file of the copy is back at its size and prints
+what it did. Once Medra works as you expect, delete `.before-restore`. The paired phones are in the copy, so they keep
+working; the search rebuilds itself on the first search.
+
+**Export.** `POST /export` answers with one zip of everything that is the person's: notes, what was learned, signals,
+places, the learned form, conversations, summaries, apps, agents, settings and connectors. Each place has its own folder
+in the zip, and `medra-export.json` lists them. The paired phones' tokens are not in it.
+
+**Deleting everything.** `POST /forget-everything` with no body answers with what it will delete, what it keeps and a
+confirmation that is valid for five minutes (`forget.confirm_seconds`). The same call with `{"confirm": "<it>"}` deletes
+everything Medra knows about the person: notes and their summaries, what was learned and the places, the learned form,
+the profile, conversations, apps, agents and routines, the day cards, the logs and the nightly copies
+(`forget.backups`). It keeps the paired phones, the settings, the model choices and the connectors, so the phone still
+works. It checks on disk that nothing is left before it answers, then the server starts again, so nothing it held in
+memory is written back; with Docker's `restart: unless-stopped` it comes back by itself. The phone screens for export
+and deletion come later; for now they are these two calls.

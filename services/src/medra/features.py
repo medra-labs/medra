@@ -138,6 +138,8 @@ FEATURES: tuple[Feature, ...] = (
     Feature("form.cap_tokens", ("form.cap_tokens",), {"form.cap_tokens": False}, lambda n: n.settings.form.cap_tokens, ("form",)),
     Feature("form.interrupt_holds", ("form.interrupt_holds",), {"form.interrupt_holds": False}, lambda n: n.settings.form.interrupt_holds, ("form",)),
     Feature("form.compare", ("form.compare.on",), {"form.compare.on": False}, lambda n: n.settings.form.compare.on, ("form",)),
+    # Nothing leaves the server: the copies stay in `backup.dir`.
+    Feature("backup", ("backup.on",), {"backup.on": False}, lambda n: n.settings.backup.on),
     Feature("sycophancy", ("sycophancy.on",), {"sycophancy.on": False}, lambda n: n.settings.sycophancy.on, sends=(Send("model", "agent"), Send("model", "memory", when=lambda s: s.sycophancy.judge == "model"))),
 )
 

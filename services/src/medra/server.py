@@ -75,6 +75,7 @@ from medra.search.embed import local_embedder
 from medra.sycophancy import Answerer, SycophancyCheck, add_sycophancy_routes
 from medra.talk_notes import notes_prompt
 from medra.alarm_clock import AlarmClock, add_alarm_clock_routes
+from medra.backup import Backups, add_data_routes
 from medra.settings import Settings, auth_token, load_settings, provider_secrets
 from medra.tools.catalogue import build_tools
 from medra.tools.registry import ToolEntry, decide_entry, scope_of
@@ -660,6 +661,8 @@ def create_app(
     # The Despertador (medra/alarm_clock.py): each evening tomorrow's wake time, kept; in this batch it never fires.
     alarm_clock = AlarmClock(settings, learner, waker.now)
     learner.alarm_clock = alarm_clock
+    # A copy of the data folder each night, kept on the server (medra/backup.py).
+    backups = Backups(settings, waker.now)
 
     def forget_conversation(conversation: str) -> dict[str, int]:
         """The one place a deleted conversation takes with it what memory made of it: its summaries and the note proposals
@@ -762,6 +765,7 @@ def create_app(
         # It looks each tick whether it is due, so turning it on from the phone needs no restart.
         tasks.append(asyncio.create_task(sycophancy.loop()))
         tasks.append(asyncio.create_task(alarm_clock.loop()))
+        tasks.append(asyncio.create_task(backups.loop()))
         # Conversations from before titles existed are named once, in the background, so startup never waits for the titler.
         tasks.append(asyncio.create_task(titles.backfill()))
         await connectors.start()
@@ -821,6 +825,7 @@ def create_app(
     add_learning_routes(app, learner, offer_world, authorize, overrides)
     add_sycophancy_routes(app, sycophancy, authorize)
     add_alarm_clock_routes(app, alarm_clock, authorize)
+    add_data_routes(app, settings, backups, authorize)
     add_form_compare_routes(app, learner.form_compare, authorize)
     add_notify_routes(app, notices, book, routines, waker, apps, authorize, morning)
 
