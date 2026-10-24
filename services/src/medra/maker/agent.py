@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from medra import capabilities
 from medra.apps.book import AppBook
 from medra.apps.reach import AppAction, app_permission
 from medra.apps.template import AppError, clean_text
@@ -210,6 +211,8 @@ async def run_job(
         message += "\n\n" + words.app_maker_skill.format(
             skill=skill.read(), sectors=skill.read(settings.app_maker_sector_guide) or "", layouts=skill.read(settings.app_maker_layout_guide) or ""
         )
+    if told := capabilities.for_builder(settings):
+        message += "\n\n" + told
     message += "\n\n" + words.app_maker_icons.format(icons=icon_lines(settings.app_icon_meanings, drawable()))
     looks = settings.app_maker_look and renderer.available
     if looks and not ref.vision:

@@ -44,7 +44,11 @@
     "phone_email",
     "phone_sms",
     "phone_open_url",
-    "phone_settings"
+    "phone_settings",
+    "phone_ocr",
+    "phone_listen",
+    "phone_speak",
+    "phone_translate"
   ],
   "autonomy": {
     "read": "allow",

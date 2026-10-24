@@ -15,6 +15,10 @@ Every action declares here what it carries and how its question says it; the pho
 (a permission, an app that handles the intent). Nothing is sent or saved behind the person's back: the call opens the
 other app's screen, already filled in, and the person presses its last button. Alarms and timers are set by the clock
 app, which shows them.
+
+The phone's capabilities that the person turned on (medra/capabilities.py: reading a photo, listening, speaking,
+translating) are phone actions too, one per capability, with their permission decided by that module's one rule and the
+person's Siempre or Nunca kept under `cap:<id>`. They give something back, so they never wait in the queue.
 """
 
 from collections.abc import Callable
@@ -23,6 +27,7 @@ from datetime import date, datetime
 from typing import Any
 from urllib.parse import urlparse
 
+from medra import capabilities
 from medra.harness.asking import NOBODY, QUEUED, ask
 from medra.harness.manifest import Effect, Grant, Permission, Runs
 from medra.settings import Settings
@@ -270,6 +275,27 @@ def told(settings: Settings, action: Action, line: str, answer: Any, target: dic
     return t[key].format(action=line, name=answer.get("name") or "", candidates=candidates, error=str(answer.get("error") or why)[:200])
 
 
+def capability_told(settings: Settings, contract: "capabilities.Contract", answer: Any) -> str:
+    """What the model is told of a capability's answer: what came back (`{done: true, result}`), or why nothing did
+    (`{done: false, why, error}`, why being one of capabilities.ERRORS)."""
+    t, s = settings.capabilities.told, settings.phone_actions.told
+    if answer is NOBODY:
+        return s["nobody"]
+    if not isinstance(answer, dict):
+        return s["unanswered"].format(seconds=int(settings.phone_actions.answer_seconds))
+    if answer.get("done") is not True:
+        why = str(answer.get("why") or "failed")
+        key = why if why in capabilities.ERRORS else "failed"
+        return t[key].format(error=str(answer.get("error") or why)[:200])
+    result = answer.get("result") if isinstance(answer.get("result"), dict) else {}
+    text = str(result.get("text") or "").strip()
+    if contract.id == "speak":
+        return t["speak"]
+    if contract.id == "translate":
+        return t["translate"].format(source=result.get("from") or "", target=result.get("to") or "", text=text)
+    return t[contract.id].format(text=text) if text else t[f"{contract.id}_empty"]
+
+
 class Queueing:
     """Holds one call's action in the queue (tools/phone_queue.py) while it waits for the phone (harness/asking.Holding)."""
 
@@ -334,11 +360,19 @@ def phone_tools(
                 away(holding.held)
             return told(settings, action, line, answer, target, until)
 
+        return define(action.tool, action.title, action.description, action.params, action.effect, run, action.required, describe=describe, runs=Runs.PHONE, always=first_choice(action.tool))
+
+    def first_choice(grant: str) -> Always | None:
+        """The first question's Siempre and Nunca for [grant] (an action's tool, or a capability's `cap:<id>`), kept for
+        the agent until the person changes it, or None without a place to keep them."""
+        if choices is None:
+            return None
+
         def offer(key: str) -> Callable[[Any, dict[str, Any], str | None], str | None]:
             def words(agent: Any, _args: dict[str, Any], language: str | None) -> str | None:
                 # Only an agent of the person's (one whose app access is set) keeps choices, and only until they made one.
                 agent_id = getattr(agent, "id", None)
-                if getattr(agent, "access", None) is None or not agent_id or action.tool in choices.tool_choices(agent_id):
+                if getattr(agent, "access", None) is None or not agent_id or grant in choices.tool_choices(agent_id):
                     return None
                 said = p.first_choice.get(language_code(language)) or p.first_choice.get("en") or {}
                 return said.get(key)
@@ -347,15 +381,37 @@ def phone_tools(
 
         def keep(choice: Permission) -> Callable[[Any, dict[str, Any]], Any]:
             def kept(agent: Any, _args: dict[str, Any]) -> Any:
-                # The person's choice for this tool and this agent, read before the agent's own grants (AgentBook._reaching).
-                choices.set_tool(agent.id, action.tool, choice)
-                grants = [Grant(tool=action.tool, permission=choice)] + [g for g in agent.grants if g.tool != action.tool]
+                # The person's choice for this agent, read before the agent's own grants (AgentBook._reaching).
+                choices.set_tool(agent.id, grant, choice)
+                grants = [Grant(tool=grant, permission=choice)] + [g for g in agent.grants if g.tool != grant]
                 return agent.model_copy(update={"grants": grants})
 
             return kept
 
-        always = Always(offer("always"), keep(Permission.ALLOW), offer("never"), keep(Permission.DENY)) if choices is not None else None
-        return define(action.tool, action.title, action.description, action.params, action.effect, run, action.required, describe=describe, runs=Runs.PHONE, always=always)
+        return Always(offer("always"), keep(Permission.ALLOW), offer("never"), keep(Permission.DENY))
 
-    return [entry(a) for a in actions(settings)]
+    def capability(contract: capabilities.Contract) -> ToolEntry:
+        """A capability as a phone action (medra/capabilities.py): sent to the phone like the others, never queued, since
+        a photo to read or a voice to hear is for now, and allowed by the one rule for capabilities."""
+        grant = capabilities.key(contract.id)
+
+        def describe(args: dict[str, Any], language: str | None = None) -> Said:
+            return Said(contract.tool, {"target": args.get("to", "")})
+
+        async def run(args: dict[str, Any]) -> str:
+            calling = CALLING.get()
+            language = language_code(calling.language if calling else None) or language_code(settings.language) or "en"
+            said = describe(args, language)
+            line = (in_language(settings.tool_questions.get(said.what) or {}, language) or said.what).format(**{k: plain(v) for k, v in said.fields.items()})
+            line = line[:1].upper() + line[1:]
+            fields = {k: v for k, v in args.items() if v not in (None, "", [])}
+            body = {"action": contract.id, "params": fields, "title": line, "detail": "", "options": capabilities.options(settings, contract.id)}
+            return capability_told(settings, contract, await ask(KIND, body, p.answer_seconds))
+
+        def owner(caller: Any, _args: dict[str, Any]) -> Permission | None:
+            return capabilities.decide(settings, caller, contract.id, capabilities.Kind.AGENT).permission
+
+        return define(contract.tool, contract.title, contract.description, contract.params, contract.effect, run, contract.required, describe=describe, scope=lambda _a: grant, owner=owner, runs=Runs.PHONE, always=first_choice(grant))
+
+    return [entry(a) for a in actions(settings)] + [capability(c) for c in capabilities.on(settings)]
 

@@ -3218,5 +3218,93 @@
  "memory_search.dir": {
   "title": "Carpeta del índice",
   "description": "Dónde se guardan los vectores de las líneas. Sin poner, una carpeta `search` dentro de memory_dir. Borrarla solo hace que se vuelvan a calcular."
+ },
+ "capabilities": {
+  "title": "Capacidades del móvil",
+  "description": "Modelos pequeños del móvil que se pueden dar a apps y agentes: leer texto en fotos, escuchar, hablar y traducir."
+ },
+ "capabilities.ocr": {
+  "title": "Leer texto en fotos",
+  "description": "Leer el texto de una foto."
+ },
+ "capabilities.ocr.on": {
+  "title": "Activar leer texto en fotos",
+  "description": "Si apps y agentes pueden leer el texto de una foto en el móvil. Al activarlo, el móvil descarga su modelo pequeño una vez."
+ },
+ "capabilities.ocr.script": {
+  "title": "Escritura",
+  "description": "La escritura que lee el móvil: latin sirve para español, inglés y casi todas las lenguas europeas."
+ },
+ "capabilities.ocr.max_chars": {
+  "title": "Texto máximo por foto",
+  "description": "Lo más que devuelve una lectura. Si una foto tiene más, se corta."
+ },
+ "capabilities.listen": {
+  "title": "Escuchar",
+  "description": "Escucharte y escribir lo que dices."
+ },
+ "capabilities.listen.on": {
+  "title": "Activar escuchar",
+  "description": "Si apps y agentes pueden escucharte en el móvil y recibir lo que dices como texto."
+ },
+ "capabilities.listen.mode": {
+  "title": "Modo de escucha",
+  "description": "dialog: el diálogo de voz del propio móvil, que no necesita permiso. live: escuchar dentro de Medra, que pide el micrófono."
+ },
+ "capabilities.listen.language": {
+  "title": "Idioma de escucha",
+  "description": "El idioma que espera oír, con un código como es-ES. Vacío, tu idioma."
+ },
+ "capabilities.listen.max_seconds": {
+  "title": "Duración máxima",
+  "description": "Lo más que dura una escucha."
+ },
+ "capabilities.speak": {
+  "title": "Hablar",
+  "description": "Leer un texto en voz alta."
+ },
+ "capabilities.speak.on": {
+  "title": "Activar hablar",
+  "description": "Si apps y agentes pueden leer un texto en voz alta con la voz del móvil."
+ },
+ "capabilities.speak.language": {
+  "title": "Idioma de la voz",
+  "description": "El idioma de la voz, con un código como es-ES. Vacío, tu idioma."
+ },
+ "capabilities.speak.rate": {
+  "title": "Velocidad",
+  "description": "Lo rápido que habla la voz: 1 es lo normal."
+ },
+ "capabilities.speak.pitch": {
+  "title": "Tono",
+  "description": "Lo aguda que es la voz: 1 es lo normal."
+ },
+ "capabilities.speak.max_chars": {
+  "title": "Texto máximo",
+  "description": "El texto más largo que se lee en voz alta de una vez."
+ },
+ "capabilities.translate": {
+  "title": "Traducir",
+  "description": "Traducir un texto en el móvil."
+ },
+ "capabilities.translate.on": {
+  "title": "Activar traducir",
+  "description": "Si apps y agentes pueden traducir un texto en el móvil, sin mandarlo a ningún sitio."
+ },
+ "capabilities.translate.wifi_only": {
+  "title": "Descargar idiomas solo con wifi",
+  "description": "Si el móvil descarga un idioma que aún no tiene solo cuando hay wifi."
+ },
+ "capabilities.translate.max_chars": {
+  "title": "Texto máximo",
+  "description": "El texto más largo que se traduce de una vez."
+ },
+ "capabilities.told": {
+  "title": "Lo que se le dice al agente",
+  "description": "Lo que se le dice a un agente de la respuesta de una capacidad, según lo que volvió. Se rellenan {text}, {source}, {target} y {error}."
+ },
+ "prompts.app_maker_capabilities": {
+  "title": "Capacidades para el constructor",
+  "description": ""
  }
 }

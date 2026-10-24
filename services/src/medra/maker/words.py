@@ -235,7 +235,8 @@ TOOLS: dict[str, str] = {
     "app_tools": (
         "Set the tools the app's parts use beyond its own data: network:<host> for each https host they fetch, and app:<id> for each of the person's "
         "other apps whose data they read, when the plan says the app uses it (a part reads it with medra.tools.call(\"app_data\", {app: \"<id>\", action: \"read\"})), "
-        "and app:<id>:write only when the plan says the app adds to that other app (a meals app that logs a glass in Agua: action \"add\"). The person allows "
+        "and app:<id>:write only when the plan says the app adds to that other app (a meals app that logs a glass in Agua: action \"add\"), "
+        "and cap:<id> for each thing the phone can do that the job lists as on and a part uses (cap:ocr for medra.ocr). The person allows "
         "each one on the phone, reading and writing apart; until they do, the part gets nothing, so it must look right without it."
     ),
     "app_check": "Check the current version: the library's reader on the screen and the widget, the walls on each part, the tools, and whether the widget's plan fits.",

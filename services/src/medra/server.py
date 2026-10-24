@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 from medra.adapt.api import add_change_routes
 from medra.adapt.book import ChangeBook, ChangeError
+from medra import capabilities
 from medra.apps.access import AccessError
 from medra.adapt.tools import change_tools
 from medra.apps.context import mark, marked, with_app
@@ -1102,6 +1103,12 @@ def create_app(
         except AppsError as error:
             raise app_failed(error) from error
 
+    @app.get("/capabilities", dependencies=[Depends(authorize)])
+    async def get_capabilities(lang: str | None = None) -> dict[str, Any]:
+        """What the phone can do with a small model of its own (medra/capabilities.py): each one's bridge call, agent
+        action and grant key, whether the person turned it on and how it works, and how a call fails."""
+        return {"capabilities": capabilities.listing(settings, lang), "errors": sorted(capabilities.ERRORS)}
+
     @app.get("/apps/{app_id}", dependencies=[Depends(authorize)])
     async def get_app(app_id: str) -> dict[str, Any]:
         """The app: its screen as a filled program, its widget's program if it has a widget, and its data as the note says it now."""
@@ -1183,6 +1190,14 @@ def create_app(
         out = []
         language = apps.instance(app_id).lang
         for name in caller.tools:
+            if name.startswith(capabilities.KEY):
+                # A capability of the phone: the part calls it on the phone, which asks with this permission (capabilities.decide).
+                contract = capabilities.BY_ID.get(name[len(capabilities.KEY) :])
+                if contract is not None:
+                    verdict = capabilities.decide(settings, caller, contract.id, capabilities.Kind.APP)
+                    title = contract.title.get((language or "").split("-")[0].lower()) or contract.title["en"]
+                    out.append({"name": name, "title": title, "effect": contract.effect.value, "permission": verdict.permission.value, "capability": contract.id, "error": capabilities.bridge_error(verdict)})
+                continue
             other_app = declared_app(name)
             if other_app is not None and "app_data" in tools:
                 other, write = other_app
