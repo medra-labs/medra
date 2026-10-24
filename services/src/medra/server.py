@@ -684,6 +684,8 @@ def create_app(
     # The Despertador (medra/alarm_clock.py): each evening tomorrow's wake time, kept; in this batch it never fires.
     alarm_clock = AlarmClock(settings, learner, waker.now)
     learner.alarm_clock = alarm_clock
+    # When tonight's alarm changes (a new evening, a check marking it), the phone is told to read it again.
+    alarm_clock.on_change = lambda: pusher.ping(notices.endpoints())
     # A copy of the data folder each night, kept on the server (medra/backup.py).
     backups = Backups(settings, waker.now)
 

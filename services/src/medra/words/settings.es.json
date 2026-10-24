@@ -3727,6 +3727,10 @@
   "title": "Días guardados",
   "description": "Cuántas noches se guardan."
  },
+ "alarm_clock.grace_minutes": {
+  "title": "Margen de la alarma del móvil",
+  "description": "Si la casa no despertó a la persona, el móvil suena estos minutos después de la hora de despertarse, salvo que el servidor diga que esa noche se comprobó."
+ },
  "alarm_clock.dir": {
   "title": "Carpeta",
   "description": "Dónde se guardan las noches calculadas y su estado."

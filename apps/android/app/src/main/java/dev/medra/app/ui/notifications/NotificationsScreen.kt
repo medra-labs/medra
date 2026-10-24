@@ -83,6 +83,7 @@ fun NotificationsScreen(onBack: () -> Unit, modifier: Modifier = Modifier, api: 
     Text(stringResource(R.string.sources_title), Modifier.padding(start = 8.dp, top = 8.dp, bottom = 4.dp), style = MaterialTheme.typography.headlineMedium)
     Text(stringResource(R.string.sources_hint), Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
     PhoneMayNotify()
+    AlarmFallbackCard(Modifier.padding(top = 4.dp))
     if (sources == null && !state.loading) EmptyState(stringResource(R.string.sources_unreachable), icon = "cloud-off")
     if (sources != null && sources.isEmpty()) EmptyState(stringResource(R.string.sources_empty), icon = "bell-off")
     grouped(sources.orEmpty()).forEach { (kind, group) ->

@@ -101,7 +101,7 @@ OAuth (client id is a URL, refresh tokens) comes later, since it needs the brows
 `public_url`.
 
 **The phone as a dead man's switch.** In the evening the server publishes `GET /alarm-clock/tonight`
-(`{ring_at_epoch, grace}`) and pushes it. The phone sets `setAlarmClock(ring_at + grace)`, exact and through Doze. When
+(`{ring_at_epoch, grace_seconds, state, night_id}`) and pushes it. The phone sets `setAlarmClock(ring_at + grace)`, exact and through Doze. When
 the server's checks pass it marks the night `disarmed` and pushes again; the phone cancels. When the alarm fires the
 phone asks the server for at most 3 s and stays silent only on `verified`: no network or no answer, it rings. It re-arms
 on boot, time and timezone changes and app updates. Permissions: `SCHEDULE_EXACT_ALARM` with `canScheduleExactAlarms()`
