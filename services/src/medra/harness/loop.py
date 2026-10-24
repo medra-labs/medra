@@ -19,7 +19,7 @@ from medra.harness.resume import calls_of
 from medra.harness.runs import CURRENT
 from medra.harness.skills import listing, skills_of
 from medra.harness.steering import steer_reader
-from medra.profile import profile_prompt
+from medra.form import form_max_tokens, person_prompt
 from medra.providers.base import Message, ModelProvider, Preparing, Reasoning, ToolCall
 from medra.providers.fallback import Failure, Restart, Retrying, Route, Switched, next_step, single
 from medra.settings import Settings
@@ -35,8 +35,8 @@ class Event:
     # `delta` is text of the screen being written. `retry` says the text so far is discarded and other text follows; its
     # text says why, as JSON: `{"cause": "tool"}` (a tool call came after it), `{"cause": "faults", "faults": [...]}` (the
     # reader found faults and the model corrects them), `{"cause": "provider", "error": ...}` (the stream broke and the
-    # step is made again) or `{"cause": "steer"}` (the person wrote while it was written, and it is written again with what
-    # they said). It is only sent when there was text to discard. A client keeps what it showed until the new text has its
+    # step is made again), `{"cause": "steer"}` (the person wrote while it was written, and it is written again with what
+    # they said) or `{"cause": "cap"}` (the learned form's length cap cut a screen, and it is written again without it). It is only sent when there was text to discard. A client keeps what it showed until the new text has its
     # pieces (apps/android, data/Held.kt). `done` closes the turn with the whole text, which may differ from the deltas: a
     # fault with one obvious fix is fixed in it (medra/mend.py), and corrected statements are merged into it.
     # `ask`, `offer` and `app` carry a JSON object as their text: `ask` is a question the turn waits on, `offer` is a card the agent puts at the end of its answer, and `app` says an
@@ -184,6 +184,11 @@ def tell_refused(entry: ToolEntry, arguments: str) -> None:
 FENCE = re.compile(r"```[^\n]*\n.*?(```|\Z)", re.DOTALL)
 
 
+def open_fence(text: str) -> bool:
+    """Whether [text] ends inside a fenced block (a screen the cap cut)."""
+    return text.count("```") % 2 == 1
+
+
 def trim_screens(history: list[Message], settings: Settings) -> list[Message]:
     """Older screens become a marker. The model sees only the latest ones in full, so it does not copy them into new answers."""
     keep = settings.keep_screens
@@ -231,14 +236,14 @@ def memory_prompt(agent: AgentManifest, settings: Settings) -> str:
 def system_prompt(agent: AgentManifest, settings: Settings, locale: str | None = None, role: str | None = None, services: str = "") -> str:
     """Every turn's prompt, for every role (an agent the person talks to, a routine, the day card, a live app, the app
     planner and builder). [role] is the role the turn runs as (roles.py), `agent:<id>` when it is the agent's own; the
-    person's profile comes in through profile_prompt for it."""
+    person's profile and learned form come in through person_prompt for it."""
     words = settings.prompts
     if settings.language:
         language = words.fixed_language.format(language=settings.language)
     else:
         language = words.follow_language + (" " + words.phone_language.format(locale=locale) if locale else "")
     now = date.today()
-    profile = profile_prompt(settings, role or f"agent:{agent.id}")
+    profile = person_prompt(settings, role or f"agent:{agent.id}")
     parts = (settings.library_prompt.read_text().strip(), agent.instructions.strip(), profile, memory_prompt(agent, settings), skills_prompt(agent, settings), adapting_prompt(agent, settings), services, language, words.today.format(weekday=now.strftime("%A"), date=now.isoformat()))
     return "\n\n".join(p for p in parts if p)
 
@@ -290,6 +295,9 @@ async def run_turn(
     patching: str | None = None
     merge = getattr(check, "merge", None)
     review = getattr(check, "review", None)
+    # The learned form's length may cap the final answer (form.cap_tokens): only a round offered no tools, so a call is
+    # never cut, and a round whose screen the cap cut is made again without it, which ends the cap for this turn.
+    cap = form_max_tokens(settings, role or f"agent:{agent.id}")
     while True:
         fresh = steered()
         if fresh:
@@ -307,7 +315,9 @@ async def run_turn(
         else:
             # One step of the model through the role's route: tried again after a failure that may pass, or moved to the next
             # model of the role (providers/fallback.py, the one place that decides).
-            async for item in route.stream(messages, tools=offered if tool_rounds < settings.max_tool_rounds else None):
+            tools_now = offered if tool_rounds < settings.max_tool_rounds else None
+            capped = cap if cap and not tools_now and patching is None else None
+            async for item in route.stream(messages, tools=tools_now, **({"max_tokens": capped} if capped else {})):
                 if isinstance(item, Restart):
                     # What the broken stream had written is dropped: the step is made again from the start.
                     text, calls, thought, said_early = "", [], "", []
@@ -334,6 +344,12 @@ async def run_turn(
                     text += item
                     if patching is None:
                         yield Event("delta", item)
+            if capped and not calls and open_fence(text):
+                # The cap cut a screen: what was written goes, and the round is made again without the cap.
+                cap = None
+                if text:
+                    yield Event("retry", json.dumps({"cause": "cap"}))
+                continue
         if calls:
             patching = None  # after a tool the answer is written whole
             # A round gone on with after a restart is in the messages already, counted and checked.

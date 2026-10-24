@@ -52,6 +52,7 @@ def sample(kind: str, moment: datetime) -> dict:
         "calendar": {"id": "ev1", "start": iso(moment), "end": later, "title": "Clase"},
         "location": {"place": "c3", "label": "Gimnasio", "start": iso(moment), "end": later},
         "points": {"at": iso(moment), "lat": 40.0001, "lon": -3.0001, "accuracy_m": 25.0},
+        "reading": {"at": iso(moment), "event": "answer", "ref": "c1:3", "depth": 0.95, "seconds": 20.0, "device": "phone"},
     }[kind]
 
 
@@ -61,7 +62,7 @@ def test_every_kind_has_a_sample_a_setting_and_a_permission():
         assert sample(kind, NOW)
         assert getattr(s.learning, kind).on is False, f"{kind} must start off"
         assert spec.permission
-    assert set(KINDS) == {"screen", "app_use", "notifications", "calendar", "location", "points"}
+    assert set(KINDS) == {"screen", "app_use", "notifications", "calendar", "location", "points", "reading"}
 
 
 def test_points_keep_their_coordinates_under_their_own_switch(tmp_path):

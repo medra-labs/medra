@@ -177,16 +177,19 @@ class Route:
         model: str | None = None,
         temperature: float | None = None,
         tools: list[dict[str, Any]] | None = None,
+        max_tokens: int | None = None,
     ) -> AsyncIterator[RouteItem]:
         """Streams one call from the current model, trying again or moving on as `next_step` says. [model] and
-        [temperature] are those of the route's own models; they are taken so a route can stand where a provider did."""
+        [temperature] are those of the route's own models; they are taken so a route can stand where a provider did.
+        [max_tokens] caps the answer and reaches the provider only when given."""
+        cap = {"max_tokens": max_tokens} if max_tokens else {}
         tries = 0
         while True:
             link = self.links[self.current]
             given = False
             try:
                 sent = messages if link.ref.vision else without_pictures(messages)
-                async for item in link.provider().stream(sent, model=link.ref.model, temperature=link.ref.temperature, tools=tools):
+                async for item in link.provider().stream(sent, model=link.ref.model, temperature=link.ref.temperature, tools=tools, **cap):
                     given = True
                     yield item
                 return

@@ -1,6 +1,6 @@
 import pytest
 
-from medra.settings import Adapting, Gate, Learning, Morning, Offers, PhoneActions, PlaceSettings, Settings, Sycophancy
+from medra.settings import Adapting, Form, Gate, Learning, Morning, Offers, PhoneActions, PlaceSettings, Settings, Sycophancy
 
 
 @pytest.fixture(autouse=True)
@@ -40,6 +40,9 @@ def agents_in_a_temporary_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(Gate.model_fields["dir"], "default", tmp_path / "gate")
     # The sycophancy check's results never land in the real data folder.
     monkeypatch.setattr(Sycophancy.model_fields["dir"], "default", tmp_path / "sycophancy")
+    # The learned form never lands in the real data folder.
+    monkeypatch.setattr(Form.model_fields["dir"], "default", tmp_path / "form")
+    Form.model_rebuild(force=True)
     # Naming places would send a coordinate to Google or OpenStreetMap; the naming tests give a fake provider.
     monkeypatch.setattr(PlaceSettings.model_fields["provider"], "default", "off")
     PlaceSettings.model_rebuild(force=True)

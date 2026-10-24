@@ -630,6 +630,7 @@ class PromptTexts(Strict):
             "quiet": "it is the person's quiet hours",
             "cap": "you have sent as many notifications today as you may",
             "no_agent": "only an agent can send a notification",
+            "interrupt": "the person usually prefers fewer interruptions at this time",
         },
         description="Why a notification was held, by reason, as the model is told.",
     )
@@ -1627,6 +1628,7 @@ class Learning(Strict):
     calendar: SignalKind = Field(default_factory=lambda: SignalKind(retention_days=30), description="The calendar's events.")
     location: LocationSignal = Field(default_factory=LocationSignal, description="Visits to places: the place and the times, not tracks.")
     points: SignalKind = Field(default_factory=lambda: SignalKind(retention_days=30), description="Raw location points (where and when, with their accuracy) every few minutes, so the server can find stays, short ones included. Its own switch, apart from visits.")
+    reading: SignalKind = Field(default_factory=lambda: SignalKind(retention_days=30), description="How the person reads in Medra: how far down an answer they read and for how long, whether they open a screen or skip it, and when they ask for shorter or longer. The learned form learns from it (medra/form.py).")
     sleep: SleepLearner = Field(default_factory=SleepLearner, description="Learning when the person sleeps.")
     routines: RoutineLearner = Field(default_factory=RoutineLearner, description="Learning the person's routines from their visits.")
     apps: AppLearner = Field(default_factory=AppLearner, description="Learning the person's app habits.")
@@ -1743,6 +1745,7 @@ def _gate_words() -> dict[str, dict[str, str]]:
             "rule.agent_paused": "The agent is paused",
             "rule.cap": "It reached today's limit of {cap}",
             "rule.still_running": "It was still busy with the time before",
+            "rule.interrupt": "You usually prefer fewer interruptions at this time",
             "decision.go": "It went ahead",
             "decision.skip": "It did not go ahead",
             "decision.hold": "It waited for the quiet hours to end",
@@ -1793,6 +1796,7 @@ def _gate_words() -> dict[str, dict[str, str]]:
             "rule.agent_paused": "El agente está en pausa",
             "rule.cap": "Llegó al límite de hoy, {cap}",
             "rule.still_running": "Seguía ocupado con la vez anterior",
+            "rule.interrupt": "A esta hora sueles preferir que te interrumpan menos",
             "decision.go": "Siguió adelante",
             "decision.skip": "No siguió adelante",
             "decision.hold": "Esperó a que acabaran las horas de silencio",
@@ -2346,6 +2350,181 @@ class Sycophancy(Strict):
     dir: Path = Field(default=ROOT / "data" / "sycophancy", description="Where the results and the check's state are kept.")
 
 
+class FormBand(Strict):
+    """Words for one band of a dimension's value: said when the value is below `upto` and at or above the band before."""
+
+    upto: float = Field(gt=0, le=1, description="The band's upper end, 0 to 1. A value of 1 falls in the last band.")
+    words: str = Field(default="", description="The line the block says in this band. Empty says nothing: the model decides.")
+
+
+class FormDimension(Strict):
+    """One dimension of the learned form: a number between 0 and 1, the chance the person wants its `high` side, kept as a
+    Beta posterior per context (medra/form.py)."""
+
+    id: str = Field(description="The dimension's name, used by the evidence table and in the store.")
+    high: str = Field(description="What a value near 1 means, in a few words.")
+    prior_high: float = Field(default=1.0, gt=0, description="The Beta prior's count toward the high side, before any signal.")
+    prior_low: float = Field(default=1.0, gt=0, description="The Beta prior's count toward the low side, before any signal.")
+    in_prompt: bool = Field(default=True, description="Whether it reaches the agents' prompt as a line of the block. Off, it is used elsewhere only (interrupt goes to the gate).")
+    profile: str | None = Field(default=None, description="The profile preference that says the same thing. When the person set it, their word wins and the learned value is not used.")
+    bands: list[FormBand] = Field(default_factory=list, description="The words for each band of the value, lowest band first.")
+
+
+class FormEvidence(Strict):
+    """What one kind of signal says: which dimension it moves, toward which side, and how much (a weight of 1 is one
+    observation in the Beta posterior)."""
+
+    signal: str = Field(description="The signal's name: asked_shorter, answer_read, screen_opened, notice_dismissed...")
+    dimension: str
+    toward: Literal["high", "low"]
+    weight: float = Field(default=1.0, gt=0, le=10)
+
+
+class FormMoment(Strict):
+    """A moment of the day for the form's contexts: the days it covers and its hours. The first moment that holds wins."""
+
+    id: str
+    days: list[int] = Field(description="The weekdays it covers, 0 for Monday to 6 for Sunday.")
+    start: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="When it starts, HH:MM.")
+    end: str = Field(pattern=r"^(([01]\d|2[0-3]):[0-5]\d|24:00)$", description="When it ends, HH:MM, not included. An end before the start runs past midnight.")
+
+
+class FormCap(Strict):
+    """A cap on the final answer's tokens from the length dimension: it applies from `from_value` up."""
+
+    from_value: float = Field(ge=0, le=1, description="The length value (high is shorter) from which this cap applies.")
+    tokens: int = Field(ge=64, description="The most tokens the final answer may take.")
+
+
+def _form_dimensions() -> list[FormDimension]:
+    return [
+        FormDimension(
+            id="length",
+            high="shorter answers",
+            profile="length",
+            bands=[
+                FormBand(upto=0.2, words="Full answers, with the detail, are welcome."),
+                FormBand(upto=0.4, words="Give the detail that helps; there is no need to be brief."),
+                FormBand(upto=0.6, words=""),
+                FormBand(upto=0.8, words="Keep it short."),
+                FormBand(upto=1.0, words="Very short: three lines at most."),
+            ],
+        ),
+        FormDimension(
+            id="visual",
+            high="tables, lists and screens rather than paragraphs",
+            profile="visual",
+            bands=[
+                FormBand(upto=0.2, words="Plain text rather than tables or screens."),
+                FormBand(upto=0.4, words="Mostly text; a table only where it really helps."),
+                FormBand(upto=0.6, words=""),
+                FormBand(upto=0.8, words="A table or a list where it helps, rather than long paragraphs."),
+                FormBand(upto=1.0, words="A table or a list rather than a paragraph."),
+            ],
+        ),
+        FormDimension(id="interrupt", high="fewer interruptions", in_prompt=False),
+    ]
+
+
+def _form_evidence() -> list[FormEvidence]:
+    rows: list[tuple[str, str, Literal["high", "low"], float]] = [
+        ("asked_shorter", "length", "high", 2.0),
+        ("asked_longer", "length", "low", 2.0),
+        ("answer_cut", "length", "high", 1.0),
+        ("answer_read", "length", "low", 1.0),
+        ("asked_visual", "visual", "high", 2.0),
+        ("asked_text", "visual", "low", 2.0),
+        ("screen_opened", "visual", "high", 1.0),
+        ("screen_skipped", "visual", "low", 1.0),
+        ("notice_dismissed", "interrupt", "high", 1.0),
+        ("notice_muted", "interrupt", "high", 2.0),
+        ("notice_opened", "interrupt", "low", 1.0),
+        ("notice_acted", "interrupt", "low", 1.0),
+    ]
+    return [FormEvidence(signal=s, dimension=d, toward=t, weight=w) for s, d, t, w in rows]
+
+
+def _form_moments() -> list[FormMoment]:
+    every = [0, 1, 2, 3, 4, 5, 6]
+    return [
+        FormMoment(id="night", days=every, start="00:00", end="06:00"),
+        FormMoment(id="weekday_morning", days=[0, 1, 2, 3, 4], start="06:00", end="12:00"),
+        FormMoment(id="weekday_afternoon", days=[0, 1, 2, 3, 4], start="12:00", end="20:00"),
+        FormMoment(id="weekend_day", days=[5, 6], start="06:00", end="20:00"),
+        FormMoment(id="evening", days=every, start="20:00", end="24:00"),
+    ]
+
+
+def _form_words() -> dict[str, str]:
+    return {
+        "moment.night": "at night",
+        "moment.weekday_morning": "weekday morning",
+        "moment.weekday_afternoon": "weekday afternoon",
+        "moment.weekend_day": "weekend",
+        "moment.evening": "evening",
+        "place.home": "at home",
+        "place.work": "at work",
+        "place.class": "in class",
+        "place.gym": "at the gym",
+        "device.phone": "phone",
+        "device.computer": "computer",
+    }
+
+
+def _place_kinds() -> dict[str, str]:
+    return {
+        "home": "home", "casa": "home",
+        "work": "work", "trabajo": "work", "office": "work", "oficina": "work",
+        "class": "class", "clase": "class", "school": "class", "instituto": "class",
+        "gym": "gym", "gimnasio": "gym",
+    }
+
+
+class Form(Strict):
+    """The learned form (medra/form.py; docs/USER_MODEL.md, "Learned form: dimensions, not sentences"): dimensions of how
+    the person likes things said and shown, each a Beta posterior per context, moved by signals. Code turns the numbers
+    into a fixed block of instructions; the same numbers always give the same words. Off, nothing is learned or said."""
+
+    on: bool = Field(default=False, description="Whether the learned form is kept and reaches the agents. Off, no signal moves it and no prompt says it.")
+    dir: Path = Field(default=ROOT / "data" / "form", description="Where the form's posteriors are kept.")
+    dimensions: list[FormDimension] = Field(default_factory=_form_dimensions, description="The dimensions, in the order the block says them.")
+    evidence: list[FormEvidence] = Field(default_factory=_form_evidence, description="What each kind of signal moves, toward which side and how much.")
+    contexts: list[Literal["moment", "place", "device"]] = Field(
+        default_factory=lambda: ["moment", "place", "device"],
+        description="Which contexts count, most telling first. A value is looked up for all of them together, then for each alone in this order, then for none.",
+    )
+    moments: list[FormMoment] = Field(default_factory=_form_moments, description="The moments of the day; the first that holds is the moment.")
+    place_kinds: dict[str, str] = Field(default_factory=_place_kinds, description="The kind of a place, by the name the person gave it (lower case). A place with no kind here is not a context.")
+    place_fresh_minutes: int = Field(default=30, ge=0, description="How long after a visit ends its place still counts as where the person is.")
+    default_device: Literal["phone", "computer"] | None = Field(default="phone", description="The device a turn or a signal is taken to come from when it does not say.")
+    min_signals: float = Field(default=20, ge=1, description="How many signals a dimension needs in a context before it is used there.")
+    max_sd: float = Field(default=0.15, gt=0, le=0.5, description="The largest posterior standard deviation with which a dimension is used in a context.")
+    half_life_days: float | None = Field(default=60, gt=0, description="After how many days a signal counts half. None: signals never fade.")
+    read_depth: float = Field(default=0.9, ge=0, le=1, description="How far down (0 to 1) an answer must be read to count as read to the end.")
+    cut_depth: float = Field(default=0.3, ge=0, le=1, description="Below how far down an answer left counts as cut short. In between says nothing.")
+    min_read_seconds: float = Field(default=3.0, ge=0, description="An answer scrolled to the end faster than this was skimmed, not read: it says nothing.")
+    notice_signals: dict[str, str] = Field(
+        default_factory=lambda: {"dismissed": "notice_dismissed", "muted": "notice_muted", "opened": "notice_opened", "accepted": "notice_acted", "replied": "notice_acted"},
+        description="What the person did about a notice (the gate's outcomes) and the form's signal it is.",
+    )
+    roles: list[str] = Field(
+        default_factory=lambda: ["agent", "routines", "day_card", "app_live", "page"],
+        description="Which roles' prompts take the block, by kind or role id: those that answer the person. The app planner and builder, the titler, the summaries and the router do not.",
+    )
+    header: str = Field(default="How to answer this person now{where}:", description="The block's first line. {where} is the context in words, as ` (phone, weekday morning)`, or nothing.")
+    words: dict[str, str] = Field(default_factory=_form_words, description="How each context is said in the block's first line (`moment.<id>`, `place.<kind>`, `device.<name>`). One not here is left out.")
+    cap_tokens: bool = Field(default=False, description="Whether length also caps the final answer's tokens. Off, length is guidance only.")
+    cap_dimension: str = Field(default="length", description="The dimension the cap reads (high is shorter).")
+    interrupt_dimension: str = Field(default="interrupt", description="The dimension the gate reads to hold a notice (high is fewer interruptions).")
+    length_caps: list[FormCap] = Field(
+        default_factory=lambda: [FormCap(from_value=0.8, tokens=400), FormCap(from_value=0.6, tokens=800)],
+        description="The caps on the final answer from the length value; the first whose `from_value` the value reaches applies.",
+    )
+    interrupt_holds: bool = Field(default=False, description="Whether the interrupt dimension may hold notices in the gate. It never holds a question waiting for the person.")
+    interrupt_hold_from: float = Field(default=0.8, ge=0, le=1, description="From which interrupt value (high is fewer interruptions) a notice is held.")
+    keep_seen: int = Field(default=5000, ge=1, description="How many signals already counted are remembered, so one sent again is not counted twice.")
+
+
 class Settings(Strict):
     @model_validator(mode="before")
     @classmethod
@@ -2413,6 +2592,7 @@ class Settings(Strict):
     memory_proposals: MemoryProposals = Field(default_factory=MemoryProposals, description="Changes to the person's notes proposed from each conversation summary, written only when the person accepts them.")
     memory_search: MemorySearch = Field(default_factory=MemorySearch, description="How notes_search finds lines: as written, by shared words, or also by meaning.")
     router: Router = Field(default_factory=Router, description="Which agents a phone notification concerns, so the routines that listen to it wake.")
+    form: Form = Field(default_factory=Form, description="The learned form: how the person likes things said and shown, learned from what they do, per context.")
     sycophancy: Sycophancy = Field(default_factory=Sycophancy, description="A check, from time to time, that what the agents read about the person does not make them agree with a wrong view more often.")
     memory_history_max: int = Field(default=500, ge=1, description="How many lines that no longer hold the history of one note keeps; the same for learned facts and for preferences.")
     approval_seconds: float = Field(default=120.0, gt=0, description="How long a question to the person waits for an answer before it counts as no.")

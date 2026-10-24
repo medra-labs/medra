@@ -24,10 +24,13 @@ class OpenAICompatible:
         model: str,
         temperature: float | None = None,
         tools: list[dict[str, Any]] | None = None,
+        max_tokens: int | None = None,
     ) -> AsyncIterator[StreamItem]:
         extra: dict[str, Any] = {}
         if temperature is not None:
             extra["temperature"] = temperature
+        if max_tokens:
+            extra["max_tokens"] = max_tokens
         if tools:
             extra["tools"] = tools
         response = await self.client.chat.completions.create(model=model, messages=messages, stream=True, **extra)  # type: ignore[arg-type]

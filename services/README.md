@@ -652,6 +652,30 @@ is refused. Unknown fields are refused.
 | `calendar` | `{"id", "start", "end", "all_day"?, "title"?, "calendar"?}`; the same `id` sent again replaces the event | `read_calendar` |
 | `location` | `{"place": "<cluster id>", "label"?, "start", "end"}`, one per visit; `lat`, `lon`, `accuracy_m` only with `learning.location.raw` | `background_location` |
 | `points` | `{"at", "lat", "lon", "accuracy_m"?}`, one per fix, every `pointsIntervalMinutes` on the phone; its own switch, apart from visits, kept `learning.points.retention_days` (30) | `background_location` |
+| `reading` | `{"at", "event": "answer" \| "screen" \| "asked", "ref"?, "depth"?, "seconds"?, "opened"?, "asked"?: "shorter" \| "longer" \| "visual" \| "text", "device"?: "phone" \| "computer"}`. `answer` needs `depth` (0 to 1, how far down it was read), `screen` needs `opened` (true when opened and used, false when skipped to the text), `asked` needs `asked`. `ref` is the answer's or screen's id (conversation and turn); the same event, `ref`, `asked` and `at` sent again is the same item. Kept `learning.reading.retention_days` (30). With `form.on`, each item moves the learned form once (below) | none, its own switch |
+
+Example: `{"signals": {"reading": [{"at": "2026-10-20T09:41:00+02:00", "event": "answer", "ref": "c12:4", "depth": 0.2, "seconds": 6, "device": "phone"}, {"at": "2026-10-20T09:42:10+02:00", "event": "asked", "asked": "shorter"}]}}`; the answer says `"form_signals": <n>` when it moved the form.
+
+## The learned form
+
+Dimensions of how the person likes things said and shown (`src/medra/form.py`; docs/USER_MODEL.md, "Learned form"),
+off by default (`form.on`). Each dimension (`form.dimensions`: `length`, high is shorter; `visual`, high is tables and
+screens; `interrupt`, high is fewer interruptions) is a Beta posterior per context: the moment of the day
+(`form.moments`), the kind of place when the visits know it (`form.place_kinds`) and the device. A signal moves the
+dimensions `form.evidence` names, in its whole context, in each part alone and with no context; signals fade with
+`form.half_life_days` (60). `reading` items count as `answer_read` (depth from `read_depth` 0.9, in no less than
+`min_read_seconds` 3), `answer_cut` (below `cut_depth` 0.3), `screen_opened`, `screen_skipped` and `asked_*`; what the
+person does about a notice (`dismissed`, `muted`, `opened`, `accepted`, `replied`) comes from the gate. A dimension is used
+in a context with `min_signals` (20) and a posterior standard deviation under `max_sd` (0.15), looked up for the whole
+context, then each part, then none.
+
+`form_prompt` turns the values into a fixed block by bands (`bands` of each dimension, `header`, `words`), the same numbers
+always the same words, for the roles in `form.roles` (those that answer the person), beside the profile through
+`person_prompt` in every prompt. A dimension whose profile preference the person set is not used, and a sycophancy check
+that paused the form leaves it all out. With `form.cap_tokens` on, length caps the final answer (`length_caps`: 400 tokens
+from 0.8, 800 from 0.6) only on a round offered no tools; a screen the cap cut is written again without it. With
+`form.interrupt_holds` on, an `interrupt` from `interrupt_hold_from` (0.8) holds a notice in the gate (rule `interrupt`,
+last), never a question waiting for the person. The posteriors are kept in `form.dir/form.json`.
 
 ## Offers
 

@@ -10,7 +10,7 @@ from fastapi import Body, Depends, FastAPI, HTTPException
 from medra.harness.manifest import Effect
 from medra.learning.consolidate import Learner
 from medra.learning.facts import FactError
-from medra.learning.kinds import kind_settings
+from medra.learning.kinds import ItemError, clean, kind_settings
 from medra.learning.offers import OfferError, World, accept, dismiss, offers
 from medra.learning.store import SignalError
 from medra.tools.registry import ToolEntry, define
@@ -73,6 +73,17 @@ def add_learning_routes(app: FastAPI, learner: Learner, world: World, authorize:
             routed = await learner.notifications.arrived(signals["notifications"])
             if routed:
                 out["notification_events"] = len(routed)
+        if isinstance(signals, dict) and isinstance(signals.get("reading"), list) and learner.form is not None and out["kinds"].get("reading", {}).get("stored"):
+            # How the person reads moves the learned form (medra/form.py), each item counted once.
+            kept = []
+            for raw in signals["reading"]:
+                try:
+                    kept.append(clean(learner.settings, "reading", raw)[0])
+                except ItemError:
+                    continue
+            moved = learner.form.take_reading(kept)
+            if moved:
+                out["form_signals"] = moved
         if isinstance(signals, dict) and signals.get("points"):
             # A visit that just ended is an event; only the routines set to listen to it wake (visit_events.py).
             ended = learner.visits_ended()

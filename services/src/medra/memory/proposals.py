@@ -32,7 +32,7 @@ from typing import Any
 from medra.harness.runs import Runs
 from medra.learning.store import write_atomic
 from medra.memory.book import PROPOSAL, MemoryBook, NoteError, plain
-from medra.profile import profile_prompt
+from medra.form import person_prompt
 from medra.providers.fallback import Restart
 from medra.settings import Settings
 from medra.wake.gate import Because, Facts, Kind, rules
@@ -214,7 +214,7 @@ class NoteProposals:
             notes=", ".join(notes) or "-",
             lines="\n".join(f"- {name}: {line}" for name, line in lines) or "-",
         )
-        return [{"role": "system", "content": "\n\n".join(p for p in (s.prompts.memory_proposals, profile_prompt(s, "memory")) if p)}, {"role": "user", "content": shown}]
+        return [{"role": "system", "content": "\n\n".join(p for p in (s.prompts.memory_proposals, person_prompt(s, "memory")) if p)}, {"role": "user", "content": shown}]
 
     async def ask(self, summary: str) -> list[dict[str, Any]] | None:
         """The model's proposals for [summary], or None when there is no model, it fails or takes too long."""

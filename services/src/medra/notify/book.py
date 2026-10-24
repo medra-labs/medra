@@ -18,6 +18,7 @@ from enum import StrEnum
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from medra.form import holds_notice
 from medra.harness.manifest import Permission
 from medra.settings import Settings
 from medra.wake.gate import Because, Facts, Gate, Kind, rules
@@ -36,6 +37,7 @@ class Held(StrEnum):
     QUIET = "quiet"  # the waking quiet hours
     CAP = "cap"  # the agent sent as many as it may today
     NO_AGENT = "no_agent"  # nobody called it from a turn: only agents notify
+    INTERRUPT = "interrupt"  # the learned form says the person prefers fewer interruptions now (medra/form.py)
 
 
 SENT = "sent"
@@ -68,8 +70,9 @@ def decide_notice(
     return Verdict(verdict.go, SENT if verdict.go else Held(str(verdict.rule)))
 
 
-def notice_facts(enabled: bool, has_agent: bool, permission: Permission, approved: bool, muted: bool, now: datetime, quiet_hours: str | None, sent_today: int, cap: int) -> Facts:
+def notice_facts(enabled: bool, has_agent: bool, permission: Permission, approved: bool, muted: bool, now: datetime, quiet_hours: str | None, sent_today: int, cap: int, interrupt: bool = False) -> Facts:
     return Facts(
+        interrupt=interrupt,
         enabled=enabled,
         has_agent=has_agent,
         granted=not (permission is Permission.DENY or (permission is Permission.ASK and not approved)),
@@ -119,7 +122,9 @@ class NoticeBook:
     ) -> Verdict:
         """Whether one notification goes out, through the gate (logged with what was known then)."""
         now = self.now()
-        facts = notice_facts(enabled, has_agent, permission, approved, muted, now, self.settings.wake_quiet_hours, sent_today, cap)
+        # The learned form may hold a notice the other rules let through, never a question waiting for the person.
+        interrupt = because not in (Because.QUESTION, Because.HAND) and holds_notice(self.settings, now)
+        facts = notice_facts(enabled, has_agent, permission, approved, muted, now, self.settings.wake_quiet_hours, sent_today, cap, interrupt)
         verdict = self.gate.decide(Kind.NOTICE, facts, agent=agent, subject="notice", because=because, context=context)
         return Verdict(verdict.go, SENT if verdict.go else Held(str(verdict.rule)), verdict.id)
 

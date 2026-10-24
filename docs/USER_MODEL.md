@@ -11,7 +11,8 @@ Decisions are in `DECISIONS.md` ("A first, basic personalization", "Learning fro
    texts of their own: what Medra should know about them and how they want it to answer. Built
    (`services/src/medra/profile.py`).
 2. **What Medra learns from what they do.** Dimensions of form with a value learned from behaviour and a confidence,
-   per context (see "Learned form" below). Not built; the data model has room for it.
+   per context (see "Learned form" below). The store and the block are built on the server, off by default
+   (`services/src/medra/form.py`, `form.on`); the phone's `reading` signal and the sliders come later.
 3. **A wider model.** What to show and when, how the interface looks, how much each agent may do alone. It is the
    learning described in `DECISIONS.md` under "Learning from the person", and it uses the same store and the same way
    into the prompt where a preference is about words, and settings of the phone where it is about the interface.
