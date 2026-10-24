@@ -36,7 +36,7 @@ class SignalKeep(context: Context) {
   fun moveCursor(kind: SignalKind, to: Long) { prefs.edit().putLong("cursor.${kind.id}", to).apply() }
 
   @Synchronized fun screen(): List<ScreenChange> = read(SCREEN, ScreenChange.serializer())
-  @Synchronized fun heardScreen(change: ScreenChange) = write(SCREEN, (screen() + change).takeLast(MAX_HEARD), ScreenChange.serializer())
+  @Synchronized fun heardScreen(change: ScreenChange, max: Int) = write(SCREEN, (screen() + change).takeLast(max), ScreenChange.serializer())
   @Synchronized fun keepScreen(changes: List<ScreenChange>) = write(SCREEN, changes, ScreenChange.serializer())
 
   @Synchronized fun notices(): List<NoticeSeen> = read(NOTICES, NoticeSeen.serializer())
@@ -102,6 +102,5 @@ class SignalKeep(context: Context) {
     private const val PLACES = "places.json"
     private const val POINTS = "points.json"
     private const val READING = "reading.json"
-    private const val MAX_HEARD = 2000
   }
 }

@@ -72,8 +72,11 @@ class MemoryCredentials(private var current: Server? = null) : Credentials {
 /** What a probe of the server came to. */
 enum class Probe { Answered, Refused, Failed }
 
-/** A response: its status, its body as text, and its `Retry-After` in seconds when it has one. */
-data class Reply(val code: Int, val body: String, val retryAfter: Int? = null)
+/**
+ * A response: its status, its body as text, and its `Retry-After` in seconds when it has one. [keptAt] is set when the
+ * server could not be reached and this is the answer kept on the phone ([offlineRule]), from that time.
+ */
+data class Reply(val code: Int, val body: String, val retryAfter: Int? = null, val keptAt: Long? = null)
 
 /** How long to wait before the next try after [attempt] tries failed in a row. */
 fun backoffMillis(attempt: Int, settings: ConnectionSettings): Long {
@@ -129,6 +132,11 @@ class Connection(
   private val network: () -> NetworkView,
   private val scope: CoroutineScope,
   private val probe: suspend (Server, ConnectionSettings) -> Probe = ::httpProbe,
+  /** The last answers of the reads the screens show, given back while the server cannot be reached (batch V4). */
+  private val kept: KeptReads = KeptReads.None,
+  /** How a call goes out; null is HTTP. Tests pass their own. */
+  private val transport: (suspend (method: String, path: String, body: String?, readTimeoutMillis: Int, connectTimeoutMillis: Int) -> Reply?)? = null,
+  private val clock: () -> Long = System::currentTimeMillis,
 ) {
   private val _state = MutableStateFlow<Reach>(Reach.Checking)
   val state: StateFlow<Reach> = _state.asStateFlow()
@@ -136,6 +144,10 @@ class Connection(
   private val _recovered = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
   /** Fires each time the server can be reached again after it could not, or is reached after pairing with another one. */
   val recovered: SharedFlow<Unit> = _recovered
+
+  private val _refusals = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+  /** Fires when something the person asked for was not done because the server could not be reached ([Offline.Refuse]). */
+  val refusals: SharedFlow<Unit> = _refusals
 
   private val kicks = Channel<Unit>(Channel.CONFLATED)
   private var attempt = 0
@@ -197,6 +209,12 @@ class Connection(
     recheck()
   }
 
+  /** The server forgot everything it knew (ServerEpoch): every screen reads again, as after being away. */
+  fun readAgain() { _recovered.tryEmit(Unit) }
+
+  /** Drops the kept answers of [kinds]. */
+  fun forgetKept(kinds: Set<KeptKind>) = kept.forget(kinds)
+
   /** A call got an answer: the server is there. */
   fun answered() { if (_state.value !is Reach.Reachable && _state.value != Reach.NotPaired) publish(Reach.Reachable) }
 
@@ -236,9 +254,26 @@ class Connection(
 
   /**
    * One call with a JSON body or none. Null when the server could not be reached (and the connection knows why); any
-   * answer, even an error, is a [Reply].
+   * answer, even an error, is a [Reply]. While the server cannot be reached, each call does what [offlineRule] says: a read
+   * a screen shows gives back its last answer (with [Reply.keptAt]), at once when the server is already known to be out of
+   * reach; a write the person asked for fires [refusals].
    */
-  suspend fun request(method: String, path: String, body: String? = null, readTimeoutMillis: Int = 10_000, connectTimeoutMillis: Int = settings.connectTimeoutMillis): Reply? =
+  suspend fun request(method: String, path: String, body: String? = null, readTimeoutMillis: Int = 10_000, connectTimeoutMillis: Int = settings.connectTimeoutMillis): Reply? {
+    val server = server() ?: return null
+    val rule = offlineRule(method, path)
+    val out = _state.value.let { it is Reach.Unreachable && it.reason != Reason.Refused }
+    if (rule is Offline.Keep && out) kept.get(server.url, path)?.let { recheck(); return it }
+    val send = transport
+    val reply = if (send != null) send(method, path, body, readTimeoutMillis, connectTimeoutMillis) else http(method, path, body, readTimeoutMillis, connectTimeoutMillis)
+    if (rule is Offline.Keep) {
+      if (reply == null) return kept.get(server.url, path)
+      if (reply.code == 200) kept.put(server.url, path, rule.kind, reply.body, clock())
+    }
+    if (reply == null && rule == Offline.Refuse) _refusals.tryEmit(Unit)
+    return reply
+  }
+
+  private suspend fun http(method: String, path: String, body: String?, readTimeoutMillis: Int, connectTimeoutMillis: Int): Reply? =
     withContext(Dispatchers.IO) {
       val connection = open(path, method, readTimeoutMillis, connectTimeoutMillis) ?: return@withContext null
       try {

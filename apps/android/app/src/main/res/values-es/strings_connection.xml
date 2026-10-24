@@ -41,4 +41,7 @@
     <string name="pair_link">Tu Medra</string>
     <string name="whats_new_none">Esta versión no trae notas</string>
     <string name="whats_new_none_hint">La versión %1$s llegó sin una lista de novedades.</string>
+
+    <string name="offline_not_done">No se ha hecho: sin conexión con tu Medra</string>
+    <string name="offline_not_done_hint">Vuelve a probar cuando desaparezca el aviso de arriba.</string>
 </resources>

@@ -41,6 +41,8 @@ data class LearningSettings(
   val pointsGapMinutes: Int = 30,
   /** How many points the phone keeps waiting for the next batch, at most. The oldest go first. */
   val pointsKept: Int = 2000,
+  /** How many screen changes the phone keeps waiting for the next batch, at most, while the server cannot be reached. The oldest go first. */
+  val screenChangesKept: Int = 2000,
   /** How many notifications the phone keeps waiting for the next batch, at most. The oldest go first. */
   val notificationsKept: Int = 2000,
   /** Whether the home's "Mientras no estabas" block shows one thing Medra can add, gently, at its end. */

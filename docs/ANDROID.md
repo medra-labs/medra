@@ -50,6 +50,11 @@ The app talks to one server, the person's own (`docs/SELF-HOSTING.md`), through 
   "Your Medra no longer lets this phone in · Connect again". When the server is back the home, the day card, Agents & apps
   and an app page read again by themselves; a chat message that failed says the same reason and is sent again with Retry.
   Widgets keep their snapshot and say "Offline · updated at ...".
+- **Offline.** Every call goes through `Connection.request`, which asks one rule (`offlineRule`, `data/Offline.kt`). The
+  reads the screens show are kept in `noBackupFilesDir/kept` and given back while the server cannot be reached, so every
+  screen shows what it last had under the line. The signals' batch and lines written while a turn works wait on the phone;
+  anything else the person asks for is not done, and a toast says so. When `GET /devices/me` gives a new `data_epoch` (the
+  server forgot everything), the phone deletes its conversations and kept reads and keeps its pairing (`ServerEpoch`).
 - **Versions.** `versionCode` is the git commit count and `versionName` the commit's date and short hash
   (`-PmedraVersionCode` and `-PmedraVersionName` override them). Every debug build is signed with this computer's
   `~/.android/debug.keystore` (`-PmedraDebugKeystore` names another), so a newer build installs over the last one.

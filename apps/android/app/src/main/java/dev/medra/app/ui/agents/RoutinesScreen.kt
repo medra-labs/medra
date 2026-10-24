@@ -90,7 +90,7 @@ import dev.medra.app.ui.render.toneColor
  */
 @Composable
 fun RoutinesScreen(agentId: String, onBack: () -> Unit, onLog: () -> Unit, modifier: Modifier = Modifier) {
-  val viewModel: RoutinesViewModel = viewModel(key = "routines:$agentId") { RoutinesViewModel(agentId) }
+  val viewModel: RoutinesViewModel = viewModel(key = "routines:$agentId") { RoutinesViewModel(agentId, recovered = dev.medra.app.data.Connection.shared().recovered) }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val colors = MaterialTheme.colorScheme
   val scroll = rememberScrollState()

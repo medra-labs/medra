@@ -88,7 +88,10 @@ fun ConversationsScreen(onOpen: (id: String, agent: String) -> Unit, onNew: () -
   // Deleted here and still within their Undo: out of the list until the toast's time is over, back if it is undone.
   var hidden by remember { mutableStateOf(emptySet<String>()) }
   val words = LocalChatSettings.current.titleWords
-  LaunchedEffect(Unit) {
+  // Read again each time the server can be reached again after it could not (batch V4).
+  var reads by remember { mutableStateOf(0) }
+  LaunchedEffect(Unit) { dev.medra.app.data.Connection.shared().recovered.collect { reads++ } }
+  LaunchedEffect(reads) {
     conversations = withContext(Dispatchers.IO) { store.all() }
     // The server keeps every conversation: those started on another phone, by a routine or before a reinstall join the list,
     // and the server names them in the background, so a title that changed comes in softly where the old one was.
