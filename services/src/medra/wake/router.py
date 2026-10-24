@@ -11,6 +11,11 @@ At or above `router.wake_above` an agent gets the event, several if several pass
 In between (the grey zone) the `router` model decides when `router.llm` is on; it reads the text, so it is off by
 default. With it off, or when it fails, only a keyword sends an event in the grey zone.
 
+What the person corrected (wake/corrections.py) counts too: the events they said were for an agent are among its
+examples, an event nearer to the ones they said were not than to its own texts loses that likeness from its score
+(`router.negative_weight`), and a keyword
+learned from a correction lifts the agent only to its weight times `router.keyword_score`, which fades while unused.
+
 The router only says who the event is for. A routine wakes for it only with a `routed` rule (wake/routines.py), and the
 gate still decides every wake, with the router's scores in the decision's context.
 """
@@ -44,9 +49,16 @@ class Candidate:
     description: str
     examples: tuple[str, ...] = ()
     keywords: tuple[str, ...] = ()
+    # Texts the person said were not for this agent, and keywords learned from corrections with their weight now.
+    negatives: tuple[str, ...] = ()
+    learned: tuple[tuple[str, float], ...] = ()
 
     def texts(self) -> list[str]:
-        return [t for t in (self.description, *self.examples, *self.keywords) if t.strip()]
+        return [t for t in (self.description, *self.examples, *self.keywords, *(w for w, _ in self.learned)) if t.strip()]
+
+    def weighted_keywords(self) -> list[tuple[str, float]]:
+        """Every keyword with its weight: 1 for the ones set by hand, the learned ones' weight now."""
+        return [(k, 1.0) for k in self.keywords] + list(self.learned)
 
 
 @dataclass
@@ -61,6 +73,11 @@ class Routing:
     keywords: list[str] = field(default_factory=list)
     grey: list[str] = field(default_factory=list)
     asked: bool = False
+    # How much each agent's score lost to what the person said was not for it, and the text that was read.
+    against: dict[str, float] = field(default_factory=dict)
+    text: str = ""
+    # The learned keywords that lifted an agent: (agent, word).
+    learned: list[tuple[str, str]] = field(default_factory=list)
 
     def context(self) -> dict[str, Any]:
         """What the gate's log keeps of it."""
@@ -75,6 +92,11 @@ class Routing:
             out["meaning"] = {a: round(s, 3) for a, s in self.meaning.items()}
         if self.keywords:
             out["keywords"] = self.keywords
+        if any(self.against.values()):
+            out["against"] = {a: round(s, 3) for a, s in self.against.items() if s}
+        if self.text:
+            # What the router read (as learning kept it), so a correction of this wake can learn from it.
+            out["text"] = self.text
         return out
 
 
@@ -101,7 +123,8 @@ def noisy_or(parts: Sequence[float]) -> float:
 
 class Router:
     """Scores the person's agents against a text. [agents] gives them now (with their examples and keywords); [embedder]
-    is the local model, or None; [ask] sends a prompt to the `router` model and gives back its answer, or None."""
+    is the local model, or None; [ask] sends a prompt to the `router` model and gives back its answer, or None; [used] hears
+    which learned keyword of which agent sent an event (wake/corrections.py, RouterMemory.used)."""
 
     def __init__(
         self,
@@ -109,11 +132,13 @@ class Router:
         agents: Callable[[], list[Candidate]],
         embedder: Embedder | None = None,
         ask: Callable[[str], Awaitable[str]] | None = None,
+        used: Callable[[str, str], None] | None = None,
     ):
         self.settings = settings
         self.agents = agents
         self.embedder = embedder
         self.ask = ask
+        self.used = used
         # Each agent text's vector, by the embedder's name and the text: agents change rarely, events every time.
         self._vectors: dict[tuple[str, str], np.ndarray] = {}
 
@@ -123,22 +148,38 @@ class Router:
 
     def words(self, text: str, candidates: list[Candidate]) -> tuple[dict[str, float], list[str]]:
         """Each agent's score by shared words, 0 to 1, and the agents one of whose keywords is in [text]."""
+        found, _, hits = self.shared(text, candidates)
+        return found, [a for a, _, _ in hits]
+
+    def shared(self, text: str, candidates: list[Candidate]) -> tuple[dict[str, float], dict[str, float], list[tuple[str, str, float]]]:
+        """By shared words, 0 to 1: each agent's score against its own texts and against the ones the person said were not
+        for it; and the keywords in [text] as (agent, keyword, weight), the surest of each agent."""
         search = self.settings.memory_search
         stop = {fold(w) for w in search.stopwords}
         asked = tokens(text, stop)
-        owners: list[str] = []
+        owners: list[tuple[str, bool]] = []
         docs: list[list[str]] = []
         for c in candidates:
             for t in c.texts():
-                owners.append(c.id)
+                owners.append((c.id, True))
+                docs.append(tokens(t, stop))
+            for t in c.negatives:
+                owners.append((c.id, False))
                 docs.append(tokens(t, stop))
         raw = bm25_scores(asked, docs, search.bm25_k1, search.bm25_b) if asked else [0.0] * len(docs)
         best: dict[str, float] = {c.id: 0.0 for c in candidates}
-        for owner, score in zip(owners, raw, strict=True):
-            best[owner] = max(best[owner], score)
+        worst: dict[str, float] = {c.id: 0.0 for c in candidates}
+        for (owner, positive), score in zip(owners, raw, strict=True):
+            side = best if positive else worst
+            side[owner] = max(side[owner], score)
         everything = tokens(text)
-        hits = [c.id for c in candidates if any(has_keyword(k, everything) for k in c.keywords)]
-        return {a: squash(s, self.config.words_half) for a, s in best.items()}, hits
+        hits: list[tuple[str, str, float]] = []
+        for c in candidates:
+            found = sorted(((k, w) for k, w in c.weighted_keywords() if has_keyword(k, everything)), key=lambda kw: -kw[1])
+            if found:
+                hits.append((c.id, *found[0]))
+        half = self.config.words_half
+        return {a: squash(s, half) for a, s in best.items()}, {a: squash(s, half) for a, s in worst.items()}, hits
 
     def _embed(self, texts: list[str]) -> np.ndarray:
         assert self.embedder is not None
@@ -147,12 +188,18 @@ class Router:
     def meaning(self, text: str, candidates: list[Candidate]) -> dict[str, float] | None:
         """Each agent's score by meaning, 0 to 1: its nearest text's cosine, spread from `meaning_floor` up. None when
         meaning does not count (off, no model) or the model failed."""
+        found = self.likeness(text, candidates)
+        return found[0] if found is not None else None
+
+    def likeness(self, text: str, candidates: list[Candidate]) -> tuple[dict[str, float], dict[str, float]] | None:
+        """By meaning, 0 to 1: each agent's score against its own texts and against the ones the person said were not
+        for it. None when meaning does not count (off, no model) or the model failed."""
         if self.embedder is None or not self.config.embeddings or not candidates:
             return None
         name = self.embedder.name
         search = self.settings.memory_search
         try:
-            wanted = list(dict.fromkeys(t for c in candidates for t in [c.description, *c.examples] if t.strip()))
+            wanted = list(dict.fromkeys(t for c in candidates for t in [c.description, *c.examples, *c.negatives] if t.strip()))
             missing = [t for t in wanted if (name, t) not in self._vectors]
             if missing:
                 rows = self._embed([search.passage_prefix + t for t in missing])
@@ -162,41 +209,68 @@ class Router:
             log.warning("router: the embedding model failed (%s); events are routed by their words", error)
             return None
         floor = self.config.meaning_floor
-        out: dict[str, float] = {}
-        for c in candidates:
-            cosines = [float(self._vectors[(name, t)] @ asked) for t in [c.description, *c.examples] if (name, t) in self._vectors]
-            best = max(cosines, default=0.0)
-            out[c.id] = max(0.0, (best - floor) / (1 - floor))
-        return out
 
-    async def route(self, text: str) -> Routing:
-        """The agents [text] concerns, with every agent's score."""
+        def nearest(texts: list[str]) -> float:
+            cosines = [float(self._vectors[(name, t)] @ asked) for t in texts if (name, t) in self._vectors]
+            return max(0.0, (max(cosines, default=0.0) - floor) / (1 - floor))
+
+        mine = {c.id: nearest([c.description, *c.examples]) for c in candidates}
+        not_mine = {c.id: nearest(list(c.negatives)) if c.negatives else 0.0 for c in candidates}
+        return mine, not_mine
+
+    async def route(self, text: str, trial: bool = False) -> Routing:
+        """The agents [text] concerns, with every agent's score. A [trial] (checking what a correction changed) asks no
+        model, so the text goes nowhere again, and marks no keyword as used."""
         config = self.config
         text = text[: config.max_chars]
         n = config.examples_per_agent
-        candidates = [Candidate(c.id, c.description, c.examples[:n], c.keywords) for c in self.agents()]
+        candidates = [Candidate(c.id, c.description, c.examples[:n], c.keywords, c.negatives[:n], c.learned) for c in self.agents()]
         if not text.strip() or not candidates:
             return Routing([])
-        words, hits = self.words(text, candidates)
-        meaning = await asyncio.to_thread(self.meaning, text, candidates) if self.embedder is not None and config.embeddings else None
+        words, words_against, found = self.shared(text, candidates)
+        both = await asyncio.to_thread(self.likeness, text, candidates) if self.embedder is not None and config.embeddings else None
+        meaning, meaning_against = both if both is not None else (None, None)
         scores: dict[str, float] = {}
+        against: dict[str, float] = {}
+        hits: list[str] = []
+        learned: list[tuple[str, str]] = []
+        keyword_of = {a: (k, w) for a, k, w in found}
         for c in candidates:
             parts = [config.words_weight * words[c.id]]
             if meaning is not None:
                 parts.append(config.meaning_weight * meaning[c.id])
-            score = noisy_or(parts)
-            if c.id in hits:
-                score = max(score, config.keyword_score)
-            scores[c.id] = score
+            score = likeness = noisy_or(parts)
+            if c.id in keyword_of:
+                word, weight = keyword_of[c.id]
+                lift = config.keyword_score * weight
+                # A faded keyword below the grey zone no longer counts.
+                if lift >= config.none_below:
+                    score = max(score, lift)
+                    hits.append(c.id)
+                    if word not in c.keywords:
+                        learned.append((c.id, word))
+            parts = [config.words_weight * words_against[c.id]]
+            if meaning_against is not None:
+                parts.append(config.meaning_weight * meaning_against[c.id])
+            unlike = noisy_or(parts) if c.negatives else 0.0
+            # Only an event nearer to what was not for the agent than to its own texts loses score, as a nearest
+            # neighbour would say: a correction must not take from the agent the events that are plainly its.
+            against[c.id] = config.negative_weight * unlike if unlike > likeness else 0.0
+            scores[c.id] = max(0.0, score - against[c.id])
         going = [a for a, s in scores.items() if s >= config.wake_above]
         grey = [a for a, s in scores.items() if config.none_below <= s < config.wake_above]
-        routing = Routing(going, scores, words, meaning, hits, grey)
+        routing = Routing(going, scores, words, meaning, hits, grey, against=against, text=text, learned=learned)
         if grey:
-            chosen = await self.decide(text, [c for c in candidates if c.id in grey])
+            chosen = None if trial else await self.decide(text, [c for c in candidates if c.id in grey])
             routing.asked = chosen is not None
             # Without the model, or when it fails, only a keyword sends an event in the grey zone.
             chosen = chosen if chosen is not None else [a for a in grey if a in hits]
             routing.agents = [a for a in scores if a in going or a in chosen]
+        if self.used is not None and not trial:
+            # A learned keyword that sent the event stops fading.
+            for agent, word in routing.learned:
+                if agent in routing.agents:
+                    self.used(agent, word)
         return routing
 
     async def decide(self, text: str, grey: list[Candidate]) -> list[str] | None:
@@ -235,13 +309,22 @@ def asker(route: Callable[[], Route]) -> Callable[[str], Awaitable[str]]:
     return ask
 
 
-def candidates_of(settings: Settings, agents: list[Any]) -> list[Candidate]:
-    """The router's view of the person's [agents] (manifests): each one's description, and its examples and keywords from
-    `router.agents`."""
+def candidates_of(settings: Settings, agents: list[Any], memory: Any = None) -> list[Candidate]:
+    """The router's view of the person's [agents] (manifests): each one's description, its examples and keywords from
+    `router.agents` and, with [memory] (wake/corrections.py, RouterMemory), what corrections taught: their examples first,
+    newest first, the texts that were not for it and the learned keywords."""
     out = []
+    n = settings.router.examples_per_agent
     for agent in agents:
         extra = settings.router.agents.get(agent.id)
-        out.append(Candidate(agent.id, agent.description or "", tuple(extra.examples) if extra else (), tuple(extra.keywords) if extra else ()))
+        examples = tuple(extra.examples) if extra else ()
+        keywords = tuple(extra.keywords) if extra else ()
+        if memory is None:
+            out.append(Candidate(agent.id, agent.description or "", examples, keywords))
+            continue
+        hand = {fold(k) for k in keywords}
+        learned = tuple((w, weight) for w, weight in memory.keywords(agent.id) if w not in hand)
+        out.append(Candidate(agent.id, agent.description or "", memory.texts(agent.id, True, n) + examples, keywords, memory.texts(agent.id, False, n), learned))
     return out
 
 

@@ -52,7 +52,21 @@ fun matchLabel(event: WakeEvent): String =
 /** The events a routine listens to, in one line: "A note is written (Compra), An entry is added in an app". */
 @Composable
 fun eventsText(rules: List<EventRule>): String =
-  rules.mapNotNull { r -> WakeEvent.of(r.kind)?.let { e -> eventName(e) + (r.match[e.matchKey]?.let { " ($it)" } ?: "") } }.joinToString(", ")
+  rules.map { r ->
+    val e = editable(r)
+    if (e != null) eventName(e) + (r.match[e.matchKey]?.let { " ($it)" } ?: "") else keptName(r)
+  }.joinToString(", ")
+
+/** A rule the editor keeps as it is ([editable] is null), in a few words: what it listens to and what narrows it. */
+@Composable
+private fun keptName(rule: EventRule): String {
+  val name = when (rule.kind) {
+    "notification" -> stringResource(if (rule.routed) R.string.routine_event_notification_routed else R.string.routine_event_notification)
+    "visit_ended" -> stringResource(R.string.routine_event_visit_ended)
+    else -> WakeEvent.of(rule.kind)?.let { eventName(it) } ?: rule.kind
+  }
+  return name + (rule.match.values.takeIf { it.isNotEmpty() }?.joinToString(", ", " (", ")") ?: "")
+}
 
 /** What woke it, in a few words. */
 @Composable
@@ -70,7 +84,9 @@ fun triggerText(trigger: Trigger): String =
         WakeEvent.AppEntry -> stringResource(R.string.wake_by_app_entry, d["app"].orEmpty())
         WakeEvent.ConversationEnded -> stringResource(R.string.wake_by_conversation_ended, d["agent"].orEmpty())
         WakeEvent.LiveAppRefreshed -> stringResource(R.string.wake_by_live_app_refreshed, d["app"].orEmpty())
-        null -> stringResource(R.string.wake_by_event, trigger.event.orEmpty())
+        null ->
+          if (trigger.event == "notification") stringResource(R.string.wake_by_notification, d["label"] ?: d["app"].orEmpty())
+          else stringResource(R.string.wake_by_event, trigger.event.orEmpty())
       }
     }
   }

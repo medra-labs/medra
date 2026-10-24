@@ -39,6 +39,14 @@ enum class WakeEvent(val key: String, val matchKey: String) {
   }
 }
 
+/**
+ * The one rule for which of a routine's event rules its editor can show and change: a kind it offers, narrowed by at most
+ * that kind's one field and not routed. Any other rule (a `notification` or `visit_ended` rule, a routed one, one narrowed
+ * by something the editor has no field for) is not shown as a switch and is kept as it is, so saving never drops it.
+ */
+fun editable(rule: EventRule): WakeEvent? =
+  WakeEvent.of(rule.kind)?.takeIf { e -> !rule.routed && rule.match.keys.all { it == e.matchKey } }
+
 /** What is wrong with a draft, said by the editor next to the field. */
 enum class DraftProblem { NoName, NoPrompt, NothingWakes, BadTime, BadEvery, BadCron }
 
@@ -58,6 +66,8 @@ data class RoutineDraft(
   val end: String = "20:00",
   val cron: String = "",
   val events: Map<WakeEvent, String> = emptyMap(),
+  /** The routine's rules the editor cannot show ([editable]), sent back as they came. */
+  val kept: List<EventRule> = emptyList(),
 ) {
   /**
    * The draft with [text] as its cron expression, written in Avanzado. A written expression is the schedule. Emptied, the
@@ -76,13 +86,13 @@ data class RoutineDraft(
     }
 
   fun rules(): List<EventRule> =
-    WakeEvent.entries.mapNotNull { e -> events[e]?.let { match -> EventRule(e.key, if (match.isBlank()) emptyMap() else mapOf(e.matchKey to match.trim())) } }
+    WakeEvent.entries.mapNotNull { e -> events[e]?.let { match -> EventRule(e.key, if (match.isBlank()) emptyMap() else mapOf(e.matchKey to match.trim())) } } + kept
 
   /** What keeps it from being saved, in the order the fields come. Empty when it can be. */
   fun problems(): List<DraftProblem> = buildList {
     if (name.isBlank()) add(DraftProblem.NoName)
     if (prompt.isBlank()) add(DraftProblem.NoPrompt)
-    if (whenKind == WhenKind.None && events.isEmpty()) add(DraftProblem.NothingWakes)
+    if (whenKind == WhenKind.None && events.isEmpty() && kept.isEmpty()) add(DraftProblem.NothingWakes)
     when (whenKind) {
       WhenKind.Day, WhenKind.Weekdays -> if (!CLOCK.matches(at.trim())) add(DraftProblem.BadTime)
       WhenKind.Hours -> {
@@ -118,8 +128,8 @@ data class RoutineDraft(
           "hours" -> base.copy(whenKind = WhenKind.Hours, every = s.every ?: base.every, start = s.start ?: base.start, end = s.end ?: base.end)
           else -> base.copy(whenKind = WhenKind.Cron, cron = s.cron.orEmpty())
         }
-      val events = routine.events.mapNotNull { r -> WakeEvent.of(r.kind)?.let { it to (r.match[it.matchKey] ?: "") } }.toMap()
-      return withWhen.copy(events = events)
+      val events = routine.events.mapNotNull { r -> editable(r)?.let { it to (r.match[it.matchKey] ?: "") } }.toMap()
+      return withWhen.copy(events = events, kept = routine.events.filter { editable(it) == null })
     }
   }
 }

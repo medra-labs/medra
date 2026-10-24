@@ -21,9 +21,13 @@ data class Schedule(
   val cron: String? = null,
 )
 
-/** An event a routine listens to: its [kind] (`note_written`, `app_entry`, `conversation_ended`, `live_app_refreshed`), narrowed by [match]. */
+/**
+ * An event a routine listens to: its [kind] (`note_written`, `app_entry`, `conversation_ended`, `live_app_refreshed`,
+ * `visit_ended`, `notification`), narrowed by [match] and, for a notification, to the ones the router sent to the routine's
+ * agent ([routed]).
+ */
 @Serializable
-data class EventRule(val kind: String, val match: Map<String, String> = emptyMap())
+data class EventRule(val kind: String, val match: Map<String, String> = emptyMap(), val routed: Boolean = false)
 
 /** What woke a routine: a slot of its schedule (`time`), an event, or the person (`manual`). */
 @Serializable
@@ -57,6 +61,8 @@ data class Wake(
   val question: String? = null,
   @SerialName("agent_name") val agentName: String? = null,
   @SerialName("agent_icon") val agentIcon: String? = null,
+  /** Set when the router sent the event that woke it: it can be corrected (`POST /router/corrections`). */
+  val correct: WakeCorrect? = null,
 ) {
   val ran: Boolean get() = outcome != "skipped"
   val waiting: Boolean get() = outcome == "waiting"

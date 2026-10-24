@@ -54,6 +54,8 @@ import dev.medra.app.R
 import dev.medra.app.ui.home.TimeStepper
 import dev.medra.app.contract.Tone
 import dev.medra.app.data.Routine
+import dev.medra.app.data.RouterView
+import kotlinx.coroutines.launch
 import dev.medra.app.ui.actions.ActionButton
 import dev.medra.app.ui.actions.ActionVariant
 import dev.medra.app.ui.actions.ButtonVariant
@@ -143,6 +145,49 @@ fun RoutinesScreen(agentId: String, onBack: () -> Unit, onLog: () -> Unit, modif
         MedraButton(onClick = { viewModel.toggle(NEW_ROUTINE) }, label = stringResource(R.string.routine_add), icon = "plus", variant = ButtonVariant.Tonal, modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 24.dp))
       }
     }
+    state.router?.takeIf { !it.isEmpty }?.let { known ->
+      RouterSection(name, known, onForgetExample = { viewModel.forget(example = it).await() }, onForgetKeyword = { viewModel.forget(word = it).await() })
+    }
+  }
+}
+
+/**
+ * What reaches the agent from the phone's notifications, as the router knows it besides the agent's description: the
+ * examples and keywords the person's corrections left, each deleted with its own button, and the ones set in the server's
+ * settings, listed only.
+ */
+@Composable
+private fun RouterSection(name: String, known: RouterView, onForgetExample: suspend (String) -> Boolean, onForgetKeyword: suspend (String) -> Boolean) {
+  val colors = MaterialTheme.colorScheme
+  Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Text(stringResource(R.string.router_section, name), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.router_section_hint), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+    known.examples.forEach { e ->
+      val line = stringResource(if (e.positive) R.string.router_for else R.string.router_not_for, e.text)
+      ForgetRow(line, stringResource(R.string.router_forget, e.text)) { onForgetExample(e.id) }
+    }
+    known.keywords.forEach { k ->
+      ForgetRow(stringResource(R.string.router_keyword, k.word, (k.weight * 100).toInt()), stringResource(R.string.router_forget, k.word)) { onForgetKeyword(k.word) }
+    }
+    val set = known.set.keywords + known.set.examples
+    if (set.isNotEmpty()) Meta(stringResource(R.string.router_set, set.joinToString(", ")))
+  }
+}
+
+@Composable
+private fun ForgetRow(line: String, forget: String, onForget: suspend () -> Boolean) {
+  val scope = androidx.compose.runtime.rememberCoroutineScope()
+  var busy by remember { mutableStateOf(false) }
+  Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+    Text(line, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+    MedraButton(
+      onClick = { busy = true; scope.launch { onForget(); busy = false } },
+      icon = "x",
+      description = forget,
+      variant = ButtonVariant.Ghost,
+      size = dev.medra.app.ui.actions.ButtonSize.Icon,
+      enabled = !busy,
+    )
   }
 }
 

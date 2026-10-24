@@ -19,6 +19,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.FlowRow
+import dev.medra.app.data.WakeCorrect
+import dev.medra.app.ui.actions.ButtonSize
+import dev.medra.app.ui.actions.ButtonVariant
+import dev.medra.app.ui.actions.MedraButton
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -66,11 +76,20 @@ fun WakeLogScreen(agentId: String?, onBack: () -> Unit, onOpen: (Wake) -> Unit, 
       viewModel.load()
     }
   }
-  WakeLog(state, agentId, onBack, onOpen, modifier, onOpenEntry)
+  WakeLog(state, agentId, onBack, onOpen, modifier, onOpenEntry, onCorrect = { wake, to -> viewModel.correct(wake.id, to).await() != null })
 }
 
 @Composable
-internal fun WakeLog(state: WakeLogState, agentId: String?, onBack: () -> Unit, onOpen: (Wake) -> Unit, modifier: Modifier = Modifier, onOpenEntry: (AwayEntry) -> Unit = {}) {
+internal fun WakeLog(
+  state: WakeLogState,
+  agentId: String?,
+  onBack: () -> Unit,
+  onOpen: (Wake) -> Unit,
+  modifier: Modifier = Modifier,
+  onOpenEntry: (AwayEntry) -> Unit = {},
+  /** "Not for this agent" (null) or "send it to" an agent, on a wake the router caused. True when the server took it. */
+  onCorrect: suspend (Wake, String?) -> Boolean = { _, _ -> false },
+) {
   val colors = MaterialTheme.colorScheme
   LazyColumn(modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     item(key = "head", contentType = "head") {
@@ -95,13 +114,50 @@ internal fun WakeLog(state: WakeLogState, agentId: String?, onBack: () -> Unit, 
     if (wakes == null && !state.loading) {
       item(key = "unreachable", contentType = "empty") { EmptyState(stringResource(R.string.routines_unreachable), icon = "cloud-off") }
     }
-    items(wakes.orEmpty(), key = { it.id }, contentType = { "wake" }) { wake -> WakeRow(wake, onOpen) }
+    items(wakes.orEmpty(), key = { it.id }, contentType = { "wake" }) { wake -> WakeRow(wake, onOpen, onCorrect) }
+  }
+}
+
+/**
+ * What a wake the router caused offers: "not for this agent", and "send it to…", which shows the person's other agents to
+ * pick from. Once corrected, the line the server read back: whether the same notification would now go where they said.
+ */
+@Composable
+private fun CorrectRow(correct: WakeCorrect, onCorrect: suspend (String?) -> Boolean) {
+  val done = correct.done
+  if (done != null) {
+    Meta(stringResource(if (done.fixed) R.string.wake_correct_fixed else R.string.wake_correct_not_fixed))
+    return
+  }
+  val scope = rememberCoroutineScope()
+  var busy by remember { mutableStateOf(false) }
+  var failed by remember { mutableStateOf(false) }
+  var choosing by remember { mutableStateOf(false) }
+  fun send(to: String?) {
+    busy = true
+    scope.launch { failed = !onCorrect(to); busy = false; choosing = false }
+  }
+  Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+      MedraButton(onClick = { send(null) }, label = stringResource(R.string.wake_correct_not_for), icon = "x", variant = ButtonVariant.Ghost, size = ButtonSize.Sm, enabled = !busy)
+      if (correct.others.isNotEmpty()) {
+        MedraButton(onClick = { choosing = !choosing }, label = stringResource(R.string.wake_correct_send), icon = "forward", variant = ButtonVariant.Ghost, size = ButtonSize.Sm, enabled = !busy)
+      }
+    }
+    if (choosing) {
+      FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        correct.others.forEach { other ->
+          MedraButton(onClick = { send(other.id) }, label = other.name.ifBlank { other.id }, variant = ButtonVariant.Tonal, size = ButtonSize.Sm, enabled = !busy)
+        }
+      }
+    }
+    if (failed) Text(stringResource(R.string.wake_correct_failed), style = MaterialTheme.typography.bodySmall, color = toneColor(Tone.Danger))
   }
 }
 
 /** One wake: the agent's avatar in the state the wake left it, the routine and when, what woke it, and how it went. */
 @Composable
-private fun WakeRow(wake: Wake, onOpen: (Wake) -> Unit) {
+private fun WakeRow(wake: Wake, onOpen: (Wake) -> Unit, onCorrect: suspend (Wake, String?) -> Boolean) {
   val colors = MaterialTheme.colorScheme
   val state = when (wake.outcome) {
     "waiting" -> AvatarState.Waiting
@@ -130,6 +186,7 @@ private fun WakeRow(wake: Wake, onOpen: (Wake) -> Unit) {
       Meta(triggerText(wake.trigger))
       Text(outcomeText(wake), style = MaterialTheme.typography.bodyMedium, color = outcome, maxLines = 3)
       if (wake.did.isNotEmpty()) Meta(wake.did.joinToString(" · "))
+      wake.correct?.let { c -> CorrectRow(c) { to -> onCorrect(wake, to) } }
     }
   }
 }

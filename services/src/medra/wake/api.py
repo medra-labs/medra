@@ -9,6 +9,8 @@ from fastapi import Body, Depends, FastAPI, HTTPException
 
 from medra.harness.agents import AgentBook
 from medra.wake.away import Seen, World, block
+from medra.wake.corrections import CorrectionError, RouterMemory, common_words
+from medra.wake.router import Router
 from medra.wake.routines import SCHEDULE_KINDS, Routine, RoutineBook, RoutineError, change_of, cron_of
 from medra.wake.waker import Waker, quiet
 
@@ -69,7 +71,11 @@ def add_wake_routes(app: FastAPI, waker: Waker, routines: RoutineBook, book: Age
         out = []
         for row in rows:
             agent = book.get(row["agent"])
-            out.append({**row, "agent_name": agent.name if agent else row["agent"], "agent_icon": agent.icon if agent else "bot"})
+            shown = {**row, "agent_name": agent.name if agent else row["agent"], "agent_icon": agent.icon if agent else "bot"}
+            correct = correctable(row, book)
+            if correct is not None:
+                shown["correct"] = correct
+            out.append(shown)
         return out
 
     def failed(error: RoutineError) -> HTTPException:
@@ -174,3 +180,86 @@ def add_wake_routes(app: FastAPI, waker: Waker, routines: RoutineBook, book: Age
         """What routines did lately, for the home's "while you were away" block: the runs of the last `wake_away_hours`, at
         most `wake_away_max`, newest first, each with its agent's name and icon."""
         return faces(waker.rows(ran=True, hours=waker.settings.wake_away_hours, limit=waker.settings.wake_away_max))
+
+
+def correctable(row: dict[str, Any], book: AgentBook) -> dict[str, Any] | None:
+    """What the phone needs to correct a wake the router caused (wake/corrections.py): the person's other agents it could
+    have gone to, and the correction already made. None for a wake the router did not cause, or one with no text kept."""
+    trigger = row.get("trigger") or {}
+    if trigger.get("kind") != "event" or not (trigger.get("routing") or {}).get("text"):
+        return None
+    others = [a for a in (book.get(i) for i in book.mine()) if a is not None and a.id != row.get("agent")]
+    return {"others": [{"id": a.id, "name": a.name, "icon": a.icon} for a in others], "done": row.get("corrected")}
+
+
+def add_router_routes(app: FastAPI, waker: Waker, router: Router, memory: RouterMemory, book: AgentBook, authorize: Callable[..., Any]) -> None:
+    """Corrections of what the router sent, and what they taught it, per agent (wake/corrections.py)."""
+
+    def agent_of(agent_id: str) -> None:
+        if book.get(agent_id) is None:
+            raise HTTPException(404, f"no agent named {agent_id}")
+
+    def view(agent_id: str) -> dict[str, Any]:
+        hand = waker.settings.router.agents.get(agent_id)
+        return {"agent": agent_id, **memory.of(agent_id), "set": {"examples": list(hand.examples) if hand else [], "keywords": list(hand.keywords) if hand else []}}
+
+    @app.post("/router/corrections", dependencies=[Depends(authorize)])
+    async def correct(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+        """`{"wake": id}`: the event that woke it was not for that agent; `{"wake": id, "to": agent}`: it was for [to]. The
+        event's text is kept as an example of each, and [to] learns keywords from its proper names. The text is then routed
+        again, without the model, and `fixed` says whether it would now go where the person said."""
+        wake_id, to = body.get("wake"), body.get("to")
+        if not isinstance(wake_id, str) or (to is not None and not isinstance(to, str)):
+            raise HTTPException(400, "wake is a wake id; to, when given, an agent id")
+        row = next((r for r in waker.log.rows() if r.get("id") == wake_id), None)
+        if row is None:
+            raise HTTPException(404, f"no wake {wake_id}")
+        trigger = row.get("trigger") or {}
+        text = str((trigger.get("routing") or {}).get("text") or "")
+        if not text:
+            raise HTTPException(409, "this wake was not sent by the router, or its text was not kept")
+        agent = str(row.get("agent"))
+        if to is not None:
+            agent_of(to)
+            if to == agent:
+                raise HTTPException(400, "to is the agent it already went to")
+        label = str((trigger.get("detail") or {}).get("label") or "")
+        everyone = [a for a in (book.get(i) for i in book.mine()) if a is not None]
+        try:
+            learned = memory.correct(text, agent, to, label, lambda chosen: common_words(waker.settings, label, [a for a in everyone if a.id != chosen]))
+        except CorrectionError as error:
+            raise HTTPException(error.status, str(error)) from None
+        # What the person will see next time: the same text, routed with what was just learned.
+        now = await router.route(text, trial=True)
+        fixed = agent not in now.agents and (to is None or to in now.agents)
+        waker.log.write({"id": wake_id, "corrected": {"to": to, "at": waker.now().isoformat(timespec="seconds"), "fixed": fixed}})
+        shown = now.context()
+        shown.pop("text", None)
+        return {"ok": True, "learned": learned, "now": shown, "fixed": fixed}
+
+    @app.get("/router/agents/{agent_id}", dependencies=[Depends(authorize)])
+    async def router_agent(agent_id: str) -> dict[str, Any]:
+        """What the router knows of an agent besides its description: the examples and keywords corrections left (each
+        deletable), and the ones set in `router.agents` (`set`)."""
+        agent_of(agent_id)
+        return view(agent_id)
+
+    @app.delete("/router/agents/{agent_id}/examples/{example_id}", dependencies=[Depends(authorize)])
+    async def forget_example(agent_id: str, example_id: str) -> dict[str, Any]:
+        """Deletes an example a correction left. Returns the agent's examples and keywords as they are now."""
+        agent_of(agent_id)
+        try:
+            memory.forget_example(agent_id, example_id)
+        except CorrectionError as error:
+            raise HTTPException(error.status, str(error)) from None
+        return view(agent_id)
+
+    @app.delete("/router/agents/{agent_id}/keywords/{word}", dependencies=[Depends(authorize)])
+    async def forget_keyword(agent_id: str, word: str) -> dict[str, Any]:
+        """Deletes a learned keyword. Returns the agent's examples and keywords as they are now."""
+        agent_of(agent_id)
+        try:
+            memory.forget_keyword(agent_id, word)
+        except CorrectionError as error:
+            raise HTTPException(error.status, str(error)) from None
+        return view(agent_id)

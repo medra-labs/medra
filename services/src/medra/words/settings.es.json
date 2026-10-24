@@ -3155,6 +3155,42 @@
   "title": "Notificaciones recordadas",
   "description": "Cuántas notificaciones se recuerdan como ya repartidas, para que una enviada otra vez no despierte a nadie."
  },
+ "router.file": {
+  "title": "Archivo de correcciones",
+  "description": "Dónde se guarda lo que las correcciones de la persona enseñaron al reparto: ejemplos por agente y palabras clave aprendidas. Sin valor, `router.json` dentro de wake_dir."
+ },
+ "router.learned_keep": {
+  "title": "Ejemplos aprendidos por agente",
+  "description": "Cuántos ejemplos dejados por correcciones se guardan por agente, de cada signo; los más viejos se van primero. Un evento se compara con los `examples_per_agent` más nuevos, antes que con los puestos en `agents`."
+ },
+ "router.negative_weight": {
+  "title": "Peso de lo que no era para él",
+  "description": "Cuánto resta a la puntuación de un agente que un evento se parezca a lo que la persona dijo que no era para él, cuando se parece más a eso que a los textos del propio agente. 0 ignora esos ejemplos."
+ },
+ "router.learn_keywords": {
+  "title": "Aprender palabras clave",
+  "description": "Si una corrección que manda un evento a otro agente le enseña a ese agente palabras clave sacadas de los nombres propios del aviso (un profesor, un gimnasio)."
+ },
+ "router.keywords_per_correction": {
+  "title": "Palabras por corrección",
+  "description": "Cuántas palabras clave aprende como mucho una corrección."
+ },
+ "router.keyword_min_chars": {
+  "title": "Longitud mínima de una palabra",
+  "description": "La palabra más corta que se puede aprender como palabra clave."
+ },
+ "router.learned_keyword_weight": {
+  "title": "Seguridad de una palabra nueva",
+  "description": "Cuánta seguridad tiene una palabra clave aprendida de una sola corrección, de 0 a 1; su puntuación es esto por `keyword_score`. Con el valor por defecto cae en la zona gris, así que una corrección sola no despierta a un agente por encima del modelo."
+ },
+ "router.keyword_step": {
+  "title": "Cuánto sube al repetirse",
+  "description": "Cuánta seguridad gana una palabra aprendida cada vez que otra corrección la enseña de nuevo, hasta 1."
+ },
+ "router.keyword_half_life_days": {
+  "title": "Olvido de palabras sin uso",
+  "description": "Una palabra aprendida que no reparte nada pierde la mitad de su peso en estos días; por debajo de `none_below` deja de contar, y sigue en la lista hasta que se borre."
+ },
  "router_model": {
   "title": "Modelo del reparto",
   "description": "El modelo que decide la zona gris del reparto (el rol `router`), por su nombre en `models`; solo se usa con router.llm encendido."

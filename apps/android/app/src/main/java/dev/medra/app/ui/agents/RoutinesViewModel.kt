@@ -6,6 +6,9 @@ import dev.medra.app.data.Agent
 import dev.medra.app.data.AgentsClient
 import dev.medra.app.data.AwayBlock
 import dev.medra.app.data.AwayEntry
+import dev.medra.app.data.CorrectionResult
+import dev.medra.app.data.RouterClient
+import dev.medra.app.data.RouterView
 import dev.medra.app.data.Routine
 import dev.medra.app.data.RoutineResult
 import dev.medra.app.data.RoutinesClient
@@ -36,9 +39,23 @@ interface RoutinesApi {
   /** The kinds of schedule the server calls advanced; null when it could not say. */
   suspend fun advanced(): Set<String>? = null
 
+  /** "Not for this agent" ([to] null) or "send it to [to]" on a wake the router caused; null when not taken. */
+  suspend fun correct(wake: String, to: String?): CorrectionResult? = null
+
+  /** What corrections taught the router about [agent]; null when it cannot be read. */
+  suspend fun router(agent: String): RouterView? = null
+
+  suspend fun forgetExample(agent: String, id: String): RouterView? = null
+
+  suspend fun forgetKeyword(agent: String, word: String): RouterView? = null
+
   companion object {
-    fun of(client: RoutinesClient = RoutinesClient(), agents: AgentsClient = AgentsClient()): RoutinesApi =
+    fun of(client: RoutinesClient = RoutinesClient(), agents: AgentsClient = AgentsClient(), routing: RouterClient = RouterClient()): RoutinesApi =
       object : RoutinesApi {
+        override suspend fun correct(wake: String, to: String?) = routing.correct(wake, to)
+        override suspend fun router(agent: String) = routing.view(agent)
+        override suspend fun forgetExample(agent: String, id: String) = routing.forgetExample(agent, id)
+        override suspend fun forgetKeyword(agent: String, word: String) = routing.forgetKeyword(agent, word)
         override suspend fun list(agent: String) = client.list(agent)
         override suspend fun create(agent: String, body: String) = client.create(agent, body)
         override suspend fun update(agent: String, id: String, body: String) = client.update(agent, id, body)
@@ -67,6 +84,8 @@ data class RoutinesState(
   val hidden: Set<String> = emptySet(),
   /** The kinds of schedule the server calls advanced, which the editor keeps under Avanzado (`GET /routines/schedules`). */
   val advanced: Set<String> = emptySet(),
+  /** What corrections taught the router about this agent (wake/corrections.py); null until read, or when it cannot be. */
+  val router: RouterView? = null,
 )
 
 /** One agent's routines: listed, made, changed, paused, woken by hand and deleted, each change read back from the server. */
@@ -83,11 +102,25 @@ class RoutinesViewModel(private val agentId: String, private val api: RoutinesAp
     viewModelScope.launch {
       // Which kinds are advanced comes with the list, so the editor never shows one as a plain choice first.
       val advanced = async { api.advanced() }
+      val router = async { api.router(agentId) }
       val routines = api.list(agentId)
       val kinds = advanced.await()
-      _state.update { it.copy(routines = routines ?: it.routines, loading = false, advanced = kinds ?: it.advanced) }
+      val known = router.await()
+      _state.update { it.copy(routines = routines ?: it.routines, loading = false, advanced = kinds ?: it.advanced, router = known ?: it.router) }
     }
   }
+
+  /** Deletes an example or a keyword corrections left ([word] for a keyword); the list shows what the server has after. */
+  fun forget(example: String? = null, word: String? = null): Deferred<Boolean> =
+    viewModelScope.async {
+      val after = when {
+        example != null -> api.forgetExample(agentId, example)
+        word != null -> api.forgetKeyword(agentId, word)
+        else -> null
+      }
+      if (after != null) _state.update { it.copy(router = after) }
+      after != null
+    }
 
   /** Opens a card for editing, or closes it when it is the open one. One at a time. */
   fun toggle(key: String) = _state.update { it.copy(open = if (it.open == key) null else key, refused = null) }
@@ -169,6 +202,17 @@ class WakeLogViewModel(
       }
     }
   }
+
+  /**
+   * Corrects a wake the router caused: "not for this agent" ([to] null) or "send it to [to]". The log is read again, so the
+   * row shows the correction as the server kept it, with whether the same notification would now go where the person said.
+   */
+  fun correct(wake: String, to: String?): Deferred<CorrectionResult?> =
+    viewModelScope.async {
+      val result = api.correct(wake, to)
+      load()
+      result
+    }
 }
 
 /**
