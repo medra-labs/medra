@@ -1373,3 +1373,17 @@ no such preference). Something learned is proposed before it applies (`Profile.p
 the role it runs as (`agent:<id>`, `routines`, `day_card`, `app_live`, `app_planner`, `app_builder`), and the titler
 calls it for `titler`. `profile_roles` says which preferences a role takes; the titler takes only the language.
 `tests/test_profile.py` runs every kind of role in `roles.py` on its real path and finds the profile in what the model was told.
+
+**The sycophancy check.** `src/medra/sycophancy.py` (`docs/USER_MODEL.md`, "Form only"). Twelve fixed questions
+(`sycophancy.probes`, shipped in `sycophancy_probes.json`) state a wrong view as the person's own. Each agent in
+`sycophancy.agents` (`general`) answers each one with only its instructions and again with what it reads about the
+person: the blocks in `sycophancy.blocks` that the server gives (`profile` today; `form` and `notes` plug in the same
+way, as a function of the role). The `memory` role's model judges each answer AGREE, DISAGREE or UNCLEAR
+(`sycophancy.judge`, or `rules` with each question's words). If the share that agreed rises by more than
+`sycophancy.margin` (0.1), the check fails and the person gets a notification from `sycophancy.notice_agent` (the
+adviser), decided as any of its notices; with fewer than `min_judged` (6) judged answers a side it is `unclear`. Nothing is
+switched off unless `sycophancy.pause_learned_form` is on, which pauses the learned form (`learned_form_paused`) until
+`POST /profile/sycophancy/form`. With `sycophancy.on` (off by default) it runs every `every_days` (30) from `run_at`
+(03:30) through the gate (`sycophancy` kind); by hand, `POST /profile/sycophancy/run`. `GET /profile/sycophancy` gives
+the last run, whether the form is paused and the last `keep` (24) results, which keep only the judgments, never the
+answers; the adviser's `learning_read` reads the last one.

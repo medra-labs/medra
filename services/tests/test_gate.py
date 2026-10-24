@@ -83,6 +83,11 @@ def before_digest(f: Facts) -> tuple:
     return ("go",)
 
 
+def before_sycophancy(f: Facts) -> tuple:
+    """The sycophancy check (medra/sycophancy.py), new with the gate: only off holds it. By hand it runs even off."""
+    return ("skip", "off") if not f.enabled else ("go",)
+
+
 def before_notice(f: Facts) -> tuple:
     """notify/book.decide_notice before the gate."""
     if not f.enabled:
@@ -110,6 +115,7 @@ BEFORE = {
     Kind.DIGEST: before_digest,
     # Note proposals from a summary (memory/proposals.py), new with the gate: the same rules as a digest.
     Kind.PROPOSAL: before_digest,
+    Kind.SYCOPHANCY: before_sycophancy,
 }
 
 

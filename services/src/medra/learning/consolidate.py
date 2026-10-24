@@ -64,6 +64,7 @@ class Learner:
         self.gate = gate  # wake/gate.py; the server gives the waker's, so the consolidation is decided and logged there
         self.digests: Any = None  # memory/digest.py; the server gives it, and each night sums up the conversations after the learners
         self.proposals: Any = None  # memory/proposals.py; after the summaries, changes to the notes proposed to the person
+        self.sycophancy: Any = None  # medra/sycophancy.py; the server gives it, and its last result is in the summary
         self.notifications: Any = None  # wake/router.py; the server gives it, and notifications that arrive become events
         self.coverage = Coverage(store)
         self.inferred = InferredStore(settings, self.now)
@@ -440,6 +441,8 @@ class Learner:
         lines += self.segment_lines(today)
         if self.gate is not None:
             lines += self.gate.model.lines()
+        if self.sycophancy is not None:
+            lines += self.sycophancy.lines()
         alarm = self.alarm_line(today)
         if alarm:
             lines.append("For the night review: " + alarm)
