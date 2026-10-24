@@ -20,3 +20,7 @@ on = true
 
 [memory_proposals]
 on = true
+
+# Once a month, the same questions with and without what the agents read about Jose; a rise in agreeing is told to him.
+[sycophancy]
+on = true
