@@ -177,6 +177,8 @@ class Profile:
             "choices": list(pref.choices),
             "max_chars": pref.max_chars if pref.kind == "text" else None,
             "multiline": pref.multiline,
+            # How the person's value came: `proposal:<id>` when they accepted one, else nothing.
+            "via": person.get("via") if person is not None else None,
         }
 
     def rows(self) -> list[dict[str, Any]]:
@@ -219,6 +221,18 @@ class Profile:
         data["preferences"][pref_id] = entry
         self._write(data)
         return self.row(pref_id)
+
+    def restore(self, pref_id: str) -> dict[str, Any]:
+        """Brings back the person's last replaced value of one preference from the history; the value it holds now goes to
+        the history in its place. Returns the preference as it is read back from disk."""
+        self._pref(pref_id)
+        data = self._read()
+        at = next((i for i in range(len(data["history"]) - 1, -1, -1) if data["history"][i].get("preference") == pref_id), None)
+        if at is None:
+            raise ProfileError("that preference has nothing in its history", 404)
+        entry = data["history"].pop(at)
+        self._write(data)
+        return self.set(pref_id, entry.get("value"), via=entry.get("via"))
 
     # --- what is learned (room for the learner; nothing calls these yet but the tests) --------------------------
 

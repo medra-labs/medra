@@ -174,6 +174,24 @@ the model, `prompts.note_kept_out`). An app's own note is left out of the listin
 `notes_add` takes an optional `group` and its card carries `added` and `at`, so the phone opens the note at that line.
 Settings: `memory_dir`, `memory_groups`, `memory_default_group`, `memory_log_max`, `memory_show_app_notes`, `prompts.memory`.
 
+### One view of what Medra knows
+
+`memory/view.py` puts the learned facts, the preferences, the note lines and what is proposed in one place, for "Lo que
+sé de ti". Each item has one shape, `{kind, id, text, origin, valid_from, valid_until, state, actions, context}`, made by
+`MemoryView.item_of`. `origin` is `{kind, id, agent}`; `state` is `holds`, `learned` (a preference only learned),
+`invalidated` (in a history) or `proposed`. What each item offers comes from one table, `OFFERS`, by kind and state. A
+note line's id is `<note>:<hash of its plain text>`; the note of facts is shown as facts, not as lines.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /memory/about?lang=&section=&group=&offset=` | The sections in `memory_view.sections` order, each `{id, kind, title, items, total, more}`, at most `memory_view.max_items` items from `offset`. What holds comes first, then what stopped holding. `group` narrows the notes. |
+| `POST /memory/about/{kind}/{id}/{action}` | `correct` (`{"text"}` or `{"value"}`), `invalidate` (`{"reason"}`), `restore` or `forget`, routed to the memory book, the fact book or the profile. Answers `{"item"}` as read back. 405 for a pair the kind never takes, 409 for an action the item does not offer in its state. |
+
+Notes take correct, invalidate and restore; facts take correct, forget and restore (restore is refused while the fact's
+whole kind is forgotten); preferences take correct, forget and restore (the last replaced value). Proposals are listed and
+decided where they are made. Settings: `memory_view.on`, `memory_view.sections` (`dimensions` is reserved and empty),
+`memory_view.titles`, `memory_view.max_items`. Off, both endpoints are a 404.
+
 ## Searching the web
 
 Two tools look things up for the person, with pictures when a screen needs them:

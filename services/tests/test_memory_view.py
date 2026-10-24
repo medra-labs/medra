@@ -1,0 +1,235 @@
+"""One view of everything Medra knows about the person (docs/plans/phase-1-memory.md, batch 2): `GET /memory/about` gives
+facts, preferences, note lines and proposals in one shape with their origins, and `POST /memory/about/{kind}/{id}/{action}`
+changes one through `apply`, answering with the item as read back. Every kind and action is in one table, refused pairs
+included. Every fixture here is invented."""
+
+from urllib.parse import quote
+
+import pytest
+from fastapi.testclient import TestClient
+
+from medra.learning.facts import FactBook
+from medra.memory.book import SOURCES, MemoryBook
+from medra.memory.view import ACTIONS, CORRECT, FACT, FORGET, HOLDS, INVALIDATE, INVALIDATED, KINDS, LEARNED, NOTE, OFFERS, PREFERENCE, PROPOSED, RESTORE, WAITING, actions_of
+from medra.profile import Profile
+from medra.server import create_app
+from medra.settings import MemoryViewSettings, Settings
+
+STUDY = "# Study\n- Studies in the evening\n- Likes 45 minute blocks\n"
+SLEEP = {"id": "sleep.window", "kind": "sleep", "value": {"start": "23:30", "end": "07:10", "hours": 7.6}, "evidence": 5, "confidence": 0.8, "sources": {"screen": 5}}
+APP = {"id": "app.reader", "kind": "app", "value": {"app": "org.example.reader", "label": "Reader", "minutes": 25, "hours": [21, 23]}, "evidence": 7, "confidence": 0.7, "sources": {"app_use": 7}}
+SHAPE = {"kind", "id", "text", "origin", "valid_from", "valid_until", "state", "actions", "context"}
+
+
+def settings(tmp_path, **kw) -> Settings:
+    s = Settings(apps_dir=tmp_path / "apps", notes_dir=tmp_path / "notes", agents_dir=tmp_path / "agents", conversations_dir=tmp_path / "conversations", profile_file=tmp_path / "profile.json", check_enabled=False, **kw)
+    s.learning = s.learning.model_copy(update={"dir": tmp_path / "learning"})
+    return s
+
+
+def make_world(tmp_path, **kw):
+    cfg = settings(tmp_path, **kw)
+    cfg.notes_dir.mkdir(parents=True)
+    (cfg.notes_dir / "study.md").write_text(STUDY)
+    memory = MemoryBook.of(cfg)
+    memory.person_changes("study", "invalidate", 2, was="- Likes 45 minute blocks", reason="changed")
+    facts = FactBook(cfg)
+    facts.consolidate([SLEEP, APP])
+    facts.forget("app.reader")
+    profile = Profile(cfg)
+    profile.set("style", "warm")
+    profile.set("style", "playful")
+    profile.learn("length", "short", 0.7)
+    profile.propose("visual", "mixed", 0.6, "Most answers they kept had a figure")
+    return cfg, TestClient(create_app(cfg))
+
+
+@pytest.fixture
+def world(tmp_path):
+    return make_world(tmp_path)
+
+
+def about(client, **params) -> dict:
+    response = client.get("/memory/about", params={"lang": "es", **params})
+    assert response.status_code == 200, response.text
+    return {s["id"]: s for s in response.json()["sections"]}
+
+
+def every_item(client) -> list[dict]:
+    return [i for s in about(client).values() for i in s["items"]]
+
+
+def pick(client, kind: str, state: str) -> dict:
+    return next(i for i in every_item(client) if i["kind"] == kind and i["state"] == state and not i["context"].get("heading"))
+
+
+def act(client, item: dict, action: str, body: dict | None = None):
+    return client.post(f"/memory/about/{item['kind']}/{quote(item['id'], safe='')}/{action}", params={"lang": "es"}, json=body)
+
+
+# --- reading ----------------------------------------------------------------------------------------------------------
+
+
+def test_the_view_has_every_section_in_order_and_one_shape(world):
+    cfg, client = world
+    sections = about(client)
+    assert list(sections) == ["facts", "preferences", "notes", "proposals"]
+    assert sections["facts"]["title"] == "Lo que he aprendido" and sections["notes"]["title"] == "Tus notas"
+    for item in every_item(client):
+        assert set(item) == SHAPE, item
+        assert item["origin"] is None or item["origin"]["kind"] in SOURCES
+        assert item["actions"] == actions_of(item["kind"], item["state"])
+    facts = sections["facts"]["items"]
+    assert [(f["id"], f["state"]) for f in facts] == [("sleep.window", HOLDS), ("app.reader", INVALIDATED)]
+    assert facts[0]["origin"] == {"kind": "signal", "id": None, "agent": "sleep"} and facts[0]["valid_from"] and facts[1]["valid_until"]
+    prefs = {(p["id"], p["state"]): p for p in sections["preferences"]["items"]}
+    assert set(prefs) == {("style", HOLDS), ("length", LEARNED), ("style", INVALIDATED)}
+    # In the phone's language, the choice as the person reads it.
+    assert prefs[("style", HOLDS)]["text"].startswith("Mantén un tono ligero") and prefs[("style", HOLDS)]["origin"]["kind"] == "person"
+    assert prefs[("style", INVALIDATED)]["context"]["value"] == "warm" and prefs[("length", LEARNED)]["origin"]["kind"] == "signal"
+    notes = sections["notes"]["items"]
+    assert [(n["text"], n["state"]) for n in notes] == [("Study", HOLDS), ("Studies in the evening", HOLDS), ("Likes 45 minute blocks", INVALIDATED)]
+    assert notes[1]["origin"]["kind"] == "outside" and notes[2]["context"]["reason"] == "changed" and notes[0]["context"]["heading"]
+    assert notes[1]["context"]["group_title"]
+    proposal = sections["proposals"]["items"][0]
+    assert proposal["state"] == WAITING and proposal["actions"] == [] and proposal["context"]["preference"] == "visual"
+
+
+def test_the_note_of_facts_shows_as_facts_not_twice(world):
+    cfg, client = world
+    client.post("/learning/facts/sleep.window", json={"text": "I sleep late"})
+    notes = about(client)["notes"]["items"]
+    assert all(n["context"]["note"] == "study" for n in notes)
+
+
+def test_sections_page_and_narrow(tmp_path):
+    cfg, client = make_world(tmp_path, memory_view=MemoryViewSettings(max_items=1, sections=["notes", "facts"]))
+    sections = about(client)
+    assert list(sections) == ["notes", "facts"]
+    assert len(sections["notes"]["items"]) == 1 and sections["notes"]["total"] == 3 and sections["notes"]["more"]
+    last = about(client, section="notes", offset=2)
+    assert list(last) == ["notes"] and last["notes"]["items"][0]["state"] == INVALIDATED and not last["notes"]["more"]
+    group = MemoryBook.of(cfg).group_of(MemoryBook.of(cfg).meta("study"))
+    other = next(g.id for g in cfg.memory_groups if g.id != group)
+    assert about(client, section="notes", group=other)["notes"]["total"] == 0
+    assert about(client, section="notes", group=group)["notes"]["total"] == 3
+    assert client.get("/memory/about", params={"section": "proposals"}).status_code == 404
+    assert client.get("/memory/about", params={"group": "nowhere"}).status_code == 404
+
+
+def test_off_the_view_is_not_there(tmp_path):
+    cfg, client = make_world(tmp_path, memory_view=MemoryViewSettings(on=False))
+    assert client.get("/memory/about").status_code == 404
+    assert client.post("/memory/about/fact/sleep.window/forget").status_code == 404
+    assert FactBook(cfg).get("sleep.window")
+
+
+# --- what each item offers ----------------------------------------------------------------------------------------------
+
+
+def test_what_each_kind_offers_by_state():
+    assert actions_of(NOTE, HOLDS) == [CORRECT, INVALIDATE]
+    assert actions_of(NOTE, INVALIDATED) == [RESTORE]
+    assert actions_of(FACT, HOLDS) == [CORRECT, FORGET]
+    assert actions_of(FACT, INVALIDATED) == [RESTORE]
+    assert actions_of(PREFERENCE, HOLDS) == [CORRECT, FORGET]
+    assert actions_of(PREFERENCE, LEARNED) == [CORRECT]
+    assert actions_of(PREFERENCE, INVALIDATED) == [RESTORE]
+    assert actions_of(PROPOSED, WAITING) == []
+    assert set(OFFERS) == set(KINDS)
+    assert all(a in ACTIONS for states in OFFERS.values() for actions in states.values() for a in actions)
+
+
+# --- every kind × every action ------------------------------------------------------------------------------------------
+
+
+def note_text(cfg) -> str:
+    return (cfg.notes_dir / "study.md").read_text()
+
+
+def fact_ids(cfg) -> set[str]:
+    return {f["id"] for f in FactBook(cfg).listing("en")["facts"]}
+
+
+# kind, action, the state of the item it is done to, the body, the status, and a check of the item read back and the disk.
+CASES = [
+    (NOTE, CORRECT, HOLDS, {"text": "Studies at night"}, 200, lambda cfg, item: item["state"] == HOLDS and item["context"]["line"] == "- Studies at night" and item["origin"]["kind"] == "person" and "- Studies at night\n" in note_text(cfg)),
+    (NOTE, INVALIDATE, HOLDS, {"reason": "moved"}, 200, lambda cfg, item: item["state"] == INVALIDATED and item["context"]["reason"] == "moved" and item["valid_until"] and item["text"] not in note_text(cfg)),
+    (NOTE, RESTORE, INVALIDATED, None, 200, lambda cfg, item: item["state"] == HOLDS and item["origin"]["kind"] == "outside" and "- Likes 45 minute blocks" in note_text(cfg)),
+    (NOTE, FORGET, HOLDS, None, 405, None),
+    (FACT, CORRECT, HOLDS, {"text": "I sleep from midnight to eight"}, 200, lambda cfg, item: item["text"] == "I sleep from midnight to eight" and item["context"]["corrected"] and FactBook(cfg).get("sleep.window")["person"]["text"] == item["text"]),
+    (FACT, FORGET, HOLDS, None, 200, lambda cfg, item: item["state"] == INVALIDATED and item["context"]["reason"] == "forgotten" and "sleep.window" not in fact_ids(cfg)),
+    (FACT, RESTORE, INVALIDATED, None, 200, lambda cfg, item: item["state"] == HOLDS and "app.reader" in fact_ids(cfg) and "app.reader" not in FactBook(cfg).listing()["forgotten"]),
+    (FACT, INVALIDATE, HOLDS, None, 405, None),
+    (PREFERENCE, CORRECT, HOLDS, {"value": "direct"}, 200, lambda cfg, item: item["context"]["value"] == "direct" and item["text"].startswith("Sé directo") and Profile(cfg).row("style")["value"] == "direct"),
+    (PREFERENCE, FORGET, HOLDS, None, 200, lambda cfg, item: item["state"] == INVALIDATED and item["context"]["value"] == "playful" and Profile(cfg).row("style")["source"] == "default"),
+    (PREFERENCE, RESTORE, INVALIDATED, None, 200, lambda cfg, item: item["state"] == HOLDS and Profile(cfg).row("style")["value"] == "warm" and Profile(cfg).history("style")[0]["value"] == "playful"),
+    (PREFERENCE, INVALIDATE, HOLDS, None, 405, None),
+    *[(PROPOSED, action, WAITING, None, 405, None) for action in ACTIONS],
+]
+
+
+def test_the_table_has_every_kind_and_action():
+    assert {(kind, action) for kind, action, *_ in CASES} == {(k, a) for k in KINDS for a in ACTIONS}
+
+
+@pytest.mark.parametrize("kind,action,state,body,status,check", CASES, ids=[f"{c[0]}-{c[1]}" for c in CASES])
+def test_every_kind_and_action(tmp_path, kind, action, state, body, status, check):
+    cfg, client = make_world(tmp_path)
+    item = pick(client, kind, state)
+    response = act(client, item, action, body)
+    assert response.status_code == status, response.text
+    if check is None:
+        return
+    read = response.json()["item"]
+    assert set(read) == SHAPE and check(cfg, read), read
+    # What the answer says is what the view says now.
+    assert read in every_item(client)
+
+
+# An action the kind takes, on an item in a state that does not offer it.
+REFUSED_NOW = [
+    (FACT, CORRECT, INVALIDATED, {"text": "x"}, 409),
+    (FACT, RESTORE, HOLDS, None, 409),
+    (NOTE, RESTORE, HOLDS, None, 409),
+    (NOTE, INVALIDATE, INVALIDATED, None, 409),
+    (PREFERENCE, FORGET, LEARNED, None, 409),
+]
+
+
+@pytest.mark.parametrize("kind,action,state,body,status", REFUSED_NOW, ids=[f"{c[0]}-{c[1]}-{c[2]}" for c in REFUSED_NOW])
+def test_an_action_the_item_does_not_offer_now_is_refused(tmp_path, kind, action, state, body, status):
+    cfg, client = make_world(tmp_path)
+    before = every_item(client)
+    item = pick(client, kind, state)
+    assert act(client, item, action, body).status_code == status
+    assert every_item(client) == before
+
+
+def test_unknown_kinds_actions_and_items(world):
+    cfg, client = world
+    assert client.post("/memory/about/dimension/x/correct").status_code == 404
+    assert client.post("/memory/about/fact/sleep.window/delete").status_code == 404
+    assert client.post("/memory/about/fact/nothing/forget").status_code == 404
+    assert client.post("/memory/about/note/" + quote("study:000000000000", safe="") + "/invalidate").status_code == 404
+    assert client.post("/memory/about/fact/sleep.window/correct", json={}).status_code == 400
+
+
+def test_a_forgotten_fact_comes_back_and_its_note_line_too(world):
+    cfg, client = world
+    item = pick(client, FACT, HOLDS)
+    act(client, item, FORGET)
+    note = FactBook(cfg).note_name("es")
+    assert "23:30" not in MemoryBook.of(cfg).read(note)
+    act(client, pick(client, FACT, INVALIDATED), RESTORE)
+    assert any(f["id"] == "sleep.window" and f["state"] == HOLDS for f in about(client)["facts"]["items"])
+    assert "23:30" in MemoryBook.of(cfg).read(note)
+    # Brought back today, it is not dropped tonight for not having been seen.
+    assert "sleep.window" not in FactBook(cfg).consolidate([])["dropped"]
+
+
+def test_a_fact_of_a_forgotten_kind_is_not_brought_back(world):
+    cfg, client = world
+    FactBook(cfg).forget_kind("app")
+    response = act(client, pick(client, FACT, INVALIDATED), RESTORE)
+    assert response.status_code == 409 and "app.reader" not in fact_ids(cfg)

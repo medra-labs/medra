@@ -45,7 +45,8 @@ from medra.learning.consolidate import Learner
 from medra.learning.facts import FactBook
 from medra.learning.offers import World as OfferWorld
 from medra.learning.store import SignalStore
-from medra.memory.api import add_memory_routes
+from medra.memory.api import add_memory_routes, add_memory_view_routes
+from medra.memory.view import MemoryView
 from medra.memory.book import MemoryBook
 from medra.notify.api import add_notify_routes
 from medra.notify.book import NoticeBook
@@ -859,6 +860,22 @@ def create_app(
         except ProfileError as error:
             raise profile_failed(error) from None
         return {**decided, "prompt": told(lang)}
+
+    # One view of everything Medra knows about the person: facts, preferences, note lines and proposals, with origins.
+    def facts_changed(lang: str | None) -> None:
+        learner.store.heard(lang)
+        learner.facts.sync_note(memory, learner.store.language())
+
+    memory_view = MemoryView(
+        settings,
+        memory,
+        learner.facts,
+        profile,
+        language=lambda lang: lang or learner.store.language(),
+        facts_changed=facts_changed,
+        note_written=lambda name: signals.emit("note_written", note=name),
+    )
+    add_memory_view_routes(app, memory_view, settings, authorize)
 
     @app.get("/agents", dependencies=[Depends(authorize)])
     async def list_agents(lang: str | None = None) -> list[dict[str, object]]:

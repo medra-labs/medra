@@ -8,6 +8,7 @@ from fastapi import Body, Depends, FastAPI, HTTPException
 
 from medra.harness.agents import AgentBook
 from medra.memory.book import MemoryBook, NoteError
+from medra.memory.view import MemoryView, ViewError
 from medra.tools.registry import in_language
 from medra.wake.signals import Signals
 
@@ -135,3 +136,36 @@ def add_memory_routes(app: FastAPI, memory: MemoryBook, book: AgentBook, setting
         except NoteError as error:
             raise failed(error) from None
         return note_or_404(name)
+
+
+def add_memory_view_routes(app: FastAPI, view: MemoryView, settings: Any, authorize: Callable[..., Any]) -> None:
+    """One view of everything Medra knows about the person (memory/view.py), while `memory_view.on`."""
+
+    def on() -> None:
+        if not settings.memory_view.on:
+            raise HTTPException(404, "Not Found")
+
+    @app.get("/memory/about", dependencies=[Depends(authorize)])
+    async def about(lang: str | None = None, section: str | None = None, group: str | None = None, offset: int = 0) -> dict[str, Any]:
+        """Every fact, preference, note line and proposal, by section in `memory_view.sections` order, each as `{kind, id,
+        text, origin, valid_from, valid_until, state, actions, context}`. What holds comes first, then what stopped
+        holding. `section` asks for one section, `group` narrows the notes to one group, `offset` pages through."""
+        on()
+        if offset < 0:
+            raise HTTPException(400, "offset is 0 or more")
+        try:
+            return {"sections": view.sections(lang, section, group, offset)}
+        except ViewError as error:
+            raise HTTPException(error.status, str(error)) from None
+
+    @app.post("/memory/about/{kind}/{item_id}/{action}", dependencies=[Depends(authorize)])
+    async def act(kind: str, item_id: str, action: str, body: dict[str, Any] | None = Body(None), lang: str | None = None) -> dict[str, Any]:
+        """`correct` (`{"text"}` or `{"value"}`), `invalidate` (`{"reason"}`), `restore` or `forget` one item. Answers with
+        the item as it is read back: the one that holds after a correction or a restore, the one in the history (or null)
+        after an invalidation or a forget. 405 for an action the kind never takes, 409 for one the item does not offer
+        now."""
+        on()
+        try:
+            return {"item": view.apply(kind, item_id, action, body or {}, lang)}
+        except ViewError as error:
+            raise HTTPException(error.status, str(error)) from None

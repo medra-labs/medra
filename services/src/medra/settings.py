@@ -1758,6 +1758,35 @@ class PhoneActions(Strict):
     )
 
 
+class MemoryViewSettings(Strict):
+    """One view of everything Medra knows about the person (memory/view.py, `GET /memory/about`): the learned facts, the
+    preferences, the note lines and what is proposed, each with where it came from and while it held."""
+
+    on: bool = Field(default=True, description="Whether everything Medra knows about the person is shown in one place, each item with its origin and the actions it takes. Off, `/memory/about` is not there.")
+    sections: list[Literal["facts", "preferences", "notes", "proposals", "dimensions"]] = Field(
+        default_factory=lambda: ["facts", "preferences", "notes", "proposals"],
+        description="The sections of that view, in this order. `dimensions` is kept for later and is empty today.",
+    )
+    titles: dict[str, dict[str, str]] = Field(
+        default_factory=lambda: {
+            "facts": {"en": "What I learned", "es": "Lo que he aprendido"},
+            "preferences": {"en": "Your preferences", "es": "Tus preferencias"},
+            "notes": {"en": "Your notes", "es": "Tus notas"},
+            "proposals": {"en": "Proposals", "es": "Propuestas"},
+            "dimensions": {"en": "Dimensions", "es": "Dimensiones"},
+        },
+        description="Each section's title by language code; English is the fallback.",
+    )
+    max_items: int = Field(default=200, ge=1, le=5000, description="How many items one section sends at once. The rest come with `offset`, and notes can be asked for one group at a time.")
+
+    @field_validator("sections")
+    @classmethod
+    def _once(cls, sections: list[str]) -> list[str]:
+        if len(set(sections)) != len(sections):
+            raise ValueError("each section once")
+        return sections
+
+
 class Settings(Strict):
     @model_validator(mode="before")
     @classmethod
@@ -1819,6 +1848,7 @@ class Settings(Strict):
     memory_show_app_notes: bool = Field(default=False, description="Whether the notes apps keep their data in show among what Medra knows about the person.")
     memory_provenance: bool = Field(default=True, description="Whether each line of a note keeps where it came from (the person, an agent, a conversation, a signal, a proposal, an edit outside Medra) and since when it holds.")
     memory_invalidate: bool = Field(default=True, description="Whether a line the person deletes, a learned fact that is forgotten or dropped, and a preference that is replaced are kept in a history, out of the agents' sight, instead of being deleted. Agents can then say a line no longer holds (notes_invalidate).")
+    memory_view: MemoryViewSettings = Field(default_factory=MemoryViewSettings, description="One view of everything Medra knows about the person, with origins.")
     memory_history_max: int = Field(default=500, ge=1, description="How many lines that no longer hold the history of one note keeps; the same for learned facts and for preferences.")
     approval_seconds: float = Field(default=120.0, gt=0, description="How long a question to the person waits for an answer before it counts as no.")
     conversations_dir: Path = Field(default=ROOT / "data" / "conversations", description="Where the conversations whose turns run on the server are kept: one folder each, with its log of events.")
