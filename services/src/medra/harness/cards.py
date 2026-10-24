@@ -127,6 +127,8 @@ CARDS: dict[str, Callable[[dict[str, Any], Facts], Card | None]] = {
     "agent_make": change_card,
     "instructions_edit": change_card,
     "skill_write": change_card,
+    # A routine's model turn keeps its text for the steps; nobody watches that turn, so there is nothing to show.
+    "routine_prepare": lambda _args, _facts: None,
 }
 
 

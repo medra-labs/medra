@@ -62,6 +62,7 @@ CASES = [
     ("app_copy", water, {"app": "Agua"}, {"type": "app", "action": "made", "id": "agua-copia"}),
     # Run alone, with no agent behind the call, a notification is held, and its card says so.
     ("notify", None, {"title": "Pan", "line": "Se acabó"}, {"type": "card", "kind": "notification", "title": "Pan", "line": "Se acabó", "sent": False, "reason": "no_agent"}),
+    ("routine_prepare", None, {"key": "speech", "text": "Buenos días"}, None),
     ("web_search", None, {"query": "tiempo en Vigo"}, {"type": "card", "kind": "search", "query": "tiempo en Vigo", "sources": [{"title": "Vigo weather", "url": "https://example.org/vigo"}]}),
 ]
 

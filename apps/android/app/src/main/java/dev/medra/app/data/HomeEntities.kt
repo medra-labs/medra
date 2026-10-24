@@ -24,7 +24,7 @@ class HomeEntitiesClient(private val connection: Connection = Connection.shared(
     connection.request("GET", path)?.takeIf { it.code == 200 }?.body?.let { runCatching { parse(it) }.getOrNull() }
 
   companion object {
-    const val PATH = "/connections/home-assistant/entities"
+    const val PATH = "/home-assistant/entities"
 
     /**
      * The entities in [text]: a list, or an object with `entities`, of `{id|entity_id, name|friendly_name}`. One with no id
