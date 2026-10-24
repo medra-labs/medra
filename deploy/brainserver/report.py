@@ -1,15 +1,15 @@
 """Writes the draft "qué trae" page for one release: the version file the server got, its notes' pictures and any
-screenshots given, in <out>/<version code>.html with the pictures in <out>/<version code>/.
+screenshots given, in <out>/<version code>.html with the pictures inside it, so the one file can be sent as it is.
 
     python3 report.py <medra.json> <notes images folder> <out folder> [screenshot ...]
 
 It is a draft for the person to look over and send; release.sh writes it into docs/local/novedades/, which git ignores.
 """
 
+import base64
 import html
 import json
 import pathlib
-import shutil
 import sys
 
 # The page is for Jose, so its few fixed words are in his language. The notes bring their own.
@@ -28,23 +28,21 @@ def main(argv: list[str]) -> int:
     code, name = info["version_code"], info["version_name"]
     notes = info.get("whats_new") or {}
     out = pathlib.Path(out_dir)
-    pictures = out / str(code)
-    pictures.mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
 
-    names: list[str] = []
+    pictures: dict[str, str] = {}
     sources = [pathlib.Path(images_dir) / n for n in notes.get("images") or []] + [pathlib.Path(s) for s in shots]
     for source in sources:
         if not source.is_file():
             print(f"Not found, left out: {source}", file=sys.stderr)
             continue
-        shutil.copy(source, pictures / source.name)
-        if source.name not in names:
-            names.append(source.name)
+        kind = "jpeg" if source.suffix.lower() in (".jpg", ".jpeg") else source.suffix.lower().lstrip(".")
+        pictures.setdefault(source.name, f"data:image/{kind};base64,{base64.b64encode(source.read_bytes()).decode()}")
 
     title = notes.get("title") or info.get("notes") or ""
     items = "".join(f"<li>{html.escape(item.get('text', ''))}</li>" for item in notes.get("items") or [])
     figures = "".join(
-        f'<figure><img src="{html.escape(f"{code}/{n}")}" alt="{html.escape(n)}"></figure>' for n in names
+        f'<figure><img src="{data}" alt="{html.escape(n)}"></figure>' for n, data in pictures.items()
     )
     page = f"""<!doctype html>
 <html lang="{WORDS['lang']}">

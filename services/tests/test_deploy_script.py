@@ -148,8 +148,8 @@ def test_a_dry_run_touches_neither_gradle_nor_the_server_and_writes_the_page(set
     assert len(pages) == 1
     page = pages[0].read_text()
     assert "Una versión de prueba" in page and "Algo nuevo &amp; útil" in page
-    pictures = root / "docs/local/novedades" / pages[0].stem
-    assert {p.name for p in pictures.iterdir()} == {"a.png", "shot.png"}
+    # The pictures go inside the page, so the one file can be sent as it is.
+    assert 'alt="a.png"' in page and 'alt="shot.png"' in page and page.count('src="data:image/png;base64,') == 2
 
 
 def test_a_release_builds_inside_a_memory_scope_waits_for_health_and_hands_out_the_app(setup):
