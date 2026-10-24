@@ -246,14 +246,14 @@ def test_the_consolidation_keeps_the_nights_only_for_a_learner_that_runs(tmp_pat
     learner.consolidate()
     assert learner.inferred.kinds() == []  # the learner is not on
     learner.store.set_learner("sleep", True)
-    assert learner.consolidate()["inferred"] == {"night": 13}
+    assert learner.consolidate()["inferred"]["night"] == 13
     rows = learner.inferred.read("night", date(2026, 10, 1), NOW.date())
     states = {r["id"]: r["state"] for r in rows}
     assert [states[f"night.2026-10-{d}"] for d in range(18, 23)] == ["inferred"] * 5
     assert {states[f"night.2026-10-{d:02d}"] for d in range(10, 18)} == {"no_data"}  # on, and nothing came
     assert "night.2026-10-23" not in states and "night.2026-10-09" not in states  # tonight is still open
     signals = {p: p.read_bytes() for p in (tmp_path / "learning" / "signals").rglob("*.jsonl")}
-    assert learner.consolidate()["inferred"] == {"night": 13}  # again: the same rows, not twice
+    assert learner.consolidate()["inferred"]["night"] == 13  # again: the same rows, not twice
     assert len(learner.inferred.read("night", date(2026, 10, 1), NOW.date())) == 13
     assert {p: p.read_bytes() for p in (tmp_path / "learning" / "signals").rglob("*.jsonl")} == signals
     off = learner_for(tmp_path, clock)

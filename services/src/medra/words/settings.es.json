@@ -2723,6 +2723,18 @@
   "title": "Seguridad de una visita",
   "description": "Lo seguro que se está de que una parada encontrada en los puntos es una parada y no pasar despacio. Cada visita inferida la lleva."
  },
+ "learning.visits.events": {
+  "title": "Visitas como evento",
+  "description": "Si una visita que acaba de terminar, encontrada cuando llegan los puntos, es un evento (`visit_ended`) que una rutina puede escuchar. Despierta solo las rutinas que la persona puso a escucharlo; sin ninguna, no despierta nada."
+ },
+ "learning.visits.events_look_back_hours": {
+  "title": "Horas que se miran",
+  "description": "Cuántas horas de puntos se leen al llegar un lote para encontrar la visita que acaba de terminar, así una parada larga se encuentra entera."
+ },
+ "learning.visits.events_max_age_minutes": {
+  "title": "Antigüedad máxima",
+  "description": "Una visita que terminó hace más de estos minutos cuando llegan sus puntos ya no es un evento: solo se guarda para la noche."
+ },
  "learning.places": {
   "title": "Sitios",
   "description": "Los sitios habituales y de una sola vez de la persona, a partir de sus visitas."
@@ -2878,5 +2890,65 @@
  "learning.places.categories": {
   "title": "Tipos de sitio",
   "description": "Los tipos de sitio que Medra conoce, en orden: qué tipos del proveedor y etiquetas del mapa son de cada uno, y las horas y duraciones que suele tener una visita."
+ },
+ "learning.segments": {
+  "title": "Tramos del día",
+  "description": "El día cortado en tramos de sueño, eventos, visitas y uso del móvil, cada uno con sus etiquetas y su seguridad."
+ },
+ "learning.segments.on": {
+  "title": "Cortar el día",
+  "description": "Si la consolidación de cada noche corta los últimos días en tramos, a partir de lo que la persona permite."
+ },
+ "learning.segments.window_days": {
+  "title": "Días que se recortan",
+  "description": "Cuántos días pasados se vuelven a cortar cada noche."
+ },
+ "learning.segments.min_minutes": {
+  "title": "Tramo mínimo",
+  "description": "Un tramo de menos de estos minutos no se guarda."
+ },
+ "learning.segments.screen_merge_minutes": {
+  "title": "Unir ratos de pantalla",
+  "description": "Los ratos con la pantalla encendida separados por menos de estos minutos son un solo rato de uso del móvil."
+ },
+ "learning.segments.weights": {
+  "title": "Peso de cada fuente",
+  "description": "Cuánto cuenta cada fuente en las etiquetas de un tramo: sueño, calendario, sitio y móvil."
+ },
+ "learning.segments.unknown_weight": {
+  "title": "Peso de lo desconocido",
+  "description": "El peso que se reserva a que ninguna etiqueta acierte, para que un tramo nunca esté más seguro que sus señales."
+ },
+ "learning.segments.max_labels": {
+  "title": "Etiquetas por tramo",
+  "description": "Cuántas etiquetas guarda un tramo como mucho."
+ },
+ "learning.segments.summary_days": {
+  "title": "Días en la lectura",
+  "description": "Cuántos días de tramos, hoy incluido, enseña la herramienta learning_read. Con 0, ninguno."
+ },
+ "learning.segments.refine": {
+  "title": "Segunda mirada de un modelo",
+  "description": "Un modelo que vuelve a etiquetar los tramos de los que las reglas no están seguras. Apagado de serie."
+ },
+ "learning.segments.refine.on": {
+  "title": "Etiquetar con un modelo",
+  "description": "Si un modelo vuelve a etiquetar, cada noche, los tramos del día de los que las reglas no están seguras. Sus etiquetas se guardan junto a las de las reglas, nunca en su lugar."
+ },
+ "learning.segments.refine.below": {
+  "title": "Seguridad mínima",
+  "description": "Un tramo cuya mejor etiqueta está menos segura que esto se vuelve a etiquetar."
+ },
+ "learning.segments.refine.max_per_night": {
+  "title": "Tramos por noche",
+  "description": "Cuántos tramos se vuelven a etiquetar en una noche como mucho."
+ },
+ "learning.segments.refine.timeout_seconds": {
+  "title": "Tiempo por tramo",
+  "description": "Cuánto puede tardar el modelo con un tramo."
+ },
+ "learning.segments.refine.prompt": {
+  "title": "Instrucciones del modelo",
+  "description": "Lo que se le dice al modelo que vuelve a etiquetar un tramo."
  }
 }

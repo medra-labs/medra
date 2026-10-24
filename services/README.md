@@ -279,7 +279,8 @@ a `schedule`, `events` or both. The code is in `src/medra/wake`.
   advanced kind only under Avanzado, or for a routine that already uses it. `wake_advanced_schedules` (`["cron"]`) says
   which.
 - **Events.** `note_written` (`notes_add` wrote a note; narrowed by `note`), `app_entry` (an entry was added in an app;
-  `app`), `conversation_ended` (a turn the person started ended; `agent`) and `live_app_refreshed` (`app`). A rule is
+  `app`), `conversation_ended` (a turn the person started ended; `agent`), `live_app_refreshed` (`app`) and
+  `visit_ended` (the person left a place; `place`, `name`, `category`, see "Visits as a signal"). A rule is
   `{"kind": "app_entry", "match": {"app": "agua"}}`, or any event of its kind without `match`. `route` is the one function
   every event goes through. What a routine's own run causes wakes no routine, so nothing wakes in a loop, and a burst of
   events wakes a routine once per `wake_event_cooldown_seconds`.
@@ -538,6 +539,24 @@ signal kind and every learner starts off and is offered (`GET /offers`).
   keeping the place ids and a name the person accepted, and read again by id (Place Details), so the coordinate does not
   go out again. The key travels only in a header and is never logged, kept or returned. Overpass gets an identifying
   `osm.user_agent` and at most one call per `osm.min_interval_seconds` (1).
+- **Visits as a signal.** When a batch of points arrives (`POST /signals`), the last `learning.visits.events_look_back_hours`
+  (12) of points are read for stays with the same rule (`learning/visit_events.py`). A stay has ended when a point came
+  after it within `gap_minutes`, so the person moved away; one cut by a gap has not. Each ended stay, at most
+  `events_max_age_minutes` (90) old, is matched to the nearest known place and becomes one `visit_ended` event, once
+  (`learning.dir/visit_events.json`). Its detail is `place`, `minutes`, `start`, `end`, `where`, and `name` and
+  `category` only when the place is named or confirmed; a guess goes as `guess` and `guess_p`, so a rule narrowed by
+  a name never wakes on one. It wakes only routines whose rules listen to it, each decided by the gate; with none,
+  nothing wakes. `learning.visits.events` (on) turns it off.
+- **Segments of the day.** The same nightly run cuts the last `learning.segments.window_days` (3) into segments
+  (`learning/segments.py`; not "episodes", which are memory's digests): sleep (the sleep rule's nights), calendar
+  events with a time, visits (labelled by their place's name candidates) and stretches with the screen on (labelled by
+  the apps used, by share of time). Each source counts only while something already learns from it
+  (`Learner.segment_sources`). Each label scores `weights[source]` times how sure the source is times how much of the
+  segment it covers; with `unknown_weight` (0.2) the scores become a distribution and the best one's probability is
+  the confidence. A stretch only gaps cover is `no_data`; one nothing covers is no row. Rows are kind `segment`, model
+  `segments.rules`. `learning_read` shows the last `summary_days` (2), today read live from the points. With
+  `segments.refine.on` (off), the `memory` role labels again those below `refine.below` (0.5), at most
+  `max_per_night` (20), as rows of model `segments.refined` beside the rules'.
 - **Facts.** Each fact has a stable id (`sleep.window`, `routine.<place>`, `app.<package>`, `day.shape`), its value, its
   words in the person's language (`learning.words`), where it came from (`sources`, `evidence`), its confidence, and
   when it was first and last seen. They live in `learning.dir/facts.json`. A correction (words or values) wins over what is
@@ -549,7 +568,7 @@ signal kind and every learner starts off and is offered (`GET /offers`).
   deletes a line of that note in Memory, its fact is forgotten; if they rewrite it, the fact is corrected. Both are taken
   in before the note is written again.
 - **Consolidation.** Every day at `learning.consolidate_at` (03:30), while at least one learner runs, visits are found
-  in the points or the digests are on, and on `POST /learning/consolidate`. It deletes old signals, runs the learners,
+  in the points, segments are cut or the digests are on, and on `POST /learning/consolidate`. It deletes old signals, runs the learners,
   finds visits and places, updates the facts and rewrites the note. Each run is a line in the wake log with
   `routine: "learning"`; it is not shown in "Mientras no estabas".
 - **Conversation digests.** With `memory_digest.on` (off, offered as `memory.digest`), the same run then sums up each
@@ -654,6 +673,8 @@ dismissed is not offered.
 | `learning.alarm` | `on` true, `lead_minutes` 75, `earliest` `05:30` |
 | `learning.visits` | `on` true, `window_days` 30, `radius_m` 100, `min_minutes` 10, `gap_minutes` 30, `max_accuracy_m` 200, `confidence` 0.8 |
 | `learning.places` | `min_visits` 3, `habitual_days` 3, `radius_m` 150, `merge_m` 50, `match_m` 100, `split_ratio` 3, `split_min_visits` 3 |
+| `learning.visits` events | `events` true, `events_look_back_hours` 12, `events_max_age_minutes` 90 |
+| `learning.segments` | `on` true, `window_days` 3, `min_minutes` 5, `screen_merge_minutes` 10, `weights` sleep 1, calendar 1, place 1, phone 0.5, `unknown_weight` 0.2, `max_labels` 5, `summary_days` 2, `refine.on` false |
 | `memory_digest` | `on` false, `min_messages` 4, `max_per_night` 20, `look_back_days` 2, `max_chars` 12000, `timeout_seconds` 60 |
 | `memory_proposals` | `on` false, `max_per_night` 10, `expire_days` 14, `look_back_days` 3, `max_related` 30, `min_word_chars` 5, `max_line_chars` 300, `timeout_seconds` 60, `untrusted_tools` web_search, net_fetch, image_search, attachment_read, `*__*`, `keep_decided` 500 |
 | `memory_model` | `default` (the titler's) |

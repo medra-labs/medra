@@ -44,6 +44,7 @@ from medra.learning.api import add_learning_routes, learning_tools
 from medra.learning.consolidate import Learner
 from medra.learning.facts import FactBook
 from medra.learning.offers import World as OfferWorld
+from medra.learning.segments import model_labeller
 from medra.learning.store import SignalStore
 from medra.memory.api import add_memory_routes, add_memory_view_routes, add_proposal_routes
 from medra.memory.view import MemoryView
@@ -590,6 +591,10 @@ def create_app(
     gate.signals = learner.store
     # Each finished conversation summed up at night, after the learners (memory/digest.py), on the `memory` role.
     learner.digests = Digests(settings, runs, settings.memory_digest.dir or memory.meta_dir / "episodes", lambda: roles.route(provider_of, "memory"), waker.now, gate)
+    # A visit that just ended is said on the events hub, which wakes only the routines set to listen to it (visit_events.py).
+    learner.signals = signals
+    # With learning.segments.refine on, the `memory` role labels again the segments the rules are unsure of.
+    learner.segment_labeller = model_labeller(settings, lambda: roles.route(provider_of, "memory"))
     # From each summary, changes to the notes proposed to the person (memory/proposals.py), never written until accepted.
     learner.proposals = NoteProposals(
         settings,

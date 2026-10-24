@@ -27,7 +27,8 @@ def learning_tools(learner: Learner) -> list[ToolEntry]:
             {"en": "Looking at what Medra learned", "es": "Mirando lo que Medra sabe de ti"},
             "What Medra learned about the person (\"Lo que sé de ti\": each fact with where it came from and how sure) and a "
             "summary of the signals they allow for the last days: nights of sleep, phone and app use, notifications by app, "
-            "visits to places and the calendar's next events. Only what the person allowed.",
+            "visits to places, the calendar's next events, and the last days cut into segments (sleep, events, visits, phone use), "
+            "each with what it likely was and how likely. Only what the person allowed.",
             {"days": {"type": "integer", "minimum": 1, "maximum": 60, "description": "How many days back. Unset, a week."}},
             Effect.READ,
             read,
@@ -65,6 +66,11 @@ def add_learning_routes(app: FastAPI, learner: Learner, world: World, authorize:
                 out["coverage"] = learner.coverage.take(coverage)
         except SignalError as error:
             raise failed(error) from None
+        if isinstance(signals, dict) and signals.get("points"):
+            # A visit that just ended is an event; only the routines set to listen to it wake (visit_events.py).
+            ended = learner.visits_ended()
+            if ended:
+                out["visits_ended"] = len(ended)
         return out
 
     @app.get("/signals", dependencies=[Depends(authorize)])

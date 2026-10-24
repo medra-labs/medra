@@ -169,7 +169,7 @@ def routine_when(routine: Routine, words: dict[str, Any]) -> str:
     events = words["events"]
     for rule in routine.events:
         named = next(iter(rule.match.values()), None)
-        what = events[f"{rule.kind.value}_named"].format(**{k: v for k, v in rule.match.items()}) if named and f"{rule.kind.value}_named" in events else events[rule.kind.value]
+        what = events[f"{rule.kind.value}_named"].format(**rule.match, value=named) if named and f"{rule.kind.value}_named" in events else events[rule.kind.value]
         parts.append(words["event"].format(what=what))
     return words["join"].join(parts)
 
