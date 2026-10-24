@@ -41,3 +41,11 @@ on = true
 
 [capabilities.translate]
 on = true
+
+# The learned form (length, visual, interrupt) learns from the reading signal; a large change waits as a proposal.
+[form]
+on = true
+
+# Notes on how to talk to Jose, proposed from conversations and read only once he accepts them.
+[talk_notes]
+on = true
