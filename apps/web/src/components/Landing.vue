@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted } from "vue";
-import { ArrowRight, Bell, Eye, GitBranch, Image, LayoutGrid, ListFilter, Mic, NotebookText, MessageCircle, Plug, SlidersHorizontal, Sparkles } from "@lucide/vue";
+import { ArrowRight, Bell, Eye, MapPin, NotebookPen, Search, Smartphone, UserRound, GitBranch, Image, LayoutGrid, ListFilter, Mic, NotebookText, MessageCircle, Plug, SlidersHorizontal, Sparkles } from "@lucide/vue";
 import PieceView from "./PieceView.vue";
 import Logo from "./Logo.vue";
 import DemoLoop from "./DemoLoop.vue";
@@ -42,6 +42,7 @@ const stops = computed(() => c.value.stands.stops.map((s, i) => ({ ...xs[i], ...
 const termIcons = [Bell, SlidersHorizontal, Plug, Sparkles, LayoutGrid];
 const adapterIcons = [GitBranch, ListFilter, Eye, NotebookText, MessageCircle, LayoutGrid];
 const smallIcons = [Mic, Image, GitBranch, ListFilter, Sparkles];
+const todayIcons = [NotebookPen, UserRound, MapPin, Search, SlidersHorizontal, Smartphone];
 </script>
 
 <template>
@@ -157,6 +158,17 @@ const smallIcons = [Mic, Image, GitBranch, ListFilter, Sparkles];
         <p v-for="para in c.setting.p" :key="para">{{ para }}</p>
       </div>
       <div class="vis wide"><PieceView :piece="c.pieces.settings" /></div>
+    </section>
+
+    <section id="today" class="block today">
+      <h2>{{ c.today.title }}</h2>
+      <div class="bento">
+        <article v-for="(card, i) in c.today.cards" :key="card[0]" class="cell term c2">
+          <span class="ico"><component :is="todayIcons[i]" :size="18" :stroke-width="1.75" /></span>
+          <h3>{{ card[0] }}</h3>
+          <p>{{ card[1] }}</p>
+        </article>
+      </div>
     </section>
 
     <section id="try" class="block try">
@@ -329,5 +341,10 @@ h2 { margin: 0 0 22px; font-size: 28px; line-height: 1.15; letter-spacing: -0.02
   .gmark { width: 88px; height: 88px; }
   .gmark svg { width: 44px; height: 44px; }
     .try { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .today .bento { gap: 10px; }
+  .today .cell { grid-column: span 3; padding: 16px; border-radius: 20px; }
+  .today .ico { width: 34px; height: 34px; margin-bottom: 12px; border-radius: 10px; }
+  .today .cell h3 { margin: 0; font-size: 16px; }
+  .today .cell p { display: none; }
 }
 </style>

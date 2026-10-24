@@ -25,6 +25,7 @@ export interface LandingCopy {
   };
   adapts: { title: string; h: [string, string, string]; p: [string, string, string] };
   setting: { title: string; p: [string, string, string] };
+  today: { title: string; cards: [string, string][] };
   demo: { title: string; text: string; cta: string };
   stands: { title: string; stops: [{ when: string; text: string }, { when: string; text: string }, { when: string; text: string }] };
   name: [string, string, string];
@@ -104,6 +105,17 @@ const en: LandingCopy = {
       "Each change is recorded and can be undone.",
     ],
   },
+  today: {
+    title: "What it does today",
+    cards: [
+      ["Memory", "Each line keeps where it came from and since when it holds. You can invalidate it and bring it back."],
+      ["What it knows about you", "Facts, places, preferences, notes and proposals, in one place. You can correct each one."],
+      ["Your day", "From optional location points, visits and usual places, named through Google Places or OpenStreetMap. When unsure, it asks once."],
+      ["Search and routing", "Searches your notes by their words and by their meaning. Each notification goes to the agent it belongs to."],
+      ["Learned form", "Length, how visual and when to interrupt, learned per context. A monthly check for sycophancy."],
+      ["On the phone", "Reads the text in a photo, speaks, listens and translates on the device. Each one with your permission."],
+    ],
+  },
   demo: {
     title: "The demo",
     text: "Scripted moments with sample data: rain on the walk home, hiring an agent, a screen made for a request. No model runs behind it.",
@@ -112,8 +124,8 @@ const en: LandingCopy = {
   stands: {
     title: "Where it stands",
     stops: [
-      { when: "Now", text: "Foundations: ideas, design notes and this demo" },
-      { when: "Next", text: "A mobile app" },
+      { when: "Now", text: "An Android launcher and your own server, tested toward v1" },
+      { when: "Next", text: "Learned models start deciding once there is enough data" },
       { when: "Later", text: "Agents and small models that work for you and learn from you" },
     ],
   },
@@ -285,6 +297,17 @@ const es: LandingCopy = {
       "Cada cambio se registra y se puede deshacer.",
     ],
   },
+  today: {
+    title: "Qué hace hoy",
+    cards: [
+      ["Memoria", "Cada línea guarda de dónde viene y desde cuándo vale. Puedes invalidarla y recuperarla."],
+      ["Lo que sé de ti", "Hechos, lugares, preferencias, notas y propuestas, en un sitio. Cada uno se puede corregir."],
+      ["Tu día", "Con puntos de ubicación opcionales, visitas y sitios habituales, con nombre de Google Places u OpenStreetMap. Si duda, pregunta una vez."],
+      ["Buscar y enrutar", "Busca en tus notas por palabras y por significado. Cada notificación va al agente al que le toca."],
+      ["Forma aprendida", "Largo, cuánto visual y cuándo interrumpir, aprendido en cada contexto. Una prueba mensual de complacencia."],
+      ["En el móvil", "Lee el texto de una foto, habla, escucha y traduce en el propio móvil. Cada cosa, con tu permiso."],
+    ],
+  },
   demo: {
     title: "La demo",
     text: "Momentos guionizados con datos de ejemplo: lluvia de camino a casa, contratar un agente, una pantalla hecha para una petición. No hay ningún modelo detrás. Por ahora está en inglés.",
@@ -293,8 +316,8 @@ const es: LandingCopy = {
   stands: {
     title: "Dónde estamos",
     stops: [
-      { when: "Ahora", text: "Cimientos: ideas, notas de diseño y esta demo" },
-      { when: "Después", text: "Una app móvil" },
+      { when: "Ahora", text: "Un launcher de Android y tu propio servidor, en pruebas hacia la v1" },
+      { when: "Después", text: "Los modelos aprendidos empiezan a decidir cuando haya datos" },
       { when: "Más adelante", text: "Agentes y modelos pequeños que trabajan para ti y aprenden de ti" },
     ],
   },
