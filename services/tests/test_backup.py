@@ -75,7 +75,7 @@ def plant(settings: Settings) -> dict[str, Path]:
     for place in PLACES:
         root = place.path(settings)
         if place.match:
-            path = root / "medra-2000-01-01T000000.tar.gz"
+            path = root / place.match.replace("*", "2000-01-01T000000")
         elif root.suffix:  # a file of its own
             path = root
         else:
@@ -172,6 +172,71 @@ def test_the_copy_leaves_out_what_rebuilds_and_what_is_excluded_and_keeps_a_file
     assert "medra.toml" in names
     assert not any(n.startswith(("scratch", "backups", ".before-restore")) or n.endswith(".tmp") for n in names), names
     assert not any("/search/" in n or n.startswith(("models/", "images/", "maker/", "app/")) for n in names), names
+
+
+@pytest.mark.parametrize("kind", list(KINDS))
+@pytest.mark.parametrize("what", ["backup", "export", "forget"])
+def test_an_incognito_conversation_is_never_copied_or_handed_out_but_is_deleted(tmp_path, kind, what):
+    s = data_settings(tmp_path)
+    place = backup_module.Place("x", lambda s: s.conversations_dir, kind)
+    secret = s.conversations_dir / "c-secret"
+    secret.mkdir(parents=True)
+    (secret / backup_module.MARK).touch()
+    (s.conversations_dir / "c-open").mkdir()
+    inside, deeper, elsewhere = secret / "log.jsonl", secret / "attachments" / "a.txt", s.conversations_dir / "c-open" / "log.jsonl"
+    assert does(s, place, what, elsewhere) is does(s, place, what)
+    assert does(s, place, what, inside) is does(s, place, what, deeper) is (does(s, place, what) and what == "forget")
+    # A file no row names is copied unless it is in one.
+    assert does(s, None, what, elsewhere) is (what == "backup")
+    assert does(s, None, what, inside) is False
+
+
+def test_an_incognito_conversation_on_disk_stays_out_of_the_copy_and_the_export_and_goes_with_the_deletion(tmp_path):
+    s = data_settings(tmp_path)
+    s.backup.on = True
+    for name, secret in (("c-secret", True), ("c-open", False)):
+        folder = s.conversations_dir / name
+        folder.mkdir(parents=True)
+        (folder / "log.jsonl").write_text("{}\n")
+        if secret:
+            (folder / backup_module.MARK).touch()
+    made = Backups(s).make()
+    with tarfile.open(s.backup.dir / made["name"]) as archive:
+        copied = archive.getnames()
+    assert "conversations/c-open/log.jsonl" in copied and not any("c-secret" in n for n in copied), copied
+    out = tmp_path / "export.zip"
+    export(s, out)
+    with zipfile.ZipFile(out) as archive:
+        names = archive.namelist()
+    assert "conversations/c-open/log.jsonl" in names and not any("c-secret" in n for n in names), names
+    forget(s)
+    assert not (s.conversations_dir / "c-secret" / "log.jsonl").exists() and not (s.conversations_dir / "c-open" / "log.jsonl").exists()
+
+
+def test_the_deletion_takes_half_written_files_and_connector_logs_are_a_cache(tmp_path):
+    s = data_settings(tmp_path)
+    s.backup.dir.mkdir(parents=True)
+    cut = s.backup.dir / "medra-2026-10-24T043000.tar.gz.part"
+    cut.write_text("half a copy")
+    s.notes_dir.mkdir(parents=True, exist_ok=True)
+    temporary = s.notes_dir / ".compra.md-abc.tmp"
+    temporary.write_text("half a note")
+    s.connectors_dir.mkdir(parents=True, exist_ok=True)
+    log = s.connectors_dir / "github.log"
+    log.write_text("the connector's own messages\n")
+    (s.connectors_dir / "added.json").write_text("[]")
+    assert owner(s, cut).id == "backups" and owner(s, log).id == "connector_logs" and owner(s, s.connectors_dir / "added.json").id == "connectors"
+    made = Backups(s).make()
+    with tarfile.open(s.backup.dir / made["name"]) as archive:
+        copied = archive.getnames()
+    assert "connectors/added.json" in copied and "connectors/github.log" not in copied
+    out = tmp_path / "export.zip"
+    export(s, out)
+    with zipfile.ZipFile(out) as archive:
+        assert "connectors/added.json" in archive.namelist() and not any(n.endswith(".log") for n in archive.namelist())
+    forget(s)
+    assert not cut.exists() and not temporary.exists() and not log.exists()
+    assert (s.connectors_dir / "added.json").exists()
 
 
 def test_a_file_written_over_while_it_is_copied_is_copied_whole(tmp_path):

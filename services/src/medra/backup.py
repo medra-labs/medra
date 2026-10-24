@@ -6,7 +6,7 @@ into is one rule (`does`): the nightly copy, the export, the deletion. A file be
 (`owner`), so the notes' search inside the notes' folder stays a cache that rebuilds.
 
 The copy is of the whole data folder, so a file no row names yet is still copied; only the places that rebuild by
-themselves, the copies and `backup.exclude` are left out. The server is not stopped for it: every file is written whole
+themselves, the copies, `backup.exclude` and incognito conversations are left out. The server is not stopped for it: every file is written whole
 or not at all (medra/atomic.py), so each file is read as one open file, at the size it had when it was opened, and a
 line a stop cut halfway in a log is skipped by its readers as it would be after a crash. Two files written in the same
 instant may come from either side of it.
@@ -40,6 +40,8 @@ from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
 from medra.atomic import write_atomic
+from medra.harness.runs import ID
+from medra.incognito import MARK
 from medra.schedule import latest_slot, missed
 from medra.settings import Settings
 
@@ -62,6 +64,8 @@ KINDS: dict[Kind, dict[What, bool]] = {
 }
 
 ARCHIVE = "medra-*.tar.gz"
+# What a file is called while it is written: medra/atomic.py's temporaries and a copy being made.
+TEMPORARY = (".tmp", ".part")
 
 
 @dataclass(frozen=True)
@@ -108,6 +112,8 @@ PLACES: tuple[Place, ...] = (
     Place("settings", lambda s: s.settings_overrides_file, "setup"),
     Place("model_choices", lambda s: s.model_choices_file, "setup"),
     Place("connectors", lambda s: s.connectors_dir, "setup"),
+    # What a connector's own server wrote to its error log (connectors.py): written again as it runs, not set up.
+    Place("connector_logs", lambda s: s.connectors_dir, "cache", match="*.log"),
     Place("devices", lambda s: s.devices_file, "secret"),
     Place("pairing", lambda s: s.pairing_file, "secret"),
     Place("images", lambda s: s.image_find_cache_dir, "cache"),
@@ -125,29 +131,54 @@ PLACES: tuple[Place, ...] = (
 BY_ID = {p.id: p for p in PLACES}
 
 
-def does(settings: Settings, place: Place, what: What) -> bool:
-    """The one rule: whether [place] goes into the copy, the export or the deletion."""
+def incognito(settings: Settings, path: Path) -> bool:
+    """Whether [path] is inside an incognito conversation's folder (medra/incognito.py): one that holds the mark."""
+    for folder in path.parents:
+        if folder == settings.backup.data_dir or folder == folder.parent:
+            return False
+        if ID.match(folder.name) and (folder / MARK).is_file():
+            return True
+    return False
+
+
+def does(settings: Settings, place: Place | None, what: What, path: Path | None = None) -> bool:
+    """The one rule: whether [place] goes into the copy, the export or the deletion, and [path] of it when it is given.
+    None is a file no row names: copied, so nothing new is lost, but never handed out or deleted. An incognito
+    conversation keeps nothing, so none of its files is copied or handed out; the deletion still takes it."""
+    if path is not None and what != "forget" and incognito(settings, path):
+        return False
+    if place is None:
+        return what == "backup"
     if what == "forget" and place.kind == "copies" and not settings.forget.backups:
         return False
     return KINDS[place.kind][what]
 
 
+def finished(name: str) -> str:
+    """The name a half-written file will have: `x.tar.gz.part` is `x.tar.gz`, so it belongs where the whole one would."""
+    for suffix in TEMPORARY:
+        name = name.removesuffix(suffix)
+    return name
+
+
 def owner(settings: Settings, path: Path) -> Place | None:
-    """The deepest place that holds [path], or None for a file no row names."""
-    best: tuple[int, Place] | None = None
+    """The deepest place that holds [path], or None for a file no row names. Of two places at the same folder, the one
+    that names its files (`match`) holds the ones it names."""
+    best: tuple[int, int, Place] | None = None
     for place in PLACES:
         root = place.path(settings)
         if path == root or path.is_relative_to(root):
-            if place.match and path != root and not fnmatch.fnmatch(path.name, place.match):
+            if place.match and path != root and not fnmatch.fnmatch(finished(path.name), place.match):
                 continue
-            depth = len(root.parts)
-            if best is None or depth > best[0]:
-                best = (depth, place)
-    return best[1] if best else None
+            rank = (len(root.parts), 1 if place.match else 0)
+            if best is None or rank > best[:2]:
+                best = (*rank, place)
+    return best[2] if best else None
 
 
-def files_under(root: Path) -> Iterator[Path]:
-    """Every regular file at or under [root], symbolic links and half-written temporaries left out."""
+def files_under(root: Path, temporaries: bool = False) -> Iterator[Path]:
+    """Every regular file at or under [root], symbolic links left out, and half-written temporaries unless [temporaries]
+    (the deletion takes them too)."""
     if root.is_symlink():
         return
     if root.is_file():
@@ -159,13 +190,13 @@ def files_under(root: Path) -> Iterator[Path]:
         dirs.sort()
         for name in sorted(names):
             path = Path(folder) / name
-            if not path.is_symlink() and path.is_file() and not name.endswith((".tmp", ".part")):
+            if not path.is_symlink() and path.is_file() and (temporaries or not name.endswith(TEMPORARY)):
                 yield path
 
 
-def place_files(settings: Settings, place: Place) -> list[Path]:
+def place_files(settings: Settings, place: Place, temporaries: bool = False) -> list[Path]:
     """The files that are [place]'s own: under it and held by no deeper place."""
-    return [f for f in files_under(place.path(settings)) if owner(settings, f) is place]
+    return [f for f in files_under(place.path(settings), temporaries) if owner(settings, f) is place]
 
 
 def add_file(archive: tarfile.TarFile | zipfile.ZipFile, path: Path, name: str) -> bool:
@@ -203,18 +234,15 @@ class _limited:
 # --- the nightly copy ------------------------------------------------------------------------------------------------
 
 
-def left_out(settings: Settings) -> list[Path]:
-    """The folders and files inside the data folder that the copy leaves out: the places that are not copied."""
-    return [p.path(settings) for p in PLACES if not does(settings, p, "backup")] + [settings.backup.dir]
-
-
 def backup_files(settings: Settings) -> list[Path]:
+    """The files the copy holds: every file of the data folder whose place (or none) goes into it, by `does`, but the
+    copies' folder and `backup.exclude`."""
     root = settings.backup.data_dir
-    skip = left_out(settings)
+    copies = settings.backup.dir
     out = []
     for path in files_under(root):
         rel = path.relative_to(root).as_posix()
-        if any(path == s or path.is_relative_to(s) for s in skip):
+        if path.is_relative_to(copies) or not does(settings, owner(settings, path), "backup", path):
             continue
         if any(fnmatch.fnmatch(rel, pattern) or rel.startswith(pattern.rstrip("/") + "/") for pattern in settings.backup.exclude):
             continue
@@ -362,6 +390,8 @@ def export(settings: Settings, out: Path) -> dict[str, Any]:
                 continue
             root = place.path(settings)
             for path in place_files(settings, place):
+                if not does(settings, place, "export", path):
+                    continue
                 rel = path.name if path == root else path.relative_to(root).as_posix()
                 name = f"{place.id}/{rel}"
                 if add_file(archive, path, name):
@@ -376,8 +406,9 @@ def export(settings: Settings, out: Path) -> dict[str, Any]:
 
 
 def forgettable(settings: Settings, place: Place) -> list[Path]:
-    """What the deletion removes of [place]: its own files, but the ones it keeps."""
-    return [f for f in place_files(settings, place) if f.name not in place.keep]
+    """What the deletion removes of [place]: its own files, half-written ones too (a copy cut halfway, a temporary a stop
+    left), but the ones it keeps."""
+    return [f for f in place_files(settings, place, temporaries=True) if f.name not in place.keep]
 
 
 def data_epoch(settings: Settings) -> str:
@@ -408,8 +439,9 @@ def forget(settings: Settings) -> dict[str, Any]:
             path.unlink(missing_ok=True)
         removed[place.id] = len(found)
         root = place.path(settings)
-        if root.is_dir():
-            # Empty folders go too, but the place's own, which the server expects to find.
+        if root.is_dir() and place.match is None:
+            # Empty folders go too, but the place's own, which the server expects to find. A place that names its files
+            # shares its folder with another, whose folders are not its own.
             for folder, dirs, _ in sorted(os.walk(root), key=lambda w: -len(w[0])):
                 if Path(folder) != root and not any(Path(folder).iterdir()):
                     Path(folder).rmdir()
