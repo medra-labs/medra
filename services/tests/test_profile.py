@@ -306,6 +306,27 @@ def page(s: Settings, model: Recorder) -> None:
             list(response.iter_lines())
 
 
+def memory(s: Settings, model: Recorder) -> None:
+    """The night's summary of a finished conversation (medra/memory/digest.py)."""
+    import asyncio
+    import json
+    from datetime import datetime, timedelta
+
+    from medra.memory.digest import Digests
+
+    now = datetime(2026, 10, 20, 23, 0).astimezone()
+    folder = s.conversations_dir / "c1"
+    folder.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for t in range(3):
+        at = (now - timedelta(hours=2, minutes=10 - t)).isoformat()
+        rows += [{"seq": 2 * t + 1, "type": "message", "text": "quiero beber más agua", "run": f"r{t}", "at": at, "agent": "general"},
+                 {"seq": 2 * t + 2, "type": "done", "text": "Vale.", "run": f"r{t}", "at": at}]
+    (folder / "events.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    s = s.model_copy(update={"memory_digest": s.memory_digest.model_copy(update={"on": True, "min_messages": 1})})
+    asyncio.run(Digests(s, Runs(s.conversations_dir), s.conversations_dir.parent / "episodes", lambda: model, lambda: now).night())
+
+
 # Every kind of role in roles.py, with the real path its prompt is made on. A new kind fails the first test until it is here.
 PATHS = {
     "agent": [("agent:general", chat_as("general")), ("agent:planner", chat_as("planner")), ("agent:general", in_app)],
@@ -316,6 +337,7 @@ PATHS = {
     "app_builder": [("app_builder", builder)],
     "titler": [("titler", titler)],
     "page": [("page", page)],
+    "memory": [("memory", memory)],
 }
 
 
@@ -331,8 +353,8 @@ def test_every_role_is_told_the_profile_through_the_one_function(tmp_path, role,
     expected = profile_prompt(s, role)
     assert expected and model.systems, role
     assert all(expected in system for system in model.systems), (role, model.systems[0][-1500:])
-    if role == "titler":
-        assert "José" not in model.systems[0]  # a title is about the conversation, not about the person
+    if role in ("titler", "memory"):
+        assert "José" not in model.systems[0]  # a title or a summary is about the conversation, not about the person
     else:
         assert "Their name is José." in expected
 

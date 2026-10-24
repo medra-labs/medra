@@ -2253,9 +2253,9 @@ class Settings(Strict):
     profile_file: Path = Field(default=ROOT / "data" / "profile.json", description="The person's profile: each preference with its value, where it came from, how sure, and when it changed, and what is proposed to them (medra/profile.py).")
     profile_preferences: list[ProfilePreference] = Field(default_factory=default_profile_preferences, description="The preferences the profile has, in the order the phone shows them and the prompt says them.")
     profile_roles: dict[str, list[str]] = Field(
-        default_factory=lambda: {"titler": ["language"]},
+        default_factory=lambda: {"titler": ["language"], "memory": ["language"]},
         description="Which preferences a role's prompt takes, by role id (`agent:study`) or kind (`agent`, `titler`). A role not here takes every one. "
-        "The titler takes only the language: a title names what a conversation is about, so the person's name or how they like answers has no place in it.",
+        "The titler and the `memory` role take only the language: a title or a summary is about the conversation, so the person's name or how they like answers has no place in it.",
     )
     model_fallbacks: dict[str, list[str]] = Field(
         default_factory=lambda: {"*": ["default"]},
