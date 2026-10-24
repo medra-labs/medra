@@ -1,10 +1,10 @@
 {
-  "title": "Medra recuerda de dónde sabe cada cosa",
+  "title": "Todo lo que Medra sabe de ti, en un sitio",
   "items": [
-    {"icon": "notebook", "text": "Cada dato de tus notas guarda quién lo escribió. Lo que quitas deja de valer, pero se puede recuperar."},
-    {"icon": "map-pin", "text": "Nueva opción: tu ubicación cada pocos minutos. Con ella Medra encuentra tus visitas y les pone nombre."},
-    {"icon": "message-square", "text": "Nueva opción: resumir cada conversación por la noche y proponerte cambios en tus notas. Nada se escribe sin que lo aceptes."},
-    {"icon": "search", "text": "Medra busca en tus notas también por significado, no solo por las palabras exactas."}
+    {"icon": "user", "text": "«Lo que sé de ti» junta datos, lugares, preferencias y tus notas. Cada cosa dice de dónde sale, y puedes corregirla, decir «Ya no es así» u olvidarla."},
+    {"icon": "map-pin", "text": "Si Medra no sabe qué es un sitio, te lo pregunta una vez en «Lugares»: eliges una opción, escribes el nombre o dices que no es un sitio."},
+    {"icon": "notebook", "text": "Los cambios que Medra propone para tus notas los aceptas, editas o rechazas ahí mismo. En el inicio ves cuántos esperan."},
+    {"icon": "trash-2", "text": "Al borrar una conversación se borra también lo que Medra sacó de ella."}
   ],
   "images": []
 }
