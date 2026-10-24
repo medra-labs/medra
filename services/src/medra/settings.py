@@ -2118,7 +2118,7 @@ class MemorySearch(Strict):
     embeddings_weight: float = Field(default=1.0, ge=0, description="How much the meaning ranking counts in the fusion.")
     min_similarity: float = Field(default=0.4, ge=-1, le=1, description="How close in meaning (cosine, -1 to 1) a line must be to the question to be found by meaning alone. Below it, only shared words find the line.")
     embeddings: Literal["local", "api"] = Field(default="local", description="Where lines are embedded: `local`, a small model on this server (fastembed, nothing leaves it), or `api`, an OpenAI-compatible `/embeddings` endpoint, which sends every line of the notes to that provider.")
-    model: str = Field(default="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2", description="The local embedding model, by its fastembed name. The default reads 50 languages, is about 220 MB on disk and needs about 300 MB of RAM while loaded.")
+    model: str = Field(default="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2", description="The local embedding model, by its fastembed name. The default reads 50 languages, is about 220 MB on disk and needs about 630 MB of RAM while loaded.")
     query_prefix: str = Field(default="", description="Put before a question before it is embedded, for models that ask for one (e5: `query: `).")
     passage_prefix: str = Field(default="", description="Put before a line before it is embedded, for models that ask for one (e5: `passage: `).")
     threads: int = Field(default=1, ge=1, description="How many CPU threads the local model uses.")

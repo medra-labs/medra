@@ -8,7 +8,7 @@ services:
       dockerfile: deploy/Dockerfile
       # `search` installs search by meaning (memory_search in medra.toml). Left out: notes are searched as written.
       args:
-        EXTRAS: ""
+        EXTRAS: "search"
     container_name: medra
     restart: unless-stopped
     # The server's clock follows the person's zone, so 'updated at 09:10' is their 09:10.

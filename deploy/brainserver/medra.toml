@@ -5,3 +5,7 @@ web_region = "es-es"
 
 # The address phones and connector sign-ins reach this server at (Tailscale serve, port 8444).
 public_url = "https://brainserver.tail4e1627.ts.net:8444"
+
+# Notes are searched by words and meaning; the model loads on the first search and is let go after 10 idle minutes.
+[memory_search]
+mode = "hybrid"
