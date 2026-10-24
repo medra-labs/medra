@@ -20,6 +20,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from medra.atomic import write_atomic
 from medra.search.bm25 import fold, tokens
 from medra.settings import Settings
 
@@ -78,10 +79,7 @@ class RouterMemory:
         return data if isinstance(data, dict) and isinstance(data.get("agents"), dict) else {"agents": {}}
 
     def _write(self, data: dict[str, Any]) -> None:
-        self.file.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self.file.with_suffix(".tmp")
-        temporary.write_text(json.dumps(data, ensure_ascii=False, indent=1))
-        temporary.replace(self.file)
+        write_atomic(self.file, json.dumps(data, ensure_ascii=False, indent=1))
 
     def _agent(self, data: dict[str, Any], agent: str) -> dict[str, Any]:
         mine = data["agents"].setdefault(agent, {})
