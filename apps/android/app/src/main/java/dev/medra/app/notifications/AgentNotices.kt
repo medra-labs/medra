@@ -116,7 +116,8 @@ object AgentNotices {
       val app = context.applicationContext
       val client = runCatching { NotificationsClient() }.getOrNull()
       NoticeInbox(
-        fetch = { client?.pending() },
+        // What the person did with earlier notifications goes with each fetch (NoticeOutcomes).
+        fetch = { NoticeOutcomes.flush(app); client?.pending() },
         markDelivered = { client?.delivered(it) ?: false },
         poster = AndroidNoticePoster(app),
         store = PrefsShownStore(app),
@@ -162,7 +163,8 @@ class AndroidNoticePoster(private val app: Context) : NoticePoster {
     channels()
     val quiet = notice.importance == "quiet"
     val code = notice.id.hashCode()
-    val open = PendingIntent.getActivity(app, code, AgentNotices.intentFor(app, tapOf(notice.opens)), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    // The tap carries the notification's id, so the screen it opens tells the server it was opened (NoticeOutcomes).
+    val open = PendingIntent.getActivity(app, code, NoticeOutcomes.tagged(AgentNotices.intentFor(app, tapOf(notice.opens)), notice.id), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     val title = if (notice.agentName.isBlank()) notice.title else app.getString(R.string.notice_title, notice.agentName, notice.title)
     val channel = if (quiet) AgentNotices.CHANNEL_QUIET else AgentNotices.CHANNEL
     val built = NotificationCompat.Builder(app, channel)
@@ -171,11 +173,13 @@ class AndroidNoticePoster(private val app: Context) : NoticePoster {
       .setContentText(notice.line)
       .setStyle(NotificationCompat.BigTextStyle().bigText(notice.line))
       .setContentIntent(open)
+      // Swiped away, it says so too.
+      .setDeleteIntent(NoticeOutcomes.dismissIntent(app, notice.id, code))
       .setAutoCancel(true)
       .setPriority(if (quiet) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_DEFAULT)
       .setSilent(quiet)
       // Every notification carries a way to turn off what sent it (docs/DECISIONS.md, "One place for everything that notifies the person").
-      .apply { notice.source?.let { addAction(Silence.action(app, it, AgentNotices.TAG, code, channel, notice.agentName)) } }
+      .apply { notice.source?.let { addAction(Silence.action(app, it, AgentNotices.TAG, code, channel, notice.agentName, notice.id)) } }
       .build()
     return runCatching { NotificationManagerCompat.from(app).notify(AgentNotices.TAG, code, built) }.isSuccess
   }

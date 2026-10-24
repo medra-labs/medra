@@ -47,6 +47,8 @@ class MainActivity : ComponentActivity() {
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
+    // A notification's tap: the server hears it was opened (NoticeOutcomes).
+    dev.medra.app.notifications.NoticeOutcomes.opened(this, intent)
     open = playerFrom(intent)
     launch = launchFrom(intent)
     questionFrom(intent)?.let {
@@ -112,6 +114,7 @@ class MainActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    dev.medra.app.notifications.NoticeOutcomes.opened(this, intent)
     open = playerFrom(intent)
     launch = launchFrom(intent)
     question = questionFrom(intent)

@@ -41,7 +41,7 @@ object Silence {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
   /** The action for a notification posted with [tag] and [code] on [channel] that came from [source]. */
-  fun action(context: Context, source: String, tag: String?, code: Int, channel: String, name: String): NotificationCompat.Action {
+  fun action(context: Context, source: String, tag: String?, code: Int, channel: String, name: String, notice: String? = null): NotificationCompat.Action {
     val intent = Intent(context, SilenceReceiver::class.java)
       .setAction("dev.medra.app.SILENCE.$source")
       .putExtra(EXTRA_SOURCE, source)
@@ -49,6 +49,7 @@ object Silence {
       .putExtra(EXTRA_CODE, code)
       .putExtra(EXTRA_CHANNEL, channel)
       .putExtra(EXTRA_NAME, name)
+      .putExtra(NoticeOutcomes.EXTRA_ID, notice)
     val pending = PendingIntent.getBroadcast(context, (source + code).hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     return NotificationCompat.Action.Builder(0, context.getString(R.string.silence_this), pending).build()
   }
@@ -57,6 +58,8 @@ object Silence {
     val source = intent.getStringExtra(EXTRA_SOURCE)
     if (source.isNullOrBlank()) return done()
     val app = context.applicationContext
+    // The person muted this notification's source from it: the server's gate hears it (NoticeOutcomes).
+    NoticeOutcomes.record(app, intent.getStringExtra(NoticeOutcomes.EXTRA_ID), NoticeOutcome.Muted)
     scope.launch {
       try {
         val answer = runCatching { NoticeSources.switch(app, source, on = false) }.getOrDefault(SourceAnswer.Failed)

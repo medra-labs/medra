@@ -80,8 +80,15 @@ import kotlinx.coroutines.withContext
  * everywhere.
  */
 class AppActivity : ComponentActivity() {
+  override fun onNewIntent(intent: android.content.Intent) {
+    super.onNewIntent(intent)
+    dev.medra.app.notifications.NoticeOutcomes.opened(this, intent)
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    // Opened from a notification's tap: the server hears it was opened (NoticeOutcomes).
+    dev.medra.app.notifications.NoticeOutcomes.opened(this, intent)
     val id = AppLaunch.idOf(intent)
     if (id == null) {
       finish()

@@ -83,6 +83,10 @@ class NotificationsClient(private val connection: Connection = Connection.shared
   suspend fun delivered(ids: List<String>): Boolean =
     ids.isEmpty() || connection.request("POST", "/notifications/delivered", deliveredBody(ids))?.code in 200..299
 
+  /** What the person did with notifications this phone showed (`POST /notifications/outcome`). True when the server took them. */
+  suspend fun outcomes(items: List<dev.medra.app.notifications.OutcomeItem>): Boolean =
+    items.isEmpty() || connection.request("POST", "/notifications/outcome", outcomeBody(items))?.code in 200..299
+
   /** Mutes or unmutes [agent]'s notifications. The state the server keeps now, or null when it was not reached. */
   suspend fun mute(agent: String, muted: Boolean): Boolean? =
     connection.request("POST", "/agents/$agent/notifications", JsonObject(mapOf("muted" to JsonPrimitive(muted))).toString())
@@ -113,6 +117,16 @@ class NotificationsClient(private val connection: Connection = Connection.shared
     val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
 
     fun deliveredBody(ids: List<String>): String = JsonObject(mapOf("ids" to JsonArray(ids.map { JsonPrimitive(it) }))).toString()
+
+    /** `{"outcomes": [{id, what, at}]}`, `at` only when known. */
+    fun outcomeBody(items: List<dev.medra.app.notifications.OutcomeItem>): String =
+      JsonObject(
+        mapOf(
+          "outcomes" to JsonArray(
+            items.map { o -> JsonObject(buildMap { put("id", JsonPrimitive(o.id)); put("what", JsonPrimitive(o.what)); o.at?.let { put("at", JsonPrimitive(it)) } }) },
+          ),
+        ),
+      ).toString()
 
     fun notices(text: String): List<AgentNotice> = json.decodeFromString(text)
 

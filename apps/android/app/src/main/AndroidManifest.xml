@@ -142,6 +142,10 @@
         <receiver
             android:name=".notifications.SilenceReceiver"
             android:exported="false" />
+        <!-- A notification Medra posted was swiped away: only Medra's own pending intent reaches it. -->
+        <receiver
+            android:name=".notifications.NoticeOutcomeReceiver"
+            android:exported="false" />
         <!-- "Permitir" or "Ahora no" on a question's notification. -->
         <receiver
             android:name=".questions.QuestionAnswerReceiver"
