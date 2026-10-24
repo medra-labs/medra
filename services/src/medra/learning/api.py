@@ -28,7 +28,7 @@ def learning_tools(learner: Learner) -> list[ToolEntry]:
             "What Medra learned about the person (\"Lo que sé de ti\": each fact with where it came from and how sure) and a "
             "summary of the signals they allow for the last days: nights of sleep, phone and app use, notifications by app, "
             "visits to places, the calendar's next events, and the last days cut into segments (sleep, events, visits, phone use), "
-            "each with what it likely was and how likely. Only what the person allowed.",
+            "each with what it likely was and how likely, and how often the sleep rule and a shadow sleep model agree. Only what the person allowed.",
             {"days": {"type": "integer", "minimum": 1, "maximum": 60, "description": "How many days back. Unset, a week."}},
             Effect.READ,
             read,
@@ -176,6 +176,11 @@ def add_learning_routes(app: FastAPI, learner: Learner, world: World, authorize:
         except FactError as error:
             raise failed(error) from None
         return {"kind": kind, "forgotten_kinds": facts.listing()["forgotten_kinds"]}
+
+    @app.get("/learning/sleep/compare", dependencies=[Depends(authorize)])
+    async def sleep_compare() -> dict[str, Any]:
+        """The sleep rule and the shadow sleep model, night by night: how often they agree and where they differ."""
+        return learner.sleep_comparison()
 
     @app.post("/learning/consolidate", dependencies=[Depends(authorize)])
     async def consolidate_now() -> dict[str, Any]:

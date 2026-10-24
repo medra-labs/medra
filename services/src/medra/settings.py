@@ -1283,6 +1283,68 @@ class LocationSignal(SignalKind):
     raw: bool = Field(default=False, description="Whether a visit may carry coordinates. Off, only the place (its cluster or name) and the times are kept; coordinates sent are dropped.")
 
 
+def default_hmm_start() -> dict[str, float]:
+    return {"awake": 0.95, "sleep": 0.05}
+
+
+def default_hmm_night() -> dict[str, dict[str, float]]:
+    return {"awake": {"awake": 0.98, "sleep": 0.02}, "sleep": {"awake": 0.002, "sleep": 0.998}}
+
+
+def default_hmm_day() -> dict[str, dict[str, float]]:
+    return {"awake": {"awake": 0.999, "sleep": 0.001}, "sleep": {"awake": 0.4, "sleep": 0.6}}
+
+
+def default_hmm_screen() -> dict[str, dict[str, float]]:
+    return {"awake": {"on": 0.4, "off": 0.6}, "sleep": {"on": 0.02, "off": 0.98}}
+
+
+def default_hmm_place() -> dict[str, dict[str, float]]:
+    return {"awake": {"home": 0.7, "away": 0.3}, "sleep": {"home": 0.75, "away": 0.25}}
+
+
+class SleepHmm(Strict):
+    """A small hidden Markov model of sleep (learning/sleep_hmm.py), run in shadow beside the sleep rule: per slot of
+    `slot_minutes`, the hidden state (awake or asleep) is read from the screen and, when a home place is known, from
+    being at home. Its nights are kept as rows of their own model so the two can be compared; everything else reads the
+    rule. Probabilities are per slot; every table has the same states, and each row adds up to 1."""
+
+    on: bool = Field(default=True, description="Whether the model runs in shadow each night beside the sleep rule, while the sleep learner runs. Its nights are kept apart and only compared; nothing else reads them.")
+    slot_minutes: int = Field(default=5, ge=1, le=60, description="How long each slot the model reads is, in minutes. The transition probabilities are per slot.")
+    sleep_state: str = Field(default="sleep", min_length=1, description="Which of the states is sleep.")
+    start: dict[str, float] = Field(default_factory=default_hmm_start, description="How likely each state is when a night's window opens (at `night_from`).")
+    night_hours: str = Field(default="21:00-12:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$", description="The hours, HH:MM-HH:MM, when `night` transitions apply; the rest of the window uses `day`.")
+    night: dict[str, dict[str, float]] = Field(default_factory=default_hmm_night, description="From each state, how likely each state is in the next slot during `night_hours`.")
+    day: dict[str, dict[str, float]] = Field(default_factory=default_hmm_day, description="From each state, how likely each state is in the next slot outside `night_hours`.")
+    screen: dict[str, dict[str, float]] = Field(default_factory=default_hmm_screen, description="In each state, how likely a slot is to have the screen on or off. A slot the phone was not collecting the screen is no data and says nothing.")
+    place: dict[str, dict[str, float]] = Field(default_factory=default_hmm_place, description="In each state, how likely a slot is to be at home or away. Read only when a home place is known (places named as home) and points are allowed; otherwise the model reads the screen alone.")
+    min_observed: float = Field(default=0.5, ge=0, le=1, description="A night whose sleep, or whose window when no sleep is found, has the screen observed in less than this share of its slots is no data, never a guess.")
+    agree_minutes: int = Field(default=30, ge=0, le=600, description="The rule and the model agree on a night when both its start and its end are at most this many minutes apart.")
+    compare_lines: int = Field(default=5, ge=0, le=50, description="How many nights where they differ the learning_read tool lists at most.")
+
+    @model_validator(mode="after")
+    def _tables(self) -> "SleepHmm":
+        states = set(self.start)
+        if self.sleep_state not in states or len(states) < 2:
+            raise ValueError("the states need at least two, sleep among them")
+        tables = {"night": self.night, "day": self.day, "screen": self.screen, "place": self.place}
+        for name, table in tables.items():
+            if set(table) != states:
+                raise ValueError(f"{name} has rows for {sorted(table)}, the states are {sorted(states)}")
+        for name, row in [("start", self.start)] + [(f"{n}.{s}", r) for n, t in tables.items() for s, r in t.items()]:
+            if any(p < 0 for p in row.values()) or abs(sum(row.values()) - 1) > 1e-6:
+                raise ValueError(f"{name}: probabilities from 0 to 1 that add up to 1")
+        for name in ("night", "day"):
+            for s, row in tables[name].items():
+                if set(row) != states:
+                    raise ValueError(f"{name}.{s} goes to {sorted(row)}, the states are {sorted(states)}")
+        for name, values in (("screen", {"on", "off"}), ("place", {"home", "away"})):
+            for s, row in tables[name].items():
+                if set(row) != values:
+                    raise ValueError(f"{name}.{s} says {sorted(row)}, it says {sorted(values)}")
+        return self
+
+
 class SleepLearner(Strict):
     on: bool = Field(default=False, description="Whether Medra learns when the person sleeps, from the screen. Offered, never on by itself.")
     min_hours: float = Field(default=3.0, gt=0, description="The shortest time with the screen off that counts as a night's sleep.")
@@ -1292,6 +1354,7 @@ class SleepLearner(Strict):
     min_nights: int = Field(default=3, ge=1, description="How many nights it needs before it says when the person usually sleeps.")
     window_days: int = Field(default=14, ge=1, description="How many recent days it looks at.")
     night_confidence: float = Field(default=0.6, ge=0, le=1, description="How sure the rule is of one night found from the screen alone, which cannot tell sleep from a phone left aside. Each night inferred carries it.")
+    hmm: SleepHmm = Field(default_factory=SleepHmm, description="A small model of sleep that also reads being at home, run in shadow beside the rule and compared with it.")
 
 
 class AlarmProposal(Strict):

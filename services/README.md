@@ -557,6 +557,14 @@ signal kind and every learner starts off and is offered (`GET /offers`).
   `segments.rules`. `learning_read` shows the last `summary_days` (2), today read live from the points. With
   `segments.refine.on` (off), the `memory` role labels again those below `refine.below` (0.5), at most
   `max_per_night` (20), as rows of model `segments.refined` beside the rules'.
+- **Sleep in shadow.** While the sleep learner runs, `learning/sleep_hmm.py` also reads each night as a two-state hidden
+  Markov model (awake, sleep) over slots of `learning.sleep.hmm.slot_minutes` (5): the screen on or off and, when a
+  place is named as home and points are allowed, at home or away. A slot the phone was not collecting is no data and
+  says nothing. Start, transitions (`night` within `night_hours`, `day` outside) and emissions are settings, run with
+  forward-backward and Viterbi in numpy. The night is the longest run of sleep, its confidence the mean probability
+  of sleep; less than `min_observed` (0.5) of it observed is `no_data`. Rows are model `sleep.hmm` beside the rule's
+  `sleep.rules`; nothing reads them but the comparison (`learning_read` and `GET /learning/sleep/compare`), which
+  counts a night as agreeing when start and end are at most `agree_minutes` (30) apart. `hmm.on` (on) turns it off.
 - **Facts.** Each fact has a stable id (`sleep.window`, `routine.<place>`, `app.<package>`, `day.shape`), its value, its
   words in the person's language (`learning.words`), where it came from (`sources`, `evidence`), its confidence, and
   when it was first and last seen. They live in `learning.dir/facts.json`. A correction (words or values) wins over what is
@@ -619,6 +627,7 @@ signal kind and every learner starts off and is offered (`GET /offers`).
 | `POST /learning/facts/{id}/allow` | A forgotten fact may be learned again. |
 | `POST /learning/kinds/{kind}/forget` | Forgets every fact of `sleep`, `routine`, `app` or `day`, and keeps the kind from being learned again. |
 | `POST /learning/kinds/{kind}/allow` | The kind may be learned again. |
+| `GET /learning/sleep/compare` | The sleep rule and the shadow sleep model night by night: `{"on", "rules", "model", "nights", "agree", "agreement", "differ"}`, each night that differs with both spans and how many minutes apart they start and end. |
 | `POST /learning/consolidate` | Runs the consolidation now and answers `{"added", "updated", "kept_out", "dropped", "swept_days", "note", "learners"}`, and `"digests": {"digested", "held", "failed"}` while the digests are on, with `"proposals": {"proposed", "read", "held", "failed"}` while the proposals are on too. |
 
 The phone side (offers, "Lo que sé de ti" and the collectors) is described in docs/ANDROID.md, "Learning through permissions".

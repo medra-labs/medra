@@ -8,8 +8,9 @@ conversation (memory/digest.py), and it is due even when no learner runs.
 
 `morning_lines` gives the morning summary last night's sleep, only when the sleep learner runs; and `summary` sums up
 the facts and the signals for the adviser (the learning_read tool), with the day cut into segments (segments.py) and
-tomorrow's proposed alarm for its night review. `visits_ended`, run when points arrive, says each visit that just ended
-as a `visit_ended` event (visit_events.py), which wakes only the routines set to listen to it.
+tomorrow's proposed alarm for its night review, and how the sleep rule and its shadow model (sleep_hmm.py) agree.
+`visits_ended`, run when points arrive, says each visit that just ended as a `visit_ended` event (visit_events.py),
+which wakes only the routines set to listen to it.
 """
 
 import asyncio
@@ -19,7 +20,7 @@ from collections.abc import Awaitable, Callable
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from medra.learning.coverage import Coverage
+from medra.learning.coverage import Coverage, Span, overlap
 from medra.learning.facts import FactBook, hours_text
 from medra.learning.inferred import InferredStore
 from medra.learning.kinds import KINDS
@@ -27,6 +28,8 @@ from medra.learning.learners import SLEEP_MODEL, app_habits, at, clock, day_shap
 from medra.learning.naming import NAME_MODEL, build_provider, name_places
 from medra.learning.segments import REFINED_MODEL, SEGMENT_MODEL, SOURCES, Labeller, cut, day_span, from_calendar, from_nights, from_screen, from_visits, place_labels, refine_rows
 from medra.learning.segments import lines as segment_text
+from medra.learning.sleep_hmm import HMM_MODEL, Window, compare, hmm_rows, home_places, visit_spans
+from medra.learning.sleep_hmm import lines as sleep_comparison_text
 from medra.learning.store import LEARNERS, SignalStore
 from medra.learning.visit_events import new_visits, stays_as_rows
 from medra.learning.visits import VISIT_MODEL, find, visits_for_routines
@@ -208,6 +211,9 @@ class Learner:
                 rows = night_rows(screen, mornings, lr.sleep, now.tzinfo, lambda span: self.coverage.state("screen", span))
                 since, until = night_window(mornings[0], lr.sleep, now.tzinfo)[0], night_window(mornings[-1], lr.sleep, now.tzinfo)[1]
                 written["night"] = self.inferred.replace("night", SLEEP_MODEL, since, until, rows)
+                if lr.sleep.hmm.on:
+                    shadow = hmm_rows(mornings, lr.sleep, now.tzinfo, lambda span: self.coverage.state("screen", span), self.sleep_window_reader(screen, since, until), lr.coverage.min_fraction)
+                    written["night_hmm"] = self.inferred.replace("night", HMM_MODEL, since, until, shadow)
         if self.finds_visits():
             written.update(find(self.settings, self.store, self.coverage, self.inferred, self.now()))
             providers = self.places_providers or (lambda name: build_provider(name, self.settings.learning.places))
@@ -215,6 +221,41 @@ class Learner:
         if self.cuts_segments():
             written["segment"] = self.infer_segments()
         return written
+
+    def covered(self, kind: str, span: Span) -> list[Span]:
+        """The parts of [span] the phone was collecting [kind] while the person allowed it."""
+        return overlap(self.coverage.collected(kind, span), self.coverage.allowed(kind, span))
+
+    def sleep_window_reader(self, screen: list[dict[str, Any]], since: datetime, until: datetime) -> Callable[[Span], Window]:
+        """What the sleep model reads for each night's window: the screen and when it was collected, and, while visits are
+        found in the points and a place is named as home, the visits at home and elsewhere and when points were collected.
+        With no home known, the screen alone."""
+        lr = self.settings.learning
+        home: set[str] = set()
+        visits: list[dict[str, Any]] = []
+        if self.finds_visits():
+            today = self.now().date()
+            home = home_places(self.inferred.read("place_name", today - timedelta(days=lr.inferred.retention_days), today, NAME_MODEL))
+            if home:
+                visits = self.inferred.read("visit", since.date() - timedelta(days=1), until.date(), VISIT_MODEL)
+
+        def read(window: Span) -> Window:
+            w = Window(screen, self.covered("screen", window))
+            if home:
+                w.home, w.away = visit_spans(visits, home, window)
+                w.points_covered = self.covered("points", window)
+            return w
+
+        return read
+
+    def sleep_comparison(self) -> dict[str, Any]:
+        """The sleep rule's nights and the shadow model's over the sleep learner's window, side by side (sleep_hmm.compare)."""
+        s = self.settings.learning.sleep
+        today = self.now().date()
+        since = today - timedelta(days=s.window_days + 1)
+        rows = self.inferred.read("night", since, today)
+        result = compare([r for r in rows if r.get("model") == SLEEP_MODEL], [r for r in rows if r.get("model") == HMM_MODEL], s.hmm.agree_minutes)
+        return {"on": s.hmm.on and self.runs("sleep"), "rules": SLEEP_MODEL, "model": HMM_MODEL, **result}
 
     def consolidate(self) -> dict[str, Any]:
         """One consolidation: delete old signals and inferred rows, run the learners, keep what they infer, bring the facts
@@ -393,6 +434,8 @@ class Learner:
             for e in self.calendar(today, today + timedelta(days=2)):
                 when = "all day" if e.get("all_day") else clock(minutes(at(e["start"])))
                 lines.append(f"- Event {at(e['start']).date().isoformat()} {when}: {e.get('title') or '(no title)'}")
+        if self.runs("sleep") and self.settings.learning.sleep.hmm.on:
+            lines += sleep_comparison_text(self.sleep_comparison(), self.settings.learning.sleep.hmm.compare_lines)
         lines += self.segment_lines(today)
         alarm = self.alarm_line(today)
         if alarm:

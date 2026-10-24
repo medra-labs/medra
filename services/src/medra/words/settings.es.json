@@ -367,6 +367,58 @@
   "title": "Seguridad de cada noche",
   "description": "Lo segura que está la regla de una noche hallada solo por la pantalla, que no distingue el sueño de un móvil dejado a un lado. Cada noche inferida la lleva."
  },
+ "learning.sleep.hmm": {
+  "title": "Sueño en sombra",
+  "description": "Un modelo pequeño del sueño que además mira si estás en casa. Corre en sombra junto a la regla y se compara con ella."
+ },
+ "learning.sleep.hmm.on": {
+  "title": "Modelo en sombra",
+  "description": "Si el modelo corre cada noche en sombra junto a la regla del sueño, mientras se aprende el sueño. Sus noches se guardan aparte y solo se comparan; nada más las lee."
+ },
+ "learning.sleep.hmm.slot_minutes": {
+  "title": "Minutos por tramo",
+  "description": "Cuánto dura cada tramo que lee el modelo, en minutos. Las probabilidades de paso son por tramo."
+ },
+ "learning.sleep.hmm.sleep_state": {
+  "title": "Estado de sueño",
+  "description": "Cuál de los estados es el sueño."
+ },
+ "learning.sleep.hmm.start": {
+  "title": "Al empezar la noche",
+  "description": "Lo probable que es cada estado cuando se abre la ventana de una noche (a la hora en que empieza la noche)."
+ },
+ "learning.sleep.hmm.night_hours": {
+  "title": "Horas de noche",
+  "description": "Las horas, HH:MM-HH:MM, en que valen los pasos de noche; el resto de la ventana usa los de día."
+ },
+ "learning.sleep.hmm.night": {
+  "title": "Pasos de noche",
+  "description": "Desde cada estado, lo probable que es cada estado en el tramo siguiente durante las horas de noche."
+ },
+ "learning.sleep.hmm.day": {
+  "title": "Pasos de día",
+  "description": "Desde cada estado, lo probable que es cada estado en el tramo siguiente fuera de las horas de noche."
+ },
+ "learning.sleep.hmm.screen": {
+  "title": "Pantalla en cada estado",
+  "description": "En cada estado, lo probable que es un tramo con la pantalla encendida o apagada. Un tramo en que el móvil no recogía la pantalla no tiene datos y no dice nada."
+ },
+ "learning.sleep.hmm.place": {
+  "title": "Casa en cada estado",
+  "description": "En cada estado, lo probable que es un tramo en casa o fuera. Solo se lee con un lugar nombrado como casa y los puntos permitidos; si no, el modelo lee solo la pantalla."
+ },
+ "learning.sleep.hmm.min_observed": {
+  "title": "Datos mínimos",
+  "description": "Una noche cuyo sueño, o cuya ventana si no encuentra sueño, tiene la pantalla vista en menos de esta parte de sus tramos no tiene datos; nunca se adivina."
+ },
+ "learning.sleep.hmm.agree_minutes": {
+  "title": "Margen para coincidir",
+  "description": "La regla y el modelo coinciden en una noche cuando su inicio y su final están a esta cantidad de minutos o menos."
+ },
+ "learning.sleep.hmm.compare_lines": {
+  "title": "Noches distintas en la lectura",
+  "description": "Cuántas noches en que no coinciden enseña como mucho la herramienta learning_read."
+ },
  "learning.routines": {
   "title": "Rutinas",
   "description": "Aprender las rutinas de la persona por sus visitas."
