@@ -61,12 +61,13 @@ def decide_notice(
     quiet_hours: str | None,
     sent_today: int,
     cap: int,
+    interrupt: bool = False,
 ) -> Verdict:
     """Whether one notification goes out, and why not when it does not, by the gate's rules for notices (wake/gate.py,
     `RULES[Kind.NOTICE]`), in this order: the server's switch, an agent behind the call, the agent's grant (a call that
     asked goes out only if the person said yes), the person's mute, the quiet hours, then the agent's cap for the day (0 is
-    no cap). `NoticeBook.decide` is the same and also logs the decision."""
-    verdict = rules(Kind.NOTICE, notice_facts(enabled, has_agent, permission, approved, muted, now, quiet_hours, sent_today, cap))
+    no cap), and last the learned form's wish not to be interrupted now. `NoticeBook.decide` is the same and also logs the decision."""
+    verdict = rules(Kind.NOTICE, notice_facts(enabled, has_agent, permission, approved, muted, now, quiet_hours, sent_today, cap, interrupt))
     return Verdict(verdict.go, SENT if verdict.go else Held(str(verdict.rule)))
 
 

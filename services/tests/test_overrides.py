@@ -71,7 +71,8 @@ def test_every_real_setting_has_a_kind_and_an_answer(tmp_path):
         # Nothing the phone may change is a list, a file, a secret or about who gets in.
         if allowed.editable:
             assert kind in ("switch", "number", "decimal", "text", "choice"), spot.name
-            assert not any(w in spot.name for w in ("auth", "token", "secret", "key", "sandbox", "url", "_dir", "_file")), spot.name
+            words = set(spot.name.replace(".", "_").split("_"))  # whole words, so `keyword_score` or `cap_tokens` is not a secret
+            assert not words & {"auth", "token", "secret", "secrets", "key", "keys", "sandbox", "url", "dir", "file"}, spot.name
 
 
 def test_the_list_never_holds_a_secret(tmp_path):

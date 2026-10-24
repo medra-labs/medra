@@ -34,7 +34,7 @@ NIGHT = datetime(2026, 10, 19, 23, 30, tzinfo=ZONE)
 BASE = dict(enabled=True, has_agent=True, permission=Permission.ALLOW, approved=False, muted=False, now=NOON, quiet_hours="23:00-07:00", sent_today=0, cap=10)
 
 # Every way a notification can go, and what wins when several hold it: the order is the switch, an agent, the grant, the
-# mute, the quiet hours, the cap.
+# mute, the quiet hours, the cap, the learned form's interrupt.
 RULES = [
     ({}, True, SENT),
     ({"permission": Permission.ASK, "approved": True}, True, SENT),
@@ -54,6 +54,8 @@ RULES = [
     ({"now": NIGHT, "sent_today": 10}, False, Held.QUIET),
     ({"sent_today": 10}, False, Held.CAP),
     ({"sent_today": 3, "cap": 3}, False, Held.CAP),
+    ({"interrupt": True}, False, Held.INTERRUPT),
+    ({"interrupt": True, "sent_today": 10}, False, Held.CAP),
 ]
 
 
