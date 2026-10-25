@@ -175,6 +175,16 @@ it once, the first time a routine has done something (`offerBlock`). A routine's
 `QuestionWatch`, so its question becomes the same notification as any run's. A wake that a routed notification caused can be corrected in the log, as "not for this agent" or sent to another agent (`POST /router/corrections`), and the routines screen lists what the router learned for the agent from those corrections, each with a button to delete it. Tests: `RoutinesLogicTest`,
 `RoutineEditorUiTest`, `RoutinesViewModelTest`, `AwayBlockUiTest` and `AwayBlockPlacementTest`.
 
+**Routines that run on the phone by themselves** (`routines/PhonePlanRunner.kt`, the logic in `routines/PhonePlan.kt`). A
+routine whose triggers, checks and steps are all on the phone or a time runs on the phone, with no network at the moment it
+runs. The phone reads `GET /routines/phone-plan` on a push, when the server is reached, with the routines' background pass,
+after a restart and after an update, and keeps it. It sets one exact alarm for the next slot (`PhonePlanAlarmReceiver`,
+set again after a restart, a clock or zone change, an update or exact alarms being allowed); each change `RoutineWatch`
+hears goes to `PhonePlanRunner.heard` too. A run works in an expedited WorkManager job (`PhonePlanWorker`): the checks
+against the day facts the plan worked out ahead and the phone's clock, then the steps through `PhoneStepRunner.act`, each
+read back (`asAsked`), and "Al terminar" by the same `restorePlan` rule as the server. Each run, skipped ones too, waits on
+the phone and goes to `POST /routines/phone-runs` when it can. The limits are in `PhonePlanSettings`. Tests: `PhonePlanTest`.
+
 ## Widgets
 
 The code is in `widgets/`, with Glance 1.2 and WorkManager from the version catalog.

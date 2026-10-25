@@ -2887,6 +2887,7 @@ def _routine_words() -> dict[str, dict[str, str]]:
             "slot.time": "Time",
             "slot.minutes": "Minutes",
             "slot.text": "Text",
+            "runs.phone": "Runs on the phone, also with no connection",
         },
         "es": {
             "schedule.day": "Cada día a las {at}",
@@ -3137,6 +3138,7 @@ def _routine_words() -> dict[str, dict[str, str]]:
             "template.app_at_time.default.button": "Abrir",
             "template.despertador.name": "Despertar con la luz y la tele",
             "template.despertador.about": "A la hora que calcula el Despertador según tu primera cita, la luz del dormitorio amanece, la tele se enciende y te da los buenos días. Se prepara en el Despertador.",
+            "runs.phone": "Se hace en el móvil, también sin conexión",
         },
     }
 
@@ -3255,6 +3257,17 @@ class RoutineRepeat(Strict):
     dir: Path | None = Field(default=None, description="Where what it would propose and what it already proposed are kept. Unset, `repeats` inside wake_dir.")
 
 
+class RoutinePhonePlan(Strict):
+    """The routines whose triggers, checks and steps are all on the phone or a time (wake/phone_plan.py): the copy the phone
+    keeps and runs with no network, and the runs it sends back."""
+
+    days: int = Field(default=3, ge=1, le=14, description="How many days ahead the phone is given the routines' times and the day facts (holiday or not). Offline longer than this, a phone-only routine stops until the phone reads the plan again.")
+    slots_max: int = Field(default=60, ge=1, le=1000, description="The most times one routine is given ahead. A routine that starts more often runs on the phone only up to this many, until the plan is read again.")
+    check_seconds: float = Field(default=60.0, gt=0, description="How often the server looks whether the phone's plan changed, in seconds; when it did, it tells the phone through push, if push is set up.")
+    report_steps_max: int = Field(default=80, ge=1, description="The most steps one run the phone sends back may list.")
+    report_line_chars: int = Field(default=300, ge=20, description="The longest line or error of a step in a run the phone sends back, in characters; longer is cut.")
+
+
 class Routines(Strict):
     """What starts a routine and what it needs before it may run (wake/triggers.py, wake/admit.py, docs/PLATFORM.md
     "Routines for many people")."""
@@ -3274,6 +3287,7 @@ class Routines(Strict):
     phone: RoutinePhone = Field(default_factory=RoutinePhone, description="How a routine's steps reach the phone and come back.")
     templates: RoutineTemplates = Field(default_factory=RoutineTemplates, description="The templates a routine is set up from.")
     repeat: RoutineRepeat = Field(default_factory=RoutineRepeat, description="Noticing a change the person repeats, and proposing it as a routine.")
+    phone_plan: RoutinePhonePlan = Field(default_factory=RoutinePhonePlan, description="The routines that run on the phone by themselves, with no network.")
     words: dict[str, dict[str, str]] = Field(default_factory=_routine_words, description="How a routine's starts, what it needs and where to turn it on are said to the person, by language code; English is the fallback.")
 
 

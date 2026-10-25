@@ -102,6 +102,7 @@ from medra.wake.admit import access
 from medra.wake.facts import FactReader
 from medra.wake.home import EchoBook, HomeFacts, HomeWatch, connector
 from medra.wake.phone_steps import PhoneSteps, add_phone_step_routes, calendar_ongoing
+from medra.wake.phone_plan import PhonePlan, add_phone_plan_routes
 from medra.wake.watch import PhoneTriggers, add_watch_routes, known_places
 from medra.wake.triggers import words_of
 from medra.wake.routines import Routine, RoutineBook, RoutineError, change_of as routine_change
@@ -776,6 +777,11 @@ def create_app(
     )
     waker.steps.phone = phone_steps.run
     phone_triggers.on_end = phone_steps.ended
+    # The routines whose parts are all on the phone or a time run there by themselves, from a copy (wake/phone_plan.py):
+    # the server runs none the phone holds, and writes the runs the phone sends back to the wake log.
+    phone_plan = PhonePlan(settings, waker, routines.every, lambda: known_places(learner.inferred, settings, waker.now().date()), active)
+    waker.on_phone = phone_plan.owns
+    phone_triggers.owned = phone_plan.owns
     routines.access = access(settings, learner.store.kind_on, lambda: the_connection(settings) is not None, phone_triggers.grants.has, pushed)
     # What a routine checks before it runs and what its read steps read (wake/facts.py), from what the server has.
     waker.facts = FactReader(settings, waker.now, calendar=learner.calendar, calendar_fresh=alarm_clock.calendar_fresh, forecast=forecast, wakes=waker.log.rows)
@@ -925,6 +931,8 @@ def create_app(
             tasks.append(asyncio.create_task(phone_triggers.run(lambda: pusher.ping(notices.endpoints()))))
             # A routine that lasts while a calendar event does puts its phone settings back when the event ends.
             tasks.append(asyncio.create_task(phone_steps.follow_calendar(routines.every, calendar_now)))
+            # Tells the phone through push when its plan of phone-only routines changes (wake/phone_plan.py).
+            tasks.append(asyncio.create_task(phone_plan.run(lambda: pusher.ping(notices.endpoints()))))
         tasks.append(asyncio.create_task(backups.loop()))
         # Conversations from before titles existed are named once, in the background, so startup never waits for the titler.
         tasks.append(asyncio.create_task(titles.backfill()))
@@ -985,6 +993,7 @@ def create_app(
 
     add_watch_routes(app, phone_triggers, authorize)
     add_phone_step_routes(app, phone_steps, authorize)
+    add_phone_plan_routes(app, phone_plan, authorize)
     add_wake_routes(app, waker, routines, book, authorize, plan=routine_plan, step_line=routine_step_line, templates=templates, repeats=repeats)
     add_router_routes(app, waker, router, router_memory, book, authorize)
     add_away_routes(app, away_world, away_seen, authorize)

@@ -4442,5 +4442,29 @@
   "routines.phone.check_seconds": {
     "title": "Cada cuánto mira el calendario",
     "description": "Cada cuánto mira el servidor si terminó un evento del calendario que dura una rutina, en segundos, para volver a poner sus ajustes."
+  },
+  "routines.phone_plan": {
+    "title": "Rutinas solo en el móvil",
+    "description": "Las rutinas que el móvil hace por su cuenta, sin red: la copia que guarda y lo que hizo, que manda de vuelta."
+  },
+  "routines.phone_plan.days": {
+    "title": "Días por delante",
+    "description": "Cuántos días por delante recibe el móvil las horas de las rutinas y los datos del día (festivo o no). Si pasa más tiempo sin red, la rutina se para hasta que el móvil vuelva a leer el plan."
+  },
+  "routines.phone_plan.slots_max": {
+    "title": "Horas por rutina",
+    "description": "Cuántas horas por delante recibe como mucho una rutina. Si empieza más a menudo, el móvil hace solo esas hasta que lea el plan otra vez."
+  },
+  "routines.phone_plan.check_seconds": {
+    "title": "Cada cuánto se mira el plan",
+    "description": "Cada cuántos segundos mira el servidor si cambió el plan del móvil; si cambió, se lo dice al móvil por push, si está configurado."
+  },
+  "routines.phone_plan.report_steps_max": {
+    "title": "Pasos por ejecución",
+    "description": "Cuántos pasos puede listar como mucho una ejecución que manda el móvil."
+  },
+  "routines.phone_plan.report_line_chars": {
+    "title": "Largo de cada línea",
+    "description": "Cuántos caracteres puede tener la línea o el error de un paso que manda el móvil; lo que pase se corta."
   }
 }

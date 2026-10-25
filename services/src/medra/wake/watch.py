@@ -287,6 +287,8 @@ class PhoneTriggers:
         self._version: str | None = None
         # Told a routine's id when the last of its held states ends (PhoneSteps.ended).
         self.on_end: Callable[[str], Any] | None = None
+        # Whether the phone holds a routine and runs it by itself (wake/phone_plan.py): such a routine is not started here.
+        self.owned: Callable[[str], bool] = lambda routine_id: False
 
     def holds(self, routine: str) -> bool:
         """Whether a held trigger of [routine] the phone notices lasts now."""
@@ -326,6 +328,8 @@ class PhoneTriggers:
         ended: list[str] = []
         late: list[str] = []
         for routine in _active(self.routines()):
+            if self.owned(routine.id):
+                continue
             for index, trigger in enumerate(triggers_of(routine)):
                 way = fits(trigger, fired, places)
                 if way is None:

@@ -133,6 +133,8 @@ object RoutineWatch {
   /** A change heard: sent at once when the list asks for it, kept to send again otherwise. */
   fun heard(context: Context, heard: Heard, atMillis: Long = System.currentTimeMillis()) {
     val app = context.applicationContext
+    // A routine the phone runs by itself starts here, with no network (PhonePlanRunner.kt); the server takes the rest.
+    runCatching { PhonePlanRunner.heard(app, heard, atMillis) }
     val body = firedOf(heard, kept(app), UUID.randomUUID().toString(), iso(atMillis), settings.titleMaxChars, settings.textMaxChars) ?: return
     enqueue(app, body)
     flushSoon(app)
@@ -333,6 +335,8 @@ object WifiWatch {
 class RoutineWatchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
   override suspend fun doWork(): Result {
     runCatching { RoutineWatch.refresh(applicationContext) }
+    // The plan of the routines the phone runs by itself is read with the same pass, so its days ahead keep coming.
+    runCatching { PhonePlanRunner.refresh(applicationContext) }
     return Result.success()
   }
 }

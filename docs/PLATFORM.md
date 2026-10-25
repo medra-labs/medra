@@ -542,7 +542,7 @@ trigger, fact and phone step, with and without what each needs.
 Every limit and default above is a setting with a value, not a code path: `routines.facts.max_age_minutes`, `routines.repeat.*`, `routines.watch.notification_apps_max`, `routines.place.radius_m`,
 `routines.home.for_max_minutes`, `routines.phone.answer_seconds`, `routines.turn.notify_max_per_run`,
 `routines.turn.thinking_roles`, `routines.turn.previous_runs`, `routines.turn.notes_max_chars`, `routines.turn.min_interval_minutes`,
-`routines.retry.max`, `routines.missing_hold_hours`, `routines.fail_streak`, and the steps' existing `steps.*`.
+`routines.retry.max`, `routines.missing_hold_hours`, `routines.fail_streak`, `routines.phone_plan.*`, and the steps' existing `steps.*`.
 
 ### Batches
 

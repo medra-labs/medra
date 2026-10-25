@@ -474,6 +474,7 @@
     <string name="routine_channel">From your routines</string>
     <string name="routine_channel_about">Notices a routine posts, with buttons such as Done or Open Maps.</string>
     <string name="routine_notice_title">From a routine</string>
+    <string name="routine_running">Medra is doing a routine</string>
     <string name="alarm_stop">Stop</string>
     <string name="alarm_snooze">Snooze %1$d min</string>
     <string name="alarm_fallback_title">Phone alarm as a backup</string>
