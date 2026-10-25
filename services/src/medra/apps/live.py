@@ -1,7 +1,8 @@
 """Live apps: their data comes from a source read again on a schedule, not from a note.
 
-Two sources ship. The weather reads the forecast (no model call), and the app's screen is the template's own program
-filled with it. A live screen runs the agent named in `app_live_agent`, with only the tools that read and that the
+Three sources ship. The weather reads the forecast (no model call), and the app's screen is the template's own program
+filled with it. The panel views (sleep, workouts, code, home, correlations) read the person's own figures through one
+rule (apps/panel.py), also with no model call. A live screen runs the agent named in `app_live_agent`, with only the tools that read and that the
 agent allows without asking (the day card's machinery, `proactive.quiet_turn`), and keeps the screen and the widget it
 wrote once the reader has passed them. Each app keeps its last good result, with the time it was made, in
 `apps_dir/live/<id>.json`. A try that fails keeps that result and records when it failed, so the person sees the
@@ -19,6 +20,7 @@ from datetime import datetime
 from typing import Any
 
 from medra.apps.book import AppBook, Instance
+from medra.apps.panel import PANEL_VIEWS, PanelSources
 from medra.apps.template import AppError
 from medra.harness.loop import Check
 from medra.harness.manifest import AgentManifest
@@ -116,6 +118,8 @@ class LiveApps:
         self.check = check
         # Told when a live app made its screen again (medra/wake/signals.py).
         self.signals = signals
+        # Where the panel views read their figures (apps/panel.py); the server gives it once learning is set up.
+        self.panel: PanelSources | None = None
         self.locks: dict[str, asyncio.Lock] = {}
 
     async def get(self, app_id: str) -> dict[str, Any]:
@@ -142,7 +146,13 @@ class LiveApps:
         previous = self.book.snapshot(app.id) or {}
         now = self.book.now()
         try:
-            made = await self._weather(app) if self.book.template(app.template).view == "weather" else await self._screen(app, now)
+            view = self.book.template(app.template).view
+            if view == "weather":
+                made = await self._weather(app)
+            elif view in PANEL_VIEWS:
+                made = await self._panel(app)
+            else:
+                made = await self._screen(app, now)
         except LiveError as error:
             self._failed(app, previous, now, str(error), error.key)
             return
@@ -165,6 +175,12 @@ class LiveApps:
             raise LiveError(f"no place called {place}", "not_found")
         return {"forecast": found}
 
+    async def _panel(self, app: Instance) -> dict[str, Any]:
+        if self.panel is None:
+            raise LiveError("the panel's sources are not set up on this server")
+        template = self.book.template(app.template)
+        return {"panel": await self.panel.figures(template.view, app.params, template.numbers)}
+
     async def _screen(self, app: Instance, now: datetime) -> dict[str, Any]:
         agent = self.agent()
         if agent is None:
@@ -172,10 +188,11 @@ class LiveApps:
         return await make_live_screen(self.settings, agent, self.provider_of(agent), self.tools, self.check, app, now)
 
     async def refresh_due(self) -> list[str]:
-        """What the schedule does: makes again the live apps that are due, only the weather unless `app_live_schedule` is on."""
+        """What the schedule does: makes again the live apps that are due, only those with no model call (the weather and
+        the panel views) unless `app_live_schedule` is on."""
         done = []
         for app in self.book.live_apps():
-            cheap = self.book.template(app.template).view == "weather"
+            cheap = self.book.template(app.template).view != "live"
             if app.state != "active" or not (cheap or self.settings.app_live_schedule) or not self.book.due(app):
                 continue
             try:

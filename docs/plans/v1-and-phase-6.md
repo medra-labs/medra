@@ -87,6 +87,7 @@ Rule for every step: **shadow first** (Medra computes and logs, the old system a
 **P6 · Panel views as Medra apps (phone, 2–3 h)**
 - Goal: sleep, workouts, code, correlations and home (temperature, humidity, plug through HA) as Medra apps.
 - Side by side: the brainserver panel stays up; same numbers for the same day. Correlations read the import until Medra has enough data.
+- Prepared (2026-10-25): five live templates (Sueño, Entrenos, Código, Casa, Correlaciones) read through one rule, `apps/panel.py`, and `GET /panel/{view}` gives the same figures for the comparison. Código waits for the GitHub connector and Casa for the sensors the person picks. What is still open is in `DECISIONS.md`, Open.
 
 **P7 · Daily summary and weekly reflection (server, 45 min)**
 - Goal: the adviser's 23:30 review, Sunday reflection and the morning summary replace Hermes's.

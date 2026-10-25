@@ -1,0 +1,156 @@
+{
+  "id": "code",
+  "name": "Code",
+  "icon": "code",
+  "kind": "live",
+  "view": "code",
+  "fits": [
+    "panel"
+  ],
+  "title": "{what}",
+  "description": "The person's commits per day from the GitHub connector, for the repositories they name: this week, this month and the days as bars. With no GitHub connector it says it waits for one. It keeps no note.",
+  "params": [
+    {
+      "name": "what",
+      "label": "Name",
+      "kind": "text",
+      "default": "Code",
+      "hint": "the app's name in the person's language: Código, Code"
+    },
+    {
+      "name": "repos",
+      "label": "Repositories",
+      "kind": "text",
+      "default": "",
+      "allow_empty": true,
+      "is_list": true,
+      "hint": "the repositories to count as owner/name with commas, as the person named them: JoseEstevez520/medra; never guess one"
+    },
+    {
+      "name": "author",
+      "label": "Author",
+      "kind": "text",
+      "default": "",
+      "allow_empty": true,
+      "hint": "a GitHub username to count only their commits, only if the person said it"
+    }
+  ],
+  "reads": [
+    "GitHub, through its connector"
+  ],
+  "keeps": [
+    "Nothing of yours"
+  ],
+  "unlocks": [
+    "Commits this week and month",
+    "The days you committed, as bars",
+    "Each repository's count"
+  ],
+  "numbers": {
+    "week_days": 7,
+    "month_days": 30
+  },
+  "texts": {
+    "en": {
+      "making": "The figures are read when the app opens.",
+      "failed": "The figures could not be read just now. It tries again in a few minutes.",
+      "state_no_connector": "This app waits for the GitHub connector. Once you add it in Connectors, your commits per day show here.",
+      "state_connector_off": "The GitHub connector ({connector}) is added but not connected now. Connect it in Connectors.",
+      "state_no_tool": "The GitHub connector ({connector}) does not offer a tool to list commits.",
+      "state_denied": "You said no to listing commits through {connector}. Change it in Connectors to see them here.",
+      "state_no_repos": "Name the repositories to count, such as owner/name, in the app's settings.",
+      "state_failed": "GitHub did not answer for any repository just now. It tries again in a few minutes.",
+      "this_week": "This week",
+      "commits_week": "commits",
+      "this_month": "This month",
+      "active_days": "on {n} of {days} days",
+      "week": "Week",
+      "month": "Month",
+      "commits_label": "Commits",
+      "repos": "Repositories",
+      "commit_one": "commit",
+      "commits": "commits",
+      "weekdays": "M,T,W,T,F,S,S",
+      "some_failed": "GitHub did not answer for {repos}; they are left out.",
+      "counted_from": "It counts the latest {n} commits of each repository."
+    },
+    "es": {
+      "making": "Las cifras se leen al abrir la app.",
+      "failed": "Ahora mismo no se pudieron leer las cifras. Lo vuelve a intentar en unos minutos.",
+      "state_no_connector": "Esta app espera al conector de GitHub. Cuando lo añadas en Conectores, aquí verás tus commits por día.",
+      "state_connector_off": "El conector de GitHub ({connector}) está añadido, pero ahora no está conectado. Conéctalo en Conectores.",
+      "state_no_tool": "El conector de GitHub ({connector}) no ofrece una herramienta para listar commits.",
+      "state_denied": "Dijiste que no a listar commits con {connector}. Cámbialo en Conectores para verlos aquí.",
+      "state_no_repos": "Di qué repositorios cuenta, como usuario/nombre, en los ajustes de la app.",
+      "state_failed": "GitHub no respondió para ningún repositorio. Lo vuelve a intentar en unos minutos.",
+      "this_week": "Esta semana",
+      "commits_week": "commits",
+      "this_month": "Este mes",
+      "active_days": "en {n} de {days} días",
+      "week": "Semana",
+      "month": "Mes",
+      "commits_label": "Commits",
+      "repos": "Repositorios",
+      "commit_one": "commit",
+      "commits": "commits",
+      "weekdays": "L,M,X,J,V,S,D",
+      "some_failed": "GitHub no respondió para {repos}; se quedan fuera.",
+      "counted_from": "Cuenta los últimos {n} commits de cada repositorio."
+    }
+  },
+  "locales": {
+    "es": {
+      "name": "Código",
+      "reads": [
+        "GitHub, con su conector"
+      ],
+      "keeps": [
+        "Nada tuyo"
+      ],
+      "unlocks": [
+        "Commits de la semana y del mes",
+        "Los días con commits, en barras",
+        "Cuántos tiene cada repositorio"
+      ],
+      "params": {
+        "what": "Nombre",
+        "repos": "Repositorios",
+        "author": "Autor"
+      },
+      "defaults": {
+        "what": "Código"
+      }
+    }
+  },
+  "screen": [
+    "root = Reply([top, range, charts, head, repos, foot])",
+    "$range = 0",
+    "top = Group([week, month], \"row\")",
+    "week = Stat({{text.this_week}}, {{data.week_text}}, {{data.week_note}})",
+    "month = Stat({{text.this_month}}, {{data.month_text}}, {{data.month_note}})",
+    "range = Tabs([{\"label\": {{text.week}}}, {\"label\": {{text.month}}}], $range)",
+    "charts = Detail([wbars, mbars], $range)",
+    "wbars = Bars({{data.week}}, {{text.commits_label}}, {{data.week_labels}}, {{data.highlight_week}}, null, {{data.week_max}})",
+    "mbars = Bars({{data.month}}, {{text.commits_label}}, {{data.month_labels}}, {{data.highlight_month}}, null, {{data.month_max}})",
+    "head = Heading({{text.repos}}, 2)",
+    "repos = Group(@Each({{data.repos}}, \"r\", Row(r.title, null, null, r.meta, null, null, \"git-commit-horizontal\")))",
+    "foot = Text({{data.footnote}}, true)"
+  ],
+  "widget": [
+    "root = Reply([week, wbars])",
+    "week = Stat({{text.this_week}}, {{data.week_text}}, {{data.week_note}})",
+    "wbars = Bars({{data.week}}, {{text.commits_label}}, {{data.week_labels}}, {{data.highlight_week}}, null, {{data.week_max}})"
+  ],
+  "variants": {
+    "waiting": {
+      "screen": [
+        "root = Reply([hero])",
+        "hero = Hero(\"code\", {{app.name}}, {{data.status_text}})"
+      ],
+      "widget": [
+        "root = Reply([now])",
+        "now = Stat({{app.name}}, \"-\", {{data.status_text}})"
+      ]
+    }
+  }
+}

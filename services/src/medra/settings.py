@@ -2651,6 +2651,40 @@ class Steps(Strict):
     app_runs: int = Field(default=5, ge=1, description="How many of a routine's last runs an app reads with medra.routines.runs.")
 
 
+PANEL_VIEWS = ("sleep", "workouts", "code", "home", "correlations")
+
+
+class Panel(Strict):
+    """The person's own figures as apps (apps/panel.py): sleep, workouts, code, the home's sensors and simple
+    correlations, each read by one rule from what Medra keeps or reaches, and `GET /panel/{view}` with the same figures."""
+
+    night_models: list[str] = Field(
+        default_factory=lambda: ["sleep.rules", "import.brain-tracker"],
+        description="The models a night is read from, by preference: for each morning the first one that has it. The sleep rule first, then brain-tracker's import.",
+    )
+    workout_labels: list[str] = Field(default_factory=lambda: ["workout"], description="A visit row with one of these labels is a workout wherever it was (an imported session). A visit to the gym the person named counts too (learning.brain_tracker.workout_category).")
+    refresh_minutes: dict[str, float] = Field(
+        default_factory=lambda: {"sleep": 30, "workouts": 30, "code": 60, "home": 5, "correlations": 60},
+        description="How old each view's figures may be before opening the app reads them again, in minutes.",
+    )
+    code_catalog: str = Field(default="github", description="The connector the Código app reads commits from: the one added from this catalog entry, or named so.")
+    code_tool: str = Field(default="list_commits", description="The connector's tool that lists a repository's commits. It is called with owner, repo, perPage and, when the person names one, author.")
+    code_per_page: int = Field(default=100, ge=1, le=100, description="How many of the latest commits a repository gives each time.")
+    code_max_repos: int = Field(default=10, ge=1, description="The most repositories one app counts.")
+    home_device_classes: dict[str, str] = Field(
+        default_factory=lambda: {"temperature": "temperature", "humidity": "humidity", "power": "power"},
+        description="For each reading of the Casa app, the device class of the sensors offered to pick from while none is chosen. Nothing is picked by itself.",
+    )
+    max_days: int = Field(default=365, ge=7, description="The most days back one read covers, in an app or in GET /panel/{view}.")
+
+    @field_validator("refresh_minutes")
+    @classmethod
+    def every_view(cls, value: dict[str, float]) -> dict[str, float]:
+        if set(value) != set(PANEL_VIEWS) or any(v <= 0 for v in value.values()):
+            raise ValueError(f"refresh_minutes names each of {', '.join(PANEL_VIEWS)} with a number above zero")
+        return value
+
+
 class HomeAssistant(Strict):
     """The person's Home Assistant as one of their own hosts (medra/home_assistant.py, docs/PLATFORM.md "Home Assistant"):
     an address and a long-lived token, checked with `GET /api/` and `GET /api/config`, kept as a connection of the network
@@ -3018,6 +3052,7 @@ class Settings(Strict):
     backup: Backup = Field(default_factory=Backup, description="A copy of the data folder each night, kept as dated archives.")
     steps: Steps = Field(default_factory=Steps, description="Routines of fixed steps: what a routine does on the server with no model, checked, retried and with a fallback.")
     home_assistant: HomeAssistant = Field(default_factory=HomeAssistant, description="The person's Home Assistant as one of their own hosts, with its token kept once in the vault.")
+    panel: Panel = Field(default_factory=Panel, description="The person's own figures as apps: sleep, workouts, code, home and correlations (apps/panel.py).")
     forget: Forget = Field(default_factory=Forget, description="Deleting everything Medra knows about the person.")
     memory_history_max: int = Field(default=500, ge=1, description="How many lines that no longer hold the history of one note keeps; the same for learned facts and for preferences.")
     approval_seconds: float = Field(default=120.0, gt=0, description="How long a question to the person waits for an answer before it counts as no.")
@@ -3537,6 +3572,7 @@ class Settings(Strict):
             "learning": "learning or practising a topic: lessons, cards, a quiz",
             "media": "things to watch, read or listen to, as a feed or a shelf",
             "collection": "things the person keeps: books read, films seen, a wishlist",
+            "panel": "the person's own figures Medra already keeps or reaches: their sleep, workouts, commits, the home's sensors",
             "other": "none of these",
         },
         description="The kinds of app the planner names in a plan's design. A template says which kinds it is a base for (`fits`), and the builder may not start an app of another kind from it.",

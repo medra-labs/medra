@@ -103,7 +103,12 @@ def entity_rows(states: Any, limit: int) -> list[dict[str, Any]]:
         attributes = item.get("attributes") if isinstance(item.get("attributes"), dict) else {}
         name = attributes.get("friendly_name")
         entity = item["entity_id"]
-        rows.append({"entity_id": entity, "name": name if isinstance(name, str) and name.strip() else entity, "domain": entity.split(".", 1)[0], "state": str(item.get("state", ""))})
+        row = {"entity_id": entity, "name": name if isinstance(name, str) and name.strip() else entity, "domain": entity.split(".", 1)[0], "state": str(item.get("state", ""))}
+        # A sensor's unit and device class, when it has them, so a reading can be shown and picked by what it measures.
+        for key, attribute in (("unit", "unit_of_measurement"), ("device_class", "device_class")):
+            if isinstance(attributes.get(attribute), str) and attributes[attribute].strip():
+                row[key] = attributes[attribute].strip()
+        rows.append(row)
     rows.sort(key=lambda r: (r["name"].casefold(), r["entity_id"]))
     return rows[:limit]
 

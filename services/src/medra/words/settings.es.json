@@ -4086,5 +4086,45 @@
  "learning.brain_tracker.duplicate_minutes": {
   "title": "Minutos para un duplicado",
   "description": "Dos entrenos del mismo día que empiezan a esta distancia en minutos o menos son el mismo, y también un entreno y una visita al gimnasio que Medra ya encontró y que se solapan así."
+ },
+ "panel": {
+  "title": "Panel",
+  "description": "Tus propias cifras como apps: sueño, entrenos, código, casa y correlaciones (apps/panel.py)."
+ },
+ "panel.night_models": {
+  "title": "Modelos de las noches",
+  "description": "De qué modelos se lee una noche, por preferencia: para cada mañana, el primero que la tiene. Primero la regla del sueño, luego lo importado de brain-tracker."
+ },
+ "panel.workout_labels": {
+  "title": "Etiquetas de entreno",
+  "description": "Una visita con una de estas etiquetas es un entreno, esté donde esté (una sesión importada). También cuenta una visita al gimnasio que nombraste (learning.brain_tracker.workout_category)."
+ },
+ "panel.refresh_minutes": {
+  "title": "Minutos entre lecturas",
+  "description": "Cuánto pueden tener las cifras de cada vista antes de que abrir la app las lea otra vez, en minutos."
+ },
+ "panel.code_catalog": {
+  "title": "Conector del código",
+  "description": "El conector del que la app Código lee los commits: el que se añadió desde esta entrada del catálogo, o el que se llama así."
+ },
+ "panel.code_tool": {
+  "title": "Herramienta de commits",
+  "description": "La herramienta del conector que lista los commits de un repositorio. Se llama con owner, repo, perPage y, si nombras uno, author."
+ },
+ "panel.code_per_page": {
+  "title": "Commits por repositorio",
+  "description": "Cuántos de los últimos commits da cada repositorio en cada lectura."
+ },
+ "panel.code_max_repos": {
+  "title": "Repositorios como máximo",
+  "description": "Cuántos repositorios cuenta una app como mucho."
+ },
+ "panel.home_device_classes": {
+  "title": "Clases de sensor de Casa",
+  "description": "Para cada lectura de la app Casa, la clase de dispositivo de los sensores que se ofrecen para elegir mientras no hay uno elegido. Nada se elige solo."
+ },
+ "panel.max_days": {
+  "title": "Días atrás como máximo",
+  "description": "Cuántos días atrás cubre una lectura como mucho, en una app o en GET /panel/{view}."
  }
 }

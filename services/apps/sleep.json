@@ -1,0 +1,154 @@
+{
+  "id": "sleep",
+  "name": "Sleep",
+  "icon": "moon",
+  "kind": "live",
+  "view": "sleep",
+  "fits": [
+    "panel"
+  ],
+  "title": "{what}",
+  "description": "The person's nights as Medra knows them: last night's hours, bedtime and wake time, and the week and month as bars. It reads the nights Medra learned or imported and keeps no note.",
+  "params": [
+    {
+      "name": "what",
+      "label": "Name",
+      "kind": "text",
+      "default": "Sleep",
+      "hint": "the app's name in the person's language: Sueño, Sleep"
+    },
+    {
+      "name": "goal",
+      "label": "Hours a night",
+      "kind": "number",
+      "default": 0,
+      "min": 0,
+      "max": 14,
+      "hide_when": 0,
+      "hint": "the hours a night the person aims for, only if they said it; 0 is no goal and the bars carry no line"
+    }
+  ],
+  "reads": [
+    "Your nights, as Medra learned them"
+  ],
+  "keeps": [
+    "Nothing of yours"
+  ],
+  "unlocks": [
+    "How long you slept last night",
+    "When you go to bed and wake up",
+    "Your week and month as bars"
+  ],
+  "numbers": {
+    "week_days": 7,
+    "month_days": 30,
+    "recent": 7
+  },
+  "texts": {
+    "en": {
+      "making": "The figures are read when the app opens.",
+      "failed": "The figures could not be read just now. It tries again in a few minutes.",
+      "empty": "No nights yet. They come in once Medra learns your sleep from the phone, or once your history is imported.",
+      "hours_minutes": "{h} h {m} min",
+      "hours_only": "{h} h",
+      "hours_unit": "h",
+      "hours_label": "Hours slept",
+      "last_night": "Last night",
+      "night_of": "Night before {date}",
+      "span": "{bed} – {wake}",
+      "nights_of": "{n} of {days} nights",
+      "delta_minutes": "{sign}{m} min",
+      "vs_last_week": "the week before",
+      "week_avg": "Week",
+      "month_avg": "Month",
+      "bedtime": "Bedtime",
+      "wake": "Wake up",
+      "median_month": "usual this month",
+      "week": "Week",
+      "month": "Month",
+      "recent": "Last nights",
+      "weekdays": "M,T,W,T,F,S,S"
+    },
+    "es": {
+      "making": "Las cifras se leen al abrir la app.",
+      "failed": "Ahora mismo no se pudieron leer las cifras. Lo vuelve a intentar en unos minutos.",
+      "empty": "Aún no hay noches. Llegan cuando Medra aprende tu sueño desde el móvil, o cuando se importa tu historial.",
+      "hours_minutes": "{h} h {m} min",
+      "hours_only": "{h} h",
+      "hours_unit": "h",
+      "hours_label": "Horas dormidas",
+      "last_night": "Anoche",
+      "night_of": "Noche antes del {date}",
+      "span": "{bed} – {wake}",
+      "nights_of": "{n} de {days} noches",
+      "delta_minutes": "{sign}{m} min",
+      "vs_last_week": "la semana anterior",
+      "week_avg": "Semana",
+      "month_avg": "Mes",
+      "bedtime": "Te acuestas",
+      "wake": "Te levantas",
+      "median_month": "lo habitual este mes",
+      "week": "Semana",
+      "month": "Mes",
+      "recent": "Últimas noches",
+      "weekdays": "L,M,X,J,V,S,D"
+    }
+  },
+  "locales": {
+    "es": {
+      "name": "Sueño",
+      "reads": [
+        "Tus noches, como las aprendió Medra"
+      ],
+      "keeps": [
+        "Nada tuyo"
+      ],
+      "unlocks": [
+        "Cuánto dormiste anoche",
+        "A qué hora te acuestas y te levantas",
+        "Tu semana y tu mes en barras"
+      ],
+      "params": {
+        "what": "Nombre",
+        "goal": "Horas por noche"
+      },
+      "defaults": {
+        "what": "Sueño"
+      }
+    }
+  },
+  "screen": [
+    "root = Reply([last, range, charts, avgs, times, head, recent])",
+    "$range = 0",
+    "last = Stat({{data.last_label}}, {{data.last_text}}, {{data.last_note}})",
+    "range = Tabs([{\"label\": {{text.week}}}, {\"label\": {{text.month}}}], $range)",
+    "charts = Detail([week, month], $range)",
+    "week = Bars({{data.week}}, {{text.hours_label}}, {{data.week_labels}}, {{data.highlight_week}}, {{data.goal_line}}, {{data.week_max}}, {{text.hours_unit}}, {{data.week_scores}})",
+    "month = Bars({{data.month}}, {{text.hours_label}}, {{data.month_labels}}, {{data.highlight_month}}, {{data.goal_line}}, {{data.month_max}}, {{text.hours_unit}}, {{data.month_scores}})",
+    "avgs = Group([wavg, mavg], \"row\")",
+    "wavg = Stat({{text.week_avg}}, {{data.week_avg_text}}, {{data.week_note}}, {{data.week_delta}}, null, \"more\", null, null, null, {{data.vs_text}})",
+    "mavg = Stat({{text.month_avg}}, {{data.month_avg_text}}, {{data.month_note}})",
+    "times = Group([bed, wake], \"row\")",
+    "bed = Stat({{text.bedtime}}, {{data.bed_text}}, {{text.median_month}})",
+    "wake = Stat({{text.wake}}, {{data.wake_text}}, {{text.median_month}})",
+    "head = Heading({{text.recent}}, 2)",
+    "recent = Group(@Each({{data.recent}}, \"e\", Row(e.title, null, e.text, e.meta, null, null, \"moon\")))"
+  ],
+  "widget": [
+    "root = Reply([last, week])",
+    "last = Stat({{data.last_label}}, {{data.last_text}}, {{data.last_note}})",
+    "week = Bars({{data.week}}, {{text.hours_label}}, {{data.week_labels}}, {{data.highlight_week}}, {{data.goal_line}}, {{data.week_max}}, {{text.hours_unit}}, {{data.week_scores}})"
+  ],
+  "variants": {
+    "waiting": {
+      "screen": [
+        "root = Reply([hero])",
+        "hero = Hero(\"moon\", {{app.name}}, {{data.status_text}})"
+      ],
+      "widget": [
+        "root = Reply([now])",
+        "now = Stat({{app.name}}, \"-\", {{data.status_text}})"
+      ]
+    }
+  }
+}
