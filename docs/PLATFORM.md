@@ -236,6 +236,66 @@ Where people end up programming in these tools is always the same two places: pa
 expressions) and conditions written as code. Where they lose trust is runs that silently do not happen: a locked phone,
 a battery killer, a delay. The design below keeps both out.
 
+### What we take from AI agent tools
+
+Studied on 2026-10-25 from each tool's documentation and what its users report. These run a model on a schedule or an
+event, which is what a routine's model turn is. Only the named mechanism is taken.
+
+| Reference | What we take | What we avoid |
+|---|---|---|
+| Claude Code scheduled tasks (`/schedule`) | The saved prompt is the run's assignment and never counts as the person's yes; text that comes with a trigger arrives labelled as data and is acted on only when the prompt says so; a run whose connection is missing is held with a line saying why, then the task turns itself off; a one-off run turns itself off when done | A run marked done when the session ended, whether or not the work was done |
+| Claude Code `/loop`, hooks | Hooks: fixed commands at set points around the model, with no model deciding them | Schedules that end with the session, or expire after seven days, without the person knowing |
+| OpenAI Codex scheduled tasks | The choice between a run that continues its own conversation and one that starts fresh | An inbox that fills with runs that found nothing |
+| ChatGPT Tasks and event tasks | Before saving, the person reviews three parts: trigger, condition, prompt | A notice on every run, with nothing new in it, a complaint reviewers repeat |
+| ChatGPT agent, OpenAI Agent Builder | A stop for the person's yes before an act with consequences, as one kind of node | A builder canvas (Agent Builder closes on 2026-11-30) |
+| Gemini scheduled actions | A summary of the schedule shown back before it is saved | Runs "within an hour" of the time asked |
+| Jules, Devin | Each schedule keeps the list of runs it made | Playbooks rewritten by the model from past runs |
+| Perplexity Tasks | An end date on a task | — |
+| Manus | A schedule's runs with their success rate | Retrying every failed job, whatever it already did |
+| Cursor automations | Per-automation notes that persist across runs, which the person can read, edit or turn off | Notes written from text that arrived with the trigger (their docs warn it can corrupt them) |
+| GitHub agentic workflows (`gh aw`), Copilot coding agent | Read-only by default; writes only through a short declared list, each with a maximum per run | Writes the model chooses freely |
+| OpenClaw heartbeat | "Nothing to report" sends nothing; a checklist with nothing due skips the model call; active hours | A model turn every 30 minutes over the whole history: the cost users report most |
+| Hermes agent cron | `[SILENT]` sends nothing but keeps the output; a failure always reaches the person; a script before the run can say "do not wake the model"; the previous run's useful output passed to the next; a run cannot schedule runs; a streak of failures said once, not on each one; transient errors retried before any model call | Memory of every earlier chat |
+| Lindy, Zapier Agents | Lindy's safe mode: a side effect waits for a yes | Approval written as words in the instructions, which the model may or may not follow |
+| n8n AI agent, Relay.app | The approval shows the exact values the tool will get; Relay asks a person only when the output is empty or invalid | Approvals routed to a channel the person did not choose |
+| Microsoft Copilot Studio | A trigger's payload goes to the agent as a message; testing a trigger against a recent real event | Every recurrence billed as a message, so a short interval costs without anyone noticing |
+
+What repeats: a run that has nothing to say should say nothing, and the tools that lack this are the ones people call
+noisy; the second complaint is cost, and it comes from model turns that wake often over a long history. Approvals that
+work are a step or a per-tool rule, not words in a prompt.
+
+What it changes or confirms in Medra:
+
+- **Cuándo.** Confirms one scheduler and triggers in a closed table. Changes: a `time` trigger may be `once`, and any
+  routine may carry an `until` date; when it passes, the routine turns itself off and the card says "Terminada"
+  (Claude's one-off runs, Perplexity's end date). See Triggers.
+- **Solo si.** Confirms guards that read facts, not a model. Changes: guards are checked before the model turn wakes, so a
+  routine whose guards do not hold costs no model call (Hermes's pre-run script, OpenClaw's skipped heartbeat). See
+  Guards.
+- **Pasos and the model turn.** Confirms the split: fixed steps run as hooks do, and the model writes texts beside them
+  (`prepare`), as `gh aw`'s safe outputs. Changes: values from `read` steps and the trigger reach the model turn as quoted
+  data, never as instructions (Claude's fire payload). A routine's turn may call `notify` at most
+  `routines.turn.notify_max_per_run` (1) times, and cannot propose or run routines (Hermes). See Passing values.
+- **Notifying.** Confirms that silence is the default: a turn notifies only by calling `notify`, through the gate. A run
+  that said nothing is logged and sends nothing, as Hermes's `[SILENT]`; a failed run always shows in "Mientras no
+  estabas".
+- **Memory between runs.** Today the turn runs in the routine's own conversation and is sent every earlier turn. Changes:
+  the conversation stays as the record the person reads, but the turn is sent only its prompt, the last
+  `routines.turn.previous_runs` (3) runs that produced something (Hermes's `continuity`), and the routine's notes: a
+  short text (`routines.turn.notes_max_chars`, 2000) the turn may rewrite, shown on the card, which the person can edit
+  or clear (Cursor's memories). Steps keep no values between runs, as before.
+- **Approvals.** Confirms what exists: a tool that asks waits for the person and expires if nobody answers. Changes: the
+  question shows the exact values the tool will get (n8n). Nothing is approved by the prompt's words.
+- **Failure.** A run is retried only for a transient error before the model was called and before any step changed
+  anything, up to `routines.retry.max` (2) times. A missing connection holds runs with a line on the card; after
+  `routines.missing_hold_hours` (72) the routine pauses itself and says why (Claude). After
+  `routines.fail_streak` (3) failures in a row, one notice says so; the same error again is not sent again (Hermes).
+- **Cost.** `admit` refuses a routine with a prompt that would wake more often than
+  `routines.turn.min_interval_minutes` (60); a routine of steps alone has no minimum (Claude's hourly floor, OpenClaw's
+  costs).
+- **Setting up.** Confirms drafts that stay off until activated. Changes: the draft says its next run as a date and time
+  ("Próxima vez: martes, 7:00"), as `/schedule` and Gemini confirm theirs.
+
 ### The shape
 
 A routine reads in four parts, the same in the data and in the card:
@@ -298,6 +358,9 @@ needs, and how the card says it.
   the 15-minute batch. A notification from a watched app goes at once; the rest still waits for the batch.
 - **"While" triggers.** `calendar`, `place`, `phone` (charging, Wi-Fi, Bluetooth) and `home` can be held: the routine
   starts when the state begins and ends when it ends. This is what makes "Al terminar" possible.
+- **Once, and until.** A `time` or `moment` trigger may say `once`: after its run the routine turns itself off and the
+  card says "Terminada". Any routine may carry `until`, a date after which it turns itself off the same way ("Recuérdame
+  la pastilla hasta el viernes"). This follows Claude Code's one-off runs and Perplexity's end date.
 - **Mode.** One run at a time, as today (`STILL_RUNNING`). A trigger that fires during a run is logged and dropped.
   The per-routine cooldown stays.
 - **Its own echo.** A `home` change caused by the routine's own call is not a trigger. Home Assistant gives each service
@@ -332,6 +395,8 @@ source, what it needs, how fresh it must be, and what a guard does when it canno
   rains say A, else say B" is two steps with opposite guards. There is no "else" block, no jump, no loop.
 - **Two thresholds** (case 16) are two routines from one template ("Mantén la humedad entre 55 y 70 %"), each with one
   trigger. The card shows them as one idea with two parts.
+- **Before the model.** Guards are checked before anything runs, the model turn included. A routine whose guards do not
+  hold costs no model call and is logged as held, with the guard that held it.
 - **No model decides a guard.** A guard reads a fact. "Only if the model thinks it is worth it" is not a guard: that is a
   routine with a prompt, which already exists.
 
@@ -352,6 +417,8 @@ source, what it needs, how fresh it must be, and what a guard does when it canno
 - **Each run keeps its own.** The values live in the run's file (`steps/runs/<run>.json`), so a resumed run has them and
   two runs never share them. Text from a notification is the person's data, not instructions: it may go into a step's
   text and into a model turn's prompt only as quoted data.
+- **What the model turn is given.** The trigger's detail and the `read` values go into the turn's prompt as one quoted
+  block, labelled as data, as Claude Code does with a fire payload. The turn acts on them only as its prompt says.
 
 #### Steps on the phone
 
@@ -434,7 +501,9 @@ trigger, fact and phone step, with and without what each needs.
   real cases above.
 - **Expressions, formatting, maths, regular expressions.** These are where every tool studied ends up programming.
   A value is shown as its fact gives it.
-- **Variables the person sets, or values kept between runs.** A fact or an app's entries holds state; a routine does not.
+- **Variables the person sets, or values kept between runs.** A fact or an app's entries holds state; a routine's
+  steps do not. A routine's model turn has its notes and its last runs (see "What we take from AI agent tools"), which
+  the person can read and clear.
 - **A model in a guard, or a model choosing a device.** The model writes texts beside the steps, as today.
 - **Turning Wi-Fi, mobile data or airplane mode on or off.** Android does not let apps do it.
 - **Opening an app from the background, or sending a message with no connection the person set up.**
@@ -467,7 +536,9 @@ trigger, fact and phone step, with and without what each needs.
 
 Every limit and default above is a setting with a value, not a code path: `routines.facts.<fact>.if_unknown` and
 `max_age_minutes`, `routines.repeat.*`, `routines.watch.notification_apps_max`, `routines.place.radius_m`,
-`routines.home.for_max_minutes`, `routines.phone.answer_seconds`, and the steps' existing `steps.*`.
+`routines.home.for_max_minutes`, `routines.phone.answer_seconds`, `routines.turn.notify_max_per_run`,
+`routines.turn.previous_runs`, `routines.turn.notes_max_chars`, `routines.turn.min_interval_minutes`,
+`routines.retry.max`, `routines.missing_hold_hours`, `routines.fail_streak`, and the steps' existing `steps.*`.
 
 ### Batches
 
@@ -482,6 +553,7 @@ Every limit and default above is a setting with a value, not a code path: `routi
 | 7 | Phone + server | Typed slots and their pickers in the plan card, "Cuándo", "Solo si", "Al terminar", the "+ dato" chip; `ideas()` and the first ten templates from the cases | 120 |
 | 8 | Server | The repeat detector in shadow, then proposals filled from templates; the agent fills templates from words | 90 |
 | 9 | Server + phone | Messages through the person's connections, once Jose decides how far a routine may send | 60 |
+| 10 | Server + phone | The model turn: guards before it, quoted trigger data, its last runs and notes in place of the whole conversation, the per-run `notify` cap, no routine tools in a routine's turn, retries, the failure streak, the missing-connection hold, `once` and `until`, the minimum interval in `admit`, the notes on the card | 90 |
 
 Batches 1 to 3 need nothing on the phone. Each batch ends with its table test and a walk of one case end to end.
 
