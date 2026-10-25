@@ -37,7 +37,8 @@ The app talks to one server, the person's own (`docs/SELF-HOSTING.md`), through 
 
 - **Where it is.** A real phone has no address built in: the first time, "Connect with your Medra" asks for it, by the QR
   that `python -m medra.pair` prints on the server or by typing the address and code. The address and the device token are
-  kept encrypted (`ServerStore`, a key in the Android Keystore); "Your Medra" on the home shows them and disconnects. A
+  kept encrypted (`ServerStore`, a key in the Android Keystore); "Your Medra" in Ajustes, Conexiones, shows them and
+  disconnects. A
   debug build on the emulator starts on the development backend, `http://10.0.2.2:8000`; `-PmedraBackend=<url>` gives a
   debug build another starting address. Pairing always wins over the starting address.
 - **Dev and real data never mix.** Develop on the emulator against the backend on this computer
@@ -157,9 +158,16 @@ The home is Medra's own home, the same whether Medra is the phone's launcher or 
 - **Drawn wallpapers.** `ui/home/WallpaperShader.kt` is the shader of `assets/identity/wallpapers.html` in AGSL, drawn with a `RuntimeShader` in a `ShaderBrush` on Android 13 and later and as a still gradient of the same colours before. `WallpaperSettings` holds the presets as data (id, names by language, kind, four colours for dark and four for light, a seed and `glass`), how many times a second a moving one is drawn (`fps`, 20), the share of the pixels it is worked out at (`resolution`, 0.5), its speed and its grain. Time runs on the frame clock only while Medra is resumed; still, the wallpaper is drawn once and never again.
 - **Agents' avatars.** `ui/agents/AgentAvatar.kt` draws them on a Canvas from `AvatarSettings`; the variation and the state mapping are plain functions in `AvatarLogic.kt` and `ui/chat/ChatAvatar.kt`, tested on the JVM. On the home, holding an avatar shows one line (working, paused, what it last said or its role); the block's own hold menu leaves that touch alone (`HoldClaim`). With the system's animations off, nothing loops.
 - **Medra's places.** Conversations, Agents & apps and Ajustes are buttons of Medra's bar, around Home, and the agents and recent conversations blocks open them from their headers. Ajustes also opens from the home's menu and from Customize.
-- **Ajustes.** One screen with everything (`ui/settings/SettingsScreen.kt`): Personalización, Modelos, Conexiones, Notificaciones, Apariencia (the home's Customize panel), Agentes y apps, then Datos (what Medra knows, your Medra), Avanzado and Acerca de. Each row says in a line what is there. The search at the top grows out of its icon and finds rows by their words (`SETTINGS_ENTRIES`, each with its keywords) and every setting of the server, which opens in Avanzado.
+- **Ajustes.** One screen with everything (`ui/settings/SettingsScreen.kt`), in five groups (`SettingsSection`):
+  - Tú: Personalización, Apariencia (the home's Customize panel), Lo que sé de ti, Notificaciones.
+  - Agentes: Agentes y apps, Skills, Añadir a Medra, Autonomía (a screen of its own).
+  - Conexiones: Servidores MCP, Home Assistant, Tu Medra.
+  - Avanzado: Modelos, Funciones opcionales, Ajustes del servidor.
+  - Acerca de: Novedades, Bienvenida, Privacidad, Créditos, Ejemplos.
+
+  A row is an icon and a name, with the value where there is one. A screen's paragraph sits behind an info icon beside its title (`TitleWithNote`). The rows and controls are the shared ones in `ui/settings/StandardControls.kt` (`DESIGN.md`, "Settings and standard controls"). The search at the top grows out of its icon and finds rows by their words (`SETTINGS_ENTRIES`, each with a summary and keywords that are searched, not shown) and every setting of the server, which opens in Avanzado.
 - **Personalización** (`ui/profile/ProfileScreen.kt`). The base style in sight (Por defecto and the presets, each with a line that says what it does), then Sobre ti (name, how to address you, the language from a list of languages written in their own language, "Qué debería saber Medra de ti") and Cómo te gustan las respuestas ("Cómo quieres que responda", length, how visual), a link to what Medra knows and, word for word, what the agents read. Where each preference goes and the languages offered are `PersonalizationSettings`. A text is kept with a check and left with an x, each named for TalkBack.
-- **Avanzado** (`ui/settings/AdvancedScreen.kt`). Every setting of the server from `GET /settings`, with its description and value, searchable. `controlOf` is the one function that says how each kind is shown and changed (a switch, a choice, a tray for a number or a short text, or read only with the reason in words), tested over every kind and reason. A change goes to `POST /settings/{name}` and the row shows what the server read back, with "Cambiado desde el móvil" and a way back to the server's own value.
+- **Avanzado** (`ui/settings/AdvancedScreen.kt`). Every setting of the server from `GET /settings`, searchable. A row shows its name and value; open, it shows the description and the way to change it. `controlOf` is the one function that says how each kind is shown and changed (a switch, a choice, a tray for a number or a short text, or read only with the reason in words), tested over every kind and reason. A change goes to `POST /settings/{name}` and the row shows what the server read back, with "Cambiado desde el móvil" and a way back to the server's own value.
 - **The drawer.** A sheet that comes up from the bottom, like a phone launcher's. Swipe up anywhere on a page outside a stack or the day card, and the sheet follows the finger. Let go and it settles open or closed on Medra's curve: a flick goes the way it was going, and a slow release stays where it was unless it was pulled past `openFraction` of the way. The settle starts at the speed the finger left it (`DrawerDrag`). The All apps button opens it the same way, from the bottom. It closes by pulling its head down, by pulling the list down once it is at its top, with Back, with a tap on the dimmed strip above it, or with Home (Medra's or the system's). With less motion it appears and goes at once. It holds every app in alphabetical order with a search that grows out of its icon: the installed ones and the ones agents made, together, each with its own icon, and a Medra app opens through `AppLaunch` as everywhere else (`drawerApps`). Dragging from the drawer onto a page is not built; "Add to home" does the same.
 - **Settings.** Columns and rows of the grid, dock size, what the first page holds (`firstPage`), the size a block is added at and the sizes it may take (`blockSize`, `blockRange`, `widgetRange`), how many recent conversations show and how many of their words, the first look (`look`), the tints offered, icon sizes (normal and large), how long a drag waits over an item before it merges, the handle's size, the edit strip's height, the glass over a photo, the drawn wallpapers (`WallpaperSettings`), whether the first run fills the pages, edge strip, dwell time, tilt, the edit tone and the drawer (`DrawerSettings`: how far to pull, how fast a flick is, how long it takes to open and close, the slop and the scrim) are all in `HomeSettings`, with defaults.
 
@@ -167,7 +175,7 @@ The home is Medra's own home, the same whether Medra is the phone's launcher or 
 
 An agent's card in Agents & apps has an alarm-clock button that opens its routines (`ui/agents/RoutinesScreen.kt`): each
 one is a card that opens in place to change its name, prompt, schedule (every day, weekdays, every few hours, cron) and
-the events that wake it, and to pause, wake now or delete it. The history button there opens the log of every wake
+the events that wake it, and to pause, wake now or delete it. A long list shows five, and "Ver todo" opens all of them with a search. The history button there opens the log of every wake
 (`WakeLogScreen.kt`), and a wake that ran opens its conversation, which the phone draws from the server's log even when it
 never had it. The home's "While you were away" block (`BlockKind.Away`) reads `GET /wakes/away` with the other blocks, every
 `feedRefreshSeconds` while Medra is in front, and shows one card per routine; a home made before the block existed is given
@@ -285,7 +293,7 @@ moves the clock itself.
 ## A smoke test on the emulator
 
 `apps/android/scripts/chat-smoke.sh [out-dir]` checks the chat end to end on an emulator with no model key. It starts a
-stand-in model (`scripts/stand_in_model.py`, which speaks the OpenAI stream format and plays a fixed script) and a backend
+stand-in model (`apps/android/scripts/stand_in_model.py`, which speaks the OpenAI stream format and plays a fixed script) and a backend
 of its own with its data in a temporary folder, builds and installs a copy with its own package suffix (`.q`), sets Jose's
 phone (density 480, Spanish, dark), and then opens a conversation from the home's ask bar, sends a message that reads the
 notes, sends one that makes an app, allows it, opens the app from its card, and opens the conversation again from the
