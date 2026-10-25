@@ -280,10 +280,11 @@ What it changes or confirms in Medra:
   that said nothing is logged and sends nothing, as Hermes's `[SILENT]`; a failed run always shows in "Mientras no
   estabas".
 - **Memory between runs.** Today the turn runs in the routine's own conversation and is sent every earlier turn. Changes:
-  the conversation stays as the record the person reads, but the turn is sent only its prompt, the last
-  `routines.turn.previous_runs` (3) runs that produced something (Hermes's `continuity`), and the routine's notes: a
-  short text (`routines.turn.notes_max_chars`, 2000) the turn may rewrite, shown on the card, which the person can edit
-  or clear (Cursor's memories). Steps keep no values between runs, as before.
+  the conversation stays as the record the person reads, but the turn is sent only its prompt and this run's data. Only
+  a routine whose agent has a thinking role (a coach, the reflection; `routines.turn.thinking_roles`) also gets the last
+  `routines.turn.previous_runs` (3) runs that produced something (Hermes's `continuity`) and its notes: a short text
+  (`routines.turn.notes_max_chars`, 2000) the turn may rewrite, shown on the card, which the person can edit or clear
+  (Cursor's memories). Any other routine keeps nothing between runs (Jose, 2026-10-25).
 - **Approvals.** Confirms what exists: a tool that asks waits for the person and expires if nobody answers. Changes: the
   question shows the exact values the tool will get (n8n). Nothing is approved by the prompt's words.
 - **Failure.** A run is retried only for a transient error before the model was called and before any step changed
@@ -370,7 +371,7 @@ needs, and how the card says it.
 
 A guard reads one **fact** and compares one field with `eq`, `ne`, `in`, `gte`, `lte` or `has`. Facts are one closed
 table, `FACTS`, used by guards, by the `read` step and by the card's picker. Each row says its fields and their types, its
-source, what it needs, how fresh it must be, and what a guard does when it cannot be read.
+source, what it needs and how fresh it must be.
 
 | Fact | Fields | Source |
 |---|---|---|
@@ -388,9 +389,10 @@ source, what it needs, how fresh it must be, and what a guard does when it canno
 
 - **All, or any.** `only_if` is `{"all": [...]}` or `{"any": [...]}`, one level. No nesting, no "not" of a group. A
   guard's own `ne` covers "no".
-- **When a fact cannot be read.** Each guard has `if_unknown`: `run` or `skip`. The default comes from the fact's row
-  (`routines.facts.<fact>.if_unknown`), and the template can say otherwise: an alarm's holiday check runs when the
-  calendar is stale; a heater does not start when the weather cannot be read. The log says the guard was unknown.
+- **When a fact cannot be read.** One rule for every routine, with no per-guard choice (Jose, 2026-10-25): Medra does not
+  guess. The access each fact needs is asked at save (`admit`). When a fact still cannot be read at run time, the
+  routine does not run, the log says which fact, and the person is told once, the same way for every routine, until
+  that fact reads again. A `read` step that fails follows the same rule.
 - **Minimal branching.** A step's own `only_if` with the same shape. "If it rains, say so" is one guarded step. "If it
   rains say A, else say B" is two steps with opposite guards. There is no "else" block, no jump, no loop.
 - **Two thresholds** (case 16) are two routines from one template ("Mantén la humedad entre 55 y 70 %"), each with one
@@ -437,9 +439,9 @@ tap, and they run with the app closed.
 - **Opening an app** is a `notice` whose button opens it. Android does not let an app open another one from the
   background, and Medra does not ask for the overlay permission that gets around it. On the car's Bluetooth (case 18) the notice is on the
   screen the moment the phone connects; one tap opens Maps.
-- **Messages to another person** go through a connection the person set up (email, Telegram, ntfy, or SMS with its
-  permission) to a recipient picked once, never filled from a value. Without that, a `notice` holds the message ready and
-  one tap opens the messaging app filled in. Whether a routine may send without a tap is Jose's call (Open).
+- **Messages to another person** are not a step of their own (Jose, 2026-10-25): a message is a `call` through any
+  connection the person allowed (email, Telegram, ntfy, or SMS with its permission), to a recipient picked once and
+  never filled from a value, under the same permission as every other call and with no tap at run time once allowed.
 - **Each change is read back.** A `phone` step is done only when the phone reads the new state and it is the one asked
   for. The phone answers `{done, read}` or `{done: false, why}`, the same shape as phone actions today.
 - **Back as it was.** For a routine with `restore: true` and a "while" trigger, the phone keeps what each setting was
@@ -451,8 +453,8 @@ tap, and they run with the app closed.
 **How server and phone split one routine.** Every trigger, fact and step kind has a `where` in its row: `server` or
 `phone`.
 
-- **Phone-only routines run on the phone.** When the trigger, the guards and the steps are all `phone` or `time` (cases
-  5, 10 without the light, 12 without the light, 18), the server sends the phone a copy, as it does with tonight's alarm:
+- **Phone-only routines run on the phone when the server does not answer.** When the trigger, the guards and the steps
+  are all `phone` or `time` (cases 5, 10 without the light, 12 without the light, 18), the server sends the phone a copy, as it does with tonight's alarm:
   `GET /routines/phone-plan` with each routine, its next time slots as absolute epochs, and the day facts it needs
   already worked out (holiday or not for the next days). The phone sets exact alarms for the slots, registers its
   watchers, runs the steps itself, and sends the run to the server's wake log when it can. No network is needed at the
@@ -469,7 +471,8 @@ tap, and they run with the app closed.
 
 One function, `admit(routine) -> list[Problem]`, goes over every trigger, guard and step through its kind's row: the
 agent's permission for each tool (`decide_call`, as today; anything that would ask is refused), the connection it needs,
-the signal it needs, the Android permission the phone last reported for a `phone` row, and push for a mixed routine.
+the signal it needs, the Android permission the phone last reported for a `phone` row, push for a mixed routine, and the access each fact
+in a guard or a `read` step needs.
 Each problem says what to turn on in the person's words ("Medra necesita acceso a No molestar") and where. A routine
 with problems can be kept as a draft but not activated. `tests/test_admit.py` walks the whole table of kinds, every
 trigger, fact and phone step, with and without what each needs.
@@ -486,7 +489,8 @@ trigger, fact and phone step, with and without what each needs.
 - **Medra notices a repeat.** A small classic detector over the signals Medra already has: the same change (Do not
   disturb on, an app opened) near the same trigger (a time window, a place, charging, the car) on at least
   `routines.repeat.min_days` of the last `routines.repeat.window_days`. It runs in shadow first and only writes what it
-  would propose. When it proposes, it fills the matching template: "Lo has hecho 9 de las últimas 10 noches". It never
+  would propose. A proposal is made the same way every time, one card in one place, with no setting for whether to
+  propose (Jose, 2026-10-25). When it proposes, it fills the matching template: "Lo has hecho 9 de las últimas 10 noches". It never
   makes a routine that has no template.
 - **From words.** The agent picks a template when one fits and fills its slots; when none fits, it writes the plan from
   the tables, through `routine_propose`. The draft is checked by `admit`, shown in the card with any problem marked, and
@@ -502,8 +506,8 @@ trigger, fact and phone step, with and without what each needs.
 - **Expressions, formatting, maths, regular expressions.** These are where every tool studied ends up programming.
   A value is shown as its fact gives it.
 - **Variables the person sets, or values kept between runs.** A fact or an app's entries holds state; a routine's
-  steps do not. A routine's model turn has its notes and its last runs (see "What we take from AI agent tools"), which
-  the person can read and clear.
+  steps do not. Only a routine whose agent has a thinking role keeps notes and its last runs (see "What we take from AI
+  agent tools"), which the person can read and clear.
 - **A model in a guard, or a model choosing a device.** The model writes texts beside the steps, as today.
 - **Turning Wi-Fi, mobile data or airplane mode on or off.** Android does not let apps do it.
 - **Opening an app from the background, or sending a message with no connection the person set up.**
@@ -534,10 +538,9 @@ trigger, fact and phone step, with and without what each needs.
 
 #### Settings
 
-Every limit and default above is a setting with a value, not a code path: `routines.facts.<fact>.if_unknown` and
-`max_age_minutes`, `routines.repeat.*`, `routines.watch.notification_apps_max`, `routines.place.radius_m`,
+Every limit and default above is a setting with a value, not a code path: `routines.facts.max_age_minutes`, `routines.repeat.*`, `routines.watch.notification_apps_max`, `routines.place.radius_m`,
 `routines.home.for_max_minutes`, `routines.phone.answer_seconds`, `routines.turn.notify_max_per_run`,
-`routines.turn.previous_runs`, `routines.turn.notes_max_chars`, `routines.turn.min_interval_minutes`,
+`routines.turn.thinking_roles`, `routines.turn.previous_runs`, `routines.turn.notes_max_chars`, `routines.turn.min_interval_minutes`,
 `routines.retry.max`, `routines.missing_hold_hours`, `routines.fail_streak`, and the steps' existing `steps.*`.
 
 ### Batches
@@ -545,15 +548,14 @@ Every limit and default above is a setting with a value, not a code path: `routi
 | # | Where | What | Min |
 |---|---|---|---|
 | 1 | Server | `when`, `TRIGGERS`, `triggers_of`, `admit` with its table test; `time`, `moment` (the Despertador, sunrise and sunset, a calendar event with an offset) and `calendar` on the one scheduler; the Despertador template on `moment` | 90 |
-| 2 | Server | `FACTS`, `only_if` (all or any) on routines and steps, `if_unknown`, the `read` step, `{{read.*}}` and `{{trigger.*}}` under `chosen_by_template`, "Probar con lo último" | 90 |
+| 2 | Server | `FACTS`, `only_if` (all or any) on routines and steps, the unknown rule, the `read` step, `{{read.*}}` and `{{trigger.*}}` under `chosen_by_template`, "Probar con lo último" | 90 |
 | 3 | Server | The `home` trigger over Home Assistant's websocket through the network rule, with "for N minutes", reconnects and the echo rule; the `home` and `entity` facts | 75 |
 | 4 | Phone + server | `GET /routines/watch`, geofences, charging, Wi-Fi, Bluetooth, first unlock, watched notifications sent at once, `POST /routines/fired`; walked on the emulator | 120 |
 | 5 | Phone + server | `PHONE_STEPS` (Do not disturb, ringer, volume, notice with buttons, ring, speak), read back, `restore_plan` with its table test, the phone's grants and battery exemption in `admit` | 120 |
 | 6 | Phone | Phone-only routines: `GET /routines/phone-plan`, exact alarms, local runs, runs sent to the wake log | 90 |
 | 7 | Phone + server | Typed slots and their pickers in the plan card, "Cuándo", "Solo si", "Al terminar", the "+ dato" chip; `ideas()` and the first ten templates from the cases | 120 |
 | 8 | Server | The repeat detector in shadow, then proposals filled from templates; the agent fills templates from words | 90 |
-| 9 | Server + phone | Messages through the person's connections, once Jose decides how far a routine may send | 60 |
-| 10 | Server + phone | The model turn: guards before it, quoted trigger data, its last runs and notes in place of the whole conversation, the per-run `notify` cap, no routine tools in a routine's turn, retries, the failure streak, the missing-connection hold, `once` and `until`, the minimum interval in `admit`, the notes on the card | 90 |
+| 9 | Server + phone | The model turn: guards before it, quoted trigger data, its last runs and notes only for a thinking role, the per-run `notify` cap, no routine tools in a routine's turn, retries, the failure streak, the missing-connection hold, `once` and `until`, the minimum interval in `admit`, the notes on the card | 90 |
 
 Batches 1 to 3 need nothing on the phone. Each batch ends with its table test and a walk of one case end to end.
 
