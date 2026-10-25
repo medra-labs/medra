@@ -1,11 +1,12 @@
 {
-  "title": "El Despertador y tus paneles, como apps",
+  "title": "Rutinas que empiezan cuando pasa algo",
   "items": [
-    {"icon": "alarm-clock", "text": "La app Despertador enseña a qué hora te despierta mañana, por qué y qué hará la casa. Toca la hora para moverla solo esa mañana, y «Como la calcula» la devuelve. Por ahora está en prueba: no suena nada."},
-    {"icon": "moon", "text": "Sueño, Entrenos, Código, Casa y Correlaciones son apps nuevas con los mismos datos que el panel de brainserver. Mientras no hay datos, cada una dice qué le falta."},
-    {"icon": "house", "text": "Home Assistant se conecta desde Ajustes, con su dirección y un token. Si algo falla, te dice qué fue."},
-    {"icon": "list-checks", "text": "Los pasos de una rutina nombran tus aparatos y servidores por su nombre, y su horario se lee como «Entre semana a las 06:30». Una rutina que te propone un agente se abre desde «Mientras no estabas»."},
-    {"icon": "gauge", "text": "La app arranca y se desplaza más rápido, y los avatares en reposo gastan menos batería."}
+    {"icon": "zap", "text": "Una rutina ya no tiene que ir a una hora fija. Puede empezar al poner el móvil a cargar, al llegar a un sitio, al conectarse al coche, con un evento del calendario o con un cambio en Home Assistant."},
+    {"icon": "funnel", "text": "«Solo si» frena una rutina cuando no toca: por ejemplo, «La hora está entre 23:00 y 05:00». «Probar con lo último» te dice qué habría hecho con lo último que pasó."},
+    {"icon": "smartphone", "text": "Hay pasos que hace el propio móvil: No molestar, el volumen, un aviso. Con «Al terminar», el móvil vuelve como estaba cuando acaba lo que la puso en marcha, como al desenchufarlo."},
+    {"icon": "wifi-off", "text": "Si todo ocurre en el móvil, la rutina funciona también sin conexión. La tarjeta lo dice: «Se hace en el móvil, también sin conexión»."},
+    {"icon": "lightbulb", "text": "«Ideas de rutinas» ordena las plantillas en las que ya funcionan y las que están a un paso, con el botón al ajuste que falta. Eliges lugar, app u hora sin escribir nada técnico. Medra también apunta las rutinas que repites, pero de momento no te las propone."},
+    {"icon": "bell-off", "text": "Una rutina que no encuentra nada nuevo ya no te avisa."}
   ],
   "images": []
 }
