@@ -14,8 +14,8 @@ docker compose up -d --build
 ```
 
 `deploy/docker-compose.yml` builds the image from `deploy/Dockerfile` and listens on `127.0.0.1:8000` only
-(`MEDRA_PORT` changes the port). What the server keeps (notes, apps, agents, what it learned, the paired phones, the app's latest build)
-lives in `deploy/data`. `curl localhost:8000/health` answers `{"ok": true}` when it is up. Set `TZ` to your time zone
+(`MEDRA_PORT` changes the port). What the server keeps (notes, apps, agents, what it learned, the paired phones, the
+app's latest build) lives in `deploy/data`. `curl localhost:8000/health` answers `{"ok": true}` when it is up. Set `TZ` to your time zone
 (`TZ=Europe/Madrid docker compose up -d`), so the times the server writes, such as "updated at 09:10", are yours.
 
 ## 2. Give it an HTTPS address
@@ -29,11 +29,11 @@ The phone talks to the server over HTTPS. Any of these works:
 - **A reverse proxy with Let's Encrypt.** Public, on a machine with a domain: Caddy needs one line,
   `medra.example.org { reverse_proxy 127.0.0.1:8000 }`.
 
-A public address is safe to use because every call needs a device token (step 3). The server refuses everything except
+A public address is safe because every call needs a device token (step 3). The server refuses everything except
 `/health`, `/pair` and the two addresses a connector's sign-in uses without one.
 
-The server needs this HTTPS address, not only the phone: signing in to a connector sends the browser back to it (step 6).
-Write it in `medra.toml` as `public_url = "https://<machine>.<tailnet>.ts.net:8444"`.
+Write the address in `medra.toml` too, as `public_url = "https://<machine>.<tailnet>.ts.net:8444"`: signing in to a
+connector sends the browser back to it (step 6).
 
 ## 3. Pair the phone
 
@@ -42,7 +42,7 @@ docker exec -it medra python -m medra.pair --url https://medra.example.org
 ```
 
 It prints a QR and a short code. The code works once, for ten minutes. On the phone, Medra opens "Connect with your
-Medra" the first time (later it is "Your Medra" on the home): scan the QR, or type the address and the code. The QR also
+Medra" the first time (later it is "Your Medra" in Settings, Connections): scan the QR, or type the address and the code. The QR also
 opens Medra straight from the phone's camera.
 
 The server keeps a SHA-256 of each phone's token, never the token. `python -m medra.pair --list` shows the paired phones
@@ -112,8 +112,8 @@ In order, it:
 3. Runs the tests: a fast set by default (`MEDRA_TESTS_FAST`, about 30 seconds), every server test with `--full`
    (`MEDRA_TESTS_FULL`, about 7 minutes). A failure stops it before anything is built.
 4. Runs `deploy.sh`, which now:
-   - builds the app inside `systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0` with `--max-workers=2`, a 2 GB heap and Kotlin compiling in process, then runs
-     `./gradlew --stop` (`MEDRA_GRADLE_MEMORY_MAX`, `MEDRA_GRADLE_WORKERS`, `MEDRA_GRADLE`);
+   - builds the app inside `systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0` with `--max-workers=2`,
+     a 2 GB heap and Kotlin compiling in process, then runs `./gradlew --stop` (`MEDRA_GRADLE_MEMORY_MAX`, `MEDRA_GRADLE_WORKERS`, `MEDRA_GRADLE`);
    - reads `tailscale serve status` before anything changes and stops, untouched, if a port of `MEDRA_KEEP_PORTS`
      (`443 8443`) is not served;
    - tags the image running now as `<image>:previous`, then copies and starts the new server;
@@ -129,8 +129,8 @@ In order, it:
 6. With `--push`, runs `git push`.
 
 `--dry-run` (or `MEDRA_DRY_RUN=1` for `deploy.sh` alone) runs steps 1 and 2, prints the rest, and writes the page for the
-version the next build would be. It runs neither Gradle nor `ssh`, `rsync` nor `curl`. `services/tests/test_deploy_script.py`
-runs both scripts in a throwaway repository with those commands stubbed, through each way a release can stop.
+version the next build would be. It runs neither Gradle nor `ssh`, `rsync` nor `curl`.
+`services/tests/test_deploy_script.py` runs both scripts in a throwaway repository with those commands stubbed, through each way a release can stop.
 
 ## 5. Instant notifications (optional)
 
@@ -169,19 +169,18 @@ notification with its own token, as it does when it fetches on its own.
    to `https://ntfy.example.org`. Open Medra: it finds ntfy, registers with it and gives the server its address. ntfy
    then lists Medra under its subscriptions.
 
-Without step 2, or without ntfy on the phone, nothing changes: the phone keeps fetching on its own. Muting an agent, quiet
-hours and the daily cap are on the server (`services/README.md`, "Notifications"), so they hold with or without the push.
+Without step 2, or without ntfy on the phone, the phone keeps fetching on its own. Muting an agent, quiet hours and the daily cap are on the server (`services/README.md`, "Notifications"), so they hold with or without the push.
 
 ## 6. Connectors (optional)
 
 A connector is an outside service that brings tools over MCP (the Model Context Protocol): your calendar, your home.
 Medra starts each one on the server, lists its tools and gives them to the agents you choose, under the same permissions
-as every other tool. The phone shows them under Medra settings, Connections, and from each agent's card: the state of
-each, the tools it brings, which agents may use it, and an on switch.
+as every other tool. The phone shows them in Settings, Connections, MCP servers, and on each agent's card: the state
+of each, the tools it brings, which agents may use it, and an on switch.
 
 ### Adding one from the phone
 
-In Connections, the + opens a list you can search. First come the services Medra knows, each with a guide
+In MCP servers, the + opens a list you can search. First come the services Medra knows, each with a guide
 (`connector_catalog`: Google Calendar, Google Drive, Gmail, Home Assistant, GitHub, Notion and Slack by default), then
 every remote server in the official [MCP Registry](https://registry.modelcontextprotocol.io). Your server keeps a copy of
 the registry in `data/connectors/registry.json` and refreshes it every 6 hours (`connector_registry_refresh_hours`);
@@ -215,13 +214,13 @@ iniciar sesión" with a button. The sign-in runs on the server, as the MCP autho
 1. The phone asks the server for the service's sign-in page, and opens it in the browser over Medra.
 2. You sign in there and allow Medra. The service sends the browser back to your server, to
    `<public_url>/connectors/oauth/callback`, which takes the code and gets the tokens.
-3. The browser page says it is connected and sends you back to Connections, where the connector shows "Conectada".
+3. The browser page says it is connected and sends you back to MCP servers, where the connector shows "Conectada".
 
 What this needs on the server:
 
-- **An HTTPS address in `public_url`.** The service sends you back there, and services only send you to HTTPS. Step 2 of
-  this guide gives the server one; write the same address in `medra.toml` as `public_url = "https://..."`. With Tailscale
-  serve the address only works from your own devices, which is enough: the browser that comes back is on your phone.
+- **An HTTPS address in `public_url`** (step 2). The service sends you back there, and services only send you to HTTPS.
+  With Tailscale serve the address only works from your own devices, which is enough: the browser that comes back is on
+  your phone.
 - **A key for the sign-ins.** Tokens are kept on the server, encrypted, in `data/connectors/sign-ins.enc`. The key comes
   from `.env`: put a long random text there once, for example `MEDRA_CONNECTOR_KEY=$(openssl rand -base64 32)`. Losing it
   or changing it means signing in again. Without it the button says what is missing.
@@ -305,7 +304,7 @@ about = { en = "Your agents can look at your events.", es = "Tus agentes pueden 
 Writing `connector_catalog` replaces the default list, so copy the entries you want to keep from
 `services/src/medra/settings.py` (`default_catalog`).
 
-### Google Calendar
+### Google Calendar, Drive and Gmail
 
 Google runs MCP servers for Calendar (`https://calendarmcp.googleapis.com/mcp/v1`), Drive
 (`https://drivemcp.googleapis.com/mcp/v1`) and Gmail (`https://gmailmcp.googleapis.com/mcp/v1`)
@@ -322,13 +321,12 @@ Preview and sign in only with your own OAuth client. The phone walks you through
 5. On the phone, type the client ID and secret and tap "Guardar y comprobar". Medra asks Google whether it knows the
    client (nothing is signed in for that), then shows "Iniciar sesión".
 
-While the app is in Testing, Google ends the sign-in after 7 days and Medra asks for it again.
+While the app is in Testing, Google ends the sign-in after 7 days and Medra asks for it again. This holds for both ways.
 
-The older way still works: [`@cocal/google-calendar-mcp`](https://github.com/nspady/google-calendar-mcp) over stdio, with
-the table above, a Desktop app client and a sign-in run once on a computer with a browser
+The older way for Calendar still works: [`@cocal/google-calendar-mcp`](https://github.com/nspady/google-calendar-mcp)
+over stdio, with the table above, a Desktop app client and a sign-in run once on a computer with a browser
 (`GOOGLE_OAUTH_CREDENTIALS=./gcp-oauth.keys.json GOOGLE_CALENDAR_MCP_TOKEN_PATH=./tokens.json npx -y
-@cocal/google-calendar-mcp@2.7.0 auth`), whose two files go in `deploy/data/connectors/google/`. While an app stays in
-"Testing" on the consent screen, Google makes its sign-ins last 7 days.
+@cocal/google-calendar-mcp@2.7.0 auth`), whose two files go in `deploy/data/connectors/google/`.
 
 ### Home Assistant
 
@@ -343,8 +341,8 @@ see and control. By default only an administrator may use `/api/mcp`.
   `http://192.168.1.20:8123/api/mcp`) and paste the token. The guide in the app has links that open each page.
 - **From the phone, signing in.** Pick "Iniciando sesión" under "Cómo" on its card. Home Assistant takes a Client ID
   Metadata Document; if it cannot fetch your server's, tap "Iniciar sesión" once more and Medra registers instead.
-- **With a token.** Make a long-lived access token (your profile, Security, Long-lived access tokens), put it in `.env`
-  as `MEDRA_HA_TOKEN=eyJ...`, and add the connector in `medra.toml`:
+- **In `medra.toml`, with a token.** Make the same token, put it in `.env` as `MEDRA_HA_TOKEN=eyJ...`, and add the
+  connector:
 
   ```toml
   [[connectors]]
@@ -357,7 +355,7 @@ see and control. By default only an administrator may use `/api/mcp`.
   agents = ["general"]
   ```
 
-### GitHub and Notion
+### GitHub, Slack and Notion
 
 - **GitHub** runs its MCP server at `https://api.githubcopilot.com/mcp/`
   ([github-mcp-server](https://github.com/github/github-mcp-server)). From the phone, paste a fine-grained personal access
@@ -387,8 +385,8 @@ fields = [{ name = "api_key", env = "WEATHER_API_KEY", label = { en = "API key",
 ## 7. Optional features
 
 Each piece of Medra beyond the basics is a row of one table (`services/src/medra/features.py`): the settings that turn
-it on, the features it needs, and what it sends outside your server while it is on. With a piece off, Medra works as
-before. `GET /features?lang=es` lists every row, whether it is on now, and where it sends things (a model, a place
+it on, the features it needs, and what it sends outside your server while it is on. With a piece off, Medra works
+without it. `GET /features?lang=es` lists every row, whether it is on now, and where it sends things (a model, a place
 service, an embeddings service, a connector).
 
 On by default: each line of a note keeps its origin and validity and can be invalidated and restored, "Lo que sé de ti"
@@ -437,8 +435,8 @@ Every name, default and range is in `services/src/medra/settings.py`, and `servi
   out is the place's centre rounded to 30 metres, at most 10 lookups a night. A place where the person sleeps is not
   sent: Medra asks the person about it instead.
 - **After a restart.** Every job that runs at a time of day (routines, the morning summary, the nightly consolidation,
-  the wake model's fit, the sycophancy check, the day card, the alarm clock, the nightly copy) marks its slot before it starts, so a
-  restart never runs one twice. A slot missed while the server was down runs once when it is back, if it is recent
+  the wake model's fit, the sycophancy check, the day card, the alarm clock, the nightly copy) marks its slot before it
+  starts, so a restart never runs one twice. A slot missed while the server was down runs once when it is back, if it is recent
   enough (each job has its own window, such as `learning.consolidate_catch_up_hours`), and is skipped otherwise.
 
 ## 8. Copies, export and deleting everything
@@ -495,6 +493,6 @@ the profile, conversations, apps, agents and routines, the day cards, the logs a
 (`forget.backups`). It keeps the paired phones, the settings, the model choices and the connectors, so the phone still
 works. It checks on disk that nothing is left before it answers, then the server starts again, so nothing it held in
 memory is written back; with Docker's `restart: unless-stopped` it comes back by itself. It also changes the data epoch
-(`forget.epoch_file`), which `GET /devices/me` gives as `data_epoch`: the phone sees it the next time it reaches the server
-and deletes what it kept of it, its conversations included. The phone screens for export
-and deletion come later; for now they are these two calls.
+(`forget.epoch_file`), which `GET /devices/me` gives as `data_epoch`: the phone sees it the next time it reaches the
+server and deletes what it kept, its conversations included. The phone has no screens for export and deletion yet; for
+now they are these two calls.
