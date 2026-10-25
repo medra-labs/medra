@@ -1,12 +1,11 @@
 {
-  "title": "Rutinas que empiezan cuando pasa algo",
+  "title": "Menos texto, controles de siempre",
   "items": [
-    {"icon": "zap", "text": "Una rutina ya no tiene que ir a una hora fija. Puede empezar al poner el móvil a cargar, al llegar a un sitio, al conectarse al coche, con un evento del calendario o con un cambio en Home Assistant."},
-    {"icon": "funnel", "text": "«Solo si» frena una rutina cuando no toca: por ejemplo, «La hora está entre 23:00 y 05:00». «Probar con lo último» te dice qué habría hecho con lo último que pasó."},
-    {"icon": "smartphone", "text": "Hay pasos que hace el propio móvil: No molestar, el volumen, un aviso. Con «Al terminar», el móvil vuelve como estaba cuando acaba lo que la puso en marcha, como al desenchufarlo."},
-    {"icon": "wifi-off", "text": "Si todo ocurre en el móvil, la rutina funciona también sin conexión. La tarjeta lo dice: «Se hace en el móvil, también sin conexión»."},
-    {"icon": "lightbulb", "text": "«Ideas de rutinas» ordena las plantillas en las que ya funcionan y las que están a un paso, con el botón al ajuste que falta. Eliges lugar, app u hora sin escribir nada técnico. Medra también apunta las rutinas que repites, pero de momento no te las propone."},
-    {"icon": "bell-off", "text": "Una rutina que no encuentra nada nuevo ya no te avisa."}
+    {"icon": "settings", "text": "Ajustes en cinco grupos: Tú, Agentes, Conexiones, Avanzado y Acerca de. Cada fila es un icono y un nombre."},
+    {"icon": "list", "text": "Agentes, apps y rutinas enseñan unos pocos y «Ver todo» con búsqueda. Las ofertas van de una en una."},
+    {"icon": "toggle-right", "text": "Interruptores, botones segmentados, listas con ✓ y el reloj de Android para elegir la hora."},
+    {"icon": "user-plus", "text": "Contratar un agente es un botón con su icono."},
+    {"icon": "download", "text": "Actualizar ya no falla con «La descarga no coincide» cuando sale una versión nueva mientras tanto."}
   ],
   "images": []
 }
