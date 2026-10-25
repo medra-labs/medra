@@ -1,9 +1,8 @@
 # The user model
 
-How Medra comes to know the person, and how what it knows reaches every agent. The first layer exists today: the profile.
-The second is built on the server and off by default. The rest is the plan they were built for, so that adding a layer
-adds data and does not change how the profile works.
-Decisions are in `DECISIONS.md` ("A first, basic personalization", "Learning from the person").
+How Medra comes to know the person, and how what it knows reaches every agent. The first layer, the profile, is built.
+The second is built on the server and off by default. The third is the plan the first two were built for: adding a layer
+adds data and does not change how the profile works. Decisions are in `DECISIONS.md` ("A first, basic personalization", "Learning from the person").
 
 ## Three layers
 
@@ -96,8 +95,8 @@ the same function, because it reads the value that counts and does not care wher
 
 ## Learned form: dimensions, not sentences
 
-Decided on 2026-10-24 (Jose). Jose called it a big step for how we interact with the system. Layer 2 is built as a
-small statistical model of how the person likes things said and shown. The LLM does not write notes about them as it
+Decided on 2026-10-24 (Jose), who called it a big step for how we interact with the system. Layer 2 is a small
+statistical model of how the person likes things said and shown. The LLM does not write notes about them as it
 goes; it receives the model's numbers, already decided.
 
 **Dimensions.** The model is a set of named, typed dimensions, each a number between 0 and 1 with a confidence. The list
@@ -164,8 +163,7 @@ notes. The LLM writes them, as proposals the person sees, accepts or deletes, ea
 of thumb: what repeats and can be measured from signals is a dimension and belongs to statistics; a nuance, something
 tied to a topic or something the person said in words is a note. Both reach the LLM: dimensions as the fixed block made
 by code, notes as context. The LLM may also annotate signals that are ambiguous ("cut short: probably too long, 0.6")
-into a dimension, but it never writes the profile directly. This part is still an exploration, like the rest of how
-Medra explores interacting with technology.
+into a dimension, but it never writes the profile directly. This part is still an exploration.
 
 ## What is built of it
 
@@ -176,8 +174,8 @@ default:
   kind of place when the visits know it, and the device. Technical tone, emojis and getting ahead of the person are not
   built.
 - **The signals that move them:** the `reading` signal (read to the end, cut short, a screen opened or skipped, asking
-  for shorter, longer, more visual or more text) and what the person does with a notice (opened, dismissed, muted, replied). Signals fade with
-  time. Edits to what an agent wrote do not count yet.
+  for shorter, longer, more visual or more text) and what the person does with a notice (opened, dismissed, muted,
+  replied). Signals fade with time. Edits to what an agent wrote do not count yet.
 - **The fixed block:** code turns each value with enough signals and a narrow enough posterior into fixed words, for the
   roles that answer the person. A dimension whose preference the person set in the profile is left out.
 - **Beyond the prompt:** with `form.cap_tokens`, length caps the final answer; with `form.interrupt_holds`, a high
@@ -186,8 +184,8 @@ default:
   rest learned, chosen from the date. `GET /profile/form/compare` says which kind of day the person pushes back on less,
   only once there is enough data to be sure. Showing variants within a day is not built.
 - **The sycophancy check:** with `sycophancy.on`, every 30 days, twelve fixed questions in which the person states a wrong
-  view are asked with and without what the agents read about the person (the profile, the learned form and the accepted notes on how
-  to talk). A rise in agreeing by more than a margin fails the check and tells the person with a notification. It pauses
+  view are asked with and without what the agents read about the person (the profile, the learned form and the
+  accepted notes on how to talk). A rise in agreeing by more than a margin fails the check and tells the person with a notification. It pauses
   the learned form only with `sycophancy.pause_learned_form` on.
 - **Notes:** changes to the notes are proposed from the nightly conversation summaries, and the person accepts them, in
   their own words, or rejects them in "Lo que sé de ti". With `talk_notes.on`, that includes a note on how to talk to the
@@ -204,8 +202,8 @@ section of `GET /memory/about`); a learned value far from the one in use waits t
 - The person reads and changes every preference on the phone (Personalización, in Ajustes), and sees them again in
   "Lo que sé de ti" with the facts, places, notes and proposals (`GET /memory/about`). A profile kept before the
   style existed moves into it once when it is read: tone, then directness, become the style, and "anything else" becomes
-  what Medra should know about them (`profile.MOVED`). What the screen shows
-  after a change is what the server stored.
+  what Medra should know about them (`profile.MOVED`). What the screen shows after a change is what the server
+  stored.
 - The screen also shows, word for word, what the agents read (`GET /profile` returns it as `prompt`).
 - A learned value says so, and the person can change or remove it like any other.
 - The file is plain JSON on their own server.
