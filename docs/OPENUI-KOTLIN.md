@@ -1,6 +1,8 @@
 # OpenUI for Kotlin
 
-What it would take to read OpenUI Lang on Android, found on 17 October 2026. Everything here is from the OpenUI repository and spec, and from the DeepSeek docs. Nothing has been built or tried.
+What it would take to read OpenUI Lang on Android, found on 17 October 2026, from the OpenUI repository and spec and from the DeepSeek docs. It was written before anything was built.
+
+Status: built since. Medra reads OpenUI Lang with a Kotlin core of its own, `packages/openui-kotlin`, checked with the spec's conformance fixtures and used by the Android app as a library (`DECISIONS.md`, Made, 2026-10-17). The rest of this page is the research as it was.
 
 ## What OpenUI is
 
