@@ -60,6 +60,7 @@ class Row(BaseModel):
     read: dict[str, Read] = Field(default_factory=dict, description="Each signal kind read, with the span read.")
     reason: str | None = Field(default=None, max_length=80, description="Why there is no data, for a no_data row.")
     at: AwareDatetime | None = Field(default=None, description="When it was inferred.")
+    source: str | None = Field(default=None, max_length=40, description="Where the row came from when not a learner, such as an import (learning/importer.py), so it can be deleted by it.")
 
     @model_validator(mode="after")
     def _honest(self) -> "Row":
@@ -157,6 +158,23 @@ class InferredStore:
             written += len(fresh)
             day += timedelta(days=1)
         return written
+
+    def delete_source(self, source: str) -> dict[str, int]:
+        """Deletes every row of every kind that carries [source] (an import, learning/importer.py); what the learners
+        inferred stays. Returns how many rows went, by kind."""
+        gone: dict[str, int] = {}
+        for kind in self.kinds():
+            for day in self.days(kind):
+                rows = self._read_day(kind, day)
+                kept = [r for r in rows if r.get("source") != source]
+                if len(kept) == len(rows):
+                    continue
+                if kept:
+                    write_atomic(self._file(kind, day), "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in kept))
+                else:
+                    self._file(kind, day).unlink(missing_ok=True)
+                gone[kind] = gone.get(kind, 0) + len(rows) - len(kept)
+        return gone
 
     def sweep(self) -> int:
         """Deletes the days older than `learning.inferred.retention_days`. Returns how many days went."""

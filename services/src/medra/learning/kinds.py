@@ -20,6 +20,8 @@ from medra.settings import Settings, SignalKind
 class Item(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    source: str | None = Field(default=None, max_length=40, description="Where the item came from when not the phone, such as an import (learning/importer.py), so it can be deleted by it.")
+
 
 class Interval(Item):
     @model_validator(mode="after")

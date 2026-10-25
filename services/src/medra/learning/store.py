@@ -209,6 +209,19 @@ class SignalStore:
                 self._file(kind, day, folder).unlink(missing_ok=True)
         return len(days)
 
+    def delete_source(self, source: str) -> dict[str, int]:
+        """Deletes every item of every kind that carries [source] (an import, learning/importer.py); what the phone sent
+        stays. Returns how many items went, by kind."""
+        gone: dict[str, int] = {}
+        for kind in KINDS:
+            for day in self.days(kind):
+                items = self._read_day(kind, day)
+                kept = [i for i in items if i.get("source") != source]
+                if len(kept) != len(items):
+                    self.write_day(kind, day, kept)
+                    gone[kind] = gone.get(kind, 0) + len(items) - len(kept)
+        return gone
+
     def state(self) -> list[dict[str, Any]]:
         """Each kind: on, its retention, what the phone needs to collect it, which guarded fields it keeps, and the days kept."""
         switches = self.switches()["kinds"]

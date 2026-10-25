@@ -698,6 +698,22 @@ is refused. Unknown fields are refused.
 
 Example: `{"signals": {"reading": [{"at": "2026-10-20T09:41:00+02:00", "event": "answer", "ref": "c12:4", "depth": 0.2, "seconds": 6, "device": "phone"}, {"at": "2026-10-20T09:42:10+02:00", "event": "asked", "asked": "shorter"}]}}`; the answer says `"form_signals": <n>` when it moved the form.
 
+### Importing brain-tracker's history
+
+`python -m medra.learning.importer [--db PATH]` reads a copy of brain-tracker's SQLite file (`learning.brain_tracker.db`,
+opened read-only) and prints what importing it would do. It writes nothing. For each kind it gives the rows read, how
+many would come in, what would be skipped and why (`bad_time`, `older_than_retention`, `invalid`, `no_time`,
+`no_named_gym`...), the duplicates (`medra` for what Medra already has, `import` for a copy inside the file,
+`already_imported`), and the dates. A kind the person has off is counted but marked `refused`.
+
+The import goes into the stores Medra already has. Location points, screen events and app use become `points`, `screen`
+and `app_use` signals, each kept only within its kind's retention. Nights become `night` rows and workouts `visit` rows of
+the model `import.brain-tracker`. A workout is a visit to the one place the person confirmed, or Medra named, as
+`workout_category` (`gym`), or to `workout_place`. Every item and row carries `source: "brain-tracker"`, and
+`importer.delete_source` takes them all out, leaving what the phone sent and the learners inferred. Writing is
+`importer.run(settings, apply=True)` in code, and nothing calls it yet. Commits are left to the GitHub connector.
+Summaries, the diary and the agenda are not imported (`skip_tables`).
+
 ## The learned form
 
 Dimensions of how the person likes things said and shown (`src/medra/form.py`; docs/USER_MODEL.md, "Learned form"),

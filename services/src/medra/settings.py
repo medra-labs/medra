@@ -1676,6 +1676,26 @@ def _learning_words() -> dict[str, dict[str, str]]:
     }
 
 
+def _brain_tracker_skipped() -> dict[str, str]:
+    return {"codigo": "github_connector", "resumen_diario": "derived", "resumen_semanal": "derived", "diario": "not_a_signal", "agenda": "not_a_signal"}
+
+
+class BrainTrackerImport(Strict):
+    """The one-time import of brain-tracker's history from a copy of its SQLite file (learning/importer.py). It reports
+    what it would bring in by default; writing needs an explicit call in code, and every item written carries `source`, so
+    the whole import can be deleted by it."""
+
+    db: Path = Field(default=ROOT / "data" / "imports" / "brain-tracker.db", description="The copy of brain-tracker's SQLite file to read. It is opened read-only.")
+    source: str = Field(default="brain-tracker", pattern=r"^[a-z0-9][a-z0-9-]{0,39}$", description="The tag every imported item carries, and what deleting the import looks for.")
+    timezone: str | None = Field(default=None, description="The time zone brain-tracker's local dates and times are read in, such as Europe/Madrid. Unset, the server's own.")
+    skip_tables: dict[str, str] = Field(default_factory=_brain_tracker_skipped, description="Tables left out, each with why: commits come through the GitHub connector, summaries are derived from the other tables, and the diary and agenda are not signals.")
+    person_sources: list[str] = Field(default_factory=lambda: ["manual", "reporte"], description="Values of a row's `fuente` that mean the person said it; such a night or workout is imported as sure (confidence 1).")
+    estimated_confidence: float = Field(default=0.6, ge=0, le=1, description="The confidence of a night or workout brain-tracker estimated rather than the person said.")
+    workout_category: str = Field(default="gym", min_length=1, description="A workout becomes a visit to the one place the person confirmed, or Medra named, as this category. With none or several, workouts are skipped.")
+    workout_place: str | None = Field(default=None, description="A place id to take workouts to instead, when the person names it.")
+    duplicate_minutes: int = Field(default=30, ge=0, le=600, description="Two workouts on the same day that start at most this many minutes apart are the same one, and so is a workout and a visit to the gym Medra already found that overlap by this much.")
+
+
 class Learning(Strict):
     """Medra learning from the person through permissions (learning/): the signals the phone sends, each kind with its own
     switch and retention, the learners that turn them into facts, and "Lo que sé de ti". Everything starts off and is
@@ -1700,6 +1720,7 @@ class Learning(Strict):
     visits: VisitSettings = Field(default_factory=VisitSettings, description="Finding visits in the location points, one-off stops included.")
     places: PlaceSettings = Field(default_factory=PlaceSettings, description="The person's usual and one-off places, from the visits.")
     segments: SegmentSettings = Field(default_factory=SegmentSettings, description="The day cut into segments of sleep, events, visits and phone use, each with its labels and confidence.")
+    brain_tracker: BrainTrackerImport = Field(default_factory=BrainTrackerImport, description="Bringing in brain-tracker's history once, tagged by source.")
     max_batch_items: int = Field(default=5000, ge=1, description="The most signals one request may carry.")
     consolidate_at: str = Field(default="03:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="When, every day, the learners run over the signals and the facts are brought up to date, as HH:MM.")
     consolidate_catch_up_hours: float = Field(default=12.0, ge=0, description="A consolidation missed while the server was down runs once when it is back, if its time is at most this old. An older one is skipped until the next night.")

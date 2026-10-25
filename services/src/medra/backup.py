@@ -91,6 +91,7 @@ PLACES: tuple[Place, ...] = (
     Place("search", lambda s: s.memory_search.dir or memory_dir(s) / "search", "cache"),
     Place("profile", lambda s: s.profile_file, "person"),
     Place("learning", lambda s: s.learning.dir, "person"),
+    Place("brain_tracker_import", lambda s: s.learning.brain_tracker.db, "person"),
     Place("offers", lambda s: s.offers.dir, "person"),
     Place("form", lambda s: s.form.dir, "person"),
     Place("conversations", lambda s: s.conversations_dir, "person"),

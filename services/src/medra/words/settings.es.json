@@ -4046,5 +4046,45 @@
  "steps.app_runs": {
   "title": "Ejecuciones que lee una app",
   "description": "Cuántas de las últimas ejecuciones de una rutina lee una app con medra.routines.runs."
+ },
+ "learning.brain_tracker": {
+  "title": "Importar brain-tracker",
+  "description": "Traer una vez el historial de brain-tracker, marcado con su origen."
+ },
+ "learning.brain_tracker.db": {
+  "title": "Archivo de brain-tracker",
+  "description": "La copia del archivo SQLite de brain-tracker que se lee. Se abre solo para leer."
+ },
+ "learning.brain_tracker.source": {
+  "title": "Origen",
+  "description": "La marca que lleva todo lo importado, y lo que busca borrar la importación."
+ },
+ "learning.brain_tracker.timezone": {
+  "title": "Zona horaria",
+  "description": "La zona horaria en que se leen las fechas y horas locales de brain-tracker, como Europe/Madrid. Sin poner, la del servidor."
+ },
+ "learning.brain_tracker.skip_tables": {
+  "title": "Tablas que se dejan fuera",
+  "description": "Tablas que no se importan, cada una con su porqué: los commits llegan por el conector de GitHub, los resúmenes salen de las otras tablas, y el diario y la agenda no son señales."
+ },
+ "learning.brain_tracker.person_sources": {
+  "title": "Lo que dijo la persona",
+  "description": "Valores de `fuente` que significan que lo dijo la persona; esa noche o ese entreno entra como seguro (confianza 1)."
+ },
+ "learning.brain_tracker.estimated_confidence": {
+  "title": "Confianza de lo estimado",
+  "description": "La confianza de una noche o un entreno que brain-tracker estimó en vez de decirlo la persona."
+ },
+ "learning.brain_tracker.workout_category": {
+  "title": "Categoría del gimnasio",
+  "description": "Un entreno pasa a ser una visita al único sitio que la persona confirmó, o que Medra nombró, con esta categoría. Si no hay ninguno o hay varios, los entrenos se saltan."
+ },
+ "learning.brain_tracker.workout_place": {
+  "title": "Sitio de los entrenos",
+  "description": "El id de un sitio al que llevar los entrenos en su lugar, cuando la persona lo indica."
+ },
+ "learning.brain_tracker.duplicate_minutes": {
+  "title": "Minutos para un duplicado",
+  "description": "Dos entrenos del mismo día que empiezan a esta distancia en minutos o menos son el mismo, y también un entreno y una visita al gimnasio que Medra ya encontró y que se solapan así."
  }
 }
