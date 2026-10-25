@@ -135,6 +135,55 @@ What Medra takes, and how it fits its own rules:
 - **Wallpaper.** Plain (the surface tone), one of a few wallpapers drawn by a shader (curtains of light, a mesh of colour, a silk of folded noise, with a fine grain), or a photo picked with the system's photo picker. None of the drawn ones is violet: the violet aurora still means an agent is working, so a wallpaper never takes its colour. They move so slowly that they do not pull the eye, and stand still with less motion. A bright one puts the blocks, dock and bar on glass as a photo does, and any of them fades toward the surface tone with Dim instead of a dark scrim.
 - **Medra's own blocks.** The greeting, the Ask bar, the day card, your agents (their avatars, which show what each one is doing; holding one says it in a line) and recent conversations are items of the grid like a widget. They can be moved, resized, taken off and put back from Add.
 
+## Settings and standard controls
+
+Settings and editors use the standard control for each kind of value, drawn in Medra's tones. A control that is new to the person has to be learned, so a custom one is there only when a standard one cannot show the value. Taken from Android's settings pattern, Material 3, Apple's HIG and Nielsen Norman Group (sources at the end).
+
+| Need | Control | Avoid |
+|---|---|---|
+| On or off, applied at once | A switch at the end of the row; the whole row toggles it | A switch that waits for Save; a checkbox outside a list of several |
+| One of 2 to 4 short options | A single-choice segmented button, one row, equal widths | Pills that wrap onto a second line |
+| One of 5 to 7, or longer words | The row shows the value; a tap opens the options as a list with the chosen one marked, in place or in a menu | A row of chips |
+| One of many (languages, time zones) | A picker with search (`SearchPicker`) | A long menu to scroll |
+| Several of a few | Checkboxes, or a switch per item | A segmented button |
+| A rough amount in a range | A slider with its value shown | A slider for an exact number |
+| An exact small number | A stepper with its bounds, or a number field | A slider |
+| Free text | A tray field with its label above it | A placeholder as the only label |
+| A time or a date | The row shows it; a tap opens the time or date picker, with typing allowed | Arrows that step through the day |
+| An app, a contact, a place, a photo | The system picker where there is one; otherwise `SearchPicker` | A free text field |
+| Something that cannot be undone | `ConfirmButton` in the danger tone, naming what goes | A dialog that asks "Are you sure?" |
+| Something that can be undone | Do it, then offer Undo in a toast | A confirmation |
+
+**The row.** An icon at the start only where it helps find the row (the first level of Ajustes). The name, short, with the key word first and no verb such as "Set" or "Change". Under it, one line with the current value or state, in grey. At the end, the control (a switch) or a chevron when it opens something. At least 48 dp tall. A description is not a paragraph under every row: when the name and the value are not enough, it shows once the row is open.
+
+**Grouping.**
+- Small groups of related rows, each under a short heading, in one tone block per group, not a box per row.
+- The most used settings go first. A screen with more than about 15 rows splits into sub-screens, and the row that opens one carries the same words as its title.
+- A setting that depends on another sits below it, dimmed, with a line that says why.
+- Avanzado is the last row of its screen and opens a sub-screen or unfolds in place. It never splits one choice between two places.
+- The search at the top of Ajustes finds every setting, including the server's, by its words.
+
+**Where a change happens.**
+- A choice of a few unfolds inside its own row (an object changes in place).
+- A group of settings, or one setting with a long explanation, opens a sub-screen.
+- A dialog is for a decision that has to be made now: a confirmation, or a time or date picker.
+- A bottom sheet is for a tool used over what stays in sight, such as Customize on the home.
+- A change applies at once and the row reads it back. An editor with several fields saves with the check in its header.
+
+**Accessible.** Touch targets of at least 48 dp. Every icon button has a name for TalkBack, and a long press shows it as a tooltip. A choice says its state (`selected`, `Role.RadioButton`, `Role.Switch`). Chosen is a tone, and in a list of options a check marks it as well, so it does not rest on the tone alone.
+
+**Current controls that break these rules.**
+- `ToneChoice` (`ui/agents/AgentControls.kt`): pills in a row that wrap, used for an agent's term, its autonomy and a routine's "Cuándo". Use a segmented button for up to 4 short options, and a row with its value that opens the list for more.
+- `ChoiceChip` (`ui/agents/ConnectionsScreen.kt`): three pills on every tool of a connection. The same Siempre, Preguntar and Nunca are a pill with a menu in `ChoicePill` (`ui/agents/UseList.kt`); use that one in both places.
+- `WayChip` in `SetupWays` and `SetupFields` (`ui/agents/ConnectorSetupViews.kt`): wrapping pills for any number of choices the server sends. Segmented button up to 4, a row that opens the list above that.
+- `TimeStepper` (`ui/home/MorningTray.kt`): a time moved by arrows 15 minutes at a time, so going from 07:00 to 22:00 takes 60 taps. Use a row with the time that opens the Material time picker.
+- `EventSwitch` (`ui/agents/RoutinesScreen.kt`): a second switch drawn by hand, besides `MedraSwitch` (`ui/actions/Switch.kt`). Use `MedraSwitch`, so a switch looks and reads the same everywhere.
+- `SettingRow` in Avanzado (`ui/settings/AdvancedScreen.kt`) and `ServerSettingRow` (`ui/settings/SettingsScreen.kt`): two lines of description under every row. Show the value under the name and the description once the row is open.
+- The routine editor (`ui/agents/RoutinesScreen.kt`) shows "Cuándo" twice, once above and once inside Avanzado. One choice, in one place.
+- `ChoiceOption` (`ui/settings/AdvancedScreen.kt`) and `Option` (`ui/profile/ProfileScreen.kt`) are the right pattern, a list that opens in its row, but mark the chosen one only by tone. Add the check.
+
+Sources: Android Developers, [Settings](https://developer.android.com/design/ui/mobile/guides/patterns/settings), [Segmented button](https://developer.android.com/develop/ui/compose/components/segmented-button) and [Make apps more accessible](https://developer.android.com/guide/topics/ui/accessibility/apps); [Material 3 components](https://m3.material.io/components); [Apple HIG, Pickers](https://developer.apple.com/design/human-interface-guidelines/pickers); Nielsen Norman Group, [Listboxes vs. dropdowns](https://www.nngroup.com/articles/listbox-dropdown/), [Toggle switch guidelines](https://www.nngroup.com/articles/toggle-switch-guidelines/), [Confirmation dialogs](https://www.nngroup.com/articles/confirmation-dialog/) and [Dropdowns](https://www.nngroup.com/articles/drop-down-menus/).
+
 ## Theming
 
 This look is the default for Medra, designed for the product. Anyone can change it through tokens (color, type, radius, motion). Third-party apps keep whatever look they have.
