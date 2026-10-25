@@ -422,6 +422,7 @@
     <string name="permission_notification_access">acceso a notificaciones</string>
     <string name="permission_read_calendar">el calendario</string>
     <string name="permission_background_location">ubicación, también en segundo plano</string>
+    <string name="permission_nearby_devices">dispositivos cercanos (Bluetooth)</string>
     <string name="permission_other">un permiso</string>
     <string name="learner_sleep">Cuándo duermes</string>
     <string name="learner_routines">Tus rutinas</string>

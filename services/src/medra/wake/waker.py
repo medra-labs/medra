@@ -274,12 +274,13 @@ class Waker:
                 woken.append(routine)
         return woken
 
-    def fire(self, routine: Routine, detail: dict[str, str]) -> bool:
-        """A change at home started [routine] (wake/home.py): the same wake as an event on the server, through the same
-        gate, cooldown and checks. Whether it woke."""
+    def fire(self, routine: Routine, detail: dict[str, str], event: str = "home") -> bool:
+        """A watched trigger started [routine]: a change at home (wake/home.py) or one the phone heard (wake/watch.py,
+        [event] says which). The same wake as an event on the server, through the same gate, cooldown and checks. Whether
+        it woke."""
         if held(routine, "event") is not None:
             return False
-        return self._event_wake(routine, {"kind": "event", "event": "home", "detail": dict(detail)})
+        return self._event_wake(routine, {"kind": "event", "event": event, "detail": dict(detail)})
 
     def _event_wake(self, routine: Routine, trigger: dict[str, Any]) -> bool:
         """One routine woken by something that happened: decided now (or, with checks to read, in a task of its own) and

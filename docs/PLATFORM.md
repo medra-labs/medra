@@ -344,7 +344,7 @@ needs, and how the card says it.
 | `moment` | the Despertador's hour, sunrise, 90 min before an event of «Turnos» | the server's scheduler | none | its source (the Despertador, the calendar signal, a place for the sun) |
 | `calendar` | an event of «Clases» starts or ends, or lasts | the server's scheduler | the calendar signal's age | calendar signal |
 | `place` | arrive at or leave «Gimnasio» | a geofence on the phone | 1 to 5 min | background location |
-| `phone` | starts charging, joins the Wi-Fi «Casa», connects to the car's Bluetooth, first unlock of the day | the phone | seconds | nearby devices for Bluetooth; nothing else |
+| `phone` | starts charging, joins the Wi-Fi «Casa», connects to the car's Bluetooth, first unlock of the day | the phone | seconds | nearby devices for Bluetooth; location all the time for a Wi-Fi name; nothing else |
 | `home` | a Home Assistant entity becomes, goes above or below a value, for N minutes | the server, through Home Assistant's websocket | seconds | the Home Assistant connection |
 | `notification` | Renfe posts one; with kept text, it contains «retraso» | the phone's listener | seconds for a watched app | notification access |
 | `event` | today's server events: a note, an app entry, a conversation ended, a visit ended, a routed notification | the server | none | as today |

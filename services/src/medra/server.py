@@ -98,6 +98,7 @@ from medra.tools.registry import available_to, bundle_of, with_bundles
 from medra.wake.admit import access
 from medra.wake.facts import FactReader
 from medra.wake.home import EchoBook, HomeFacts, HomeWatch, connector
+from medra.wake.watch import PhoneTriggers, add_watch_routes, known_places
 from medra.wake.triggers import words_of
 from medra.wake.routines import Routine, RoutineBook, RoutineError, change_of as routine_change
 from medra.wake.router import Notifications, Router, asker, candidates_of
@@ -723,7 +724,10 @@ def create_app(
     # needs is asked when it is activated (wake/admit.py).
     waker.sources.nights = alarm_clock.nights
     waker.sources.calendar = learner.calendar
-    routines.access = access(settings, learner.store.kind_on, lambda: the_connection(settings) is not None)
+    # The triggers the phone notices (wake/watch.py): what it watches, what it sends at once, and the Android permissions it
+    # last reported, which admit reads.
+    phone_triggers = PhoneTriggers(settings, routines.every, lambda: known_places(learner.inferred, settings, waker.now().date()), waker.fire, waker.now)
+    routines.access = access(settings, learner.store.kind_on, lambda: the_connection(settings) is not None, phone_triggers.grants.has)
     # What a routine checks before it runs and what its read steps read (wake/facts.py), from what the server has.
     waker.facts = FactReader(settings, waker.now, calendar=learner.calendar, calendar_fresh=alarm_clock.calendar_fresh, forecast=forecast, wakes=waker.log.rows)
 
@@ -853,6 +857,8 @@ def create_app(
         if settings.wake_enabled:
             # Listens to Home Assistant only while some active routine starts on a change at home (wake/home.py).
             tasks.append(asyncio.create_task(home_watch.run()))
+            # Tells the phone through push when what it watches for the routines changes (wake/watch.py).
+            tasks.append(asyncio.create_task(phone_triggers.run(lambda: pusher.ping(notices.endpoints()))))
         tasks.append(asyncio.create_task(backups.loop()))
         # Conversations from before titles existed are named once, in the background, so startup never waits for the titler.
         tasks.append(asyncio.create_task(titles.backfill()))
@@ -911,6 +917,7 @@ def create_app(
         language = lang or settings.language or morning_book.choice().get("language")
         return said_of(step, tools.get(step.tool or "") if step.tool else None, lambda entry, args: step_line(entry, json.dumps(args), settings, language), language, settings)
 
+    add_watch_routes(app, phone_triggers, authorize)
     add_wake_routes(app, waker, routines, book, authorize, plan=routine_plan, step_line=routine_step_line)
     add_router_routes(app, waker, router, router_memory, book, authorize)
     add_away_routes(app, away_world, away_seen, authorize)
@@ -955,7 +962,8 @@ def create_app(
     add_home_assistant_routes(app, home, authorize, connectors)
     # A routine may start on a change at home and check the home's facts (wake/home.py), through the same connection.
     home_watch = HomeWatch(settings, routines.every, waker.fire, waker.now, home_echo, connect=connector(settings), connected=lambda: the_connection(settings) is not None)
-    waker.heard_last = home_watch.last_for
+    # "Probar con lo último" finds the last change at home or on the phone that started a routine, whichever came later.
+    waker.heard_last = lambda routine: max((x for x in (home_watch.last_for(routine), phone_triggers.last_for(routine)) if x is not None), key=lambda x: x[0], default=None)
     if waker.facts is not None:
         waker.facts.home = HomeFacts(home_watch, home.states)
     # The person's own figures as apps (apps/panel.py): the panel apps and GET /panel/{view} read through the same sources.

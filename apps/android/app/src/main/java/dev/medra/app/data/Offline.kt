@@ -83,6 +83,9 @@ private val WRITES: List<Triple<String, String, Offline>> = listOf(
   Triple("DELETE", "/conversations/*/memory", Offline.Background),
   // A choice in a turn's screen is already on the phone; its line in the log is a record.
   Triple("POST", "/conversations/*/events", Offline.Background),
+  // A change the phone heard for a routine waits on the phone and goes when it can (routines/RoutineWatch.kt).
+  Triple("POST", "/routines/fired", Offline.Queue),
+  Triple("POST", "/routines/grants", Offline.Background),
 )
 
 private fun matches(pattern: String, path: String): Boolean {

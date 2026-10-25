@@ -50,6 +50,8 @@ class MedraPushService : PushService() {
     AgentNotices.checkSoon(applicationContext)
     // The push carries no words: tonight's alarm may have changed (a new evening, a check marking it), so it is read again.
     dev.medra.app.alarm.AlarmFallback.refreshSoon(applicationContext)
+    // The server pushes when what the routines ask the phone to watch changed.
+    dev.medra.app.routines.RoutineWatch.refreshSoon(applicationContext)
   }
 
   override fun onRegistrationFailed(reason: FailedReason, instance: String) {}

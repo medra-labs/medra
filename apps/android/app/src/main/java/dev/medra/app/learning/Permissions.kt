@@ -27,6 +27,8 @@ object Permissions {
     PhonePermission.ReadCalendar -> has(context, Manifest.permission.READ_CALENDAR)
     PhonePermission.BackgroundLocation ->
       has(context, Manifest.permission.ACCESS_FINE_LOCATION) && (Build.VERSION.SDK_INT < 29 || has(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+    // Before Android 12 a device's name needs only the install-time Bluetooth permission.
+    PhonePermission.NearbyDevices -> Build.VERSION.SDK_INT < 31 || has(context, Manifest.permission.BLUETOOTH_CONNECT)
     PhonePermission.None -> true
   }
 
@@ -49,6 +51,7 @@ object Permissions {
       PhonePermission.BackgroundLocation ->
         if (!has(context, Manifest.permission.ACCESS_FINE_LOCATION)) Ask.Runtime(listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         else Ask.Runtime(listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+      PhonePermission.NearbyDevices -> if (Build.VERSION.SDK_INT >= 31) Ask.Runtime(listOf(Manifest.permission.BLUETOOTH_CONNECT)) else null
       PhonePermission.None -> null
     }
   }

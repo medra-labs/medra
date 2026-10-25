@@ -13,6 +13,8 @@ enum class PhonePermission(val id: String) {
   NotificationAccess("notification_access"),
   ReadCalendar("read_calendar"),
   BackgroundLocation("background_location"),
+  /** A Bluetooth device's name, for a routine that starts when the phone connects to it (routines/RoutineWatch.kt). */
+  NearbyDevices("nearby_devices"),
   /** Nothing from Android: what is collected inside Medra's own screens, behind its switch only. */
   None("none");
 

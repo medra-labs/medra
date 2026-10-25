@@ -122,6 +122,7 @@ fun permissionName(id: String): Int = when (id) {
   "notification_access" -> R.string.permission_notification_access
   "read_calendar" -> R.string.permission_read_calendar
   "background_location" -> R.string.permission_background_location
+  "nearby_devices" -> R.string.permission_nearby_devices
   else -> R.string.permission_other
 }
 

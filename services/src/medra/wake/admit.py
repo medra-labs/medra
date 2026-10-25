@@ -26,9 +26,16 @@ NEEDS: dict[str, str] = {
     "sun_place": "settings",
     "weather_place": "settings",
     "home_assistant": "home_assistant",
+    "background_location": "android",
+    "nearby_devices": "android",
+    "notification_access": "android_notifications",
+    "notification_text": "settings",
 }
 # The needs that are a signal of the phone's, by the signal's kind (learning/kinds.py).
 SIGNAL_OF: dict[str, str] = {"calendar": "calendar", "location": "location", "notifications": "notifications"}
+# The needs that are a permission Android grants on the phone, by the phone's own name for it, as the phone last reported
+# them (POST /routines/grants, wake/watch.py).
+ANDROID: tuple[str, ...] = ("background_location", "nearby_devices", "notification_access")
 
 NEEDS_ACCESS, NOT_BUILT = "needs", "not_built"
 
@@ -79,12 +86,22 @@ def admit(routine: Any, has: Callable[[str], bool]) -> list[Problem]:
     return out
 
 
-def access(settings: Any, kind_on: Callable[[str], bool] | None = None, connected: Callable[[], bool] | None = None) -> Callable[[str], bool]:
+def access(
+    settings: Any,
+    kind_on: Callable[[str], bool] | None = None,
+    connected: Callable[[], bool] | None = None,
+    granted: Callable[[str], bool] | None = None,
+) -> Callable[[str], bool]:
     """Whether the person has each need on now, as the server reads it: a signal they allowed ([kind_on]), the Despertador
-    not off, where they live for the sun, Home Assistant connected ([connected]). One function for every need, so admit
-    and the card read the same."""
+    not off, where they live for the sun, Home Assistant connected ([connected]), an Android permission the phone last
+    reported as given ([granted]), a notification's text shared with what it wakes (`router.share_text`). One function
+    for every need, so admit and the card read the same."""
 
     def has(need: str) -> bool:
+        if need in ANDROID:
+            return bool(granted and granted(need))
+        if need == "notification_text":
+            return bool(settings.router.share_text)
         if need in SIGNAL_OF:
             return bool(kind_on and kind_on(SIGNAL_OF[need]))
         if need == "alarm_clock":

@@ -128,15 +128,25 @@ class TriggerKind:
     scheduled: bool = False
 
 
+# What a `phone` trigger watches: a state of the phone (PHONE_STATES), a Wi-Fi network by name, or a Bluetooth device by
+# name. Each one's own need besides its row's: a Wi-Fi network's name is location data on Android (it reads only with
+# location allowed all the time, since the phone hears it in the background), and a Bluetooth device's name needs the
+# nearby devices permission.
+PHONE_WATCHES: tuple[str, ...] = ("state", "wifi", "bluetooth")
+PHONE_STATES: tuple[str, ...] = ("charging", "unlock")
+PHONE_NEEDS: dict[str, tuple[str, ...]] = {"state": (), "wifi": ("background_location",), "bluetooth": ("nearby_devices",)}
+# A state that is a moment, not something that lasts (the first unlock of the day): it has no end, so it cannot be held.
+MOMENTS: tuple[str, ...] = ("unlock",)
+
 TRIGGERS: dict[str, TriggerKind] = {
     row.kind: row
     for row in (
         TriggerKind("time", SERVER, "none", (), ("schedule",), (), ("slot",), True, scheduled=True),
         TriggerKind("moment", SERVER, "none", (), ("source", "offset_min", "match"), ("calendar", "title"), ("slot", "title", "starts", "ends"), True, scheduled=True),
         TriggerKind("calendar", SERVER, "calendar", ("calendar",), ("match", "edge", "held"), ("calendar", "title"), ("slot", "title", "starts", "ends"), True, scheduled=True),
-        TriggerKind("place", PHONE, "minutes", ("location",), ("match", "edge", "held"), ("place",), ("place",), False),
-        TriggerKind("phone", PHONE, "seconds", (), ("match", "held"), ("state", "wifi", "bluetooth"), ("state",), False),
-        TriggerKind("notification", PHONE, "seconds", ("notifications",), ("match",), ("app", "contains"), ("app", "label", "text"), False),
+        TriggerKind("place", PHONE, "minutes", ("background_location",), ("match", "edge", "held"), ("place",), ("place", "edge"), True),
+        TriggerKind("phone", PHONE, "seconds", (), ("match", "edge", "held"), PHONE_WATCHES, (*PHONE_WATCHES, "edge"), True),
+        TriggerKind("notification", PHONE, "seconds", ("notification_access",), ("match",), ("app", "contains"), ("app", "label", "title", "text"), True),
         TriggerKind("home", SERVER, "seconds", ("home_assistant",), ("entity", "to", "above", "below", "attribute", "for_min", "held"), (), ("entity", "name", "state", "from"), True),
         TriggerKind("event", SERVER, "none", (), ("event", "match", "routed"), tuple(sorted({k for keys in MATCH_KEYS.values() for k in keys})), tuple(sorted({k for keys in MATCH_KEYS.values() for k in keys})), True),
     )
@@ -145,7 +155,9 @@ TRIGGERS: dict[str, TriggerKind] = {
 # What a `moment` is worked out from, and what each source needs.
 SOURCES: dict[str, tuple[str, ...]] = {"alarm_clock": ("alarm_clock",), "sunrise": ("sun_place",), "sunset": ("sun_place",), "calendar": ("calendar",)}
 # Which edge of a calendar event a trigger starts on.
-EDGES: dict[str, tuple[str, ...]] = {"calendar": ("start", "end"), "place": ("arrive", "leave")}
+EDGES: dict[str, tuple[str, ...]] = {"calendar": ("start", "end"), "place": ("arrive", "leave"), "phone": ("start", "end")}
+# The edges on which a state begins: a held trigger starts its routine on one of these, and its state ends on any other.
+BEGINS: frozenset[str] = frozenset({"start", "arrive"})
 TRIGGER_KINDS = tuple(TRIGGERS)
 
 
@@ -203,6 +215,18 @@ class Trigger(BaseModel):
             raise ValueError(f"a {self.kind} trigger's edge is one of {', '.join(EDGES.get(self.kind, ())) or 'none'}")
         if self.held and self.edge is not None:
             raise ValueError("a trigger that lasts has no edge: it starts when the state begins")
+        if self.kind == "place" and not (self.match.get("place") or "").strip():
+            raise ValueError("a place trigger names its place")
+        if self.kind == "phone":
+            named = [k for k in PHONE_WATCHES if (self.match.get(k) or "").strip()]
+            if len(named) != 1:
+                raise ValueError("a phone trigger watches one thing: a state, a Wi-Fi network or a Bluetooth device")
+            if named == ["state"] and self.match["state"] not in PHONE_STATES:
+                raise ValueError(f"a phone state is one of {', '.join(PHONE_STATES)}")
+            if self.match.get("state") in MOMENTS and (self.held or self.edge == "end"):
+                raise ValueError(f"{self.match['state']} is a moment: it neither lasts nor ends")
+        if self.kind == "notification" and not (self.match.get("app") or "").strip():
+            raise ValueError("a notification trigger names its app")
         if self.kind == "home":
             if self.entity is None:
                 raise ValueError("a home trigger names its entity")
@@ -215,7 +239,13 @@ class Trigger(BaseModel):
 
 def needs_of(trigger: Trigger) -> tuple[str, ...]:
     """What [trigger] needs before a routine may use it: its row's needs and, for a moment, its source's."""
-    extra = SOURCES.get(trigger.source or "", ()) if trigger.kind == "moment" else ()
+    extra: tuple[str, ...] = ()
+    if trigger.kind == "moment":
+        extra = SOURCES.get(trigger.source or "", ())
+    elif trigger.kind == "phone":
+        extra = tuple(n for k in PHONE_WATCHES if trigger.match.get(k) for n in PHONE_NEEDS[k])
+    elif trigger.kind == "notification" and trigger.match.get("contains"):
+        extra = ("notification_text",)
     return tuple(dict.fromkeys((*TRIGGERS[trigger.kind].needs, *extra)))
 
 
@@ -389,5 +419,20 @@ def said(trigger: Trigger, settings: Any, language: str | None) -> str:
             line = w["home.any"].format(entity=what)
         if trigger.for_min:
             line += ", " + w["home.for"].format(minutes=trigger.for_min)
+        return line
+    if trigger.kind == "place":
+        way = "while" if trigger.held else trigger.edge or "arrive"
+        return w[f"place.{way}"].format(place=trigger.match.get("place", ""))
+    if trigger.kind == "phone":
+        way = "while" if trigger.held else trigger.edge or "start"
+        what = next(k for k in PHONE_WATCHES if trigger.match.get(k))
+        key = f"phone.{trigger.match['state']}" if what == "state" else f"phone.{what}"
+        if trigger.match.get("state") in MOMENTS:
+            return w[key]
+        return w[f"{key}.{way}"].format(name=trigger.match.get(what, ""))
+    if trigger.kind == "notification":
+        line = w["notification.app"].format(app=trigger.match.get("app", ""))
+        if trigger.match.get("contains"):
+            line += ", " + w["notification.contains"].format(words=trigger.match["contains"])
         return line
     return w.get(f"trigger.{trigger.kind}", trigger.kind)

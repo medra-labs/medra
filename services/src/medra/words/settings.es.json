@@ -4210,5 +4210,49 @@
  "routines.home.for_max_minutes": {
   "title": "Duración máxima de un cambio",
   "description": "Lo más que puede tener que durar un cambio antes de poner en marcha una rutina (\"durante N minutos\"), en minutos."
+ },
+ "routines.place": {
+  "title": "Lugares",
+  "description": "Cómo vigila el móvil un lugar con el que empieza una rutina."
+ },
+ "routines.place.radius_m": {
+  "title": "Radio de un lugar",
+  "description": "El radio del círculo alrededor de un lugar que cuenta como estar allí, en metros. Android nota bien la llegada y la salida a partir de unos 100 m."
+ },
+ "routines.watch": {
+  "title": "Lo que vigila el móvil",
+  "description": "Lo que vigila el móvil para las rutinas y cómo se toma lo que envía."
+ },
+ "routines.watch.places_max": {
+  "title": "Máximo de lugares",
+  "description": "Cuántos lugares vigila el móvil a la vez como mucho. Android permite 100 a cada app."
+ },
+ "routines.watch.notification_apps_max": {
+  "title": "Máximo de apps con notificaciones",
+  "description": "De cuántas apps envía el móvil las notificaciones al momento, como mucho."
+ },
+ "routines.watch.wifi_max": {
+  "title": "Máximo de redes Wi-Fi",
+  "description": "Cuántas redes Wi-Fi vigila el móvil como mucho."
+ },
+ "routines.watch.bluetooth_max": {
+  "title": "Máximo de dispositivos Bluetooth",
+  "description": "Cuántos dispositivos Bluetooth vigila el móvil como mucho."
+ },
+ "routines.watch.max_age_minutes": {
+  "title": "Antigüedad máxima de un cambio",
+  "description": "Cuánto puede tener un cambio que notó el móvil cuando llega para poner aún en marcha una rutina, en minutos, si la rutina no tiene su propio margen de recuperación. Si es más antiguo, se descarta."
+ },
+ "routines.watch.seen_keep": {
+  "title": "Cambios que recuerda",
+  "description": "Cuántos de los cambios que envió el móvil recuerda el servidor, para que uno enviado dos veces no ponga nada en marcha la segunda."
+ },
+ "routines.watch.text_max_chars": {
+  "title": "Texto máximo de una notificación",
+  "description": "Cuántos caracteres del texto de una notificación recibe una rutina como mucho, cuando se puede compartir su texto."
+ },
+ "routines.watch.check_seconds": {
+  "title": "Cada cuánto mira si cambió",
+  "description": "Cada cuánto mira el servidor si cambió lo que debe vigilar el móvil, en segundos; si cambió, se lo dice al móvil por push, si está configurado."
  }
 }

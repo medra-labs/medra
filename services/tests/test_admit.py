@@ -15,9 +15,18 @@ SAMPLES: dict[str, list[dict]] = {
     "time": [{"kind": "time", "schedule": {"kind": "day", "at": "07:00"}}],
     "moment": [{"kind": "moment", "source": s, **({"match": {"calendar": "Turnos"}, "offset_min": -90} if s == "calendar" else {})} for s in SOURCES],
     "calendar": [{"kind": "calendar", "match": {"calendar": "Clases"}, "edge": "end"}, {"kind": "calendar", "match": {"title": "examen"}, "while": True}],
-    "place": [{"kind": "place", "match": {"place": "Gimnasio"}, "edge": "arrive"}],
-    "phone": [{"kind": "phone", "match": {"state": "charging"}}],
-    "notification": [{"kind": "notification", "match": {"app": "Renfe", "contains": "retraso"}}],
+    "place": [{"kind": "place", "match": {"place": "Gimnasio"}, "edge": "arrive"}, {"kind": "place", "match": {"place": "Casa"}, "edge": "leave"}, {"kind": "place", "match": {"place": "Oficina"}, "while": True}],
+    "phone": [
+        {"kind": "phone", "match": {"state": "charging"}},
+        {"kind": "phone", "match": {"state": "charging"}, "edge": "end"},
+        {"kind": "phone", "match": {"state": "charging"}, "while": True},
+        {"kind": "phone", "match": {"state": "unlock"}},
+        {"kind": "phone", "match": {"wifi": "Casa"}, "edge": "start"},
+        {"kind": "phone", "match": {"wifi": "Casa"}, "while": True},
+        {"kind": "phone", "match": {"bluetooth": "Coche"}},
+        {"kind": "phone", "match": {"bluetooth": "Coche"}, "edge": "end"},
+    ],
+    "notification": [{"kind": "notification", "match": {"app": "Renfe", "contains": "retraso"}}, {"kind": "notification", "match": {"app": "com.renfe.app"}}],
     "home": [{"kind": "home", "entity": "sensor.living_humidity", "above": 70, "for_min": 30}, {"kind": "home", "entity": "binary_sensor.front_door", "to": "on"}, {"kind": "home", "entity": "person.ana"}],
     "event": [{"kind": "event", "event": "app_entry", "match": {"app": "agua"}}],
 }
@@ -92,7 +101,55 @@ def test_access_reads_each_need_from_where_the_person_turns_it_on():
     assert not has("weather_place")
     s.routines.facts.weather_place = "A Coruña"
     assert has("weather_place")
-    assert set(NEEDS) == {"calendar", "location", "notifications", "alarm_clock", "sun_place", "weather_place", "home_assistant"}
+    assert set(NEEDS) == {"calendar", "location", "notifications", "alarm_clock", "sun_place", "weather_place", "home_assistant", "background_location", "nearby_devices", "notification_access", "notification_text"}
+    # The Android permissions, as the phone last reported them; the notification's text, by the share-text switch.
+    phone = access(s, None, None, lambda need: need == "nearby_devices")
+    assert phone("nearby_devices") and not phone("background_location") and not phone("notification_access")
+    assert not access(s)("nearby_devices")
+    assert not phone("notification_text")
+    s.router.share_text = True
+    assert phone("notification_text")
+
+
+def test_each_phone_trigger_asks_for_the_android_permission_it_needs():
+    """Charging and the first unlock need nothing; a Wi-Fi network's name is location data on Android; a Bluetooth device
+    needs nearby devices; a place needs location all the time; a notification needs access, and its words the text."""
+    want = {
+        '{"state": "charging"}': [],
+        '{"state": "unlock"}': [],
+        '{"wifi": "Casa"}': ["background_location"],
+        '{"bluetooth": "Coche"}': ["nearby_devices"],
+    }
+    import json
+
+    for match, needs in want.items():
+        assert list(needs_of(Trigger.model_validate({"kind": "phone", "match": json.loads(match)}))) == needs
+    assert list(needs_of(Trigger.model_validate({"kind": "place", "match": {"place": "Gimnasio"}}))) == ["background_location"]
+    assert list(needs_of(Trigger.model_validate({"kind": "notification", "match": {"app": "Renfe"}}))) == ["notification_access"]
+    assert list(needs_of(Trigger.model_validate({"kind": "notification", "match": {"app": "Renfe", "contains": "retraso"}}))) == ["notification_access", "notification_text"]
+    # The card says where to give each, in the person's words.
+    s = Settings()
+    shown = [p.shown(s, "es") for p in admit(R({"kind": "phone", "match": {"bluetooth": "Coche"}}), lambda need: False)]
+    assert shown[0]["text"] == "Medra necesita el permiso de dispositivos cercanos en el móvil" and "ajustes del móvil" in shown[0]["fix"]
+
+
+@pytest.mark.parametrize(
+    "bad, says",
+    [
+        ({"kind": "phone", "match": {}}, "one thing"),
+        ({"kind": "phone", "match": {"state": "charging", "wifi": "Casa"}}, "one thing"),
+        ({"kind": "phone", "match": {"state": "flying"}}, "one of"),
+        ({"kind": "phone", "match": {"state": "unlock"}, "while": True}, "moment"),
+        ({"kind": "phone", "match": {"state": "unlock"}, "edge": "end"}, "moment"),
+        ({"kind": "phone", "match": {"wifi": "Casa"}, "edge": "arrive"}, "edge"),
+        ({"kind": "place", "match": {}}, "names its place"),
+        ({"kind": "place", "match": {"place": "Casa"}, "edge": "start"}, "edge"),
+        ({"kind": "notification", "match": {"contains": "x"}}, "names its app"),
+    ],
+)
+def test_a_phone_trigger_says_one_thing_it_watches(bad, says):
+    with pytest.raises(ValueError, match=says):
+        Trigger.model_validate(bad)
 
 
 # One guard on every fact: a field it has, and the arguments it takes.
