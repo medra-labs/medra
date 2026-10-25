@@ -14,8 +14,8 @@ demo use the same three files. The stylesheet comes from the person's server (`G
 uses the copy built into the APK until it has one. The builder's renders draw with the same file.
 
 - **The look.** CSS variables for the tones (`--ground`, `--surface`, `--raised`, `--fg`, `--fg2`, `--muted`,
-  `--fill`, `--fill-ink`), the better-or-worse scale (`--s1` to `--s4`), one data hue (`--data`, the app's own colour when it has one), the violet that
-  means an agent (`--agent`, never for anything else), the type sizes (`--t28` to `--t12`), the radius and the one
+  `--fill`, `--fill-ink`), the better-or-worse scale (`--s1` to `--s4`), one data hue (`--data`, the app's own colour
+  when it has one), the violet that means an agent (`--agent`, never for anything else), the type sizes (`--t28` to `--t12`), the radius and the one
   curve (`--ease`). `<html>` has `data-theme` and `data-motion="reduced"` when the person asks for less motion, and
   the stylesheet then stops animations. A part may override any of it.
 - **`window.medra`.**
