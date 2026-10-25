@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
+import dev.medra.app.ui.actions.ActionSize
 import dev.medra.app.ui.settings.ChoiceSetting
 import dev.medra.app.ui.settings.SettingOption
 import dev.medra.app.data.Agent
@@ -136,7 +137,7 @@ fun OptionChoice(label: String, options: List<Pair<String, Boolean>>, modifier: 
   )
 }
 
-/** An agent that could be hired: one action, which hires it where it is and says how it went. */
+/** An agent that could be hired: one icon action (its name on a long press), which hires it where it is and says how it went. */
 @Composable
 fun HireButton(onHire: suspend () -> Boolean, modifier: Modifier = Modifier) {
   ActionButton(
@@ -147,6 +148,7 @@ fun HireButton(onHire: suspend () -> Boolean, modifier: Modifier = Modifier) {
     modifier = modifier,
     icon = "user-plus",
     variant = ActionVariant.Solid,
+    size = ActionSize.Icon,
     action = onHire,
   )
 }

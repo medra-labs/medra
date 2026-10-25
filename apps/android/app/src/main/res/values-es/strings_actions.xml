@@ -27,4 +27,7 @@
     <string name="note_hide">Ocultar la nota</string>
     <string name="see_all">Ver todo</string>
     <string name="see_all_count">Ver todo (%1$d)</string>
+    <string name="offers_position">%1$d de %2$d</string>
+    <string name="offers_previous">Oferta anterior</string>
+    <string name="offers_next">Siguiente oferta</string>
 </resources>

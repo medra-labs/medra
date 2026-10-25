@@ -19,11 +19,6 @@ object WordBudgets {
   /** "Lo que sé de ti" with every section folded: their names and counts. */
   const val KNOWN = 45
 
-  /** A list that grows with use, capped, with its "Ver todo" (per list: names and one line each). */
-  const val CAPPED_LIST = 40
-
-  /** Agentes y apps with full stand-in lists: three capped lists and one offer at a time. */
-  const val AGENTS = 110
 }
 
 /** The words of [texts]: runs of letters or digits between spaces, so "·" and "—" are not words. */
