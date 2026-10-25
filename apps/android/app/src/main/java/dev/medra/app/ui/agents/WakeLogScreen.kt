@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
 import dev.medra.app.contract.Tone
@@ -58,9 +59,6 @@ import dev.medra.app.ui.render.rich.EmptyState
 import dev.medra.app.ui.render.toneColor
 import kotlinx.coroutines.delay
 
-/** How often the log is read again while it is open, so a run that ends, or starts to wait, shows how. */
-private const val LOG_POLL_MILLIS = 5_000L
-
 /**
  * Every wake, newest first: which routine, what woke it, when, and what it did or why it did not start. A wake that ran
  * opens its conversation. [agentId] narrows it to one agent; null shows them all.
@@ -71,10 +69,15 @@ fun WakeLogScreen(agentId: String?, onBack: () -> Unit, onOpen: (Wake) -> Unit, 
     WakeLogViewModel(agentId, away = { AwayClient().block(java.util.Locale.getDefault().toLanguageTag()) })
   }
   val state by viewModel.state.collectAsStateWithLifecycle()
-  LaunchedEffect(viewModel) {
-    while (true) {
-      delay(LOG_POLL_MILLIS)
-      viewModel.load()
+  // Read again only while it is in front: not with Medra in the background or the screen off.
+  val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+  val poll = remember { AgentsSettings().wakeLogPollMillis }
+  LaunchedEffect(viewModel, lifecycle) {
+    lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+      while (true) {
+        delay(poll)
+        viewModel.load()
+      }
     }
   }
   WakeLog(state, agentId, onBack, onOpen, modifier, onOpenEntry, onCorrect = { wake, to -> viewModel.correct(wake.id, to).await() != null })

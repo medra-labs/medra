@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
 import dev.medra.app.data.Agent
@@ -113,11 +114,15 @@ fun AgentsScreen(
   val reach by remember { Connection.shared().state }.collectAsStateWithLifecycle()
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
-  // The list is read again while the screen is open, so the ring of an agent that starts or stops working follows.
-  LaunchedEffect(Unit) {
-    while (true) {
-      delay(settings.pollMillis)
-      viewModel.refresh()
+  // The list is read again while the screen is in front, so the ring of an agent that starts or stops working follows: often
+  // while one works, seldom while all rest, and not at all with Medra in the background or the screen off.
+  val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+  LaunchedEffect(lifecycle) {
+    lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+      while (true) {
+        delay(agentsPollMillis(viewModel.state.value.agents, settings))
+        viewModel.refresh()
+      }
     }
   }
   // A question asked inside a card is taken back by a touch anywhere else on the screen.

@@ -3,8 +3,9 @@
 #   deploy/brainserver/deploy.sh          build the app, copy, build the server, start
 #   deploy/brainserver/deploy.sh status   what runs, the address, and the build the server offers
 #   deploy/brainserver/deploy.sh pair     a pairing code and QR for a phone (run it in a terminal)
-# MEDRA_APK_BUILD=0 takes the APK already in apps/android/app/build/outputs/apk/debug/ instead of building it; it must
+# MEDRA_APK_BUILD=0 takes the APK already in apps/android/app/build/outputs/apk/release/ instead of building it; it must
 # be a plain build (no -PmedraBackend). MEDRA_APK_BUILD=skip leaves the build the server has as it is.
+# MEDRA_APK_VARIANT=debug hands out a debug build instead of the release one.
 # MEDRA_NOTES=path/to/notes.json picks the release notes; otherwise deploy/notes/<version code>.json or latest.json.
 # It never copies the key: the person puts it in /home/jose/medra/deploy/brainserver/.env.
 # MEDRA_DRY_RUN=1 prints what it would do and touches neither Gradle nor the server. deploy/brainserver/release.sh wraps
@@ -15,7 +16,11 @@ DEST="${MEDRA_DEST:-/home/jose/medra}"
 PORT="${MEDRA_TAILNET_PORT:-8444}"
 URL="${MEDRA_URL:-https://brainserver.tail4e1627.ts.net:$PORT}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-OUT="$ROOT/apps/android/app/build/outputs/apk/debug"
+# The phone gets the release build: not debuggable, so it starts and scrolls faster (docs/DECISIONS.md, "Open").
+VARIANT="${MEDRA_APK_VARIANT:-release}"
+OUT="$ROOT/apps/android/app/build/outputs/apk/$VARIANT"
+APK="app-$VARIANT.apk"
+TASK=":app:assemble$(printf '%s' "${VARIANT:0:1}" | tr '[:lower:]' '[:upper:]')${VARIANT:1}"
 HERE="$ROOT/deploy/brainserver"
 DRY="${MEDRA_DRY_RUN:-0}"
 # The build machine has little memory: Gradle runs in a scope with a ceiling and few workers, and its daemons stop after.
@@ -55,28 +60,28 @@ case "${1:-}" in
     ;;
 esac
 
-# The app: a debug build signed with this computer's debug key, so it installs over the one on the phone.
+# The app: signed with this computer's debug key, release or debug, so it installs over the one on the phone.
 APK_BUILD="${MEDRA_APK_BUILD:-1}"
 if [ "$APK_BUILD" = "1" ]; then
   built=0
   (cd "$ROOT/apps/android" && run systemd-run --user --scope -q -p "MemoryMax=$GRADLE_MEMORY_MAX" -p MemorySwapMax=0 \
     "$GRADLE" --no-daemon -q --max-workers="$GRADLE_WORKERS" "-Dorg.gradle.jvmargs=-Xmx$GRADLE_HEAP" \
-    -Pkotlin.compiler.execution.strategy=in-process :app:assembleDebug -PmedraBackend=) || built=$?
+    -Pkotlin.compiler.execution.strategy=in-process "$TASK" -PmedraBackend=) || built=$?
   (cd "$ROOT/apps/android" && run "$GRADLE" --stop -q) || true
   [ "$built" = "0" ] || { echo "The app did not build (exit $built)." >&2; exit "$built"; }
 fi
 if [ "$APK_BUILD" != "skip" ]; then
   STAGE="$(mktemp -d)"
   trap 'rm -rf "$STAGE"' EXIT
-  if [ "$DRY" = "1" ] && ! [ -s "$OUT/app-debug.apk" ]; then
+  if [ "$DRY" = "1" ] && ! [ -s "$OUT/$APK" ]; then
     # A dry run builds nothing, so it describes the version the next build would be.
     mkdir -p "$STAGE/out"
     printf '{"elements":[{"versionCode":%s,"versionName":"dry-run"}]}' "$(git -C "$ROOT" rev-list --count HEAD)" > "$STAGE/out/output-metadata.json"
     : > "$STAGE/medra.apk"
     META="$STAGE/out/output-metadata.json"
   else
-    test -s "$OUT/app-debug.apk" || { echo "There is no APK in $OUT. Build it, or run without MEDRA_APK_BUILD=0." >&2; exit 2; }
-    cp "$OUT/app-debug.apk" "$STAGE/medra.apk"
+    test -s "$OUT/$APK" || { echo "There is no APK in $OUT. Build it, or run without MEDRA_APK_BUILD=0." >&2; exit 2; }
+    cp "$OUT/$APK" "$STAGE/medra.apk"
     META="$OUT/output-metadata.json"
   fi
   mkdir -p "$STAGE/notes"

@@ -2,6 +2,7 @@ package dev.medra.app.ui.agents
 
 import dev.medra.app.data.Agent
 import dev.medra.app.settings.AvatarDetail
+import dev.medra.app.settings.AvatarMotion
 import dev.medra.app.settings.AvatarPose
 import dev.medra.app.settings.AvatarSettings
 import dev.medra.app.settings.AvatarFigure
@@ -93,6 +94,17 @@ private fun lerp(a: Float, b: Float, k: Float) = a * (1f - k) + b * k
 
 /** The share of the way to the goal covered in [seconds], from a per-frame share at sixty frames a second. */
 fun easeShare(perFrame: Float, seconds: Float): Float = (1.0 - (1.0 - perFrame.coerceIn(0f, 1f)).pow((seconds * 60f).toDouble())).toFloat()
+
+/**
+ * How long an avatar waits after a frame before it asks for the next: none while it moves to a state or acts one out, and
+ * a [AvatarMotion.restFps] frame once it has been in a resting state for [AvatarMotion.settleMillis].
+ */
+fun avatarFrameGapMillis(state: AvatarState, sinceChangeSeconds: Float, motion: AvatarMotion): Long = when {
+  state !in motion.restStates -> 0L
+  motion.restFps >= 60 -> 0L
+  sinceChangeSeconds * 1000f < motion.settleMillis -> 0L
+  else -> 1000L / motion.restFps.coerceAtLeast(1)
+}
 
 /** This pose moved a share [k] of the way to [to], every value at once, so a change of state never jumps. */
 fun AvatarPose.towards(to: AvatarPose, k: Float): AvatarPose = AvatarPose(

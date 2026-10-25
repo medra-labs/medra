@@ -40,6 +40,20 @@ class AgentStatusTest {
     assertEquals(AgentStatus.Working, agentStatus(agent.copy(working = true, failed = true)))
   }
 
+  /** Every state: the list is read again soon only while an agent works or waits for the person. */
+  @Test
+  fun theAgentsScreenPollsSoonOnlyWhileAnAgentWorksOrWaits() {
+    val settings = AgentsSettings()
+    val soon = setOf(AgentStatus.Working, AgentStatus.Waiting)
+    table.forEach { (a, status, _) ->
+      val expected = if (status in soon) settings.pollMillis else settings.restPollMillis
+      assertEquals("$status", expected, agentsPollMillis(listOf(agent, a), settings))
+    }
+    assertEquals(settings.restPollMillis, agentsPollMillis(null, settings))
+    assertEquals(settings.restPollMillis, agentsPollMillis(emptyList(), settings))
+    assertTrue(settings.restPollMillis > settings.pollMillis)
+  }
+
   @Test
   fun everyStateHasAnIconThatShipsInTheApp() {
     val context = ApplicationProvider.getApplicationContext<Context>()

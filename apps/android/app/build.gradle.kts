@@ -46,9 +46,14 @@ android {
             // ~/.android/debug.keystore unless -PmedraDebugKeystore names another (with the usual debug passwords).
             providers.gradleProperty("medraDebugKeystore").orNull?.let { signingConfigs.getByName("debug").storeFile = file(it) }
         }
+        // What goes to the phone (docs/DECISIONS.md, "Open"): not debuggable, so ART compiles it
+        // and uses the libraries' baseline profiles, which a debug build ignores. It is signed with the same key as the
+        // debug builds, so it installs over one, and takes -PmedraBackend like them.
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("debug")
+            buildConfigField("String", "MEDRA_BACKEND", "\"${providers.gradleProperty("medraBackend").getOrElse("")}\"")
         }
     }
     compileOptions {
