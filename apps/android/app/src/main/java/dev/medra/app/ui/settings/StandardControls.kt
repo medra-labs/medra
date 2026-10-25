@@ -62,6 +62,7 @@ import dev.medra.app.ui.motion.MedraEase
 import dev.medra.app.ui.motion.close
 import dev.medra.app.ui.motion.open
 import dev.medra.app.ui.motion.pressTone
+import dev.medra.app.ui.motion.press
 import dev.medra.app.ui.motion.timeline
 import dev.medra.app.ui.render.lucide
 
