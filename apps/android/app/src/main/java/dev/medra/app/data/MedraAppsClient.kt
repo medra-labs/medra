@@ -418,7 +418,7 @@ class MedraAppsClient(
       val permission = (detail?.get("permission") as? JsonPrimitive)?.contentOrNull
       fun t(k: String) = (detail?.get(k) as? JsonPrimitive)?.contentOrNull
       return when {
-        reply.code == 403 && permission == "ask" -> dev.medra.app.ui.render.sandbox.ToolAnswer.Ask(t("tool").orEmpty(), t("title") ?: t("tool").orEmpty(), t("effect") ?: "external", t("detail")) to null
+        reply.code == 403 && permission == "ask" -> dev.medra.app.ui.render.sandbox.ToolAnswer.Ask(t("tool").orEmpty(), t("title") ?: t("tool").orEmpty(), t("effect") ?: "external", t("detail"), t("asks")?.takeIf { it.isNotBlank() }) to null
         reply.code == 403 -> dev.medra.app.ui.render.sandbox.ToolAnswer.Denied to null
         else -> dev.medra.app.ui.render.sandbox.ToolAnswer.Failed(errorText(reply.body) ?: "the tool failed") to null
       }

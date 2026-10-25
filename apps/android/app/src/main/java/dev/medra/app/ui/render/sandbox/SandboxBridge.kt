@@ -18,7 +18,8 @@ sealed interface ToolAnswer {
   data class Done(val result: String, val context: JsonObject? = null) : ToolAnswer
 
   /** The person has not said yet: [tool] is what to ask about ("network:api.open-meteo.com", "weather"). */
-  data class Ask(val tool: String, val title: String, val effect: String, val detail: String? = null) : ToolAnswer
+  /** [asks]: what this call does, in the words of a question ("despertarte a las 07:20 la próxima mañana"), when the tool has them. */
+  data class Ask(val tool: String, val title: String, val effect: String, val detail: String? = null, val asks: String? = null) : ToolAnswer
 
   data object Denied : ToolAnswer
 

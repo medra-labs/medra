@@ -1350,6 +1350,18 @@ def create_app(
             return entry.title_in(language)
         return asked.title or asked.name
 
+    def asks_of(entry: ToolEntry, asked: Any, args: dict[str, Any], language: str | None) -> str | None:
+        """What a call of a tool does, in the words of its question (`tool_questions`, "despertarte a las 07:20 la próxima
+        mañana"), for the phone to ask "Esta app quiere ..." with. None when the call is not the tool's own (a host, a
+        routine, another app's data: the phone names those itself) or the tool has no such words: its title, a line
+        that says what runs ("Cambiando la hora"), does not fit after "quiere"."""
+        if asked is not entry.tool:
+            return None
+        line = step_line(entry, json.dumps(args), settings, language)
+        if not line or line == entry.title_in(language):
+            return None
+        return line[:1].lower() + line[1:]
+
     @app.get("/apps/{app_id}/tools", dependencies=[Depends(authorize)])
     async def app_tools(app_id: str) -> list[dict[str, Any]]:
         """The tools an app may use, with the permission each call gets now: its own data, then what its parts declare."""
@@ -1408,7 +1420,7 @@ def create_app(
             language = apps.instance(app_id).lang
             detail = entry.describe(args, language) if entry.describe and permission is Permission.ASK else None
             title = asked_title(wanted, entry, asked, language)
-            raise HTTPException(403, {"permission": permission.value, "tool": wanted, "title": title, "effect": effect_of(asked).value, "detail": detail[1] if detail else None})
+            raise HTTPException(403, {"permission": permission.value, "tool": wanted, "title": title, "effect": effect_of(asked).value, "detail": detail[1] if detail else None, "asks": asks_of(entry, asked, args, language) if permission is Permission.ASK else None})
         result = await entry.run(args)
         try:
             now = apps.get(app_id)

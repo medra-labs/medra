@@ -128,7 +128,7 @@ private fun currentStylesheet(builtIn: String): String {
 }
 
 /** A question for the person about one tool of a part: answered by a tap, then the waiting call goes on or is refused. */
-private class Question(val tool: String, val title: String, val answer: (Boolean) -> Unit) {
+private class Question(val tool: String, val title: String, val asks: String? = null, val answer: (Boolean) -> Unit) {
   val asked: SandboxDocument.Asked = SandboxDocument.asked(tool)
 }
 
@@ -279,27 +279,34 @@ fun backgroundOf(piece: Piece?): Piece.Sandbox? = when (piece) {
   else -> null
 }
 
+/**
+ * The sentence a permission card asks with, for every kind of question a part can raise. A tool's title is the line its
+ * call shows while it runs ("Cambiando la hora del Despertador"), so a tool is asked with what the call does when the
+ * server words it ([asks]: "Esta app quiere despertarte a las 07:20"), and else with its title after a colon.
+ */
+fun permissionWords(asked: SandboxDocument.Asked, capability: dev.medra.app.phone.Capability?, asks: Boolean): Int = when (asked) {
+  SandboxDocument.Asked.Network -> R.string.sandbox_wants_network
+  SandboxDocument.Asked.Send -> R.string.sandbox_wants_send
+  SandboxDocument.Asked.AppData -> R.string.sandbox_wants_app_data
+  SandboxDocument.Asked.Routine -> R.string.sandbox_wants_routine
+  SandboxDocument.Asked.Capability -> when (capability) {
+    dev.medra.app.phone.Capability.Ocr -> R.string.sandbox_wants_ocr
+    dev.medra.app.phone.Capability.Speak -> R.string.sandbox_wants_speak
+    dev.medra.app.phone.Capability.Listen -> R.string.sandbox_wants_listen
+    dev.medra.app.phone.Capability.Translate -> R.string.sandbox_wants_translate
+    null -> if (asks) R.string.sandbox_wants_to else R.string.sandbox_wants_tool
+  }
+  SandboxDocument.Asked.Tool -> if (asks) R.string.sandbox_wants_to else R.string.sandbox_wants_tool
+}
+
 @Composable
 private fun PermissionCard(q: Question, inApp: Boolean, answer: (Boolean) -> Unit) {
   val colors = MaterialTheme.colorScheme
   run {
     Column(Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(20.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
       val capability = dev.medra.app.phone.Capability.ofKey(q.tool)
-      val words = when (q.asked) {
-        SandboxDocument.Asked.Network -> R.string.sandbox_wants_network
-        SandboxDocument.Asked.Send -> R.string.sandbox_wants_send
-        SandboxDocument.Asked.AppData -> R.string.sandbox_wants_app_data
-        SandboxDocument.Asked.Routine -> R.string.sandbox_wants_routine
-        SandboxDocument.Asked.Capability -> when (capability) {
-          dev.medra.app.phone.Capability.Ocr -> R.string.sandbox_wants_ocr
-          dev.medra.app.phone.Capability.Speak -> R.string.sandbox_wants_speak
-          dev.medra.app.phone.Capability.Listen -> R.string.sandbox_wants_listen
-          dev.medra.app.phone.Capability.Translate -> R.string.sandbox_wants_translate
-          null -> R.string.sandbox_wants_tool
-        }
-        SandboxDocument.Asked.Tool -> R.string.sandbox_wants_tool
-      }
-      Text(stringResource(words, q.title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+      val words = permissionWords(q.asked, capability, q.asks != null)
+      Text(stringResource(words, q.asks ?: q.title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
       // Reading another app is only reading: it never changes it. A photo read, a voice heard or a text translated on the
       // phone stays there. Anything else may also read this app's own entries.
       val stays = when (capability) {
@@ -397,7 +404,7 @@ private suspend fun runTool(id: Long, name: String, args: JsonObject, view: WebV
     ToolAnswer.Denied -> send(view, BridgeProtocol.refused(id, "the person did not allow it"))
     is ToolAnswer.Failed -> send(view, BridgeProtocol.refused(id, answer.message))
     // Reading another app's data names that app ("Esta app quiere leer tus datos de Agua"), not the tool that reads it.
-    is ToolAnswer.Ask -> questions += Question(answer.tool, SandboxDocument.appOf(answer.tool)?.let { other -> host.appName(other) ?: other } ?: answer.title) { allow ->
+    is ToolAnswer.Ask -> questions += Question(answer.tool, SandboxDocument.appOf(answer.tool)?.let { other -> host.appName(other) ?: other } ?: answer.title, answer.asks) { allow ->
       CoroutineScope(Dispatchers.Main).launch {
         host.grant(answer.tool, allow)
         if (allow) runTool(id, name, args, view, host, questions, ctx) else send(view, BridgeProtocol.refused(id, "the person did not allow it"))

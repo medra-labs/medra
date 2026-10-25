@@ -224,6 +224,8 @@ def test_the_endpoint_and_the_apps_tool_change_only_medras_plan_once_allowed(tmp
         assert listed["alarm_clock_set"]["effect"] == "write" and listed["alarm_clock_set"]["permission"] == "ask"
         ask = c.post(f"/apps/{app}/tools/alarm_clock_set", json={"args": {"for": tomorrow.isoformat(), "time": "07:20"}})
         assert ask.status_code == 403 and ask.json()["detail"]["permission"] == "ask"
+        # The phone asks with what the call does, not with the line its call shows while it runs ("Cambiando la hora").
+        assert ask.json()["detail"]["asks"] == "despertarte a las 07:20 la próxima mañana"
         assert c.get("/alarm-clock").json()["nights"][0]["time"] == "07:05"  # nothing changed before the person said yes
         c.post(f"/apps/{app}/grants", json={"tool": "alarm_clock_set", "permission": "allow"})
         ran = c.post(f"/apps/{app}/tools/alarm_clock_set", json={"args": {"for": tomorrow.isoformat(), "time": "07:20"}})

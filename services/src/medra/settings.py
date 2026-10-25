@@ -3030,7 +3030,7 @@ class Settings(Strict):
     )
     default_autonomy_mode: str = Field(default="ask", description="The mode a hire starts in. It must be one of `autonomy_modes`.")
     tool_sources: dict[str, str] = Field(
-        default_factory=lambda: {"notes": "notes", "weather": "weather", "web": "web", "image": "web", "notify": "notifications", "offer": "", "delegate": "", "skill": "", "instructions": "", "agent": ""},
+        default_factory=lambda: {"notes": "notes", "weather": "weather", "web": "web", "image": "web", "notify": "notifications", "learning": "learning", "net": "net", "routine": "routines", "app": "apps", "make": "apps", "change": "apps", "phone": "phone", "suggest": "", "offer": "", "delegate": "", "skill": "", "instructions": "", "agent": ""},
         description="What a tool reads, by the first word of its name. The app says it in its own words. A tool not listed here is shown by that first word; an empty one reads nothing of the person's and is left out (offering nudges, asking another agent, who says what it reads itself).",
     )
     report_max_chars: int = Field(default=200, ge=1, description="The last thing an agent said is kept as one line, cut to this many characters.")

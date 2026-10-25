@@ -58,6 +58,11 @@
     <string name="source_notes">tus notas</string>
     <string name="source_weather">el tiempo</string>
     <string name="source_web">la web</string>
+    <string name="source_learning">lo que Medra sabe de ti</string>
+    <string name="source_net">direcciones web</string>
+    <string name="source_routines">tus rutinas</string>
+    <string name="source_apps">tus apps</string>
+    <string name="source_phone">tu móvil</string>
     <string name="all_apps">Todas las apps</string>
     <string name="no_apps_match">Ninguna app coincide</string>
     <string name="add_to_home">Añadir al inicio</string>
@@ -132,7 +137,8 @@
     <string name="step_less">Menos %1$s</string>
     <string name="step_more">Más %1$s</string>
     <string name="sandbox_wants_network">Esta app quiere conectarse a %1$s</string>
-    <string name="sandbox_wants_tool">Esta app quiere usar %1$s</string>
+    <string name="sandbox_wants_tool">Esta app pide permiso: %1$s</string>
+    <string name="sandbox_wants_to">Esta app quiere %1$s</string>
     <string name="sandbox_wants_send">Esta app quiere enviar cambios a %1$s</string>
     <string name="sandbox_wants_routine">Esta app quiere lanzar tu rutina %1$s</string>
     <string name="sandbox_reads_own">También lee tus registros de esta app</string>

@@ -11,6 +11,17 @@ import org.junit.Test
 /** Every kind of question a part's tool raises goes through one rule, and reading another app names that app. */
 class SandboxAskedTest {
   @Test
+  fun aToolIsAskedWithWhatTheCallDoesNotWithTheLineItShowsWhileItRuns() {
+    val reply = dev.medra.app.data.Reply(403, """{"detail": {"permission": "ask", "tool": "alarm_clock_set", "title": "Cambiando la hora del Despertador", "effect": "write", "asks": "despertarte a las 07:20 la próxima mañana"}}""")
+    val ask = dev.medra.app.data.MedraAppsClient.toolAnswer(reply).first as ToolAnswer.Ask
+    assertEquals("despertarte a las 07:20 la próxima mañana", ask.asks)
+    assertEquals(dev.medra.app.R.string.sandbox_wants_to, permissionWords(SandboxDocument.Asked.Tool, null, asks = true))
+    // A tool the server has no question words for is named by its title after a colon, never after "quiere usar".
+    assertEquals(dev.medra.app.R.string.sandbox_wants_tool, permissionWords(SandboxDocument.Asked.Tool, null, asks = false))
+    assertEquals(dev.medra.app.R.string.sandbox_wants_network, permissionWords(SandboxDocument.Asked.Network, null, asks = true))
+  }
+
+  @Test
   fun eachKindOfToolIsAskedInItsOwnWords() {
     val table = listOf(
       "network:api.open-meteo.com" to SandboxDocument.Asked.Network,

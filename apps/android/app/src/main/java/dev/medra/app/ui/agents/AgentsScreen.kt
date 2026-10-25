@@ -268,13 +268,21 @@ internal fun factText(fact: Fact, agent: Agent? = null): String =
   }
 
 @Composable
-private fun sourceName(key: String): String =
+private fun sourceName(key: String): String = sourceRes(key)?.let { stringResource(it) } ?: key
+
+/** The words for each source the server names in an agent's facts (`tool_sources` in services' settings), or null. */
+fun sourceRes(key: String): Int? =
   when (key) {
-    "notes" -> stringResource(R.string.source_notes)
-    "weather" -> stringResource(R.string.source_weather)
-    "web" -> stringResource(R.string.source_web)
-    "notifications" -> stringResource(R.string.source_notifications)
-    else -> key
+    "notes" -> R.string.source_notes
+    "weather" -> R.string.source_weather
+    "web" -> R.string.source_web
+    "notifications" -> R.string.source_notifications
+    "learning" -> R.string.source_learning
+    "net" -> R.string.source_net
+    "routines" -> R.string.source_routines
+    "apps" -> R.string.source_apps
+    "phone" -> R.string.source_phone
+    else -> null
   }
 
 /** Small facts in a row that wraps: an icon and a few words each. */
