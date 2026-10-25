@@ -102,8 +102,7 @@ fun OffersScreen(onBack: () -> Unit, modifier: Modifier = Modifier, api: Learnin
 internal fun ScreenTop(title: String, hint: String?, onBack: () -> Unit, screen: dev.medra.app.ui.actions.TopBackScreen = dev.medra.app.ui.actions.TopBackScreen.Offers) {
   val colors = MaterialTheme.colorScheme
   dev.medra.app.ui.actions.TopBack(screen, onBack, Modifier.padding(top = 8.dp))
-  Text(title, Modifier.padding(start = 8.dp, top = 8.dp), style = MaterialTheme.typography.headlineMedium)
-  hint?.let { Text(it, Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant) }
+  dev.medra.app.ui.components.TitleWithNote(title, hint, Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp))
 }
 
 /** What the last change left to say: a permission Android did not give, or a server that did not take it. */

@@ -48,6 +48,7 @@ enum class TopBackScreen(val underBar: Boolean) {
   Page(true),
   Credits(true),
   Privacy(true),
+  Autonomy(true),
 }
 
 /**

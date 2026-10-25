@@ -65,8 +65,7 @@ fun FeaturesContent(state: FeaturesState, onBack: () -> Unit, onTurn: (String, B
     item("head") {
       Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         TopBack(TopBackScreen.Advanced, onBack, Modifier.padding(top = 8.dp))
-        Text(stringResource(R.string.settings_features_title), Modifier.padding(start = 8.dp, top = 8.dp), style = MaterialTheme.typography.headlineMedium)
-        Text(stringResource(R.string.features_hint), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        dev.medra.app.ui.components.TitleWithNote(stringResource(R.string.settings_features_title), stringResource(R.string.features_hint), Modifier.padding(start = 8.dp, top = 8.dp))
       }
     }
     if (state.rows == null && !state.loading) item("empty") { EmptyState(stringResource(R.string.features_unreachable), icon = "cloud-off") }

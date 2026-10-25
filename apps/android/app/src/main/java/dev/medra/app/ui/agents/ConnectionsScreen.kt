@@ -183,10 +183,9 @@ fun ConnectionsScreen(
     }
     Row(Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
       agent?.let { AgentAvatar(it, LocalAvatarSettings.current.cardDp.dp) }
-      Text(stringResource(R.string.connections), style = MaterialTheme.typography.headlineMedium)
+      val hint = agent?.let { stringResource(R.string.connections_hint_agent, it.name) } ?: stringResource(R.string.connections_hint)
+      dev.medra.app.ui.components.TitleWithNote(stringResource(R.string.connections), hint, Modifier.weight(1f))
     }
-    val hint = agent?.let { stringResource(R.string.connections_hint_agent, it.name) } ?: stringResource(R.string.connections_hint)
-    Text(hint, Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
     Disclosure(state.adding) {
       AddPanel(
         state,

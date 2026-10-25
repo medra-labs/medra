@@ -321,7 +321,10 @@ class ConnectionsScreenUiTest {
         MaterialTheme { ConnectionsScreen(agentId = "planner", onBack = {}, api = server) }
       }
     }
-    rule.waitUntil(3_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Turn an MCP server on for Planner and it can use its tools. A tool that changes something still asks first.")).fetchSemanticsNodes().isNotEmpty() }
+    // What the screen is for waits behind the title's info icon, and names the agent.
+    rule.waitUntil(3_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Can use it: Medra")).fetchSemanticsNodes().isNotEmpty() }
+    rule.onNodeWithTag("title-note").performClick()
+    rule.onNodeWithText("Turn an MCP server on for Planner and it can use its tools. A tool that changes something still asks first.").assertExists()
     rule.onNodeWithText("Can use it: Medra").assertExists()
     // A secret the server lacks is the one reason shown, not the server's own words beside it.
     rule.onNodeWithText("Your server is missing MEDRA_HA_TOKEN. Whoever runs it can add it.").assertExists()

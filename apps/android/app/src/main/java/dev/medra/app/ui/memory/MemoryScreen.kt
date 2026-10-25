@@ -123,12 +123,10 @@ internal fun MemoryList(state: MemoryState, onBack: () -> Unit, onOpen: (String)
   val agent = state.listing?.agent
   Column(modifier.fillMaxSize().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Header(onBack)
-    Text(if (agent != null) stringResource(R.string.memory_of, agent.name) else stringResource(R.string.memory_title), Modifier.padding(start = 8.dp, top = 4.dp), style = MaterialTheme.typography.headlineMedium)
-    Text(
+    dev.medra.app.ui.components.TitleWithNote(
+      if (agent != null) stringResource(R.string.memory_of, agent.name) else stringResource(R.string.memory_title),
       if (agent != null) stringResource(R.string.memory_hint_agent, agent.name) else stringResource(R.string.memory_hint),
-      Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
-      style = MaterialTheme.typography.bodyMedium,
-      color = colors.onSurfaceVariant,
+      Modifier.padding(start = 8.dp, top = 4.dp, bottom = 8.dp),
     )
     val listing = state.listing
     when {

@@ -98,8 +98,7 @@ internal fun SkillsList(state: SkillsState, onBack: () -> Unit, onOpen: (String)
   var query by rememberSaveable { mutableStateOf("") }
   Column(modifier.fillMaxSize().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Header(onBack)
-    Text(stringResource(R.string.skills_title), Modifier.padding(start = 8.dp, top = 4.dp), style = MaterialTheme.typography.headlineMedium)
-    Text(stringResource(R.string.skills_hint), Modifier.padding(start = 8.dp, end = 8.dp, bottom = 4.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    dev.medra.app.ui.components.TitleWithNote(stringResource(R.string.skills_title), stringResource(R.string.skills_hint), Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp))
     MedraButton(onClick = onNew, label = stringResource(R.string.skill_new), icon = "plus", variant = ButtonVariant.Tonal, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp).testTag("skill-new"))
     val skills = state.skills
     when {

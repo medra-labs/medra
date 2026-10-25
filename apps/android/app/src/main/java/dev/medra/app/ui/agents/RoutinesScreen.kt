@@ -120,9 +120,8 @@ fun RoutinesScreen(
     }
     Row(Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
       state.agent?.let { AgentAvatar(it, LocalAvatarSettings.current.cardDp.dp) }
-      Text(stringResource(R.string.routines_of, name), style = MaterialTheme.typography.headlineMedium)
+      dev.medra.app.ui.components.TitleWithNote(stringResource(R.string.routines_of, name), stringResource(R.string.routines_hint, name), Modifier.weight(1f))
     }
-    Text(stringResource(R.string.routines_hint, name), Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
     val routines = state.routines
     // A routine may notify while the person is away: the phone asks once for permission to post, here where it makes sense.
     dev.medra.app.ui.chat.QuestionPermission(asking = !routines.isNullOrEmpty())
@@ -396,7 +395,7 @@ internal fun RoutineEditor(
     TrayField(stringResource(R.string.routine_prompt), draft.prompt, "routine-prompt", lines = 3) { draft = draft.copy(prompt = it) }
     // An advanced kind is not a choice here: a routine that uses one shows no choice taken, a line that says so, and its
     // fields in Avanzado. Which kinds are advanced is the server's word, not the phone's.
-    ToneChoice(stringResource(R.string.routine_when), choices.map { whenLabel(it) to (it == draft.whenKind) }) { i -> draft = draft.copy(whenKind = choices[i]) }
+    OptionChoice(stringResource(R.string.routine_when), choices.map { whenLabel(it) to (it == draft.whenKind) }) { i -> draft = draft.copy(whenKind = choices[i]) }
     if (draft.whenKind in extra) Meta(stringResource(R.string.routine_when_cron_in_use)) else WhenFields(draft, initial, choices) { draft = it }
     Meta(stringResource(R.string.routine_events))
     WakeEvent.entries.forEach { event ->
@@ -413,7 +412,7 @@ internal fun RoutineEditor(
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
           val others = extra.filter { it != WhenKind.Cron }
           if (others.isNotEmpty()) {
-            ToneChoice(stringResource(R.string.routine_when), others.map { whenLabel(it) to (it == draft.whenKind) }) { i -> draft = draft.copy(whenKind = others[i]) }
+            OptionChoice(stringResource(R.string.routine_when), others.map { whenLabel(it) to (it == draft.whenKind) }) { i -> draft = draft.copy(whenKind = others[i]) }
             if (draft.whenKind in others) WhenFields(draft, initial, choices) { draft = it }
           }
           if (WhenKind.Cron in extra) {

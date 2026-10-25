@@ -50,4 +50,8 @@
     <string name="settings_whats_new_summary">Lo que trajo la versión que tienes</string>
     <string name="settings_whats_new_words">novedades, versión, actualización, cambios, qué trae</string>
     <string name="settings_scenarios_title">Ejemplos</string>
+    <string name="settings_group_you">Tú</string>
+    <string name="settings_group_agents">Agentes</string>
+    <string name="settings_group_connections">Conexiones</string>
+    <string name="settings_advanced_row">Ajustes del servidor</string>
 </resources>
