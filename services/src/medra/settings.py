@@ -2839,6 +2839,38 @@ def _routine_words() -> dict[str, dict[str, str]]:
             "problem.too_often": "A routine with a prompt runs at most once every {minutes} min",
             "failing.title": "{name} failed {count} times in a row",
             "failing.line": "The last time: {error}",
+            "need.dnd_access": "Medra needs Do not disturb access",
+            "need.exact_alarms": "Medra needs to be allowed to set exact alarms",
+            "need.full_screen": "Medra needs to be allowed to show the alarm full screen",
+            "need.post_notifications": "Medra needs to be allowed to send you notifications",
+            "need.battery_exempt": "The phone may delay or stop this routine to save battery",
+            "need.push": "Without push, this step may reach the phone up to {minutes} min late",
+            "where.android_dnd": "Allow it in the phone's settings, Notifications, Do not disturb access",
+            "where.android_alarms": "Allow it in the phone's settings, Apps, Medra, Alarms and reminders",
+            "where.android_full_screen": "Allow it in the phone's settings, Apps, Medra, Full screen notifications",
+            "where.android_post": "Turn them on in the phone's settings, Apps, Medra, Notifications",
+            "where.android_battery": "In the phone's settings, Apps, Medra, Battery, choose Unrestricted",
+            "where.push": "Install ntfy on the phone and give your Medra its server (setup guide, «Instant notifications»)",
+            "step.dnd.on": "Do not disturb: on",
+            "step.dnd.off": "Do not disturb: off",
+            "step.ringer.normal": "Sound: normal",
+            "step.ringer.vibrate": "Sound: vibrate",
+            "step.ringer.silent": "Sound: silent",
+            "step.volume": "Volume of {stream}: {level} %",
+            "step.notice": "Notice: «{text}»",
+            "step.ring": "Ring as an alarm until you stop it",
+            "step.speak": "Say aloud: «{text}»",
+            "stream.alarm": "the alarm",
+            "stream.music": "media",
+            "stream.ring": "calls",
+            "stream.notification": "notifications",
+            "touch.dnd": "Do not disturb",
+            "touch.ringer": "Sound mode",
+            "touch.volume": "Volume",
+            "touch.notice": "Notices",
+            "touch.ring": "Alarm",
+            "touch.speak": "Voice",
+            "restore.back": "Goes back as it was",
         },
         "es": {
             "schedule.day": "Cada día a las {at}",
@@ -2974,6 +3006,38 @@ def _routine_words() -> dict[str, dict[str, str]]:
             "problem.too_often": "Una rutina con indicaciones se hace como mucho una vez cada {minutes} min",
             "failing.title": "{name} ha fallado {count} veces seguidas",
             "failing.line": "La última vez: {error}",
+            "need.dnd_access": "Medra necesita acceso a No molestar",
+            "need.exact_alarms": "Medra necesita permiso para poner alarmas exactas",
+            "need.full_screen": "Medra necesita permiso para mostrar la alarma a pantalla completa",
+            "need.post_notifications": "Medra necesita permiso para mandarte notificaciones",
+            "need.battery_exempt": "El móvil puede retrasar o parar esta rutina para ahorrar batería",
+            "need.push": "Sin push, este paso puede llegar al móvil hasta {minutes} min tarde",
+            "where.android_dnd": "Dale acceso en los ajustes del móvil, Notificaciones, Acceso a No molestar",
+            "where.android_alarms": "Dale permiso en los ajustes del móvil, Aplicaciones, Medra, Alarmas y recordatorios",
+            "where.android_full_screen": "Dale permiso en los ajustes del móvil, Aplicaciones, Medra, Notificaciones a pantalla completa",
+            "where.android_post": "Actívalas en los ajustes del móvil, Aplicaciones, Medra, Notificaciones",
+            "where.android_battery": "En los ajustes del móvil, Aplicaciones, Medra, Batería, elige Sin restricciones",
+            "where.push": "Instala ntfy en el móvil y dale su servidor a tu Medra (guía de instalación, «Instant notifications»)",
+            "step.dnd.on": "No molestar: activado",
+            "step.dnd.off": "No molestar: desactivado",
+            "step.ringer.normal": "Sonido: normal",
+            "step.ringer.vibrate": "Sonido: vibración",
+            "step.ringer.silent": "Sonido: silencio",
+            "step.volume": "Volumen de {stream}: {level} %",
+            "step.notice": "Aviso: «{text}»",
+            "step.ring": "Sonar como una alarma hasta que la pares",
+            "step.speak": "Decir en voz alta: «{text}»",
+            "stream.alarm": "la alarma",
+            "stream.music": "multimedia",
+            "stream.ring": "las llamadas",
+            "stream.notification": "las notificaciones",
+            "touch.dnd": "No molestar",
+            "touch.ringer": "Modo de sonido",
+            "touch.volume": "Volumen",
+            "touch.notice": "Avisos",
+            "touch.ring": "Alarma",
+            "touch.speak": "Voz",
+            "restore.back": "Vuelve como estaba",
         },
     }
 
@@ -3051,6 +3115,21 @@ class RoutineRetry(Strict):
     wait_seconds: float = Field(default=30.0, ge=0, description="How long it waits before each try, in seconds.")
 
 
+class RoutinePhone(Strict):
+    """How a routine's steps reach the phone and come back (wake/phone_steps.py, docs/PLATFORM.md "Steps on the phone")."""
+
+    answer_seconds: float = Field(default=60.0, gt=0, description="How long a phone step waits for the phone to do it and read it back, in seconds, when push is set up and the step has no timeout of its own.")
+    no_push_minutes: float = Field(default=20.0, gt=0, description="How long a phone step waits for the phone without push, in minutes: the phone fetches it with its background pass.")
+    late_minutes: int = Field(default=15, ge=1, description="How late the card says a phone step may be without push, in minutes: the phone's background pass.")
+    restore_hours: float = Field(default=24.0, gt=0, description="How long a setting that goes back as it was waits for the phone, in hours, when the phone cannot be reached as the routine ends.")
+    text_max_chars: int = Field(default=500, ge=1, description="The longest text a notice shows or the phone says aloud.")
+    title_max_chars: int = Field(default=80, ge=1, description="The longest title of a notice, or label of a ring.")
+    buttons_max: int = Field(default=2, ge=0, le=3, description="The most buttons a notice has. Android shows at most three.")
+    button_max_chars: int = Field(default=24, ge=1, description="The longest label of a notice's button.")
+    notices_keep: int = Field(default=200, ge=10, description="How many notices the server remembers, so a «Hecho» tapped later still answers its run.")
+    check_seconds: float = Field(default=60.0, gt=0, description="How often the server looks whether a calendar event a routine lasts for has ended, in seconds, to put its settings back.")
+
+
 class Routines(Strict):
     """What starts a routine and what it needs before it may run (wake/triggers.py, wake/admit.py, docs/PLATFORM.md
     "Routines for many people")."""
@@ -3067,6 +3146,7 @@ class Routines(Strict):
     retry: RoutineRetry = Field(default_factory=RoutineRetry, description="Trying a routine's turn again after an error that may pass.")
     missing_hold_hours: float = Field(default=72.0, gt=0, description="How long a routine waits for something it needs that went missing (Home Assistant, a phone signal) before it pauses itself and says why, in hours.")
     fail_streak: int = Field(default=3, ge=1, description="After this many failed runs in a row the person is told once; the same error again is not told again.")
+    phone: RoutinePhone = Field(default_factory=RoutinePhone, description="How a routine's steps reach the phone and come back.")
     words: dict[str, dict[str, str]] = Field(default_factory=_routine_words, description="How a routine's starts, what it needs and where to turn it on are said to the person, by language code; English is the fallback.")
 
 

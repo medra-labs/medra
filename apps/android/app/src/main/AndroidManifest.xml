@@ -17,6 +17,9 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+    <!-- A routine's step turns Do not disturb on or off, or the ringer to silent (routines/PhoneStepRunner.kt). Declared
+         here; the person gives the access in the system's settings, Do not disturb access. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <!-- Lets Medra ask the system to uninstall an app (the system still asks the person). Without it, from Android 9 on,
          the uninstaller closes at once and nothing happens. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
@@ -220,6 +223,10 @@
         <!-- Tonight's alarm and its snooze: only Medra's own alarms reach it. -->
         <receiver
             android:name=".alarm.AlarmFallbackReceiver"
+            android:exported="false" />
+        <!-- «Hecho» on a routine's notice: only Medra's own pending intent reaches it. -->
+        <receiver
+            android:name=".routines.PhoneStepReceiver"
             android:exported="false" />
         <!-- The alarm is set again after a restart, a clock or zone change, an update, or exact alarms being allowed. -->
         <receiver

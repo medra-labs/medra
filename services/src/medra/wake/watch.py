@@ -10,7 +10,7 @@ hears at once (`POST /routines/fired`), outside the signals' batch.
 `PhoneTriggers.take` checks a change against what was asked, drops one already heard (the phone sends again when it was
 not sure the server heard) or heard too long ago, and starts each routine whose trigger it fits through the one wake path
 (Waker.fire: the gate, the cooldown, the checks). A held trigger ("Mientras") starts its routine when its state begins and
-ends when it ends; what goes back as it was is batch 5's.
+ends when it ends, and then its phone settings go back as they were (`on_end`, wake/phone_steps.py).
 
 The Android permissions a trigger needs are the phone's to report (`POST /routines/grants`); `PhoneGrants` keeps the last
 report, and `admit` reads it through `access` (wake/admit.py).
@@ -285,6 +285,12 @@ class PhoneTriggers:
         self.holding: set[tuple[str, int]] = set()
         self.last: dict[str, tuple[datetime, dict[str, Any]]] = {}
         self._version: str | None = None
+        # Told a routine's id when the last of its held states ends (PhoneSteps.ended).
+        self.on_end: Callable[[str], Any] | None = None
+
+    def holds(self, routine: str) -> bool:
+        """Whether a held trigger of [routine] the phone notices lasts now."""
+        return any(r == routine for r, _ in self.holding)
 
     def watch(self) -> dict[str, Any]:
         return watched(self.routines(), self.settings, self.places())
@@ -329,6 +335,12 @@ class PhoneTriggers:
                     if key in self.holding:
                         self.holding.discard(key)
                         ended.append(routine.id)
+                        if self.on_end is not None and not self.holds(routine.id):
+                            # Its last held state ended: "Al terminar" puts its settings back (wake/phone_steps.py).
+                            try:
+                                self.on_end(routine.id)
+                            except Exception:
+                                log.exception("putting a routine's settings back failed")
                     continue
                 window = routine.catch_up_minutes if routine.catch_up_minutes is not None else self.settings.routines.watch.max_age_minutes
                 if age > timedelta(minutes=window):

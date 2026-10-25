@@ -85,6 +85,9 @@ class OfflineTest {
       Triple("POST", "/conversations/c1/events", Offline.Background),
       Triple("POST", "/routines/fired", Offline.Queue),
       Triple("POST", "/routines/grants", Offline.Background),
+      Triple("POST", "/routines/phone-steps/p1", Offline.Background),
+      Triple("POST", "/routines/phone-steps/p1/done", Offline.Background),
+      Triple("GET", "/routines/phone-steps", Offline.Live),
       // What the person asks for on the screens.
       Triple("POST", "/agents/hire", Offline.Refuse),
       Triple("POST", "/agents/a/pause", Offline.Refuse),

@@ -5,7 +5,7 @@ import json
 import logging
 import time
 from contextlib import asynccontextmanager
-from datetime import date
+from datetime import date, timedelta
 from collections.abc import Callable
 from typing import Any, Literal
 
@@ -60,7 +60,7 @@ from medra.memory.digest import Digests
 from medra.memory.proposals import NoteProposals
 from medra.notify.api import add_notify_routes
 from medra.notify.book import NoticeBook
-from medra.notify.push import Pusher
+from medra.notify.push import Pusher, accepted
 from medra.pages import Pages, add_page_routes
 from medra.examples import add_example_routes
 from medra.incognito import INCOGNITO, forget as forget_incognito, is_incognito, mark_incognito, sweep as sweep_incognito, with_incognito
@@ -98,6 +98,7 @@ from medra.tools.registry import available_to, bundle_of, with_bundles
 from medra.wake.admit import access
 from medra.wake.facts import FactReader
 from medra.wake.home import EchoBook, HomeFacts, HomeWatch, connector
+from medra.wake.phone_steps import PhoneSteps, add_phone_step_routes, calendar_ongoing
 from medra.wake.watch import PhoneTriggers, add_watch_routes, known_places
 from medra.wake.triggers import words_of
 from medra.wake.routines import Routine, RoutineBook, RoutineError, change_of as routine_change
@@ -736,7 +737,27 @@ def create_app(
     # The triggers the phone notices (wake/watch.py): what it watches, what it sends at once, and the Android permissions it
     # last reported, which admit reads.
     phone_triggers = PhoneTriggers(settings, routines.every, lambda: known_places(learner.inferred, settings, waker.now().date()), waker.fire, waker.now)
-    routines.access = access(settings, learner.store.kind_on, lambda: the_connection(settings) is not None, phone_triggers.grants.has)
+    # A routine's steps on the phone (wake/phone_steps.py): sent with a push, fetched, done and read back by the phone, and
+    # the settings they changed put back when a trigger that lasts ends.
+    def pushed() -> bool:
+        return any(accepted(e, settings.notify_push_server) for e in notices.endpoints().values())
+
+    def calendar_now(routine: Routine) -> bool:
+        """Whether an event a held calendar trigger of [routine] names is on now (one that began yesterday too)."""
+        now = waker.now()
+        return calendar_ongoing(routine, learner.calendar(now.date() - timedelta(days=1), now.date()), now)
+
+    phone_steps = PhoneSteps(
+        settings,
+        waker.now,
+        ping=lambda: pusher.ping(notices.endpoints()),
+        pushed=pushed,
+        holding=lambda rid: phone_triggers.holds(rid) or any(r.id == rid and calendar_now(r) for r in routines.every()),
+        tapped=waker.steps.store.keep_tap,
+    )
+    waker.steps.phone = phone_steps.run
+    phone_triggers.on_end = phone_steps.ended
+    routines.access = access(settings, learner.store.kind_on, lambda: the_connection(settings) is not None, phone_triggers.grants.has, pushed)
     # What a routine checks before it runs and what its read steps read (wake/facts.py), from what the server has.
     waker.facts = FactReader(settings, waker.now, calendar=learner.calendar, calendar_fresh=alarm_clock.calendar_fresh, forecast=forecast, wakes=waker.log.rows)
 
@@ -883,6 +904,8 @@ def create_app(
             tasks.append(asyncio.create_task(home_watch.run()))
             # Tells the phone through push when what it watches for the routines changes (wake/watch.py).
             tasks.append(asyncio.create_task(phone_triggers.run(lambda: pusher.ping(notices.endpoints()))))
+            # A routine that lasts while a calendar event does puts its phone settings back when the event ends.
+            tasks.append(asyncio.create_task(phone_steps.follow_calendar(routines.every, calendar_now)))
         tasks.append(asyncio.create_task(backups.loop()))
         # Conversations from before titles existed are named once, in the background, so startup never waits for the titler.
         tasks.append(asyncio.create_task(titles.backfill()))
@@ -942,6 +965,7 @@ def create_app(
         return said_of(step, tools.get(step.tool or "") if step.tool else None, lambda entry, args: step_line(entry, json.dumps(args), settings, language), language, settings)
 
     add_watch_routes(app, phone_triggers, authorize)
+    add_phone_step_routes(app, phone_steps, authorize)
     add_wake_routes(app, waker, routines, book, authorize, plan=routine_plan, step_line=routine_step_line)
     add_router_routes(app, waker, router, router_memory, book, authorize)
     add_away_routes(app, away_world, away_seen, authorize)

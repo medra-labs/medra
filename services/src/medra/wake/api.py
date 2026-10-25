@@ -110,6 +110,8 @@ def add_wake_routes(
             # Each of its triggers as the card's "Cuándo" says it, and what keeps it from being activated (wake/admit.py).
             "when_said": [said(t, waker.settings, lang) for t in triggers_of(routine)],
             "problems": [p.shown(waker.settings, lang) for p in routines.problems(routine)],
+            # What the card says without keeping it from being activated: battery optimisation, a step late without push.
+            "notes": [p.shown(waker.settings, lang) for p in routines.notes(routine)],
             # Its "Solo si" in the person's words (wake/facts.py).
             "only_if_said": only_if_said(routine.only_if, waker.settings, lang),
             "last": last,
@@ -257,7 +259,8 @@ def add_wake_routes(
         except RoutineError as error:
             raise failed(error) from error
         runs = waker.steps.of(agent_id, routine_id, max(1, min(limit, waker.settings.steps.keep_runs)))
-        return {"runs": [in_words(run, routine, lang) for run in runs]}
+        # Each run with the «Hecho» the person tapped on its notices (wake/phone_steps.py).
+        return {"runs": [{**(in_words(run, routine, lang) or run), "taps": waker.steps.store.taps(str(run["id"]))} for run in runs]}
 
     def why(rows: list[dict[str, Any]], lang: str | None) -> list[dict[str, Any]]:
         """Each wake with `why`: the gate's decision, the rule that made it and what was known then, as data and in the

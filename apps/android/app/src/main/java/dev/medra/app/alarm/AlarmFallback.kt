@@ -31,9 +31,16 @@ object AlarmFallback {
   const val ACTION_FIRE = "dev.medra.app.alarm.FIRE"
   const val ACTION_SNOOZED = "dev.medra.app.alarm.SNOOZED"
   const val EXTRA_NIGHT = "night"
+  const val ACTION_ROUTINE_RING = "dev.medra.app.alarm.ROUTINE_RING"
+  const val EXTRA_LABEL = "label"
+  // A routine's ring (routines/PhoneStepRunner.kt) is named so; it is never the Despertador's night.
+  const val ROUTINE = "routine:"
   private const val CODE_FIRE = 7101
   private const val CODE_SNOOZE = 7102
   private const val CODE_SHOW = 7103
+  private const val CODE_ROUTINE = 7104
+
+  fun isRoutine(night: String): Boolean = night.startsWith(ROUTINE)
 
   val settings = AlarmFallbackSettings()
   private val json = Json { ignoreUnknownKeys = true }
@@ -122,6 +129,11 @@ object AlarmFallback {
   /** Puts the ring off [AlarmFallbackSettings.snoozeMinutes]; the snooze rings without asking, since the person asked for it. */
   fun snooze(context: Context, night: String, nowMillis: Long = System.currentTimeMillis()) {
     val at = nowMillis + settings.snoozeMinutes.coerceAtLeast(1) * 60_000L
+    if (isRoutine(night)) {
+      // A routine's ring rings again later, and never touches the Despertador's night.
+      set(context, at, CODE_ROUTINE, ACTION_ROUTINE_RING, night, AlarmRing.labelOf(night))
+      return
+    }
     val before = kept(context)
     keep(context, KeptAlarm(night, before?.atMillis ?: at, at))
     set(context, at, CODE_SNOOZE, ACTION_SNOOZED, night)
@@ -145,17 +157,30 @@ object AlarmFallback {
   fun fullScreenSettings(context: Context): Intent? =
     if (Build.VERSION.SDK_INT >= 34) Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}")) else null
 
-  private fun pending(context: Context, code: Int, action: String, night: String?): PendingIntent =
+  private fun pending(context: Context, code: Int, action: String, night: String?, label: String? = null): PendingIntent =
     PendingIntent.getBroadcast(
       context,
       code,
-      Intent(context, AlarmFallbackReceiver::class.java).setAction(action).apply { night?.let { putExtra(EXTRA_NIGHT, it) } },
+      Intent(context, AlarmFallbackReceiver::class.java).setAction(action).apply {
+        night?.let { putExtra(EXTRA_NIGHT, it) }
+        label?.let { putExtra(EXTRA_LABEL, it) }
+      },
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-  private fun set(context: Context, atMillis: Long, code: Int, action: String, night: String) {
+  /**
+   * A routine's step rings now (routines/PhoneStepRunner.kt): through an exact alarm a second from now, the one way
+   * Android lets a ring start from the background. False when exact alarms are not allowed.
+   */
+  fun ringNow(context: Context, night: String, label: String?, nowMillis: Long = System.currentTimeMillis()): Boolean {
+    if (!canExact(context)) return false
+    set(context, nowMillis + 1000, CODE_ROUTINE, ACTION_ROUTINE_RING, night, label)
+    return true
+  }
+
+  private fun set(context: Context, atMillis: Long, code: Int, action: String, night: String, label: String? = null) {
     val am = alarms(context) ?: return
-    val fire = pending(context, code, action, night)
+    val fire = pending(context, code, action, night, label)
     runCatching {
       if (canExact(context)) {
         // An alarm clock: exact, through Doze, and the system shows it as the next alarm.
@@ -185,6 +210,7 @@ class AlarmFallbackReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     val night = intent.getStringExtra(AlarmFallback.EXTRA_NIGHT) ?: return
     when (intent.action) {
+      AlarmFallback.ACTION_ROUTINE_RING -> AlarmRing.start(context, night, intent.getStringExtra(AlarmFallback.EXTRA_LABEL))
       AlarmFallback.ACTION_SNOOZED -> {
         AlarmFallback.snoozeRang(context)
         AlarmRing.start(context, night)

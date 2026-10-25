@@ -453,6 +453,11 @@
     <string name="alarm_channel_about">Suena si la casa no te ha despertado.</string>
     <string name="alarm_ring_title">Hora de levantarse</string>
     <string name="alarm_ring_text">La luz y la tele no te han despertado, así que suena el móvil.</string>
+    <string name="routine_ring_title">Suena una rutina</string>
+    <string name="routine_ring_text">Una de tus rutinas suena hasta que la pares.</string>
+    <string name="routine_channel">De tus rutinas</string>
+    <string name="routine_channel_about">Avisos que pone una rutina, con botones como Hecho o Abrir Maps.</string>
+    <string name="routine_notice_title">De una rutina</string>
     <string name="alarm_stop">Parar</string>
     <string name="alarm_snooze">Posponer %1$d min</string>
     <string name="alarm_fallback_title">Alarma de respaldo en el móvil</string>

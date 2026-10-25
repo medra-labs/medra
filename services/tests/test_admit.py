@@ -101,9 +101,12 @@ def test_access_reads_each_need_from_where_the_person_turns_it_on():
     assert not has("weather_place")
     s.routines.facts.weather_place = "A Coruña"
     assert has("weather_place")
-    assert set(NEEDS) == {"calendar", "location", "notifications", "alarm_clock", "sun_place", "weather_place", "home_assistant", "background_location", "nearby_devices", "notification_access", "notification_text"}
+    assert set(NEEDS) == {"calendar", "location", "notifications", "alarm_clock", "sun_place", "weather_place", "home_assistant", "background_location", "nearby_devices", "notification_access", "notification_text", "dnd_access", "exact_alarms", "full_screen", "post_notifications", "battery_exempt", "push"}
+    # Push, as the server's notices know the phone's address on a push server.
+    assert not has("push") and access(s, None, None, None, lambda: True)("push")
     # The Android permissions, as the phone last reported them; the notification's text, by the share-text switch.
     phone = access(s, None, None, lambda need: need == "nearby_devices")
+    assert all(not phone(n) for n in ("dnd_access", "exact_alarms", "full_screen", "post_notifications", "battery_exempt"))
     assert phone("nearby_devices") and not phone("background_location") and not phone("notification_access")
     assert not access(s)("nearby_devices")
     assert not phone("notification_text")

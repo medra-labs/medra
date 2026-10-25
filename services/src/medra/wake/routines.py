@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from medra.settings import Settings
 from medra.steps import Prepare, Step, refusal, validate
-from medra.wake.admit import TOO_OFTEN, Problem, admit
+from medra.wake.admit import TOO_OFTEN, Problem, admit, notes
 from medra.wake.facts import OnlyIf
 from medra.wake.triggers import CLOCK, MATCH_KEYS, ROUTED, SCHEDULE_KINDS, EventKind, Schedule, Strict, Trigger, cron_of, triggers_of
 
@@ -75,6 +75,9 @@ class Routine(Strict):
     fallback: list[Step] = Field(default_factory=list)
     # The model turn beside the steps that keeps a text one of them delivers.
     prepare: Prepare | None = None
+    # "Al terminar": when a trigger that lasts ends, the phone's settings its steps changed go back as they were
+    # (wake/phone_steps.py, restore_plan). Only for a routine with such a trigger.
+    restore: bool = False
     # `ignore`: quiet hours do not hold it (an alarm). Only for a routine with steps.
     quiet: Literal["respect", "ignore"] = "respect"
     # A catch-up window shorter than `steps.catch_up_hours`, for a routine with steps.
@@ -112,6 +115,7 @@ class RoutineChange(Strict):
     steps: list[Step] | None = None
     fallback: list[Step] | None = None
     prepare: Prepare | None = None
+    restore: bool | None = None
     quiet: Literal["respect", "ignore"] | None = None
     catch_up_minutes: int | None = None
     # Only the person activates a proposed routine, with `proposed: false` (and `paused: false`); nothing proposes here.
@@ -248,6 +252,8 @@ class RoutineBook:
             raise RoutineError("prepare needs a prompt, its own or the routine's")
         if len(routine.notes) > self.settings.routines.turn.notes_max_chars:
             raise RoutineError(f"the notes are longer than {self.settings.routines.turn.notes_max_chars} characters")
+        if routine.restore and not any(t.held for t in triggers_of(routine)):
+            raise RoutineError("restore puts settings back when a trigger that lasts ends: the routine needs one (while)")
         try:
             validate(routine, self.settings)
         except ValueError as error:
@@ -276,6 +282,10 @@ class RoutineBook:
         """What keeps [routine] from being activated now (wake/admit.py), for the card."""
         return admit(routine, self.access or (lambda need: True), self.settings.routines.turn.min_interval_minutes)
 
+    def notes(self, routine: Routine) -> list[Problem]:
+        """What the card says of [routine] without keeping it from being activated (wake/admit.py, `notes`)."""
+        return notes(routine, self.access or (lambda need: True))
+
     def create(self, agent: str, change: RoutineChange, proposed: bool = False) -> Routine:
         """A new routine. [proposed]: an agent proposes it (routine_propose), so it is kept paused until the person
         activates it."""
@@ -300,6 +310,7 @@ class RoutineBook:
                 steps=change.steps or [],
                 fallback=change.fallback or [],
                 prepare=change.prepare,
+                restore=bool(change.restore),
                 quiet=change.quiet or "respect",
                 catch_up_minutes=change.catch_up_minutes,
                 until=change.until,
@@ -322,7 +333,7 @@ class RoutineBook:
             values[key] = value.strip() if isinstance(value, str) else value
         if "prompt" in given:
             values["prompt"] = values["prompt"] or None
-        for key, empty in (("steps", []), ("fallback", []), ("quiet", "respect"), ("when", []), ("events", [])):
+        for key, empty in (("steps", []), ("fallback", []), ("quiet", "respect"), ("when", []), ("events", []), ("restore", False)):
             if key in given and given[key] is None:
                 values[key] = empty
         if ("schedule" in given and given["schedule"] != (old.schedule.model_dump() if old.schedule else None)) or (
