@@ -81,18 +81,51 @@ def test_the_endpoints_hire_pause_and_talk_to_the_agent(tmp_path):
     assert client.post("/agents/general/release").status_code == 409
     assert client.post("/agents/planner/explode").status_code == 404
     ids = [a["id"] for a in client.get("/agents").json()]
-    assert ids == ["adviser", "alarm-clock", "coach-career", "coach-sport", "general", "planner", "study"]
+    assert ids == ["adviser", "alarm-clock", "coach-career", "coach-sport", "diary", "general", "planner", "reflection", "study"]
 
 
-@pytest.mark.parametrize(("template", "at"), [("coach-sport", "22:20"), ("coach-career", "22:35")])
-def test_a_coach_comes_with_its_nightly_routine_paused(tmp_path, template, at):
-    """Phase 6 P4: the coaches run beside the old ones only when the person turns their routine on."""
+def day_at(at):
+    return {"kind": "day", "at": at, "every": None, "start": None, "end": None, "cron": None}
+
+
+@pytest.mark.parametrize(
+    ("template", "schedule"),
+    [
+        ("coach-sport", day_at("22:20")),
+        ("coach-career", day_at("22:35")),
+        # Phase 6 P7: after the coaches, so it can read their entries, and before the default quiet hours (23:00).
+        ("diary", day_at("22:45")),
+        ("reflection", {"kind": "cron", "at": None, "every": None, "start": None, "end": None, "cron": "0 21 * * 0"}),
+    ],
+)
+def test_a_phase_6_agent_comes_with_its_routine_paused(tmp_path, template, schedule):
+    """Phase 6 P4 and P7: the coaches, the diary and the reflection run beside the old ones only when the person turns
+    their routine on."""
     from tests.test_wake import server_settings
 
     with TestClient(create_app(server_settings(tmp_path), provider_of=lambda s, name: Scripted("Hola"))) as client:
         assert client.post("/agents/hire", json={"template": template}).status_code == 200
         [routine] = client.get(f"/agents/{template}/routines").json()
-    assert routine["paused"] is True and routine["schedule"] == {"kind": "day", "at": at, "every": None, "start": None, "end": None, "cron": None}
+    assert routine["paused"] is True and routine["schedule"] == schedule
+
+
+@pytest.mark.parametrize("template", ["adviser", "alarm-clock", "coach-career", "coach-sport", "diary", "reflection"])
+def test_a_phase_6_agent_names_tools_that_exist_and_grants_only_those(tmp_path, template):
+    """A template that names a tool the server does not have, or grants one it does not list, fails here. The agents that
+    edit their own instructions or skills take those tools from elsewhere and are not in this table."""
+    from medra.tools.catalogue import build_tools
+
+    agent = load_templates()[template]
+    known = set(build_tools(Settings(agents_dir=tmp_path / "a", notes_dir=tmp_path / "n", apps_dir=tmp_path / "p"))) | {"learning_read", "delegate"}
+    assert set(agent.tools) <= known, set(agent.tools) - known
+    assert {g.tool for g in agent.grants} <= set(agent.tools)
+
+
+def test_the_diary_writes_only_its_note_and_the_reflection_only_proposes():
+    """The diary never notifies; the reflection cannot change an agent, only notes and one notification."""
+    templates = load_templates()
+    assert "notify" not in templates["diary"].tools
+    assert set(templates["reflection"].tools) <= {"learning_read", "notes_list", "notes_read", "notes_search", "notes_add", "notify"}
 
 
 def test_the_alarm_clock_agent_comes_with_no_routine_and_no_write_granted():
