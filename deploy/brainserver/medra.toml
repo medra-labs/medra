@@ -3,6 +3,10 @@
 # every text and image search answered, where the old wt-wt default failed on half of them).
 web_region = "es-es"
 
+# Every text is written in Spanish, so the logs of routines that run on the server are too (their words otherwise
+# fall back to English when no phone language is given).
+language = "es"
+
 # The address phones and connector sign-ins reach this server at (Tailscale serve, port 8444).
 public_url = "https://brainserver.tail4e1627.ts.net:8444"
 
