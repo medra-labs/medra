@@ -34,6 +34,8 @@ from medra.apps.sectors import SECTOR_VIEWS, due_days
 from medra.apps.views import VIEWS as NOTE_VIEWS
 from medra.apps.views import Context
 from medra.apps.weather import weather_summary
+from medra.apps.panel import summary as panel_summary
+from medra.settings import PANEL_VIEWS
 from medra.apps.words import app_words, short_date
 from medra.proactive import write_json
 from medra.settings import Settings
@@ -852,6 +854,8 @@ class AppBook:
         template = self.template(app.template)
         if template.view == "weather":
             return float(self.settings.app_weather_refresh_minutes)
+        if template.view in PANEL_VIEWS:
+            return float(self.settings.panel.refresh_minutes[template.view])
         return float(app.params.get("every") or template.param("every").default)
 
     def due(self, app: Instance, snap: dict[str, Any] | None = None, now: datetime | None = None) -> bool:
@@ -885,8 +889,9 @@ class AppBook:
         if failed and snap.get("error_key") == "not_found" and "not_found" in ctx.words:
             status = ctx.words["not_found"].format(place=app.params.get(template.params[0].name, ""))
         icon = app.icon
-        waiting = template.program("unavailable")
-        summary: dict[str, Any] = {"status_text": status}
+        panel = template.view in PANEL_VIEWS
+        waiting = template.program("waiting" if panel else "unavailable")
+        summary: dict[str, Any] = {"status_text": status, **({"candidates": []} if panel else {})}
         parts = {"params": app.params, "data": summary, "words": ctx.words, "app": {"id": app.id, "name": app.name}}
         screen, widget = fill(waiting.screen, **parts), fill(waiting.widget, **parts)
         if template.view == "weather" and isinstance(snap.get("forecast"), dict):
@@ -895,6 +900,11 @@ class AppBook:
             parts = {**parts, "data": summary}
             screen, widget = fill(template.screen, **parts), fill(template.widget, **parts)
             icon = summary["app_icon"]
+        elif panel and isinstance(snap.get("panel"), dict):
+            summary = panel_summary(template.view, snap["panel"], app.params, ctx)
+            parts = {**parts, "data": summary}
+            programs = template.program(summary.get("variant"))
+            screen, widget = fill(programs.screen, **parts), fill(programs.widget, **parts)
         elif template.view == "live" and isinstance(snap.get("screen"), str) and snap["screen"]:
             screen = snap["screen"]
             widget = snap.get("widget") or widget
@@ -916,7 +926,7 @@ class AppBook:
             "reads": self.reads_shown(app),
             "writes": self.reads_shown(app, write=True),
             "live": {
-                "source": "weather" if template.view == "weather" else "agent",
+                "source": "weather" if template.view == "weather" else "panel" if panel else "agent",
                 "every_minutes": every,
                 "updated_at": made.isoformat(timespec="seconds") if made else None,
                 "updated_text": self.updated_text(made, app.lang) if made else None,

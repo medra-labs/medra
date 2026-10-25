@@ -1,0 +1,126 @@
+{
+  "id": "workouts",
+  "name": "Workouts",
+  "icon": "dumbbell",
+  "kind": "live",
+  "view": "workouts",
+  "fits": [
+    "panel"
+  ],
+  "title": "{what}",
+  "description": "The person's workouts as Medra knows them: this week and month, how long each lasts, and the last weeks as bars. It reads the visits to the gym the person named and the imported sessions, and keeps no note. To log sets by hand, the workout template is the one.",
+  "params": [
+    {
+      "name": "what",
+      "label": "Name",
+      "kind": "text",
+      "default": "Workouts",
+      "hint": "the app's name in the person's language: Entrenos, Workouts"
+    }
+  ],
+  "reads": [
+    "Your visits to the gym",
+    "Your imported sessions"
+  ],
+  "keeps": [
+    "Nothing of yours"
+  ],
+  "unlocks": [
+    "Workouts this week and month",
+    "How long they last",
+    "Your last weeks as bars"
+  ],
+  "numbers": {
+    "weeks": 8,
+    "min_minutes": 20,
+    "recent": 10
+  },
+  "texts": {
+    "en": {
+      "making": "The figures are read when the app opens.",
+      "failed": "The figures could not be read just now. It tries again in a few minutes.",
+      "empty": "No workouts yet. They come in from your visits to the gym you named, and from your history once it is imported.",
+      "empty_no_gym": "No workouts yet. Medra counts a visit to your gym once you name the place as your gym in What I know about you; an imported history needs that too.",
+      "workout": "Workout",
+      "workout_one": "workout",
+      "workouts": "workouts",
+      "this_week": "This week",
+      "month": "This month",
+      "this_month": "since the 1st",
+      "duration": "Duration",
+      "per_workout": "per workout, on average",
+      "last": "Last one",
+      "per_week": "Workouts a week",
+      "recent": "Last workouts"
+    },
+    "es": {
+      "making": "Las cifras se leen al abrir la app.",
+      "failed": "Ahora mismo no se pudieron leer las cifras. Lo vuelve a intentar en unos minutos.",
+      "empty": "Aún no hay entrenos. Llegan de tus visitas al gimnasio que nombraste, y de tu historial cuando se importe.",
+      "empty_no_gym": "Aún no hay entrenos. Medra cuenta una visita a tu gimnasio cuando nombras ese lugar como tu gimnasio en Lo que sé de ti; el historial importado también lo necesita.",
+      "workout": "Entreno",
+      "workout_one": "entreno",
+      "workouts": "entrenos",
+      "this_week": "Esta semana",
+      "month": "Este mes",
+      "this_month": "desde el día 1",
+      "duration": "Duración",
+      "per_workout": "por entreno, de media",
+      "last": "El último",
+      "per_week": "Entrenos por semana",
+      "recent": "Últimos entrenos"
+    }
+  },
+  "locales": {
+    "es": {
+      "name": "Entrenos",
+      "reads": [
+        "Tus visitas al gimnasio",
+        "Tus sesiones importadas"
+      ],
+      "keeps": [
+        "Nada tuyo"
+      ],
+      "unlocks": [
+        "Entrenos de la semana y del mes",
+        "Cuánto duran",
+        "Tus últimas semanas en barras"
+      ],
+      "params": {
+        "what": "Nombre"
+      },
+      "defaults": {
+        "what": "Entrenos"
+      }
+    }
+  },
+  "screen": [
+    "root = Reply([top, weeks, more, head, recent])",
+    "top = Group([week, month], \"row\")",
+    "week = Stat({{text.this_week}}, {{data.week_text}}, {{data.week_note}})",
+    "month = Stat({{text.month}}, {{data.month_text}}, {{data.month_note}})",
+    "weeks = Bars({{data.weeks}}, {{data.weeks_label}}, {{data.week_labels}}, {{data.highlight}}, null, {{data.weeks_max}})",
+    "more = Group([last, minutes], \"row\")",
+    "last = Stat({{text.last}}, {{data.last_text}}, {{data.last_note}})",
+    "minutes = Stat({{text.duration}}, {{data.minutes_text}}, {{data.minutes_note}})",
+    "head = Heading({{text.recent}}, 2)",
+    "recent = Group(@Each({{data.recent}}, \"e\", Row(e.title, null, e.text, e.meta, null, null, \"dumbbell\")))"
+  ],
+  "widget": [
+    "root = Reply([week, weeks])",
+    "week = Stat({{text.this_week}}, {{data.week_text}}, {{data.week_note}})",
+    "weeks = Bars({{data.weeks}}, {{data.weeks_label}}, {{data.week_labels}}, {{data.highlight}}, null, {{data.weeks_max}})"
+  ],
+  "variants": {
+    "waiting": {
+      "screen": [
+        "root = Reply([hero])",
+        "hero = Hero(\"dumbbell\", {{app.name}}, {{data.status_text}})"
+      ],
+      "widget": [
+        "root = Reply([now])",
+        "now = Stat({{app.name}}, \"-\", {{data.status_text}})"
+      ]
+    }
+  }
+}

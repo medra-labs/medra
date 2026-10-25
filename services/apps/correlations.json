@@ -1,0 +1,159 @@
+{
+  "id": "correlations",
+  "name": "Correlations",
+  "icon": "chart-scatter",
+  "kind": "live",
+  "view": "correlations",
+  "fits": [
+    "panel"
+  ],
+  "title": "{what}",
+  "description": "Simple comparisons over what Medra knows of the person: how long they sleep on days with and without a workout, and their commits after a long and a short night. It says when there are too few days to compare. It keeps no note.",
+  "params": [
+    {
+      "name": "what",
+      "label": "Name",
+      "kind": "text",
+      "default": "Correlations",
+      "hint": "the app's name in the person's language: Correlaciones, Correlations"
+    },
+    {
+      "name": "days",
+      "label": "Days back",
+      "kind": "number",
+      "default": 60,
+      "min": 14,
+      "max": 365,
+      "hint": "how many days back it compares, only if the person said it"
+    },
+    {
+      "name": "repos",
+      "label": "Repositories",
+      "kind": "text",
+      "default": "",
+      "allow_empty": true,
+      "is_list": true,
+      "hint": "the repositories whose commits it compares with sleep, as owner/name with commas, only if the person named them"
+    },
+    {
+      "name": "author",
+      "label": "Author",
+      "kind": "text",
+      "default": "",
+      "allow_empty": true,
+      "hint": "a GitHub username to count only their commits, only if the person said it"
+    }
+  ],
+  "reads": [
+    "Your nights",
+    "Your workouts",
+    "GitHub, if connected"
+  ],
+  "keeps": [
+    "Nothing of yours"
+  ],
+  "unlocks": [
+    "Your sleep on days with and without a workout",
+    "Your commits after a long and a short night",
+    "Whether there are enough days to say"
+  ],
+  "numbers": {
+    "min_days": 5,
+    "good_sleep_hours": 6,
+    "workout_night_offset": 0,
+    "min_minutes": 20
+  },
+  "texts": {
+    "en": {
+      "making": "The figures are read when the app opens.",
+      "failed": "The figures could not be read just now. It tries again in a few minutes.",
+      "empty": "No nights yet, so there is nothing to compare. Once Medra knows your sleep, the comparisons show here.",
+      "hours_minutes": "{h} h {m} min",
+      "hours_only": "{h} h",
+      "intro": "Over the last {days} days: {nights} nights and {workouts} days with a workout.",
+      "sleep_label": "Hours slept",
+      "with_workout": "With a workout",
+      "without_workout": "Without",
+      "sleep_line": "You sleep {a} on days with a workout ({na} days) and {b} on days without ({nb} days).",
+      "sleep_short": "Too few days to compare sleep with workouts yet: {na} with a workout and {nb} without. It needs {least} of each.",
+      "commits_label": "Commits the next day",
+      "long_night": "{h} h or more",
+      "short_night": "under {h} h",
+      "commits_line": "After nights of {h} h or more you make {a} commits a day ({na} days), and {b} after shorter ones ({nb} days).",
+      "commits_short": "Too few days to compare commits with sleep yet: {na} after nights of {h} h or more and {nb} after shorter ones. It needs {least} of each.",
+      "code_waiting": "Commits join the comparison once the GitHub connector is added and the app names the repositories.",
+      "code_no_repos": "To compare commits with sleep, name the repositories in the app's settings.",
+      "code_failed": "GitHub did not answer, so commits are left out this time."
+    },
+    "es": {
+      "making": "Las cifras se leen al abrir la app.",
+      "failed": "Ahora mismo no se pudieron leer las cifras. Lo vuelve a intentar en unos minutos.",
+      "empty": "Aún no hay noches, así que no hay nada que comparar. Cuando Medra conozca tu sueño, las comparaciones salen aquí.",
+      "hours_minutes": "{h} h {m} min",
+      "hours_only": "{h} h",
+      "intro": "En los últimos {days} días: {nights} noches y {workouts} días con entreno.",
+      "sleep_label": "Horas dormidas",
+      "with_workout": "Con entreno",
+      "without_workout": "Sin entreno",
+      "sleep_line": "Duermes {a} los días con entreno ({na} días) y {b} los días sin entreno ({nb} días).",
+      "sleep_short": "Aún hay pocos días para comparar el sueño con los entrenos: {na} con entreno y {nb} sin entreno. Hacen falta {least} de cada.",
+      "commits_label": "Commits al día siguiente",
+      "long_night": "{h} h o más",
+      "short_night": "menos de {h} h",
+      "commits_line": "Tras noches de {h} h o más haces {a} commits al día ({na} días), y {b} tras las más cortas ({nb} días).",
+      "commits_short": "Aún hay pocos días para comparar los commits con el sueño: {na} tras noches de {h} h o más y {nb} tras las más cortas. Hacen falta {least} de cada.",
+      "code_waiting": "Los commits entran en la comparación cuando esté el conector de GitHub y la app diga qué repositorios cuenta.",
+      "code_no_repos": "Para comparar los commits con el sueño, di qué repositorios cuenta en los ajustes de la app.",
+      "code_failed": "GitHub no respondió, así que esta vez los commits se quedan fuera."
+    }
+  },
+  "locales": {
+    "es": {
+      "name": "Correlaciones",
+      "reads": [
+        "Tus noches",
+        "Tus entrenos",
+        "GitHub, si está conectado"
+      ],
+      "keeps": [
+        "Nada tuyo"
+      ],
+      "unlocks": [
+        "Tu sueño los días con y sin entreno",
+        "Tus commits tras una noche larga y una corta",
+        "Si hay días suficientes para decirlo"
+      ],
+      "params": {
+        "what": "Nombre",
+        "days": "Días atrás",
+        "repos": "Repositorios",
+        "author": "Autor"
+      },
+      "defaults": {
+        "what": "Correlaciones"
+      }
+    }
+  },
+  "screen": [
+    "root = Reply([intro, pairs, short])",
+    "intro = Text({{data.intro}})",
+    "pairs = Group(@Each({{data.pairs}}, \"p\", Group([Bars(p.values, p.label, p.labels, p.highlight, null, p.max, p.unit), Text(p.line)], \"column\")))",
+    "short = Group(@Each({{data.short}}, \"s\", Text(s.text, true)))"
+  ],
+  "widget": [
+    "root = Reply([line])",
+    "line = Text({{data.headline}})"
+  ],
+  "variants": {
+    "waiting": {
+      "screen": [
+        "root = Reply([hero])",
+        "hero = Hero(\"chart-scatter\", {{app.name}}, {{data.status_text}})"
+      ],
+      "widget": [
+        "root = Reply([now])",
+        "now = Stat({{app.name}}, \"-\", {{data.status_text}})"
+      ]
+    }
+  }
+}

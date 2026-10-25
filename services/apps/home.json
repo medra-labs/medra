@@ -1,0 +1,133 @@
+{
+  "id": "home",
+  "name": "Home",
+  "icon": "house",
+  "kind": "live",
+  "view": "home",
+  "fits": [
+    "panel"
+  ],
+  "title": "{what}",
+  "description": "The home's temperature, humidity and a plug's consumption, read from the person's Home Assistant through its connection, from the sensors they choose. Read only: it switches nothing. It keeps no note.",
+  "params": [
+    {
+      "name": "what",
+      "label": "Name",
+      "kind": "text",
+      "default": "Home",
+      "hint": "the app's name in the person's language: Casa, Home"
+    },
+    {
+      "name": "temperature",
+      "label": "Temperature sensor",
+      "kind": "text",
+      "default": "",
+      "allow_empty": true,
+      "hint": "the entity id of the temperature sensor the person chose, as Home Assistant lists it: sensor.salon_temperatura; never guess one"
+    },
+    {
+      "name": "humidity",
+      "label": "Humidity sensor",
+      "kind": "text",
+      "default": "",
+      "allow_empty": true,
+      "hint": "the entity id of the humidity sensor the person chose; never guess one"
+    },
+    {
+      "name": "power",
+      "label": "Plug's consumption",
+      "kind": "text",
+      "default": "",
+      "allow_empty": true,
+      "hint": "the entity id of the sensor with the plug's power in watts the person chose; never guess one"
+    }
+  ],
+  "reads": [
+    "Your Home Assistant"
+  ],
+  "keeps": [
+    "Nothing of yours"
+  ],
+  "unlocks": [
+    "The temperature and humidity at home",
+    "What the plug is using now"
+  ],
+  "numbers": {
+    "candidates": 12
+  },
+  "texts": {
+    "en": {
+      "making": "The figures are read when the app opens.",
+      "failed": "The figures could not be read just now. It tries again in a few minutes.",
+      "state_not_connected": "Home Assistant is not connected. Connect it in Settings, then choose the sensors here.",
+      "state_not_chosen": "Choose which sensors this app shows in its settings. These are the ones that measure temperature, humidity or power:",
+      "state_failed": "Home Assistant did not answer just now. It tries again in a few minutes.",
+      "temperature": "Temperature",
+      "humidity": "Humidity",
+      "power": "Plug",
+      "not_chosen": "not chosen",
+      "not_found": "{entity} is not in Home Assistant"
+    },
+    "es": {
+      "making": "Las cifras se leen al abrir la app.",
+      "failed": "Ahora mismo no se pudieron leer las cifras. Lo vuelve a intentar en unos minutos.",
+      "state_not_connected": "Home Assistant no está conectado. Conéctalo en Ajustes y luego elige aquí los sensores.",
+      "state_not_chosen": "Elige qué sensores muestra esta app en sus ajustes. Estos son los que miden temperatura, humedad o consumo:",
+      "state_failed": "Home Assistant no respondió. Lo vuelve a intentar en unos minutos.",
+      "temperature": "Temperatura",
+      "humidity": "Humedad",
+      "power": "Enchufe",
+      "not_chosen": "sin elegir",
+      "not_found": "{entity} no está en Home Assistant"
+    }
+  },
+  "locales": {
+    "es": {
+      "name": "Casa",
+      "reads": [
+        "Tu Home Assistant"
+      ],
+      "keeps": [
+        "Nada tuyo"
+      ],
+      "unlocks": [
+        "La temperatura y la humedad de casa",
+        "Lo que gasta el enchufe ahora"
+      ],
+      "params": {
+        "what": "Nombre",
+        "temperature": "Sensor de temperatura",
+        "humidity": "Sensor de humedad",
+        "power": "Consumo del enchufe"
+      },
+      "defaults": {
+        "what": "Casa"
+      }
+    }
+  },
+  "screen": [
+    "root = Reply([climate, power])",
+    "climate = Group([temp, hum], \"row\")",
+    "temp = Stat({{text.temperature}}, {{data.temperature_text}}, {{data.temperature_note}})",
+    "hum = Stat({{text.humidity}}, {{data.humidity_text}}, {{data.humidity_note}})",
+    "power = Stat({{text.power}}, {{data.power_text}}, {{data.power_note}})"
+  ],
+  "widget": [
+    "root = Reply([temp, hum])",
+    "temp = Stat({{text.temperature}}, {{data.temperature_text}}, {{data.temperature_note}})",
+    "hum = Stat({{text.humidity}}, {{data.humidity_text}}, {{data.humidity_note}})"
+  ],
+  "variants": {
+    "waiting": {
+      "screen": [
+        "root = Reply([hero, picks])",
+        "hero = Hero(\"house\", {{app.name}}, {{data.status_text}})",
+        "picks = Group(@Each({{data.candidates}}, \"c\", Row(c.title, null, c.text, c.meta, null, null, \"thermometer\")))"
+      ],
+      "widget": [
+        "root = Reply([now])",
+        "now = Stat({{app.name}}, \"-\", {{data.status_text}})"
+      ]
+    }
+  }
+}

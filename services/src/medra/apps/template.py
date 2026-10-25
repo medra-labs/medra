@@ -23,10 +23,12 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from medra.apps.words import natural_name, singular_of
+from medra.settings import PANEL_VIEWS
 
 TEMPLATES = Path(__file__).parents[3] / "apps"
 PLACEHOLDER = re.compile(r"\{\{(param|data|text|app|part)\.(\w+)\}\}")
 PIECE = re.compile(r"\{(\w+)\}")
+LIVE_VIEWS = ("weather", "live", *PANEL_VIEWS)  # the views whose data comes from a source, not from a note
 
 
 class AppError(Exception):
@@ -175,7 +177,7 @@ class AppTemplate(Strict):
     description: str = Field(description="What the app is, in one line.")
     fits: list[str] = Field(default_factory=list, description="The kinds of app (app_kinds) this template is a base for; \"*\" fits any. The builder may not start an app of another kind from it (maker/design.py, template_fits).")
     kind: Literal["note", "live"] = Field(default="note", description="note: the data is lines in a note. live: the data comes from a source read again on a schedule, and there are no entries.")
-    view: Literal["tracker", "checklist", "counter", "countdown", "weather", "live", "hydration", "meditation", "mood", "workout", "canvas", "alarm_clock"] = Field(description="How the data becomes the figures the screen shows (apps/views.py, apps/live.py; alarm_clock reads the Despertador's plan, apps/alarm.py).")
+    view: Literal["tracker", "checklist", "counter", "countdown", "weather", "live", "hydration", "meditation", "mood", "workout", "canvas", "alarm_clock", "sleep", "workouts", "code", "home", "correlations"] = Field(description="How the data becomes the figures the screen shows (apps/views.py, apps/live.py, apps/panel.py; alarm_clock reads the Despertador's plan, apps/alarm.py).")
     title: str = Field(description="The app's name, with {param} placeholders: it becomes the app's title and the note's name.")
     params: list[Param]
     reads: list[str] = Field(description="What the app reads, as short chips.")
@@ -206,12 +208,14 @@ class AppTemplate(Strict):
             raise ValueError("a template needs its English words")
         if self.kind == "note" and (self.entry is None or "note_intro" not in self.texts["en"]):
             raise ValueError("a note template needs an entry line and note_intro: the line after the note's title that tells a person what the note is")
-        if self.kind == "note" and self.view in ("weather", "live"):
+        if self.kind == "note" and self.view in LIVE_VIEWS:
             raise ValueError("a note template's view reads a note, not a source")
         if self.view == "weather" and not self.conditions:
             raise ValueError("the weather needs its conditions")
-        if self.kind == "live" and (self.entry is not None or self.inputs or self.view not in ("weather", "live")):
-            raise ValueError("a live template has no entries and no inputs, and its view is weather or live")
+        if self.kind == "live" and (self.entry is not None or self.inputs or self.view not in LIVE_VIEWS):
+            raise ValueError("a live template has no entries and no inputs, and its view is weather, live or a panel view")
+        if self.view in PANEL_VIEWS and "waiting" not in self.variants:
+            raise ValueError("a panel view needs its waiting programs, for a source that cannot answer yet")
         for condition in self.conditions:
             if f"cond_{condition.key}" not in self.texts["en"]:
                 raise ValueError(f"the condition {condition.key} has no English words (cond_{condition.key})")

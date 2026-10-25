@@ -24,6 +24,7 @@ from medra.attachments.store import with_attachments
 from medra.apps.book import AppBook
 from medra.apps.migrate import clean_old_notes, migrate_all
 from medra.apps.live import LiveApps, run_live_schedule
+from medra.apps.panel import PanelSources, add_panel_routes
 from medra.apps.template import AppError as AppsError
 from medra.apps.reach import declared_app
 from medra.apps.versions import authored
@@ -926,7 +927,11 @@ def create_app(
                 raise HTTPException(error.status, str(error)) from error
     add_connector_routes(app, connectors, book, authorize)
     add_network_routes(app, settings, authorize)
-    add_home_assistant_routes(app, Home(settings), authorize, connectors)
+    home = Home(settings)
+    add_home_assistant_routes(app, home, authorize, connectors)
+    # The person's own figures as apps (apps/panel.py): the panel apps and GET /panel/{view} read through the same sources.
+    live.panel = PanelSources(settings, learner.inferred, home, connectors, tools, waker.now)
+    add_panel_routes(app, live.panel, lambda: apps.templates, authorize)
     add_memory_routes(app, memory, book, settings, signals, authorize)
 
     @app.get("/health")
