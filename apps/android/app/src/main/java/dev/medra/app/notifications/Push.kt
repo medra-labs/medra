@@ -54,6 +54,8 @@ class MedraPushService : PushService() {
     dev.medra.app.routines.RoutineWatch.refreshSoon(applicationContext)
     // A routine's step may wait for the phone (routines/PhoneStepRunner.kt).
     dev.medra.app.routines.PhoneStepRunner.checkSoon(applicationContext)
+    // The routines the phone runs by itself may have changed (routines/PhonePlanRunner.kt).
+    dev.medra.app.routines.PhonePlanRunner.refreshSoon(applicationContext)
   }
 
   override fun onRegistrationFailed(reason: FailedReason, instance: String) {}

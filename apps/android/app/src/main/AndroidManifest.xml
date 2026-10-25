@@ -203,6 +203,22 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <!-- The next slot of a routine the phone runs by itself: only Medra's own alarm reaches it. -->
+        <receiver
+            android:name=".routines.PhonePlanAlarmReceiver"
+            android:exported="false" />
+        <!-- After a restart, a clock or zone change, an update, or exact alarms being allowed, that alarm is set again. -->
+        <receiver
+            android:name=".routines.PhonePlanRearmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <!-- A notification Medra posted was swiped away: only Medra's own pending intent reaches it. -->
         <receiver
             android:name=".notifications.NoticeOutcomeReceiver"

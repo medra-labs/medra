@@ -458,6 +458,7 @@
     <string name="routine_channel">De tus rutinas</string>
     <string name="routine_channel_about">Avisos que pone una rutina, con botones como Hecho o Abrir Maps.</string>
     <string name="routine_notice_title">De una rutina</string>
+    <string name="routine_running">Medra está haciendo una rutina</string>
     <string name="alarm_stop">Parar</string>
     <string name="alarm_snooze">Posponer %1$d min</string>
     <string name="alarm_fallback_title">Alarma de respaldo en el móvil</string>

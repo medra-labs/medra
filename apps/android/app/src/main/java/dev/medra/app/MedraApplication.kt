@@ -51,13 +51,16 @@ class MedraApplication : Application() {
     dev.medra.app.learning.Collectors.sync(this)
     // What the routines ask the phone to watch: registered from what was last read, and read again (routines/RoutineWatch.kt).
     dev.medra.app.routines.RoutineWatch.start(this)
+    // The routines the phone runs by itself: the next slot's alarm from the plan kept, and the plan read again
+    // (routines/PhonePlanRunner.kt).
+    dev.medra.app.routines.PhonePlanRunner.start(this)
     // The parts' stylesheet: the copy the server last gave, or the one built in, and asked again whenever the server is reached.
     val stylesheet = dev.medra.app.data.Stylesheet(File(filesDir, "sandbox")) { assets.open("sandbox/medra.css").bufferedReader().use { it.readText() } }
     dev.medra.app.data.Stylesheet.install(stylesheet)
     // Whenever the server can be reached, the update check runs if it is due, and widgets that went stale read again. What
     // the phone keeps of a server that forgot everything goes (ServerEpoch), and the features and the signals' switches are
     // read again, so a collector switched on or off elsewhere follows at once.
-    scope.launch { connection.state.filter { it == Reach.Reachable }.collect { updater.checkIfDue(); stylesheet.refresh(connection); dev.medra.app.data.ServerEpoch.check(this@MedraApplication, connection); dev.medra.app.learning.Collectors.refresh(this@MedraApplication); dev.medra.app.alarm.AlarmFallback.refresh(this@MedraApplication); dev.medra.app.routines.RoutineWatch.refresh(this@MedraApplication); dev.medra.app.routines.PhoneStepRunner.check(this@MedraApplication) } }
+    scope.launch { connection.state.filter { it == Reach.Reachable }.collect { updater.checkIfDue(); stylesheet.refresh(connection); dev.medra.app.data.ServerEpoch.check(this@MedraApplication, connection); dev.medra.app.learning.Collectors.refresh(this@MedraApplication); dev.medra.app.alarm.AlarmFallback.refresh(this@MedraApplication); dev.medra.app.routines.RoutineWatch.refresh(this@MedraApplication); dev.medra.app.routines.PhoneStepRunner.check(this@MedraApplication); dev.medra.app.routines.PhonePlanRunner.refresh(this@MedraApplication) } }
     scope.launch { connection.recovered.collect { WidgetRefresh.once(this@MedraApplication); updater.checkIfDue() } }
   }
 }

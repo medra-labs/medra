@@ -12,6 +12,7 @@ from medra.harness.agents import AgentBook
 from medra.wake.away import Seen, World, block
 from medra.wake.corrections import CorrectionError, RouterMemory, common_words
 from medra.steps import Step
+from medra.wake.phone_plan import runs_on_phone
 from medra.wake.plan import last_run_of, worded
 from medra.wake.router import Router
 from medra.wake.routines import SCHEDULE_KINDS, Routine, RoutineBook, RoutineError, change_of, cron_of
@@ -121,6 +122,9 @@ def add_wake_routes(
             # "Terminada", or why it paused itself, or what it waits for (wake/turn.py, wake/waker.py).
             "status_said": status_said(routine, waker, lang),
             "until_said": words_of(waker.settings, lang)["until"].format(date=routine.until.isoformat()) if routine.until else None,
+            # Whether it runs on the phone by itself, with no connection (wake/phone_plan.py), and the card's line for it.
+            "on_phone": runs_on_phone(routine),
+            "on_phone_said": words_of(waker.settings, lang)["runs.phone"] if runs_on_phone(routine) else None,
         }
 
     def faces(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:

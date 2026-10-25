@@ -2871,6 +2871,7 @@ def _routine_words() -> dict[str, dict[str, str]]:
             "touch.ring": "Alarm",
             "touch.speak": "Voice",
             "restore.back": "Goes back as it was",
+            "runs.phone": "Runs on the phone, also with no connection",
         },
         "es": {
             "schedule.day": "Cada día a las {at}",
@@ -3038,6 +3039,7 @@ def _routine_words() -> dict[str, dict[str, str]]:
             "touch.ring": "Alarma",
             "touch.speak": "Voz",
             "restore.back": "Vuelve como estaba",
+            "runs.phone": "Se hace en el móvil, también sin conexión",
         },
     }
 
@@ -3130,6 +3132,17 @@ class RoutinePhone(Strict):
     check_seconds: float = Field(default=60.0, gt=0, description="How often the server looks whether a calendar event a routine lasts for has ended, in seconds, to put its settings back.")
 
 
+class RoutinePhonePlan(Strict):
+    """The routines whose triggers, checks and steps are all on the phone or a time (wake/phone_plan.py): the copy the phone
+    keeps and runs with no network, and the runs it sends back."""
+
+    days: int = Field(default=3, ge=1, le=14, description="How many days ahead the phone is given the routines' times and the day facts (holiday or not). Offline longer than this, a phone-only routine stops until the phone reads the plan again.")
+    slots_max: int = Field(default=60, ge=1, le=1000, description="The most times one routine is given ahead. A routine that starts more often runs on the phone only up to this many, until the plan is read again.")
+    check_seconds: float = Field(default=60.0, gt=0, description="How often the server looks whether the phone's plan changed, in seconds; when it did, it tells the phone through push, if push is set up.")
+    report_steps_max: int = Field(default=80, ge=1, description="The most steps one run the phone sends back may list.")
+    report_line_chars: int = Field(default=300, ge=20, description="The longest line or error of a step in a run the phone sends back, in characters; longer is cut.")
+
+
 class Routines(Strict):
     """What starts a routine and what it needs before it may run (wake/triggers.py, wake/admit.py, docs/PLATFORM.md
     "Routines for many people")."""
@@ -3147,6 +3160,7 @@ class Routines(Strict):
     missing_hold_hours: float = Field(default=72.0, gt=0, description="How long a routine waits for something it needs that went missing (Home Assistant, a phone signal) before it pauses itself and says why, in hours.")
     fail_streak: int = Field(default=3, ge=1, description="After this many failed runs in a row the person is told once; the same error again is not told again.")
     phone: RoutinePhone = Field(default_factory=RoutinePhone, description="How a routine's steps reach the phone and come back.")
+    phone_plan: RoutinePhonePlan = Field(default_factory=RoutinePhonePlan, description="The routines that run on the phone by themselves, with no network.")
     words: dict[str, dict[str, str]] = Field(default_factory=_routine_words, description="How a routine's starts, what it needs and where to turn it on are said to the person, by language code; English is the fallback.")
 
 

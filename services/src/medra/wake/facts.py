@@ -296,6 +296,19 @@ class FactReader:
             return False
         return self.calendar_fresh(self.settings.routines.facts.max_age_minutes.get("calendar", 2160) / 60)
 
+    def day_of(self, day: date) -> dict[str, Any] | None:
+        """The `day` fact of [day]: a holiday, a weekend or a workday, and its weekday. None when the calendar is not fresh
+        enough to say whether it is a holiday. The phone's plan works it out ahead with this same function
+        (wake/phone_plan.py)."""
+        from medra.alarm_clock import holiday_of
+
+        if not self._fresh():
+            return None
+        after = self.settings.alarm_clock.after_sleep
+        holiday = holiday_of(self.calendar(day, day), day, after.holiday_calendars)  # type: ignore[misc]
+        kind = "holiday" if holiday else "weekend" if day.isoweekday() in after.weekend_days else "workday"
+        return {"kind": kind, "weekday": day.isoweekday()}
+
     async def read(self, fact: str, args: dict[str, Any], routine: str | None = None) -> dict[str, Any] | None:
         """The fact's fields now, or None when it cannot be read."""
         try:
@@ -304,7 +317,6 @@ class FactReader:
             return None
 
     async def _read(self, fact: str, args: dict[str, Any], routine: str | None) -> dict[str, Any] | None:
-        from medra.alarm_clock import holiday_of
         from medra.wake.triggers import _matches
 
         now = self.now()
@@ -317,13 +329,7 @@ class FactReader:
             ran = any(r.get("routine") == routine and r.get("outcome") not in ("skipped", None) and str(r.get("at", "")).startswith(today) for r in self.wakes())
             return {"today": ran}
         if fact == "day":
-            day = self._day(args)
-            if not self._fresh():
-                return None
-            after = self.settings.alarm_clock.after_sleep
-            holiday = holiday_of(self.calendar(day, day), day, after.holiday_calendars)  # type: ignore[misc]
-            kind = "holiday" if holiday else "weekend" if day.isoweekday() in after.weekend_days else "workday"
-            return {"kind": kind, "weekday": day.isoweekday()}
+            return self.day_of(self._day(args))
         if fact == "calendar":
             if not self._fresh():
                 return None

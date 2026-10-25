@@ -169,6 +169,9 @@ class Waker:
         self.missing_file = settings.wake_dir / "missing.json"
         # The pause before a turn that could not start is tried again (routines.retry); a test gives one that does not wait.
         self.sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
+        # Whether the phone holds a routine (wake/phone_plan.py, PhonePlan.owns): then it runs there, from its copy, and the
+        # server runs it on no slot and no change, so it never runs twice. "Probar ahora" still runs here.
+        self.on_phone: Callable[[str], bool] = lambda routine_id: False
 
     # --- the scheduler -------------------------------------------------------------------------------------------
 
@@ -189,7 +192,7 @@ class Waker:
         every = self.routines.every()
         woken: list[dict[str, Any]] = []
         for routine in every:
-            if routine.paused or self._expired(routine, now):
+            if routine.paused or self._expired(routine, now) or self.on_phone(routine.id):
                 continue
             after = routine.since.astimezone(now.tzinfo)
             kept = state.get(routine.id)
@@ -305,7 +308,7 @@ class Waker:
         """A watched trigger started [routine]: a change at home (wake/home.py) or one the phone heard (wake/watch.py,
         [event] says which). The same wake as an event on the server, through the same gate, cooldown and checks. Whether
         it woke."""
-        if held(routine, "event") is not None:
+        if held(routine, "event") is not None or self.on_phone(routine.id):
             return False
         return self._event_wake(routine, {"kind": "event", "event": event, "detail": dict(detail)})
 
