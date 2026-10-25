@@ -111,7 +111,7 @@ def add_wake_routes(
             "when_said": [said(t, waker.settings, lang) for t in triggers_of(routine)],
             "problems": [p.shown(waker.settings, lang) for p in routines.problems(routine)],
             # What the card says without keeping it from being activated: battery optimisation, a step late without push.
-            "notes": [p.shown(waker.settings, lang) for p in routines.notes(routine)],
+            "warnings": [p.shown(waker.settings, lang) for p in routines.notes(routine)],
             # Its "Solo si" in the person's words (wake/facts.py).
             "only_if_said": only_if_said(routine.only_if, waker.settings, lang),
             "last": last,
