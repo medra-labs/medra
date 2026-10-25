@@ -13,7 +13,7 @@ from medra.wake.away import Seen, World, block
 from medra.wake.corrections import CorrectionError, RouterMemory, common_words
 from medra.steps import Step
 from medra.wake.phone_plan import runs_on_phone
-from medra.wake.plan import last_run_of, worded
+from medra.wake.plan import data_fields, last_run_of, worded
 from medra.wake.router import Router
 from medra.wake.routines import SCHEDULE_KINDS, Routine, RoutineBook, RoutineError, change_of, cron_of
 from medra.wake.facts import catalog, guard_said, only_if_said
@@ -130,6 +130,8 @@ def add_wake_routes(
             # Whether it runs on the phone by itself, with no connection (wake/phone_plan.py), and the card's line for it.
             "on_phone": runs_on_phone(routine),
             "on_phone_said": words_of(waker.settings, lang)["runs.phone"] if runs_on_phone(routine) else None,
+            # What a text of it may use, by name, for the card's "+ dato" chip (wake/plan.py, `data_fields`).
+            "data": data_fields(routine, waker.settings, lang),
         }
 
     def faces(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -194,8 +196,10 @@ def add_wake_routes(
         """"Ideas de rutinas": every template with its typed slots and whether its needs are met, what works now first,
         then what is one place to turn something on away with what that unlocks (wake/templates.py, `ideas`)."""
         if templates is None:
-            return {"ideas": []}
-        return {"ideas": ideas(templates, routines.access or (lambda need: True), waker.settings, lang)}
+            return {"ideas": [], "places": []}
+        # The person's places by name, for a place slot's picker ("Lugares"); empty when Medra knows none yet.
+        places = ((await known()) or {}).get("place") or []
+        return {"ideas": ideas(templates, routines.access or (lambda need: True), waker.settings, lang), "places": list(places)}
 
     @app.post("/routines/from-template", dependencies=[Depends(authorize)])
     async def from_template(body: dict[str, Any] = Body(...), lang: str | None = None) -> dict[str, Any]:

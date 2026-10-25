@@ -175,6 +175,13 @@ it once, the first time a routine has done something (`offerBlock`). A routine's
 `QuestionWatch`, so its question becomes the same notification as any run's. A wake that a routed notification caused can be corrected in the log, as "not for this agent" or sent to another agent (`POST /router/corrections`), and the routines screen lists what the router learned for the agent from those corrections, each with a button to delete it. Tests: `RoutinesLogicTest`,
 `RoutineEditorUiTest`, `RoutinesViewModelTest`, `AwayBlockUiTest` and `AwayBlockPlacementTest`.
 
+**The routine card and "Ideas de rutinas"** (`ui/agents/RoutineCardLogic.kt`, `RoutineParts.kt`, `SlotPickers.kt`,
+`RoutineIdeasScreen.kt`). Every routine's card goes through `cardOf`: "Cuándo", "Solo si", "Pasos" and "Al terminar" in the
+server's words, its problems (they block Activar, each with a button to the Android setting where one applies) and
+warnings, its status lines, a thinking agent's notes, "Probar ahora", "Probar con lo último" and a newer template version.
+The lightbulb in the routines header opens the ideas; an idea fills its typed slots with one picker per type (`SlotField`)
+and is saved as a paused draft. Tests: `RoutineCardLogicTest`, `SlotLogicTest`.
+
 **Routines that run on the phone by themselves** (`routines/PhonePlanRunner.kt`, the logic in `routines/PhonePlan.kt`). A
 routine whose triggers, checks and steps are all on the phone or a time runs on the phone, with no network at the moment it
 runs. The phone reads `GET /routines/phone-plan` on a push, when the server is reached, with the routines' background pass,

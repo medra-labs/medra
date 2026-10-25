@@ -209,13 +209,43 @@ def test_the_ideas_and_a_routine_from_a_template_over_http(tmp_path):
     from tests.test_wake import server_settings
 
     with TestClient(create_app(server_settings(tmp_path))) as client:
-        rows = client.get("/routines/ideas", params={"lang": "es"}).json()["ideas"]
+        listed = client.get("/routines/ideas", params={"lang": "es"}).json()
+        rows = listed["ideas"]
         assert {r["id"] for r in rows} >= {t.id for t in shipped()} | {"despertador"}
+        assert listed["places"] == []
         made = client.post("/routines/from-template", params={"lang": "es"}, json={"template": "pill_reminder", "values": {"time": "09:15"}})
         assert made.status_code == 200, made.text
         routine = made.json()
         assert routine["paused"] and not routine["proposed"] and routine["template"]["id"] == "pill_reminder"
         assert routine["name"] == "Un recordatorio diario con Hecho" and routine["template_newer"] is None
+        assert routine["data"] == [{"token": "{{trigger.slot}}", "title": "hora prevista", "from": "trigger"}]
         wrong = client.post("/routines/from-template", json={"template": "pill_reminder", "values": {"time": "nine"}})
         assert wrong.status_code == 400 and "time" in wrong.json()["detail"]
         assert client.get("/routines/repeats").json() == {"shadow": True, "rows": []}
+
+
+def test_the_data_a_text_may_use_is_named_for_the_card_and_the_ideas():
+    """The "+ dato" chip lists what a text may use by name, from the triggers and the read steps; the ideas carry it with
+    each slot's bounds, so the phone never shows a brace or an id."""
+    from datetime import datetime
+
+    from medra.wake.plan import data_fields
+    from medra.wake.routines import Routine, RoutineChange
+
+    s = Settings()
+    rows = {r["id"]: r for r in ideas(Templates(s), lambda need: True, s, "es")}
+    assert {"token": "{{trigger.place}}", "title": "lugar", "from": "trigger"} in rows["arrive_open_app"]["data"]
+    assert all("{{" not in d["title"] for r in rows.values() for d in r.get("data", []))
+    texts = [slot for r in rows.values() for slot in r.get("slots", []) if slot["type"] == "text"]
+    assert texts and all(slot["max_chars"] >= 1 for slot in texts)
+    body = {
+        "name": "Lluvia",
+        "when": [{"kind": "calendar", "match": {"calendar": "Clases"}, "held": True}],
+        "steps": [{"kind": "read", "fact": "weather", "args": {"day": "today"}, "keep": "tiempo"}, {"kind": "phone", "action": "notice", "args": {"text": "Hola"}}],
+    }
+    now = datetime.now().astimezone()
+    routine = Routine(id="r", agent="general", conversation="c", created=now, since=now, **RoutineChange.model_validate(body).model_dump(exclude_none=True))
+    said = data_fields(routine, s, "es")
+    tokens = [d["token"] for d in said]
+    assert "{{trigger.ends}}" in tokens and "{{read.tiempo.rain_chance}}" in tokens and len(tokens) == len(set(tokens))
+    assert next(d for d in said if d["token"] == "{{read.tiempo.rain_chance}}")["title"] == "probabilidad de lluvia"

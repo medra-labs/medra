@@ -59,6 +59,9 @@ data class GeneratedPage(
 /** An agent's routines; [focus] is one of them to bring into view, such as the one a line of "Mientras no estabas" names. */
 @Serializable data class Routines(val agent: String, val focus: String? = null) : NavKey
 
+/** "Ideas de rutinas": templates that fill a draft routine, what works now first. */
+@Serializable data object RoutineIdeas : NavKey
+
 /** The log of every wake, of one agent or (null) all of them. */
 @Serializable data class WakeLog(val agent: String? = null) : NavKey
 

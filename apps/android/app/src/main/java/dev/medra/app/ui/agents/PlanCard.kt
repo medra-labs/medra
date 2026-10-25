@@ -49,6 +49,7 @@ import dev.medra.app.data.PlanValue
 import dev.medra.app.data.Routine
 import dev.medra.app.data.StepRecord
 import dev.medra.app.data.StepRun
+import dev.medra.app.data.TryLast
 import dev.medra.app.ui.actions.ActionButton
 import dev.medra.app.ui.actions.ActionVariant
 import dev.medra.app.ui.actions.ButtonVariant
@@ -75,57 +76,117 @@ class PlanActions(
   val onExplain: (StepRun) -> Unit,
   val onRuns: () -> Unit,
   val onEntities: () -> Unit,
+  /** "Probar con lo último": what would have happened; null when it could not be asked. */
+  val onTryLast: suspend () -> TryLast? = { null },
+  /** The notes of a thinking agent's routine, changed or cleared (""), read back. */
+  val onNotes: suspend (String) -> Boolean = { false },
+  /** Takes the newer version of the template it was made from. */
+  val onTakeTemplate: suspend () -> Boolean = { false },
+  /** A problem's button: to Android's setting or to Medra's own screen. */
+  val onFix: (FixPlace) -> Unit = {},
 )
 
 /**
- * A routine of fixed steps as its plan card (docs/PLATFORM.md, "What the person sees"): its hour, one row per step in the
- * tool's own words, fixed steps grey and the model's in the agent's violet, what it will change and read, and then either
- * Activar and Ahora no (an agent proposed it) or its one line after it runs with "Probar ahora". Open, the timeline of
- * its runs. A value is changed in place: tapped, it unfolds its stepper or picker inside the row.
+ * A routine of fixed steps as its card, in four parts (docs/PLATFORM.md, "Routines for many people", "The shape"):
+ * "Cuándo", "Solo si", "Pasos" (fixed steps grey and the model's in the agent's violet, each with its own "solo si") and
+ * "Al terminar", all in the server's words; then what it will change and read, its status lines, why it cannot be
+ * activated yet with the way to fix each thing, what is only said, its notes, a newer version of its template, and its
+ * buttons, chosen by [cardOf]. Open, the timeline of its runs. A value is changed in place: tapped, it unfolds its stepper
+ * or picker inside the row.
  */
 @Composable
 internal fun PlanSection(routine: Routine, open: Boolean, runs: List<StepRun>?, entities: List<HomeEntity>?, agentName: String, actions: PlanActions) {
   val plan = routine.plan ?: return
+  val view = cardOf(routine)
   var editing by remember(routine.id) { mutableStateOf<String?>(null) }
-  Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    routine.schedule?.takeIf { it.kind == "day" || it.kind == "weekdays" }?.at?.let { at ->
-      val key = "hour"
-      ValueChip(stringResource(R.string.plan_at, at), editing == key) { editing = if (editing == key) null else key }
-      Disclosure(editing == key) { HourEditor(at) { new -> actions.onHour(new).also { if (it) editing = null } } }
+  var tried by remember(routine.id) { mutableStateOf<TryLast?>(null) }
+  val would = wouldOf(tried)
+  Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val at = routine.schedule?.takeIf { it.kind == "day" || it.kind == "weekdays" }?.at
+    if (view.whenLines.isNotEmpty() || at != null) {
+      PartRow(stringResource(R.string.card_when)) {
+        view.whenLines.forEachIndexed { i, line ->
+          if (i == view.hourLine && at != null) ValueChip(line, editing == "hour") { editing = if (editing == "hour") null else "hour" }
+          else Text(line, style = MaterialTheme.typography.bodyMedium)
+        }
+        // A server that does not word its triggers yet: the hour alone, still changed in place.
+        if (view.whenLines.isEmpty() && at != null) ValueChip(stringResource(R.string.plan_at, at), editing == "hour") { editing = if (editing == "hour") null else "hour" }
+      }
+      if (at != null) Disclosure(editing == "hour") { HourEditor(at) { new -> actions.onHour(new).also { if (it) editing = null } } }
     }
-    plan.rows.forEach { row ->
-      PlanRowView(row, editing, entities, { editing = if (editing == it) null else it }, actions) { editing = null }
+    view.onlyIf?.let { guard ->
+      PartRow(stringResource(R.string.card_only_if)) {
+        if (guard.lines.size > 1) Meta(guard.said)
+        guard.lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+      }
     }
+    PartRow(stringResource(R.string.card_steps)) {
+      plan.rows.forEach { row ->
+        PlanRowView(row, editing, entities, { editing = if (editing == it) null else it }, actions, would[row.index].takeIf { row.phase == "steps" }) { editing = null }
+      }
+    }
+    view.restore?.let { PartRow(stringResource(R.string.card_after)) { Text(it, style = MaterialTheme.typography.bodyMedium) } }
     val touched = listOfNotNull(
       plan.changes.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.plan_changes, it.joinToString(", ")) },
       plan.reads.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.plan_reads, it.joinToString(", ")) },
     )
-    if (touched.isNotEmpty()) Meta(touched.joinToString("     "), Modifier.padding(top = 4.dp))
-    if (routine.proposed) {
-      Meta(stringResource(R.string.plan_proposed, agentName))
-      FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ActionButton(
-          label = stringResource(R.string.plan_activate),
-          workingLabel = stringResource(R.string.plan_activating),
-          doneLabel = stringResource(R.string.plan_activated),
-          errorLabel = stringResource(R.string.plan_activate_failed),
-          icon = "power",
-          action = actions.onActivate,
-        )
-        MedraButton(onClick = actions.onDecline, label = stringResource(R.string.plan_not_now), variant = ButtonVariant.Ghost)
-      }
-    } else {
-      runLine(routine.lastRun, LocalDate.now())?.let { line -> RunLineText(line, routine.lastRun?.at) }
+    if (touched.isNotEmpty()) Meta(touched.joinToString("     "))
+    RoutineNotices(routine, view, actions.onFix)
+    if (routine.proposed) Meta(stringResource(R.string.plan_proposed, agentName))
+    view.notes?.let { NotesEditor(it, actions.onNotes) }
+    view.newer?.let { version ->
+      Meta(stringResource(R.string.card_newer, version))
+      ActionButton(
+        label = stringResource(R.string.card_take_newer),
+        workingLabel = stringResource(R.string.card_taking_newer),
+        doneLabel = stringResource(R.string.card_took_newer),
+        errorLabel = stringResource(R.string.card_take_newer_failed),
+        icon = "refresh-cw",
+        variant = ActionVariant.Ghost,
+        action = actions.onTakeTemplate,
+      )
     }
-    ActionButton(
-      label = stringResource(R.string.plan_try),
-      workingLabel = stringResource(R.string.plan_trying),
-      doneLabel = stringResource(R.string.plan_tried),
-      errorLabel = stringResource(R.string.plan_try_failed),
-      icon = "play",
-      variant = ActionVariant.Ghost,
-      action = actions.onTry,
-    )
+    if (!routine.paused) runLine(routine.lastRun, LocalDate.now())?.let { line -> RunLineText(line, routine.lastRun?.at) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      view.buttons.forEach { button ->
+        when (button) {
+          CardButton.Activate -> {
+            ActionButton(
+              label = stringResource(R.string.plan_activate),
+              workingLabel = stringResource(R.string.plan_activating),
+              doneLabel = stringResource(R.string.plan_activated),
+              errorLabel = stringResource(R.string.plan_activate_failed),
+              icon = "power",
+              enabled = view.canActivate(),
+              action = actions.onActivate,
+            )
+            if (routine.proposed) MedraButton(onClick = actions.onDecline, label = stringResource(R.string.plan_not_now), variant = ButtonVariant.Ghost)
+          }
+          CardButton.TryNow -> ActionButton(
+            label = stringResource(R.string.plan_try),
+            workingLabel = stringResource(R.string.plan_trying),
+            doneLabel = stringResource(R.string.plan_tried),
+            errorLabel = stringResource(R.string.plan_try_failed),
+            icon = "play",
+            variant = ActionVariant.Ghost,
+            action = actions.onTry,
+          )
+          CardButton.TryLast -> ActionButton(
+            label = stringResource(R.string.card_try_last),
+            workingLabel = stringResource(R.string.card_trying_last),
+            doneLabel = stringResource(R.string.card_tried_last),
+            errorLabel = stringResource(R.string.card_try_last_failed),
+            icon = "history",
+            variant = ActionVariant.Ghost,
+            action = { actions.onTryLast()?.also { tried = it } != null },
+          )
+          CardButton.TakeTemplate -> Unit
+        }
+      }
+    }
+    if (CardButton.Activate in view.buttons && !view.canActivate()) Meta(stringResource(R.string.card_blocked))
+    // What "Probar con lo último" found, said once; each step's own answer is on its row above.
+    Disclosure(tried != null) { tried?.let { Text(it.said, Modifier.testTag("card-try-last"), style = MaterialTheme.typography.bodyMedium) } }
     if (open) {
       LaunchedEffect(routine.id) { actions.onRuns() }
       Timeline(runs, actions.onExplain)
@@ -145,28 +206,30 @@ private fun RunLineText(line: RunLine, at: String?) {
   Meta(text, color = if (line.outcome == RunOutcome.Failed) toneColor(Tone.Danger) else MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** One step as a row: what kind it is, in grey for a fixed step and violet for the model's, its line, and its values. */
+/**
+ * One step as a row of "Pasos": a dot and its line, in grey for a fixed step and violet for the model's, what kind it is
+ * when it is not a plain action, its own "solo si", its values, and what it would have done with the last real start.
+ */
 @Composable
-private fun PlanRowView(row: PlanRow, editing: String?, entities: List<HomeEntity>?, onEdit: (String) -> Unit, actions: PlanActions, onSaved: () -> Unit) {
+private fun PlanRowView(row: PlanRow, editing: String?, entities: List<HomeEntity>?, onEdit: (String) -> Unit, actions: PlanActions, would: String?, onSaved: () -> Unit) {
   val colors = MaterialTheme.colorScheme
   val tint = if (row.byModel) colors.secondary else colors.onSurfaceVariant
-  val kind = stringResource(
-    when {
-      row.kind == "model" -> R.string.plan_kind_model
-      row.phase == "fallback" -> R.string.plan_kind_fallback
-      row.kind == "check" -> R.string.plan_kind_check
-      row.kind == "wait" -> R.string.plan_kind_wait
-      else -> R.string.plan_kind_call
-    },
-  )
+  val kind = when {
+    row.kind == "model" -> R.string.plan_kind_model
+    row.phase == "fallback" -> R.string.plan_kind_fallback
+    row.kind == "check" -> R.string.plan_kind_check
+    row.kind == "wait" -> R.string.plan_kind_wait
+    else -> null
+  }
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Box(Modifier.padding(top = 7.dp).size(6.dp).background(tint, CircleShape))
-      Text(kind, Modifier.width(96.dp), style = MaterialTheme.typography.bodySmall, color = tint)
-      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        kind?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = tint) }
         if (row.kind != "wait") {
           Text(row.describe, style = MaterialTheme.typography.bodyMedium, color = if (row.byModel) colors.secondary else colors.onSurface)
         }
+        row.onlyIf?.let { guard -> Meta(stringResource(R.string.card_step_only_if, guard.lines.joinToString(" · "))) }
         row.expect?.let { e ->
           val field = e.pointer.orEmpty().substringAfterLast('/')
           val op = checkSymbol(e.op)
@@ -180,6 +243,7 @@ private fun PlanRowView(row: PlanRow, editing: String?, entities: List<HomeEntit
             }
           }
         }
+        would?.let { Meta(wouldWord(it), color = if (it == "run") colors.onSurface else colors.onSurfaceVariant) }
       }
     }
     row.values.forEach { v ->
@@ -210,7 +274,7 @@ private fun valueText(v: PlanValue, entities: List<HomeEntity>?): String {
 
 /** A value that can be changed in place: a tray with its value, a deeper tone while its editor is open. */
 @Composable
-private fun ValueChip(text: String, open: Boolean, onClick: () -> Unit) {
+internal fun ValueChip(text: String, open: Boolean, onClick: () -> Unit) {
   val colors = MaterialTheme.colorScheme
   val tone by animateColorAsState(if (open) colors.surfaceContainerHigh else colors.surfaceContainer, LocalMotion.current.press(), label = "value")
   val change = stringResource(R.string.plan_change, text)
@@ -259,7 +323,7 @@ private fun ValueEditor(v: PlanValue, entities: List<HomeEntity>?, onSave: suspe
 }
 
 @Composable
-private fun StepButton(icon: String, label: String, onClick: () -> Unit) {
+internal fun StepButton(icon: String, label: String, onClick: () -> Unit) {
   Box(Modifier.size(44.dp).semantics { contentDescription = label }.pressTone(CircleShape, onClick = onClick), contentAlignment = Alignment.Center) {
     lucide(icon)?.let { Icon(it, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
   }

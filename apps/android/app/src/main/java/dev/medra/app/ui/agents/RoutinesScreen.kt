@@ -99,6 +99,10 @@ fun RoutinesScreen(
   focus: String? = null,
   /** "Ver qué pasó": a new conversation with [agent] that starts by asking about a run, its log in [say]. */
   onExplain: (agent: String, say: String) -> Unit = { _, _ -> },
+  /** "Ideas de rutinas", from the header. */
+  onIdeas: () -> Unit = {},
+  /** A problem's fix that is a screen of Medra's (Home Assistant, what Medra learns, Avanzado). */
+  onOpenInApp: (FixPlace) -> Unit = {},
 ) {
   val runWords = rememberRunWords()
   val viewModel: RoutinesViewModel = viewModel(key = "routines:$agentId") { RoutinesViewModel(agentId, recovered = dev.medra.app.data.Connection.shared().recovered) }
@@ -110,6 +114,7 @@ fun RoutinesScreen(
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
       dev.medra.app.ui.actions.TopBack(dev.medra.app.ui.actions.TopBackScreen.Routines, onBack, gap = 0.dp)
       Box(Modifier.weight(1f))
+      HeaderIcon("lightbulb", stringResource(R.string.ideas_open), onIdeas)
       HeaderIcon("history", stringResource(R.string.wake_log), onLog)
     }
     Row(Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -124,6 +129,17 @@ fun RoutinesScreen(
       EmptyState(stringResource(R.string.routines_unreachable), icon = "cloud-off")
     }
     val context = LocalContext.current
+    // Back from a setting a problem's button opened: the phone tells the server what it has now, and the cards are read again.
+    var fixing by remember { mutableStateOf(false) }
+    val fix = rememberFix { place -> onOpenInApp(place) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.lifecycle.compose.LifecycleResumeEffect(fixing) {
+      if (fixing) {
+        fixing = false
+        scope.launch { dev.medra.app.routines.RoutineWatch.refresh(context); viewModel.load() }
+      }
+      onPauseOrDispose {}
+    }
     val focused = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     val focusShown = routines?.any { it.id == focus } == true
     val openMillis = LocalMotion.current.openMillis.toLong()
@@ -149,6 +165,10 @@ fun RoutinesScreen(
           onExplain = { run -> onExplain(routine.agent, runQuestion(routine.name, run, runWords)) },
           onRuns = { viewModel.loadRuns(routine.id) },
           onEntities = { viewModel.loadEntities() },
+          onTryLast = { viewModel.tryLast(routine.id).await() },
+          onNotes = { viewModel.setNotes(routine.id, it).await() },
+          onTakeTemplate = { viewModel.takeTemplate(routine.id).await() },
+          onFix = { place -> fixing = true; fix(place) },
         ),
         runs = state.runs[routine.id],
         entities = state.entities,
@@ -278,14 +298,17 @@ private fun RoutineCard(
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
           RoutineEditor(RoutineDraft.of(routine), refused = refused, onSave = onSave, onClose = onToggle, advanced = advanced, startAdvanced = routine.advanced)
           FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ActionButton(
-              label = stringResource(if (routine.paused) R.string.resume else R.string.pause),
-              doneLabel = stringResource(if (routine.paused) R.string.resume_done else R.string.routine_paused),
-              errorLabel = stringResource(R.string.routine_save_failed),
-              icon = if (routine.paused) "play" else "pause",
-              variant = ActionVariant.Ghost,
-              action = onPause,
-            )
+            // A routine that is off is turned on by the card's Activar, which knows what still keeps it off.
+            if (showsPause(routine)) {
+              ActionButton(
+                label = stringResource(R.string.pause),
+                doneLabel = stringResource(R.string.routine_paused),
+                errorLabel = stringResource(R.string.routine_save_failed),
+                icon = "pause",
+                variant = ActionVariant.Ghost,
+                action = onPause,
+              )
+            }
             MedraButton(onClick = onDelete, label = stringResource(R.string.delete), icon = "trash-2", variant = ButtonVariant.Ghost)
           }
         }
@@ -306,6 +329,8 @@ private fun RoutineCard(
       routine.next?.let { Meta(stringResource(R.string.routine_next, whenText(it))) }
       routine.last?.let { last -> Meta(stringResource(R.string.routine_last, whenText(last.at) + " · " + outcomeText(last)), color = if (last.waiting) toneColor(Tone.Warn) else MaterialTheme.colorScheme.onSurfaceVariant) }
     }
+    // Its status, what keeps it off and what is only said, the same as on a card of steps.
+    Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { RoutineNotices(routine, cardOf(routine), plan?.onFix ?: {}) }
     AnimatedVisibility(open, enter = fadeIn(tween(t.contentOpen, t.contentDelay, MedraEase)), exit = fadeOut(tween(t.contentLeave, easing = MedraEase))) {
       Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         RoutineEditor(RoutineDraft.of(routine), refused = refused, onSave = onSave, onClose = onToggle, advanced = advanced, startAdvanced = routine.advanced)

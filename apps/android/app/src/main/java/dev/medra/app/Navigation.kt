@@ -654,7 +654,18 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
               entry<MemoryNotePage> { key -> MemoryNoteScreen(key.name, key.line, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Connections> { key -> dev.medra.app.ui.agents.ConnectionsScreen(key.agent, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), addEntry = key.add, openEntry = key.open) }
               entry<HomeAssistantSettings> { dev.medra.app.ui.agents.HomeAssistantScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
-              entry<Routines> { key -> RoutinesScreen(key.agent, focus = key.focus, onBack = { backStack.pop() }, onLog = { backStack.add(WakeLog(key.agent)) }, modifier = Modifier.safeDrawingPadding(), onExplain = { agent, say -> backStack.add(Chat(agent = agent, say = say)) }) }
+              // A problem's fix that is one of Medra's own screens, for every card that offers one.
+              val openInApp: (dev.medra.app.ui.agents.FixPlace) -> Unit = { place ->
+                when (place) {
+                  dev.medra.app.ui.agents.FixPlace.HomeAssistant -> backStack.add(HomeAssistantSettings)
+                  dev.medra.app.ui.agents.FixPlace.Learning -> backStack.add(WhatIKnow)
+                  dev.medra.app.ui.agents.FixPlace.Advanced -> backStack.add(AdvancedSettings())
+                  else -> Unit
+                }
+              }
+              entry<Routines> { key -> RoutinesScreen(key.agent, focus = key.focus, onBack = { backStack.pop() }, onLog = { backStack.add(WakeLog(key.agent)) }, modifier = Modifier.safeDrawingPadding(), onExplain = { agent, say -> backStack.add(Chat(agent = agent, say = say)) }, onIdeas = { backStack.add(RoutineIdeas) }, onOpenInApp = openInApp) }
+              // A draft made from an idea opens in its agent's routines, where it is turned on.
+              entry<RoutineIdeas> { dev.medra.app.ui.agents.RoutineIdeasScreen(onBack = { backStack.pop() }, onMade = { made -> backStack.pop(); if (backStack.lastOrNull() is Routines) backStack.pop(); backStack.add(Routines(made.agent, focus = made.id)) }, modifier = Modifier.safeDrawingPadding(), onOpenInApp = openInApp) }
               entry<WakeLog> { key ->
                 WakeLogScreen(
                   key.agent, onBack = { backStack.pop() },

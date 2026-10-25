@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="card_when">Cuándo</string>
+    <string name="card_only_if">Solo si</string>
+    <string name="card_steps">Pasos</string>
+    <string name="card_after">Al terminar</string>
+    <string name="card_step_only_if">Solo si %1$s</string>
+    <string name="card_blocked">Se podrá activar cuando lo de arriba esté resuelto.</string>
+    <string name="card_fix_open">Abrir el ajuste</string>
+    <string name="card_try_last">Probar con lo último</string>
+    <string name="card_trying_last">Comprobando</string>
+    <string name="card_tried_last">Comprobado</string>
+    <string name="card_try_last_failed">No se pudo comprobar</string>
+    <string name="card_would_run">se haría</string>
+    <string name="card_would_skip">no se haría</string>
+    <string name="card_would_unknown">no se sabe</string>
+    <string name="card_notes">Lo que guarda entre una vez y otra</string>
+    <string name="card_notes_clear">Borrar</string>
+    <string name="card_notes_clearing">Borrando</string>
+    <string name="card_notes_cleared">Borradas</string>
+    <string name="card_notes_failed">No se cambió</string>
+    <string name="card_newer">Hay una versión nueva de esta idea (%1$d). La tuya sigue igual hasta que la cojas.</string>
+    <string name="card_take_newer">Usar la versión nueva</string>
+    <string name="card_taking_newer">Actualizando</string>
+    <string name="card_took_newer">Actualizada</string>
+    <string name="card_take_newer_failed">No se actualizó</string>
+    <plurals name="card_origin_days">
+        <item quantity="one">Lo has hecho %1$d de los últimos %2$d día.</item>
+        <item quantity="other">Lo has hecho %1$d de los últimos %2$d días.</item>
+    </plurals>
+    <plurals name="card_origin_nights">
+        <item quantity="one">Lo has hecho %1$d de las últimas %2$d noche.</item>
+        <item quantity="other">Lo has hecho %1$d de las últimas %2$d noches.</item>
+    </plurals>
+    <plurals name="card_origin_visits">
+        <item quantity="one">Lo has hecho %1$d de tus últimas %2$d visita a %3$s.</item>
+        <item quantity="other">Lo has hecho %1$d de tus últimas %2$d visitas a %3$s.</item>
+    </plurals>
+    <string name="card_add_data">+ dato</string>
+    <string name="card_add_data_hint">Añadir un dato de lo que la puso en marcha</string>
+
+    <string name="ideas_title">Ideas de rutinas</string>
+    <string name="ideas_open">Ideas de rutinas</string>
+    <string name="ideas_works">Funcionan ya</string>
+    <string name="ideas_one_away">A un paso</string>
+    <string name="ideas_more">Necesitan más</string>
+    <string name="ideas_unlocks">Ideas que desbloquea: %1$d</string>
+    <string name="ideas_elsewhere">Se prepara en su propia app.</string>
+    <string name="ideas_save">Guardar como borrador</string>
+    <string name="ideas_saving">Guardando</string>
+    <string name="ideas_saved">Guardada</string>
+    <string name="ideas_save_failed">No se guardó</string>
+    <string name="ideas_draft_hint">Queda apagada hasta que la actives.</string>
+    <string name="ideas_unreachable">No se pudieron leer las ideas</string>
+    <string name="ideas_empty">Aún no hay ideas</string>
+
+    <string name="slot_missing">Elige uno</string>
+    <string name="slot_not_listed">No es uno de tus lugares</string>
+    <string name="slot_shape">Esto no encaja aquí</string>
+    <string name="slot_too_long">Es demasiado largo</string>
+    <string name="slot_out_of_range">Valores posibles: %1$d–%2$d</string>
+    <string name="slot_use_name">Usar «%1$s»</string>
+    <string name="slot_pick_contact">Elegir un contacto</string>
+    <string name="slot_no_devices">Conecta Home Assistant para elegir un dispositivo</string>
+    <string name="slot_minutes">%1$d min</string>
+</resources>

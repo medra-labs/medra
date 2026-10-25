@@ -7,8 +7,14 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
-/** A device of the person's home as a step names it ([id], `light.bedroom`) and as they know it ([name], "Luz del dormitorio"). */
-data class HomeEntity(val id: String, val name: String)
+/**
+ * A device of the person's home as a step names it ([id], `light.bedroom`) and as they know it ([name], "Luz del dormitorio"),
+ * with what it measures when Home Assistant says ([deviceClass], such as `humidity`), so a slot can offer only the right ones.
+ */
+data class HomeEntity(val id: String, val name: String, val deviceClass: String? = null) {
+  /** Its kind of device, the part of its id before the dot (`light`). */
+  val domain: String get() = id.substringBefore('.')
+}
 
 /**
  * Where the plan card finds the devices a step can name, to pick one by its name (docs/PLATFORM.md, "Connections"). Null
@@ -37,7 +43,7 @@ class HomeEntitiesClient(private val connection: Connection = Connection.shared(
         val o = row as? JsonObject ?: return@mapNotNull null
         fun field(vararg keys: String) = keys.firstNotNullOfOrNull { k -> runCatching { o[k]?.jsonPrimitive?.contentOrNull }.getOrNull()?.takeIf { it.isNotBlank() } }
         val id = field("id", "entity_id") ?: return@mapNotNull null
-        HomeEntity(id, field("name", "friendly_name") ?: id)
+        HomeEntity(id, field("name", "friendly_name") ?: id, field("device_class"))
       }
     }
   }

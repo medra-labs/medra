@@ -41,6 +41,7 @@ enum class TopBackScreen(val underBar: Boolean) {
   Connections(true),
   HomeAssistant(true),
   Routines(true),
+  RoutineIdeas(true),
   WakeLog(true),
   WhatsNew(true),
   Chat(true),

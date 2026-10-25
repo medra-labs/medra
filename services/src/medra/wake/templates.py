@@ -408,10 +408,14 @@ def ideas(templates: Templates, has: Callable[[str], bool], settings: Any, langu
             rows.append({"id": t.id, "version": t.version, "name": said["name"], "about": said["about"], "state": "broken", "error": str(error)[:200]})
             continue
         slots = [
-            {"name": n, "type": s.type, "label": said["slots"][n], "default": said["defaults"][n], "optional": s.optional, "picker": SLOT_TYPES[s.type].picker, **({"domain": s.domain} if s.domain else {}), **({"device_class": s.device_class} if s.device_class else {})}
+            {"name": n, "type": s.type, "label": said["slots"][n], "default": said["defaults"][n], "optional": s.optional, "picker": SLOT_TYPES[s.type].picker, **({"domain": s.domain} if s.domain else {}), **({"device_class": s.device_class} if s.device_class else {}), **{k: getattr(s, k) for k in ("min", "max", "max_chars") if getattr(s, k) is not None}}
             for n, s in t.slots.items()
         ]
-        rows.append({"id": t.id, "version": t.version, "name": said["name"], "about": said["about"], "cases": t.cases, "slots": slots, "needs": needs, "missing": [n for n in needs if not has(n)]})
+        # What a text slot may use, by name, for the "+ dato" chip (wake/plan.py, `data_fields`).
+        from medra.wake.plan import data_fields
+
+        data = data_fields(sample(t, settings), settings, language)
+        rows.append({"id": t.id, "version": t.version, "name": said["name"], "about": said["about"], "cases": t.cases, "slots": slots, "needs": needs, "missing": [n for n in needs if not has(n)], "data": data})
     for idea in templates.others():
         rows.append({"id": idea.id, "name": w.get(f"template.{idea.id}.name", idea.name), "about": w.get(f"template.{idea.id}.about", idea.about), "opens": idea.opens, "needs": list(idea.needs), "missing": [n for n in idea.needs if not has(n)]})
 

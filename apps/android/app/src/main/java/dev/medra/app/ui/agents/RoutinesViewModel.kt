@@ -13,6 +13,7 @@ import dev.medra.app.data.HomeEntity
 import dev.medra.app.data.PlanRow
 import dev.medra.app.data.PlanValue
 import dev.medra.app.data.StepRun
+import dev.medra.app.data.TryLast
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -67,11 +68,19 @@ interface RoutinesApi {
   /** The devices a step can name, to pick by name; null when there is no list (they are typed then). */
   suspend fun entities(): List<HomeEntity>? = null
 
+  /** "Probar con lo último": what would have happened with the last real start; null when it could not be asked. */
+  suspend fun tryLast(agent: String, id: String): TryLast? = null
+
+  /** Takes the newer version of the template the routine was made from. */
+  suspend fun takeTemplate(agent: String, id: String): RoutineResult = RoutineResult.Unreachable
+
   companion object {
     fun of(client: RoutinesClient = RoutinesClient(), agents: AgentsClient = AgentsClient(), routing: RouterClient = RouterClient(), home: EntitySource = HomeEntitiesClient()): RoutinesApi =
       object : RoutinesApi {
         override suspend fun runs(agent: String, id: String) = client.runs(agent, id)
         override suspend fun tryNow(agent: String, id: String) = client.tryNow(agent, id)
+        override suspend fun tryLast(agent: String, id: String) = client.tryLast(agent, id)
+        override suspend fun takeTemplate(agent: String, id: String) = client.takeTemplate(agent, id)
         override suspend fun entities() = home.entities()
         override suspend fun correct(wake: String, to: String?) = routing.correct(wake, to)
         override suspend fun router(agent: String) = routing.view(agent)
@@ -112,6 +121,9 @@ data class RoutinesState(
   /** The devices a step can name, by name; null when there is no list. */
   val entities: List<HomeEntity>? = null,
 )
+
+/** The body that sets a routine's notes; an empty text clears them. */
+fun notesBody(notes: String): String = JsonObject(mapOf("notes" to JsonPrimitive(notes.trim()))).toString()
 
 /** The body that turns on a routine an agent proposed: only the person sends it. */
 val ACTIVATE: String = JsonObject(mapOf("proposed" to JsonPrimitive(false), "paused" to JsonPrimitive(false))).toString()
@@ -252,6 +264,24 @@ class RoutinesViewModel(
       api.runs(agentId, id)?.let { runs -> _state.update { it.copy(runs = it.runs + (id to runs)) } }
       api.list(agentId)?.let { fresh -> _state.update { it.copy(routines = fresh) } }
       run
+    }
+
+  /** "Probar con lo último": nothing runs; the card shows what would have happened. */
+  fun tryLast(id: String): Deferred<TryLast?> = viewModelScope.async { api.tryLast(agentId, id) }
+
+  /** Changes or clears ("") the notes of a thinking agent's routine; done once the server keeps exactly those. */
+  fun setNotes(id: String, notes: String): Deferred<Boolean> =
+    viewModelScope.async { readBack(id, notesBody(notes)) { it?.notes?.trim() == notes.trim() } }
+
+  /** Takes the newer version of its template, only when the person asks; done once no newer one is offered. */
+  fun takeTemplate(id: String): Deferred<Boolean> =
+    viewModelScope.async {
+      val result = api.takeTemplate(agentId, id)
+      if (result is RoutineResult.Refused) _state.update { it.copy(refused = result.why) }
+      if (result !is RoutineResult.Saved) return@async false
+      val fresh = api.list(agentId)
+      if (fresh != null) _state.update { it.copy(routines = fresh) }
+      fresh?.firstOrNull { it.id == id }?.templateNewer == null
     }
 
   fun wake(id: String): Deferred<Boolean> =

@@ -101,11 +101,126 @@ data class Routine(
   val plan: Plan? = null,
   /** How its last run of steps went, for its one line ("Hoy 7:12 · bien"). */
   @SerialName("last_run") val lastRun: LastRun? = null,
+  /** What starts it, as the server keeps it; its old [schedule] and [events] come after these in [whenSaid]. */
+  @SerialName("when") val triggers: JsonArray = JsonArray(emptyList()),
+  /** "Cuándo": each thing that starts it, in the person's words (services wake/triggers.py, `said`). */
+  @SerialName("when_said") val whenSaid: List<String> = emptyList(),
+  /** "Solo si": whether all or any must hold, and each check in words; null without checks. */
+  @SerialName("only_if_said") val onlyIfSaid: OnlyIfSaid? = null,
+  /** What keeps it from being activated (wake/admit.py): each with what to turn on and where. */
+  val problems: List<CardNeed> = emptyList(),
+  /** What the card says without keeping it from being activated: battery optimisation, a step late without push. */
+  val warnings: List<CardNeed> = emptyList(),
+  /** "Terminada", why it paused itself, or what it waits for; null when it runs as usual. */
+  @SerialName("status_said") val statusSaid: String? = null,
+  /** "Hasta el …", when it ends by itself on a day. */
+  @SerialName("until_said") val untilSaid: String? = null,
+  /** Set when it ended by itself (its once slot ran, or its last day passed). */
+  val finished: String? = null,
+  /** What the turn of a thinking agent's routine keeps between runs; the person reads, edits or clears it. */
+  val notes: String = "",
+  /** The template it was made from, with its version and the values given. */
+  val template: TemplateRef? = null,
+  /** A newer version of that template, offered on the card and never applied by itself. */
+  @SerialName("template_newer") val templateNewer: Int? = null,
+  /** "Se hace en el móvil": it runs on the phone by itself, with no connection. */
+  @SerialName("on_phone_said") val onPhoneSaid: String? = null,
+  /** What a text of it may use, by name, for the "+ dato" chip. */
+  val data: List<DataField> = emptyList(),
+  /** Why Medra proposed it by itself, when it saw a repeat. */
+  val origin: Origin? = null,
 )
 
-/** The plan card: one row per step, and what the steps change and read, by the person's connection or the tool. */
+/** "Solo si" in words: [all] or any of [lines] must hold, and [said] says which. */
 @Serializable
-data class Plan(val rows: List<PlanRow> = emptyList(), val changes: List<String> = emptyList(), val reads: List<String> = emptyList())
+data class OnlyIfSaid(val all: Boolean = true, val said: String = "", val lines: List<String> = emptyList())
+
+/**
+ * One thing the card says about a routine (wake/admit.py, `Problem.shown`): in which [part], its [code], what it [need]s,
+ * [where] it is turned on, its [text] and the [fix] line in the person's words.
+ */
+@Serializable
+data class CardNeed(
+  val part: String = "",
+  val code: String = "",
+  val need: String? = null,
+  val where: String? = null,
+  val minutes: Int? = null,
+  val text: String = "",
+  val fix: String? = null,
+)
+
+/** A value a text may use, by its [title] ("hora de fin"); the text keeps the [token] (`{{trigger.ends}}`). */
+@Serializable
+data class DataField(val token: String, val title: String, @SerialName("from") val source: String = "trigger")
+
+/** The template a routine was made from: its id, its version and the values it was filled with. */
+@Serializable
+data class TemplateRef(val id: String, val version: Int = 1, val values: JsonObject = JsonObject(emptyMap()))
+
+/** Why Medra proposed a routine: it saw the same change on [seen] of the last [of] [period] (`days`, `nights`, `visits` to [place]). */
+@Serializable
+data class Origin(val kind: String = "repeat", val pattern: String = "", val key: String = "", val seen: Int = 0, val of: Int = 0, val period: String = "days", val place: String? = null)
+
+/** The plan card: one row per step, what the steps change and read, and "Al terminar" when the routine puts settings back. */
+@Serializable
+data class Plan(val rows: List<PlanRow> = emptyList(), val changes: List<String> = emptyList(), val reads: List<String> = emptyList(), val restore: String? = null)
+
+/** One typed slot of a template, as "Ideas de rutinas" lists it: its [type] picks its picker; the rest bounds its value. */
+@Serializable
+data class IdeaSlot(
+  val name: String,
+  val type: String,
+  val label: String = "",
+  val default: JsonElement? = null,
+  val optional: Boolean = false,
+  val picker: String = "",
+  val domain: List<String> = emptyList(),
+  @SerialName("device_class") val deviceClass: String? = null,
+  val min: Int? = null,
+  val max: Int? = null,
+  @SerialName("max_chars") val maxChars: Int? = null,
+)
+
+/** Something an idea needs that is not on yet, in words, and where it is turned on. */
+@Serializable
+data class MissingSaid(val need: String, val text: String = "", val where: String? = null, val fix: String? = null)
+
+/** What turning on the one missing thing unlocks: how many ideas, and which. */
+@Serializable
+data class Unlocks(val where: String = "", val fix: String? = null, val ideas: List<String> = emptyList(), val count: Int = 0)
+
+/**
+ * One idea of "Ideas de rutinas" (services wake/templates.py, `ideas`): a template with its slots, whether it [state] `works`
+ * now, is `one_away` or needs `more`, what is missing in words and what turning it on unlocks. An idea with [opens] is set up
+ * elsewhere (the Despertador).
+ */
+@Serializable
+data class RoutineIdea(
+  val id: String,
+  val version: Int? = null,
+  val name: String,
+  val about: String = "",
+  val state: String = "more",
+  val slots: List<IdeaSlot> = emptyList(),
+  val missing: List<String> = emptyList(),
+  @SerialName("missing_said") val missingSaid: List<MissingSaid> = emptyList(),
+  val unlocks: Unlocks? = null,
+  val opens: String? = null,
+  val data: List<DataField> = emptyList(),
+)
+
+/** `GET /routines/ideas`: the ideas in their order, and the person's places by name for a place slot. */
+@Serializable
+data class RoutineIdeas(val ideas: List<RoutineIdea> = emptyList(), val places: List<String> = emptyList())
+
+/** What one step would have done in "Probar con lo último": `run`, `skip` or `unknown`. */
+@Serializable
+data class TryLastStep(val index: Int = 0, val kind: String = "", val would: String = "run")
+
+/** "Probar con lo último": what would have happened ([would] `holds`, `held`, `unknown` or `none`), in words, and each step. */
+@Serializable
+data class TryLast(val would: String = "none", val said: String = "", val steps: List<TryLastStep> = emptyList())
 
 /**
  * One row of the plan card: where it is ([phase] `steps`, `fallback` or `model`, and [index]), its [kind] (`call`, `check`,
@@ -121,6 +236,8 @@ data class PlanRow(
   val describe: String = "",
   val values: List<PlanValue> = emptyList(),
   val expect: PlanExpect? = null,
+  /** The step's own "solo si", in words. */
+  @SerialName("only_if") val onlyIf: OnlyIfSaid? = null,
 ) {
   val byModel: Boolean get() = by == "model"
 }
@@ -199,6 +316,21 @@ class RoutinesClient(private val connection: Connection = Connection.shared()) {
   /** "Probar ahora": runs it for real through the gate and answers the run as it stands when the server stops waiting. */
   suspend fun tryNow(agent: String, id: String): StepRun? =
     connection.request("POST", "/routines/$agent/$id/try", "{}")?.takeIf { it.code in 200..299 }?.let { runCatching { json.decodeFromString<Tried>(it.body).run }.getOrNull() }
+
+  /** "Probar con lo último": its checks against the last real thing that started it; nothing runs. Null when not reached. */
+  suspend fun tryLast(agent: String, id: String): TryLast? =
+    connection.request("POST", "/routines/$agent/$id/try-last?lang=${lang()}", "{}")?.takeIf { it.code in 200..299 }?.let { runCatching { json.decodeFromString<TryLast>(it.body) }.getOrNull() }
+
+  /** "Ideas de rutinas": every template with whether it works now; null when the server cannot be reached. */
+  suspend fun ideas(): RoutineIdeas? = get("/routines/ideas?lang=${lang()}")?.let { runCatching { json.decodeFromString<RoutineIdeas>(it) }.getOrNull() }
+
+  /** A routine filled from a template, kept as a paused draft. [body] is `{"template", "values"}`. */
+  suspend fun fromTemplate(body: String): RoutineResult = saved(connection.request("POST", "/routines/from-template?lang=${lang()}", body))
+
+  /** The person takes the newer version of the template the routine was made from; nothing else applies it. */
+  suspend fun takeTemplate(agent: String, id: String): RoutineResult = saved(connection.request("POST", "/agents/$agent/routines/$id/template?lang=${lang()}", "{}"))
+
+  private fun lang(): String = java.util.Locale.getDefault().language
 
   /** Wakes it now, by hand. True when it started. */
   suspend fun wake(agent: String, id: String): Boolean =

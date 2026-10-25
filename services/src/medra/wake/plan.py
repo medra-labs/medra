@@ -16,10 +16,10 @@ from typing import Any
 from medra.harness.manifest import NETWORK, Effect, effect_of
 from medra.steps import Step, said_of
 from medra.tools.registry import ToolEntry, scope_of
-from medra.wake.facts import only_if_said
+from medra.wake.facts import FACTS, only_if_said
 from medra.wake.phone_steps import touched
 from medra.wake.routines import Routine
-from medra.wake.triggers import words_of
+from medra.wake.triggers import gives_of, triggers_of, words_of
 
 FIXED, MODEL = "fixed", "model"
 CHANGES, READS = "changes", "reads"
@@ -127,6 +127,29 @@ def plan_of(
     if routine.restore and settings is not None:
         # "Al terminar": the phone's settings go back as they were when the trigger that lasts ends.
         out["restore"] = words_of(settings, language)["restore.back"]
+    return out
+
+
+def data_fields(routine: Any, settings: Any, language: str | None = None) -> list[dict[str, Any]]:
+    """What a text of [routine] may use, by name, for the card's "+ dato" chip: each field its triggers give
+    (`{{trigger.<field>}}`), then each field of the fact a `read` step keeps (`{{read.<keep>.<field>}}`), each with its
+    title in [language]. The person picks the title; the text keeps the token, so nobody types braces."""
+    w = words_of(settings, language)
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+
+    def add(token: str, title: str, source: str) -> None:
+        if token not in seen:
+            seen.add(token)
+            out.append({"token": token, "title": title, "from": source})
+
+    for trigger in triggers_of(routine):
+        for field in gives_of(trigger):
+            add("{{trigger.%s}}" % field, w.get(f"gives.{field}", field), "trigger")
+    for step in [*routine.steps, *routine.fallback]:
+        if step.kind == "read" and step.fact in FACTS and step.keep:
+            for name in FACTS[step.fact].fields:
+                add("{{read.%s.%s}}" % (step.keep, name), w.get(f"field.{step.fact}.{name}", name), "read")
     return out
 
 

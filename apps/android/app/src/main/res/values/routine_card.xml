@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A routine's card in four parts (docs/PLATFORM.md, "Routines for many people", "The shape"). -->
+    <string name="card_when">When</string>
+    <string name="card_only_if">Only if</string>
+    <string name="card_steps">Steps</string>
+    <string name="card_after">When it ends</string>
+    <string name="card_step_only_if">Only if %1$s</string>
+    <string name="card_blocked">It can be turned on once the above is sorted.</string>
+    <string name="card_fix_open">Open the setting</string>
+    <string name="card_try_last">Try with the last one</string>
+    <string name="card_trying_last">Checking</string>
+    <string name="card_tried_last">Checked</string>
+    <string name="card_try_last_failed">It could not check</string>
+    <string name="card_would_run">would run</string>
+    <string name="card_would_skip">would not run</string>
+    <string name="card_would_unknown">cannot tell</string>
+    <string name="card_notes">What it keeps between runs</string>
+    <string name="card_notes_clear">Clear</string>
+    <string name="card_notes_clearing">Clearing</string>
+    <string name="card_notes_cleared">Cleared</string>
+    <string name="card_notes_failed">Not changed</string>
+    <string name="card_newer">There is a new version of this idea (%1$d). Yours stays as it is until you take it.</string>
+    <string name="card_take_newer">Use the new version</string>
+    <string name="card_taking_newer">Updating</string>
+    <string name="card_took_newer">Updated</string>
+    <string name="card_take_newer_failed">Not updated</string>
+    <plurals name="card_origin_days">
+        <item quantity="one">You did it on %1$d of the last %2$d day.</item>
+        <item quantity="other">You did it on %1$d of the last %2$d days.</item>
+    </plurals>
+    <plurals name="card_origin_nights">
+        <item quantity="one">You did it on %1$d of the last %2$d night.</item>
+        <item quantity="other">You did it on %1$d of the last %2$d nights.</item>
+    </plurals>
+    <plurals name="card_origin_visits">
+        <item quantity="one">You did it on %1$d of your last %2$d visit to %3$s.</item>
+        <item quantity="other">You did it on %1$d of your last %2$d visits to %3$s.</item>
+    </plurals>
+    <string name="card_add_data">+ data</string>
+    <string name="card_add_data_hint">Add a value from what started it</string>
+
+    <!-- "Ideas de rutinas": templates that fill a draft. -->
+    <string name="ideas_title">Routine ideas</string>
+    <string name="ideas_open">Routine ideas</string>
+    <string name="ideas_works">Work now</string>
+    <string name="ideas_one_away">One step away</string>
+    <string name="ideas_more">Need more</string>
+    <string name="ideas_unlocks">Ideas it unlocks: %1$d</string>
+    <string name="ideas_elsewhere">It is set up in its own app.</string>
+    <string name="ideas_save">Save as a draft</string>
+    <string name="ideas_saving">Saving</string>
+    <string name="ideas_saved">Saved</string>
+    <string name="ideas_save_failed">Not saved</string>
+    <string name="ideas_draft_hint">It stays off until you turn it on.</string>
+    <string name="ideas_unreachable">The ideas could not be read</string>
+    <string name="ideas_empty">There are no ideas yet</string>
+
+    <!-- A typed slot's picker. -->
+    <string name="slot_missing">Choose one</string>
+    <string name="slot_not_listed">It is not one of your places</string>
+    <string name="slot_shape">This does not fit here</string>
+    <string name="slot_too_long">It is too long</string>
+    <string name="slot_out_of_range">Allowed: %1$d–%2$d</string>
+    <string name="slot_use_name">Use «%1$s»</string>
+    <string name="slot_pick_contact">Choose a contact</string>
+    <string name="slot_no_devices">Connect Home Assistant to choose a device</string>
+    <string name="slot_minutes">%1$d min</string>
+</resources>
