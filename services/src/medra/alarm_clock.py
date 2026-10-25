@@ -9,11 +9,19 @@ would take, as one line in `alarm_clock.dir/nights.jsonl`. The time is, in order
    learning/consolidate.py, with `learning.alarm`'s lead time and earliest time): the first event minus the lead, or the
    usual waking time the sleep learner found.
 
-The steps (light, then TV a gap later) are params with their own offsets from the wake time. Nothing fires: in shadow it
-only keeps the line, and `active` is refused until firing and checking what fired is built (P3), so it works as shadow
-and says so. Nothing calls Home Assistant here.
+With `alarm_clock.rule` set to `after_sleep` (Phase 6 P3, the rule Jose's old alarm planner follows), step 2 is instead:
+the time kept from a "Despertar" of the same weekday when the calendar cannot be read; else, worked out again each morning
+at `after_sleep.plan_at`, the last time the screen went off last night plus `after_sleep.sleep_hours`, capped at
+`after_sleep.weekend_latest` on a weekend day; a holiday counts as a weekend day and its "Despertar" does not count. The
+steps then start `after_sleep.start_lead_minutes` before the wake time, so the light has dawned when it is time to get up.
 
-It runs at a time, so it is a row of the schedule table (medra/schedule.py): the evening is marked before the work, a
+The steps (light, then TV a gap later) are params with their own offsets from when the steps start. Nothing fires: in
+shadow it only keeps the line, with what the Despertador's routine (`alarm_clock.routine`, a template the person fills and
+installs by hand, always paused) would do and when, and `active` is refused until firing and checking what fired is built,
+so it works as shadow and says so. Nothing calls Home Assistant here. The time another alarm chose for a morning can be
+given (POST /alarm-clock/compare), and the report puts both side by side.
+
+It runs at a time, so it is a row of the schedule table (medra/schedule.py), and so is the morning plan: the evening is marked before the work, a
 restart in the middle never works it out twice, and an evening missed while the server was down is worked out once if it
 is at most `catch_up_hours` old. It is optional, so it is a row of the features table (medra/features.py) too. Agents read
 the last evening in `learning_read` (Learner.summary), and the phone and the person read every evening on GET /alarm-clock.
@@ -27,8 +35,10 @@ change, a new evening included, pushes "check now" to the phone through the noti
 import asyncio
 import json
 import logging
+import math
+import re
 from collections.abc import Awaitable, Callable
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -36,9 +46,10 @@ from fastapi import Body, Depends, FastAPI, HTTPException
 
 from medra.atomic import append_line, write_atomic
 from medra.learning.consolidate import WEEKDAYS, alarm_choice
-from medra.learning.learners import at, clock, minutes
+from medra.learning.learners import at, clock, minutes, parse_clock
+from medra.learning.store import SIGNALS
 from medra.schedule import latest_slot, missed
-from medra.settings import Settings
+from medra.settings import AfterSleepRule, Settings
 
 log = logging.getLogger("medra")
 
@@ -61,29 +72,190 @@ def wake_events(events: list[dict[str, Any]], morning: date, names: list[str]) -
     return sorted((e for e in events if not e.get("all_day") and at(e["start"]).date() == morning and named(e)), key=lambda e: e["start"])
 
 
-def work_out(events: list[dict[str, Any]], sleep: dict[str, Any] | None, morning: date, settings: Settings) -> dict[str, Any]:
-    """Tomorrow's wake as a row: the time (HH:MM, or None), where it came from, why in a line, and each step's time."""
+def holiday_of(events: list[dict[str, Any]], morning: date, names: list[str]) -> str | None:
+    """The holiday [morning] is, when the calendar says so: an all-day event of that day in a calendar named, or titled,
+    one of [names]. Its title, or None."""
+    wanted = {n.strip().casefold() for n in names if n.strip()}
+    for e in events:
+        if e.get("all_day") and at(e["start"]).date() == morning and any((e.get(k) or "").strip().casefold() in wanted for k in ("title", "calendar")):
+            return str(e.get("title") or e.get("calendar"))
+    return None
+
+
+def last_screen_off(screen: list[dict[str, Any]], since: datetime, until: datetime) -> datetime | None:
+    """The last time the screen went off between [since] and [until]: when the person put the phone down for the night."""
+    offs = [at(i["at"]) for i in screen if i.get("state") == "off" and since <= at(i["at"]) <= until]
+    return max(offs) if offs else None
+
+
+def after_sleep_choice(
+    morning: date, holiday: str | None, screen_off: datetime | None, cached: dict[str, Any] | None, planning: int | None, calendar_fresh: bool, r: AfterSleepRule
+) -> tuple[int | None, str, str]:
+    """The after_sleep rule when the calendar has no "Despertar" for [morning]: the wake time in minutes from that
+    midnight (or None), where it came from and why. [cached] is the newest "Despertar" kept for the same weekday; it counts
+    only when the calendar cannot be read. [planning] is the minute of [morning] it is worked out at, or None in the
+    evening, when last night is not known yet."""
+    weekend = holiday is not None or morning.isoweekday() in r.weekend_days
+    said = f"{holiday} is a holiday, so a \"Despertar\" does not count and it is a weekend day; " if holiday else ""
+    if not calendar_fresh and cached and not holiday:
+        why = f"the calendar could not be read, and {cached['time']} was the \"Despertar\" of {WEEKDAYS[morning.weekday()]} {cached['for']}"
+        return parse_clock(cached["time"]), "cache", why
+    if planning is None:
+        return None, "after_sleep_later", f"{said}there is no \"Despertar\" in the calendar, so it is worked out at {r.plan_at} from when the screen went off last night"
+    if screen_off is None:
+        return None, "nothing", f"{said}there is no \"Despertar\" in the calendar and the screen did not go off last night, as far as Medra knows"
+    off = minutes(screen_off) - (1440 if screen_off.date() < morning else 0)
+    wake = math.ceil((off + r.sleep_hours * 60) / r.round_minutes) * r.round_minutes
+    why = f"{said}there is no \"Despertar\" in the calendar; the screen went off at {clock(off)} and {r.sleep_hours:g} h of sleep make {clock(wake)}"
+    latest = parse_clock(r.weekend_latest)
+    if weekend and wake > latest:
+        wake = latest
+        why += f", capped at {r.weekend_latest} on a weekend day"
+    if wake - r.start_lead_minutes < planning:
+        return None, "passed", f"{why}, but its start ({clock(wake - r.start_lead_minutes)}) had passed when it was planned at {clock(planning)}"
+    return wake, "after_sleep", why
+
+
+def work_out(
+    events: list[dict[str, Any]],
+    sleep: dict[str, Any] | None,
+    morning: date,
+    settings: Settings,
+    screen_off: datetime | None = None,
+    cached: dict[str, Any] | None = None,
+    calendar_fresh: bool = True,
+    planning: int | None = None,
+) -> dict[str, Any]:
+    """Tomorrow's wake as a row: the time (HH:MM, or None), when the steps start, where it came from, why in a line, and
+    each step's time. The after_sleep rule also reads [screen_off], [cached], [calendar_fresh] and [planning]
+    (after_sleep_choice)."""
     a, lead = settings.alarm_clock, settings.learning.alarm
+    r = a.after_sleep
+    after = a.rule == "after_sleep"
     day = WEEKDAYS[morning.weekday()]
-    asked = wake_events(events, morning, a.calendar_names)
+    holiday = holiday_of(events, morning, r.holiday_calendars) if after and r.holidays == "weekend" else None
+    asked = [] if holiday else wake_events(events, morning, a.calendar_names)
     wake: int | None = None
     if asked:
         wake, source = minutes(at(asked[0]["start"])), "calendar"
         why = f"the \"{asked[0].get('title') or asked[0].get('calendar')}\" event in the calendar is at {clock(wake)}"
     elif morning.isoweekday() not in a.days:
         source, why = "not_a_day", f"{day} is not one of its days"
+    elif after:
+        wake, source, why = after_sleep_choice(morning, holiday, screen_off, cached, planning, calendar_fresh, r)
     else:
         found = alarm_choice(events,sleep, morning, lead.lead_minutes, lead.earliest)
         if found is None:
             source, why = "nothing", f"there is no event with a time, no usual waking time learned, or the time would be before {lead.earliest}"
         else:
             wake, why, source = found
-    steps = [{"kind": s.kind, "entity": s.entity, "at": clock(wake + s.offset_minutes) if wake is not None else None} for s in a.steps]
+    start = wake - (r.start_lead_minutes if after else 0) if wake is not None else None
+    steps = [{"kind": s.kind, "entity": s.entity, "at": clock(start + s.offset_minutes) if start is not None else None} for s in a.steps]
     if wake is None:
         text = f"Medra would not wake you on {day} {morning.isoformat()}, because {why}."
     else:
         text = f"Medra would wake you on {day} {morning.isoformat()} at {clock(wake)}, because {why}."
-    return {"for": morning.isoformat(), "time": clock(wake) if wake is not None else None, "source": source, "why": why, "steps": steps, "text": text}
+        if start != wake:
+            text += f" The light and the TV would start at {clock(start)}."
+    return {
+        "for": morning.isoformat(),
+        "rule": a.rule,
+        "time": clock(wake) if wake is not None else None,
+        "starts": clock(start) if start is not None else None,
+        "source": source,
+        "why": why,
+        "steps": steps,
+        "text": text,
+    }
+
+
+# --- the routine's template (services/routines/despertador.json) -------------------------------------------------------
+
+SLOT = re.compile(r"\$\{([a-z][a-z0-9_]{0,63})\}")
+
+
+def slotted(value: Any, values: dict[str, Any], missing: set[str]) -> Any:
+    """[value] with each ${name} filled from [values]: a string that is one slot alone takes the value as it is (a number,
+    an object), one inside a text takes it as text. A slot with no value stays and is added to [missing]."""
+    if isinstance(value, str):
+        alone = SLOT.fullmatch(value)
+        if alone:
+            if values.get(alone.group(1)) is None:
+                missing.add(alone.group(1))
+                return value
+            return values[alone.group(1)]
+
+        def one(found: re.Match) -> str:
+            got = values.get(found.group(1))
+            if got is None:
+                missing.add(found.group(1))
+                return found.group(0)
+            return got if isinstance(got, str) else json.dumps(got, ensure_ascii=False)
+
+        return SLOT.sub(one, value)
+    if isinstance(value, dict):
+        return {k: slotted(v, values, missing) for k, v in value.items()}
+    if isinstance(value, list):
+        return [slotted(v, values, missing) for v in value]
+    return value
+
+
+def filled_routine(settings: Settings) -> dict[str, Any]:
+    """The Despertador's routine as the person's values fill it: `routine` (what POST /agents/{agent}/routines takes,
+    always paused), `agent`, `missing` (the slots with no value), `ready` (none missing and the routine valid) and `error`
+    (why it is not valid, or None). Never installed here."""
+    from pydantic import ValidationError
+
+    from medra.steps import validate
+    from medra.wake.routines import Routine, RoutineChange
+
+    r = settings.alarm_clock.routine
+    try:
+        template = json.loads(r.template.read_text())
+    except (OSError, json.JSONDecodeError) as error:
+        return {"routine": None, "agent": r.agent, "missing": [], "ready": False, "error": f"the template cannot be read ({type(error).__name__})"}
+    values = {name: (spec or {}).get("default") for name, spec in (template.get("slots") or {}).items()} | dict(r.slots)
+    # A slot's value may hold other slots (the speech's prompt holds the person's name): those are filled first.
+    for _ in range(3):
+        values = {k: slotted(v, values, set()) for k, v in values.items()}
+    missing: set[str] = set()
+    routine = {**slotted(template.get("routine") or {}, values, missing), "paused": True}
+    error = None
+    try:
+        change = RoutineChange.model_validate(routine)
+        now = datetime.now().astimezone()
+        validate(Routine(id="template", agent=r.agent, conversation="template", created=now, since=now, **change.model_dump(exclude_none=True)), settings)
+    except (ValidationError, ValueError) as found:
+        error = str(found).splitlines()[0] or type(found).__name__
+    return {"routine": routine, "agent": r.agent, "missing": sorted(missing), "ready": not missing and error is None, "error": error}
+
+
+def would_do(routine: dict[str, Any] | None, start: str | None) -> list[dict[str, Any]]:
+    """What the routine would do on a morning whose steps start at [start] (HH:MM): one line per step at its time when
+    nothing is retried (a call, a check, a wait), and the model turn that writes the speech, in the order they come."""
+    if not routine or start is None:
+        return []
+    begin = parse_clock(start)
+    seconds = 0.0
+    out: list[tuple[float, dict[str, Any]]] = []
+    prepare = routine.get("prepare") or {}
+    if prepare:
+        offset = prepare.get("at_offset_min")
+        late = offset * 60.0 if isinstance(offset, int) else 0.0
+        out.append((late, {"at": clock(begin + late / 60), "kind": "model", "line": f"the model turn writes \"{prepare.get('key')}\""}))
+    for step in routine.get("steps") or []:
+        args = step.get("args") or {}
+        if step.get("kind") == "wait":
+            line = f"wait {step.get('seconds')} s"
+        elif step.get("kind") == "check":
+            line = f"GET {args.get('url')} {step.get('pointer')} {step.get('op')} {json.dumps(step.get('value'), ensure_ascii=False)}"
+        else:
+            body = json.dumps(args.get("body"), ensure_ascii=False) if "body" in args else ""
+            line = f"{str(args.get('method') or 'GET').upper()} {args.get('url')} {body}".strip()
+        out.append((seconds, {"at": clock(begin + seconds / 60), "kind": step.get("kind"), "line": line}))
+        if step.get("kind") == "wait" and isinstance(step.get("seconds"), int | float):
+            seconds += float(step["seconds"])
+    return [row for _, row in sorted(out, key=lambda x: x[0])]
 
 
 def ring_epoch(morning: str, hm: str, zone: Any = None) -> int:
@@ -133,10 +305,61 @@ class AlarmClock:
         lr = self.settings.learning
         return self.settings.alarm_clock.mode != "off" and lr.enabled and (self.learner.store.kind_on("calendar") or self.learner.runs("sleep"))
 
-    def make(self, morning: date) -> dict[str, Any]:
-        """Works out [morning]'s wake from what the learner has now."""
+    def make(self, morning: date, planning: datetime | None = None) -> dict[str, Any]:
+        """Works out [morning]'s wake from what the learner has now. [planning] is the moment of the morning plan (the
+        after_sleep rule), when last night is known; None in the evening."""
         sleep = self.learner.facts_value("sleep.window") if self.learner.runs("sleep") else None
-        return work_out(self.learner.calendar(morning, morning), sleep, morning, self.settings)
+        if self.settings.alarm_clock.rule != "after_sleep":
+            return work_out(self.learner.calendar(morning, morning), sleep, morning, self.settings)
+        r = self.settings.alarm_clock.after_sleep
+        off = None
+        if planning is not None:
+            # The night starts when the sleep learner's does (`learning.sleep.night_from`) the evening before.
+            hour, minute = divmod(parse_clock(self.settings.learning.sleep.night_from), 60)
+            night = datetime.combine(morning - timedelta(days=1), time(hour, minute), tzinfo=planning.tzinfo)
+            off = last_screen_off(self.screen(morning), night, planning)
+        return work_out(
+            self.learner.calendar(morning, morning),
+            sleep,
+            morning,
+            self.settings,
+            screen_off=off,
+            cached=self.cached(morning, r.cache_days),
+            calendar_fresh=self.calendar_fresh(r.calendar_fresh_hours),
+            planning=minutes(planning) if planning is not None else None,
+        )
+
+    def screen(self, morning: date) -> list[dict[str, Any]]:
+        """The screen signal of the night before [morning], when the person allows it."""
+        store = getattr(self.learner, "store", None)
+        if store is None or not store.kind_on("screen") or not hasattr(store, "read"):
+            return []
+        return store.read("screen", morning - timedelta(days=1), morning)
+
+    def calendar_fresh(self, hours: float) -> bool:
+        """Whether the calendar can be read: allowed, and the phone sent it at most [hours] ago (its newest day kept)."""
+        store = getattr(self.learner, "store", None)
+        if store is None or not store.kind_on("calendar"):
+            return False
+        try:
+            folder = Path(store.root) / SIGNALS / "calendar"
+            newest = max((f.stat().st_mtime for f in folder.glob("*.jsonl")), default=None)
+        except (AttributeError, OSError, TypeError):
+            return True
+        return newest is not None and self.now().timestamp() - newest <= hours * 3600
+
+    def cached(self, morning: date, days: int) -> dict[str, Any] | None:
+        """The newest "Despertar" kept for [morning]'s weekday at most [days] days before it: what the calendar said last."""
+        oldest = (morning - timedelta(days=days)).isoformat()
+        for row in self.nights():
+            day = str(row.get("for") or "")
+            try:
+                same = date.fromisoformat(day).weekday() == morning.weekday()
+            except ValueError:
+                continue
+            if row.get("source") == "calendar" and row.get("time") and same and oldest <= day < morning.isoformat():
+                return {"for": day, "time": row["time"]}
+        return None
 
     # --- what it keeps ---------------------------------------------------------------------------------------------------
 
@@ -192,21 +415,52 @@ class AlarmClock:
                     log.info("the Despertador's evening of %s was missed while the server was down; the next one comes as usual", slot.date())
                     return None
             morning = (slot or now).date() + timedelta(days=1)
-            row = {
-                "made": now.isoformat(timespec="seconds"),
-                "trigger": "schedule" if slot is not None else "hand",
-                "mode": a.mode,
-                **self.make(morning),
-                "fired": False,
-            }
-            if a.mode == "active":
-                row["refused"] = REFUSED
+            row = self.row(now, "schedule" if slot is not None else "hand", self.make(morning))
+            self.keep(row)
+        self.changed()
+        return row
+
+    def row(self, now: datetime, trigger: str, worked: dict[str, Any]) -> dict[str, Any]:
+        """A morning worked out, as it is kept: when and how, the mode, the time and why, and what the routine would do."""
+        a = self.settings.alarm_clock
+        row = {"made": now.isoformat(timespec="seconds"), "trigger": trigger, "mode": a.mode, **worked, "fired": False}
+        filled = filled_routine(self.settings)
+        row["would"] = would_do(filled["routine"], worked.get("starts"))
+        if a.mode == "active":
+            row["refused"] = REFUSED
+        return row
+
+    def plan_slot(self, now: datetime) -> datetime | None:
+        """The morning plan's slot that is due at [now], with the after_sleep rule only."""
+        if not self.runs() or self.settings.alarm_clock.rule != "after_sleep":
+            return None
+        return latest_slot(now, self.settings.alarm_clock.after_sleep.plan_at, self.state().get("planned"))
+
+    def replan(self, morning: date, now: datetime) -> dict[str, Any]:
+        """[morning]'s wake worked out again at [now], that same morning, when last night is known."""
+        return self.make(morning, planning=now)
+
+    async def plan(self, slot: datetime) -> dict[str, Any] | None:
+        """The morning plan (the after_sleep rule): at `after_sleep.plan_at` it works out that morning's wake again, from
+        the calendar as it is now and from when the screen went off last night, and keeps it as the newest row, so the
+        phone reads it. Marked first, like the evening; one past its short catch-up window is skipped. Fires nothing."""
+        async with self.lock:
+            now = self.now()
+            write_atomic(self.folder / "state.json", json.dumps({**self.state(), "planned": slot.date().isoformat()}, indent=2))
+            if missed(self.settings, "alarm_clock_plan", now, slot):
+                log.info("the Despertador's morning plan of %s was missed while the server was down", slot.date())
+                return None
+            row = self.row(now, "plan", self.replan(slot.date(), now))
             self.keep(row)
         self.changed()
         return row
 
     async def tick(self) -> dict[str, Any] | None:
-        slot = self.slot(self.now())
+        now = self.now()
+        planned = self.plan_slot(now)
+        if planned is not None:
+            await self.plan(planned)
+        slot = self.slot(now)
         return None if slot is None else await self.evening(slot)
 
     async def loop(self, sleep: Callable[[float], Awaitable[None]] = asyncio.sleep) -> None:
@@ -272,8 +526,36 @@ class AlarmClock:
             out.append(f"- Active was refused: {REFUSED}.")
         return out
 
+    def others(self) -> dict[str, dict[str, Any]]:
+        found = self.state().get("others")
+        return {str(k): v for k, v in found.items() if isinstance(v, dict)} if isinstance(found, dict) else {}
+
+    def compare(self, morning: str, hm: str, source: str) -> dict[str, Any]:
+        """Keeps the time another alarm chose for [morning] (the old system's, given by hand or by a script of the
+        person's), so the report puts it beside Medra's. Mornings older than `keep_days` are dropped."""
+        date.fromisoformat(morning)
+        parse_clock(hm)
+        oldest = (self.now().date() - timedelta(days=self.settings.alarm_clock.keep_days)).isoformat()
+        others = {k: v for k, v in self.others().items() if k >= oldest}
+        others[morning] = {"time": hm, "source": source, "given": self.now().isoformat(timespec="seconds")}
+        write_atomic(self.folder / "state.json", json.dumps({**self.state(), "others": others}, indent=2))
+        return self.side_by_side()[morning]
+
+    def side_by_side(self) -> dict[str, dict[str, Any]]:
+        """Each morning with another alarm's time: Medra's newest time for it, the other's, and the minutes between."""
+        newest: dict[str, dict[str, Any]] = {}
+        for row in self.nights():
+            newest.setdefault(str(row.get("for")), row)
+        out = {}
+        for morning, other in sorted(self.others().items()):
+            mine = newest.get(morning) or {}
+            diff = parse_clock(mine["time"]) - parse_clock(other["time"]) if mine.get("time") and other.get("time") else None
+            out[morning] = {"for": morning, "medra": mine.get("time"), "medra_source": mine.get("source"), "other": other.get("time"), "other_source": other.get("source"), "minutes": diff}
+        return out
+
     def report(self) -> dict[str, Any]:
-        """Its params, how far the shadow week is, and every evening kept, newest first."""
+        """Its params, how far the shadow week is, the mornings side by side with another alarm, and every evening kept,
+        newest first."""
         a, lead = self.settings.alarm_clock, self.settings.learning.alarm
         nights = self.nights()
         evenings = sorted({str(r.get("for")) for r in nights if r.get("trigger") == "schedule"})
@@ -281,14 +563,17 @@ class AlarmClock:
             "mode": a.mode,
             "runs": self.runs(),
             "params": {
+                "rule": a.rule,
                 "days": a.days,
                 "steps": [s.model_dump() for s in a.steps],
                 "lead_minutes": lead.lead_minutes,
                 "earliest": lead.earliest,
                 "at": a.at,
                 "calendar_names": a.calendar_names,
+                "after_sleep": a.after_sleep.model_dump(),
             },
             "shadow": {"evenings": len(evenings), "needed": a.shadow_days, "enough": len(evenings) >= a.shadow_days},
+            "compared": list(self.side_by_side().values()),
             "nights": nights,
         }
 
@@ -306,6 +591,26 @@ def add_alarm_clock_routes(app: FastAPI, clock_: AlarmClock, authorize: Callable
         if clock_.settings.alarm_clock.mode == "off":
             return {"row": None, "reason": "off"}
         return {"row": await clock_.evening()}
+
+    @app.post("/alarm-clock/compare", dependencies=[Depends(authorize)])
+    async def alarm_clock_compare(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+        """The time another alarm chose for a morning: `{for: YYYY-MM-DD, time: HH:MM, source}` (source says whose, "hermes"
+        by default). Kept beside Medra's for the shadow comparison; it changes nothing else."""
+        morning, hm, source = str(body.get("for") or ""), str(body.get("time") or ""), str(body.get("source") or "hermes")[:40]
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", morning) or not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", hm):
+            raise HTTPException(422, "for is a date as YYYY-MM-DD and time is HH:MM")
+        try:
+            date.fromisoformat(morning)
+        except ValueError as error:
+            raise HTTPException(422, "for is a date as YYYY-MM-DD") from error
+        async with clock_.lock:
+            return clock_.compare(morning, hm, source)
+
+    @app.get("/alarm-clock/routine", dependencies=[Depends(authorize)])
+    async def alarm_clock_routine() -> dict[str, Any]:
+        """The Despertador's routine as the person's values fill it (`alarm_clock.routine`), always paused, with the slots
+        still missing and whether it is valid. Nothing is installed: the person adds it to its agent by hand."""
+        return filled_routine(clock_.settings)
 
     @app.get("/alarm-clock/tonight", dependencies=[Depends(authorize)])
     async def alarm_clock_tonight() -> dict[str, Any]:

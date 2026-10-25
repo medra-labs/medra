@@ -3,7 +3,7 @@
 A step is strict data from a closed catalogue:
 - `call`: a tool from the registry that runs on the server, with `args`. Never a question to the person, never a phone
   action, never a tool that wakes a model (`steps.never_tools`).
-- `check`: a tool that only reads, a JSON pointer into its answer, `eq|in|gte|lte` and a value, read every `every_s`
+- `check`: a tool that only reads, a JSON pointer into its answer, `eq|in|has|gte|lte` and a value, read every `every_s`
   until `timeout_s`.
 - `wait`: `seconds`, at most `steps.max_wait_seconds`.
 Each has `retries`, `backoff_s`, `timeout_s`, `idempotent` and `on_fail` (`stop`, `continue` or `fallback`); what a step
@@ -64,7 +64,7 @@ class Step(Strict):
     tool: str | None = Field(default=None, max_length=120)
     args: dict[str, Any] = Field(default_factory=dict)
     pointer: str | None = Field(default=None, max_length=300)
-    op: Literal["eq", "in", "gte", "lte"] | None = None
+    op: Literal["eq", "in", "has", "gte", "lte"] | None = None
     value: Any = None
     every_s: float | None = Field(default=None, gt=0)
     seconds: float | None = Field(default=None, ge=0)
@@ -89,7 +89,7 @@ class Step(Strict):
             raise ValueError("only a wait step takes seconds")
         if self.kind == "check":
             if self.pointer is None or self.op is None:
-                raise ValueError("a check step says a pointer and an op (eq, in, gte or lte)")
+                raise ValueError("a check step says a pointer and an op (eq, in, has, gte or lte)")
             if self.pointer and not self.pointer.startswith("/"):
                 raise ValueError("a pointer is a JSON pointer: empty, or starting with /")
             if self.op == "in" and not isinstance(self.value, list):
@@ -146,7 +146,8 @@ def pointed(document: Any, pointer: str) -> Any:
 
 
 def holds(actual: Any, op: str, value: Any) -> bool:
-    """Whether [actual] passes a check: `eq` the same (numbers as numbers), `in` one of them, `gte`/`lte` as numbers."""
+    """Whether [actual] passes a check: `eq` the same (numbers as numbers), `in` one of them, `has` a list that holds it
+    (a device among the connected ones), `gte`/`lte` as numbers."""
     if actual is MISSING:
         return False
     if op == "eq":
@@ -154,6 +155,8 @@ def holds(actual: Any, op: str, value: Any) -> bool:
         return a == b if a is not None and b is not None else actual == value
     if op == "in":
         return any(holds(actual, "eq", v) for v in value or [])
+    if op == "has":
+        return isinstance(actual, list) and any(holds(a, "eq", value) for a in actual)
     a, b = number(actual), number(value)
     if a is None or b is None:
         return False

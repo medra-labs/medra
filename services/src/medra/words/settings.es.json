@@ -3907,6 +3907,74 @@
   "title": "Respaldo también en prueba",
   "description": "Si la alarma de respaldo del móvil suena mientras el Despertador está en prueba. Apagado: en prueba te sigue despertando tu alarma de siempre, así que el móvil calla y solo suena cuando el modo es activo."
  },
+ "alarm_clock.rule": {
+  "title": "Cómo calcula la hora",
+  "description": "Cómo sale la hora cuando el calendario no tiene un «Despertar». Primer evento: la regla del asesor, un rato antes de tu primer evento o tu hora de despertarte de siempre. Después de dormir: la hora guardada de ese día de la semana si el calendario no se puede leer, y si no, cuando apagaste el móvil anoche más unas horas, con un tope el fin de semana."
+ },
+ "alarm_clock.after_sleep": {
+  "title": "Después de dormir",
+  "description": "Los valores de la regla «después de dormir»."
+ },
+ "alarm_clock.after_sleep.plan_at": {
+  "title": "Hora del plan de la mañana",
+  "description": "Cuándo, cada mañana, vuelve a calcular la hora de ese día con el calendario y con cuándo apagaste el móvil anoche."
+ },
+ "alarm_clock.after_sleep.catch_up_hours": {
+  "title": "Recuperar el plan de la mañana",
+  "description": "Si el servidor estaba apagado a la hora del plan de la mañana, lo hace al volver solo si no han pasado más de estas horas. Un plan dos horas tarde no sirve."
+ },
+ "alarm_clock.after_sleep.sleep_hours": {
+  "title": "Horas de sueño",
+  "description": "Sin hora en el calendario, la hora de despertarte es la última vez que apagaste el móvil anoche más estas horas."
+ },
+ "alarm_clock.after_sleep.round_minutes": {
+  "title": "Redondeo",
+  "description": "La hora calculada con el sueño se redondea hacia arriba a un múltiplo de estos minutos."
+ },
+ "alarm_clock.after_sleep.weekend_days": {
+  "title": "Días de fin de semana",
+  "description": "Los días, 1 el lunes y 7 el domingo, en que la hora calculada con el sueño tiene tope."
+ },
+ "alarm_clock.after_sleep.weekend_latest": {
+  "title": "Tope del fin de semana",
+  "description": "Un día de fin de semana, la hora calculada con el sueño nunca pasa de esta."
+ },
+ "alarm_clock.after_sleep.start_lead_minutes": {
+  "title": "Antelación de los pasos",
+  "description": "La luz y la tele empiezan estos minutos antes de la hora de despertarte, para que ya haya amanecido cuando toca levantarse."
+ },
+ "alarm_clock.after_sleep.calendar_fresh_hours": {
+  "title": "Calendario al día",
+  "description": "El calendario cuenta como leído si el móvil lo mandó hace como mucho estas horas. Si es más viejo, un calendario vacío no prueba que no haya «Despertar», y se usa la hora guardada de ese día de la semana."
+ },
+ "alarm_clock.after_sleep.cache_days": {
+  "title": "Días de la hora guardada",
+  "description": "Si el calendario no se puede leer, se usa un «Despertar» guardado del mismo día de la semana de hace como mucho estos días. 0 no usa ninguno."
+ },
+ "alarm_clock.after_sleep.holidays": {
+  "title": "Festivos",
+  "description": "Como fin de semana: un festivo no cuenta el «Despertar» del calendario y se trata como fin de semana. Igual: un festivo es un día más."
+ },
+ "alarm_clock.after_sleep.holiday_calendars": {
+  "title": "Calendarios de festivos",
+  "description": "Un evento de todo el día de esa mañana en un calendario con uno de estos nombres, o que se llame así, la hace festivo."
+ },
+ "alarm_clock.routine": {
+  "title": "Rutina del Despertador",
+  "description": "La rutina de pasos fijos que haría, como plantilla que rellenas tú. Nunca se instala sola."
+ },
+ "alarm_clock.routine.template": {
+  "title": "Plantilla",
+  "description": "La plantilla de la rutina: sus pasos, con ${name} donde va un valor tuyo, y el valor por defecto de cada uno."
+ },
+ "alarm_clock.routine.slots": {
+  "title": "Tus valores",
+  "description": "Tus valores para los huecos ${name} de la plantilla (la dirección de tu Home Assistant, el script de la luz, la tele, lo que se le pide al discurso). Un hueco sin valor ni defecto se queda como está y la rutina no está lista."
+ },
+ "alarm_clock.routine.agent": {
+  "title": "Agente",
+  "description": "El agente al que pertenece la rutina: su turno del modelo escribe el discurso y sus permisos deciden los pasos."
+ },
  "home_assistant": {
   "title": "Home Assistant",
   "description": "Tu Home Assistant como uno de tus propios servidores, con su token guardado una sola vez en la caja cifrada."

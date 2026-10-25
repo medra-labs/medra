@@ -1,0 +1,50 @@
+{
+  "about": "The Despertador's routine of fixed steps (docs/PLATFORM.md, Phase 6 P3). A sunrise on the bedroom light through Home Assistant, the TV turned on and its app opened, the TV bridge checked, the morning page opened on the TV, and the speech written at the hour by the routine's model turn. Every ${name} is a slot: the person's value comes from `alarm_clock.routine.slots`, else the default here; a slot with neither keeps its ${name} and the routine is not ready. The server never installs it: it only fills it, shows it and, in shadow, logs what it would do. It is always paused. If the house does not wake the person, the phone's own alarm rings (GET /alarm-clock/tonight): that is the fallback, so the routine's own fallback list is empty.",
+  "slots": {
+    "home_assistant_url": {"about": "The address of the person's Home Assistant, as its connection among their hosts has it (scheme, host and port, no path).", "default": null},
+    "sunrise_script": {"about": "The Home Assistant script that makes the light dawn.", "default": null},
+    "sunrise_variables": {"about": "What the sunrise script is given (its fields), as an object.", "default": {}},
+    "tv_remote": {"about": "The TV's remote entity in Home Assistant: turning it on wakes the TV.", "default": null},
+    "tv_media_player": {"about": "The TV's media player entity, read to check that the TV is on.", "default": null},
+    "tv_adb_entity": {"about": "The Android TV entity that takes ADB commands (androidtv.adb_command).", "default": null},
+    "tv_app_package": {"about": "The package of the app on the TV that opens the morning page.", "default": null},
+    "tv_app_activity": {"about": "The activity of that app, as `am start -n` takes it.", "default": null},
+    "tv_bridge_url": {"about": "The address of the TV bridge that drives the TV's app (scheme, host and port).", "default": null},
+    "tv_device": {"about": "The TV's name in the TV bridge.", "default": null},
+    "tv_page": {"about": "The page the TV opens at the hour.", "default": "/tv/alarm"},
+    "speech_path": {"about": "Where the TV bridge takes the speech's text to say it. Not built in the TV bridge yet.", "default": "/api/briefing/text"},
+    "speech_offset_minutes": {"about": "Minutes after the steps start when the speech is written, so it knows how the night went. The steps start `alarm_clock.after_sleep.start_lead_minutes` before the wake time.", "default": 30},
+    "speech_wait_seconds": {"about": "How long the step that delivers the speech waits for it, from when the step starts, before it says the default.", "default": 2400},
+    "person_name": {"about": "How the speech greets the person.", "default": null},
+    "language": {"about": "The language the speech is written in.", "default": "the language the person speaks with Medra"},
+    "goals_note": {"about": "The note with the person's goals, one vision line each; the speech only lets their direction be felt.", "default": "Goals"},
+    "speech_prompt": {"about": "What the routine's model turn is told to write the speech. It ends with routine_prepare(\"speech\", text).", "default": "Write the short good-morning that the TV will say aloud to ${person_name} when they wake up, in ${language}. First read what you need: how they slept last night (learning_read), today's weather where they live (weather_forecast: now, the low and the high), today's events in their calendar (learning_read), and the vision line of each of their goals in the note \"${goals_note}\", which is background only. Three or four warm sentences with some body: greet them by name, say how long they slept as a plain fact and move on, say what day it is, and give the weather in a useful way, so they know what to expect and how many layers to wear, without naming a specific garment. Never use the sleep as a reason to slow down, and never say so. Close with a brief, real push, as a friend would say it, not a coach: nothing cheesy, epic or poster-like, and never quote their goals literally; at most let their direction be felt. Never tell them to take it easy. Do not mention their calendar, and do not give them tasks. Concrete and natural, no metaphors, no stock phrases, no dashes, different every day. Then keep only the text with routine_prepare(\"speech\", text)."},
+    "speech_default": {"about": "What the TV says when the speech is not written in time. It may hold {{wake.time}}.", "default": "Good morning. It is {{wake.time}}."},
+    "start_cron": {"about": "When the steps start, as a cron expression. Until a routine can start at the Despertador's own time each night, this is a fixed time.", "default": "30 6 * * 1-5"},
+    "catch_up_minutes": {"about": "A start missed while the server was down still runs if it is at most this many minutes late.", "default": 20}
+  },
+  "routine": {
+    "name": "Despertador",
+    "paused": true,
+    "quiet": "ignore",
+    "catch_up_minutes": "${catch_up_minutes}",
+    "schedule": {"kind": "cron", "cron": "${start_cron}"},
+    "prepare": {"key": "speech", "prompt": "${speech_prompt}", "at_offset_min": "${speech_offset_minutes}"},
+    "steps": [
+      {"kind": "call", "tool": "net_send", "args": {"url": "${home_assistant_url}/api/services/script/turn_on", "method": "POST", "body": {"entity_id": "${sunrise_script}", "variables": "${sunrise_variables}"}}, "timeout_s": 10, "retries": 1, "on_fail": "continue"},
+      {"kind": "check", "tool": "net_fetch", "args": {"url": "${home_assistant_url}/api/states/${sunrise_script}"}, "pointer": "/state", "op": "eq", "value": "on", "every_s": 3, "timeout_s": 15, "on_fail": "continue"},
+      {"kind": "call", "tool": "net_send", "args": {"url": "${home_assistant_url}/api/services/remote/turn_on", "method": "POST", "body": {"entity_id": "${tv_remote}"}}, "timeout_s": 30, "retries": 2, "backoff_s": 5, "on_fail": "continue"},
+      {"kind": "wait", "seconds": 6},
+      {"kind": "check", "tool": "net_fetch", "args": {"url": "${home_assistant_url}/api/states/${tv_media_player}"}, "pointer": "/state", "op": "eq", "value": "on", "every_s": 5, "timeout_s": 25, "on_fail": "continue"},
+      {"kind": "call", "tool": "net_send", "args": {"url": "${home_assistant_url}/api/services/androidtv/adb_command", "method": "POST", "body": {"entity_id": "${tv_adb_entity}", "command": "am force-stop ${tv_app_package}"}}, "timeout_s": 30, "on_fail": "continue"},
+      {"kind": "wait", "seconds": 3},
+      {"kind": "call", "tool": "net_send", "args": {"url": "${home_assistant_url}/api/services/androidtv/adb_command", "method": "POST", "body": {"entity_id": "${tv_adb_entity}", "command": "am start -n ${tv_app_activity}"}}, "timeout_s": 30, "retries": 2, "backoff_s": 10, "on_fail": "continue"},
+      {"kind": "check", "tool": "net_fetch", "args": {"url": "${tv_bridge_url}/api/tvs"}, "pointer": "/connected", "op": "has", "value": "${tv_device}", "every_s": 5, "timeout_s": 30, "retries": 2, "on_fail": "fallback"},
+      {"kind": "wait", "seconds": 10},
+      {"kind": "call", "tool": "net_send", "args": {"url": "${tv_bridge_url}/api/tv/${tv_device}/command", "method": "POST", "body": {"type": "webview.navigate", "path": "${tv_page}"}}, "timeout_s": 8, "retries": 1, "backoff_s": 6, "on_fail": "fallback"},
+      {"kind": "check", "tool": "net_fetch", "args": {"url": "${tv_bridge_url}/api/tvs"}, "pointer": "/connected", "op": "has", "value": "${tv_device}", "every_s": 5, "timeout_s": 20, "on_fail": "fallback"},
+      {"kind": "call", "tool": "net_send", "args": {"url": "${tv_bridge_url}${speech_path}", "method": "POST", "body": {"device": "${tv_device}", "text": "{{prepared.speech}}"}}, "default": "${speech_default}", "timeout_s": "${speech_wait_seconds}", "on_fail": "continue"}
+    ],
+    "fallback": []
+  }
+}

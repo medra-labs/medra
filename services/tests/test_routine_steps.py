@@ -322,6 +322,12 @@ def test_what_a_step_cannot_be_is_refused_with_why(tmp_path, change, said):
         ({"list": [5, 6]}, "/list/2", "eq", 6, False),
         ({"state": "on"}, "/missing", "eq", None, False),
         ({"n": "21.5"}, "/n", "eq", 21.5, True),
+        # A device among the connected ones (the TV bridge's /api/tvs).
+        ({"connected": ["kitchen", "bedroom"]}, "/connected", "has", "bedroom", True),
+        ({"connected": ["kitchen"]}, "/connected", "has", "bedroom", False),
+        ({"connected": "bedroom"}, "/connected", "has", "bedroom", False),
+        ({"connected": [1, 2]}, "/connected", "has", "2", True),
+        ({}, "/connected", "has", "bedroom", False),
     ],
 )
 def test_a_check_reads_a_json_pointer_and_compares(document, pointer, op, value, passes):

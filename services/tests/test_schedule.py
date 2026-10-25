@@ -297,6 +297,29 @@ class Despertador(Harness):
         return await self.clock_.tick()
 
 
+class DespertadorPlan(Despertador):
+    """The Despertador's morning plan (the after_sleep rule): that morning's wake worked out again at `plan_at`."""
+
+    at = "06:00"
+
+    def make_settings(self):
+        s = super().make_settings()
+        s.alarm_clock = s.alarm_clock.model_copy(update={"rule": "after_sleep", "at": "22:00", "after_sleep": s.alarm_clock.after_sleep.model_copy(update={"plan_at": self.at})})
+        return s
+
+    def start(self):
+        s = self.settings
+        learner = Learner(s, SignalStore(s, self.clock), FactBook(s, self.clock), MemoryBook.of(s), self.clock)
+        self.clock_ = AlarmClock(s, learner, self.clock)
+        replan = self.clock_.replan
+
+        def replanning(morning, now):
+            self.work.hit(self.now)
+            return replan(morning, now)
+
+        self.clock_.replan = replanning
+
+
 class Backup(Harness):
     at = "04:30"
 
@@ -322,6 +345,7 @@ class Backup(Harness):
 HARNESSES: dict[str, Callable[[Any], Harness]] = {
     "backup": Backup,
     "alarm_clock": Despertador,
+    "alarm_clock_plan": DespertadorPlan,
     "routines": Routines,
     "steps": Steps,
     "morning": Morning,

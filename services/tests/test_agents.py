@@ -81,7 +81,25 @@ def test_the_endpoints_hire_pause_and_talk_to_the_agent(tmp_path):
     assert client.post("/agents/general/release").status_code == 409
     assert client.post("/agents/planner/explode").status_code == 404
     ids = [a["id"] for a in client.get("/agents").json()]
-    assert ids == ["adviser", "general", "planner", "study"]
+    assert ids == ["adviser", "alarm-clock", "coach-career", "coach-sport", "general", "planner", "study"]
+
+
+@pytest.mark.parametrize(("template", "at"), [("coach-sport", "22:20"), ("coach-career", "22:35")])
+def test_a_coach_comes_with_its_nightly_routine_paused(tmp_path, template, at):
+    """Phase 6 P4: the coaches run beside the old ones only when the person turns their routine on."""
+    from tests.test_wake import server_settings
+
+    with TestClient(create_app(server_settings(tmp_path), provider_of=lambda s, name: Scripted("Hola"))) as client:
+        assert client.post("/agents/hire", json={"template": template}).status_code == 200
+        [routine] = client.get(f"/agents/{template}/routines").json()
+    assert routine["paused"] is True and routine["schedule"] == {"kind": "day", "at": at, "every": None, "start": None, "end": None, "cron": None}
+
+
+def test_the_alarm_clock_agent_comes_with_no_routine_and_no_write_granted():
+    """Its routine is a template the person fills and adds by hand (alarm_clock.routine); writing to a host asks first."""
+    agent = load_templates()["alarm-clock"]
+    assert agent.routines == []
+    assert not [g for g in agent.grants if g.tool in ("net_send", "net_fetch")]
 
 
 def test_an_agents_role_is_said_in_the_persons_language_even_for_a_hire_made_before(tmp_path):

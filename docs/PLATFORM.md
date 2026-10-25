@@ -59,7 +59,7 @@ a `StepRunner`. One file, one scheduler, one wake log.
 
 **A step** is strict:
 - `call`: a tool from the registry that runs on the server, with `args`; never `ask` or a phone action.
-- `check`: a read tool, a JSON pointer, `eq|in|gte|lte` and a value, polled every `every_s` until `timeout_s`.
+- `check`: a read tool, a JSON pointer, `eq|in|has|gte|lte` and a value, polled every `every_s` until `timeout_s`.
 - `wait`: seconds, capped by `steps.max_wait_seconds`.
 - On each: `retries`, `backoff_s`, `timeout_s`, `idempotent`, and `on_fail` of `stop`, `continue` or `fallback`.
 - `fallback`: a named list of steps run once.

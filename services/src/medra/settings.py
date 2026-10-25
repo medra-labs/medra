@@ -2513,6 +2513,42 @@ def _alarm_steps() -> list[AlarmStep]:
     return [AlarmStep(kind="light", offset_minutes=0), AlarmStep(kind="tv", offset_minutes=10)]
 
 
+class AfterSleepRule(Strict):
+    """The `after_sleep` rule of the Despertador (medra/alarm_clock.py, Phase 6 P3), the one Jose's old alarm planner
+    follows: a "Despertar" event wins; else, when the calendar cannot be read, the time last kept for that weekday; else
+    the last time the screen went off plus a night's sleep, capped on weekends. It is worked out again each morning at
+    `plan_at`, when last night is known."""
+
+    plan_at: str = Field(default="06:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="When, each morning, it works out that morning's time again, from the calendar and from when the screen went off last night, as HH:MM.")
+    catch_up_hours: float = Field(default=0.5, ge=0, description="A morning plan missed while the server was down is made once when it is back, if its time is at most this old. A plan two hours late is no use.")
+    sleep_hours: float = Field(default=7.0, gt=0, le=14, description="With no time in the calendar, the wake time is the last time the screen went off last night plus these hours.")
+    round_minutes: int = Field(default=5, ge=1, le=60, description="The wake time worked out from sleep is rounded up to a multiple of these minutes.")
+    weekend_days: list[int] = Field(default_factory=lambda: [6, 7], description="The days, 1 for Monday to 7 for Sunday, on which the time worked out from sleep is capped at `weekend_latest`.")
+    weekend_latest: str = Field(default="11:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="On a weekend day, the wake time worked out from sleep is never later than this, as HH:MM.")
+    start_lead_minutes: int = Field(default=30, ge=0, le=180, description="The steps (light and TV) start this many minutes before the wake time, so the light has dawned when it is time to get up.")
+    calendar_fresh_hours: float = Field(default=36.0, gt=0, description="The calendar counts as read when the phone sent it at most this many hours ago. Older, an empty calendar is no proof that there is no \"Despertar\", and the time kept for that weekday is used.")
+    cache_days: int = Field(default=7, ge=0, le=60, description="When the calendar cannot be read, a \"Despertar\" time kept for the same weekday at most this many days before is used. 0 never uses one.")
+    holidays: Literal["weekend", "keep"] = Field(default="weekend", description="weekend: on a holiday a \"Despertar\" from the calendar does not count and the morning is treated as a weekend day. keep: a holiday is like any other day.")
+    holiday_calendars: list[str] = Field(default_factory=lambda: ["Festivos en España", "Holidays in Spain"], description="An all-day event of that morning in a calendar with one of these names, or titled one of them, makes it a holiday.")
+
+    @field_validator("weekend_days")
+    @classmethod
+    def weekend(cls, value: list[int]) -> list[int]:
+        if any(d < 1 or d > 7 for d in value):
+            raise ValueError("days are 1 for Monday to 7 for Sunday")
+        return sorted(set(value))
+
+
+class AlarmRoutine(Strict):
+    """The Despertador's routine of fixed steps as a template (services/routines/despertador.json): the light, the TV, the
+    page, the checks, and the speech written at the hour. It is never installed by itself: the server only fills it with
+    `slots` and shows it (GET /alarm-clock/routine) and, in shadow, logs each evening what it would do. It is always paused."""
+
+    template: Path = Field(default=ROOT / "services" / "routines" / "despertador.json", description="The routine's template: its steps, with ${name} where a value of the person goes, and each value's default.")
+    slots: dict[str, Any] = Field(default_factory=dict, description="The person's values for the template's ${name} slots (their Home Assistant address, the light's script, the TV, the speech's prompt). A slot with no value and no default stays as it is and the routine is not ready.")
+    agent: str = Field(default="alarm-clock", description="The agent the routine belongs to: its model turn writes the speech, and its permissions decide the steps.")
+
+
 class AlarmClock(Strict):
     """The Despertador (medra/alarm_clock.py, Phase 6 P1): each evening it works out when to wake the person tomorrow, from
     a "Despertar" event in the phone's calendar or else from `learning.alarm` (lead time and earliest time over the first
@@ -2520,6 +2556,9 @@ class AlarmClock(Strict):
     Active is refused until it can fire and check what it fired."""
 
     mode: Literal["off", "shadow", "active"] = Field(default="off", description="off: it works out nothing. shadow: each evening it keeps tomorrow's time and why, and fires nothing. active: not built yet; it is refused and works as shadow.")
+    rule: Literal["first_event", "after_sleep"] = Field(default="first_event", description="How the time is worked out when the calendar has no \"Despertar\". first_event: the adviser's rule (`learning.alarm`): before the first event, or the usual waking time. after_sleep: the time kept for that weekday when the calendar cannot be read, else last night's sleep plus some hours, capped on weekends (`after_sleep`).")
+    after_sleep: AfterSleepRule = Field(default_factory=AfterSleepRule, description="The after_sleep rule's values.")
+    routine: AlarmRoutine = Field(default_factory=AlarmRoutine, description="The routine of fixed steps it would run, as a template the person fills. Never installed by itself.")
     days: list[int] = Field(default_factory=lambda: [1, 2, 3, 4, 5, 6, 7], description="The mornings it wakes the person, 1 for Monday to 7 for Sunday. A \"Despertar\" event counts on any day.")
     steps: list[AlarmStep] = Field(default_factory=_alarm_steps, description="What it turns on and when, around the wake time: the light first, then the TV a gap later.")
     calendar_names: list[str] = Field(default_factory=lambda: ["Despertar"], description="An event of tomorrow with one of these titles, or in a calendar of one of these names, is the wake time itself.")

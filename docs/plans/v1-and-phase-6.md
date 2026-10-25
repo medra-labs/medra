@@ -67,12 +67,14 @@ Rule for every step: **shadow first** (Medra computes and logs, the old system a
 - Switch: Jose pauses Hermes's 06:00 plan and the VPS 06:45 trigger; Medra mode `active`.
 - Switch back: mode `shadow`, resume both Hermes jobs.
 - Risk: a missed wake. Mitigation: if HA does not confirm, a phone notification with sound; P3 only after V3.
+- Prepared in shadow (2026-10-25): the `after_sleep` rule and the morning plan, the routine as a template (`services/routines/despertador.json`, always paused, `GET /alarm-clock/routine`), the `alarm-clock` agent, and `POST /alarm-clock/compare`. What is still missing is in `DECISIONS.md`, Open.
 
 **P4 · Coaches as Medra agents (server, 45 min)**
 - Goal: Coach Boxeo and Coach Carrera Laboral as hired agents with routines at 22:20 and 22:35, results as notifications and conversations.
 - Side by side: both run for a week; Hermes on Discord, Medra on the phone.
 - Jose: gives the two coach prompts and what each may read and do.
 - Switch / back: pause or resume the Hermes cron; the Medra routine has its own switch.
+- Prepared (2026-10-25): `coach-sport` and `coach-career` as templates with generic instructions and their routines paused. Jose's own versions live outside the repo.
 
 **P5 · Signals: Medra's collectors plus history import (server 60 min, phone check 1 h)**
 - Goal: Medra's collectors (built) take over location, screen and app use; brain-tracker's history comes in once.
