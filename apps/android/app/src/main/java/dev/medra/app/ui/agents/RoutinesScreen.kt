@@ -126,7 +126,9 @@ fun RoutinesScreen(
     val context = LocalContext.current
     val focused = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     val focusShown = routines?.any { it.id == focus } == true
-    androidx.compose.runtime.LaunchedEffect(focusShown) { if (focusShown) runCatching { focused.bringIntoView() } }
+    val openMillis = LocalMotion.current.openMillis.toLong()
+    // The cards come in with the opening motion, so it is brought into view once they have landed.
+    androidx.compose.runtime.LaunchedEffect(focusShown) { if (focusShown) { kotlinx.coroutines.delay(openMillis); runCatching { focused.bringIntoView() } } }
     AnimatedList(routines.orEmpty().filter { it.id !in state.hidden }, key = { it.id }, spacing = 8.dp) { routine ->
       Box(if (routine.id == focus) Modifier.bringIntoViewRequester(focused) else Modifier) {
       RoutineCard(
