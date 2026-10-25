@@ -29,6 +29,7 @@ from medra.harness.manifest import AppCaller, Grant, Permission
 from medra.apps import icons
 from medra.apps.reach import AppAction, declared_app, scope_key
 from medra.apps.template import AppError, AppTemplate, Piece, clean_text, fill, load_templates, resolve_params, title_of
+from medra.apps.alarm import ALARM_VIEWS
 from medra.apps.sectors import SECTOR_VIEWS, due_days
 from medra.apps.views import VIEWS as NOTE_VIEWS
 from medra.apps.views import Context
@@ -40,7 +41,7 @@ from medra.tools.notes import NAME
 
 
 # The habit view of views.py is replaced by the one that knows the days a habit is due.
-VIEWS = {**NOTE_VIEWS, **SECTOR_VIEWS}
+VIEWS = {**NOTE_VIEWS, **SECTOR_VIEWS, **ALARM_VIEWS}
 
 
 class Instance(BaseModel):
@@ -115,7 +116,9 @@ class AppBook:
         self.clock = clock
         # Told when the person or an agent adds an entry (medra/wake/signals.py); none in a book on its own.
         self.signals = None
-        self.store = AppStore(settings.apps_dir / "data", settings.app_store_max_bytes)
+        # The server's own sources a view reads, by name (views.Context.sources); the server sets them, a book on its own has none.
+        self.sources: dict[str, Callable[[], Any]] = {}
+        self.store =AppStore(settings.apps_dir / "data", settings.app_store_max_bytes)
         self.versions = Versions(settings.apps_dir / "versions", settings.app_versions_keep)
         # While one_version holds: the apps changed inside it, each with its look from before the first change.
         self._held: dict[str, dict[str, Any] | None] | None = None
@@ -263,7 +266,7 @@ class AppBook:
     def _context(self, app: Instance, template: AppTemplate) -> Context:
         lang = app.lang if app.lang in template.texts else (self.settings.app_default_language if self.settings.app_default_language in template.texts else "en")
         clock = self.now().strftime("%H:%M") if self.today is None or self.clock else "12:00"  # a test that fixes the day and not the clock gets noon
-        return Context(self._today(), app.created, self.settings.app_chart_days, template.words(lang), self.settings.app_max_entry_chars, app_words(self.settings, app.lang), clock, template.numbers)
+        return Context(self._today(), app.created, self.settings.app_chart_days, template.words(lang), self.settings.app_max_entry_chars, app_words(self.settings, app.lang), clock, template.numbers, self.sources)
 
     def create(self, template_id: str, params: dict[str, Any] | None = None, widget: bool = False, lang: str | None = None, strict: bool = False) -> dict[str, Any]:
         template = self.template(template_id)

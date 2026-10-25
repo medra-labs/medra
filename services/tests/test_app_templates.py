@@ -33,7 +33,7 @@ def icons() -> set[str]:
 
 def test_the_templates_ship_and_validate():
     templates = load_templates()
-    assert set(templates) == {"tracker", "checklist", "counter", "countdown", "weather", "live", "hydration", "meditation", "mood", "workout", "canvas"}
+    assert set(templates) == {"tracker", "checklist", "counter", "countdown", "weather", "live", "hydration", "meditation", "mood", "workout", "canvas", "alarm-clock"}
     assert {t.id for t in templates.values() if t.kind == "live"} == {"weather", "live"}
     for t in templates.values():
         assert t.icon in icons(), f"{t.id} uses an icon the contract does not have"
@@ -133,6 +133,7 @@ WIDGET_PIECES = {
     "weather": ["Hero", "Stat", "Stat"],
     "live": ["Stat"],
     "canvas": ["Stat", "Text"],
+    "alarm-clock": ["Stat", "Text"],
 }
 
 

@@ -60,6 +60,7 @@ Rule for every step: **shadow first** (Medra computes and logs, the old system a
 
 **P2 · Despertador app (phone, 2 h)**
 - Goal: the app shows tonight's time, why, the steps and the mode; the time changes in place. Checked at his density, locale and dark.
+- Built on the server (2026-10-25): the `alarm-clock` template and its part, the change by hand (`POST /alarm-clock/time`, the `alarm_clock_set` tool), read back before it says it worked. Still to do: the walk on the emulator at his density, locale and dark.
 
 **P3 · Despertador active (server, 45 min)**
 - Goal: at the time, Medra calls HA (light, then TV, which opens tv-bridge) and checks each entity's state before it reports success.

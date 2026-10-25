@@ -2587,6 +2587,7 @@ class AlarmClock(Strict):
     catch_up_hours: float = Field(default=6.0, ge=0, description="An evening missed while the server was down is worked out once when it is back, if its time is at most this old. An older one is skipped.")
     shadow_days: int = Field(default=7, ge=1, description="How many evenings in shadow before it may go active.")
     keep_days: int = Field(default=60, ge=1, description="How many evenings are kept.")
+    app_rows: int = Field(default=5, ge=0, le=60, description="How many of the latest rows (an evening, a morning plan, a change by hand) the Despertador app shows.")
     fallback_in_shadow: bool = Field(default=False, description="Whether the phone's fallback alarm rings while the Despertador is in shadow. Off: in shadow the old alarm still wakes the person, so the phone stays silent and only rings once the mode is active.")
     grace_minutes: int = Field(default=15, ge=0, le=180, description="The phone's alarm, when the house did not wake the person: it rings this many minutes after the wake time unless the server says the night was verified (GET /alarm-clock/tonight).")
     dir: Path = Field(default=ROOT / "data" / "alarm_clock", description="Where the evenings it worked out and its state are kept.")
@@ -3159,6 +3160,9 @@ class Settings(Strict):
             "routine_propose": {"en": "propose the routine {name}, which stays off until you activate it", "es": "proponerte la rutina {name}, que no se activa hasta que tú lo hagas"},
             "routine_run": {"en": "run your routine {name}", "es": "lanzar tu rutina {name}"},
             "routine_runs": {"en": "look at how your routine {name} went", "es": "mirar cómo fue tu rutina {name}"},
+            "alarm_clock_set": {"en": "wake you at {time} on the next morning", "es": "despertarte a las {time} la próxima mañana"},
+            "alarm_clock_set.skip": {"en": "not wake you on the next morning", "es": "no despertarte la próxima mañana"},
+            "alarm_clock_set.undo": {"en": "go back to the time the Despertador works out", "es": "volver a la hora que calcula el Despertador"},
             "web_search": {"en": "search the web for “{query}”", "es": "buscar «{query}» en internet"},
             "image_search": {"en": "look for pictures of “{query}”", "es": "buscar fotos de «{query}»"},
             "app_offer": {"en": "offer you an app: {name}", "es": "ofrecerte una app: {name}"},

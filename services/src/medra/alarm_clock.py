@@ -59,6 +59,14 @@ STATES = ("armed", "disarmed", "verified", "off")
 # What a night can be marked as. armed takes a mark back.
 MARKS = ("armed", "disarmed", "verified")
 
+class ChangeRefused(Exception):
+    """A change by hand that cannot be kept: [status] as HTTP says it, and why in a line."""
+
+    def __init__(self, status: int, why: str):
+        super().__init__(why)
+        self.status = status
+
+
 REFUSED = "active is not built yet (it comes with firing and checking, P3), so it works as shadow and fires nothing"
 
 
@@ -116,6 +124,29 @@ def after_sleep_choice(
     return wake, "after_sleep", why
 
 
+def steps_from(start: int | None, settings: Settings) -> list[dict[str, Any]]:
+    """Each step of `alarm_clock.steps` at its time from when the steps start ([start], minutes from midnight, or None)."""
+    return [{"kind": s.kind, "entity": s.entity, "at": clock(start + s.offset_minutes) if start is not None else None} for s in settings.alarm_clock.steps]
+
+
+def start_of(wake: int | None, settings: Settings) -> int | None:
+    """When the steps start for a wake at [wake]: before it by the lead with the after_sleep rule, at it otherwise."""
+    if wake is None:
+        return None
+    a = settings.alarm_clock
+    return wake - (a.after_sleep.start_lead_minutes if a.rule == "after_sleep" else 0)
+
+
+def wake_text(morning: date, wake: int | None, start: int | None, why: str) -> str:
+    day = WEEKDAYS[morning.weekday()]
+    if wake is None:
+        return f"Medra would not wake you on {day} {morning.isoformat()}, because {why}."
+    text = f"Medra would wake you on {day} {morning.isoformat()} at {clock(wake)}, because {why}."
+    if start != wake:
+        text += f" The light and the TV would start at {clock(start)}."
+    return text
+
+
 def work_out(
     events: list[dict[str, Any]],
     sleep: dict[str, Any] | None,
@@ -128,7 +159,7 @@ def work_out(
 ) -> dict[str, Any]:
     """Tomorrow's wake as a row: the time (HH:MM, or None), when the steps start, where it came from, why in a line, and
     each step's time. The after_sleep rule also reads [screen_off], [cached], [calendar_fresh] and [planning]
-    (after_sleep_choice)."""
+    (after_sleep_choice). `because` holds the facts behind why, so an app says it in the person's language."""
     a, lead = settings.alarm_clock, settings.learning.alarm
     r = a.after_sleep
     after = a.rule == "after_sleep"
@@ -136,27 +167,34 @@ def work_out(
     holiday = holiday_of(events, morning, r.holiday_calendars) if after and r.holidays == "weekend" else None
     asked = [] if holiday else wake_events(events, morning, a.calendar_names)
     wake: int | None = None
+    because: dict[str, Any] = {"holiday": holiday} if holiday else {}
     if asked:
         wake, source = minutes(at(asked[0]["start"])), "calendar"
         why = f"the \"{asked[0].get('title') or asked[0].get('calendar')}\" event in the calendar is at {clock(wake)}"
+        because["title"] = asked[0].get("title") or asked[0].get("calendar")
     elif morning.isoweekday() not in a.days:
         source, why = "not_a_day", f"{day} is not one of its days"
     elif after:
         wake, source, why = after_sleep_choice(morning, holiday, screen_off, cached, planning, calendar_fresh, r)
+        if source == "cache" and cached:
+            because.update({"from": cached["for"], "at": cached["time"]})
+        elif source == "after_sleep_later":
+            because["plan_at"] = r.plan_at
+        elif source in ("after_sleep", "passed") and screen_off is not None:
+            off = minutes(screen_off) - (1440 if screen_off.date() < morning else 0)
+            because.update({"off": clock(off), "hours": r.sleep_hours, "capped": r.weekend_latest if "capped" in why else None})
     else:
-        found = alarm_choice(events,sleep, morning, lead.lead_minutes, lead.earliest)
+        found = alarm_choice(events, sleep, morning, lead.lead_minutes, lead.earliest)
         if found is None:
             source, why = "nothing", f"there is no event with a time, no usual waking time learned, or the time would be before {lead.earliest}"
+            because["earliest"] = lead.earliest
         else:
             wake, why, source = found
-    start = wake - (r.start_lead_minutes if after else 0) if wake is not None else None
-    steps = [{"kind": s.kind, "entity": s.entity, "at": clock(start + s.offset_minutes) if start is not None else None} for s in a.steps]
-    if wake is None:
-        text = f"Medra would not wake you on {day} {morning.isoformat()}, because {why}."
-    else:
-        text = f"Medra would wake you on {day} {morning.isoformat()} at {clock(wake)}, because {why}."
-        if start != wake:
-            text += f" The light and the TV would start at {clock(start)}."
+            timed = [e for e in events if not e.get("all_day") and at(e["start"]).date() == morning]
+            if source == "first_event" and timed:
+                first = min(timed, key=lambda e: e["start"])
+                because.update({"title": first.get("title") or "", "event_at": clock(minutes(at(first["start"]))), "lead": lead.lead_minutes})
+    start = start_of(wake, settings)
     return {
         "for": morning.isoformat(),
         "rule": a.rule,
@@ -164,8 +202,45 @@ def work_out(
         "starts": clock(start) if start is not None else None,
         "source": source,
         "why": why,
-        "steps": steps,
-        "text": text,
+        "because": because,
+        "steps": steps_from(start, settings),
+        "text": wake_text(morning, wake, start, why),
+    }
+
+
+# What a change by hand keeps of the row the rule worked out, so taking the change back gives that row again.
+RULED = ("time", "starts", "source", "why", "because", "steps", "text")
+
+
+def by_rule(row: dict[str, Any]) -> dict[str, Any]:
+    """[row] as the rule worked it out, without any change by hand."""
+    ruled = row.get("by_rule")
+    out = {k: v for k, v in row.items() if k != "by_rule"}
+    return {**out, **ruled} if isinstance(ruled, dict) else out
+
+
+def by_hand(row: dict[str, Any], hand: dict[str, Any] | None, settings: Settings) -> dict[str, Any]:
+    """[row] with the person's change for its morning ([hand]: `time` HH:MM, or None to skip that morning), the rule's own
+    row kept in `by_rule`. No change, the rule's row."""
+    ruled = by_rule(row)
+    if hand is None:
+        return ruled
+    morning = date.fromisoformat(ruled["for"])
+    hm = hand.get("time")
+    wake = parse_clock(hm) if hm else None
+    start = start_of(wake, settings)
+    was = f"{ruled['time']} without the change" if ruled.get("time") else "no wake without the change"
+    why = f"the person changed it by hand ({was})" if wake is not None else f"the person skipped this morning by hand ({was})"
+    return {
+        **ruled,
+        "time": clock(wake) if wake is not None else None,
+        "starts": clock(start) if start is not None else None,
+        "source": "hand" if wake is not None else "skipped",
+        "why": why,
+        "because": {"rule_time": ruled.get("time"), "given": hand.get("given")},
+        "steps": steps_from(start, settings),
+        "text": wake_text(morning, wake, start, why),
+        "by_rule": {k: ruled.get(k) for k in RULED},
     }
 
 
@@ -213,7 +288,7 @@ def filled_routine(settings: Settings) -> dict[str, Any]:
     try:
         template = json.loads(r.template.read_text())
     except (OSError, json.JSONDecodeError) as error:
-        return {"routine": None, "agent": r.agent, "missing": [], "ready": False, "error": f"the template cannot be read ({type(error).__name__})"}
+        return {"routine": None, "agent": r.agent, "missing": [], "needs": {}, "ready": False, "error": f"the template cannot be read ({type(error).__name__})"}
     values = {name: (spec or {}).get("default") for name, spec in (template.get("slots") or {}).items()} | dict(r.slots)
     # A slot's value may hold other slots (the speech's prompt holds the person's name): those are filled first.
     for _ in range(3):
@@ -227,7 +302,9 @@ def filled_routine(settings: Settings) -> dict[str, Any]:
         validate(Routine(id="template", agent=r.agent, conversation="template", created=now, since=now, **change.model_dump(exclude_none=True)), settings)
     except (ValidationError, ValueError) as found:
         error = str(found).splitlines()[0] or type(found).__name__
-    return {"routine": routine, "agent": r.agent, "missing": sorted(missing), "ready": not missing and error is None, "error": error}
+    # What each of the Despertador's steps (`alarm_clock.steps`, and the speech) still lacks, from the template's `needs`.
+    needs = {str(k): sorted({str(x) for x in v if x in missing}) for k, v in (template.get("needs") or {}).items() if isinstance(v, list)}
+    return {"routine": routine, "agent": r.agent, "missing": sorted(missing), "needs": needs, "ready": not missing and error is None, "error": error}
 
 
 def would_do(routine: dict[str, Any] | None, start: str | None) -> list[dict[str, Any]]:
@@ -306,9 +383,14 @@ class AlarmClock:
         return self.settings.alarm_clock.mode != "off" and lr.enabled and (self.learner.store.kind_on("calendar") or self.learner.runs("sleep"))
 
     def make(self, morning: date, planning: datetime | None = None) -> dict[str, Any]:
-        """Works out [morning]'s wake from what the learner has now. [planning] is the moment of the morning plan (the
-        after_sleep rule), when last night is known; None in the evening."""
-        sleep = self.learner.facts_value("sleep.window") if self.learner.runs("sleep") else None
+        """Works out [morning]'s wake from what the learner has now, with the person's change for it when there is one
+        (set_time). [planning] is the moment of the morning plan (the after_sleep rule), when last night is known; None
+        in the evening."""
+        return by_hand(self.ruled(morning, planning), self.hands().get(morning.isoformat()), self.settings)
+
+    def ruled(self, morning: date, planning: datetime | None = None) -> dict[str, Any]:
+        """[morning]'s wake as the rule works it out, before any change by hand."""
+        sleep = self.sleep()
         if self.settings.alarm_clock.rule != "after_sleep":
             return work_out(self.learner.calendar(morning, morning), sleep, morning, self.settings)
         r = self.settings.alarm_clock.after_sleep
@@ -328,6 +410,10 @@ class AlarmClock:
             calendar_fresh=self.calendar_fresh(r.calendar_fresh_hours),
             planning=minutes(planning) if planning is not None else None,
         )
+
+    def sleep(self) -> dict[str, Any] | None:
+        """The sleep window learned (start, end, hours), when the sleep learner runs."""
+        return self.learner.facts_value("sleep.window") if self.learner.runs("sleep") else None
 
     def screen(self, morning: date) -> list[dict[str, Any]]:
         """The screen signal of the night before [morning], when the person allows it."""
@@ -384,7 +470,8 @@ class AlarmClock:
                 continue  # a line a stop cut halfway
             if isinstance(row, dict):
                 rows.append(row)
-        return sorted(rows, key=lambda r: str(r.get("made")), reverse=True)
+        # Two rows made in the same second: the one written later is the newer.
+        return [r for _, r in sorted(enumerate(rows), key=lambda x: (str(x[1].get("made")), x[0]), reverse=True)]
 
     def keep(self, row: dict[str, Any]) -> None:
         append_line(self.folder / "nights.jsonl", json.dumps(row, ensure_ascii=False))
@@ -512,6 +599,100 @@ class AlarmClock:
         except Exception:
             log.exception("telling the phone that tonight's alarm changed failed")
 
+    # --- a change by hand: the next morning's time, from the Despertador app -------------------------------------------
+
+    def hands(self) -> dict[str, dict[str, Any]]:
+        """The person's changes by morning: `time` (HH:MM, or None for a morning skipped) and when it was given."""
+        found = self.state().get("hand")
+        return {str(k): v for k, v in found.items() if isinstance(v, dict)} if isinstance(found, dict) else {}
+
+    def next_morning(self) -> date:
+        """The morning the app shows and may change: the newest one worked out, while it is not past; else tomorrow."""
+        today = self.now().date()
+        nights = self.nights()
+        if nights:
+            try:
+                newest = date.fromisoformat(str(nights[0].get("for")))
+            except ValueError:
+                newest = None
+            if newest is not None and newest >= today:
+                return newest
+        return today + timedelta(days=1)
+
+    def set_time(self, morning: date, hm: str | None, undo: bool = False) -> dict[str, Any]:
+        """The person's change for the next morning: a time (HH:MM), None to skip that morning, or [undo] to take the
+        change back to what the rule works out. It changes only Medra's own plan (the row tonight's alarm is read from)
+        and never calls Home Assistant or another alarm. It keeps the morning as the newest row, reads it back, and fails
+        unless the newest row, which tonight's alarm reads, now shows what was asked. The caller holds the lock."""
+        if self.settings.alarm_clock.mode == "off":
+            raise ChangeRefused(409, "the Despertador is off")
+        wanted = self.next_morning()
+        if morning != wanted:
+            raise ChangeRefused(409, f"only the next morning ({wanted.isoformat()}) can be changed")
+        if hm is not None:
+            parse_clock(hm)
+        now = self.now()
+        key = morning.isoformat()
+        hands = {k: v for k, v in self.hands().items() if k >= now.date().isoformat()}
+        if undo:
+            hands.pop(key, None)
+        else:
+            hands[key] = {"time": hm, "given": now.isoformat(timespec="seconds")}
+        write_atomic(self.folder / "state.json", json.dumps({**self.state(), "hand": hands}, indent=2))
+        kept = next((r for r in self.nights() if r.get("for") == key), None)
+        base = by_rule(kept) if kept else self.ruled(morning)
+        dropped = ("made", "trigger", "mode", "fired", "would", "refused")
+        worked = {k: v for k, v in by_hand(base, hands.get(key), self.settings).items() if k not in dropped}
+        self.keep(self.row(now, "change", worked))
+        shown = self.nights()[0]
+        expected = base.get("time") if undo else hm
+        if shown.get("for") != key or shown.get("time") != expected or (hands.get(key) or None) != (self.hands().get(key) or None):
+            raise ChangeRefused(500, "the change was kept but the Despertador does not show it")
+        self.changed()
+        return shown
+
+    def app_view(self) -> dict[str, Any]:
+        """What the Despertador app shows (apps/alarm.py): the next morning (kept, or worked out now when no evening has
+        yet), the person's change for it, the routine's readiness by step, the week around it, and the latest rows."""
+        a = self.settings.alarm_clock
+        today = self.now().date()
+        morning = self.next_morning()
+        key = morning.isoformat()
+        nights = self.nights()
+        newest: dict[str, dict[str, Any]] = {}
+        for row in nights:
+            newest.setdefault(str(row.get("for")), row)
+        filled = filled_routine(self.settings)
+        on = a.mode != "off"
+        upcoming = newest.get(key) or (self.make(morning) if on else None)
+        if upcoming is not None and "would" not in upcoming:
+            upcoming = {**upcoming, "would": would_do(filled["routine"], upcoming.get("starts"))}
+        others = self.others()
+        monday = morning - timedelta(days=morning.weekday())
+        week = []
+        for i in range(7):
+            day = monday + timedelta(days=i)
+            row = newest.get(day.isoformat())
+            ahead = row is None and on and day > morning
+            if ahead:
+                row = self.make(day)
+            found = row or {}
+            week.append({"for": day.isoformat(), "time": found.get("time"), "source": found.get("source"), "ahead": ahead, "other": (others.get(day.isoformat()) or {}).get("time")})
+        return {
+            "mode": a.mode,
+            "working": self.runs(),
+            "rule": a.rule,
+            "today": today.isoformat(),
+            "morning": key,
+            "next": upcoming,
+            "hand": self.hands().get(key),
+            "sleep": self.sleep(),
+            "sleep_hours": a.after_sleep.sleep_hours,
+            "routine": {k: filled[k] for k in ("ready", "missing", "error", "needs")},
+            "week": week,
+            "made": [{k: r.get(k) for k in ("made", "trigger", "for", "time", "source")} for r in nights[: a.app_rows]],
+        }
+
     # --- what others read ------------------------------------------------------------------------------------------------
 
     def lines(self) -> list[str]:
@@ -630,3 +811,70 @@ def add_alarm_clock_routes(app: FastAPI, clock_: AlarmClock, authorize: Callable
         if found is None:
             raise HTTPException(409, "that night is not tonight's")
         return found
+
+    @app.post("/alarm-clock/time", dependencies=[Depends(authorize)])
+    async def alarm_clock_time(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+        """The person's change for the next morning: `{for: YYYY-MM-DD, time: HH:MM}`, `time: null` to skip it, or
+        `undo: true` to go back to what the rule works out. Only Medra's own plan changes. It answers with the row as read
+        back and tonight's alarm; 409 for another morning or while off."""
+        try:
+            return await change_time(clock_, body)
+        except ChangeRefused as error:
+            raise HTTPException(error.status, str(error)) from error
+
+
+HM = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
+
+
+async def change_time(clock_: AlarmClock, args: dict[str, Any]) -> dict[str, Any]:
+    """The one way a change by hand comes in, for the endpoint and the app's tool: checked, kept under the lock, read back."""
+    morning, hm, undo = str(args.get("for") or ""), args.get("time"), args.get("undo") is True
+    try:
+        day = date.fromisoformat(morning) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", morning) else None
+    except ValueError:
+        day = None
+    if day is None:
+        raise ChangeRefused(422, "for is a date as YYYY-MM-DD")
+    if not undo and hm is not None and not (isinstance(hm, str) and HM.fullmatch(hm)):
+        raise ChangeRefused(422, "time is HH:MM, or null to skip that morning")
+    async with clock_.lock:
+        row = clock_.set_time(day, None if undo else hm, undo)
+    return {"row": row, "tonight": clock_.tonight()}
+
+
+def alarm_clock_tools(clock_: AlarmClock) -> list[Any]:
+    """The Despertador app's part changes the next morning's time through `alarm_clock_set` (medra.tools.call). The app's
+    template declares it and the person is asked once per app; agents are not given it by default."""
+    from medra.harness.manifest import Effect
+    from medra.tools.registry import Failed, Said, define
+
+    async def run(args: dict[str, Any]) -> str:
+        try:
+            return json.dumps(await change_time(clock_, args), ensure_ascii=False)
+        except ChangeRefused as error:
+            return Failed(str(error))
+
+    def said(args: dict[str, Any], language: str | None = None) -> Any:
+        if args.get("undo") is True:
+            return Said("alarm_clock_set.undo", {}, [])
+        if args.get("time") is None:
+            return Said("alarm_clock_set.skip", {}, [])
+        return Said("alarm_clock_set", {"time": str(args.get("time"))}, [])
+
+    return [
+        define(
+            "alarm_clock_set",
+            {"en": "Changing the Despertador's time", "es": "Cambiando la hora del Despertador"},
+            "Change the next morning's wake time in Medra's own Despertador plan: a time (HH:MM), null to skip that morning, "
+            "or undo to go back to the rule. Nothing rings and nothing in the home is called. Answers with the row as read back.",
+            {
+                "for": {"type": "string", "maxLength": 10, "description": "The morning, YYYY-MM-DD: the next one the app shows."},
+                "time": {"type": ["string", "null"], "maxLength": 5, "description": "HH:MM, or null to skip that morning."},
+                "undo": {"type": "boolean", "description": "True to take the change back."},
+            },
+            Effect.WRITE,
+            run,
+            ["for"],
+            describe=said,
+        )
+    ]

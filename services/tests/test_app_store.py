@@ -33,6 +33,9 @@ SAMPLES = {
     "mood": {"mood": 3, "activities": ["Work"], "note": "ok", "date": "2026-10-18"},
     "workout": {"exercise": "Squat", "weight": 60, "reps": 8, "date": "2026-10-18"},
 }
+# Kinds whose note keeps nothing, because their data is the server's own (the Despertador's plan, apps/alarm.py): every
+# way in refuses to write, and says so.
+REFUSES = {"alarm-clock": {"time": "07:00", "date": "2026-10-18"}}
 
 
 def settings(tmp_path, **kw) -> Settings:
@@ -56,7 +59,7 @@ def note_templates(b: AppBook) -> list[str]:
 
 
 def test_every_kind_of_app_has_a_sample():
-    assert set(note_templates(AppBook(Settings()))) == set(SAMPLES)
+    assert set(note_templates(AppBook(Settings()))) == set(SAMPLES) | set(REFUSES)
 
 
 def agent_made(b: AppBook, app_id: str) -> None:
@@ -77,6 +80,13 @@ async def test_every_way_in_reads_and_writes_the_same_records_for_every_kind_of_
     with TestClient(create_app(s, provider_of=lambda *_: Scripted())) as client:
         for template in note_templates(b):
             app = b.create(template, {"what": f"{template} app"}, widget=True)["id"]
+            if template in REFUSES:
+                with pytest.raises(AppError):
+                    b.append(app, REFUSES[template])
+                said = client.post(f"/apps/{app}/tools/app_data", json={"args": {"action": "add", "values": REFUSES[template]}}).json()["result"]
+                assert "alarm_clock_set" in said and "Nothing was changed" in said, said
+                assert b.records(app) == [] and b.get(app)["widget_program"], template
+                continue
             if made_by == "agent":
                 agent_made(b, app)
             before = len(b.records(app))

@@ -29,6 +29,8 @@ class Context:
     shared: AppWords = field(default_factory=AppWords)
     clock: str = "12:00"  # the time now, HH:MM, for entries that keep their time
     numbers: dict[str, float] = field(default_factory=dict)  # the template's tunable figures
+    # What the server itself knows that a view reads, by name (the Despertador's plan: apps/alarm.py). A book on its own has none.
+    sources: dict[str, Callable[[], Any]] = field(default_factory=dict)
 
     def n(self, value: float) -> str:
         return number(value, self.shared)

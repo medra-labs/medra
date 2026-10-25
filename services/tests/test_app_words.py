@@ -153,6 +153,8 @@ SAMPLE_ENTRY = {
     "mood": {"mood": 3, "activities": ["Work"], "note": "ok", "date": "2026-10-18"},
     "workout": {"exercise": "Squat", "weight": 60, "reps": 8, "date": "2026-10-18"},
 }
+# A note template whose note keeps nothing: its data is the server's own (the Despertador's plan, apps/alarm.py).
+KEEPS_NOTHING = {"alarm-clock"}
 
 
 @pytest.mark.skipif(READER is None, reason="needs Node and the bundled reader")
@@ -162,7 +164,8 @@ def test_every_variant_of_every_program_passes_the_reader(tmp_path, lang):
     for template in (t for t in b.templates.values() if t.kind == "note"):
         for params in ({}, {"goal": 3}) if template.id == "tracker" else ({},):
             made = b.create(template.id, {"what": f"{template.id} {len(params)}", **params}, widget=True, lang=lang)
-            b.append(made["id"], SAMPLE_ENTRY.get(template.id, {"value": 1, "date": "2026-10-18", "item": "x"}))
+            if template.id not in KEEPS_NOTHING:
+                b.append(made["id"], SAMPLE_ENTRY.get(template.id, {"value": 1, "date": "2026-10-18", "item": "x"}))
             now = b.get(made["id"])
             for program in (now["program"], now["widget_program"]):
                 assert READER(f"```openui-lang\n{program}\n```") == [], (template.id, params, program)
