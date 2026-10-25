@@ -24,6 +24,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
@@ -34,12 +35,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import dev.medra.app.contract.Tone
+import dev.medra.app.settings.ActionSettings
 import dev.medra.app.ui.components.IconSwap
 import dev.medra.app.ui.motion.ElasticEase
 import dev.medra.app.ui.motion.blurLeft
@@ -168,6 +171,8 @@ fun ActionButtonFace(
   val blur = with(LocalDensity.current) { look.blur.toPx() }
   val name = labels.name(phase)
   val body = Modifier
+    // What cannot be tapped says so before it is tapped: dimmed, and disabled for TalkBack.
+    .alpha(actionAlpha(enabled, look))
     .clip(shape)
     .background(fill)
     .pressTone(shape, enabled = phase.pressable() && enabled, role = Role.Button, onClick = onClick)
@@ -175,6 +180,7 @@ fun ActionButtonFace(
     .semantics(mergeDescendants = true) {
       if (iconOnly || size == ActionSize.Compact) contentDescription = name
       if (working) stateDescription = name
+      if (!enabled) disabled()
     }
   val face = @Composable {
     Row(
@@ -212,3 +218,6 @@ fun ActionButtonFace(
   if (iconOnly) Hint(name, modifier, forceShown = phase != ActionPhase.Rest) { Box(body, contentAlignment = Alignment.CenterStart) { face() } }
   else Box(modifier.then(body), contentAlignment = Alignment.CenterStart) { face() }
 }
+
+/** How visible an action button is: whole while it can be tapped, [ActionSettings.disabledAlpha] while it cannot. */
+internal fun actionAlpha(enabled: Boolean, look: ActionSettings): Float = if (enabled) 1f else look.disabledAlpha

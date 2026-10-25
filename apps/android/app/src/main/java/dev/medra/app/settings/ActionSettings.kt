@@ -49,6 +49,8 @@ data class ActionSettings(
   val switchKnobMillis: Int = 300,
   /** The blur a glyph or a word has while it is out of focus. */
   val blur: Dp = 2.dp,
+  /** How visible a button is while it cannot be tapped (a routine that cannot be turned on yet): dimmed, never hidden. */
+  val disabledAlpha: Float = 0.4f,
   /** How much of the outcome's colour a failed or confirmed button takes, over its surface. */
   val dangerTint: Float = 0.16f,
   val warningTint: Float = 0.18f,

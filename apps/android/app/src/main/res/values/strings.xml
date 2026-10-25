@@ -298,6 +298,7 @@
     <string name="trend_described">%1$s: %2$s, from %3$s to %4$s, lowest %5$s, highest %6$s</string>
     <string name="no_conversations_match">No conversation mentions “%1$s”.</string>
     <string name="picker_choose">Choose…</string>
+    <string name="picker_none">There is nothing to choose yet.</string>
     <string name="picker_nothing">Nothing matches “%1$s”.</string>
     <string name="use_others">All the others</string>
     <string name="use_exceptions_label">Exceptions</string>

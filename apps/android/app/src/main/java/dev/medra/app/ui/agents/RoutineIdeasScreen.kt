@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
@@ -66,6 +67,11 @@ fun RoutineIdeasScreen(
   val viewModel: RoutineIdeasViewModel = viewModel(key = "routine-ideas") { RoutineIdeasViewModel(IdeasApi.of(context)) }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val fix = rememberFix(onOpenInApp)
+  // Each time the screen comes to the front, first time included: back from a setting, the ideas follow what changed.
+  LifecycleResumeEffect(viewModel) {
+    viewModel.load()
+    onPauseOrDispose {}
+  }
   val scroll = rememberScrollState()
   Column(modifier.fillMaxSize().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) { TopBack(TopBackScreen.RoutineIdeas, onBack, gap = 0.dp) }

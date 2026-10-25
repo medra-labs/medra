@@ -2,6 +2,7 @@ package dev.medra.app.ui.agents
 
 import dev.medra.app.data.HomeEntity
 import dev.medra.app.data.IdeaSlot
+import dev.medra.app.data.RoutineIdea
 import dev.medra.app.data.RoutineIdeas
 import dev.medra.app.data.RoutineResult
 import dev.medra.app.data.RoutinesClient
@@ -81,6 +82,14 @@ class SlotLogicTest {
   }
 
   @Test
+  fun `a time with no default starts at the time its stepper shows, so it is not asked for again`() {
+    val idea = RoutineIdea(id = "app_at_time", name = "App", slots = listOf(IdeaSlot("time", "time"), IdeaSlot("app", "app")))
+    val start = startValues(idea)
+    assertEquals(JsonPrimitive(SLOT_TIME_START), start["time"])
+    assertEquals(setOf("app"), slotProblems(idea, start).keys)
+  }
+
+  @Test
   fun `minutes move by taps inside their range`() {
     val s = slot("minutes", min = 5, max = 120)
     assertEquals(10, minutesStepped(s, 5, 1))
@@ -142,6 +151,7 @@ class SlotLogicTest {
       override suspend fun calendars() = listOf("Clases")
     }
     val vm = RoutineIdeasViewModel(api)
+    vm.load()
     advanceUntilIdle()
     vm.toggle("class_quiet")
     advanceUntilIdle()
@@ -152,5 +162,37 @@ class SlotLogicTest {
     vm.set("class_quiet", "calendar", JsonPrimitive("Clases"))
     assertEquals("r9", vm.save("class_quiet").await()!!.id)
     assertEquals("""{"template":"class_quiet","values":{"calendar":"Clases"}}""", sent.single())
+  }
+
+  @Test
+  fun `the ideas are read after the phone told the server what it has granted, each time they load`() = runTest {
+    val calls = ArrayList<String>()
+    val api = object : IdeasApi {
+      override suspend fun tellGrants() { calls += "grants" }
+      override suspend fun ideas(): RoutineIdeas { calls += "ideas"; return readIdeas() }
+      override suspend fun fromTemplate(body: String) = RoutineResult.Unreachable
+    }
+    val vm = RoutineIdeasViewModel(api)
+    vm.load()
+    advanceUntilIdle()
+    assertEquals(listOf("grants", "ideas"), calls)
+    // Back from a setting: the screen loads again, and the grants go first again.
+    vm.load()
+    advanceUntilIdle()
+    assertEquals(listOf("grants", "ideas", "grants", "ideas"), calls)
+    assertTrue(vm.state.value.ideas != null)
+  }
+
+  @Test
+  fun `a failure telling the grants still reads the ideas`() = runTest {
+    val api = object : IdeasApi {
+      override suspend fun tellGrants() = throw IllegalStateException("no connection")
+      override suspend fun ideas() = readIdeas()
+      override suspend fun fromTemplate(body: String) = RoutineResult.Unreachable
+    }
+    val vm = RoutineIdeasViewModel(api)
+    vm.load()
+    advanceUntilIdle()
+    assertTrue(vm.state.value.ideas != null)
   }
 }

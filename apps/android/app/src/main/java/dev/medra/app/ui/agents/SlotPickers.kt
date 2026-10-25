@@ -84,18 +84,23 @@ internal fun SlotField(slot: IdeaSlot, value: JsonElement?, problem: SlotProblem
         if (choices.devices != null && devices.isEmpty()) Meta(stringResource(R.string.slot_no_devices))
         else NamePicker(label, devices.map { PickerItem(it.id, it.name) }, text, typed = false) { onChange(JsonPrimitive(it)) }
       }
-      SlotKind.Place -> NamePicker(label, places.map { PickerItem(it, it) }, text, typed = places.isEmpty()) { onChange(JsonPrimitive(it)) }
+      // Only a place the person already has can be chosen (the server checks it against "Lugares"), so with none there is
+      // nothing to type: the line says where places come from.
+      SlotKind.Place ->
+        if (places.isEmpty()) { Meta(label); Meta(stringResource(R.string.slot_no_places)) }
+        else NamePicker(label, places.map { PickerItem(it, it) }, text, typed = false) { onChange(JsonPrimitive(it)) }
       SlotKind.App -> NamePicker(label, choices.apps.orEmpty().filter { it.mini == null }.map { PickerItem(it.packageName, it.label) }, text, typed = false) { onChange(JsonPrimitive(it)) }
       SlotKind.Calendar -> NamePicker(label, choices.calendars.orEmpty().map { PickerItem(it, it) }, text, typed = true) { onChange(JsonPrimitive(it)) }
       SlotKind.Bluetooth -> NamePicker(label, choices.bluetooth.orEmpty().map { PickerItem(it, it) }, text, typed = true) { onChange(JsonPrimitive(it)) }
       SlotKind.Wifi -> NamePicker(label, choices.wifi.orEmpty().map { PickerItem(it, it) }, text, typed = true) { onChange(JsonPrimitive(it)) }
       SlotKind.Contact -> ContactPicker(label, text) { onChange(JsonPrimitive(it)) }
-      SlotKind.Time -> TimeStepper(label, text.ifBlank { "08:00" }, "slot-time-${slot.name}") { onChange(JsonPrimitive(it)) }
+      SlotKind.Time -> TimeStepper(label, text.ifBlank { SLOT_TIME_START }, "slot-time-${slot.name}") { onChange(JsonPrimitive(it)) }
       SlotKind.Minutes -> MinutesPicker(label, slot, (value as? JsonPrimitive)?.intOrNull ?: slot.min ?: 0) { onChange(JsonPrimitive(it)) }
       SlotKind.Text -> DataTextField(label, text, data, "slot-text-${slot.name}") { onChange(JsonPrimitive(it)) }
       null -> Meta(label)
     }
-    problem?.let { SlotProblemLine(it, slot) }
+    // With no places there is nothing to choose: the line above says why, and "Elige uno" would only repeat it.
+    problem?.takeUnless { SlotKind.of(slot.type) == SlotKind.Place && places.isEmpty() }?.let { SlotProblemLine(it, slot) }
   }
 }
 
@@ -164,7 +169,8 @@ private fun MinutesPicker(label: String, slot: IdeaSlot, now: Int, onChange: (In
 @Composable
 internal fun DataTextField(label: String, kept: String, fields: List<DataField>, tag: String, onChange: (String) -> Unit) {
   val colors = MaterialTheme.colorScheme
-  var field by remember(fields) { mutableStateOf(TextFieldValue(shownText(kept, fields))) }
+  // The cursor starts at the end, so a value added before the field was touched goes after the words already there.
+  var field by remember(fields) { shownText(kept, fields).let { mutableStateOf(TextFieldValue(it, TextRange(it.length))) } }
   // The kept text changed from outside (the idea opened again): what is shown follows it.
   if (keptText(field.text, fields) != kept) field = TextFieldValue(shownText(kept, fields), TextRange(shownText(kept, fields).length))
   var picking by remember { mutableStateOf(false) }

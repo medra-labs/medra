@@ -275,4 +275,7 @@ class PhonePlanTest {
     val slot = slotTrigger(pastilla.slots[0].copy(missed = 1))
     assertEquals("""{"kind":"time","slot":"2026-10-26T21:00+01:00","missed":1,"detail":{"slot":"21:00"}}""", slot.toString())
   }
+
+  @Test
+  fun `the plan is read in the phone's language`() = org.junit.Assert.assertEquals("/routines/phone-plan?lang=es", phonePlanPath("es"))
 }

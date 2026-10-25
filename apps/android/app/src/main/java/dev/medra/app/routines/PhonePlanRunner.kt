@@ -115,7 +115,7 @@ object PhonePlanRunner {
     val app = context.applicationContext
     val connection = runCatching { Connection.shared() }.getOrNull() ?: return false
     val millis = settings.fetchTimeoutSeconds * 1000
-    val reply = connection.request("GET", "/routines/phone-plan", null, millis, millis) ?: return false
+    val reply = connection.request("GET", phonePlanPath(java.util.Locale.getDefault().language), null, millis, millis) ?: return false
     if (reply.code !in 200..299 || reply.keptAt != null) return false
     val plan = runCatching { json.decodeFromString(Plan.serializer(), reply.body) }.getOrNull() ?: return false
     state.withLock {
@@ -493,3 +493,6 @@ class PhonePlanRearmReceiver : BroadcastReceiver() {
     PhonePlanRunner.refreshSoon(context)
   }
 }
+
+/** Where the phone reads its plan: in its own language, so the lines its runs bring back to the log are the person's words. */
+internal fun phonePlanPath(language: String): String = "/routines/phone-plan?lang=$language"

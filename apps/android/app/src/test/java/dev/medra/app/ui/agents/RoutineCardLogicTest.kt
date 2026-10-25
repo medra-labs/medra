@@ -127,7 +127,10 @@ class RoutineCardLogicTest {
     assertEquals(added.length, cursor)
     assertEquals("Lluvia: {{read.tiempo.rain_chance}}", keptText(added, fields))
     // A cursor past the end puts it at the end.
-    assertEquals("a[hora de fin]", withField("a", 99, fields[0]).first)
+    assertEquals("a [hora de fin]", withField("a", 99, fields[0]).first)
+    // Never stuck to a word on either side.
+    assertEquals("Hasta las [hora de fin] hoy", withField("Hasta las hoy", 10, fields[0]).first)
+    assertEquals("[hora de fin] Tu hora.", withField("Tu hora.", 0, fields[0]).first)
   }
 
   @Test

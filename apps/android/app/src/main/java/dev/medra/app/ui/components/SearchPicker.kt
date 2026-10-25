@@ -132,7 +132,7 @@ fun SearchPicker(
   many: Set<String>? = null,
   placeholder: String = stringResource(R.string.picker_choose),
   searchLabel: String = stringResource(R.string.search),
-  emptyText: String = stringResource(R.string.picker_nothing, query.trim()),
+  emptyText: String = pickerEmptyText(query, stringResource(R.string.picker_none), stringResource(R.string.picker_nothing, query.trim())),
   tag: String = "picker",
   loading: Boolean = false,
   settings: PickerSettings = PickerSettings(),
@@ -275,3 +275,6 @@ private fun PickerRow(item: PickerItem, chosen: Boolean, tag: String, role: Role
     if (chosen) lucide("check")?.let { Icon(it, null, Modifier.size(18.dp), tint = ink) }
   }
 }
+
+/** What an empty list says: with nothing searched, that there is nothing to choose; with a search, that nothing matches it. */
+internal fun pickerEmptyText(query: String, none: String, nothingMatches: String): String = if (query.isBlank()) none else nothingMatches

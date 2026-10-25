@@ -119,8 +119,11 @@ fun keptText(shown: String, fields: List<DataField>): String = fields.fold(shown
 /** [shown] with [field] put in at [at] (the cursor), and where the cursor goes after it. */
 fun withField(shown: String, at: Int, field: DataField): Pair<String, Int> {
   val i = at.coerceIn(0, shown.length)
-  val piece = bracket(field)
-  return (shown.substring(0, i) + piece + shown.substring(i)) to (i + piece.length)
+  // A value never sticks to a word beside it: a space goes between them, on either side.
+  val before = if (i > 0 && !shown[i - 1].isWhitespace()) " " else ""
+  val after = if (i < shown.length && !shown[i].isWhitespace()) " " else ""
+  val piece = before + bracket(field) + after
+  return (shown.substring(0, i) + piece + shown.substring(i)) to (i + before.length + bracket(field).length)
 }
 
 private fun bracket(field: DataField): String = "[" + field.title + "]"

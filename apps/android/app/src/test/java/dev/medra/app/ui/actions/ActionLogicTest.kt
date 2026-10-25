@@ -140,4 +140,12 @@ class ActionLogicTest {
     assertEquals(RetryTrack(), done.read())
     assertEquals(RetryTrack(), RetryTrack().observe(working = true, failed = false))
   }
+
+  @Test
+  fun `an action that cannot be tapped is dimmed, never hidden, and whole otherwise`() {
+    val look = ActionSettings()
+    assertEquals(1f, actionAlpha(true, look))
+    assertTrue(actionAlpha(false, look) in 0.1f..0.9f)
+    assertEquals(0.6f, actionAlpha(false, look.copy(disabledAlpha = 0.6f)))
+  }
 }

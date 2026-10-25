@@ -105,7 +105,8 @@ fun RoutinesScreen(
   onOpenInApp: (FixPlace) -> Unit = {},
 ) {
   val runWords = rememberRunWords()
-  val viewModel: RoutinesViewModel = viewModel(key = "routines:$agentId") { RoutinesViewModel(agentId, recovered = dev.medra.app.data.Connection.shared().recovered) }
+  val app = LocalContext.current.applicationContext
+  val viewModel: RoutinesViewModel = viewModel(key = "routines:$agentId") { RoutinesViewModel(agentId, recovered = dev.medra.app.data.Connection.shared().recovered, onChanged = { dev.medra.app.routines.RoutineWatch.refreshSoon(app); dev.medra.app.routines.PhonePlanRunner.refreshSoon(app) }) }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val colors = MaterialTheme.colorScheme
   val scroll = rememberScrollState()

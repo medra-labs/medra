@@ -125,16 +125,34 @@ data class RoutinesState(
 /** The body that sets a routine's notes; an empty text clears them. */
 fun notesBody(notes: String): String = JsonObject(mapOf("notes" to JsonPrimitive(notes.trim()))).toString()
 
+/**
+ * [this] with [onChanged] after every change the server kept: made, changed, turned on or paused, deleted, or moved to a
+ * newer template. Every change goes through here, so a routine turned on starts listening on the phone at once (charging,
+ * places, a phone-only plan) instead of at the phone's next pass.
+ */
+internal fun RoutinesApi.thenTell(onChanged: () -> Unit): RoutinesApi {
+  val inner = this
+  return object : RoutinesApi by inner {
+    override suspend fun create(agent: String, body: String) = inner.create(agent, body).also { if (it is RoutineResult.Saved) onChanged() }
+    override suspend fun update(agent: String, id: String, body: String) = inner.update(agent, id, body).also { if (it is RoutineResult.Saved) onChanged() }
+    override suspend fun delete(agent: String, id: String) = inner.delete(agent, id).also { if (it) onChanged() }
+    override suspend fun takeTemplate(agent: String, id: String) = inner.takeTemplate(agent, id).also { if (it is RoutineResult.Saved) onChanged() }
+  }
+}
+
 /** The body that turns on a routine an agent proposed: only the person sends it. */
 val ACTIVATE: String = JsonObject(mapOf("proposed" to JsonPrimitive(false), "paused" to JsonPrimitive(false))).toString()
 
 /** One agent's routines: listed, made, changed, paused, woken by hand and deleted, each change read back from the server. */
 class RoutinesViewModel(
   private val agentId: String,
-  private val api: RoutinesApi = RoutinesApi.of(),
+  api: RoutinesApi = RoutinesApi.of(),
   /** Fires when the server can be reached again: the routines are read again then, with no tap. */
   recovered: kotlinx.coroutines.flow.Flow<Unit> = kotlinx.coroutines.flow.emptyFlow(),
+  /** After every change the server kept: the phone reads again what its routines watch and run on it. */
+  onChanged: () -> Unit = {},
 ) : ViewModel() {
+  private val api: RoutinesApi = api.thenTell(onChanged)
   private val _state = MutableStateFlow(RoutinesState())
   val state: StateFlow<RoutinesState> = _state
 

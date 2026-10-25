@@ -84,7 +84,15 @@ fun slotProblem(slot: IdeaSlot, value: JsonElement?, listed: List<String>? = nul
 }
 
 /** The values an idea starts with: each slot's default, as the server gives it in the person's language. */
-fun startValues(idea: RoutineIdea): Map<String, JsonElement> = idea.slots.mapNotNull { s -> s.default?.takeIf { it !is JsonNull }?.let { s.name to it } }.toMap()
+/** Where a time slot with no default of its own starts: the stepper shows it, so it is the value, not an empty one. */
+const val SLOT_TIME_START = "08:00"
+
+/** Each slot's default; a time with none starts at [SLOT_TIME_START], the time its stepper shows. */
+fun startValues(idea: RoutineIdea): Map<String, JsonElement> =
+  idea.slots.mapNotNull { s ->
+    s.default?.takeIf { it !is JsonNull }?.let { s.name to it }
+      ?: (s.name to JsonPrimitive(SLOT_TIME_START)).takeIf { SlotKind.of(s.type) == SlotKind.Time }
+  }.toMap()
 
 /** Each slot's problem with [values], only for those that have one. */
 fun slotProblems(idea: RoutineIdea, values: Map<String, JsonElement>, places: List<String>? = null): Map<String, SlotProblem> =

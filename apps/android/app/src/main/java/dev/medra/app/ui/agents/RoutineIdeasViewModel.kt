@@ -24,6 +24,9 @@ import kotlinx.serialization.json.JsonElement
 
 /** What "Ideas de rutinas" reads and makes, so it can be tested without a server or a phone. */
 interface IdeasApi {
+  /** Tells the server what the phone has granted now, so an idea's needs are read against today's permissions. */
+  suspend fun tellGrants() {}
+
   suspend fun ideas(): RoutineIdeas?
 
   suspend fun fromTemplate(body: String): RoutineResult
@@ -42,6 +45,7 @@ interface IdeasApi {
     fun of(context: Context, client: RoutinesClient = RoutinesClient(), home: EntitySource = HomeEntitiesClient()): IdeasApi {
       val app = context.applicationContext
       return object : IdeasApi {
+        override suspend fun tellGrants() { dev.medra.app.routines.RoutineWatch.refresh(app) }
         override suspend fun ideas() = client.ideas()
         override suspend fun fromTemplate(body: String) = client.fromTemplate(body)
         override suspend fun devices() = home.entities()
@@ -74,12 +78,13 @@ class RoutineIdeasViewModel(private val api: IdeasApi) : ViewModel() {
   private val _state = MutableStateFlow(IdeasState())
   val state: StateFlow<IdeasState> = _state
 
-  init {
-    load()
-  }
-
+  /**
+   * Reads the ideas again after telling the server what the phone has granted. The screen calls it each time it comes
+   * back to the front, so a permission given from "Abrir el ajuste" (or anywhere else) moves its ideas up at once.
+   */
   fun load() {
     viewModelScope.launch {
+      runCatching { api.tellGrants() }
       val found = api.ideas()
       _state.update { it.copy(ideas = found?.ideas ?: it.ideas, places = found?.places ?: it.places, loading = false) }
     }
