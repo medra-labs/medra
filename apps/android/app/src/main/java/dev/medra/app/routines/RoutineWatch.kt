@@ -105,7 +105,8 @@ object RoutineWatch {
   suspend fun refresh(context: Context): Boolean {
     val app = context.applicationContext
     val connection = runCatching { Connection.shared() }.getOrNull() ?: return false
-    val granted = Permissions.granted(app).map { JsonPrimitive(it.id) }
+    // The signals' permissions and what a phone step needs (PhoneStepRunner.grants), by the server's names.
+    val granted = (Permissions.granted(app).map { it.id } + PhoneStepRunner.grants(app)).map { JsonPrimitive(it) }
     connection.request("POST", "/routines/grants", JsonObject(mapOf("granted" to JsonArray(granted))).toString())
     val reply = connection.request("GET", "/routines/watch") ?: return false
     if (reply.code !in 200..299) return false

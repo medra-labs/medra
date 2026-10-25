@@ -7,6 +7,8 @@ A step is strict data from a closed catalogue:
   until `timeout_s`.
 - `wait`: `seconds`, at most `steps.max_wait_seconds`.
 - `read`: a fact (wake/facts.py) read and kept under `keep` for this run. It changes nothing.
+- `phone`: an `action` of PHONE_STEPS (wake/phone_steps.py) with its `args`, done by the phone and read back there:
+  Do not disturb, the ringer, a volume, a notice, ringing, speaking.
 Each may carry its own `only_if` (wake/facts.py): when it does not hold the step is skipped; when its fact cannot be read
 the step is skipped too and the person is told once. Each has `retries`, `backoff_s`, `timeout_s`, `idempotent` and
 `on_fail` (`stop`, `continue` or `fallback`); what a step leaves out comes from the settings. A routine's `fallback` is a
@@ -41,6 +43,7 @@ from medra.harness.manifest import Effect, Permission, Runs, effect_of, tool_met
 from medra.settings import Settings
 from medra.tools.registry import Failed, Said, ToolEntry, define, scope_of
 from medra.wake.facts import FACTS, OnlyIf, check_args, evaluate, shown_value
+from medra.wake.phone_steps import PHONE_STEPS, check_limits, check_phone, phone_line
 
 if TYPE_CHECKING:
     from medra.wake.routines import Routine
@@ -67,8 +70,10 @@ class Strict(BaseModel):
 class Step(Strict):
     """One step. The fields a kind does not take must be left out; a number left out comes from `steps.*`."""
 
-    kind: Literal["call", "check", "wait", "read"]
+    kind: Literal["call", "check", "wait", "read", "phone"]
     tool: str | None = Field(default=None, max_length=120)
+    # A phone step: what the phone does (wake/phone_steps.py, PHONE_STEPS), with its args.
+    action: str | None = None
     # A read step: the fact it reads (wake/facts.py) and the name its fields are kept under for this run.
     fact: str | None = None
     keep: str | None = Field(default=None, pattern=KEY)
@@ -90,6 +95,13 @@ class Step(Strict):
 
     @model_validator(mode="after")
     def _check(self) -> "Step":
+        if self.kind == "phone":
+            if self.tool or self.fact is not None or self.keep is not None or self.pointer is not None or self.op is not None or self.value is not None or self.seconds is not None or self.every_s is not None:
+                raise ValueError("a phone step takes only action and args")
+            check_phone(self.action, self.args)
+            return self
+        if self.action is not None:
+            raise ValueError("only a phone step takes an action")
         if self.kind == "read":
             if not self.fact or self.fact not in FACTS or not self.keep:
                 raise ValueError(f"a read step names its fact ({', '.join(FACTS)}) and keep, the name its fields are kept under")
@@ -252,6 +264,14 @@ def validate(routine: "Routine", settings: Settings) -> None:
                     raise ValueError(f"{where}: a step that delivers a prepared text needs a default for when it is late")
             if templates(step.default or "") and any(t != WAKE_TIME for t in templates(step.default or "")):
                 raise ValueError(f"{where}: a default may hold only {{{{wake.time}}}}")
+            if step.kind == "phone":
+                row = PHONE_STEPS[str(step.action)]
+                if any(templates(v) for k, v in step.args.items() if k not in row.texts):
+                    raise ValueError(f"{where}: only {', '.join(row.texts) or 'nothing'} of a {step.action} step may hold a value; write the rest out")
+                try:
+                    check_limits(step.action, step.args, settings.routines.phone)
+                except ValueError as error:
+                    raise ValueError(f"{where}: {error}") from error
             if step.kind == "wait" and (step.seconds or 0) > s.max_wait_seconds:
                 raise ValueError(f"{where}: a wait is at most {s.max_wait_seconds:g} seconds")
             if step.timeout_s is not None and step.timeout_s > s.max_timeout_seconds:
@@ -347,7 +367,7 @@ class RunStore:
         """Every run, newest first."""
         out = []
         for file in self.dir.glob("*.json") if self.dir.exists() else []:
-            if file.name.endswith(".prepared.json"):
+            if file.name.endswith((".prepared.json", ".taps.json")):
                 continue
             found = self.get(file.stem)
             if found is not None and isinstance(found.get("started"), str):
@@ -359,6 +379,7 @@ class RunStore:
             if old.get("state") != RUNNING:
                 (self.dir / f"{old['id']}.json").unlink(missing_ok=True)
                 (self.dir / f"{old['id']}.prepared.json").unlink(missing_ok=True)
+                (self.dir / f"{old['id']}.taps.json").unlink(missing_ok=True)
 
     def _prepared_file(self, run_id: str) -> Path:
         return self.dir / f"{Path(run_id).name}.prepared.json"
@@ -369,6 +390,18 @@ class RunStore:
         except (OSError, json.JSONDecodeError):
             return {"texts": {}, "ended": False}
         return found if isinstance(found, dict) else {"texts": {}, "ended": False}
+
+    def taps(self, run_id: str) -> list[dict[str, Any]]:
+        """The «Hecho» the person tapped on the run's notices: each with the step's index and when."""
+        try:
+            found = json.loads((self.dir / f"{Path(run_id).name}.taps.json").read_text())
+        except (OSError, json.JSONDecodeError):
+            return []
+        return found if isinstance(found, list) else []
+
+    def keep_tap(self, run_id: str, index: int, at: str) -> None:
+        """Keeps a «Hecho» beside the run, in a file of its own so the run's own writes never lose it."""
+        write_atomic(self.dir / f"{Path(run_id).name}.taps.json", json.dumps([*self.taps(run_id), {"index": index, "at": at}]))
 
     def keep_prepared(self, run_id: str, key: str | None = None, text: str | None = None, ended: bool = False) -> dict[str, Any]:
         found = self.prepared(run_id)
@@ -427,6 +460,8 @@ def said_of(step: Step, entry: ToolEntry | None, line: Callable[[ToolEntry, dict
         return f"{step.seconds:g} s"
     if step.kind == "read":
         return read_line(step, settings, language) if settings is not None else str(step.fact)
+    if step.kind == "phone":
+        return phone_line(step.action, step.args, settings, language) if settings is not None else str(step.action)
     if entry is None:
         return step.tool or step.kind
     try:
@@ -467,6 +502,9 @@ class StepRunner:
         # fact is never read and a step that needs one is skipped as unknown.
         self.facts: Callable[[str, dict[str, Any], str | None], Awaitable[dict[str, Any] | None]] | None = None
         self.unknown: Callable[["Routine", list[str], list[str]], None] | None = None
+        # Does a phone step on the phone and waits for it to be read back (wake/phone_steps.py, PhoneSteps.run: routine,
+        # run, index, action, args, timeout -> done, why not, what was read). Unset, a phone step fails.
+        self.phone: Callable[["Routine", dict[str, Any], int, str, dict[str, Any], float | None], Awaitable[tuple[bool, str | None, dict[str, Any] | None]]] | None = None
 
     # --- one run -------------------------------------------------------------------------------------------------------
 
@@ -497,8 +535,8 @@ class StepRunner:
 
     def _record(self, phase: str, index: int, step: Step) -> dict[str, Any]:
         entry = self.tools().get(step.tool or "") if step.tool else None
-        line = read_line(step, self.settings, self.settings.language) if step.kind == "read" else said_of(step, entry, self.line, self.settings.language)
-        return {"phase": phase, "index": index, "kind": step.kind, "tool": step.tool, "line": line, "status": "pending", "tries": 0, "polls": 0, "started": None, "ended": None, "error": None}
+        line = read_line(step, self.settings, self.settings.language) if step.kind == "read" else said_of(step, entry, self.line, self.settings.language, self.settings if step.kind == "phone" else None)
+        return {"phase": phase, "index": index, "kind": step.kind, "tool": step.tool, **({"action": step.action} if step.kind == "phone" else {}), "line": line, "status": "pending", "tries": 0, "polls": 0, "started": None, "ended": None, "error": None}
 
     def _rec(self, run: dict[str, Any], phase: str, index: int) -> dict[str, Any]:
         return next(r for r in run["steps"] if r["phase"] == phase and r["index"] == index)
@@ -585,6 +623,8 @@ class StepRunner:
                 return False, f"unknown: {step.fact}"
             run.setdefault("read", {})[str(step.keep)] = {"fact": step.fact, "fields": got}
             return True, None
+        if step.kind == "phone":
+            return await self._phone(routine, run, step, rec)
         entry = self.tools().get(step.tool or "")
         if entry is None:
             return False, "the tool is not there now"
@@ -604,6 +644,29 @@ class StepRunner:
                 ok, error = await self._call(entry, args, timeout)
             else:
                 ok, error = await self._check(entry, step, args, timeout, rec)
+            if ok:
+                return True, None
+        return False, error
+
+    async def _phone(self, routine: "Routine", run: dict[str, Any], step: Step, rec: dict[str, Any]) -> tuple[bool, str | None]:
+        """A phone step: its texts filled, sent to the phone, and done only when the phone read back what was asked. It is
+        tried again as any step, and waits for the phone as long as PhoneSteps says unless it has its own timeout."""
+        if self.phone is None:
+            return False, "nothing sends steps to the phone"
+        s = self.settings.steps
+        timeout = min(float(step.timeout_s), s.max_timeout_seconds) if step.timeout_s is not None else None
+        args = fill(step.args, run["wake_time"], await self._prepared(run, step, timeout or s.timeout_seconds), self._values(run, step))
+        retries = min(int(self._number(step.retries, s.retries)), s.max_retries)
+        backoff = float(self._number(step.backoff_s, s.backoff_seconds))
+        error: str | None = None
+        for attempt in range(retries + 1):
+            if attempt:
+                await self.sleep(backoff * 2 ** (attempt - 1))
+            rec["tries"] = attempt + 1
+            self.store.save(run)
+            ok, error, read = await self.phone(routine, run, int(rec["index"]), str(step.action), args, timeout)
+            if read is not None:
+                rec["read"] = read
             if ok:
                 return True, None
         return False, error
@@ -713,7 +776,7 @@ class StepRunner:
         rec = self._rec(run, run["phase"], index) if index < len(steps) else None
         started = rec is not None and rec["status"] == RUNNING
         # A wait and a read change nothing, so they may always be done again.
-        safe = not started or steps[index].idempotent or steps[index].kind in ("wait", "read")
+        safe = not started or steps[index].idempotent or steps[index].kind in ("wait", "read") or (steps[index].kind == "phone" and PHONE_STEPS[str(steps[index].action)].idempotent)
         if inside and safe:
             run["resumed"] = int(run.get("resumed") or 0) + 1
             self.store.save(run)

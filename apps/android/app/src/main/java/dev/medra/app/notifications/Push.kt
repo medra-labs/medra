@@ -52,6 +52,8 @@ class MedraPushService : PushService() {
     dev.medra.app.alarm.AlarmFallback.refreshSoon(applicationContext)
     // The server pushes when what the routines ask the phone to watch changed.
     dev.medra.app.routines.RoutineWatch.refreshSoon(applicationContext)
+    // A routine's step may wait for the phone (routines/PhoneStepRunner.kt).
+    dev.medra.app.routines.PhoneStepRunner.checkSoon(applicationContext)
   }
 
   override fun onRegistrationFailed(reason: FailedReason, instance: String) {}

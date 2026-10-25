@@ -469,6 +469,11 @@
     <string name="alarm_channel_about">Rings when the house did not wake you.</string>
     <string name="alarm_ring_title">Time to get up</string>
     <string name="alarm_ring_text">The light and the TV did not wake you, so the phone does.</string>
+    <string name="routine_ring_title">A routine is ringing</string>
+    <string name="routine_ring_text">One of your routines rings until you stop it.</string>
+    <string name="routine_channel">From your routines</string>
+    <string name="routine_channel_about">Notices a routine posts, with buttons such as Done or Open Maps.</string>
+    <string name="routine_notice_title">From a routine</string>
     <string name="alarm_stop">Stop</string>
     <string name="alarm_snooze">Snooze %1$d min</string>
     <string name="alarm_fallback_title">Phone alarm as a backup</string>

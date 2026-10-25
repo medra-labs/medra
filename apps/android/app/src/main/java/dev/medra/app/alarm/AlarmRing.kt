@@ -66,8 +66,19 @@ object AlarmRing {
     manager.createNotificationChannel(channel)
   }
 
-  /** Starts ringing for [night]. */
-  fun start(context: Context, night: String) {
+  // What a routine's ring says (routines/PhoneStepRunner.kt), by its night; the Despertador's says its own words.
+  private val labels = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+  fun labelOf(night: String): String? = labels[night]
+
+  /** What the ring's notification and screen say for [night]: a routine's label, or the Despertador's words. */
+  fun words(context: Context, night: String): Pair<String, String> =
+    if (AlarmFallback.isRoutine(night)) (labels[night] ?: context.getString(R.string.routine_ring_title)) to context.getString(R.string.routine_ring_text)
+    else context.getString(R.string.alarm_ring_title) to context.getString(R.string.alarm_ring_text)
+
+  /** Starts ringing for [night]; a routine's ring says [label]. */
+  fun start(context: Context, night: String, label: String? = null) {
+    if (label != null) labels[night] = label
     val intent = Intent(context, AlarmRingService::class.java).setAction(ACTION_START).putExtra(AlarmFallback.EXTRA_NIGHT, night)
     runCatching { ContextCompat.startForegroundService(context, intent) }.onFailure { insistent(context, night) }
   }
@@ -97,8 +108,8 @@ object AlarmRing {
     )
     val builder = NotificationCompat.Builder(context, CHANNEL)
       .setSmallIcon(R.drawable.ic_stat_medra)
-      .setContentTitle(context.getString(R.string.alarm_ring_title))
-      .setContentText(context.getString(R.string.alarm_ring_text))
+      .setContentTitle(words(context, night).first)
+      .setContentText(words(context, night).second)
       .setCategory(NotificationCompat.CATEGORY_ALARM)
       .setPriority(NotificationCompat.PRIORITY_MAX)
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

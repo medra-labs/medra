@@ -4254,5 +4254,49 @@
  "routines.watch.check_seconds": {
   "title": "Cada cuánto mira si cambió",
   "description": "Cada cuánto mira el servidor si cambió lo que debe vigilar el móvil, en segundos; si cambió, se lo dice al móvil por push, si está configurado."
+ },
+ "routines.phone": {
+  "title": "Pasos en el móvil",
+  "description": "Cómo llegan al móvil los pasos de una rutina y cómo vuelve su respuesta."
+ },
+ "routines.phone.answer_seconds": {
+  "title": "Espera con push",
+  "description": "Cuánto espera un paso del móvil a que el móvil lo haga y lo compruebe, en segundos, cuando hay push y el paso no dice su propio tiempo."
+ },
+ "routines.phone.no_push_minutes": {
+  "title": "Espera sin push",
+  "description": "Cuánto espera un paso del móvil sin push, en minutos: el móvil lo recoge en su pasada de fondo."
+ },
+ "routines.phone.late_minutes": {
+  "title": "Retraso que avisa la tarjeta",
+  "description": "Cuánto dice la tarjeta que puede tardar un paso del móvil sin push, en minutos: la pasada de fondo del móvil."
+ },
+ "routines.phone.restore_hours": {
+  "title": "Espera para volver como estaba",
+  "description": "Cuánto espera al móvil un ajuste que vuelve como estaba, en horas, si el móvil no responde cuando acaba la rutina."
+ },
+ "routines.phone.text_max_chars": {
+  "title": "Texto más largo",
+  "description": "El texto más largo que muestra un aviso o que el móvil dice en voz alta."
+ },
+ "routines.phone.title_max_chars": {
+  "title": "Título más largo",
+  "description": "El título más largo de un aviso, o la etiqueta de una alarma."
+ },
+ "routines.phone.buttons_max": {
+  "title": "Máximo de botones",
+  "description": "Cuántos botones tiene un aviso como mucho. Android muestra tres como mucho."
+ },
+ "routines.phone.button_max_chars": {
+  "title": "Botón más largo",
+  "description": "La etiqueta más larga de un botón de un aviso."
+ },
+ "routines.phone.notices_keep": {
+  "title": "Avisos que recuerda",
+  "description": "Cuántos avisos recuerda el servidor, para que un «Hecho» tocado más tarde siga respondiendo a su ejecución."
+ },
+ "routines.phone.check_seconds": {
+  "title": "Cada cuánto mira el calendario",
+  "description": "Cada cuánto mira el servidor si terminó un evento del calendario que dura una rutina, en segundos, para volver a poner sus ajustes."
  }
 }

@@ -53,7 +53,11 @@ class AlarmRingActivity : ComponentActivity() {
             if (night != null) seen[0] = true
             if (night == null && seen[0]) finish()
           }
-          AlarmRingScreen(onStop = { AlarmRing.stop(this@AlarmRingActivity); finish() }, onSnooze = { AlarmRing.snooze(this@AlarmRingActivity); finish() })
+          AlarmRingScreen(
+            onStop = { AlarmRing.stop(this@AlarmRingActivity); finish() },
+            onSnooze = { AlarmRing.snooze(this@AlarmRingActivity); finish() },
+            words = night?.let { AlarmRing.words(this@AlarmRingActivity, it) },
+          )
         }
       }
     }
@@ -61,15 +65,15 @@ class AlarmRingActivity : ComponentActivity() {
 }
 
 @Composable
-fun AlarmRingScreen(onStop: () -> Unit, onSnooze: () -> Unit, now: LocalTime = LocalTime.now()) {
+fun AlarmRingScreen(onStop: () -> Unit, onSnooze: () -> Unit, now: LocalTime = LocalTime.now(), words: Pair<String, String>? = null) {
   Column(
     Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 48.dp).testTag("alarm-ring"),
     verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
     Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), style = MaterialTheme.typography.displayLarge)
-    Text(stringResource(R.string.alarm_ring_title), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-    Text(stringResource(R.string.alarm_ring_text), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    Text(words?.first ?: stringResource(R.string.alarm_ring_title), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+    Text(words?.second ?: stringResource(R.string.alarm_ring_text), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     MedraButton(onClick = onStop, modifier = Modifier.fillMaxWidth().padding(top = 24.dp).testTag("alarm-stop"), label = stringResource(R.string.alarm_stop), size = ButtonSize.Lg)
     MedraButton(onClick = onSnooze, modifier = Modifier.fillMaxWidth().testTag("alarm-snooze"), label = stringResource(R.string.alarm_snooze, AlarmFallback.settings.snoozeMinutes), variant = ButtonVariant.Tonal, size = ButtonSize.Lg)
   }

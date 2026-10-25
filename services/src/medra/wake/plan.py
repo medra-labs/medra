@@ -17,7 +17,9 @@ from medra.harness.manifest import NETWORK, Effect, effect_of
 from medra.steps import Step, said_of
 from medra.tools.registry import ToolEntry, scope_of
 from medra.wake.facts import only_if_said
+from medra.wake.phone_steps import touched
 from medra.wake.routines import Routine
+from medra.wake.triggers import words_of
 
 FIXED, MODEL = "fixed", "model"
 CHANGES, READS = "changes", "reads"
@@ -66,8 +68,11 @@ def row_of(phase: str, index: int, step: Step | None, entry: ToolEntry | None, l
     }
 
 
-def touch_of(step: Step, entry: ToolEntry | None, connection_of: Callable[[str], str | None]) -> tuple[str, str] | None:
-    """What [step] reaches and whether it changes it or reads it, or None for a wait."""
+def touch_of(step: Step, entry: ToolEntry | None, connection_of: Callable[[str], str | None], settings: Any = None, language: str | None = None) -> tuple[str, str] | None:
+    """What [step] reaches and whether it changes it or reads it, or None for a wait. A phone step changes what its
+    action names on the phone ("No molestar")."""
+    if step.kind == "phone":
+        return CHANGES, touched(step.action, settings, language) if settings is not None else str(step.action)
     if step.kind == "wait" or entry is None:
         return None
     side = READS if step.kind == "check" or effect_of(entry.tool) is Effect.READ else CHANGES
@@ -112,13 +117,17 @@ def plan_of(
                 # The step's own "solo si", in the person's words.
                 row["only_if"] = only_if_said(step.only_if, settings, language)
             rows.append(row)
-            touched = touch_of(step, entry, connection_of)
-            if touched is not None:
-                side, name = touched
+            touch = touch_of(step, entry, connection_of, settings, language)
+            if touch is not None:
+                side, name = touch
                 bucket = changes if side == CHANGES else reads
                 if name not in bucket:
                     bucket.append(name)
-    return {"rows": rows, "changes": changes, "reads": [r for r in reads if r not in changes]}
+    out = {"rows": rows, "changes": changes, "reads": [r for r in reads if r not in changes]}
+    if routine.restore and settings is not None:
+        # "Al terminar": the phone's settings go back as they were when the trigger that lasts ends.
+        out["restore"] = words_of(settings, language)["restore.back"]
+    return out
 
 
 def worded(run: dict[str, Any], routine: Routine, line: Callable[[Step], str]) -> dict[str, Any]:

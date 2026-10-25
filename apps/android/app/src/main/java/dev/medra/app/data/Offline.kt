@@ -86,6 +86,9 @@ private val WRITES: List<Triple<String, String, Offline>> = listOf(
   // A change the phone heard for a routine waits on the phone and goes when it can (routines/RoutineWatch.kt).
   Triple("POST", "/routines/fired", Offline.Queue),
   Triple("POST", "/routines/grants", Offline.Background),
+  // A phone step's answer and a «Hecho» wait on the phone and go at the next check (routines/PhoneStepRunner.kt).
+  Triple("POST", "/routines/phone-steps/*", Offline.Background),
+  Triple("POST", "/routines/phone-steps/*/done", Offline.Background),
 )
 
 private fun matches(pattern: String, path: String): Boolean {
