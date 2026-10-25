@@ -114,6 +114,7 @@
       "saved": "Changed. Tonight's alarm now reads {time}.",
       "saved_skip": "Done. It does not wake you this morning.",
       "saved_back": "Back to the time it works out: {time}.",
+      "saved_back_later": "Back to the time it works out.",
       "not_saved": "It could not be changed, so the time from before stays.",
       "earlier": "Earlier",
       "later": "Later"
@@ -183,6 +184,7 @@
       "saved": "Cambiada. La alarma de esta noche dice ahora {time}.",
       "saved_skip": "Hecho. Esta mañana no te despierta.",
       "saved_back": "Vuelve a la hora que calcula: {time}.",
+      "saved_back_later": "Vuelve a la hora que calcula.",
       "not_saved": "No se pudo cambiar, así que sigue la hora de antes.",
       "earlier": "Antes",
       "later": "Después"

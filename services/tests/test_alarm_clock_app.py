@@ -57,6 +57,20 @@ def test_the_template_ships_its_part_and_declares_only_the_tool_that_changes_the
     assert html.count("medra.tools.call(") == 1 and 'medra.tools.call("alarm_clock_set"' in html
 
 
+def test_the_part_keeps_the_pages_side_margin_and_taking_a_change_back_never_says_it_was_changed():
+    import re
+
+    html = load_templates()["alarm-clock"].part_html["clock"]
+    # It takes the whole screen, edge to edge (AppPage), so its own padding is the page's 20 dp margin.
+    wrap = re.search(r"\.wrap \{[^}]*padding: (\d+)px (\d+)px", html)
+    assert wrap and int(wrap.group(2)) >= 16
+    # "Como la calcula" and taking a skip back say they went back to the rule, with or without a time worked out yet.
+    undo = html[html.index('$("rule")') : html.index('if (medra.onBack)')]
+    assert "why_hand" not in undo and undo.count("change({ undo: true }, back)") == 2
+    t = load_templates()["alarm-clock"]
+    assert all(t.texts[lang]["saved_back_later"] for lang in ("en", "es"))
+
+
 def planned_clock() -> AlarmClock:
     return AlarmClock(Settings(), FakeLearner([], None))
 

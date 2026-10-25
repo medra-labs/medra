@@ -13,7 +13,7 @@ Design brief: the Despertador's face, the screen the person approved (docs/PLATF
 Remix: a sunrise picture behind the time, a ring of the night's sleep, a hold-to-change dial.
 -->
 <style>
-  .wrap { display: flex; flex-direction: column; gap: 18px; padding: 8px 2px 24px; }
+  .wrap { display: flex; flex-direction: column; gap: 18px; padding: 8px 20px 24px; }
   .quiet { font-size: var(--t12); color: var(--muted); }
   .when { font-size: var(--t14); color: var(--fg2); margin-bottom: -10px; }
   .time { align-self: flex-start; font-size: 72px; font-weight: 600; letter-spacing: -0.04em; line-height: 1.05; font-variant-numeric: tabular-nums; transition: opacity var(--close) var(--ease); }
@@ -211,9 +211,11 @@ Remix: a sunrise picture behind the time, a ring of the night's sleep, a hold-to
     const t = fmt((S().base_minutes || 0) + shift);
     change({ time: t }, (row) => say("saved", row.time));
   });
-  $("rule").addEventListener("click", () => change({ undo: true }, (row) => (row.time ? say("saved_back", row.time) : W().why_hand_none || "")));
+  // Back to the rule: its time when it has one, else only that it is back (the rule's own why says when it is worked out).
+  const back = (row) => (row.time ? say("saved_back", row.time) : W().saved_back_later || "");
+  $("rule").addEventListener("click", () => change({ undo: true }, back));
   $("skip").addEventListener("click", () => {
-    if (S().hand === "skip") change({ undo: true }, (row) => say("saved_back", row.time || W().no_time));
+    if (S().hand === "skip") change({ undo: true }, back);
     else change({ time: null }, () => W().saved_skip || "");
   });
   if (medra.onBack) medra.onBack(() => { if (!open) return false; fold(false); return true; });
